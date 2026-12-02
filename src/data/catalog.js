@@ -24,7 +24,10 @@ export const CONTAINERS = [
   { id: 'haende',      name: { de: 'Hände', en: 'Hands' },               price: 0,  cap: 1.0 },
   { id: 'eimer_klein', name: { de: 'Kleiner Eimer', en: 'Small bucket' }, price: 4,  cap: 5 },
   { id: 'eimer_gross', name: { de: 'Großer Eimer', en: 'Large bucket' },  price: 18, cap: 12 },
-  { id: 'schubkarre',  name: { de: 'Schubkarre', en: 'Wheelbarrow' },     price: 140, cap: 50 },
+  // wheelbarrows: barrow = model file; speed = walking speed factor while pushing; reach = drop distance in front
+  { id: 'schubkarre',   name: { de: 'Garten-Schubkarre', en: 'Garden wheelbarrow' }, price: 140, cap: 50, barrow: 'klein', speed: 0.85 },
+  { id: 'schubkarre_m', name: { de: 'Bau-Schubkarre', en: 'Builder wheelbarrow' },  price: 450, cap: 100, barrow: 'mittel', speed: 0.8 },
+  { id: 'schubkarre_g', name: { de: 'Profi-Schubkarre (2 Räder)', en: 'Pro wheelbarrow (2 wheels)' }, price: 1400, cap: 180, barrow: 'gross', speed: 0.7 },
 ];
 
 // One-time equipment

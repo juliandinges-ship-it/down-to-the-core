@@ -1,5 +1,6 @@
 // Standing containers (buckets, wheelbarrow) as real objects in the world.
-import { buildBucket, setBucketFill, buildWheelbarrow } from '../render/models.js';
+import { buildBucket, setBucketFill, buildWheelbarrow, setBarrowFill } from '../render/models.js';
+import { CONTAINERS } from '../data/catalog.js';
 import { M } from '../render/materials.js';
 
 export function loadMat(load) {
@@ -18,10 +19,11 @@ export class ContainerViews {
     return h ? h.y : this.grid.heightAt(x, z);
   }
   make(c) {
-    const barrow = c.id === 'schubkarre';
-    const model = barrow ? buildWheelbarrow(this.scene) : buildBucket(this.scene, c.id === 'eimer_gross');
+    const it = CONTAINERS.find((x) => x.id === c.id) || {};
+    const barrow = !!it.barrow;
+    const model = barrow ? buildWheelbarrow(this.scene, it.barrow) : buildBucket(this.scene, c.id === 'eimer_gross');
     const v = { model, barrow, collider: null };
-    if (barrow) { v.collider = { x: c.x, z: c.z, r: 0.42, cont: true }; this.col.push(v.collider); }
+    if (barrow) { v.collider = { x: c.x, z: c.z, r: model.dims.col, cont: true }; this.col.push(v.collider); }
     return v;
   }
   drop(v) {
@@ -41,8 +43,7 @@ export class ContainerViews {
       if (v.collider) { v.collider.x = c.x + Math.sin(c.yaw) * 0.1; v.collider.z = c.z + Math.cos(c.yaw) * 0.1; }
       const f = this.game.loadOf(c.load) / this.game.capOf(c);
       if (v.barrow) {
-        const k = Math.max(0, Math.min(1, f)), fm = v.model.fill;
-        fm.isVisible = k > 0.01; fm.scaling.y = (0.02 + k * 0.3) / 0.02; fm.position.y = 0.38 + (0.02 + k * 0.3) / 2; fm.material = loadMat(c.load);
+        setBarrowFill(v.model, f, loadMat(c.load));
       } else setBucketFill(v.model, f, loadMat(c.load));
     }
     for (const [uid, v] of this.views) if (!alive.has(uid)) { this.drop(v); this.views.delete(uid); }

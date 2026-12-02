@@ -136,7 +136,7 @@ export class UI {
           const own = s.containers.includes(it.id);
           row(it.id, tn(it.name), `${t('capacity')} ${kg(it.cap)}`, own ? '' : eur(it.price), own ? t('owned') : t('buy'), !own && s.money >= it.price && game.isOpen(), () => act({ type: 'buyContainer', id: it.id }), own);
         }
-        list.appendChild(h('div', 'hint', getLang() === 'de' ? 'Schubkarre, Fahrzeuge und Förderbänder folgen in späteren Versionen.' : 'Wheelbarrows, vehicles and conveyors follow in later versions.'));
+        list.appendChild(h('div', 'hint', getLang() === 'de' ? 'Größere Schubkarren tragen mehr, sind aber langsamer. Fahrzeuge und Förderbänder folgen später.' : 'Bigger wheelbarrows carry more but are slower. Vehicles and conveyors follow later.'));
       } else {
         for (const sk of SKILLS) {
           const lvl = s.skills[sk.id] || 0, maxed = lvl >= sk.max, p = skillPrice(sk, lvl);

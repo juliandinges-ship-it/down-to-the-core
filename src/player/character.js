@@ -2,7 +2,8 @@
 // Placeholder until a rigged model (e.g. Quaternius Universal Animation Library) is imported.
 import { capsule, sphere, box } from '../render/geo.js';
 import { M } from '../render/materials.js';
-import { buildTool, buildBucket, setBucketFill, buildWheelbarrow } from '../render/models.js';
+import { buildTool, buildBucket, setBucketFill, attachPlayerBarrow, setBarrowFill } from '../render/models.js';
+import { CONTAINERS } from '../data/catalog.js';
 
 export function buildCharacter(scene) {
   const m = M();
@@ -74,11 +75,8 @@ export function setBucket(rig, scene, id) {
   if (rig.bucket) rig.bucket.root.dispose();
   rig.bucket = null; rig.bucketId = id;
   if (id === 'haende') return;
-  if (id === 'schubkarre') {
-    rig.bucket = buildWheelbarrow(scene); rig.bucket.barrow = true;
-    rig.bucket.root.parent = rig.root; rig.bucket.root.position.set(0, 0, 0.98);
-    return;
-  }
+  const it = CONTAINERS.find((x) => x.id === id);
+  if (it && it.barrow) { rig.bucket = attachPlayerBarrow(scene, it.barrow, rig.root); return; }
   rig.bucket = buildBucket(scene, id === 'eimer_gross');
   rig.bucket.root.parent = rig.root;
   rig.bucket.root.position.set(-0.3, 0.98, 0.02);
@@ -88,10 +86,7 @@ export function updateBucket(rig, fill, mat) {
   if (rig.skinned) return rig.updateBucket(fill, mat);
   if (!rig.bucket) return;
   if (rig.bucket.barrow) {
-    const f = rig.bucket.fill, k = Math.max(0, Math.min(1, fill));
-    f.isVisible = k > 0.01; f.scaling.y = (0.02 + k * 0.3) / 0.02; f.position.y = 0.38 + (0.02 + k * 0.3) / 2;
-    f.scaling.x = f.scaling.z = 1 - k * 0.15;
-    if (mat) f.material = mat;
+    setBarrowFill(rig.bucket, fill, mat);
     return;
   }
   setBucketFill(rig.bucket, fill, mat);
@@ -179,7 +174,7 @@ export function animate(rig, s) {
   rig.hips.position.y = lerp(rig.hips.position.y, hipsY, k);
   rig.head.rotation.x = lerp(rig.head.rotation.x, Math.max(-0.6, Math.min(0.7, s.pitch * 0.55)) - spineX * 0.6, k);
   if (barrow) {
-    rig.bucket.wheel.rotation.x += s.speed * dt / 0.19;
+    rig.bucket.wheel.rotation.x += s.speed * dt / rig.bucket.dims.wheelR;
     rig.bucket.root.setEnabled(!s.climbing);
   } else if (rig.bucket) { rig.bucket.root.rotation.x = Math.sin(ph) * 0.08 * walkAmp; rig.bucket.root.position.y = rig.hips.position.y + 0.02; }
 }

@@ -1,5 +1,5 @@
 // Procedural props: hand tools and buckets (placeholders until real models are imported).
-import { box, cyl, sphere } from './geo.js';
+import { box, cyl, sphere, addCaster } from './geo.js';
 import { M } from './materials.js';
 
 // Tool node: grip at origin, tool extends along local -y.
@@ -100,13 +100,85 @@ export function buildPlaceable(scene, type, opts = {}) {
   return root;
 }
 
-export function buildWheelbarrow(scene) {
+// ---- Wheelbarrows from glTF (made for the game, assets/models/schubkarre_*.glb) ----
+// Per size: tub interior (for the load heap) and wheel radius; values from the model files.
+export const BARROW = {
+  klein: { file: 'schubkarre_klein.glb', bottom: 0.42, rim: 0.646, w: 0.5, d: 0.78, cz: 0.085, wheelR: 0.16, wheelZ: 0.485, gripZ: -0.635, gripY: 0.553, col: 0.42 },
+  mittel: { file: 'schubkarre_mittel.glb', bottom: 0.41, rim: 0.69, w: 0.57, d: 0.88, cz: 0.076, wheelR: 0.184, wheelZ: 0.54, gripZ: -0.713, gripY: 0.599, col: 0.47 },
+  gross: { file: 'schubkarre_gross.glb', bottom: 0.445, rim: 0.755, w: 0.67, d: 0.98, cz: 0.069, wheelR: 0.2, wheelZ: 0.6, gripZ: -0.803, gripY: 0.663, col: 0.55 },
+};
+const barrowTpl = {};
+export async function loadBarrowModels(scene) {
+  await Promise.all(Object.entries(BARROW).map(async ([k, B]) => {
+    try {
+      const res = await BABYLON.SceneLoader.ImportMeshAsync('', 'assets/models/', B.file, scene);
+      const root = res.meshes[0];
+      for (const m of res.meshes) {
+        m.isPickable = false; m.receiveShadows = true;
+        if (m.material) { m.material.maxSimultaneousLights = 8; }
+      }
+      root.setEnabled(false);
+      barrowTpl[k] = root;
+    } catch (e) { console.warn('wheelbarrow model failed', k, e); }
+  }));
+}
+// Load heap in the tub: squashed sphere, grows with the fill level.
+export function setBarrowFill(model, k, mat) {
+  const f = model.fill; if (!f) return;
+  const B = model.dims;
+  k = Math.max(0, Math.min(1, k));
+  f.isVisible = k > 0.01;
+  if (!f.isVisible) return;
+  const h = 0.04 + k * (B.rim - B.bottom + 0.06);
+  f.scaling.set(B.w * (0.55 + 0.45 * k), h * 1.6, B.d * (0.55 + 0.45 * k));
+  f.position.set(0, B.bottom + h * 0.45, B.cz);
+  if (mat) f.material = mat;
+}
+export function buildWheelbarrow(scene, size = 'klein') {
+  const B = BARROW[size] || BARROW.klein, tpl = barrowTpl[size] || barrowTpl.klein;
+  if (!tpl) return buildWheelbarrowProc(scene, B);
+  // pivot at the wheel axle (so the barrow can be tilted up for pushing); model hangs below it
+  const root = new BABYLON.TransformNode('barrow', scene);
+  const pivot = new BABYLON.TransformNode('barrowPivot', scene); pivot.parent = root; pivot.position.set(0, B.wheelR, B.wheelZ);
+  const holder = new BABYLON.TransformNode('barrowModel', scene); holder.parent = pivot; holder.position.set(0, -B.wheelR, -B.wheelZ);
+  const wheels = [];
+  tpl.setEnabled(true);
+  const inst = tpl.instantiateHierarchy(holder, { doNotInstantiate: true }, (src, clone) => {
+    clone.name = src.name;
+    if (/^Wheel/.test(src.name)) { clone.rotationQuaternion = null; clone.rotation.set(0, 0, 0); wheels.push(clone); }
+    if (clone.receiveShadows !== undefined) { clone.receiveShadows = true; clone.isPickable = false; }
+  });
+  tpl.setEnabled(false);
+  if (inst) inst.setEnabled(true);
+  for (const m of (inst ? inst.getChildMeshes(false) : [])) addCaster(m);
+  const fill = BABYLON.MeshBuilder.CreateSphere('barrowFill', { diameter: 1, segments: 10 }, scene);
+  fill.parent = holder; fill.material = M().dirtHeap; fill.isPickable = false; fill.receiveShadows = true; fill.isVisible = false;
+  const wheel = { rotation: { get x() { return wheels[0] ? wheels[0].rotation.x : 0; }, set x(v) { for (const w of wheels) w.rotation.x = v; } } };
+  return { root, pivot, wheel, wheels, fill, dims: B, glb: true };
+}
+// Barrow pushed by the player: grips ~0.26 m in front of the body at hand height (~0.69 m).
+export function attachPlayerBarrow(scene, size, parent) {
+  const b = buildWheelbarrow(scene, size); b.barrow = true;
+  b.root.parent = parent; b.root.position.set(0, 0, 0.26 - b.dims.gripZ);
+  tiltBarrow(b, 0.69 - b.dims.gripY);
+  return b;
+}
+// Tilt the barrow up around the wheel axle so the grips reach the hands (0 = parked on its legs).
+export function tiltBarrow(model, lift) {
+  if (!model.pivot) return;
+  const B = model.dims;
+  const dz = B.gripZ - B.wheelZ, dy = B.gripY - B.wheelR, L = Math.hypot(dz, dy);
+  const target = Math.min(L * 0.95, B.gripY - B.wheelR + lift);
+  model.pivot.rotation.x = Math.asin(target / L) - Math.asin(dy / L);
+}
+
+function buildWheelbarrowProc(scene) {
   const m = M();
   const root = new BABYLON.TransformNode('barrow', scene);
   const green = m.plasticGreen;
   box('tray', 0.62, 0.26, 0.86, root, [0, 0.5, 0.05], green);
   box('trayLip', 0.68, 0.04, 0.92, root, [0, 0.64, 0.05], m.steelDark);
-  const fill = box('barrowFill', 0.56, 0.02, 0.78, root, [0, 0.4, 0.05], m.dirtHeap, null, false);
+  const fill = BABYLON.MeshBuilder.CreateSphere('barrowFill', { diameter: 1, segments: 10 }, scene); fill.parent = root; fill.material = m.dirtHeap; fill.isPickable = false; fill.isVisible = false;
   const wheel = new BABYLON.TransformNode('wheel', scene); wheel.parent = root; wheel.position.set(0, 0.19, 0.62);
   cyl('tyre', 0.38, 0.38, 0.09, wheel, [0, 0, 0], m.steelDark, [0, 0, Math.PI / 2], 18);
   cyl('hub', 0.12, 0.12, 0.11, wheel, [0, 0, 0], m.steel, [0, 0, Math.PI / 2], 10);
@@ -115,5 +187,5 @@ export function buildWheelbarrow(scene) {
     box('grip', 0.05, 0.05, 0.16, root, [sx * 0.27, 0.69, -0.72], m.boots);
     box('legB', 0.04, 0.38, 0.04, root, [sx * 0.22, 0.2, -0.2], m.steel);
   }
-  return { root, wheel, fill };
+  return { root, wheel, fill, dims: { bottom: 0.4, rim: 0.64, w: 0.5, d: 0.72, cz: 0.05, wheelR: 0.19, wheelZ: 0.62, gripZ: -0.72, gripY: 0.69, col: 0.42 } };
 }

@@ -1,7 +1,8 @@
 // Skinned player character (Quaternius Universal Base Character + Universal Animation Library, CC0).
 // Clothes are painted in the shader from the bind pose (work trousers, hi-vis shirt, boots).
 import { M } from '../render/materials.js';
-import { buildTool, buildBucket, setBucketFill, buildWheelbarrow } from '../render/models.js';
+import { buildTool, buildBucket, setBucketFill, attachPlayerBarrow, setBarrowFill } from '../render/models.js';
+import { CONTAINERS } from '../data/catalog.js';
 import { sphere, box } from '../render/geo.js';
 
 // ---- workwear painted onto the body (bind-pose masks, glTF space: y up, height ~1.81 m) ----
@@ -115,12 +116,13 @@ export class SkinnedRig {
     if (this.bucket) this.bucket.root.dispose();
     this.bucket = null; this.bucketId = id;
     if (id === 'haende') return;
-    if (id === 'schubkarre') { this.bucket = buildWheelbarrow(this.scene); this.bucket.barrow = true; this.bucket.root.parent = this.root; this.bucket.root.position.set(0, 0, 0.98); return; }
+    const it = CONTAINERS.find((x) => x.id === id);
+    if (it && it.barrow) { this.bucket = attachPlayerBarrow(this.scene, it.barrow, this.root); return; }
     this.bucket = buildBucket(this.scene, id === 'eimer_gross');
   }
   updateBucket(fill, mat) {
     const b = this.bucket; if (!b) return;
-    if (b.barrow) { const f = b.fill, k = Math.max(0, Math.min(1, fill)); f.isVisible = k > 0.01; f.scaling.y = (0.02 + k * 0.3) / 0.02; f.position.y = 0.38 + (0.02 + k * 0.3) / 2; if (mat) f.material = mat; return; }
+    if (b.barrow) { setBarrowFill(b, fill, mat); return; }
     setBucketFill(b, fill, mat);
   }
   startDig(dur) { this.digUntil = performance.now() / 1000 + dur + 0.35; this.digT = 0; }
@@ -186,7 +188,7 @@ export class SkinnedRig {
       const hp = handL.getAbsolutePosition();
       this.bucket.root.position.set(hp.x, hp.y - 0.02, hp.z); this.bucket.root.rotation.set(0, yaw, 0);
     }
-    if (barrow) { this.bucket.wheel.rotation.x += s.speed * dt / 0.19; this.bucket.root.setEnabled(!s.climbing); }
+    if (barrow) { this.bucket.wheel.rotation.x += s.speed * dt / this.bucket.dims.wheelR; this.bucket.root.setEnabled(!s.climbing); }
     if (head) {
       // keep the hat rigidly on the head: store the offset in head space once (bind pose), then reapply each frame
       const wm = head.getWorldMatrix();

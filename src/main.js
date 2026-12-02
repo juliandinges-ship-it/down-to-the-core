@@ -5,6 +5,7 @@ import { TerrainRenderer } from './world/terrain.js';
 import { buildWorldBuildings } from './world/buildings.js';
 import { buildNature, loadNatureModels } from './world/nature.js';
 import { initMaterials, M, canvasTexture } from './render/materials.js';
+import { loadBarrowModels } from './render/models.js';
 import { initGeo } from './render/geo.js';
 import * as TX from './render/textures.js';
 import { buildCharacter, animate, setTool, setBucket, updateBucket, startDig } from './player/character.js';
@@ -128,6 +129,7 @@ async function buildGame(state) {
   setLoading('Natur …', 0.7); await nextFrame();
   let natureModels = null;
   try { natureModels = await loadNatureModels(scene); } catch (e) { console.warn('nature models failed, using procedural trees', e); }
+  try { await loadBarrowModels(scene); } catch (e) { console.warn('wheelbarrow models failed, using simple ones', e); }
   const nature = buildNature(scene, gen, colliders, B.colliders, settings.quality, natureModels, terrain.mat, grid);
   // building lights don't reach grass/trees (saves per-pixel light work; those materials use max. 3 lights: sun, sky, head lamp)
   for (const l of lights) if (l.light && nature.lightLimited) l.light.excludedMeshes.push(...nature.lightLimited);
@@ -330,7 +332,7 @@ async function buildGame(state) {
       }
       // G = pick up / put down containers (same key both ways)
       if (input.hit('KeyG')) {
-        if (game.held()) { game.dispatch({ type: 'dropCont', ...frontSpot(game.holdingBarrow() ? 0.98 : 0.55) }); sfx.click(); }
+        if (game.held()) { game.dispatch({ type: 'dropCont', ...frontSpot(game.holdingBarrow() ? (rig.bucket && rig.bucket.dims ? 0.26 - rig.bucket.dims.gripZ : 0.98) : 0.55) }); sfx.click(); }
         else { const c = contViews.nearest(ctrl.x, ctrl.y, ctrl.z, 2.0); if (c) { game.dispatch({ type: 'takeCont', uid: c.uid, drop: frontSpot(0.6) }); sfx.click(); } }
       }
       if (input.hit('KeyF')) {
@@ -355,7 +357,7 @@ async function buildGame(state) {
     const moving = ml > 0.01;
     const sprint = playing && moving && input.down('sprint') && s.stamina > 1 && f >= 0;
     // calm worker pace: walk 1.6 m/s, Shift = jog 4.0 m/s; wheelbarrow ~1.3 m/s (no jogging)
-    let speed = (rig.skinned ? (sprint && !game.holdingBarrow() ? 4.0 : 1.6) : (sprint && !game.holdingBarrow() ? 6.2 : 3.2)) * game.speedMul() * (game.holdingBarrow() ? (rig.skinned ? 0.8 : 0.85) : 1);
+    let speed = (rig.skinned ? (sprint && !game.holdingBarrow() ? 4.0 : 1.6) : (sprint && !game.holdingBarrow() ? 6.2 : 3.2)) * game.speedMul() * (game.holdingBarrow() ? game.barrowSpeed() * (rig.skinned ? 0.94 : 1) : 1);
     if (s.stamina <= 0.5 && !sprint) speed *= 0.85;
     // ladders: face the ladder and press W/S
     const lad = builder.ladderAt(ctrl.x, ctrl.y, ctrl.z);
