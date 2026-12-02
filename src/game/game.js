@@ -1,6 +1,6 @@
 // Authoritative game state. Every change goes through dispatch(cmd) so that a host
 // can later validate and broadcast the same commands in co-op (host-authoritative).
-import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, skillPrice } from '../data/catalog.js';
+import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, skillPrice } from '../data/catalog.js';
 import { LAYOUT } from '../world/generator.js';
 
 export const DAY_MINUTES = 1440;
@@ -17,8 +17,8 @@ export function newState(seed, name) {
     conts: [], held: null, nextUid: 1,   // container instances: { uid, id, where: 'hand'|'world', x,y,z,yaw, load }
     skills: { kraft: 0, ausdauer: 0, tragkraft: 0, laufen: 0, handel: 0 },
     carry: {}, stamina: 100, health: 100,
-    digs: [], stats: { dugKg: 0, soldKg: 0, earned: 0 },
-    tutorial: { enabled: true, step: 0 },
+    digs: [], stats: { dugKg: 0, soldKg: 0, earned: 0, maxDepth: 0 },
+    tutorial: { enabled: true, step: 0 }, goal: 0,
     pos: null, yaw: 0, created: Date.now(),
   };
 }
@@ -29,6 +29,9 @@ export function normalizeState(s) {
   for (const k in d) if (s[k] === undefined) s[k] = d[k];
   for (const k in d.items) if (s.items[k] === undefined) s.items[k] = 0;
   for (const k in d.skills) if (s.skills[k] === undefined) s.skills[k] = 0;
+  if (s.stats.maxDepth === undefined) s.stats.maxDepth = 0;
+  // goals: older saves skip goals they already fulfil (no reward for those)
+  while (s.goal < GOALS.length && GOALS[s.goal].check(s)) s.goal++;
   // v0.2 -> v0.3: containers become real objects; old ones wait next to the house
   if (!s.conts.length) {
     let i = 0;
@@ -82,6 +85,13 @@ export class Game {
   capacity() { return this.handsCap(); }
   maxStamina() { return 100 + 15 * this.s.skills.ausdauer; }
   speedMul() { return 1 + 0.05 * this.s.skills.laufen; }
+  // a full container slows you down (wheelbarrow up to 25 %, bucket 10 %); carrying skill reduces it
+  loadSlow() {
+    const h = this.held(); if (!h) return 1;
+    const f = Math.min(1, this.loadOf(h.load) / this.capOf(h));
+    const base = this.isBarrow(h) ? 0.25 : 0.1;
+    return 1 - base * f * Math.max(0, 1 - 0.1 * this.s.skills.tragkraft);
+  }
   isOpen() { return this.s.minute >= OPEN_FROM && this.s.minute < OPEN_TO; }
   priceFactor(matId) {
     const i = Object.keys(MATERIALS).indexOf(matId);
@@ -97,6 +107,12 @@ export class Game {
   }
 
   dispatch(cmd) {
+    const r = this._dispatch(cmd);
+    if (r && r.ok !== false) this.goalCheck();
+    return r;
+  }
+
+  _dispatch(cmd) {
     const s = this.s;
     switch (cmd.type) {
       case 'dig': {
@@ -120,6 +136,7 @@ export class Game {
         tg.load[mat] = r3((tg.load[mat] || 0) + kg);
         s.stamina = Math.max(0, s.stamina - t.stamina);
         s.stats.dugKg = r3(s.stats.dugKg + kg);
+        if (this.world.depthAt) s.stats.maxDepth = Math.max(s.stats.maxDepth || 0, r3(this.world.depthAt(x, y, z)));
         this.digCooldown = t.interval;
         this.tutorialCheck();
         const res = { ok: true, mat, kg, x, y, z, into: tg.c ? tg.c.uid : null };
@@ -236,7 +253,19 @@ export class Game {
 
   fail(reason, extra) { const r = { ok: false, reason, ...extra }; this.emit({ type: 'fail', ...r }); return r; }
 
+  // current goal (or null when all are done)
+  goal() { return GOALS[this.s.goal] || null; }
+  goalCheck() {
+    const s = this.s;
+    let g;
+    while ((g = GOALS[s.goal]) && g.check(s)) {
+      s.goal++;
+      if (g.reward) s.money = Math.round((s.money + g.reward) * 100) / 100;
+      this.emit({ type: 'goal', goal: g, next: GOALS[s.goal] || null });
+    }
+  }
   tutorialCheck() {
+    this.goalCheck();
     const t = this.s.tutorial, s = this.s;
     const before = t.step;
     if (t.step === 0 && s.stats.dugKg >= 0.5) t.step = 1;

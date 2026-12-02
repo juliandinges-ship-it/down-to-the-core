@@ -45,10 +45,58 @@ export const PLACEABLES = [
 export const SKILLS = [
   { id: 'kraft',     name: { de: 'Kraft', en: 'Strength' },        desc: { de: '+12 % Abbaumenge, +3 % Tempo mit Schubkarre', en: '+12 % dig yield, +3 % wheelbarrow speed' },       max: 10, base: 5,  mult: 1.8 },
   { id: 'ausdauer',  name: { de: 'Ausdauer', en: 'Stamina' },      desc: { de: '+15 maximale Ausdauer', en: '+15 max stamina' },  max: 8,  base: 4,  mult: 1.7 },
-  { id: 'tragkraft', name: { de: 'Tragfähigkeit', en: 'Carrying' }, desc: { de: '+12 % Tragen mit bloßen Händen (Behälter haben feste Größe)', en: '+12 % bare-hand carrying (containers have a fixed size)' },    max: 10, base: 6,  mult: 1.8 },
+  { id: 'tragkraft', name: { de: 'Tragfähigkeit', en: 'Carrying' }, desc: { de: '+12 % mit bloßen Händen, volle Behälter bremsen 10 % weniger', en: '+12 % bare-hand carrying, full containers slow you 10 % less' },    max: 10, base: 6,  mult: 1.8 },
   { id: 'laufen',    name: { de: 'Laufgeschwindigkeit', en: 'Move speed' }, desc: { de: '+5 % Tempo', en: '+5 % speed' },      max: 6,  base: 8,  mult: 1.9 },
   { id: 'handel',    name: { de: 'Handelsstufe', en: 'Trading' },  desc: { de: '+4 % Verkaufserlös', en: '+4 % sale price' },   max: 8,  base: 25, mult: 2.0 },
 ];
+// ---- Ziele: immer genau eines ist aktiv; check(s) prüft den Spielstand, reward in €. (Plan: docs/SPIELPLAN.md)
+const anyCont = (s, f) => s.conts.some(f);
+export const GOALS = [
+  { id: 'dig1',     reward: 0.5, check: (s) => s.stats.dugKg >= 1,
+    text: { de: 'Grabe 1 kg Erde mit bloßen Händen (linke Maustaste auf deinem Grundstück halten).', en: 'Dig 1 kg of soil with your bare hands (hold left mouse on your property).' } },
+  { id: 'sell1',    reward: 1, check: (s) => s.stats.soldKg > 0,
+    text: { de: 'Verkaufe deinen Aushub beim Rohstoffankauf (Weg nach Osten, dort E).', en: 'Sell your dirt at the raw material buyer (path to the east, press E there).' } },
+  { id: 'tool1',    reward: 1, check: (s) => s.tools.length > 1,
+    text: { de: 'Kaufe im Minenbedarf dein erstes Werkzeug.', en: 'Buy your first tool at the mining supply.' } },
+  { id: 'lamp',     reward: 2, check: (s) => s.gear.includes('taschenlampe'),
+    text: { de: 'Kaufe die Stirnlampe – nachts und unter der Erde brauchst du Licht.', en: 'Buy the head lamp – you need light at night and underground.' } },
+  { id: 'bucket',   reward: 3, check: (s) => anyCont(s, (c) => c.id.startsWith('eimer')),
+    text: { de: 'Kaufe einen Eimer – damit trägst du deutlich mehr.', en: 'Buy a bucket – you can carry much more with it.' } },
+  { id: 'earn50',   reward: 5, check: (s) => s.stats.earned >= 50,
+    text: { de: 'Verdiene insgesamt 50 €.', en: 'Earn 50 € in total.' } },
+  { id: 'depth5',   reward: 8, check: (s) => (s.stats.maxDepth || 0) >= 5,
+    text: { de: 'Grabe 5 m tief. Tipp: Leitern helfen beim Hochkommen.', en: 'Dig 5 m deep. Tip: ladders help you climb out.' } },
+  { id: 'barrow',   reward: 15, check: (s) => anyCont(s, (c) => c.id.startsWith('schubkarre')),
+    text: { de: 'Kaufe eine Schubkarre.', en: 'Buy a wheelbarrow.' } },
+  { id: 'skill',    reward: 10, check: (s) => Object.values(s.skills).some((v) => v > 0),
+    text: { de: 'Verbessere eine Fähigkeit im Minenbedarf.', en: 'Improve a skill at the mining supply.' } },
+  { id: 'depth12',  reward: 25, check: (s) => (s.stats.maxDepth || 0) >= 12,
+    text: { de: 'Grabe 12 m tief – darunter wird es steinig.', en: 'Dig 12 m deep – it gets stony below.' } },
+  { id: 'pick',     reward: 40, check: (s) => s.tools.includes('spitzhacke'),
+    text: { de: 'Kaufe die Spitzhacke, um Feldsteine abzubauen.', en: 'Buy the pickaxe to mine fieldstone.' } },
+  { id: 'earn1000', reward: 60, check: (s) => s.stats.earned >= 1000,
+    text: { de: 'Verdiene insgesamt 1.000 €.', en: 'Earn 1,000 € in total.' } },
+  { id: 'bedrock',  reward: 100, check: (s) => (s.stats.maxDepth || 0) >= 22,
+    text: { de: 'Grabe bis hinunter zum Grundgestein.', en: 'Dig all the way down to the bedrock.' } },
+  { id: 'shaft',    reward: 0, check: (s) => s.money >= 1500,
+    text: { de: 'Spare 1.500 € für den Förderschacht zu Sohle 2 (Sand & Kies).', en: 'Save 1,500 € for the mine shaft to level 2 (sand & gravel).' } },
+];
+
+// Sohlen (Regionen) – Planungsdaten, aktiv ab Meilenstein 2. Tiefe in m, Schacht-Preis in €.
+export const LEVELS = [
+  { n: 1, name: { de: 'Oberboden & Lehm', en: 'Topsoil & clay' }, from: 0, to: 26, shaft: 0 },
+  { n: 2, name: { de: 'Sand & Kies', en: 'Sand & gravel' }, from: 35, to: 80, shaft: 1500 },
+  { n: 3, name: { de: 'Sedimentgestein', en: 'Sedimentary rock' }, from: 80, to: 150, shaft: 8000 },
+  { n: 4, name: { de: 'Kalkstein', en: 'Limestone' }, from: 150, to: 250, shaft: 35000 },
+  { n: 5, name: { de: 'Erzregion', en: 'Ore region' }, from: 250, to: 450, shaft: 140000 },
+  { n: 6, name: { de: 'Kristallregion', en: 'Crystal region' }, from: 450, to: 700, shaft: 500000 },
+  { n: 7, name: { de: 'Tiefengestein', en: 'Deep rock' }, from: 700, to: 1000, shaft: 1.8e6 },
+  { n: 8, name: { de: 'Vulkanregion', en: 'Volcanic region' }, from: 1000, to: 1400, shaft: 6e6 },
+  { n: 9, name: { de: 'Erdmantel', en: 'Mantle' }, from: 1400, to: 2000, shaft: 2e7 },
+  { n: 10, name: { de: 'Äußerer Kernbereich', en: 'Outer core' }, from: 2000, to: 2600, shaft: 7e7 },
+  { n: 11, name: { de: 'Innerer Erdkern', en: 'Inner core' }, from: 2600, to: 3000, shaft: 2.5e8 },
+];
+
 export const skillPrice = (s, lvl) => Math.round(s.base * Math.pow(s.mult, lvl) * 100) / 100;
 
 // ---------- Langfristige Planung (noch nicht spielbar) ----------

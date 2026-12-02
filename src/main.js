@@ -17,7 +17,7 @@ import { ShoulderCamera } from './player/camera.js';
 import { Input } from './core/input.js';
 import { initAudio, sfx, setVolume, setAmbience } from './core/audio.js';
 import { Game, newState, normalizeState, SAVE_KEY } from './game/game.js';
-import { TOOLS, MATERIALS, PLACEABLES, CONTAINERS } from './data/catalog.js';
+import { TOOLS, MATERIALS, PLACEABLES, CONTAINERS, GOALS } from './data/catalog.js';
 import { Builder } from './game/building.js';
 import { ContainerViews, loadMat } from './game/containers.js';
 import { icon } from './ui/icons.js';
@@ -230,6 +230,7 @@ async function buildGame(state) {
     dig: (x, y, z, R, a) => { const b = grid.dig(x, y, z, R, a); if (!b) return false; terrain.markDirty(grid.chunksForBox(b)); nature && nature.grassDirty && nature.grassDirty(); return true; },
     materialAt: (x, y, z) => gen.materialAt(x, y, z, grid.heightAt(x, z)),
     insideProperty: (x, z) => gen.insideProperty(x, z),
+    depthAt: (x, y, z) => grid.heightAt(x, z) - y,
   };
   const game = new Game(state, world);
   const piles = [];
@@ -237,7 +238,7 @@ async function buildGame(state) {
     if (ev.type === 'fail' && ev.reason && t('fail_' + ev.reason)) { ui.toast(t('fail_' + ev.reason), 'bad'); if (ev.reason !== 'cooldown') sfx.error(); }
     if (ev.type === 'sold') { ui.toast(`${t('sold')}: ${fmtKg(ev.kg)} → ${eur(ev.total)}`, 'good'); sfx.coins(); }
     if (ev.type === 'bought' || ev.type === 'skill') sfx.buy();
-    if (ev.type === 'tutorial' && settings.tutorial) ui.toast('✓ ' + (ev.step < 4 ? t('tut' + (ev.step - 1)).split('.')[0] : t('tut4').split('!')[0] + '!'), 'good');
+    if (ev.type === 'goal') { ui.toast(`✓ ${t('goalDone')}${ev.goal.reward ? ' · +' + eur(ev.goal.reward) : ''}`, 'good'); sfx.coins(); }
   });
   const builder = new Builder(scene, grid, game, colliders);
   const contViews = new ContainerViews(scene, grid, game, colliders);
@@ -275,10 +276,17 @@ async function buildGame(state) {
     input.lock();
     setTimeout(() => { if (!input.locked && !ui.isOpen() && G) requestPlay(); }, 250);
   };
-  const doSave = () => {
+  const doSave = (quiet = false) => {
     state.pos = [ctrl.x, ctrl.y, ctrl.z]; state.yaw = camera.yaw;
-    if (writeSave(state)) ui.toast(t('saved'), 'good'); else ui.toast('Speichern fehlgeschlagen (Speicher voll?)', 'bad');
+    const ok = writeSave(state);
+    if (!quiet || !ok) { if (ok) ui.toast(t('saved'), 'good'); else ui.toast('Speichern fehlgeschlagen (Speicher voll?)', 'bad'); }
   };
+  // autosave: every 2 minutes and when the tab is hidden/closed
+  let autoT = 0;
+  const onHide = () => { if (document.visibilityState === 'hidden') doSave(true); };
+  const onPageHide = () => doSave(true);
+  document.addEventListener('visibilitychange', onHide);
+  addEventListener('pagehide', onPageHide);
   const openMenu = () => {
     menuOpen = true;
     ui.openMenu({
@@ -305,7 +313,7 @@ async function buildGame(state) {
   let time = 0, hudT = 0, fpsT = 0, saveT = 0, stepAcc = 0, regenDelay = 0, envT = 0, lastDay = -1, scaleT = 0, aim = null, failT = 0;
   const ctx = {
     dispose() {
-      engine.stopRenderLoop(); removeEventListener('keydown', escHandler); input.onLockChange = null; input.unlock(); scene.dispose();
+      engine.stopRenderLoop(); removeEventListener('keydown', escHandler); document.removeEventListener('visibilitychange', onHide); removeEventListener('pagehide', onPageHide); input.onLockChange = null; input.unlock(); scene.dispose();
     },
   };
 
@@ -383,6 +391,7 @@ async function buildGame(state) {
     // calm worker pace: walk 1.6 m/s, Shift = jog 4.0 m/s; wheelbarrow ~1.3 m/s (no jogging)
     let speed = (rig.skinned ? (sprint && !game.holdingBarrow() ? 4.0 : 1.6) : (sprint && !game.holdingBarrow() ? 6.2 : 3.2)) * game.speedMul() * (game.holdingBarrow() ? game.barrowSpeed() * (rig.skinned ? 0.94 : 1) : 1);
     if (s.stamina <= 0.5 && !sprint) speed *= 0.85;
+    speed *= game.loadSlow();
     if (ctrl.crouch) speed = Math.min(speed, 1.6 * game.speedMul());
     // ladders: face the ladder and press W/S
     const lad = builder.ladderAt(ctrl.x, ctrl.y, ctrl.z);
@@ -422,6 +431,7 @@ async function buildGame(state) {
     rig.root.position.set(ctrl.x, ctrl.y, ctrl.z);
     let dy = camera.yaw - rig.root.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     if (!rig.barrowAnim) rig.root.rotation.y += dy * Math.min(1, dt * 22);
+    autoT += dt; if (autoT > 120) { autoT = 0; doSave(true); }
     if (rig.barrowDropReady && rig.bucket && rig.bucket.root) {
       // set the barrow down exactly where it is now
       const p = rig.bucket.root.getAbsolutePosition();
@@ -544,7 +554,8 @@ async function buildGame(state) {
     if (hudT <= 0) {
       hudT = 0.1;
       ui.updateHUD({ name: s.name, money: s.money, minute: s.minute, day: s.day, depth, tool, container: cont, carried, capacity: tgCap, stamina: s.stamina, maxStamina: game.maxStamina(), health: s.health });
-      ui.tutorial(settings.tutorial && s.tutorial.enabled && s.tutorial.step < 4 ? t('tut' + s.tutorial.step) : null);
+      { const g = game.goal(); const gi = s.goal + 1;
+        ui.tutorial(settings.tutorial ? (g ? `${t('goal')} ${gi}/${GOALS.length}: ${tn(g.text)}${g.reward ? ` · ${t('reward')} ${eur(g.reward)}` : ''}` : t('goalsAllDone')) : null); }
     }
     scaleT -= dt;
     if (scaleT <= 0 && B.scaleScreen) {

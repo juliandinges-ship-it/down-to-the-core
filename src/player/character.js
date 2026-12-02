@@ -123,7 +123,7 @@ export function animate(rig, s) {
   }
   // crouching: low stance, short steps
   if (s.crouch && !s.climbing) {
-    hipsY -= 0.4; spineX += 0.32;
+    hipsY -= 0.19; spineX += 0.32; // hip drop matches the bent legs (thigh+shin 0.44 m each) so feet stay on the ground
     hipL = hipL * 0.6 - 0.85; hipR = hipR * 0.6 - 0.85; kneeL = kneeL * 0.6 + 1.25; kneeR = kneeR * 0.6 + 1.25;
   }
   if (rig.land > 0) { rig.land = Math.max(0, rig.land - dt * 3.5); hipsY -= rig.land * 0.18; kneeL += rig.land * 0.7; kneeR += rig.land * 0.7; hipL -= rig.land * 0.35; hipR -= rig.land * 0.35; }

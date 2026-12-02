@@ -24,6 +24,13 @@
 - **Versionsanzeige** unten links (Version + Zeitpunkt des Updates)
 - **Stirnlampe** muss jetzt für 3 € im Minenbedarf gekauft werden (ersetzt Taschenlampe + automatisches Helmlicht), an/aus mit F; im Dunkeln (Nacht, Tunnel) erscheint unten links der Hinweis „F Stirnlampe einschalten“ bzw. wo es sie gibt
 - **Ducken** (C halten): niedrige Haltung, langsamer, kein Sprinten/Springen, Kamera tiefer; passt durch Tunnel ab ca. 1,2 m Höhe, Aufstehen nur mit genug Kopffreiheit
+
+## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
+- **Spielplan** festgelegt (docs/SPIELPLAN.md): 11 Sohlen bis zum Erdkern über Förderschacht + Aufzug, Materialien/Preise/Härten, Werkzeuge je Sohle, ausgewogene Automatisierung, Meilensteine M1–M6
+- **Ziel-System** ersetzt das Tutorial: immer ein aktuelles Ziel oben links (14 Ziele bis „Förderschacht ansparen“) mit kleiner Belohnung; ältere Spielstände überspringen bereits erfüllte Ziele
+- **Volle Behälter bremsen** (Schubkarre bis 25 %, Eimer 10 %); „Tragfähigkeit“ verringert das um 10 % pro Stufe und bleibt +12 % für bloße Hände
+- **Automatisches Speichern** alle 2 Minuten und beim Schließen/Wechseln des Tabs
+- Fix: Beine versinken beim Ducken nicht mehr im Boden
 - **Natur (Quaternius):** 5 Laubbaum- und 5 Kiefernarten, Büsche (auch blühend), Felsen, Blumengruppen, Farne und Pflanzen statt der Kugel-Bäume; Detailstufen nach Entfernung, alte Bäume bleiben als Rückfall
 - **Look-Pass:** Farbabstimmung wie im Film (etwas weniger Sättigung, kühle Schatten, warme Lichter), wärmeres Sonnenlicht, dichterer atmosphärischer Dunst; Vegetation, Rinde und Felsen realistischer eingefärbt (weg vom Comic-Look); weniger Bloom/Kontrast
 - **Leistung:** weniger Bäume/Pflanzen im Hintergrund (Fokus aufs Tal), Pflanzen bis 80 m, Büsche bis 180 m, Schatten bis 95 m, 2 Schattenstufen auf „Hoch“

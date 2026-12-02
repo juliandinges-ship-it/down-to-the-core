@@ -1,0 +1,87 @@
+# Down to the Core – Spielplan (Stand 02.12.2026)
+
+Verbindliche Grundlage für Wirtschaft, Fortschritt und Meilensteine. Alle Zahlen sind **Startwerte fürs Balancing**
+und werden beim Testen angepasst. Entscheidungen von Julian (02.12.2026):
+
+- **Tiefe über Schacht + Sohlen:** oben freies Graben auf dem Grundstück, tiefer nur über Förderschacht mit Lastenaufzug;
+  jede Region ist eine eigene, frei grabbare Sohle.
+- **Ausgewogene Mischung** aus selbst graben (mit sohlen-typischen Werkzeugen) und Automatisierung.
+  Beispiel-Ziel: Spieler bohrt selbst, der Schutt wird automatisch nach oben gebracht und verkauft.
+- Fundstücke/Easter-Eggs kommen später (nach dem Kern-Spiel).
+
+## 1. Die Sohlen (Regionen)
+
+| Sohle | Region | Tiefe | Gesteine (Massenware) | Wertvolles | Härte | Schacht-Preis |
+|---|---|---|---|---|---|---|
+| 1 | Oberboden & Lehm (Grundstück) | 0–26 m | Erde 0,25 €, Lehm 0,40 € | Feldstein 0,90 € | 1–3 | – |
+| 2 | Sand & Kies | 35–80 m | Sand 0,55 €, Kies 0,75 € | Feldstein 0,90 € | 2–3 | 1.500 € |
+| 3 | Sedimentgestein | 80–150 m | Sandstein 1,40 €, Schiefer 1,80 € | Kohle 3,50 € | 4 | 8.000 € |
+| 4 | Kalkstein | 150–250 m | Kalkstein 2,50 € | Kohle, Kupfererz 7 € | 5 | 35.000 € |
+| 5 | Erzregion | 250–450 m | Erzgestein 3 € | Eisen 6 €, Zinn 9 €, Zink 10 €, Blei 8 €, Nickel 14 € | 6 | 140.000 € |
+| 6 | Kristallregion | 450–700 m | Quarzgestein 6 € | Quarz 16 €, Silber 30 €, Amethyst 45 €, Topas 70 € | 7 | 500.000 € |
+| 7 | Tiefengestein | 700–1000 m | Granit 9 € | Gold 130 €, Smaragd 160 € | 8 | 1,8 Mio € |
+| 8 | Vulkanregion | 1000–1400 m | Basalt 14 € | Schwefel 35 €, Obsidian 50 €, Saphir 260 €, Rubin 320 € | 9 | 6 Mio € |
+| 9 | Erdmantel | 1400–2000 m | Mantelgestein 25 € | Platin 420 €, Diamant 900 € | 10 | 20 Mio € |
+| 10 | Äußerer Kernbereich | 2000–2600 m | Kernschlacke 60 € | Magma-Kristall 1.600 € | 11 | 70 Mio € |
+| 11 | Innerer Erdkern | 2600–3000 m | Kernmetall 5.000 € | – | 12 | 250 Mio € |
+
+Preise = €/kg beim Rohstoffankauf (schwanken täglich ±6 %, Handelsstufe +4 %/Stufe).
+Faustregel: Jede Sohle bringt pro kg etwa das 2,5–3-Fache, der Schacht kostet etwa das 4-Fache der vorigen.
+**Spielende:** Kernmetall aus dem Inneren Erdkern fördern („Down to the Core“).
+
+Jede Sohle ist ein eigener grabbarer Bereich (ca. 50 × 50 × 30 m) mit Aufzugstation. Gefahren ab Sohle 3:
+Einsturz (Stützen), ab 5 Wasser (Pumpe), ab 6 Gas (Belüftung), ab 8 Hitze (Kühlung/Schutzanzug).
+
+## 2. Werkzeuge (Härte = was man abbauen kann)
+
+| Werkzeug | Härte | ab Sohle | Art |
+|---|---|---|---|
+| Hände, Löffel, Kinderschaufel | 1 | 1 | Hand |
+| Gartenschaufel, Große Schaufel, Spaten | 2 | 1 | Hand |
+| Spitzhacke | 3 | 1–2 | Hand |
+| Verbesserte Spitzhacke | 4 | 3 | Hand |
+| Presslufthammer | 6 | 4–5 | Strom/Druckluft |
+| Elektrische Bohrmaschine | 7 | 6 | Strom |
+| Professioneller Bohrer | 8 | 7 | Strom |
+| Industrieller Bohrer | 10 | 8–9 | Strom, schwer |
+| Tunnelbohrmaschine | 12 | 10–11 | Fahrzeug |
+| Dynamit (Verbrauchsgut) | bis 9 | 3+ | großer Abtrag, Einsturzgefahr |
+| Minibagger / Bagger | 3 | 1–2 | Fahrzeug für Massenware |
+
+## 3. Transport & Automatisierung (ausgewogen)
+
+Stufen, jeweils ein spürbarer Sprung:
+1. **Von Hand:** Hände → Eimer → Schubkarren (fertig).
+2. **Am Schacht:** Lastenaufzug (Material + Spieler), Lore auf Schienen auf der Sohle.
+3. **Halbautomatisch:** Abwurfschacht/Trichter neben dem Arbeitsplatz → Förderband → Aufzug → Übergabestation oben,
+   die automatisch an den Rohstoffankauf verkauft (kleine Gebühr). *Der Spieler gräbt/bohrt, der Rest läuft.*
+4. **Vollautomatisch (spät):** Bohranlagen, die selbst abbauen; Sieb/Steinbrecher/Sortierer trennen Wertvolles
+   von Massenware; Strom über Generatoren (Kohle aus Sohle 3 → später Geothermie).
+
+## 4. Fähigkeiten (überarbeitet)
+
+| Fähigkeit | Wirkung |
+|---|---|
+| Kraft | +12 % Abbaumenge, +3 % Tempo mit Schubkarre |
+| Ausdauer | +15 max. Ausdauer |
+| Tragfähigkeit | +12 % mit bloßen Händen; beladene Behälter bremsen 10 % weniger (volle Karre ist sonst bis zu 25 % langsamer) |
+| Laufgeschwindigkeit | +5 % Tempo |
+| Handelsstufe | +4 % Verkaufserlös |
+| später | Grabungsgeschwindigkeit, Werkzeughandhabung, Widerstandsfähigkeit (Gefahren), Baugeschwindigkeit |
+
+## 5. Ziele (führen durchs Spiel)
+
+Immer genau **ein aktuelles Ziel** oben links, mit kleiner Belohnung. Die Ziele ersetzen das Tutorial und
+führen bis zum Kern. M1 enthält die Ziele bis „Förderschacht ansparen“; weitere kommen mit jeder Sohle.
+
+## 6. Meilensteine
+
+- **M1 Fundament:** dieser Plan, Material-/Werkzeugdaten, Ziel-System, Fähigkeiten-Überarbeitung, Last bremst,
+  automatisches Speichern.
+- **M2 Schacht & erste Sohlen:** Förderschacht, Lastenaufzug, Sohlen-System (Wechsel zwischen Bereichen),
+  Sohle 2 und 3, Einsturz + Stützen, Licht unter Tage.
+- **M3 Maschinen:** Trichter, Förderband, Übergabestation (Auto-Verkauf), Sieb, Steinbrecher, Strom.
+- **M4 Tiefe:** Sohlen 4–9, neue Werkzeuge, Gefahren (Wasser, Gas, Hitze).
+- **M5 Kern:** Sohlen 10–11, Spielende, Statistik, Neustart-Bonus.
+- **M6 Release:** Hauptmenü, Tastenbelegung, Musik/Sound, Desktop-Build, Steam-Seite, Errungenschaften, Testrunde.
+- **Parallel:** Grafik (Gebäude, Maschinen via ChatGPT; am Ende Spielfigur), Fundstücke/Easter-Eggs nach M5.
