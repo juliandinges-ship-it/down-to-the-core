@@ -39,7 +39,7 @@ export class ContainerViews {
       let v = this.views.get(c.uid);
       if (!v) { v = this.make(c); this.views.set(c.uid, v); }
       const r = v.model.root;
-      r.position.set(c.x, c.y + (v.barrow ? 0 : 0.355), c.z); r.rotation.y = c.yaw; r.rotation.x = 0;
+      r.position.set(c.x, c.y + (v.barrow ? 0 : (v.model.gripH ?? 0.355)), c.z); r.rotation.y = c.yaw; r.rotation.x = 0;
       if (v.collider) { v.collider.x = c.x + Math.sin(c.yaw) * 0.1; v.collider.z = c.z + Math.cos(c.yaw) * 0.1; }
       const f = this.game.loadOf(c.load) / this.game.capOf(c);
       if (v.barrow) {

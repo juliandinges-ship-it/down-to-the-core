@@ -6,6 +6,7 @@ import { buildWorldBuildings } from './world/buildings.js';
 import { buildNature, loadNatureModels } from './world/nature.js';
 import { initMaterials, M, canvasTexture } from './render/materials.js';
 import { loadBarrowModels } from './render/models.js';
+import { loadModelLibrary } from './render/library.js';
 import { initGeo } from './render/geo.js';
 import * as TX from './render/textures.js';
 import { buildCharacter, animate, setTool, setBucket, updateBucket, startDig } from './player/character.js';
@@ -124,12 +125,13 @@ async function buildGame(state) {
   terrain.buildAll();
   setLoading('Gebäude …', 0.55); await nextFrame();
   const lights = [];
+  setLoading('Modelle …', 0.62); await nextFrame();
+  try { await Promise.all([loadBarrowModels(scene), loadModelLibrary(scene)]); } catch (e) { console.warn('models failed, using simple ones', e); }
   const B = buildWorldBuildings(scene, gen, lights);
   const colliders = [...B.colliders];
   setLoading('Natur …', 0.7); await nextFrame();
   let natureModels = null;
   try { natureModels = await loadNatureModels(scene); } catch (e) { console.warn('nature models failed, using procedural trees', e); }
-  try { await loadBarrowModels(scene); } catch (e) { console.warn('wheelbarrow models failed, using simple ones', e); }
   const nature = buildNature(scene, gen, colliders, B.colliders, settings.quality, natureModels, terrain.mat, grid);
   // building lights don't reach grass/trees (saves per-pixel light work; those materials use max. 3 lights: sun, sky, head lamp)
   for (const l of lights) if (l.light && nature.lightLimited) l.light.excludedMeshes.push(...nature.lightLimited);

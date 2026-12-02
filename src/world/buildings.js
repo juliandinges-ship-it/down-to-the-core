@@ -3,6 +3,7 @@ import { box, cyl, sphere, prism, plane, blob, mergeStatic } from '../render/geo
 import { M, pbr, canvasTexture } from '../render/materials.js';
 import { paintSign } from '../render/textures.js';
 import { buildTool } from '../render/models.js';
+import { place, hasModel } from '../render/library.js';
 import { LAYOUT } from './generator.js';
 
 const ROOTS = [];
@@ -40,6 +41,20 @@ function windowUnit(p, x, y, z, ry, w = 1.1, h = 1.2) {
 export function buildWorldBuildings(scene, gen, lights) {
   const m = M();
   const colliders = [], interact = [];
+  // Props (glTF models): placed on the terrain in a building's local frame; rot in multiples of 90°.
+  // hw/hd = half width/depth of the footprint for a box collider (0 = no collider), top = collider height.
+  const prop = (name, r, lx, lz, rot = 0, hw = 0, hd = 0, top = 1, dy = 0) => {
+    if (!hasModel(name)) return null;
+    const w = toWorld(r, lx, lz);
+    const holder = new BABYLON.TransformNode('prop_' + name, scene); holder.parent = r;
+    holder.position.set(lx, gen.height(w[0], w[1]) - r.position.y + dy, lz); holder.rotation.y = rot;
+    const c = place(name, scene, { parent: holder });
+    if (hw > 0) {
+      const sw = Math.abs(Math.sin(rot)) > 0.5; const ax = sw ? hd : hw, az = sw ? hw : hd;
+      colliders.push(aabb(r, lx - ax, lx + ax, lz - az, lz + az, top));
+    }
+    return c;
+  };
   // backface culling off for materials used on prisms (safe for closed shapes)
   for (const k of ['plaster', 'corrBlue', 'corrugated', 'concrete']) m[k].backFaceCulling = false;
 
@@ -69,6 +84,10 @@ export function buildWorldBuildings(scene, gen, lights) {
     // bench + mailbox
     box('benchSeat', 1.4, 0.06, 0.38, r, [-2.1, 0.48, 3.55], m.wood); box('benchL1', 0.06, 0.45, 0.34, r, [-2.7, 0.24, 3.55], m.woodDark); box('benchL2', 0.06, 0.45, 0.34, r, [-1.5, 0.24, 3.55], m.woodDark);
     cyl('mailPost', 0.06, 0.06, 1.1, r, [1.9, 0.55, 6.1], m.steelDark); box('mailbox', 0.32, 0.25, 0.42, r, [1.9, 1.2, 6.1], m.red);
+    prop('deko_werkbank', r, 5.0, 0.6, -Math.PI / 2, 0.75, 0.33, 0.9);
+    prop('deko_holzkiste', r, 5.0, -1.2, Math.PI / 2, 0.3, 0.2, 0.4);
+    prop('deko_palette', r, -5.1, 1.0, Math.PI / 2, 0.6, 0.4, 0.15);
+    prop('deko_sack', r, -5.0, 1.2, Math.PI / 2, 0, 0, 1, 0.144);
     const pl = new BABYLON.PointLight('houseLight', new BABYLON.Vector3(0, 0, 0), scene); pl.parent = r; pl.position.set(0.8, 2.1, 3.6); pl.range = 14; pl.diffuse = new BABYLON.Color3(1, 0.82, 0.6);
     lights.push({ light: pl, power: 9, mesh: lamp });
     colliders.push(aabb(r, -3.7, 3.7, -3.2, 3.2, 5));
@@ -101,8 +120,12 @@ export function buildWorldBuildings(scene, gen, lights) {
     box('counter', 3, 1.05, 0.8, r, [3.6, 0.65, 2.3], m.wood, null, false);
     const ceil = box('ceilingLight', 9, 0.05, 0.4, r, [0, 4.0, 0.5], m.lampOn, null, false);
     // outside display
-    box('pallet', 1.2, 0.15, 1.0, r, [-4.2, 0.2, 5.6], m.wood);
-    for (let i = 0; i < 4; i++) { const s = BABYLON.MeshBuilder.CreateCapsule('sack', { height: 0.75, radius: 0.2 }, scene); s.parent = r; s.rotation.z = Math.PI / 2; s.position.set(-4.2, 0.45 + (i >> 1) * 0.36, 5.35 + (i & 1) * 0.5); s.material = m.rope; }
+    if (!prop('deko_sackstapel', r, -4.2, 5.6, 0)) {
+      box('pallet', 1.2, 0.15, 1.0, r, [-4.2, 0.2, 5.6], m.wood);
+      for (let i = 0; i < 4; i++) { const s = BABYLON.MeshBuilder.CreateCapsule('sack', { height: 0.75, radius: 0.2 }, scene); s.parent = r; s.rotation.z = Math.PI / 2; s.position.set(-4.2, 0.45 + (i >> 1) * 0.36, 5.35 + (i & 1) * 0.5); s.material = m.rope; }
+    }
+    prop('deko_holzkiste', r, -5.6, 5.4, 0.0, 0.3, 0.2, 0.4);
+    prop('deko_fass', r, -5.65, 6.2, 0, 0.3, 0.3, 0.9);
     box('rackBack', 1.8, 1.6, 0.06, r, [4.4, 0.95, 5.2], m.wood);
     for (const [i, id] of ['schaufel', 'spaten', 'spitzhacke'].entries()) {
       const t = buildTool(id, scene, 'rack'); t.parent = r; t.position.set(3.8 + i * 0.55, 1.75, 5.3); t.rotation.z = 0.05;
@@ -131,14 +154,22 @@ export function buildWorldBuildings(scene, gen, lights) {
     box('pDoor', 1.0, 2.1, 0.08, r, [2.2, 1.2, 7.05], m.steel); box('pDoorFrame', 1.15, 2.2, 0.05, r, [2.2, 1.25, 7.02], m.orange);
     box('offWin', 2.0, 1.1, 0.06, r, [4.4, 1.9, 7.04], m.window, null, false);
     plane('sign', 7.4, 1.3, r, [0, 5.45, 7.12], signMat('buyerSign', 'ROHSTOFFANKAUF', 'Erde · Gestein · Metalle', '#e8eaec', '#23303b'), [0, Math.PI, 0]);
-    // truck scale
-    box('scaleFrame', 4.2, 0.3, 5.4, r, [-2.3, 0.0, 10.4], m.concrete);
-    box('scalePlate', 3.8, 0.06, 5.0, r, [-2.3, 0.17, 10.4], m.steel, null, false);
-    cyl('scalePole', 0.1, 0.1, 1.6, r, [0.6, 0.8, 10.4], m.steelDark);
-    box('scaleBox', 0.9, 0.55, 0.18, r, [0.6, 1.75, 10.4], m.steelDark);
+    // platform scale (model) – our own readable display sits on its column
     const scr = new BABYLON.DynamicTexture('scaleScreen', { width: 256, height: 128 }, scene, false);
     const scrMat = pbr('scaleScreenMat', { color: '#000000', roughness: 0.3 }); scrMat.emissiveTexture = scr; scrMat.emissiveColor = new BABYLON.Color3(1, 1, 1);
-    plane('scaleDisp', 0.78, 0.4, r, [0.6, 1.75, 10.5], scrMat, [0, Math.PI, 0]);
+    const pw = prop('deko_plattformwaage', r, -2.3, 10.4, 0);
+    if (pw) {
+      if (pw.nodes.Display) pw.nodes.Display.setEnabled(false);
+      // model display at glTF (0.582, 1.21, -0.442) → Babylon x mirrored
+      const hy = pw.root.parent.position.y;
+      plane('scaleDisp', 0.34, 0.15, r, [-2.3 - 0.582, hy + 1.21, 10.4 - 0.442 + 0.02], scrMat, [0, Math.PI, 0]);
+    } else {
+      box('scaleFrame', 4.2, 0.3, 5.4, r, [-2.3, 0.0, 10.4], m.concrete);
+      box('scalePlate', 3.8, 0.06, 5.0, r, [-2.3, 0.17, 10.4], m.steel, null, false);
+      cyl('scalePole', 0.1, 0.1, 1.6, r, [0.6, 0.8, 10.4], m.steelDark);
+      box('scaleBox', 0.9, 0.55, 0.18, r, [0.6, 1.75, 10.4], m.steelDark);
+      plane('scaleDisp', 0.78, 0.4, r, [0.6, 1.75, 10.5], scrMat, [0, Math.PI, 0]);
+    }
     scaleScreen = scr;
     // material bays with heaps
     const heaps = [m.dirtHeap, m.clayHeap, m.gravelHeap];
@@ -150,6 +181,11 @@ export function buildWorldBuildings(scene, gen, lights) {
       heap.parent = r; heap.position.set(-8.5, -0.25, bz + 0.1); heap.scaling.set(0.95, 0.55, 1); heap.material = heaps[b]; heap.receiveShadows = true;
     }
     box('bayWallEnd', 3.2, 1.6, 0.8, r, [-8.2, 0.8, 8.0], m.concrete);
+    prop('deko_fass', r, 6.1, 6.3, 0, 0.3, 0.3, 0.9);
+    prop('deko_fass', r, 6.75, 6.0, 0, 0.3, 0.3, 0.9);
+    prop('deko_palette', r, 6.4, 8.6, 0, 0.6, 0.4, 0.15);
+    prop('deko_holzkiste', r, 6.4, 8.6, 0, 0, 0, 1, 0.144);
+    prop('deko_bauzaun', r, -8.6, 10.6, 0, 1.8, 0.3, 2);
     // office container
     box('office', 3.0, 2.6, 2.4, r, [8.0, 1.45, 4.5], m.corrugated);
     box('officeWin', 1.4, 0.8, 0.05, r, [8.0, 1.7, 5.72], m.window, null, false);

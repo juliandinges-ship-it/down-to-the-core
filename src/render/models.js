@@ -1,11 +1,18 @@
 // Procedural props: hand tools and buckets (placeholders until real models are imported).
 import { box, cyl, sphere, addCaster } from './geo.js';
 import { M } from './materials.js';
+import { hasModel, place, localPoint } from './library.js';
 
 // Tool node: grip at origin, tool extends along local -y.
 export function buildTool(id, scene, name = 'tool') {
   const m = M();
   const root = new BABYLON.TransformNode(name + '_' + id, scene);
+  if (hasModel('werkzeug_' + id)) {
+    // model: grip at origin, head along +Y, working side +Z → turn upside down (about Z) to match "extends along -y"
+    const holder = new BABYLON.TransformNode('toolHolder', scene); holder.parent = root; holder.rotation.z = Math.PI;
+    place('werkzeug_' + id, scene, { parent: holder, cast: id !== 'loeffel' });
+    return root;
+  }
   const sc = (mesh, s) => { mesh.scaling.set(s[0], s[1], s[2]); return mesh; };
   switch (id) {
     case 'loeffel':
@@ -43,8 +50,23 @@ export function buildTool(id, scene, name = 'tool') {
   return root;
 }
 
+// Bucket models: inner fill volume (bottom/rim height, inner radius at rim/bottom), relative to the model's floor.
+const BUCKET = { eimer_klein: { bottom: 0.01, rim: 0.2, rTop: 0.104, rBot: 0.086 }, eimer_gross: { bottom: 0.02, rim: 0.252, rTop: 0.148, rBot: 0.12 } };
 export function buildBucket(scene, large = false) {
   const m = M();
+  const lib = large ? 'eimer_gross' : 'eimer_klein';
+  if (hasModel(lib)) {
+    // root = handle grip (the bucket hangs below the hand)
+    const root = new BABYLON.TransformNode('bucket', scene);
+    const holder = new BABYLON.TransformNode('bucketHolder', scene); holder.parent = root;
+    const copy = place(lib, scene, { parent: holder });
+    const g = localPoint(copy, 'Grip') || new BABYLON.Vector3(0, large ? 0.38 : 0.29, 0);
+    holder.position.set(-g.x, -g.y, -g.z);
+    const D = BUCKET[lib];
+    const fill = BABYLON.MeshBuilder.CreateCylinder('bucketFill', { diameterTop: D.rTop * 2, diameterBottom: D.rBot * 2, height: D.rim - D.bottom, tessellation: 20 }, scene);
+    fill.parent = holder; fill.material = m.dirtHeap; fill.isPickable = false; fill.isVisible = false;
+    return { root, fill, s: 1, glb: true, dims: D, gripH: g.y };
+  }
   const root = new BABYLON.TransformNode('bucket', scene);
   const s = large ? 1.3 : 1;
   const body = cyl('bucketBody', 0.28 * s, 0.22 * s, 0.28 * s, root, [0, -0.2 * s, 0], m.bucket, null, 20);
@@ -55,6 +77,15 @@ export function buildBucket(scene, large = false) {
 }
 
 export function setBucketFill(b, f, colorMat) {
+  if (b.glb) {
+    const D = b.dims, k = Math.max(0, Math.min(1, f)), H = D.rim - D.bottom;
+    b.fill.isVisible = k > 0.01;
+    const sx = (D.rBot + (D.rTop - D.rBot) * k) / D.rTop;
+    b.fill.scaling.set(sx, Math.max(0.02, k), sx);
+    b.fill.position.y = D.bottom + H * Math.max(0.02, k) / 2;
+    if (colorMat) b.fill.material = colorMat;
+    return;
+  }
   const s = b.s;
   const h = Math.max(0.001, f) * 0.25 * s;
   b.fill.isVisible = f > 0.01;
@@ -73,6 +104,27 @@ export function buildPlaceable(scene, type, opts = {}) {
   const cast = !ghost;
   const mat = (x) => ghost || x;
   const root = new BABYLON.TransformNode('pl_' + type, scene);
+  const lib = { leiter: 'bauteil_leiter', stuetze: 'bauteil_stuetze', baustrahler: 'bauteil_baustrahler' }[type];
+  if (lib && hasModel(lib)) {
+    const o = { cast, material: ghost || undefined };
+    if (type === 'leiter') {
+      const lean = new BABYLON.TransformNode('lean', scene); lean.parent = root; lean.rotation.x = LADDER.lean;
+      place(lib, scene, { ...o, parent: lean });
+    } else if (type === 'stuetze') {
+      const h = opts.h || 2.4;
+      const c = place(lib, scene, { ...o, parent: root });
+      // model is 2.40 m: stretch the post, move the head beam to the requested height
+      if (c.nodes.Post) c.nodes.Post.scaling.y = Math.max(0.3, (h - 0.16) / 2.24);
+      if (c.nodes.Cap) c.nodes.Cap.position.y += h - 2.4;
+    } else {
+      const c = place(lib, scene, { ...o, parent: root });
+      const head = c.nodes.Head;
+      if (head) { head.rotationQuaternion = null; head.rotation.x = 0.45; }
+      if (!ghost) for (const mm of c.meshes) if (mm.material && mm.material.name === 'Lens') { mm.material.emissiveColor = new BABYLON.Color3(1, 0.95, 0.82); }
+      root.metadata = { head: c.nodes.LightPoint || head || root };
+    }
+    return root;
+  }
   if (type === 'leiter') {
     const lean = new BABYLON.TransformNode('lean', scene); lean.parent = root; lean.rotation.x = LADDER.lean;
     const H = LADDER.height;
