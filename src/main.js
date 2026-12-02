@@ -139,6 +139,13 @@ async function buildGame(state) {
     probe.renderList.push(box); probe.refreshRate = BABYLON.RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
     scene.environmentTexture = probe.cubeTexture;
   }
+  // Image-based lighting from a real sky photo (Poly Haven, CC0): reflections + ambient light.
+  // The visible sky stays the dynamic SkyMaterial (day/night).
+  try {
+    const envTex = new BABYLON.EquiRectangularCubeTexture('assets/sky/kloofendal_48d_2k.jpg', scene, 256, false, true,
+      () => { scene.environmentTexture = envTex; },
+      () => console.warn('sky env failed, keeping procedural probe'));
+  } catch (e) { console.warn('env texture failed', e); }
 
   // player
   setLoading('Spieler …', 0.82); await nextFrame();

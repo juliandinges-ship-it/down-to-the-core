@@ -8,6 +8,7 @@
 | Poly Haven – Brown Mud (Texture) | CC0 | ja | Gelände: Erde |
 | Poly Haven – Dirt Floor (Texture) | CC0 | ja | Gelände: Lehm, Feldwege |
 | Poly Haven – Rock Face 03 (Texture) | CC0 | ja | Gelände: Fels/Feldstein |
+| Poly Haven – Kloofendal 48d Partly Cloudy (HDRI, JPG-Version) | CC0 | ja | Umgebungslicht/Spiegelungen |
 | ambientCG (Materialien) | CC0 | ja | geplant |
 | Quaternius (Modelle, Animationen) | CC0 | ja | geplant |
 
