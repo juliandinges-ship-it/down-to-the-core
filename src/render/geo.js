@@ -111,3 +111,29 @@ export function blob(name, radius, noise, seed, amount, opts = {}) {
 }
 
 export function addCaster(m) { if (shadow) shadow.addShadowCaster(m); }
+
+// Merge all static child meshes of the given nodes by material (one draw call per material instead of one per part).
+// Meshes in `keep` stay separate (their material is changed at runtime via the mesh reference).
+export function mergeStatic(nodes, keep = new Set()) {
+  const groups = new Map();
+  const casters = shadow ? new Set(shadow.getShadowMap().renderList) : new Set();
+  for (const n of nodes) for (const m of n.getChildMeshes(false)) {
+    if (keep.has(m) || m.getClassName() !== 'Mesh' || !m.isVisible || !m.material || !m.getTotalVertices() || m.skeleton || m.hasThinInstances || m.instances.length) continue;
+    m.computeWorldMatrix(true);
+    if (m.getWorldMatrix().determinant() < 0) continue;
+    const kinds = m.getVerticesDataKinds().slice().sort().join(',');
+    const key = m.material.uniqueId + '|' + kinds + '|' + casters.has(m) + '|' + m.material.backFaceCulling;
+    let g = groups.get(key); if (!g) groups.set(key, g = { list: [], cast: casters.has(m) }); g.list.push(m);
+  }
+  let before = 0, after = 0;
+  for (const g of groups.values()) {
+    before += g.list.length;
+    if (g.list.length < 2) { after++; continue; }
+    const merged = BABYLON.Mesh.MergeMeshes(g.list, true, true);
+    if (!merged) { after += g.list.length; continue; }
+    merged.receiveShadows = true; merged.isPickable = false; merged.freezeWorldMatrix();
+    if (g.cast && shadow) shadow.addShadowCaster(merged);
+    after++;
+  }
+  return { before, after };
+}

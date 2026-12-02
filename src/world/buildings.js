@@ -1,12 +1,13 @@
 // House, "Minenbedarf" (shop) and "Rohstoffankauf" (raw material buyer) + property fence.
-import { box, cyl, sphere, prism, plane, blob } from '../render/geo.js';
+import { box, cyl, sphere, prism, plane, blob, mergeStatic } from '../render/geo.js';
 import { M, pbr, canvasTexture } from '../render/materials.js';
 import { paintSign } from '../render/textures.js';
 import { buildTool } from '../render/models.js';
 import { LAYOUT } from './generator.js';
 
+const ROOTS = [];
 function root(scene, name, x, y, z, rot) {
-  const n = new BABYLON.TransformNode(name, scene);
+  const n = new BABYLON.TransformNode(name, scene); ROOTS.push(n);
   n.position.set(x, y, z); n.rotation.y = rot;
   return n;
 }
@@ -191,5 +192,11 @@ export function buildWorldBuildings(scene, gen, lights) {
     plane('spBoard', 1.4, 0.55, sp, [0, 1.45, 0.05], signMat('propSignMat', 'GRUNDSTÜCK', '25 × 25 m', '#5b4430', '#f3e6c8'), [0, Math.PI, 0]);
   }
 
+  // fewer draw calls: merge the many small static parts per material
+  try {
+    const keep = new Set(lights.map((l) => l.mesh).filter(Boolean));
+    const st = mergeStatic(ROOTS, keep);
+    console.info('buildings merged', st);
+  } catch (e) { console.warn('merge failed', e); }
   return { colliders, interact, scaleScreen };
 }

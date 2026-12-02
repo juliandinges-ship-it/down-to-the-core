@@ -21,7 +21,7 @@ class LeafWind extends BABYLON.MaterialPluginBase {
           vec3 wp = worldPos.xyz;
           // whole tree sways slowly (same for trunk top, branches and leaves: phase from the tree's base position)
           vec2 tb = vec2(finalWorld[3][0], finalWorld[3][2]);
-          float sw = sin(dttcLeafTime * 1.3 + tb.x * 0.21 + tb.y * 0.13) * 0.06 + sin(dttcLeafTime * 0.7 + tb.y * 0.17) * 0.04;
+          float sw = sin(dttcLeafTime * 1.1 + tb.x * 0.21 + tb.y * 0.13) * 0.09 + sin(dttcLeafTime * 0.6 + tb.y * 0.17) * 0.06;
           worldPos.x += sw * h * h; worldPos.z += sw * 0.6 * h * h;
           #ifdef DTTC_FLUTTER
           float ph = dot(floor(wp * 1.7), vec3(1.31, 0.73, 2.17));

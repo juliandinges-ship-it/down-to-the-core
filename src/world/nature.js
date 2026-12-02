@@ -24,10 +24,12 @@ class WindPlugin extends BABYLON.MaterialPluginBase {
         {
           float h = clamp(position.y / 0.55, 0.0, 1.0); h *= h;
           vec2 wp = worldPos.xz;
-          float gust = 0.55 + 0.45 * sin(dttcTime * 0.7 + wp.x * 0.05 + wp.y * 0.03);
-          float sway = sin(dttcTime * 2.3 + wp.x * 0.45 + wp.y * 0.37) * 0.07 + sin(dttcTime * 3.7 + wp.x * 1.3) * 0.025;
-          worldPos.x += (sway + 0.05 * gust) * h;
-          worldPos.z += sway * 0.6 * h;
+          // small, local motion: neighbouring clumps move out of step so the meadow never "heaves" as a whole
+          float ph = dot(floor(wp * 2.3), vec2(1.7, 2.9));
+          float gust = 0.5 + 0.5 * sin(dttcTime * 0.6 + wp.x * 0.11 + wp.y * 0.07);
+          float sway = sin(dttcTime * 2.1 + ph) * 0.022 + sin(dttcTime * 3.4 + ph * 1.9) * 0.01;
+          worldPos.x += (sway + 0.012 * gust) * h;
+          worldPos.z += sway * 0.7 * h;
         }
         #endif`,
     };

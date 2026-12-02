@@ -57,7 +57,7 @@ class TerrainPlugin extends BABYLON.MaterialPluginBase {
             vec3 g2 = dttcTri(dttcGrass, vPositionW * ${(S.grass * 0.23).toFixed(3)}, dTw);
             // meadows read greener with distance (the photo's dry patches average out to beige in the mips)
             float dGF = smoothstep(18.0, 110.0, length(vPositionW - vEyePosition.xyz));
-            dC += mix(g1, g2, 0.35 + dGF * 0.3) * mix(vec3(0.93, 1.04, 0.86), vec3(0.74, 1.0, 0.56), dGF) * dW.r;
+            dC += mix(g1, g2, 0.35) * mix(vec3(0.93, 1.04, 0.86), vec3(0.74, 1.0, 0.56), dGF) * dW.r;
           }
           if (dW.g > 0.001) dC += dttcTri(dttcSoil, vPositionW * ${S.soil.toFixed(3)}, dTw) * dW.g;
           if (dW.b > 0.001) dC += dttcTri(dttcRock, vPositionW * ${S.rock.toFixed(3)}, dTw) * dW.b;
@@ -137,27 +137,60 @@ export class TerrainRenderer {
 
   buildAll() {
     const g = this.grid;
-    for (let c = 0; c < g.chunksZ; c++) for (let b = 0; b < g.chunksY; b++) for (let a = 0; a < g.chunksX; a++) this.buildChunk(a, b, c);
+    for (let c = 0; c < g.chunksZ; c++) for (let b = 0; b < g.chunksY; b++) for (let a = 0; a < g.chunksX; a++) this.buildChunk(a, b, c, true);
+    this.flushGroups();
     this.buildFar();
   }
 
-  buildChunk(a, b, c) {
+  // Chunk geometry is kept per chunk, but rendered in groups of 2×2 chunk columns (all heights):
+  // ~25 meshes instead of ~100 → far fewer draw calls (each mesh is drawn again for every shadow cascade).
+  groupKey(a, c) { return (a >> 1) + '_' + (c >> 1); }
+
+  buildChunk(a, b, c, deferGroup = false) {
     const key = a + '_' + b + '_' + c;
     const r = meshChunk(this.grid, a, b, c, this.weightFn);
-    let mesh = this.meshes.get(key);
-    if (!r) { if (mesh) { mesh.dispose(); this.meshes.delete(key); } return; }
+    if (!this.chunkData) this.chunkData = new Map();
+    if (r) this.chunkData.set(key, r); else this.chunkData.delete(key);
+    const gk = this.groupKey(a, c);
+    if (!this.dirtyGroups) this.dirtyGroups = new Set();
+    this.dirtyGroups.add(gk);
+    if (!deferGroup) this.flushGroups();
+  }
+
+  buildGroup(gk) {
+    const [ga, gc] = gk.split('_').map(Number);
+    const parts = [];
+    for (let c = gc * 2; c < gc * 2 + 2; c++) for (let b = 0; b < this.grid.chunksY; b++) for (let a = ga * 2; a < ga * 2 + 2; a++) {
+      const r = this.chunkData && this.chunkData.get(a + '_' + b + '_' + c); if (r) parts.push(r);
+    }
+    let mesh = this.meshes.get(gk);
+    if (!parts.length) { if (mesh) { mesh.dispose(); this.meshes.delete(gk); } return; }
+    let nv = 0, ni = 0; for (const r of parts) { nv += r.positions.length; ni += r.indices.length; }
+    const pos = new Float32Array(nv), nor = new Float32Array(nv), w = new Float32Array(nv / 3 * 4), idx = new Uint32Array(ni);
+    let ov = 0, oi = 0;
+    for (const r of parts) {
+      pos.set(r.positions, ov); nor.set(r.normals, ov); w.set(r.weights, ov / 3 * 4);
+      const base = ov / 3; for (let i = 0; i < r.indices.length; i++) idx[oi + i] = r.indices[i] + base;
+      ov += r.positions.length; oi += r.indices.length;
+    }
     if (!mesh) {
-      mesh = new BABYLON.Mesh('chunk_' + key, this.scene);
-      mesh.material = this.mat; mesh.receiveShadows = true; mesh.isPickable = false;
-      this.meshes.set(key, mesh);
+      mesh = new BABYLON.Mesh('tgroup_' + gk, this.scene);
+      mesh.receiveShadows = true; mesh.isPickable = false;
+      this.meshes.set(gk, mesh);
       this.shadow && this.shadow.addShadowCaster(mesh);
     }
     mesh.material = this.mat;
     const vd = new BABYLON.VertexData();
-    vd.positions = r.positions; vd.normals = r.normals; vd.indices = r.indices; vd.colors = this.colorsFor(r.weights);
+    vd.positions = pos; vd.normals = nor; vd.indices = idx; vd.colors = this.colorsFor(w);
     vd.applyToMesh(mesh, true);
     mesh.hasVertexAlpha = false;
     mesh.refreshBoundingInfo();
+  }
+
+  flushGroups() {
+    if (!this.dirtyGroups) return;
+    for (const gk of this.dirtyGroups) this.buildGroup(gk);
+    this.dirtyGroups.clear();
   }
 
   markDirty(keys) { for (const k of keys) this.dirty.add(k); }
@@ -166,10 +199,11 @@ export class TerrainRenderer {
     let n = 0;
     for (const k of this.dirty) {
       const [a, b, c] = k.split('_').map(Number);
-      this.buildChunk(a, b, c);
+      this.buildChunk(a, b, c, true);
       this.dirty.delete(k);
       if (++n >= maxPerFrame) break;
     }
+    if (n) this.flushGroups();
   }
 
   // Large static heightfield around the diggable region (mountains, hills, lake shore).
@@ -210,7 +244,7 @@ export class TerrainRenderer {
     console.warn('Triplanar terrain shader not ready -> fallback to vertex colours');
     this.useTriplanar = false;
     this.mat = this.makeMaterial(false);
-    for (const k of this.meshes.keys()) this.dirty.add(k);
+    if (this.chunkData) for (const k of this.chunkData.keys()) this.dirty.add(k);
     this.far.material = this.mat;
     this.far.setVerticesData(BABYLON.VertexBuffer.ColorKind, this.colorsFor(this.farWeights), true);
     this.fellBack = true;
