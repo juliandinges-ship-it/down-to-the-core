@@ -12,6 +12,13 @@ export class Builder {
     const gm = (name, c) => { const m = new BABYLON.StandardMaterial(name, scene); m.diffuseColor = c; m.emissiveColor = c.scale(0.6); m.alpha = 0.45; m.disableLighting = false; return m; };
     this.ghostOk = gm('ghostOk', new BABYLON.Color3(0.3, 1, 0.45));
     this.ghostBad = gm('ghostBad', new BABYLON.Color3(1, 0.3, 0.25));
+    // Two work lights exist from the start and are moved to the nearest lamps. Adding/removing lights
+    // would force every material to recompile its shaders (long freeze, can even crash weak GPUs).
+    this.pool = [0, 1].map((i) => {
+      const L = new BABYLON.SpotLight('workLight' + i, new BABYLON.Vector3(0, -50, 0), new BABYLON.Vector3(0, -1, 0), 1.5, 2, scene);
+      L.intensity = 0; L.range = 26; L.diffuse = new BABYLON.Color3(1, 0.95, 0.82); L.specular = new BABYLON.Color3(0.35, 0.33, 0.3);
+      return L;
+    });
     for (const p of game.s.placed) this.objs.push(this.spawn(p));
   }
 
@@ -21,17 +28,18 @@ export class Builder {
     const o = { node, light: null, collider: null };
     if (p.t === 'stuetze') { o.collider = { x: p.x, z: p.z, r: 0.12, prop: true }; this.col.push(o.collider); }
     if (p.t === 'baustrahler') {
-      const L = new BABYLON.SpotLight('workLight', BABYLON.Vector3.Zero(), new BABYLON.Vector3(0, -0.45, 1), 1.5, 2, this.scene);
-      L.parent = node.metadata.head; L.position.set(0, 0, 0.1); L.direction.set(0, 0, 1);
-      L.intensity = 60; L.range = 26; L.diffuse = new BABYLON.Color3(1, 0.95, 0.82);
-      L.setEnabled(false);
-      o.light = L;
+      // light source just in front of the lens, aimed forward and tilted down like the lamp head
+      node.computeWorldMatrix(true);
+      const lp = (node.metadata && node.metadata.head) || node;
+      lp.computeWorldMatrix(true);
+      const c = Math.cos(0.45), s = Math.sin(0.45);
+      const dir = new BABYLON.Vector3(Math.sin(p.yaw) * c, -s, Math.cos(p.yaw) * c);
+      o.light = { pos: lp.getAbsolutePosition().add(dir.scale(0.08)), dir };
     }
     return o;
   }
   despawn(o) {
     if (o.collider) { const i = this.col.indexOf(o.collider); if (i >= 0) this.col.splice(i, 1); }
-    if (o.light) o.light.dispose();
     o.node.dispose(false, false);
   }
   onPlaced(p) { this.objs.push(this.spawn(p)); }
@@ -118,6 +126,10 @@ export class Builder {
   updateLights(px, pz) {
     const lamps = this.objs.filter((o) => o.light);
     lamps.sort((a, b) => Math.hypot(a.node.position.x - px, a.node.position.z - pz) - Math.hypot(b.node.position.x - px, b.node.position.z - pz));
-    lamps.forEach((o, i) => o.light.setEnabled(i < 2));
+    this.pool.forEach((L, i) => {
+      const o = lamps[i];
+      if (o) { L.position.copyFrom(o.light.pos); L.direction.copyFrom(o.light.dir); L.intensity = 60; }
+      else L.intensity = 0;
+    });
   }
 }

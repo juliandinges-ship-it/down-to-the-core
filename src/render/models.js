@@ -155,9 +155,9 @@ export function buildPlaceable(scene, type, opts = {}) {
 // ---- Wheelbarrows from glTF (made for the game, assets/models/schubkarre_*.glb) ----
 // Per size: tub interior (for the load heap) and wheel radius; values from the model files.
 export const BARROW = {
-  klein: { file: 'schubkarre_klein.glb', bottom: 0.42, rim: 0.646, w: 0.5, d: 0.78, cz: 0.085, wheelR: 0.16, wheelZ: 0.485, gripZ: -0.635, gripY: 0.553, col: 0.42 },
-  mittel: { file: 'schubkarre_mittel.glb', bottom: 0.41, rim: 0.69, w: 0.57, d: 0.88, cz: 0.076, wheelR: 0.184, wheelZ: 0.54, gripZ: -0.713, gripY: 0.599, col: 0.47 },
-  gross: { file: 'schubkarre_gross.glb', bottom: 0.445, rim: 0.755, w: 0.67, d: 0.98, cz: 0.069, wheelR: 0.2, wheelZ: 0.6, gripZ: -0.803, gripY: 0.663, col: 0.55 },
+  klein: { gripX: 0.231, file: 'schubkarre_klein.glb', bottom: 0.42, rim: 0.646, w: 0.5, d: 0.78, cz: 0.085, wheelR: 0.16, wheelZ: 0.485, gripZ: -0.635, gripY: 0.553, col: 0.42 },
+  mittel: { gripX: 0.265, file: 'schubkarre_mittel.glb', bottom: 0.41, rim: 0.69, w: 0.57, d: 0.88, cz: 0.076, wheelR: 0.184, wheelZ: 0.54, gripZ: -0.713, gripY: 0.599, col: 0.47 },
+  gross: { gripX: 0.324, file: 'schubkarre_gross.glb', bottom: 0.445, rim: 0.755, w: 0.67, d: 0.98, cz: 0.069, wheelR: 0.2, wheelZ: 0.6, gripZ: -0.803, gripY: 0.663, col: 0.55 },
 };
 const barrowTpl = {};
 export async function loadBarrowModels(scene) {
@@ -214,6 +214,20 @@ export function attachPlayerBarrow(scene, size, parent) {
   b.root.parent = parent; b.root.position.set(0, 0, 0.26 - b.dims.gripZ);
   tiltBarrow(b, 0.69 - b.dims.gripY);
   return b;
+}
+// Place a pushed barrow so its grips sit exactly in the hands: tilt about the axle until the grips
+// reach hand height, then slide it so the grips are at the hands' forward position (player-local coords).
+export function fitBarrowToHands(model, handY, handZ) {
+  const B = model.dims;
+  if (!model.pivot) { model.root.position.z = handZ - B.gripZ; return; }
+  const A = B.gripY - B.wheelR, Bv = -(B.gripZ - B.wheelZ); // grip relative to axle: up A, back Bv
+  const R = Math.hypot(A, Bv), phi = Math.atan2(Bv, A);
+  const T = Math.max(-R * 0.98, Math.min(R * 0.98, handY - B.wheelR));
+  const th = Math.max(0, Math.min(0.75, phi - Math.acos(T / R)));
+  model.pivot.rotation.x = th;
+  const c = Math.cos(th), s = Math.sin(th);
+  const zRel = A * s + (B.gripZ - B.wheelZ) * c; // grip z relative to axle after tilting
+  model.root.position.z = handZ - B.wheelZ - zRel;
 }
 // Tilt the barrow up around the wheel axle so the grips reach the hands (0 = parked on its legs).
 export function tiltBarrow(model, lift) {

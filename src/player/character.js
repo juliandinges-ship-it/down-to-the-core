@@ -2,7 +2,7 @@
 // Placeholder until a rigged model (e.g. Quaternius Universal Animation Library) is imported.
 import { capsule, sphere, box } from '../render/geo.js';
 import { M } from '../render/materials.js';
-import { buildTool, buildBucket, setBucketFill, attachPlayerBarrow, setBarrowFill } from '../render/models.js';
+import { buildTool, buildBucket, setBucketFill, attachPlayerBarrow, setBarrowFill, fitBarrowToHands } from '../render/models.js';
 import { CONTAINERS } from '../data/catalog.js';
 
 export function buildCharacter(scene) {
@@ -159,7 +159,12 @@ export function animate(rig, s) {
     shL = -2.4 + c * 0.35; shR = -2.4 - c * 0.35; elL = -0.4; elR = -0.4; hipL = -0.7 - c * 0.4; hipR = -0.7 + c * 0.4; kneeL = 1.0; kneeR = 1.0; spineX = 0;
   }
   const barrow = rig.bucket && rig.bucket.barrow;
-  if (barrow && rig.digT < 0 && !s.climbing) { shL = shR = -0.42; elL = elR = -0.12; shLz = -0.12; shRz = 0.12; spineX += 0.12; }
+  if (barrow && rig.digT < 0 && !s.climbing) {
+    // arms reach forward-down to the grips; spread them sideways to the grip width
+    const gx = (rig.bucket.dims.gripX || 0.25) - 0.215;
+    const spread = Math.asin(Math.max(-0.6, Math.min(0.6, gx / 0.6)));
+    shL = shR = -0.42; elL = elR = -0.12; shLz = -0.08 - spread; shRz = 0.08 + spread; spineX += 0.12;
+  }
   else if (rig.bucket && !barrow && !(rig.digT >= 0 && s.hands) && !s.climbing) { shL = 0.05 + sw * 0.1; elL = -0.05; shLz = -0.18; }
 
   // apply (smoothed)
@@ -174,6 +179,12 @@ export function animate(rig, s) {
   rig.hips.position.y = lerp(rig.hips.position.y, hipsY, k);
   rig.head.rotation.x = lerp(rig.head.rotation.x, Math.max(-0.6, Math.min(0.7, s.pitch * 0.55)) - spineX * 0.6, k);
   if (barrow) {
+    // grips follow the actual hand positions (so the hands always touch them)
+    for (const n of [rig.root, rig.hips, rig.spine, rig.L.sh, rig.L.el, rig.L.hand, rig.R.sh, rig.R.el, rig.R.hand]) n.computeWorldMatrix(true);
+    const inv = rig.root.getWorldMatrix().clone().invert();
+    const hl = BABYLON.Vector3.TransformCoordinates(rig.L.hand.getAbsolutePosition(), inv);
+    const hr = BABYLON.Vector3.TransformCoordinates(rig.R.hand.getAbsolutePosition(), inv);
+    fitBarrowToHands(rig.bucket, (hl.y + hr.y) / 2 - 0.03, (hl.z + hr.z) / 2 + 0.02);
     rig.bucket.wheel.rotation.x += s.speed * dt / rig.bucket.dims.wheelR;
     rig.bucket.root.setEnabled(!s.climbing);
   } else if (rig.bucket) { rig.bucket.root.rotation.x = Math.sin(ph) * 0.08 * walkAmp; rig.bucket.root.position.y = rig.hips.position.y + 0.02; }
