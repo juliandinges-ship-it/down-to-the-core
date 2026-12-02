@@ -4,7 +4,27 @@ import { REGION, weightsToColor } from './generator.js';
 import * as T from '../render/textures.js';
 import { canvasTexture } from '../render/materials.js';
 
-// Triplanar 4-layer splat injected into Babylon's PBR shader (material plugin).
+// Triplanar 4-layer splat (albedo + normal maps) injected into Babylon's PBR shader (material plugin).
+// Layers: R = grass, G = soil (Erde), B = rock (Fels/Feldstein), A = clay (Lehm). Weights come from vertex colours.
+const TRI_COMMON = `
+  uniform sampler2D dttcGrass; uniform sampler2D dttcSoil; uniform sampler2D dttcRock; uniform sampler2D dttcClay;
+  uniform sampler2D dttcGrassN; uniform sampler2D dttcSoilN; uniform sampler2D dttcRockN; uniform sampler2D dttcClayN;
+  vec3 dttcW(vec3 n) { vec3 w = pow(abs(n), vec3(4.0)); return w / (w.x + w.y + w.z); }
+  vec3 dttcTri(sampler2D t, vec3 p, vec3 w) {
+    return texture2D(t, p.zy).rgb * w.x + texture2D(t, p.xz).rgb * w.y + texture2D(t, p.xy).rgb * w.z;
+  }
+  // whiteout-blended triplanar normal mapping in world space
+  vec3 dttcTriN(sampler2D t, vec3 p, vec3 w, vec3 n) {
+    vec3 tx = texture2D(t, p.zy).xyz * 2.0 - 1.0;
+    vec3 ty = texture2D(t, p.xz).xyz * 2.0 - 1.0;
+    vec3 tz = texture2D(t, p.xy).xyz * 2.0 - 1.0;
+    tx = vec3(tx.xy + n.zy, abs(tx.z) * n.x);
+    ty = vec3(ty.xy + n.xz, abs(ty.z) * n.y);
+    tz = vec3(tz.xy + n.xy, abs(tz.z) * n.z);
+    return tx.zyx * w.x + ty.xzy * w.y + tz.xyz * w.z;
+  }
+`;
+export const LAYER_SCALE = { grass: 0.36, soil: 0.45, rock: 0.32, clay: 0.42 };
 class TerrainPlugin extends BABYLON.MaterialPluginBase {
   constructor(material, tex) {
     super(material, 'DttcTerrain', 200, { DTTC_TERRAIN: false });
@@ -13,36 +33,56 @@ class TerrainPlugin extends BABYLON.MaterialPluginBase {
   }
   prepareDefines(defines) { defines.DTTC_TERRAIN = true; }
   getClassName() { return 'DttcTerrainPlugin'; }
-  getSamplers(samplers) { samplers.push('dttcGrass', 'dttcSoil', 'dttcRock', 'dttcClay'); }
+  getSamplers(samplers) { samplers.push('dttcGrass', 'dttcSoil', 'dttcRock', 'dttcClay', 'dttcGrassN', 'dttcSoilN', 'dttcRockN', 'dttcClayN'); }
   bindForSubMesh(ubo) {
-    ubo.setTexture('dttcGrass', this.tex.grass); ubo.setTexture('dttcSoil', this.tex.soil);
-    ubo.setTexture('dttcRock', this.tex.rock); ubo.setTexture('dttcClay', this.tex.clay);
+    const t = this.tex;
+    ubo.setTexture('dttcGrass', t.grass); ubo.setTexture('dttcSoil', t.soil); ubo.setTexture('dttcRock', t.rock); ubo.setTexture('dttcClay', t.clay);
+    ubo.setTexture('dttcGrassN', t.grassN); ubo.setTexture('dttcSoilN', t.soilN); ubo.setTexture('dttcRockN', t.rockN); ubo.setTexture('dttcClayN', t.clayN);
   }
   getCustomCode(shaderType) {
     if (shaderType !== 'fragment') return null;
+    const S = LAYER_SCALE;
     return {
-      CUSTOM_FRAGMENT_DEFINITIONS: `
-        uniform sampler2D dttcGrass; uniform sampler2D dttcSoil; uniform sampler2D dttcRock; uniform sampler2D dttcClay;
-        vec3 dttcTri(sampler2D t, vec3 p, vec3 w) {
-          return texture2D(t, p.zy).rgb * w.x + texture2D(t, p.xz).rgb * w.y + texture2D(t, p.xy).rgb * w.z;
-        }`,
+      CUSTOM_FRAGMENT_DEFINITIONS: TRI_COMMON,
       CUSTOM_FRAGMENT_UPDATE_ALBEDO: `
         #if defined(DTTC_TERRAIN) && defined(VERTEXCOLOR)
         {
-          vec3 dN = abs(normalize(vNormalW));
-          dN = pow(dN, vec3(4.0)); dN /= (dN.x + dN.y + dN.z);
-          vec3 dP = vPositionW * 0.42;
+          vec3 dN = normalize(vNormalW); vec3 dTw = dttcW(dN);
           vec4 dW = max(vColor, vec4(0.0));
           float dS = dW.r + dW.g + dW.b + dW.a + 0.0001;
           vec3 dC = vec3(0.0);
-          if (dW.r > 0.001) dC += dttcTri(dttcGrass, dP, dN) * dW.r;
-          if (dW.g > 0.001) dC += dttcTri(dttcSoil, dP, dN) * dW.g;
-          if (dW.b > 0.001) dC += dttcTri(dttcRock, dP * 0.6, dN) * dW.b;
-          if (dW.a > 0.001) dC += dttcTri(dttcClay, dP * 0.8, dN) * dW.a;
+          if (dW.r > 0.001) {
+            // grass: two scales blended to hide tiling, slightly greener
+            vec3 g1 = dttcTri(dttcGrass, vPositionW * ${S.grass.toFixed(3)}, dTw);
+            vec3 g2 = dttcTri(dttcGrass, vPositionW * ${(S.grass * 0.23).toFixed(3)}, dTw);
+            dC += mix(g1, g2, 0.35) * vec3(0.93, 1.04, 0.86) * dW.r;
+          }
+          if (dW.g > 0.001) dC += dttcTri(dttcSoil, vPositionW * ${S.soil.toFixed(3)}, dTw) * dW.g;
+          if (dW.b > 0.001) dC += dttcTri(dttcRock, vPositionW * ${S.rock.toFixed(3)}, dTw) * dW.b;
+          if (dW.a > 0.001) dC += dttcTri(dttcClay, vPositionW * ${S.clay.toFixed(3)}, dTw) * vec3(1.0, 0.86, 0.74) * dW.a;
           dC /= dS;
-          float dMacro = dttcTri(dttcSoil, vPositionW * 0.021, dN).g;
-          dC *= 0.78 + dMacro * 0.75;
+          float dMacro = dttcTri(dttcSoil, vPositionW * 0.017, dTw).g;
+          dC *= 0.82 + dMacro * 0.5;
           surfaceAlbedo = toLinearSpace(dC);
+        }
+        #endif`,
+      CUSTOM_FRAGMENT_BEFORE_LIGHTS: `
+        #if defined(DTTC_TERRAIN) && defined(VERTEXCOLOR)
+        {
+          float dDist = length(vPositionW - vEyePosition.xyz);
+          if (dDist < 60.0) {
+            vec3 dN = normalize(vNormalW); vec3 dTw = dttcW(dN);
+            vec4 dW = max(vColor, vec4(0.0));
+            float dS = dW.r + dW.g + dW.b + dW.a + 0.0001;
+            vec3 dB = vec3(0.0);
+            if (dW.r > 0.001) dB += dttcTriN(dttcGrassN, vPositionW * ${S.grass.toFixed(3)}, dTw, dN) * dW.r;
+            if (dW.g > 0.001) dB += dttcTriN(dttcSoilN, vPositionW * ${S.soil.toFixed(3)}, dTw, dN) * dW.g;
+            if (dW.b > 0.001) dB += dttcTriN(dttcRockN, vPositionW * ${S.rock.toFixed(3)}, dTw, dN) * dW.b;
+            if (dW.a > 0.001) dB += dttcTriN(dttcClayN, vPositionW * ${S.clay.toFixed(3)}, dTw, dN) * dW.a;
+            vec3 dNb = normalize(dB / dS);
+            float dFade = 1.0 - smoothstep(35.0, 60.0, dDist);
+            normalW = normalize(mix(normalW, dNb, 0.85 * dFade));
+          }
         }
         #endif`,
     };
@@ -54,10 +94,21 @@ export class TerrainRenderer {
     this.scene = scene; this.grid = grid; this.gen = gen; this.shadow = shadow;
     this.meshes = new Map(); this.dirty = new Set();
     this.useTriplanar = !/[?&]notri/.test(location.search);
-    this.tex = {
-      grass: canvasTexture('tGrass', T.paintGrass()), soil: canvasTexture('tSoil', T.paintSoil()),
-      rock: canvasTexture('tRock', T.paintRock()), clay: canvasTexture('tClay', T.paintClay()),
+    // Real Poly Haven textures (CC0); procedural canvas textures act as fallback if a file fails to load.
+    const load = (name, fallback, linear) => {
+      const tx = new BABYLON.Texture('assets/terrain/' + name + '.jpg', scene, false, true, BABYLON.Texture.TRILINEAR_SAMPLINGMODE, null,
+        () => { console.warn('texture failed', name); this.tex[name.replace('_diff', '').replace('_nor', 'N')] = fallback(); });
+      tx.wrapU = tx.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE; tx.anisotropicFilteringLevel = 8;
+      if (linear) tx.gammaSpace = false;
+      return tx;
     };
+    const flatN = () => { const c = document.createElement('canvas'); c.width = c.height = 4; const x = c.getContext('2d'); x.fillStyle = 'rgb(128,128,255)'; x.fillRect(0, 0, 4, 4); return canvasTexture('flatN', c, { linear: true }); };
+    this.tex = {};
+    Object.assign(this.tex, {
+      grass: load('grass_diff', () => canvasTexture('tGrass', T.paintGrass())), soil: load('soil_diff', () => canvasTexture('tSoil', T.paintSoil())),
+      rock: load('rock_diff', () => canvasTexture('tRock', T.paintRock())), clay: load('clay_diff', () => canvasTexture('tClay', T.paintClay())),
+      grassN: load('grass_nor', flatN, true), soilN: load('soil_nor', flatN, true), rockN: load('rock_nor', flatN, true), clayN: load('clay_nor', flatN, true),
+    });
     this.mat = this.makeMaterial(this.useTriplanar);
     this.weightFn = (x, y, z, nx, ny, nz, h0) => gen.vertexWeights(x, y, z, nx, ny, nz, h0);
   }

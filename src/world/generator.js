@@ -93,6 +93,7 @@ export function makeGenerator(seed) {
       const g = Math.min(1, (ny - 0.5) / 0.3) * (1 - pathWeight(x, z)) * (1 - sm(0.025, 0.07, d));
       w0 += g * 2.5;
     }
+    if (d < 0.2) { const pw = pathWeight(x, z); if (pw > 0) { w3 += pw * 1.3; w1 += pw * 0.3; } } // sandy field paths
     if (d < 0.3 && ny < 0.75 && y > 2) w2 += (0.75 - ny) * 3.2;
     if (y > 120 && ny > 0.6) w2 += 0.6;
     return [w0, w1, w2, w3];

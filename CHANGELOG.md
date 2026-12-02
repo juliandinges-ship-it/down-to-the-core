@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4 (in Arbeit) – Grafik
+- **Echte Bodentexturen (Poly Haven):** Gras, Erde, Lehm, Fels – triplanar ohne Verzerrung an Wänden, mit **Normalmaps** (Oberflächenstruktur, nah am Spieler) und Anti-Kachel-Mischung beim Gras
+- Feldwege sandig statt dunkel
+
 ## 0.3.1 – Eine Taste für Behälter, Zaun überspringbar (2026-12-02)
 - **G** nimmt Behälter auf **und** stellt sie ab; **E** bleibt für Läden, Haus und Ladung
 - Hinweis unten zeigt beide Tasten gleichzeitig, z. B. „E Rohstoffankauf · G Schubkarre aufnehmen“
