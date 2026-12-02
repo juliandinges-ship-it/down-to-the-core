@@ -81,25 +81,38 @@ export function paintClay(size = 512) {
 // Grass clump alpha texture (blades), optional flowers.
 export function paintBlades(size = 256, flowers = false) {
   const c = canvas(size), ctx = c.getContext('2d');
-  for (let i = 0; i < 70; i++) {
-    const x = size * (0.06 + Math.random() * 0.88), h = size * (0.45 + Math.random() * 0.52), lean = (Math.random() - 0.5) * size * 0.25;
-    const w = 2 + Math.random() * 3.5;
+  const S = size / 256;
+  // many thin, tapered blades: dark/olive at the root, varied greens, some dry straw blades, light midrib
+  const n = flowers ? 90 : 170;
+  for (let i = 0; i < n; i++) {
+    const x = size * (0.04 + Math.random() * 0.92), h = size * (0.3 + Math.pow(Math.random(), 0.7) * 0.66);
+    const lean = (Math.random() - 0.5) * size * 0.35;
+    const w = (0.7 + Math.random() * 1.3) * S;
+    const dry = Math.random() < 0.12;
+    const k = 0.7 + Math.random() * 0.45, hue = Math.random();
+    const top = dry ? [168 * k, 152 * k, 96 * k] : [(78 + hue * 40) * k, (118 + hue * 30) * k, (44 + (1 - hue) * 22) * k];
     const g = ctx.createLinearGradient(0, size, 0, size - h);
-    const k = 0.75 + Math.random() * 0.4;
-    g.addColorStop(0, `rgb(${30 * k | 0},${55 * k | 0},${18 * k | 0})`);
-    g.addColorStop(1, `rgb(${120 * k | 0},${165 * k | 0},${60 * k | 0})`);
+    g.addColorStop(0, `rgb(${46 * k | 0},${52 * k | 0},${26 * k | 0})`);
+    g.addColorStop(0.35, `rgb(${(top[0] * 0.75) | 0},${(top[1] * 0.78) | 0},${(top[2] * 0.7) | 0})`);
+    g.addColorStop(1, `rgb(${top[0] | 0},${top[1] | 0},${top[2] | 0})`);
     ctx.fillStyle = g;
-    ctx.beginPath(); ctx.moveTo(x - w, size); ctx.quadraticCurveTo(x + lean * 0.3, size - h * 0.6, x + lean, size - h);
-    ctx.quadraticCurveTo(x + lean * 0.3 + w * 0.3, size - h * 0.6, x + w, size); ctx.closePath(); ctx.fill();
+    const tx = x + lean, ty = size - h;
+    ctx.beginPath(); ctx.moveTo(x - w, size);
+    ctx.quadraticCurveTo(x + lean * 0.25 - w * 0.5, size - h * 0.55, tx, ty);
+    ctx.quadraticCurveTo(x + lean * 0.25 + w * 0.5, size - h * 0.55, x + w, size); ctx.closePath(); ctx.fill();
+    if (w > 1.2 * S) { // midrib highlight
+      ctx.strokeStyle = `rgba(220,235,170,${dry ? 0.1 : 0.16})`; ctx.lineWidth = 0.6 * S;
+      ctx.beginPath(); ctx.moveTo(x, size); ctx.quadraticCurveTo(x + lean * 0.25, size - h * 0.55, tx, ty + 2 * S); ctx.stroke();
+    }
   }
   if (flowers) {
     const cols = ['#f4f1e6', '#f2d23c', '#b48be0', '#e86a6a', '#f2f2ff'];
     for (let i = 0; i < 9; i++) {
-      const x = size * (0.12 + Math.random() * 0.76), y = size * (0.2 + Math.random() * 0.35);
+      const x = size * (0.12 + Math.random() * 0.76), y = size * (0.3 + Math.random() * 0.35); const fs = size / 256;
       ctx.strokeStyle = '#3d6b25'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, size); ctx.lineTo(x + (Math.random() - 0.5) * 10, y); ctx.stroke();
       ctx.fillStyle = cols[i % cols.length];
-      for (let p = 0; p < 5; p++) { const a = p / 5 * Math.PI * 2; ctx.beginPath(); ctx.arc(x + Math.cos(a) * 5, y + Math.sin(a) * 5, 4.2, 0, Math.PI * 2); ctx.fill(); }
-      ctx.fillStyle = '#e8b520'; ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2); ctx.fill();
+      for (let p = 0; p < 5; p++) { const a = p / 5 * Math.PI * 2; ctx.beginPath(); ctx.arc(x + Math.cos(a) * 3.2 * fs, y + Math.sin(a) * 3.2 * fs, 2.6 * fs, 0, Math.PI * 2); ctx.fill(); }
+      ctx.fillStyle = '#e8b520'; ctx.beginPath(); ctx.arc(x, y, 1.8 * fs, 0, Math.PI * 2); ctx.fill();
     }
   }
   return c;

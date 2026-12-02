@@ -22,7 +22,7 @@ class WindPlugin extends BABYLON.MaterialPluginBase {
       CUSTOM_VERTEX_UPDATE_WORLDPOS: `
         #ifdef DTTC_WIND
         {
-          float h = clamp(position.y / 0.55, 0.0, 1.0); h *= h;
+          float h = clamp(position.y / 0.34, 0.0, 1.0); h *= h;
           vec2 wp = worldPos.xz;
           // small, local motion: neighbouring clumps move out of step so the meadow never "heaves" as a whole
           float ph = dot(floor(wp * 2.3), vec2(1.7, 2.9));
@@ -254,8 +254,8 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
   flushThin();
 
   // ---------- grass & flowers (thin instances) ----------
-  const grassMat = pbr('grassMat', { tex: canvasTexture('blades', T.paintBlades(256, false), { hasAlpha: true }), roughness: 0.9 });
-  const flowerMat = pbr('flowerMat', { tex: canvasTexture('flowers', T.paintBlades(256, true), { hasAlpha: true }), roughness: 0.9 });
+  const grassMat = pbr('grassMat', { tex: canvasTexture('blades', T.paintBlades(512, false), { hasAlpha: true }), roughness: 0.9 });
+  const flowerMat = pbr('flowerMat', { tex: canvasTexture('flowers', T.paintBlades(512, true), { hasAlpha: true }), roughness: 0.9 });
   const winds = [];
   if (photo) for (const w of photo.mats.winds) winds.push(w);
   grade(grassMat, 0.7, [0.86, 0.9, 0.78]); grade(flowerMat, 0.75, [0.9, 0.92, 0.85]);
@@ -277,7 +277,7 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
     mesh.material = mat; mesh.receiveShadows = true; mesh.isPickable = false;
     return mesh;
   };
-  const grass = clump('grass', 0.7, 0.55, grassMat), flowers = clump('flowers', 0.6, 0.5, flowerMat);
+  const grass = clump('grass', 0.62, 0.34, grassMat), flowers = clump('flowers', 0.5, 0.36, flowerMat);
   const fill = (mesh, count, radius, minDv, scaleMin, scaleMax) => {
     const buf = new Float32Array(count * 16);
     const mtx = new BABYLON.Matrix(), q = new BABYLON.Quaternion(), sc = new BABYLON.Vector3(), p = new BABYLON.Vector3();
@@ -301,8 +301,8 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
     return n;
   };
   const gq = quality === 'niedrig' ? 0.4 : quality === 'mittel' ? 0.6 : quality === 'hoch' ? 0.8 : 1;
-  fill(grass, Math.round(30000 * gq), 95, 0, 0.7, 1.5);
-  fill(flowers, Math.round(2600 * gq), 80, 0, 0.6, 1.0);
+  fill(grass, Math.round(42000 * gq), 62, 0, 0.75, 1.35);
+  fill(flowers, Math.round(1800 * gq), 55, 0, 0.7, 1.1);
 
   // ---------- water ----------
   const water = pbr('water', { color: '#2a4f5c', roughness: 0.04, alpha: 0.82 });
