@@ -74,14 +74,22 @@ export class SkinnedRig {
     this.n = L.nodes; this.anims = L.anims;
     this.cur = null; this.curName = ''; this.digT = -1; this.digDur = 0.5; this.land = 0; this.phase = 0;
     this.tool = null; this.toolId = null; this.bucket = null; this.bucketId = null;
-    // hard hat follows the head
+    // hard hat (round shell, ridge, round brim with longer peak) follows the head
     const m = M();
     this.hat = new BABYLON.TransformNode('hat', scene);
-    const shell = sphere('hatShell', 0.27, this.hat, [0, 0, 0], m.yellow, 18); shell.scaling.set(0.95, 0.62, 1.05);
-    box('hatBrim', 0.27, 0.014, 0.33, this.hat, [0, -0.035, 0.02], m.yellow);
+    const shell = BABYLON.MeshBuilder.CreateSphere('hatShell', { diameter: 0.27, segments: 24, slice: 0.5 }, scene);
+    shell.parent = this.hat; shell.material = m.yellow; shell.scaling.set(0.93, 0.9, 1.06);
+    const ridge = BABYLON.MeshBuilder.CreateTorus('hatRidge', { diameter: 0.25, thickness: 0.022, tessellation: 32, arc: 0.5 }, scene);
+    ridge.parent = this.hat; ridge.material = m.yellow; ridge.rotation.set(0, Math.PI / 2, Math.PI / 2); ridge.scaling.set(1, 1.06, 0.95); ridge.position.y = 0.005;
+    const brim = BABYLON.MeshBuilder.CreateCylinder('hatBrim', { diameter: 0.3, height: 0.012, tessellation: 40 }, scene);
+    brim.parent = this.hat; brim.material = m.yellow; brim.scaling.set(0.95, 1, 1.12); brim.position.set(0, -0.004, 0.022);
+    for (const x of [shell, ridge, brim]) { x.receiveShadows = true; x.isPickable = false; }
+    this.hatHeadOffset = null;
     this.toolNode = new BABYLON.TransformNode('toolHold', scene);
     this.tmp = { a: new V(), b: new V(), q: new BABYLON.Quaternion() };
     this.play('Idle_Loop');
+    this.lastS = { speed: 0, climbing: false, dt: 0 };
+    scene.onAfterAnimationsObservable.add(() => this.attach());
   }
   play(name, loop = true, speed = 1) {
     const a = this.anims[name]; if (!a) return;
@@ -137,7 +145,15 @@ export class SkinnedRig {
       else { name = 'Walk_Loop'; speed = s.speed / 1.5; }
     }
     this.play(name, loop, Math.max(0.3, Math.min(2.5, speed)));
+    this.lastS = s;
+  }
 
+  // runs after the skeleton was animated this frame, so attachments never lag behind
+  attach() {
+    const s = this.lastS, dt = s.dt || 0;
+    const barrow = this.bucket && this.bucket.barrow;
+    this.root.computeWorldMatrix(true);
+    for (const k of ['hand_r', 'lowerarm_r', 'hand_l', 'Head']) { const nn = this.n.get(k); if (nn) nn.computeWorldMatrix(true); }
     // held items follow the hands (orientation from the forearm, independent of bone axes)
     const n = this.n, t = this.tmp;
     const handR = n.get('hand_r'), armR = n.get('lowerarm_r'), handL = n.get('hand_l'), head = n.get('Head');
@@ -157,9 +173,18 @@ export class SkinnedRig {
     }
     if (barrow) { this.bucket.wheel.rotation.x += s.speed * dt / 0.19; this.bucket.root.setEnabled(!s.climbing); }
     if (head) {
-      const hp = head.getAbsolutePosition();
-      this.hat.position.set(hp.x + fx * 0.01, hp.y + 0.13, hp.z + fz * 0.01);
-      this.hat.rotation.set(0, yaw, 0);
+      // keep the hat rigidly on the head: store the offset in head space once (bind pose), then reapply each frame
+      const wm = head.getWorldMatrix();
+      if (!this.hatHeadOffset) {
+        const inv = wm.clone().invert();
+        const hp = head.getAbsolutePosition();
+        const worldHat = BABYLON.Matrix.Compose(new V(1, 1, 1), BABYLON.Quaternion.RotationYawPitchRoll(yaw, -0.08, 0), new V(hp.x + fx * 0.012, hp.y + 0.125, hp.z + fz * 0.012));
+        this.hatHeadOffset = worldHat.multiply(inv);
+      }
+      const w = this.hatHeadOffset.multiply(wm);
+      const sc = new V(), rq = new BABYLON.Quaternion(), tr = new V();
+      w.decompose(sc, rq, tr);
+      this.hat.position.copyFrom(tr); this.hat.rotationQuaternion = rq;
     }
   }
 }
