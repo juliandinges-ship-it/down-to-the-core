@@ -5,6 +5,7 @@ import * as T from '../render/textures.js';
 import { LAYOUT, REGION } from './generator.js';
 import { makeNoise } from '../core/noise.js';
 import { grade } from '../render/grade.js';
+import { loadTreeMaterials, buildPhotoTree } from './trees.js';
 
 const lin = (hex) => BABYLON.Color3.FromHexString(hex).toLinearSpace();
 
@@ -121,15 +122,24 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
     crown.addLODLevel(650, null); trunk.addLODLevel(650, null);
     return { trunk, crown, r: 0.3 };
   };
-  let decid, conif;
+  let decid, conif, photo = null;
+  // Deciduous trees: own geometry with photo leaves/bark (assets/trees). Falls back to the kit/procedural trees on error.
+  try {
+    const tm = loadTreeMaterials(scene);
+    grade(tm.leaves, 0.82, [0.9, 0.95, 0.84]); grade(tm.bark, 0.7, [0.95, 0.93, 0.9]);
+    const detail = quality === 'ultra' ? 1.3 : quality === 'hoch' ? 1 : 0.7;
+    const list = [1, 2, 3, 4].map((i) => buildPhotoTree(scene, tm, i, detail));
+    for (const t of list) { addCaster(t.trunk); addCaster(t.crown); }
+    photo = { list, mats: tm };
+  } catch (e) { console.warn('photo trees failed, using fallback', e); photo = null; }
   if (models) {
     const tpl = (n, r) => { const mm = models[n]; mm.addLODLevel(480, null); addCaster(mm); return { trunk: mm, crown: null, r }; };
-    decid = [1, 2, 3, 4, 5].map((i) => tpl('CommonTree_' + i, 0.35));
+    decid = photo ? photo.list : [1, 2, 3, 4, 5].map((i) => tpl('CommonTree_' + i, 0.35));
     conif = [1, 2, 3, 4, 5].map((i) => tpl('Pine_' + i, 0.3));
   } else {
     templates.push(mkDeciduous(0, '#4d7a2c'), mkDeciduous(1, '#5f8a35'), mkDeciduous(2, '#3f6b2a'), mkConifer(0), mkConifer(1));
     for (const t of templates) { t.trunk.isVisible = false; t.crown.isVisible = false; t.trunk.receiveShadows = t.crown.receiveShadows = true; addCaster(t.trunk); addCaster(t.crown); }
-    decid = templates.slice(0, 3); conif = templates.slice(3);
+    decid = photo ? photo.list : templates.slice(0, 3); conif = templates.slice(3);
   }
 
   const sway = [];
@@ -144,9 +154,9 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
     if (rnd() > p || blocked(x, z, 1)) continue;
     const y = gen.height(x, z);
     if (y > 160 || slope(x, z) > 0.75) continue;
-    const conifer = y > 25 || forest > 0.62 ? rnd() < 0.75 : rnd() < 0.2;
+    const conifer = photo ? (y > 40 ? rnd() < 0.6 : forest > 0.66 ? rnd() < 0.3 : rnd() < 0.08) : (y > 25 || forest > 0.62 ? rnd() < 0.75 : rnd() < 0.2);
     const t = conifer ? conif[Math.floor(rnd() * conif.length)] : decid[Math.floor(rnd() * decid.length)];
-    const s = (models ? 0.8 : 0.75) + rnd() * 0.6, ry = rnd() * 6.28;
+    const s = (photo && !conifer ? 0.85 + rnd() * 0.45 : (models ? 0.8 : 0.75) + rnd() * 0.6), ry = rnd() * 6.28;
     const tr = t.trunk.createInstance('trunk'); tr.position.set(x, y - 0.1, z); tr.scaling.setAll(s); tr.rotation.y = ry;
     let cr = tr;
     if (t.crown) { cr = t.crown.createInstance('crown'); cr.position.set(x, y - 0.1, z); cr.scaling.setAll(s); cr.rotation.y = ry; tr.freezeWorldMatrix(); }
@@ -205,6 +215,7 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
   const grassMat = pbr('grassMat', { tex: canvasTexture('blades', T.paintBlades(256, false), { hasAlpha: true }), roughness: 0.9 });
   const flowerMat = pbr('flowerMat', { tex: canvasTexture('flowers', T.paintBlades(256, true), { hasAlpha: true }), roughness: 0.9 });
   const winds = [];
+  if (photo && photo.mats.wind) winds.push(photo.mats.wind);
   grade(grassMat, 0.7, [0.86, 0.9, 0.78]); grade(flowerMat, 0.75, [0.9, 0.92, 0.85]);
   for (const gm of [grassMat, flowerMat]) {
     try { winds.push(new WindPlugin(gm)); } catch (e) { console.warn('wind plugin failed', e); }

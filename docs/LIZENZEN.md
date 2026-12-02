@@ -5,6 +5,7 @@
 | Babylon.js (inkl. Materials Library) | Apache-2.0 | ja | Engine (CDN) |
 | Eigener Code, prozedurale Texturen, Modelle, Icons, Sounds | Eigentum des Projekts | ja | gesamtes Spiel |
 | Poly Haven – Grass Ground (Texture) | CC0 | ja | Gelände: Gras |
+| Poly Haven – Tree Small 02 (Modell-Texturen: Blätter, Rinde) | CC0 | ja | Eigene Laubbäume (assets/trees, zugeschnitten/aufbereitet) |
 | Poly Haven – Brown Mud (Texture) | CC0 | ja | Gelände: Erde |
 | Poly Haven – Dirt Floor (Texture) | CC0 | ja | Gelände: Lehm, Feldwege |
 | Poly Haven – Rock Face 03 (Texture) | CC0 | ja | Gelände: Fels/Feldstein |

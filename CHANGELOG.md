@@ -3,6 +3,7 @@
 ## 0.4 (in Arbeit) – Grafik
 - **Echte Bodentexturen (Poly Haven):** Gras, Erde, Lehm, Fels – triplanar ohne Verzerrung an Wänden, mit **Normalmaps** (Oberflächenstruktur, nah am Spieler) und Anti-Kachel-Mischung beim Gras
 - Feldwege sandig statt dunkel
+- **Eigene Laubbäume mit Foto-Blättern und echter Rinde** (Poly Haven „Tree Small 02“): Stamm mit Wurzelansatz, verzweigte Äste, über 150 Blattzweige pro Baum, Blätter flattern im Wind, ganze Krone wiegt sich; 4 Baumformen, vereinfachte Krone ab 110 m. Ersetzt die Comic-Laubbäume; Kiefern nur noch vereinzelt in höheren Lagen
 - **Natur (Quaternius):** 5 Laubbaum- und 5 Kiefernarten, Büsche (auch blühend), Felsen, Blumengruppen, Farne und Pflanzen statt der Kugel-Bäume; Detailstufen nach Entfernung, alte Bäume bleiben als Rückfall
 - **Look-Pass:** Farbabstimmung wie im Film (etwas weniger Sättigung, kühle Schatten, warme Lichter), wärmeres Sonnenlicht, dichterer atmosphärischer Dunst; Vegetation, Rinde und Felsen realistischer eingefärbt (weg vom Comic-Look); weniger Bloom/Kontrast
 - **Leistung:** weniger Bäume/Pflanzen im Hintergrund (Fokus aufs Tal), Pflanzen bis 80 m, Büsche bis 180 m, Schatten bis 95 m, 2 Schattenstufen auf „Hoch“
