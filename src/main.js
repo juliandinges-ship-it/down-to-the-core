@@ -39,7 +39,7 @@ function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) 
 function writeSave(s) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); return true; } catch (e) { return false; } }
 const QUALITY = {
   ultra: { scale: () => 1 / Math.min(devicePixelRatio || 1, 1.5), shadow: 4096, cascades: 4, ssao: true, pcf: 'HIGH', minScale: 0.67 },
-  hoch: { scale: () => 1, shadow: 2048, cascades: 3, ssao: false, pcf: 'MEDIUM', minScale: 1 },
+  hoch: { scale: () => 1, shadow: 2048, cascades: 2, ssao: false, pcf: 'MEDIUM', minScale: 1 },
   mittel: { scale: () => 1.25, shadow: 2048, cascades: 2, ssao: false, pcf: 'MEDIUM', minScale: 1.25 },
   niedrig: { scale: () => 1.6, shadow: 1024, cascades: 2, ssao: false, pcf: 'LOW', minScale: 1.6 },
 };
@@ -91,7 +91,7 @@ async function buildGame(state) {
   engine.setHardwareScalingLevel(q.scale());
   const scene = new BABYLON.Scene(engine);
   scene.clearColor = new BABYLON.Color4(0.62, 0.74, 0.88, 1);
-  scene.fogMode = BABYLON.Scene.FOGMODE_EXP2; scene.fogDensity = 0.0017; scene.fogColor = new BABYLON.Color3(0.68, 0.77, 0.86);
+  scene.fogMode = BABYLON.Scene.FOGMODE_EXP2; scene.fogDensity = 0.0024; scene.fogColor = new BABYLON.Color3(0.68, 0.77, 0.86);
   scene.skipPointerMovePicking = true;
 
   // lights & shadows
@@ -103,7 +103,7 @@ async function buildGame(state) {
   try {
     if (engine.webGLVersion >= 2) {
       shadow = new BABYLON.CascadedShadowGenerator(q.shadow, sun);
-      shadow.numCascades = q.cascades; shadow.lambda = 0.85; shadow.shadowMaxZ = 120; shadow.stabilizeCascades = true;
+      shadow.numCascades = q.cascades; shadow.lambda = 0.85; shadow.shadowMaxZ = 95; shadow.stabilizeCascades = true;
       shadow.cascadeBlendPercentage = 0.08; shadow.usePercentageCloserFiltering = true; shadow.filteringQuality = BABYLON.ShadowGenerator['QUALITY_' + q.pcf];
       shadow.bias = 0.004; shadow.normalBias = 0.02; shadow.depthClamp = true;
     }
@@ -175,11 +175,17 @@ async function buildGame(state) {
   try {
     pipeline = new BABYLON.DefaultRenderingPipeline('dp', true, scene, [camera.cam]);
     pipeline.samples = settings.quality === 'ultra' ? 4 : 1; pipeline.fxaaEnabled = true;
-    pipeline.bloomEnabled = true; pipeline.bloomThreshold = 0.85; pipeline.bloomWeight = 0.22; pipeline.bloomKernel = 64; pipeline.bloomScale = 0.5;
+    pipeline.bloomEnabled = true; pipeline.bloomThreshold = 0.9; pipeline.bloomWeight = 0.15; pipeline.bloomKernel = 64; pipeline.bloomScale = 0.5;
     pipeline.imageProcessingEnabled = true;
     const ip = pipeline.imageProcessing;
     ip.toneMappingEnabled = true; ip.toneMappingType = BABYLON.ImageProcessingConfiguration.TONEMAPPING_ACES;
-    ip.exposure = 1.05; ip.contrast = 1.12; ip.vignetteEnabled = true; ip.vignetteWeight = 1.1;
+    ip.exposure = 1.0; ip.contrast = 1.04; ip.vignetteEnabled = true; ip.vignetteWeight = 0.9;
+    // film-like grade: slightly less saturation, cool shadows, warm highlights
+    const cc = new BABYLON.ColorCurves();
+    cc.globalSaturation = -12;
+    cc.shadowsHue = 215; cc.shadowsDensity = 18; cc.shadowsSaturation = 25;
+    cc.highlightsHue = 38; cc.highlightsDensity = 15; cc.highlightsSaturation = 20;
+    ip.colorCurvesEnabled = true; ip.colorCurves = cc;
     pipeline.sharpenEnabled = true; pipeline.sharpen.edgeAmount = 0.15;
   } catch (e) { console.warn('pipeline failed', e); }
   const setSSAO = (on) => {
@@ -528,10 +534,10 @@ async function buildGame(state) {
     const sunDir = V3(Math.cos(ang) * 0.8, el, 0.45).normalize();
     const day = smooth(-0.1, 0.25, el);
     const low = 1 - smooth(0.05, 0.45, el);
-    if (el > -0.04) { sun.direction = sunDir.scale(-1); sun.diffuse.set(1, 0.95 - low * 0.35, 0.88 - low * 0.55); sun.intensity = 3.2 * smooth(-0.04, 0.2, el); }
+    if (el > -0.04) { sun.direction = sunDir.scale(-1); sun.diffuse.set(1, 0.93 - low * 0.33, 0.82 - low * 0.5); sun.intensity = 3.0 * smooth(-0.04, 0.2, el); }
     else { sun.direction = V3(-sunDir.x, sunDir.y, -sunDir.z).normalize(); sun.diffuse.set(0.55, 0.65, 0.95); sun.intensity = 0.22 * smooth(0.04, 0.3, -el); }
     sun.position = sun.direction.scale(-250);
-    const fogDay = [0.68, 0.77, 0.86], fogDusk = [0.85, 0.6, 0.45], fogNight = [0.025, 0.035, 0.06];
+    const fogDay = [0.66, 0.74, 0.84], fogDusk = [0.85, 0.6, 0.45], fogNight = [0.025, 0.035, 0.06];
     const fc = fogDay.map((v, i) => { const d = v * (1 - low) + fogDusk[i] * low; return fogNight[i] + (d - fogNight[i]) * day; });
     scene.fogColor.set(fc[0], fc[1], fc[2]); scene.clearColor.set(fc[0], fc[1], fc[2], 1);
     if (skyMat) { skyMat.sunPosition = sunDir.scale(1000); skyMat.luminance = 0.12 + day * 0.9; }

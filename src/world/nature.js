@@ -4,6 +4,7 @@ import { M, pbr, canvasTexture } from '../render/materials.js';
 import * as T from '../render/textures.js';
 import { LAYOUT, REGION } from './generator.js';
 import { makeNoise } from '../core/noise.js';
+import { grade } from '../render/grade.js';
 
 const lin = (hex) => BABYLON.Color3.FromHexString(hex).toLinearSpace();
 
@@ -45,7 +46,15 @@ export async function loadNatureModels(scene) {
     res.meshes[0].dispose();
     merged.name = 'nat_' + name; merged.isVisible = false; merged.isPickable = false; merged.receiveShadows = true;
     const mats = merged.material && merged.material.subMaterials ? merged.material.subMaterials : [merged.material];
-    for (const mm of mats) if (mm) { mm.maxSimultaneousLights = 8; mm.backFaceCulling = false; if (mm.roughness !== undefined && mm.metallic !== undefined) { mm.metallic = 0; } }
+    for (const mm of mats) if (mm) {
+      mm.maxSimultaneousLights = 8; mm.backFaceCulling = false; mm.metallic = 0; mm.roughness = 0.92;
+      // realistic palette: muted greens, greyer bark/rock (the kit is very saturated / comic-like)
+      const n = mm.name || '';
+      if (/Bark/.test(n)) grade(mm, 0.45, [0.78, 0.74, 0.7]);
+      else if (/Rock/.test(n)) grade(mm, 0.35, [0.92, 0.9, 0.86]);
+      else if (/Flower/.test(n)) grade(mm, 0.7, [0.9, 0.9, 0.88]);
+      else grade(mm, 0.55, [0.78, 0.86, 0.66]);
+    }
     out[name] = merged;
   }));
   return out;
@@ -124,10 +133,10 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
   }
 
   const sway = [];
-  const maxTrees = models ? (quality === 'ultra' ? 450 : quality === 'hoch' ? 320 : 200) : (quality === 'ultra' ? 520 : quality === 'hoch' ? 400 : 260);
+  const maxTrees = models ? (quality === 'ultra' ? 320 : quality === 'hoch' ? 220 : 140) : (quality === 'ultra' ? 520 : quality === 'hoch' ? 400 : 260);
   let count = 0;
   for (let i = 0; i < 9000 && count < maxTrees; i++) {
-    const x = (rnd() - 0.5) * 1000, z = (rnd() - 0.5) * 1000;
+    const x = (rnd() - 0.5) * 700, z = (rnd() - 0.5) * 700;
     const dv = Math.hypot(x - 12, (z + 2) * 0.85);
     if (dv < 34) continue;
     const forest = N.fbm2(x * 0.012 + 3, z * 0.012 - 9, 3);
@@ -150,14 +159,14 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
   let rockSrc, bushSrc, rockK = 1, bushK = 1, bushLift = 0.15;
   if (models) {
     rockSrc = [1, 2, 3].map((i) => { const r = models['Rock_Medium_' + i]; addCaster(r); r.addLODLevel(400, null); return r; });
-    bushSrc = ['Bush_Common', 'Bush_Common_Flowers'].map((n) => { const b = models[n]; addCaster(b); b.addLODLevel(260, null); return b; });
+    bushSrc = ['Bush_Common', 'Bush_Common_Flowers'].map((n) => { const b = models[n]; addCaster(b); b.addLODLevel(180, null); return b; });
     rockK = 0.62; bushK = 0.75; bushLift = 0;
   } else {
   rockSrc = [0, 1, 2].map((i) => { const r = blob('rockSrc' + i, 1, N, 50 + i * 7, 0.9, { sub: 3, squashY: 0.65, flatBottom: -0.2, freq: 1.3 }); r.material = m.rock; r.isVisible = false; addCaster(r); return r; });
   bushSrc = [0, 1].map((i) => { const b = blob('bushSrc' + i, 0.8, N, 90 + i * 5, 0.7, { sub: 2, squashY: 0.75, colorFn: leafCol(i ? '#4a7530' : '#567f2e') }); b.material = m.leaves; b.isVisible = false; addCaster(b); return b; });
   }
-  for (let i = 0; i < 1400; i++) {
-    const x = (rnd() - 0.5) * 520, z = (rnd() - 0.5) * 520;
+  for (let i = 0; i < 900; i++) {
+    const x = (rnd() - 0.5) * 420, z = (rnd() - 0.5) * 420;
     if (blocked(x, z, 0.5)) continue;
     const dv = Math.hypot(x - 12, (z + 2) * 0.85);
     const y = gen.height(x, z);
@@ -178,9 +187,9 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
   // ---------- small plants: flowers, ferns, leafy plants (no shadows, close range) ----------
   if (models) {
     const plants = [['Flower_3_Group', 0.28], ['Flower_4_Group', 0.28], ['Fern_1', 0.11], ['Plant_1', 0.55], ['Plant_7', 0.5]];
-    for (const [n] of plants) models[n].addLODLevel(120, null);
+    for (const [n] of plants) models[n].addLODLevel(80, null);
     let placed = 0;
-    for (let i = 0; i < 4000 && placed < 650; i++) {
+    for (let i = 0; i < 4000 && placed < 380; i++) {
       const x = 6 + (rnd() - 0.5) * 220, z = -2 + (rnd() - 0.5) * 220;
       if (blocked(x, z, -0.5) || gen.insideProperty(x, z, -1)) continue;
       if (N.fbm2(x * 0.06 + 7, z * 0.06, 2) < 0.48) continue;
@@ -196,6 +205,7 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
   const grassMat = pbr('grassMat', { tex: canvasTexture('blades', T.paintBlades(256, false), { hasAlpha: true }), roughness: 0.9 });
   const flowerMat = pbr('flowerMat', { tex: canvasTexture('flowers', T.paintBlades(256, true), { hasAlpha: true }), roughness: 0.9 });
   const winds = [];
+  grade(grassMat, 0.7, [0.86, 0.9, 0.78]); grade(flowerMat, 0.75, [0.9, 0.92, 0.85]);
   for (const gm of [grassMat, flowerMat]) {
     try { winds.push(new WindPlugin(gm)); } catch (e) { console.warn('wind plugin failed', e); }
     gm.transparencyMode = BABYLON.Material.MATERIAL_ALPHATEST; gm.alphaCutOff = 0.45; gm.useAlphaFromAlbedoTexture = true; gm.backFaceCulling = false;
