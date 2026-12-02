@@ -338,7 +338,8 @@ async function buildGame(state) {
     let mx = sy * f + cy * r, mz = cy * f - sy * r; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
     const moving = ml > 0.01;
     const sprint = playing && moving && input.down('sprint') && s.stamina > 1 && f >= 0;
-    let speed = (sprint ? 6.2 : 3.2) * game.speedMul() * (game.holdingBarrow() ? 0.88 : 1);
+    // calm worker pace: walk 1.6 m/s, Shift = jog 4.0 m/s; wheelbarrow ~1.3 m/s (no jogging)
+    let speed = (sprint && !game.holdingBarrow() ? 4.0 : 1.6) * game.speedMul() * (game.holdingBarrow() ? 0.8 : 1);
     if (s.stamina <= 0.5 && !sprint) speed *= 0.85;
     // ladders: face the ladder and press W/S
     const lad = builder.ladderAt(ctrl.x, ctrl.y, ctrl.z);

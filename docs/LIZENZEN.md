@@ -11,6 +11,6 @@
 | Poly Haven – Kloofendal 48d Partly Cloudy (HDRI, JPG-Version) | CC0 | ja | Umgebungslicht/Spiegelungen |
 | ambientCG (Materialien) | CC0 | ja | geplant |
 | Quaternius – Universal Base Characters (Superhero Male) | CC0 | ja | Spielfigur |
-| Quaternius – Universal Animation Library (14 Animationen) | CC0 | ja | Spielfigur-Animationen |
+| Quaternius – Universal Animation Library 1 + 2 (16 Animationen) | CC0 | ja | Spielfigur-Animationen |
 
 Quelle: https://polyhaven.com (CC0, keine Namensnennung nötig). Jede künftig importierte Datei wird hier mit Quelle und Lizenz eingetragen.

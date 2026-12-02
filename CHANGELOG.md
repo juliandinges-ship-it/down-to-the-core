@@ -6,7 +6,8 @@
 - **Neue Spielfigur (Quaternius):** echtes, geriggtes 3D-Modell mit Animationen für Stehen, Gehen, Joggen, Sprinten, Springen, Schubkarre schieben, Graben; Arbeitskleidung (Arbeitshose, Warnshirt mit Reflexstreifen, Stiefel) und Schutzhelm; Werkzeuge und Eimer folgen den Händen; alte Figur bleibt als Rückfall erhalten
 - Animationen korrekt auf die Figur übertragen (Rest-Pose-Ausgleich) – Arme schlackern nicht mehr nach außen
 - Werkzeuge werden beim Laufen ruhig getragen statt mit dem Arm mitzuschwingen
-- Ruhigeres Grundtempo (3,2 m/s statt 4,2 m/s), Sprint 6,2 m/s
+- **Ruhiger Arbeiter-Gang:** normal Gehen (1,6 m/s), Shift = Joggen (4,0 m/s), Schubkarre ca. 1,3 m/s mit Trage-Gang; Animationstempo exakt an die Laufgeschwindigkeit gekoppelt (kein Rutschen)
+- **Arbeits-Animationen aus Bibliothek 2:** Spitzhacke = Hacken, Schaufel/Spaten = Bücken & Schöpfen, Hände/kleine Werkzeuge = Kniend graben; laufen durchgehend, solange gegraben wird
 - Runder Schutzhelm, sitzt fest auf dem Kopf (kein Ruckeln mehr)
 - **Umgebungslicht aus echtem Himmelsfoto** (Poly Haven Kloofendal): natürlichere Spiegelungen und Schattierung auf Metall, Glas, Boden
 

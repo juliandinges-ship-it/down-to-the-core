@@ -51,8 +51,9 @@ export async function loadSkinned(scene, shadow) {
     shadow && shadow.addShadowCaster(m);
     if (m.material && /Superhero/.test(m.material.name)) { m.material.dttcWear = new WorkwearPlugin(m.material); m.material.maxSimultaneousLights = 8; }
   }
-  const cont = await BABYLON.SceneLoader.LoadAssetContainerAsync('assets/character/', 'animations.glb', scene);
   const anims = {};
+  for (const file of ['animations.glb', 'animations2.glb']) {
+  const cont = await BABYLON.SceneLoader.LoadAssetContainerAsync('assets/character/', file, scene);
   for (const ag of cont.animationGroups) {
     const g = new BABYLON.AnimationGroup(ag.name, scene);
     for (const ta of ag.targetedAnimations) { const t = nodes.get(ta.target.name); if (t) g.addTargetedAnimation(ta.animation, t); }
@@ -61,6 +62,7 @@ export async function loadSkinned(scene, shadow) {
     anims[ag.name] = g;
   }
   cont.dispose();
+  }
   for (const ag of res.animationGroups || []) ag.stop();
   return { gltfRoot, nodes, anims, meshes: res.meshes };
 }
@@ -121,28 +123,32 @@ export class SkinnedRig {
     if (b.barrow) { const f = b.fill, k = Math.max(0, Math.min(1, fill)); f.isVisible = k > 0.01; f.scaling.y = (0.02 + k * 0.3) / 0.02; f.position.y = 0.38 + (0.02 + k * 0.3) / 2; if (mat) f.material = mat; return; }
     setBucketFill(b, fill, mat);
   }
-  startDig(dur) { this.digT = 0; this.digDur = Math.max(0.3, dur); this.digAnim = null; }
+  startDig(dur) { this.digUntil = performance.now() / 1000 + dur + 0.35; this.digT = 0; }
 
   animate(s) {
     const { dt } = s;
     const barrow = this.bucket && this.bucket.barrow;
     let name = 'Idle_Loop', loop = true, speed = 1;
-    if (this.digT >= 0) {
-      this.digT += dt / this.digDur;
+    const now = performance.now() / 1000;
+    this.digging = now < (this.digUntil || 0);
+    if (this.digging) {
+      // work animations loop while the player keeps digging
       if (!this.digAnim) {
-        const long = ['schaufel', 'spaten', 'spitzhacke'].includes(this.toolId);
-        this.digAnim = this.toolId === 'spitzhacke' ? 'Sword_Attack' : (s.low || long) ? 'PickUp_Table' : 'Interact';
-        if (this.curName === this.digAnim) { this.cur.stop(); this.curName = ''; }
+        const id = this.toolId;
+        this.digAnim = id === 'spitzhacke' ? 'TreeChopping_Loop' : (id === 'schaufel' || id === 'spaten') ? 'Farm_Harvest' : s.low ? 'Farm_PlantSeed' : 'Interact';
       }
-      name = this.digAnim; loop = false; speed = this.duration(name) / this.digDur;
-      if (this.digT >= 1) this.digT = -1;
-    } else if (s.climbing) { name = 'Jump_Loop'; }
-    else if (!s.grounded) { name = s.vy > 1 ? 'Jump_Start' : 'Jump_Loop'; loop = name === 'Jump_Loop'; speed = name === 'Jump_Start' ? 1.6 : 1; }
-    else if (barrow && s.speed > 0.2) { name = 'Push_Loop'; speed = s.speed / 1.5; }
-    else if (s.speed > 0.25) {
-      if (s.sprint) { name = 'Sprint_Loop'; speed = s.speed / 6.5; }
-      else if (s.speed > 2.4) { name = 'Jog_Fwd_Loop'; speed = s.speed / 3.6; }
-      else { name = 'Walk_Loop'; speed = s.speed / 1.5; }
+      name = this.digAnim; loop = true;
+      speed = { TreeChopping_Loop: 1.0, Farm_Harvest: 1.6, Farm_PlantSeed: 1.5, Interact: 1.6 }[name] || 1;
+    } else {
+      this.digAnim = null; this.digT = -1;
+      if (s.climbing) { name = 'Jump_Loop'; }
+      else if (!s.grounded) { name = s.vy > 1 ? 'Jump_Start' : 'Jump_Loop'; loop = name === 'Jump_Loop'; speed = name === 'Jump_Start' ? 1.6 : 1; }
+      // natural speeds measured from the root motion of each clip: walk 0.97, carry 0.65, jog 5.36 m/s
+      else if (barrow && s.speed > 0.15) { name = 'Walk_Carry_Loop'; speed = s.speed / 0.65; }
+      else if (s.speed > 0.15) {
+        if (s.sprint || s.speed > 2.6) { name = 'Jog_Fwd_Loop'; speed = Math.max(0.6, s.speed / 5.36); }
+        else { name = 'Walk_Loop'; speed = s.speed / 0.97; }
+      }
     }
     this.play(name, loop, Math.max(0.3, Math.min(2.5, speed)));
     this.lastS = s;
@@ -162,7 +168,7 @@ export class SkinnedRig {
       const hp = handR.getAbsolutePosition(), ap = armR.getAbsolutePosition();
       const dir = hp.subtract(ap).normalize();
       let q;
-      if (this.digT >= 0) {
+      if (this.digging) {
         // working: tool continues the forearm
         const y = dir.scale(-1);
         let z = new V(fx, 0, fz); z = z.subtract(y.scale(V.Dot(z, y))); if (z.lengthSquared() < 1e-4) z = new V(0, 1, 0); z.normalize();
