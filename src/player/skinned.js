@@ -106,7 +106,7 @@ export class SkinnedRig {
     this.tool = null; this.toolId = id;
     if (id === 'haende') return;
     this.tool = buildTool(id, this.scene, 'held'); this.tool.parent = this.toolNode;
-    this.tool.rotation.x = ['schaufel', 'spaten', 'spitzhacke'].includes(id) ? -0.25 : -1.0;
+    this.tool.rotation.x = ['schaufel', 'spaten', 'spitzhacke'].includes(id) ? 0 : -0.6;
   }
   setBucket(id) {
     if (this.bucketId === id) return;
@@ -161,10 +161,19 @@ export class SkinnedRig {
     if (handR && armR) {
       const hp = handR.getAbsolutePosition(), ap = armR.getAbsolutePosition();
       const dir = hp.subtract(ap).normalize();
-      const y = dir.scale(-1);                              // tool's +y points back along the forearm (tool extends along -y)
-      let z = new V(fx, 0, fz); z = z.subtract(y.scale(V.Dot(z, y))); if (z.lengthSquared() < 1e-4) z = new V(0, 1, 0); z.normalize();
-      const x = V.Cross(y, z);
-      this.toolNode.rotationQuaternion = BABYLON.Quaternion.RotationQuaternionFromAxis(x, y, z);
+      let q;
+      if (this.digT >= 0) {
+        // working: tool continues the forearm
+        const y = dir.scale(-1);
+        let z = new V(fx, 0, fz); z = z.subtract(y.scale(V.Dot(z, y))); if (z.lengthSquared() < 1e-4) z = new V(0, 1, 0); z.normalize();
+        q = BABYLON.Quaternion.RotationQuaternionFromAxis(V.Cross(y, z), y, z);
+      } else {
+        // walking/standing: carried calmly, hanging forward-down beside the leg (no swinging with the arm)
+        const long = ['schaufel', 'spaten', 'spitzhacke'].includes(this.toolId);
+        q = BABYLON.Quaternion.RotationYawPitchRoll(yaw, long ? -0.7 : -0.2, 0);
+      }
+      this.toolQ = this.toolQ ? BABYLON.Quaternion.Slerp(this.toolQ, q, Math.min(1, dt * 14)) : q;
+      this.toolNode.rotationQuaternion = this.toolQ;
       this.toolNode.position.copyFrom(hp.add(dir.scale(0.06)));
     }
     if (this.bucket && !barrow && handL) {
