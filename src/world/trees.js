@@ -65,6 +65,37 @@ function tube(out, pts, radii, sides, uRep, vLen) {
   }
 }
 
+// leaf card emitter (shared by trees and bushes)
+function addCard(g, R, at, outDir, size, sp, crownC, crownR) {
+  const S = SPRITES[sp];
+  const aspect = (S.x1 - S.x0) / (S.y1 - S.y0);
+  const h = size, w = size * aspect * (0.95 + R() * 0.2);
+  // card up-axis: outward + upward, then random roll around it
+  const upA = outDir.add(V3((R() - 0.5) * 0.9, 0.35 + R() * 0.4, (R() - 0.5) * 0.9)).normalize();
+  let side = BABYLON.Vector3.Cross(upA, V3(R() - 0.5, R() - 0.5, R() - 0.5)).normalize();
+  if (!isFinite(side.x) || side.lengthSquared() < 0.01) side = V3(1, 0, 0);
+  const base = g.pos.length / 3;
+  const corners = [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 1]];
+  const u0 = S.x0 / 1024, u1 = S.x1 / 1024, v0 = 1 - S.y1 / 1024, v1 = 1 - S.y0 / 1024;
+  const flip = R() < 0.5;
+  for (const [cx, cy] of corners) {
+    const P = at.add(side.scale(cx * w)).add(upA.scale(cy * h - 0.08));
+    g.pos.push(P.x, P.y, P.z);
+    // "crown normals": point away from crown centre → soft, volumetric shading instead of flat cards
+    const n = P.subtract(crownC); n.x /= crownR.x; n.y /= crownR.y; n.z /= crownR.z; n.normalize();
+    g.nor.push(n.x, n.y, n.z);
+    const uu = (flip ? 0.5 - cx : cx + 0.5);
+    g.uv.push(u0 + (u1 - u0) * uu, v0 + (v1 - v0) * cy);
+    // fake ambient occlusion: darker inside / underneath the crown, slight colour variation per card
+    const d = P.subtract(crownC); const e = Math.sqrt((d.x / crownR.x) ** 2 + (d.y / crownR.y) ** 2 + (d.z / crownR.z) ** 2);
+    const ao = Math.min(1, 0.5 + e * 0.45 + Math.max(0, d.y / crownR.y) * 0.18);
+    g.col.push(ao, ao, ao, 1);
+  }
+  const tint = 0.9 + R() * 0.2, warm = R() * 0.08;
+  for (let k = 0; k < 4; k++) { const c = g.col.length - 16 + k * 4; g.col[c] *= tint + warm; g.col[c + 1] *= tint; g.col[c + 2] *= tint - warm; }
+  g.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+}
+
 function toMesh(name, scene, g, withColor) {
   const m = new BABYLON.Mesh(name, scene);
   const vd = new BABYLON.VertexData();
@@ -131,7 +162,7 @@ export function buildPhotoTree(scene, mats, seed, detail = 1) {
   const lgFar = { pos: [], nor: [], uv: [], idx: [], col: [] };
   const top = tp[TS];
   const crownC = V3(top.x, H * 0.86, top.z);
-  const crownR = V3(1.9 + R() * 0.5, 1.7 + R() * 0.4, 1.9 + R() * 0.5);
+  const crownR = V3(2.1 + R() * 0.5, 1.8 + R() * 0.4, 2.1 + R() * 0.5);
   const tips = [];
   const nB = 6 + Math.floor(R() * 3);
   const trunkAt = (k) => { const f = k * TS, i = Math.min(TS - 1, Math.floor(f)), t = f - i; return BABYLON.Vector3.Lerp(tp[i], tp[i + 1], t); };
@@ -141,7 +172,7 @@ export function buildPhotoTree(scene, mats, seed, detail = 1) {
     const az = b * 2.39996 + R() * 0.6;
     const up = 0.3 + R() * 0.4 + k * 0.4;     // steeper higher up
     const dir = V3(Math.cos(az), up, Math.sin(az)).normalize();
-    const len = (3.3 - k * 1.5) * (0.85 + R() * 0.35);
+    const len = (3.6 - k * 1.6) * (0.85 + R() * 0.35);
     const pts = [start], rad = [r0 * (1 - k * 0.72) * 0.6];
     let p = start.clone(), d = dir.clone();
     for (let s = 1; s <= 4; s++) {
@@ -164,37 +195,8 @@ export function buildPhotoTree(scene, mats, seed, detail = 1) {
   tube(bg, [tp[TS - 1], top, top.add(V3(0, 0.8, 0))], [tr[TS - 1], tr[TS], 0.015], 6, 1, 1.2);
   tips.push({ pts: [top, top.add(V3(0, 0.8, 0))], d: V3(0, 1, 0) });
 
-  // leaf card emitter
-  const card = (g, at, outDir, size, sp) => {
-    const S = SPRITES[sp];
-    const aspect = (S.x1 - S.x0) / (S.y1 - S.y0);
-    const h = size, w = size * aspect * (0.95 + R() * 0.2);
-    // card up-axis: outward + upward, then random roll around it
-    const upA = outDir.add(V3((R() - 0.5) * 0.9, 0.35 + R() * 0.4, (R() - 0.5) * 0.9)).normalize();
-    let side = BABYLON.Vector3.Cross(upA, V3(R() - 0.5, R() - 0.5, R() - 0.5)).normalize();
-    if (!isFinite(side.x) || side.lengthSquared() < 0.01) side = V3(1, 0, 0);
-    const base = g.pos.length / 3;
-    const corners = [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 1]];
-    const u0 = S.x0 / 1024, u1 = S.x1 / 1024, v0 = 1 - S.y1 / 1024, v1 = 1 - S.y0 / 1024;
-    const flip = R() < 0.5;
-    for (const [cx, cy] of corners) {
-      const P = at.add(side.scale(cx * w)).add(upA.scale(cy * h - 0.08));
-      g.pos.push(P.x, P.y, P.z);
-      // "crown normals": point away from crown centre → soft, volumetric shading instead of flat cards
-      const n = P.subtract(crownC); n.x /= crownR.x; n.y /= crownR.y; n.z /= crownR.z; n.normalize();
-      g.nor.push(n.x, n.y, n.z);
-      const uu = (flip ? 0.5 - cx : cx + 0.5);
-      g.uv.push(u0 + (u1 - u0) * uu, v0 + (v1 - v0) * cy);
-      // fake ambient occlusion: darker inside / underneath the crown, slight colour variation per card
-      const d = P.subtract(crownC); const e = Math.sqrt((d.x / crownR.x) ** 2 + (d.y / crownR.y) ** 2 + (d.z / crownR.z) ** 2);
-      const ao = Math.min(1, 0.5 + e * 0.45 + Math.max(0, d.y / crownR.y) * 0.18);
-      g.col.push(ao, ao, ao, 1);
-    }
-    const tint = 0.9 + R() * 0.2, warm = R() * 0.08;
-    for (let k = 0; k < 4; k++) { const c = g.col.length - 16 + k * 4; g.col[c] *= tint + warm; g.col[c + 1] *= tint; g.col[c + 2] *= tint - warm; }
-    g.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
-  };
-  const perTip = Math.round(7 * detail);
+  const card = (g, at, outDir, size, sp) => addCard(g, R, at, outDir, size, sp, crownC, crownR);
+  const perTip = Math.round(8 * detail);
   for (const t of tips) {
     const a = t.pts[Math.max(0, t.pts.length - 3)], b = t.pts[t.pts.length - 1];
     for (let c = 0; c < perTip; c++) {
@@ -206,7 +208,7 @@ export function buildPhotoTree(scene, mats, seed, detail = 1) {
     }
   }
   // fill the crown volume so it never looks hollow
-  const fill = Math.round(46 * detail);
+  const fill = Math.round(60 * detail);
   for (let c = 0; c < fill; c++) {
     const th = R() * Math.PI * 2, ph = Math.acos(R() * 1.5 - 0.6), rr = 0.4 + R() * 0.45;
     const dir = V3(Math.sin(ph) * Math.cos(th), Math.cos(ph), Math.sin(ph) * Math.sin(th));
@@ -226,4 +228,33 @@ export function buildPhotoTree(scene, mats, seed, detail = 1) {
   far.isPickable = false; far.receiveShadows = true;
   for (const m of [trunk, crown]) { m.isVisible = false; m.isPickable = false; m.receiveShadows = true; }
   return { trunk, crown, r: r0 * 1.4, cards: lg.idx.length / 6 };
+}
+
+// Low shrub: a few woody stems from the ground with a dense leaf-card dome.
+export function buildPhotoBush(scene, mats, seed, detail = 1) {
+  const R = rng(seed * 104729 + 7);
+  const crownC = V3(0, 0.55 + R() * 0.2, 0);
+  const crownR = V3(0.95 + R() * 0.35, 0.6 + R() * 0.2, 0.95 + R() * 0.35);
+  const bg = { pos: [], nor: [], uv: [], idx: [] };
+  const lg = { pos: [], nor: [], uv: [], idx: [], col: [] };
+  const nS = 4 + Math.floor(R() * 3);
+  for (let i = 0; i < nS; i++) {
+    const a = R() * Math.PI * 2, d = V3(Math.cos(a) * 0.6, 1, Math.sin(a) * 0.6).normalize();
+    const len = 0.45 + R() * 0.3;
+    tube(bg, [V3(0, -0.05, 0), d.scale(len * 0.5), d.scale(len).add(V3(0, 0.1, 0))], [0.03, 0.02, 0.006], 4, 1, 0.8);
+  }
+  const n = Math.round(72 * detail);
+  for (let c = 0; c < n; c++) {
+    const th = R() * Math.PI * 2, ph = Math.acos(R() * 1.6 - 0.6), rr = 0.35 + R() * 0.6;
+    const dir = V3(Math.sin(ph) * Math.cos(th), Math.cos(ph), Math.sin(ph) * Math.sin(th));
+    const at = crownC.add(V3(dir.x * crownR.x * rr, Math.max(-0.45, dir.y * crownR.y * rr), dir.z * crownR.z * rr));
+    addCard(lg, R, at, dir, 0.5 + R() * 0.3, R() < 0.6 ? 1 : 0, crownC, crownR);
+  }
+  bg.col = new Array(bg.pos.length / 3 * 4).fill(1);
+  const st = toMesh('pbSt' + seed, scene, bg, true); st.material = mats.bark;
+  const lv = toMesh('pbLv' + seed, scene, lg, true); lv.material = mats.leaves;
+  const bush = BABYLON.Mesh.MergeMeshes([st, lv], true, true, undefined, false, true);
+  bush.name = 'photoBush' + seed; bush.isVisible = false; bush.isPickable = false; bush.receiveShadows = true;
+  bush.addLODLevel(160, null);
+  return bush;
 }

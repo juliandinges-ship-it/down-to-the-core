@@ -128,7 +128,7 @@ async function buildGame(state) {
   setLoading('Natur …', 0.7); await nextFrame();
   let natureModels = null;
   try { natureModels = await loadNatureModels(scene); } catch (e) { console.warn('nature models failed, using procedural trees', e); }
-  const nature = buildNature(scene, gen, colliders, B.colliders, settings.quality, natureModels);
+  const nature = buildNature(scene, gen, colliders, B.colliders, settings.quality, natureModels, terrain.mat);
 
   // sky + environment
   let skyMat = null, probe = null;

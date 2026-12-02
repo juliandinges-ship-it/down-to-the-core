@@ -5,7 +5,7 @@ import * as T from '../render/textures.js';
 import { LAYOUT, REGION } from './generator.js';
 import { makeNoise } from '../core/noise.js';
 import { grade } from '../render/grade.js';
-import { loadTreeMaterials, buildPhotoTree } from './trees.js';
+import { loadTreeMaterials, buildPhotoTree, buildPhotoBush } from './trees.js';
 
 const lin = (hex) => BABYLON.Color3.FromHexString(hex).toLinearSpace();
 
@@ -61,7 +61,7 @@ export async function loadNatureModels(scene) {
   return out;
 }
 
-export function buildNature(scene, gen, colliders, buildingColliders, quality, models) {
+export function buildNature(scene, gen, colliders, buildingColliders, quality, models, terrainMat = null) {
   const N = makeNoise(777);
   const m = M();
   const rnd = mulberry(99);
@@ -130,7 +130,8 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
     const detail = quality === 'ultra' ? 1.3 : quality === 'hoch' ? 1 : 0.7;
     const list = [1, 2, 3, 4].map((i) => buildPhotoTree(scene, tm, i, detail));
     for (const t of list) { addCaster(t.trunk); addCaster(t.crown); }
-    photo = { list, mats: tm };
+    const bushes = [1, 2, 3].map((i) => { const b = buildPhotoBush(scene, tm, i, detail); addCaster(b); return b; });
+    photo = { list, bushes, mats: tm };
   } catch (e) { console.warn('photo trees failed, using fallback', e); photo = null; }
   if (models) {
     const tpl = (n, r) => { const mm = models[n]; mm.addLODLevel(480, null); addCaster(mm); return { trunk: mm, crown: null, r }; };
@@ -154,9 +155,9 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
     if (rnd() > p || blocked(x, z, 1)) continue;
     const y = gen.height(x, z);
     if (y > 160 || slope(x, z) > 0.75) continue;
-    const conifer = photo ? (y > 40 ? rnd() < 0.6 : forest > 0.66 ? rnd() < 0.3 : rnd() < 0.08) : (y > 25 || forest > 0.62 ? rnd() < 0.75 : rnd() < 0.2);
+    const conifer = photo ? false : (y > 25 || forest > 0.62 ? rnd() < 0.75 : rnd() < 0.2);
     const t = conifer ? conif[Math.floor(rnd() * conif.length)] : decid[Math.floor(rnd() * decid.length)];
-    const s = (photo && !conifer ? 0.85 + rnd() * 0.45 : (models ? 0.8 : 0.75) + rnd() * 0.6), ry = rnd() * 6.28;
+    const s = (photo && !conifer ? 0.95 + rnd() * 0.55 : (models ? 0.8 : 0.75) + rnd() * 0.6), ry = rnd() * 6.28;
     const tr = t.trunk.createInstance('trunk'); tr.position.set(x, y - 0.1, z); tr.scaling.setAll(s); tr.rotation.y = ry;
     let cr = tr;
     if (t.crown) { cr = t.crown.createInstance('crown'); cr.position.set(x, y - 0.1, z); cr.scaling.setAll(s); cr.rotation.y = ry; tr.freezeWorldMatrix(); }
@@ -168,12 +169,24 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
   // ---------- rocks & bushes ----------
   let rockSrc, bushSrc, rockK = 1, bushK = 1, bushLift = 0.15;
   if (models) {
-    rockSrc = [1, 2, 3].map((i) => { const r = models['Rock_Medium_' + i]; addCaster(r); r.addLODLevel(400, null); return r; });
-    bushSrc = ['Bush_Common', 'Bush_Common_Flowers'].map((n) => { const b = models[n]; addCaster(b); b.addLODLevel(180, null); return b; });
+    if (!terrainMat) rockSrc = [1, 2, 3].map((i) => { const r = models['Rock_Medium_' + i]; addCaster(r); r.addLODLevel(400, null); return r; });
+    if (!photo) bushSrc = ['Bush_Common', 'Bush_Common_Flowers'].map((n) => { const b = models[n]; addCaster(b); b.addLODLevel(180, null); return b; });
     rockK = 0.62; bushK = 0.75; bushLift = 0;
-  } else {
-  rockSrc = [0, 1, 2].map((i) => { const r = blob('rockSrc' + i, 1, N, 50 + i * 7, 0.9, { sub: 3, squashY: 0.65, flatBottom: -0.2, freq: 1.3 }); r.material = m.rock; r.isVisible = false; addCaster(r); return r; });
-  bushSrc = [0, 1].map((i) => { const b = blob('bushSrc' + i, 0.8, N, 90 + i * 5, 0.7, { sub: 2, squashY: 0.75, colorFn: leafCol(i ? '#4a7530' : '#567f2e') }); b.material = m.leaves; b.isVisible = false; addCaster(b); return b; });
+  }
+  if (photo) { bushSrc = [...photo.bushes, photo.bushes[0]]; bushK = 1; bushLift = 0; }
+  if (terrainMat) {
+    // rocks with the same photo rock texture as the ground (triplanar terrain material, rock layer only)
+    rockSrc = [0, 1, 2].map((i) => {
+      const r = blob('rockSrcT' + i, 1, N, 50 + i * 7, 0.9, { sub: 3, squashY: 0.62, flatBottom: -0.2, freq: 1.3 });
+      r.setVerticesData(BABYLON.VertexBuffer.ColorKind, new Float32Array(r.getTotalVertices() * 4).map((_, k) => (k % 4 === 2 ? 1 : 0)));
+      r.material = terrainMat; r.isVisible = false; r.isPickable = false; r.receiveShadows = true; r.hasVertexAlpha = false;
+      addCaster(r); r.addLODLevel(400, null); return r;
+    });
+    rockK = 1;
+  }
+  if (!models) {
+  if (!terrainMat) rockSrc = [0, 1, 2].map((i) => { const r = blob('rockSrc' + i, 1, N, 50 + i * 7, 0.9, { sub: 3, squashY: 0.65, flatBottom: -0.2, freq: 1.3 }); r.material = m.rock; r.isVisible = false; addCaster(r); return r; });
+  if (!photo) bushSrc = [0, 1].map((i) => { const b = blob('bushSrc' + i, 0.8, N, 90 + i * 5, 0.7, { sub: 2, squashY: 0.75, colorFn: leafCol(i ? '#4a7530' : '#567f2e') }); b.material = m.leaves; b.isVisible = false; addCaster(b); return b; });
   }
   for (let i = 0; i < 900; i++) {
     const x = (rnd() - 0.5) * 420, z = (rnd() - 0.5) * 420;
@@ -189,14 +202,14 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
     } else {
       if (dv < 26) continue;
       const s = (0.6 + rnd() * 0.9) * bushK;
-      const b = bushSrc[i % 2].createInstance('bush'); b.position.set(x, y + bushLift * s, z); b.scaling.setAll(s); b.rotation.y = rnd() * 6.28;
+      const b = bushSrc[i % bushSrc.length].createInstance('bush'); b.position.set(x, y + bushLift * s, z); b.scaling.setAll(s); b.rotation.y = rnd() * 6.28;
       b.freezeWorldMatrix();
     }
   }
 
   // ---------- small plants: flowers, ferns, leafy plants (no shadows, close range) ----------
   if (models) {
-    const plants = [['Flower_3_Group', 0.28], ['Flower_4_Group', 0.28], ['Fern_1', 0.11], ['Plant_1', 0.55], ['Plant_7', 0.5]];
+    const plants = photo ? [['Fern_1', 0.11], ['Plant_1', 0.5], ['Plant_7', 0.45]] : [['Flower_3_Group', 0.28], ['Flower_4_Group', 0.28], ['Fern_1', 0.11], ['Plant_1', 0.55], ['Plant_7', 0.5]];
     for (const [n] of plants) models[n].addLODLevel(80, null);
     let placed = 0;
     for (let i = 0; i < 4000 && placed < 380; i++) {

@@ -55,7 +55,9 @@ class TerrainPlugin extends BABYLON.MaterialPluginBase {
             // grass: two scales blended to hide tiling, slightly greener
             vec3 g1 = dttcTri(dttcGrass, vPositionW * ${S.grass.toFixed(3)}, dTw);
             vec3 g2 = dttcTri(dttcGrass, vPositionW * ${(S.grass * 0.23).toFixed(3)}, dTw);
-            dC += mix(g1, g2, 0.35) * vec3(0.93, 1.04, 0.86) * dW.r;
+            // meadows read greener with distance (the photo's dry patches average out to beige in the mips)
+            float dGF = smoothstep(18.0, 110.0, length(vPositionW - vEyePosition.xyz));
+            dC += mix(g1, g2, 0.35 + dGF * 0.3) * mix(vec3(0.93, 1.04, 0.86), vec3(0.74, 1.0, 0.56), dGF) * dW.r;
           }
           if (dW.g > 0.001) dC += dttcTri(dttcSoil, vPositionW * ${S.soil.toFixed(3)}, dTw) * dW.g;
           if (dW.b > 0.001) dC += dttcTri(dttcRock, vPositionW * ${S.rock.toFixed(3)}, dTw) * dW.b;
