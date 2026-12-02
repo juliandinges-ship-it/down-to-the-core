@@ -128,15 +128,27 @@ export function animate(rig, s) {
       kneeL = Math.max(kneeL, 1.0 * reach); kneeR = Math.max(kneeR, 1.0 * reach); hipL = Math.min(hipL, -0.9 * reach); hipR = Math.min(hipR, -0.9 * reach);
       shR = lerp(-0.6, -1.5, k) - (low ? 0 : 0.4); elR = lerp(-0.3, -0.9, 1 - k);
       shL = s.hands ? lerp(-0.6, -1.45, k) - (low ? 0 : 0.4) : -0.3; elL = s.hands ? lerp(-0.3, -0.8, 1 - k) : -0.4;
+    } else if (rig.toolId === 'schaufel' || rig.toolId === 'spaten') {
+      // shovel/spade: aim -> thrust into the ground -> lever and lift -> back
+      const seg = (a, b) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
+      const aimK = seg(0, 0.25), thrust = seg(0.25, 0.45), lift = seg(0.5, 0.78), back = seg(0.8, 1);
+      const reach = low ? 1 : 0.5;
+      let sh = lerp(0, -0.75, aimK); sh = lerp(sh, -0.45, thrust); sh = lerp(sh, -1.25, lift); sh = lerp(sh, 0, back);
+      let tilt = lerp(0, 0.65, aimK); tilt = lerp(tilt, 0.75, thrust); tilt = lerp(tilt, -0.15, lift); tilt = lerp(tilt, 0, back);
+      let bend = lerp(0, 0.2, aimK); bend = lerp(bend, 0.5 * reach, thrust); bend = lerp(bend, 0.15, lift); bend = lerp(bend, 0, back);
+      shR = sh; shL = sh + 0.1; elR = -0.25; elL = -0.55; shLz = 0.28; shRz = 0.06;
+      spineX += bend; hipsY -= bend * 0.25;
+      hipL = Math.min(hipL, -0.35 * bend * 2); kneeL = Math.max(kneeL, 0.6 * bend * 2); kneeR = Math.max(kneeR, 0.3 * bend * 2);
+      if (rig.tool) rig.tool.rotation.x = -0.3 + tilt;
     } else {
-      // two-handed overhead/stab swing
+      // pickaxe: overhead swing
       const wind = t < 0.45 ? t / 0.45 : 1 - (t - 0.45) / 0.55;
       const a = t < 0.45 ? lerp(-0.5, -2.4, wind) : lerp(-0.4, -2.4, Math.max(0, wind));
       shR = a; shL = a + 0.15; elR = -0.35; elL = -0.6; shLz = -0.05; shRz = 0.05;
       spineX += t < 0.45 ? -0.12 * wind : 0.35 * (1 - wind) * (low ? 1 : 0.4);
       hipL -= 0.25; kneeL += 0.3; hipR += 0.15;
     }
-    if (rig.digT >= 1) rig.digT = -1;
+    if (rig.digT >= 1) { rig.digT = -1; if (rig.tool && ['schaufel', 'spaten', 'spitzhacke'].includes(rig.toolId)) rig.tool.rotation.x = -0.3; }
   }
   if (s.climbing) {
     const c = Math.sin(rig.phase * 1.2);

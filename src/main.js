@@ -15,6 +15,7 @@ import { initAudio, sfx, setVolume, setAmbience } from './core/audio.js';
 import { Game, newState, normalizeState, SAVE_KEY } from './game/game.js';
 import { TOOLS, MATERIALS, PLACEABLES, CONTAINERS } from './data/catalog.js';
 import { Builder } from './game/building.js';
+import { ContainerViews, loadMat } from './game/containers.js';
 import { icon } from './ui/icons.js';
 import { UI, eur, kg as fmtKg } from './ui/ui.js';
 import { t, tn, setLang } from './ui/i18n.js';
@@ -207,14 +208,33 @@ async function buildGame(state) {
     if (ev.type === 'tutorial' && settings.tutorial) ui.toast('✓ ' + (ev.step < 4 ? t('tut' + (ev.step - 1)).split('.')[0] : t('tut4').split('!')[0] + '!'), 'good');
   });
   const builder = new Builder(scene, grid, game, colliders);
+  const contViews = new ContainerViews(scene, grid, game, colliders);
+  contViews.update();
+  // position in front of the player on the ground (for putting containers down)
+  const frontSpot = (dist) => {
+    const x = ctrl.x + Math.sin(camera.yaw) * dist, z = ctrl.z + Math.cos(camera.yaw) * dist;
+    return { x, y: contViews.groundY(x, ctrl.y + 0.6, z), z, yaw: camera.yaw };
+  };
+  const scaleNear = () => contViews.near(LAYOUT.buyerScale.x, LAYOUT.buyerScale.z, 7);
+  let warnT = 0;
   let flashlight = false;
   game.on((ev) => {
     if (ev.type === 'placed') { builder.onPlaced(ev.p); sfx.click(); }
     if (ev.type === 'unplaced') { builder.onUnplaced(ev.index); const nm = tn(PLACEABLES.find((x) => x.id === ev.p.t).name); ui.toast(ev.auto ? `${nm} ${t('returned')}` : `${t('pickedUp')}: ${nm}`, ev.auto ? '' : 'good'); }
     if (ev.type === 'container') { const c = CONTAINERS.find((x) => x.id === ev.id); ui.toast(`${t('containerNow')}: ${tn(c.name)}`); }
   });
-  const act = (cmd) => { game.dispatch(cmd); ui.refresh(); };
-  window.__dttc = { game, ui, act, openShop: () => ui.openShop(game, act, relockAfterClose), openBuyer: () => ui.openBuyer(game, act, relockAfterClose), openMenu: () => openMenu(), state };
+  const act = (cmd) => {
+    if (cmd.type === 'buyContainer') {
+      const D = LAYOUT.shopDoor, off = (s0) => (s0.conts.length % 4) * 0.9 - 1.3;
+      cmd.deliver = { x: D.x - 1.6, y: null, z: D.z + off(state), yaw: -Math.PI / 2 };
+      const before = state.held;
+      const r = game.dispatch(cmd);
+      if (r.ok && before) { const c = CONTAINERS.find((x) => x.id === cmd.id); ui.toast(`${tn(c.name)} ${t('delivered')}`, 'good'); }
+    } else if (cmd.type === 'sell') game.dispatch({ ...cmd, near: scaleNear() });
+    else game.dispatch(cmd);
+    ui.refresh();
+  };
+  window.__dttc = { game, ui, act, openShop: () => ui.openShop(game, act, relockAfterClose), openBuyer: () => ui.openBuyer(game, act, relockAfterClose, scaleNear), openMenu: () => openMenu(), state };
 
   // interaction & menus
   let menuOpen = false;
@@ -280,10 +300,7 @@ async function buildGame(state) {
         for (let i = 0; i < 9; i++) if (input.hit('Digit' + (i + 1)) && owned[i]) game.dispatch({ type: 'equip', id: owned[i].id });
         if (input.wheel && owned.length > 1) { const i = owned.findIndex((x) => x.id === s.tool); game.dispatch({ type: 'equip', id: owned[(i + input.wheel + owned.length) % owned.length].id }); }
       }
-      if (input.hit('KeyQ')) {
-        const own = CONTAINERS.filter((c) => s.containers.includes(c.id));
-        if (own.length > 1) { const i = own.findIndex((c) => c.id === game.container().id); game.dispatch({ type: 'selectContainer', id: own[(i + 1) % own.length].id }); }
-      }
+      if (input.hit('KeyG') && game.held()) { game.dispatch({ type: 'dropCont', ...frontSpot(game.holdingBarrow() ? 0.98 : 0.55) }); sfx.click(); }
       if (input.hit('KeyF')) {
         if (s.gear.includes('taschenlampe')) { flashlight = !flashlight; ui.toast(flashlight ? t('flashOn') : t('flashOff')); sfx.click(); }
         else ui.toast(t('noFlash'), 'bad');
@@ -305,14 +322,17 @@ async function buildGame(state) {
     let mx = sy * f + cy * r, mz = cy * f - sy * r; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
     const moving = ml > 0.01;
     const sprint = playing && moving && input.down('sprint') && s.stamina > 1 && f >= 0;
-    let speed = (sprint ? 6.8 : 4.2) * game.speedMul();
+    let speed = (sprint ? 6.8 : 4.2) * game.speedMul() * (game.holdingBarrow() ? 0.88 : 1);
     if (s.stamina <= 0.5 && !sprint) speed *= 0.85;
     // ladders: face the ladder and press W/S
     const lad = builder.ladderAt(ctrl.x, ctrl.y, ctrl.z);
     const facingLadder = lad && (sy * lad.fx + cy * lad.fz) > 0.2;
-    const climbing = !!(facingLadder && (f > 0 || (!ctrl.grounded && f !== 0) || (!ctrl.grounded && ctrl.vy <= 0.1 && ctrl.y - lad.p.y > 0.2)));
+    const barrowHeld = game.holdingBarrow();
+    let climbing = !!(facingLadder && (f > 0 || (!ctrl.grounded && f !== 0) || (!ctrl.grounded && ctrl.vy <= 0.1 && ctrl.y - lad.p.y > 0.2)));
+    if (climbing && barrowHeld) { climbing = false; warnT -= dt; if (warnT <= 0) { ui.toast(t('noClimbBarrow'), 'bad'); warnT = 3; } }
+    ctrl.maxStep = barrowHeld ? 0.22 : 0.5;
     if (climbing) { mx = r * cy * 0.3; mz = -r * sy * 0.3; }
-    const ev = ctrl.update(dt, { mx, mz, jump: playing && !climbing && input.hitAction('jump') && s.stamina > 5, jumpSpeed: 6.2, ladder: climbing ? lad : null, climb: f }, climbing ? 1.5 : speed);
+    const ev = ctrl.update(dt, { mx, mz, jump: playing && !climbing && !barrowHeld && input.hitAction('jump') && s.stamina > 5, jumpSpeed: 6.2, ladder: climbing ? lad : null, climb: f }, climbing ? 1.5 : speed);
     if (ev.jump) s.stamina = Math.max(0, s.stamina - 5);
     if (sprint) { s.stamina = Math.max(0, s.stamina - 11 * dt); regenDelay = 0.6; }
     regenDelay -= dt;
@@ -379,7 +399,7 @@ async function buildGame(state) {
       BABYLON.Quaternion.FromUnitVectorsToRef(BABYLON.Vector3.Up(), V3(aim.n[0], aim.n[1], aim.n[2]), marker.rotationQuaternion);
       markerMat.emissiveColor.set(ok ? 1 : 1, ok ? 0.65 : 0.25, ok ? 0.25 : 0.2);
       if (playing && input.mouseDown && game.digCooldown <= 0) {
-        const res = game.dispatch({ type: 'dig', x: aim.x + fw.x * 0.1, y: aim.y + fw.y * 0.1, z: aim.z + fw.z * 0.1 });
+        const res = game.dispatch({ type: 'dig', x: aim.x + fw.x * 0.1, y: aim.y + fw.y * 0.1, z: aim.z + fw.z * 0.1, px: ctrl.x, py: ctrl.y, pz: ctrl.z });
         if (res.ok) {
           startDig(rig, tool.interval * 0.95);
           clods.emitter = V3(aim.x, aim.y + 0.05, aim.z); dust.emitter = clods.emitter;
@@ -402,23 +422,31 @@ async function buildGame(state) {
     for (const it of B.interact) if (Math.hypot(ctrl.x - it.x, ctrl.z - it.z) < it.r) near = it;
     let nearPile = null;
     for (const p of piles) if (Math.hypot(ctrl.x - p.x, ctrl.y - p.y, ctrl.z - p.z) < 2) nearPile = p;
+    const nearCont = nearPile ? null : contViews.nearest(ctrl.x, ctrl.y, ctrl.z);
+    const contName = (c) => tn(CONTAINERS.find((x) => x.id === c.id).name);
     if (nearPile) ui.prompt(settings.lang === 'en' ? 'Pick up load' : 'Ladung aufsammeln');
+    else if (nearCont && !(near && near.id === 'buyer' && !game.held())) ui.prompt(`${contName(nearCont)} ${t('take').toLowerCase()} · ${game.loadOf(nearCont.load).toFixed(1)} / ${game.capOf(nearCont).toFixed(0)} kg`);
     else if (near) ui.prompt(near.id === 'shop' ? t('shop') : near.id === 'buyer' ? t('buyer') : t('houseAction'));
     else ui.prompt(null);
     if (playing && input.hitAction('interact')) {
       if (nearPile) { game.dispatch({ type: 'pickup', items: nearPile.items }); nearPile.mesh.dispose(); piles.splice(piles.indexOf(nearPile), 1); ui.toast(t('pickup'), 'good'); }
+      else if (nearCont && !(near && near.id === 'buyer' && !game.held())) { game.dispatch({ type: 'takeCont', uid: nearCont.uid, drop: frontSpot(game.holdingBarrow() ? 0.98 : 0.55) }); sfx.click(); }
       else if (near && near.id === 'shop') { ui.openShop(game, act, relockAfterClose); input.unlock(); }
-      else if (near && near.id === 'buyer') { ui.openBuyer(game, act, relockAfterClose); input.unlock(); }
+      else if (near && near.id === 'buyer') { ui.openBuyer(game, act, relockAfterClose, scaleNear); input.unlock(); }
       else if (near && near.id === 'house') doSave();
     } else if (!playing && ui.isOpen() && (ui.panel.kind === 'shop' || ui.panel.kind === 'buyer') && input.hit('KeyE')) ui.close();
 
     // --- character animation & held items ---
     setTool(rig, scene, s.tool);
-    const cont = game.container();
-    setBucket(rig, scene, cont.id);
-    const carried = game.carried();
-    let dom = 'erde', best = 0; for (const k in s.carry) if (s.carry[k] > best) { best = s.carry[k]; dom = k; }
-    updateBucket(rig, carried / game.capacity(), dom === 'lehm' ? M().clayHeap : dom === 'feldstein' ? M().gravelHeap : M().dirtHeap);
+    const heldC = game.held();
+    setBucket(rig, scene, heldC ? heldC.id : 'haende');
+    if (heldC) updateBucket(rig, game.loadOf(heldC.load) / game.capOf(heldC), loadMat(heldC.load));
+    contViews.update();
+    // HUD shows where the next shovel load goes
+    const tg = game.digTarget(ctrl.x, ctrl.y, ctrl.z);
+    const tgLoad = tg.blocked ? heldC.load : tg.load, tgCap = tg.blocked ? game.capOf(heldC) : tg.cap;
+    const cont = { name: tg.blocked ? CONTAINERS.find((x) => x.id === heldC.id).name : tg.name };
+    const carried = game.loadOf(tgLoad);
     animate(rig, { dt, speed: hs, sprint, grounded: ctrl.grounded, vy: ctrl.vy, pitch: camera.pitch, time, low: aim ? aim.y < ctrl.y + 0.9 : true, hands: s.tool === 'haende', climbing });
 
     // --- environment, day/night ---
@@ -441,14 +469,14 @@ async function buildGame(state) {
     hudT -= dt;
     if (hudT <= 0) {
       hudT = 0.1;
-      ui.updateHUD({ name: s.name, money: s.money, minute: s.minute, day: s.day, depth, tool, container: cont, carried, capacity: game.capacity(), stamina: s.stamina, maxStamina: game.maxStamina(), health: s.health });
+      ui.updateHUD({ name: s.name, money: s.money, minute: s.minute, day: s.day, depth, tool, container: cont, carried, capacity: tgCap, stamina: s.stamina, maxStamina: game.maxStamina(), health: s.health });
       ui.tutorial(settings.tutorial && s.tutorial.enabled && s.tutorial.step < 4 ? t('tut' + s.tutorial.step) : null);
     }
     scaleT -= dt;
     if (scaleT <= 0 && B.scaleScreen) {
       scaleT = 0.25;
       const onScale = near && near.id === 'buyer';
-      B.scaleScreen.drawText(onScale ? carried.toFixed(2) + ' kg' : '0.00 kg', 18, 84, 'bold 56px monospace', '#7dff9a', '#061008', true, true);
+      B.scaleScreen.drawText(onScale ? game.sellLoads(scaleNear()).reduce((a, L) => a + game.loadOf(L), 0).toFixed(2) + ' kg' : '0.00 kg', 18, 84, 'bold 56px monospace', '#7dff9a', '#061008', true, true);
     }
     // dynamic resolution: keep ~45+ FPS by lowering render resolution a little when needed
     dynT -= dt;

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3 – Freie Behälter, fester Zaun, Spaten-Animation (2026-12-02)
+- **Eimer und Schubkarre sind echte Gegenstände:** mit **G** abstellen, mit **E** aufnehmen (tauscht mit dem, was man gerade hält)
+- Gegrabenes Material landet im gehaltenen Eimer, sonst im nächsten abgestellten Behälter (bis 3 m), sonst in den Händen (1 kg)
+- HUD zeigt, wohin die nächste Schaufel geht (z. B. „Schubkarre 23 / 50 kg“)
+- Neu gekaufte Behälter landen direkt in der Hand, ist die Hand belegt, werden sie vor dem Minenbedarf abgestellt
+- Verkauf: Hände + gehaltener Behälter + alle an der Waage abgestellten Behälter (7 m)
+- Schubkarre: kein Springen, keine Leiter, nur kleine Stufen (22 cm), etwas langsamer; mit der Schubkarre in der Hand kann man nicht graben
+- Schubkarre ist ein Hindernis, wenn sie abgestellt ist
+- Behälter bleiben nach einem Unfall an der Unfallstelle stehen
+- **Zaun ist fest** (auch nicht überspringbar); Durchgänge an Weg und Haus bleiben offen
+- **Neue Schaufel-/Spaten-Animation:** ansetzen → einstechen → hebeln und anheben → zurück
+- Bewegung: kein Hochziehen an Wänden mehr per Sprung (nur kleine Kanten bis 30 cm), Figur bleibt nicht mehr an Wänden hängen
+- Alte Spielstände: vorhandene Eimer/Schubkarre stehen neben dem Haus
+
 ## 0.2 – Ausrüstung & Bauteile (2026-12-02)
 - **Baumodus (B):** Gegenstände aus dem Lager mit grüner/roter Vorschau platzieren (Linksklick), drehen (R), kostenlos wieder aufheben (X); Auswahl per Mausrad oder 1–3
 - **Holzleiter (12 €):** 3 m, lehnt an der Wand; zur Leiter schauen und W/S zum Klettern, zum Runterklettern rückwärts (S) auf die Leiter gehen

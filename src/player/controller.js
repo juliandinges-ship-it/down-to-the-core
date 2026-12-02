@@ -4,7 +4,7 @@ export class Controller {
     this.grid = grid; this.col = colliders;
     this.x = 0; this.y = 0; this.z = 0; this.vx = 0; this.vy = 0; this.vz = 0;
     this.grounded = false; this.radius = 0.3; this.height = 1.8;
-    this.fallSpeed = 0;
+    this.fallSpeed = 0; this.maxStep = 0.5;
   }
   setPos(x, y, z) { this.x = x; this.y = y; this.z = z; this.vx = this.vy = this.vz = 0; }
 
@@ -18,10 +18,24 @@ export class Controller {
     }
     return this.blockedColliders(x, y, z);
   }
+  // number of terrain probe points inside solid ground (used to escape when already touching a wall)
+  penetration(x, y, z, low = 0.55) {
+    const r = 0.24; let n = 0;
+    for (const h of [low, 1.1, 1.66]) {
+      if (this.solidAt(x, y + h, z)) n++;
+      for (let a = 0; a < 8; a++) { const t = a / 8 * Math.PI * 2; if (this.solidAt(x + Math.cos(t) * r, y + h, z + Math.sin(t) * r)) n++; }
+    }
+    return n;
+  }
   blockedColliders(x, y, z) {
     const r = this.radius;
     for (const c of this.col) {
-      if (c.r !== undefined) { if (Math.hypot(x - c.x, z - c.z) < c.r + r) return true; }
+      if (c.seg) {
+        if (y > c.maxY) continue;
+        const [ax, az, bx, bz] = c.seg, vx = bx - ax, vz = bz - az;
+        const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz)));
+        if (Math.hypot(x - ax - vx * t, z - az - vz * t) < c.r + r) return true;
+      } else if (c.r !== undefined) { if (Math.hypot(x - c.x, z - c.z) < c.r + r) return true; }
       else if (x > c.minX - r && x < c.maxX + r && z > c.minZ - r && z < c.maxZ + r && y < c.maxY) return true;
     }
     return false;
@@ -29,8 +43,18 @@ export class Controller {
   // Move horizontally; if a low ledge blocks, step up onto it (up to 0.5 m, like stairs).
   tryMove(nx, nz) {
     if (!this.blockedBody(nx, this.y, nz)) { this.x = nx; this.z = nz; return true; }
-    if (!this.grounded && this.vy < -1) return false;
+    // already scraping a wall: allow any move that does not push deeper into it
+    const now = this.penetration(this.x, this.y, this.z);
+    if (now > 0 && now <= 8 && !this.blockedColliders(nx, this.y, nz)) {
+      const pn = this.penetration(nx, this.y, nz);
+      const coreFree = !this.solidAt(nx, this.y + 0.55, nz) && !this.solidAt(nx, this.y + 1.1, nz) && !this.solidAt(nx, this.y + 1.66, nz);
+      if (coreFree && (pn < now || (pn === now && pn <= 4))) { this.x = nx; this.z = nz; return true; }
+    }
+    // on the ground: full step-up; at the top of a jump only a small ledge grab (0.3 m) so jumps stay limited
+    const ground = this.grounded || (this.airTime < 0.15 && this.vy <= 0.5);
+    const lim = ground ? this.maxStep : (this.vy < 1.5 && this.airTime < 0.9 ? Math.min(0.3, this.maxStep) : 0);
     for (const step of [0.15, 0.3, 0.45, 0.5]) {
+      if (step > lim) break;
       if (this.solidAt(this.x, this.y + 1.7 + step, this.z)) break; // head room above us
       if (!this.blockedBody(nx, this.y + step, nz, 0.3)) { this.x = nx; this.z = nz; this.y += step; this.stepped = true; return true; }
     }
@@ -46,6 +70,7 @@ export class Controller {
     this.vz += (input.mz * speed - this.vz) * k;
     // horizontal, per axis
     this.stepped = false;
+    this.airTime = this.grounded ? 0 : (this.airTime || 0) + dt;
     const nx = this.x + this.vx * dt, nz = this.z + this.vz * dt;
     if (!this.tryMove(nx, nz)) {           // diagonal blocked -> slide along the wall
       if (!this.tryMove(nx, this.z)) this.vx *= 0.3;

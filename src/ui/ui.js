@@ -140,17 +140,18 @@ export class UI {
     }, onClose);
   }
 
-  openBuyer(game, act, onClose) {
-    const s = game.s;
+  openBuyer(game, act, onClose, nearFn) {
     this.openPanel('buyer', t('buyer'), game.isOpen() ? t('open') : t('closedNow'), (b) => {
-      const mats = Object.keys(s.carry).filter((m) => s.carry[m] > 0);
+      const sum = {};
+      for (const L of game.sellLoads(nearFn ? nearFn() : [])) for (const m in L) sum[m] = (sum[m] || 0) + L[m];
+      const mats = Object.keys(sum).filter((m) => sum[m] > 0);
       if (!mats.length) { b.appendChild(h('p', 'empty', t('nothingCarried'))); }
       let total = 0;
       const list = h('div', 'items'); b.appendChild(list);
       for (const m of mats) {
-        const p = game.sellPrice(m), sum = s.carry[m] * p; total += sum;
+        const p = game.sellPrice(m), sub = sum[m] * p; total += sub;
         const r = h('div', 'item');
-        r.innerHTML = `<div class="ico">${icon(m)}</div><div class="info"><div class="nm">${tn(MATERIALS[m].name)}</div><div class="st">${kg(s.carry[m])} × ${p.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 3 })} ${t('pricePerKg')}</div></div><div class="pr">${eur(sum)}</div>`;
+        r.innerHTML = `<div class="ico">${icon(m)}</div><div class="info"><div class="nm">${tn(MATERIALS[m].name)}</div><div class="st">${kg(sum[m])} × ${p.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 3 })} ${t('pricePerKg')}</div></div><div class="pr">${eur(sub)}</div>`;
         list.appendChild(r);
       }
       const prices = h('div', 'prices', Object.keys(MATERIALS).filter((m) => MATERIALS[m].price > 0).map((m) => `${tn(MATERIALS[m].name)} ${game.sellPrice(m).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 3 })} €/kg`).join(' · '));
