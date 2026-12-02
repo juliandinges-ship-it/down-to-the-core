@@ -75,6 +75,23 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
   };
   const slope = (x, z) => { const e = 1; return Math.hypot(gen.height(x + e, z) - gen.height(x - e, z), gen.height(x, z + e) - gen.height(x, z - e)) / (2 * e); };
 
+  // Thin instances: one draw call per source mesh instead of hundreds of instance objects (CPU-friendly).
+  const thin = new Map();
+  const mtx = new BABYLON.Matrix(), tq = new BABYLON.Quaternion(), tsc = new BABYLON.Vector3(), tps = new BABYLON.Vector3();
+  const putThin = (src, x, y, z, sx, sy, sz, ry) => {
+    let a = thin.get(src); if (!a) thin.set(src, a = []);
+    tsc.set(sx, sy, sz); BABYLON.Quaternion.RotationYawPitchRollToRef(ry, 0, 0, tq); tps.set(x, y, z);
+    BABYLON.Matrix.ComposeToRef(tsc, tq, tps, mtx); const o = a.length; a.length += 16; mtx.copyToArray(a, o);
+  };
+  const flushThin = () => {
+    for (const [src, a] of thin) {
+      if (src.getLODLevels) for (const l of src.getLODLevels().slice()) src.removeLODLevel(l.mesh);
+      src.thinInstanceSetBuffer('matrix', new Float32Array(a), 16, true);
+      src.thinInstanceRefreshBoundingInfo(false);
+      src.isVisible = true; src.isPickable = false;
+    }
+  };
+
   // ---------- tree templates ----------
   const leafCol = (base) => (x, y, z) => { const n = N.fbm3(x * 1.3, y * 1.3, z * 1.3, 2); const c = lin(base); const k = 0.7 + n * 0.6 + y * 0.05; return [c.r * k, c.g * k, c.b * k]; };
   const templates = [];
@@ -158,6 +175,13 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
     const conifer = photo ? false : (y > 25 || forest > 0.62 ? rnd() < 0.75 : rnd() < 0.2);
     const t = conifer ? conif[Math.floor(rnd() * conif.length)] : decid[Math.floor(rnd() * decid.length)];
     const s = (photo && !conifer ? 0.95 + rnd() * 0.55 : (models ? 0.8 : 0.75) + rnd() * 0.6), ry = rnd() * 6.28;
+    if (t.far) {
+      // photo trees: full crown within ~150 m of the valley, light crown version further out
+      putThin(t.trunk, x, y - 0.1, z, s, s, s, ry);
+      putThin(dv < 150 ? t.crown : t.far, x, y - 0.1, z, s, s, s, ry);
+      colliders.push({ x, z, r: t.r * s }); count++;
+      continue;
+    }
     const tr = t.trunk.createInstance('trunk'); tr.position.set(x, y - 0.1, z); tr.scaling.setAll(s); tr.rotation.y = ry;
     let cr = tr;
     if (t.crown) { cr = t.crown.createInstance('crown'); cr.position.set(x, y - 0.1, z); cr.scaling.setAll(s); cr.rotation.y = ry; tr.freezeWorldMatrix(); }
@@ -196,21 +220,21 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
     if (rnd() < 0.45) {
       if (dv < 30 && rnd() < 0.7) continue;
       const s = (dv > 60 ? 0.6 + rnd() * 2.2 : 0.25 + rnd() * 0.7) * rockK;
-      const r = rockSrc[i % 3].createInstance('rock'); r.position.set(x, y - s * 0.15, z); r.scaling.set(s, s * (0.7 + rnd() * 0.5), s * (0.8 + rnd() * 0.4)); r.rotation.y = rnd() * 6.28;
-      r.freezeWorldMatrix();
+      if (terrainMat) putThin(rockSrc[i % 3], x, y - s * 0.15, z, s, s * (0.7 + rnd() * 0.5), s * (0.8 + rnd() * 0.4), rnd() * 6.28);
+      else { const r = rockSrc[i % 3].createInstance('rock'); r.position.set(x, y - s * 0.15, z); r.scaling.set(s, s * (0.7 + rnd() * 0.5), s * (0.8 + rnd() * 0.4)); r.rotation.y = rnd() * 6.28; r.freezeWorldMatrix(); }
       if (s > 0.5 * rockK) colliders.push({ x, z, r: s * 0.8 / rockK * 0.8 });
     } else {
       if (dv < 26) continue;
       const s = (0.6 + rnd() * 0.9) * bushK;
-      const b = bushSrc[i % bushSrc.length].createInstance('bush'); b.position.set(x, y + bushLift * s, z); b.scaling.setAll(s); b.rotation.y = rnd() * 6.28;
-      b.freezeWorldMatrix();
+      if (photo) putThin(bushSrc[i % bushSrc.length], x, y, z, s, s * (0.8 + rnd() * 0.4), s, rnd() * 6.28);
+      else { const b = bushSrc[i % bushSrc.length].createInstance('bush'); b.position.set(x, y + bushLift * s, z); b.scaling.setAll(s); b.rotation.y = rnd() * 6.28; b.freezeWorldMatrix(); }
     }
   }
 
   // ---------- small plants: flowers, ferns, leafy plants (no shadows, close range) ----------
   if (models) {
     const plants = photo ? [['Fern_1', 0.11], ['Plant_1', 0.5], ['Plant_7', 0.45]] : [['Flower_3_Group', 0.28], ['Flower_4_Group', 0.28], ['Fern_1', 0.11], ['Plant_1', 0.55], ['Plant_7', 0.5]];
-    for (const [n] of plants) models[n].addLODLevel(80, null);
+    if (!photo) for (const [n] of plants) models[n].addLODLevel(80, null);
     let placed = 0;
     for (let i = 0; i < 4000 && placed < 380; i++) {
       const x = 6 + (rnd() - 0.5) * 220, z = -2 + (rnd() - 0.5) * 220;
@@ -219,16 +243,19 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
       const y = gen.height(x, z); if (slope(x, z) > 0.6) continue;
       const [n, k] = plants[Math.floor(rnd() * plants.length)];
       const sc = k * (0.75 + rnd() * 0.6);
-      const p = models[n].createInstance('plant'); p.position.set(x, y - 0.02, z); p.scaling.setAll(sc); p.rotation.y = rnd() * 6.28; p.freezeWorldMatrix();
+      if (photo) putThin(models[n], x, y - 0.02, z, sc, sc, sc, rnd() * 6.28);
+      else { const p = models[n].createInstance('plant'); p.position.set(x, y - 0.02, z); p.scaling.setAll(sc); p.rotation.y = rnd() * 6.28; p.freezeWorldMatrix(); }
       placed++;
     }
   }
+
+  flushThin();
 
   // ---------- grass & flowers (thin instances) ----------
   const grassMat = pbr('grassMat', { tex: canvasTexture('blades', T.paintBlades(256, false), { hasAlpha: true }), roughness: 0.9 });
   const flowerMat = pbr('flowerMat', { tex: canvasTexture('flowers', T.paintBlades(256, true), { hasAlpha: true }), roughness: 0.9 });
   const winds = [];
-  if (photo && photo.mats.wind) winds.push(photo.mats.wind);
+  if (photo) for (const w of photo.mats.winds) winds.push(w);
   grade(grassMat, 0.7, [0.86, 0.9, 0.78]); grade(flowerMat, 0.75, [0.9, 0.92, 0.85]);
   for (const gm of [grassMat, flowerMat]) {
     try { winds.push(new WindPlugin(gm)); } catch (e) { console.warn('wind plugin failed', e); }

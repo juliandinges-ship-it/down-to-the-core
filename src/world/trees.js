@@ -6,8 +6,8 @@ const V3 = (x, y, z) => new BABYLON.Vector3(x, y, z);
 
 // Leaf flutter: small per-card jitter in the vertex shader, stronger in the outer/upper crown.
 class LeafWind extends BABYLON.MaterialPluginBase {
-  constructor(material) { super(material, 'DttcLeafWind', 221, { DTTC_LEAFWIND: false }); this.time = 0; this._enable(true); }
-  prepareDefines(d) { d.DTTC_LEAFWIND = true; }
+  constructor(material, flutter) { super(material, 'DttcLeafWind', 221, { DTTC_LEAFWIND: false, DTTC_FLUTTER: false }); this.time = 0; this.flutter = flutter; this._enable(true); }
+  prepareDefines(d) { d.DTTC_LEAFWIND = true; d.DTTC_FLUTTER = !!this.flutter; }
   getClassName() { return 'DttcLeafWindPlugin'; }
   getUniforms() { return { ubo: [{ name: 'dttcLeafTime', size: 1, type: 'float' }], vertex: 'uniform float dttcLeafTime;' }; }
   bindForSubMesh(ubo) { ubo.updateFloat('dttcLeafTime', this.time); }
@@ -19,9 +19,15 @@ class LeafWind extends BABYLON.MaterialPluginBase {
         {
           float h = clamp((position.y - 2.0) / 5.0, 0.0, 1.0);
           vec3 wp = worldPos.xyz;
+          // whole tree sways slowly (same for trunk top, branches and leaves: phase from the tree's base position)
+          vec2 tb = vec2(finalWorld[3][0], finalWorld[3][2]);
+          float sw = sin(dttcLeafTime * 1.3 + tb.x * 0.21 + tb.y * 0.13) * 0.06 + sin(dttcLeafTime * 0.7 + tb.y * 0.17) * 0.04;
+          worldPos.x += sw * h * h; worldPos.z += sw * 0.6 * h * h;
+          #ifdef DTTC_FLUTTER
           float ph = dot(floor(wp * 1.7), vec3(1.31, 0.73, 2.17));
           float f = sin(dttcLeafTime * 4.1 + ph) * 0.035 + sin(dttcLeafTime * 6.3 + ph * 1.7) * 0.018;
           worldPos.x += f * h; worldPos.y += f * 0.6 * h; worldPos.z += f * 0.8 * h;
+          #endif
         }
         #endif`,
     };
@@ -117,8 +123,8 @@ export function loadTreeMaterials(scene) {
   leaves.metallic = 0; leaves.roughness = 0.72; leaves.backFaceCulling = false; leaves.twoSidedLighting = false;
   leaves.maxSimultaneousLights = 8;
   leaves.albedoColor = new BABYLON.Color3(0.92, 0.95, 0.86);
-  let wind = null;
-  try { wind = new LeafWind(leaves); } catch (e) { console.warn('leaf wind failed', e); }
+  const winds = [];
+  try { winds.push(new LeafWind(leaves, true)); } catch (e) { console.warn('leaf wind failed', e); }
 
   const barkTex = new BABYLON.Texture('assets/trees/bark_diff.jpg', scene);
   const barkNor = new BABYLON.Texture('assets/trees/bark_nor.jpg', scene);
@@ -126,7 +132,8 @@ export function loadTreeMaterials(scene) {
   bark.albedoTexture = barkTex; bark.bumpTexture = barkNor; bark.bumpTexture.level = 1.1;
   bark.metallic = 0; bark.roughness = 0.95; bark.maxSimultaneousLights = 8;
   bark.albedoColor = new BABYLON.Color3(0.85, 0.82, 0.78);
-  return { leaves, bark, wind, textures: [leafTex, barkTex] };
+  try { winds.push(new LeafWind(bark, false)); } catch (e) { console.warn('bark wind failed', e); }
+  return { leaves, bark, winds, textures: [leafTex, barkTex] };
 }
 
 // Builds one tree variant. Returns { trunk, crown, r } template meshes (hidden; used via instances).
@@ -227,7 +234,8 @@ export function buildPhotoTree(scene, mats, seed, detail = 1) {
   trunk.addLODLevel(480, null);
   far.isPickable = false; far.receiveShadows = true;
   for (const m of [trunk, crown]) { m.isVisible = false; m.isPickable = false; m.receiveShadows = true; }
-  return { trunk, crown, r: r0 * 1.4, cards: lg.idx.length / 6 };
+  far.isVisible = false;
+  return { trunk, crown, far, r: r0 * 1.4, cards: lg.idx.length / 6 };
 }
 
 // Low shrub: a few woody stems from the ground with a dense leaf-card dome.

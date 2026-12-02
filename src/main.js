@@ -290,7 +290,9 @@ async function buildGame(state) {
   addEventListener('keydown', escHandler);
 
   // loop state
-  let curScale = q.scale(), dynT = 0, slowT = 0, fastT = 0;
+  let curScale = q.scale(), dynT = 0, slowT = 0, fastT = 0, lastUpFps = 0, upCheck = 0, noGainT = 0;
+  let perf = null;
+  if (DEV) { try { perf = new BABYLON.SceneInstrumentation(scene); perf.captureFrameTime = true; perf.captureRenderTime = true; perf.captureActiveMeshesEvaluationTime = true; } catch (e) { perf = null; } }
   let time = 0, hudT = 0, fpsT = 0, saveT = 0, stepAcc = 0, regenDelay = 0, envT = 0, lastDay = -1, scaleT = 0, aim = null, failT = 0;
   const ctx = {
     dispose() {
@@ -515,11 +517,15 @@ async function buildGame(state) {
       dynT = 0.5;
       const fps = engine.getFps(), base = (QUALITY[settings.quality] || QUALITY.hoch);
       if (fps < 42) { slowT += 0.5; fastT = 0; } else if (fps > 56) { fastT += 0.5; slowT = 0; } else { slowT = fastT = 0; }
-      if (slowT >= 2 && curScale < 2) { curScale = Math.min(2, curScale + 0.15); engine.setHardwareScalingLevel(curScale); slowT = 0; }
+      noGainT = Math.max(0, noGainT - 0.5);
+      // lower resolution only helps if the graphics card is the bottleneck: if FPS did not rise after a step, undo it and pause
+      if (upCheck > 0) { upCheck -= 0.5; if (upCheck <= 0 && fps < lastUpFps + 3) { curScale = Math.max(base.scale(), curScale - 0.15); engine.setHardwareScalingLevel(curScale); noGainT = 30; } }
+      const maxScale = base.scale() * 1.5;
+      if (slowT >= 2 && curScale < maxScale && noGainT <= 0 && upCheck <= 0) { lastUpFps = fps; upCheck = 2; curScale = Math.min(maxScale, curScale + 0.15); engine.setHardwareScalingLevel(curScale); slowT = 0; }
       if (fastT >= 6 && curScale > base.scale()) { curScale = Math.max(base.scale(), curScale - 0.1); engine.setHardwareScalingLevel(curScale); fastT = 0; }
     }
     fpsT -= dt;
-    if (fpsT <= 0) { fpsT = 0.5; ui.fps(`${DEV ? 'DEV · ' : ''}${engine.getFps().toFixed(0)} FPS · ${engine.getHardwareScalingLevel().toFixed(2)}x${terrain.fellBack ? ' · flat' : ''}`, settings.showFps); }
+    if (fpsT <= 0) { fpsT = 0.5; ui.fps(`${DEV ? 'DEV · ' : ''}${engine.getFps().toFixed(0)} FPS · ${engine.getHardwareScalingLevel().toFixed(2)}x${terrain.fellBack ? ' · flat' : ''}${perf ? ` · Frame ${perf.frameTimeCounter.lastSecAverage.toFixed(1)} ms · Render ${perf.renderTimeCounter.lastSecAverage.toFixed(1)} ms · Meshes ${perf.activeMeshesEvaluationTimeCounter.lastSecAverage.toFixed(1)} ms · DC ${perf.drawCallsCounter ? perf.drawCallsCounter.current : "-"} · Obj ${scene.getActiveMeshes().length}` : ''}`, settings.showFps); }
     saveT += dt;
     if (saveT > 60 && playing) { saveT = 0; state.pos = [ctrl.x, ctrl.y, ctrl.z]; state.yaw = camera.yaw; writeSave(state); }
 
