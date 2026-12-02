@@ -54,6 +54,8 @@ export function buildCharacter(scene) {
 }
 
 export function setTool(rig, scene, id) {
+  if (rig.skinned) return rig.setTool(id);
+
   if (rig.toolId === id) return;
   if (rig.tool) rig.tool.dispose();
   rig.tool = null; rig.toolId = id;
@@ -66,6 +68,8 @@ export function setTool(rig, scene, id) {
 }
 
 export function setBucket(rig, scene, id) {
+  if (rig.skinned) return rig.setBucket(id);
+
   if (rig.bucketId === id) return;
   if (rig.bucket) rig.bucket.root.dispose();
   rig.bucket = null; rig.bucketId = id;
@@ -81,6 +85,7 @@ export function setBucket(rig, scene, id) {
 }
 
 export function updateBucket(rig, fill, mat) {
+  if (rig.skinned) return rig.updateBucket(fill, mat);
   if (!rig.bucket) return;
   if (rig.bucket.barrow) {
     const f = rig.bucket.fill, k = Math.max(0, Math.min(1, fill));
@@ -92,11 +97,15 @@ export function updateBucket(rig, fill, mat) {
   setBucketFill(rig.bucket, fill, mat);
 }
 
-export function startDig(rig, dur) { rig.digT = 0; rig.digDur = Math.max(0.3, dur); }
+export function startDig(rig, dur) {
+  if (rig.skinned) return rig.startDig(dur);
+ rig.digT = 0; rig.digDur = Math.max(0.3, dur); }
 
 const lerp = (a, b, t) => a + (b - a) * t;
 // s: { dt, speed, sprint, grounded, vy, pitch, time, low (target below waist), hands }
 export function animate(rig, s) {
+  if (rig.skinned) return rig.animate(s);
+
   const { dt } = s;
   const walkAmp = Math.min(1, s.speed / 4.2);
   rig.phase += dt * (s.climbing ? Math.abs(s.vy) * 2.2 : s.speed > 0.15 ? 2.1 + s.speed * 1.35 : 0);

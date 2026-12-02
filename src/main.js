@@ -9,6 +9,7 @@ import { initGeo } from './render/geo.js';
 import * as TX from './render/textures.js';
 import { buildCharacter, animate, setTool, setBucket, updateBucket, startDig } from './player/character.js';
 import { Controller } from './player/controller.js';
+import { loadSkinned, SkinnedRig } from './player/skinned.js';
 import { ShoulderCamera } from './player/camera.js';
 import { Input } from './core/input.js';
 import { initAudio, sfx, setVolume, setAmbience } from './core/audio.js';
@@ -151,7 +152,11 @@ async function buildGame(state) {
   setLoading('Spieler …', 0.82); await nextFrame();
   const camera = new ShoulderCamera(scene, grid, B.colliders);
   scene.activeCamera = camera.cam;
-  const rig = buildCharacter(scene);
+  let rig;
+  try {
+    setLoading('Spielfigur …', 0.86); await nextFrame();
+    rig = new SkinnedRig(scene, await loadSkinned(scene, shadow));
+  } catch (e) { console.warn('skinned character failed, using procedural figure', e); rig = buildCharacter(scene); }
   const ctrl = new Controller(grid, colliders);
   const spawn = () => { const p = LAYOUT.spawn; ctrl.setPos(p.x, grid.heightAt(p.x, p.z) + 0.05, p.z); camera.yaw = 0; camera.pitch = 0.15; };
   if (state.pos) { ctrl.setPos(state.pos[0], state.pos[1] + 0.05, state.pos[2]); camera.yaw = state.yaw || 0; } else spawn();
