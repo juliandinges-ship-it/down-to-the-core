@@ -152,11 +152,15 @@ async function buildGame(state) {
   setLoading('Spieler …', 0.82); await nextFrame();
   const camera = new ShoulderCamera(scene, grid, B.colliders);
   scene.activeCamera = camera.cam;
+  // Default: the procedural worker. The skinned Quaternius character is kept for later work and can be
+  // tested with ?newchar in the address.
   let rig;
-  try {
-    setLoading('Spielfigur …', 0.86); await nextFrame();
-    rig = new SkinnedRig(scene, await loadSkinned(scene, shadow));
-  } catch (e) { console.warn('skinned character failed, using procedural figure', e); rig = buildCharacter(scene); }
+  if (/[?&]newchar\b/.test(location.search)) {
+    try {
+      setLoading('Spielfigur …', 0.86); await nextFrame();
+      rig = new SkinnedRig(scene, await loadSkinned(scene, shadow));
+    } catch (e) { console.warn('skinned character failed, using procedural figure', e); rig = buildCharacter(scene); }
+  } else rig = buildCharacter(scene);
   const ctrl = new Controller(grid, colliders);
   const spawn = () => { const p = LAYOUT.spawn; ctrl.setPos(p.x, grid.heightAt(p.x, p.z) + 0.05, p.z); camera.yaw = 0; camera.pitch = 0.15; };
   if (state.pos) { ctrl.setPos(state.pos[0], state.pos[1] + 0.05, state.pos[2]); camera.yaw = state.yaw || 0; } else spawn();
@@ -339,7 +343,7 @@ async function buildGame(state) {
     const moving = ml > 0.01;
     const sprint = playing && moving && input.down('sprint') && s.stamina > 1 && f >= 0;
     // calm worker pace: walk 1.6 m/s, Shift = jog 4.0 m/s; wheelbarrow ~1.3 m/s (no jogging)
-    let speed = (sprint && !game.holdingBarrow() ? 4.0 : 1.6) * game.speedMul() * (game.holdingBarrow() ? 0.8 : 1);
+    let speed = (rig.skinned ? (sprint && !game.holdingBarrow() ? 4.0 : 1.6) : (sprint && !game.holdingBarrow() ? 6.2 : 3.2)) * game.speedMul() * (game.holdingBarrow() ? (rig.skinned ? 0.8 : 0.85) : 1);
     if (s.stamina <= 0.5 && !sprint) speed *= 0.85;
     // ladders: face the ladder and press W/S
     const lad = builder.ladderAt(ctrl.x, ctrl.y, ctrl.z);

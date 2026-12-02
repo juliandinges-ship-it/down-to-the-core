@@ -3,7 +3,8 @@
 ## 0.4 (in Arbeit) – Grafik
 - **Echte Bodentexturen (Poly Haven):** Gras, Erde, Lehm, Fels – triplanar ohne Verzerrung an Wänden, mit **Normalmaps** (Oberflächenstruktur, nah am Spieler) und Anti-Kachel-Mischung beim Gras
 - Feldwege sandig statt dunkel
-- **Neue Spielfigur (Quaternius):** echtes, geriggtes 3D-Modell mit Animationen für Stehen, Gehen, Joggen, Sprinten, Springen, Schubkarre schieben, Graben; Arbeitskleidung (Arbeitshose, Warnshirt mit Reflexstreifen, Stiefel) und Schutzhelm; Werkzeuge und Eimer folgen den Händen; alte Figur bleibt als Rückfall erhalten
+- **Zurück zur bisherigen Spielfigur** (Tempo 3,2 m/s, Shift 6,2 m/s). Die Quaternius-Figur bleibt im Projekt und ist mit `?newchar` in der Adresse testbar.
+- Quaternius-Figur (vorerst deaktiviert): echtes, geriggtes 3D-Modell mit Animationen für Stehen, Gehen, Joggen, Sprinten, Springen, Schubkarre schieben, Graben; Arbeitskleidung (Arbeitshose, Warnshirt mit Reflexstreifen, Stiefel) und Schutzhelm; Werkzeuge und Eimer folgen den Händen; alte Figur bleibt als Rückfall erhalten
 - Animationen korrekt auf die Figur übertragen (Rest-Pose-Ausgleich) – Arme schlackern nicht mehr nach außen
 - Werkzeuge werden beim Laufen ruhig getragen statt mit dem Arm mitzuschwingen
 - **Ruhiger Arbeiter-Gang:** normal Gehen (1,6 m/s), Shift = Joggen (4,0 m/s), Schubkarre ca. 1,3 m/s mit Trage-Gang; Animationstempo exakt an die Laufgeschwindigkeit gekoppelt (kein Rutschen)
