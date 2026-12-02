@@ -94,14 +94,21 @@ export class Controller {
     if (this.solidAt(this.x, this.y, this.z)) {
       let lift = 0;
       while (lift < 0.9 && this.solidAt(this.x, this.y + lift, this.z)) lift += 0.02;
-      this.y += lift;
+      // refine to the exact surface so standing still never bobs by the 2 cm search step
+      let lo = Math.max(0, lift - 0.02), hi = lift;
+      for (let k = 0; k < 8; k++) { const mid = (lo + hi) / 2; if (this.solidAt(this.x, this.y + mid, this.z)) lo = mid; else hi = mid; }
+      this.y += hi;
       if (!this.grounded && this.vy < 0 && !input.ladder) { ev.land = -this.vy; }
       this.vy = 0; this.grounded = true;
     } else if (this.grounded && this.vy <= 0 && !input.ladder) {
       // stick to ground when walking down slopes
       let drop = 0;
       while (drop < 0.35 && !this.solidAt(this.x, this.y - drop - 0.02, this.z)) drop += 0.02;
-      if (drop < 0.35) { this.y -= drop; this.vy = 0; } else this.grounded = false;
+      if (drop < 0.35) {
+        let lo = Math.max(0, drop - 0.02), hi = drop; // lo: free, hi: solid (probe at y - d - 0.02)
+        for (let k = 0; k < 8; k++) { const mid = (lo + hi) / 2; if (this.solidAt(this.x, this.y - mid - 0.02, this.z)) hi = mid; else lo = mid; }
+        this.y -= lo; this.vy = 0;
+      } else this.grounded = false;
     } else {
       this.grounded = false;
     }
