@@ -32,7 +32,26 @@ class WindPlugin extends BABYLON.MaterialPluginBase {
   }
 }
 
-export function buildNature(scene, gen, colliders, buildingColliders, quality) {
+// Quaternius Stylized Nature MegaKit (CC0). Each model is merged into one multi-material mesh for instancing.
+export const NATURE_MODELS = ['CommonTree_1', 'CommonTree_2', 'CommonTree_3', 'CommonTree_4', 'CommonTree_5', 'Pine_1', 'Pine_2', 'Pine_3', 'Pine_4', 'Pine_5',
+  'Bush_Common', 'Bush_Common_Flowers', 'Rock_Medium_1', 'Rock_Medium_2', 'Rock_Medium_3', 'Flower_3_Group', 'Flower_4_Group', 'Fern_1', 'Plant_1', 'Plant_7'];
+export async function loadNatureModels(scene) {
+  const out = {};
+  await Promise.all(NATURE_MODELS.map(async (name) => {
+    const res = await BABYLON.SceneLoader.ImportMeshAsync('', 'assets/nature/', name + '.gltf', scene);
+    const parts = res.meshes.filter((x) => x.getTotalVertices && x.getTotalVertices() > 0);
+    for (const x of parts) x.computeWorldMatrix(true);
+    const merged = BABYLON.Mesh.MergeMeshes(parts, true, true, undefined, false, true);
+    res.meshes[0].dispose();
+    merged.name = 'nat_' + name; merged.isVisible = false; merged.isPickable = false; merged.receiveShadows = true;
+    const mats = merged.material && merged.material.subMaterials ? merged.material.subMaterials : [merged.material];
+    for (const mm of mats) if (mm) { mm.maxSimultaneousLights = 8; mm.backFaceCulling = false; if (mm.roughness !== undefined && mm.metallic !== undefined) { mm.metallic = 0; } }
+    out[name] = merged;
+  }));
+  return out;
+}
+
+export function buildNature(scene, gen, colliders, buildingColliders, quality, models) {
   const N = makeNoise(777);
   const m = M();
   const rnd = mulberry(99);
@@ -93,11 +112,19 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality) {
     crown.addLODLevel(650, null); trunk.addLODLevel(650, null);
     return { trunk, crown, r: 0.3 };
   };
-  templates.push(mkDeciduous(0, '#4d7a2c'), mkDeciduous(1, '#5f8a35'), mkDeciduous(2, '#3f6b2a'), mkConifer(0), mkConifer(1));
-  for (const t of templates) { t.trunk.isVisible = false; t.crown.isVisible = false; t.trunk.receiveShadows = t.crown.receiveShadows = true; addCaster(t.trunk); addCaster(t.crown); }
+  let decid, conif;
+  if (models) {
+    const tpl = (n, r) => { const mm = models[n]; mm.addLODLevel(480, null); addCaster(mm); return { trunk: mm, crown: null, r }; };
+    decid = [1, 2, 3, 4, 5].map((i) => tpl('CommonTree_' + i, 0.35));
+    conif = [1, 2, 3, 4, 5].map((i) => tpl('Pine_' + i, 0.3));
+  } else {
+    templates.push(mkDeciduous(0, '#4d7a2c'), mkDeciduous(1, '#5f8a35'), mkDeciduous(2, '#3f6b2a'), mkConifer(0), mkConifer(1));
+    for (const t of templates) { t.trunk.isVisible = false; t.crown.isVisible = false; t.trunk.receiveShadows = t.crown.receiveShadows = true; addCaster(t.trunk); addCaster(t.crown); }
+    decid = templates.slice(0, 3); conif = templates.slice(3);
+  }
 
   const sway = [];
-  const maxTrees = quality === 'ultra' ? 520 : quality === 'hoch' ? 400 : 260;
+  const maxTrees = models ? (quality === 'ultra' ? 450 : quality === 'hoch' ? 320 : 200) : (quality === 'ultra' ? 520 : quality === 'hoch' ? 400 : 260);
   let count = 0;
   for (let i = 0; i < 9000 && count < maxTrees; i++) {
     const x = (rnd() - 0.5) * 1000, z = (rnd() - 0.5) * 1000;
@@ -109,19 +136,26 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality) {
     const y = gen.height(x, z);
     if (y > 160 || slope(x, z) > 0.75) continue;
     const conifer = y > 25 || forest > 0.62 ? rnd() < 0.75 : rnd() < 0.2;
-    const t = conifer ? templates[3 + (rnd() < 0.5 ? 0 : 1)] : templates[Math.floor(rnd() * 3)];
-    const s = 0.75 + rnd() * 0.6, ry = rnd() * 6.28;
+    const t = conifer ? conif[Math.floor(rnd() * conif.length)] : decid[Math.floor(rnd() * decid.length)];
+    const s = (models ? 0.8 : 0.75) + rnd() * 0.6, ry = rnd() * 6.28;
     const tr = t.trunk.createInstance('trunk'); tr.position.set(x, y - 0.1, z); tr.scaling.setAll(s); tr.rotation.y = ry;
-    const cr = t.crown.createInstance('crown'); cr.position.set(x, y - 0.1, z); cr.scaling.setAll(s); cr.rotation.y = ry;
-    tr.freezeWorldMatrix();
-    sway.push({ m: cr, ph: rnd() * 10, a: conifer ? 0.008 : 0.014 });
+    let cr = tr;
+    if (t.crown) { cr = t.crown.createInstance('crown'); cr.position.set(x, y - 0.1, z); cr.scaling.setAll(s); cr.rotation.y = ry; tr.freezeWorldMatrix(); }
+    sway.push({ m: cr, ph: rnd() * 10, a: models ? (conifer ? 0.006 : 0.009) : (conifer ? 0.008 : 0.014) });
     colliders.push({ x, z, r: t.r * s });
     count++;
   }
 
   // ---------- rocks & bushes ----------
-  const rockSrc = [0, 1, 2].map((i) => { const r = blob('rockSrc' + i, 1, N, 50 + i * 7, 0.9, { sub: 3, squashY: 0.65, flatBottom: -0.2, freq: 1.3 }); r.material = m.rock; r.isVisible = false; addCaster(r); return r; });
-  const bushSrc = [0, 1].map((i) => { const b = blob('bushSrc' + i, 0.8, N, 90 + i * 5, 0.7, { sub: 2, squashY: 0.75, colorFn: leafCol(i ? '#4a7530' : '#567f2e') }); b.material = m.leaves; b.isVisible = false; addCaster(b); return b; });
+  let rockSrc, bushSrc, rockK = 1, bushK = 1, bushLift = 0.15;
+  if (models) {
+    rockSrc = [1, 2, 3].map((i) => { const r = models['Rock_Medium_' + i]; addCaster(r); r.addLODLevel(400, null); return r; });
+    bushSrc = ['Bush_Common', 'Bush_Common_Flowers'].map((n) => { const b = models[n]; addCaster(b); b.addLODLevel(260, null); return b; });
+    rockK = 0.62; bushK = 0.75; bushLift = 0;
+  } else {
+  rockSrc = [0, 1, 2].map((i) => { const r = blob('rockSrc' + i, 1, N, 50 + i * 7, 0.9, { sub: 3, squashY: 0.65, flatBottom: -0.2, freq: 1.3 }); r.material = m.rock; r.isVisible = false; addCaster(r); return r; });
+  bushSrc = [0, 1].map((i) => { const b = blob('bushSrc' + i, 0.8, N, 90 + i * 5, 0.7, { sub: 2, squashY: 0.75, colorFn: leafCol(i ? '#4a7530' : '#567f2e') }); b.material = m.leaves; b.isVisible = false; addCaster(b); return b; });
+  }
   for (let i = 0; i < 1400; i++) {
     const x = (rnd() - 0.5) * 520, z = (rnd() - 0.5) * 520;
     if (blocked(x, z, 0.5)) continue;
@@ -129,15 +163,32 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality) {
     const y = gen.height(x, z);
     if (rnd() < 0.45) {
       if (dv < 30 && rnd() < 0.7) continue;
-      const s = (dv > 60 ? 0.6 + rnd() * 2.2 : 0.25 + rnd() * 0.7);
+      const s = (dv > 60 ? 0.6 + rnd() * 2.2 : 0.25 + rnd() * 0.7) * rockK;
       const r = rockSrc[i % 3].createInstance('rock'); r.position.set(x, y - s * 0.15, z); r.scaling.set(s, s * (0.7 + rnd() * 0.5), s * (0.8 + rnd() * 0.4)); r.rotation.y = rnd() * 6.28;
       r.freezeWorldMatrix();
-      if (s > 0.5) colliders.push({ x, z, r: s * 0.8 });
+      if (s > 0.5 * rockK) colliders.push({ x, z, r: s * 0.8 / rockK * 0.8 });
     } else {
       if (dv < 26) continue;
-      const s = 0.6 + rnd() * 0.9;
-      const b = bushSrc[i % 2].createInstance('bush'); b.position.set(x, y + 0.15 * s, z); b.scaling.setAll(s); b.rotation.y = rnd() * 6.28;
+      const s = (0.6 + rnd() * 0.9) * bushK;
+      const b = bushSrc[i % 2].createInstance('bush'); b.position.set(x, y + bushLift * s, z); b.scaling.setAll(s); b.rotation.y = rnd() * 6.28;
       b.freezeWorldMatrix();
+    }
+  }
+
+  // ---------- small plants: flowers, ferns, leafy plants (no shadows, close range) ----------
+  if (models) {
+    const plants = [['Flower_3_Group', 0.28], ['Flower_4_Group', 0.28], ['Fern_1', 0.11], ['Plant_1', 0.55], ['Plant_7', 0.5]];
+    for (const [n] of plants) models[n].addLODLevel(120, null);
+    let placed = 0;
+    for (let i = 0; i < 4000 && placed < 650; i++) {
+      const x = 6 + (rnd() - 0.5) * 220, z = -2 + (rnd() - 0.5) * 220;
+      if (blocked(x, z, -0.5) || gen.insideProperty(x, z, -1)) continue;
+      if (N.fbm2(x * 0.06 + 7, z * 0.06, 2) < 0.48) continue;
+      const y = gen.height(x, z); if (slope(x, z) > 0.6) continue;
+      const [n, k] = plants[Math.floor(rnd() * plants.length)];
+      const sc = k * (0.75 + rnd() * 0.6);
+      const p = models[n].createInstance('plant'); p.position.set(x, y - 0.02, z); p.scaling.setAll(sc); p.rotation.y = rnd() * 6.28; p.freezeWorldMatrix();
+      placed++;
     }
   }
 

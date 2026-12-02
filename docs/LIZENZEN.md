@@ -10,6 +10,7 @@
 | Poly Haven – Rock Face 03 (Texture) | CC0 | ja | Gelände: Fels/Feldstein |
 | Poly Haven – Kloofendal 48d Partly Cloudy (HDRI, JPG-Version) | CC0 | ja | Umgebungslicht/Spiegelungen |
 | ambientCG (Materialien) | CC0 | ja | geplant |
+| Quaternius – Stylized Nature MegaKit (20 Modelle: Bäume, Kiefern, Büsche, Felsen, Blumen, Farn, Pflanzen) | CC0 | ja | Natur |
 | Quaternius – Universal Base Characters (Superhero Male) | CC0 | ja | Spielfigur |
 | Quaternius – Universal Animation Library 1 + 2 (16 Animationen) | CC0 | ja | Spielfigur-Animationen |
 

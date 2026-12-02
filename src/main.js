@@ -3,7 +3,7 @@ import { makeGenerator, LAYOUT } from './world/generator.js';
 import { VoxelGrid } from './world/voxel.js';
 import { TerrainRenderer } from './world/terrain.js';
 import { buildWorldBuildings } from './world/buildings.js';
-import { buildNature } from './world/nature.js';
+import { buildNature, loadNatureModels } from './world/nature.js';
 import { initMaterials, M, canvasTexture } from './render/materials.js';
 import { initGeo } from './render/geo.js';
 import * as TX from './render/textures.js';
@@ -126,7 +126,9 @@ async function buildGame(state) {
   const B = buildWorldBuildings(scene, gen, lights);
   const colliders = [...B.colliders];
   setLoading('Natur …', 0.7); await nextFrame();
-  const nature = buildNature(scene, gen, colliders, B.colliders, settings.quality);
+  let natureModels = null;
+  try { natureModels = await loadNatureModels(scene); } catch (e) { console.warn('nature models failed, using procedural trees', e); }
+  const nature = buildNature(scene, gen, colliders, B.colliders, settings.quality, natureModels);
 
   // sky + environment
   let skyMat = null, probe = null;

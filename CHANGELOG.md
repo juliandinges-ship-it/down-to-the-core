@@ -3,6 +3,7 @@
 ## 0.4 (in Arbeit) – Grafik
 - **Echte Bodentexturen (Poly Haven):** Gras, Erde, Lehm, Fels – triplanar ohne Verzerrung an Wänden, mit **Normalmaps** (Oberflächenstruktur, nah am Spieler) und Anti-Kachel-Mischung beim Gras
 - Feldwege sandig statt dunkel
+- **Natur (Quaternius):** 5 Laubbaum- und 5 Kiefernarten, Büsche (auch blühend), Felsen, Blumengruppen, Farne und Pflanzen statt der Kugel-Bäume; Detailstufen nach Entfernung, alte Bäume bleiben als Rückfall
 - **Wind:** Gras und Wildblumen wiegen sich in Böen
 - **Wasser:** See und Bach mit bewegten Wellen und Lichtreflexen
 - **Zurück zur bisherigen Spielfigur** (Tempo 3,2 m/s, Shift 6,2 m/s). Die Quaternius-Figur bleibt im Projekt und ist mit `?newchar` in der Adresse testbar.
