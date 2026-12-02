@@ -33,8 +33,10 @@ export function buildTool(id, scene, name = 'tool') {
       break;
     case 'spitzhacke':
       cyl('h', 0.042, 0.038, 0.85, root, [0, -0.3, 0], m.toolWood);
-      cyl('p1', 0.0, 0.07, 0.34, root, [0.17, -0.72, 0], m.toolMetal, [0, 0, -Math.PI / 2 + 0.25]);
-      cyl('p2', 0.02, 0.07, 0.3, root, [-0.15, -0.72, 0], m.toolMetal, [0, 0, Math.PI / 2 - 0.25]);
+      // head lies in the swing plane (forward/back), points slightly curved towards the grip
+      cyl('p1', 0.0, 0.07, 0.36, root, [0, -0.69, 0.18], m.toolMetal, [Math.PI / 2 - 0.25, 0, 0]);
+      cyl('p2', 0.03, 0.07, 0.3, root, [0, -0.69, -0.15], m.toolMetal, [-Math.PI / 2 + 0.25, 0, 0]);
+      box('eye', 0.075, 0.1, 0.08, root, [0, -0.72, 0], m.toolMetal);
       break;
     default: break;
   }

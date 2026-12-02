@@ -15,7 +15,8 @@ export function buildCharacter(scene) {
   const spine = node('spine', hips, 0, 0.1, 0);
   const torso = capsule('torso', 0.6, 0.19, spine, [0, 0.27, 0], m.shirt); torso.scaling.set(1.1, 1, 0.7);
   const vest = capsule('vest', 0.46, 0.196, spine, [0, 0.29, 0], m.vest); vest.scaling.set(1.12, 1, 0.73);
-  box('stripe', 0.42, 0.04, 0.29, spine, [0, 0.33, 0], m.lampOn);
+  const stripe = BABYLON.MeshBuilder.CreateCylinder('stripe', { diameter: 0.4, height: 0.045, tessellation: 24 }, scene);
+  stripe.parent = spine; stripe.position.y = 0.33; stripe.scaling.set(1.14, 1, 0.76); stripe.material = m.lampOn;
   capsule('neck', 0.14, 0.05, spine, [0, 0.6, 0], m.skin);
   const head = node('head', spine, 0, 0.7, 0);
   const skull = sphere('skull', 0.225, head, [0, 0.08, 0], m.skin, 20); skull.scaling.set(0.9, 1.08, 1);
@@ -58,7 +59,9 @@ export function setTool(rig, scene, id) {
   rig.tool = null; rig.toolId = id;
   if (id === 'haende') return;
   const t = buildTool(id, scene, 'held');
-  t.parent = rig.R.hand; t.position.set(0, -0.02, 0.02); t.rotation.x = -1.35;
+  t.parent = rig.R.hand; t.position.set(0, -0.02, 0.02);
+  // long tools hang along the arm (head down), small hand tools point forward
+  t.rotation.x = ['schaufel', 'spaten', 'spitzhacke'].includes(id) ? -0.3 : -1.1;
   rig.tool = t;
 }
 

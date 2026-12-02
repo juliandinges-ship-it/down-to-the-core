@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.2 – Laufen im Loch, Spitzhacke, mehr Aushub (2026-12-02)
+- Bewegung: Stufenerkennung (bis 0,5 m automatisch hochsteigen), Entlanggleiten an Wänden, schlankere Gelände-Kollision → in Mulden, Gräben und Tunneln frei laufbar
+- Sichtbarer Abtrag pro Grabung +50 %, Grabradius +25 % (Hände: 1 kg ≈ ½ m tiefe, breitere Mulde)
+- Spitzhacke: Kopf zeigt jetzt in Schlagrichtung, lange Werkzeuge hängen mit dem Kopf nach unten in der Hand
+- Warnweste: Reflexstreifen liegt jetzt am Körper an statt als Brett abzustehen
+
 ## 0.1.1 – Graben sichtbar, mehr Leistung (2026-12-02)
 - Graben trägt pro Schlag etwa doppelt so viel sichtbar ab (Hände: 1 kg ≈ 40 cm tiefe Mulde)
 - Gegrabene Stellen zeigen sofort Erde statt Gras

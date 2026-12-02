@@ -9,15 +9,30 @@ export class Controller {
   setPos(x, y, z) { this.x = x; this.y = y; this.z = z; this.vx = this.vy = this.vz = 0; }
 
   solidAt(x, y, z) { return this.grid.sample(x, y, z) > 0; }
-  blockedBody(x, y, z) {
-    const r = this.radius;
-    for (const h of [0.5, 1.05, 1.62]) {
+  // Terrain uses a slightly slimmer probe than buildings so narrow pits and tunnels stay walkable.
+  blockedBody(x, y, z, low = 0.55) {
+    const r = 0.24;
+    for (const h of [low, 1.1, 1.66]) {
       if (this.solidAt(x, y + h, z)) return true;
-      for (let a = 0; a < 6; a++) { const t = a / 6 * Math.PI * 2; if (this.solidAt(x + Math.cos(t) * r, y + h, z + Math.sin(t) * r)) return true; }
+      for (let a = 0; a < 8; a++) { const t = a / 8 * Math.PI * 2; if (this.solidAt(x + Math.cos(t) * r, y + h, z + Math.sin(t) * r)) return true; }
     }
+    return this.blockedColliders(x, y, z);
+  }
+  blockedColliders(x, y, z) {
+    const r = this.radius;
     for (const c of this.col) {
       if (c.r !== undefined) { if (Math.hypot(x - c.x, z - c.z) < c.r + r) return true; }
       else if (x > c.minX - r && x < c.maxX + r && z > c.minZ - r && z < c.maxZ + r && y < c.maxY) return true;
+    }
+    return false;
+  }
+  // Move horizontally; if a low ledge blocks, step up onto it (up to 0.5 m, like stairs).
+  tryMove(nx, nz) {
+    if (!this.blockedBody(nx, this.y, nz)) { this.x = nx; this.z = nz; return true; }
+    if (!this.grounded && this.vy < -1) return false;
+    for (const step of [0.15, 0.3, 0.45, 0.5]) {
+      if (this.solidAt(this.x, this.y + 1.7 + step, this.z)) break; // head room above us
+      if (!this.blockedBody(nx, this.y + step, nz, 0.3)) { this.x = nx; this.z = nz; this.y += step; this.stepped = true; return true; }
     }
     return false;
   }
@@ -30,10 +45,12 @@ export class Controller {
     this.vx += (input.mx * speed - this.vx) * k;
     this.vz += (input.mz * speed - this.vz) * k;
     // horizontal, per axis
-    const nx = this.x + this.vx * dt;
-    if (!this.blockedBody(nx, this.y, this.z)) this.x = nx; else this.vx = 0;
-    const nz = this.z + this.vz * dt;
-    if (!this.blockedBody(this.x, this.y, nz)) this.z = nz; else this.vz = 0;
+    this.stepped = false;
+    const nx = this.x + this.vx * dt, nz = this.z + this.vz * dt;
+    if (!this.tryMove(nx, nz)) {           // diagonal blocked -> slide along the wall
+      if (!this.tryMove(nx, this.z)) this.vx *= 0.3;
+      if (!this.tryMove(this.x, nz)) this.vz *= 0.3;
+    }
     // vertical
     if (this.grounded && input.jump) { this.vy = input.jumpSpeed || 6.2; this.grounded = false; ev.jump = true; }
     this.vy -= 22 * dt;
