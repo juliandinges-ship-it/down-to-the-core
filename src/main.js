@@ -129,6 +129,8 @@ async function buildGame(state) {
   let natureModels = null;
   try { natureModels = await loadNatureModels(scene); } catch (e) { console.warn('nature models failed, using procedural trees', e); }
   const nature = buildNature(scene, gen, colliders, B.colliders, settings.quality, natureModels, terrain.mat, grid);
+  // building lights don't reach grass/trees (saves per-pixel light work; those materials use max. 3 lights: sun, sky, head lamp)
+  for (const l of lights) if (l.light && nature.lightLimited) l.light.excludedMeshes.push(...nature.lightLimited);
 
   // sky + environment
   let skyMat = null, probe = null;

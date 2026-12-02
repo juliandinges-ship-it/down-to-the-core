@@ -262,6 +262,8 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
   const flowerMat = pbr('flowerMat', { tex: canvasTexture('flowers', T.paintBlades(512, true), { hasAlpha: true }), roughness: 0.9 });
   const winds = [];
   if (photo) for (const w of photo.mats.winds) winds.push(w);
+  // cheap shading for the many small cards: sun + sky + head lamp only (building lights are excluded in main.js)
+  for (const gm of [grassMat, flowerMat]) gm.maxSimultaneousLights = 3;
   grade(grassMat, 0.85, [0.9, 0.95, 0.82]); grade(flowerMat, 0.75, [0.9, 0.92, 0.85]);
   for (const gm of [grassMat, flowerMat]) {
     try { winds.push(new WindPlugin(gm)); } catch (e) { console.warn('wind plugin failed', e); }
@@ -278,7 +280,7 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
     }
     const mesh = new BABYLON.Mesh(name, scene);
     const vd = new BABYLON.VertexData(); vd.positions = pos; vd.normals = nor; vd.uvs = uv; vd.indices = idx; vd.applyToMesh(mesh);
-    mesh.material = mat; mesh.receiveShadows = true; mesh.isPickable = false;
+    mesh.material = mat; mesh.receiveShadows = quality === 'ultra'; mesh.isPickable = false;
     return mesh;
   };
   // atlas sprites [x0,y0,x1,y1] in px (1024²); base of the plant = bottom edge. 1024 px ≈ 0.9 m.
@@ -288,7 +290,8 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
   const grassClump = (name, seed) => {
     const R = mulberry(seed * 31 + 5);
     const pos = [], nor = [], uv = [], idx = [];
-    const card = (S, ox, oz, yaw, k) => {
+    const card = (S0, ox, oz, yaw, k) => {
+      const S = [S0[0] + 5, S0[1] + 5, S0[2] - 5, S0[3] - 5]; // trim the padding → less empty, transparent area to shade
       const w = (S[2] - S[0]) / 1024 * 0.9 * k, h = (S[3] - S[1]) / 1024 * 0.9 * k;
       const c = Math.cos(yaw) * w / 2, s = Math.sin(yaw) * w / 2, b = pos.length / 3;
       const tilt = 0.08 * h; // lean the top slightly away from the clump centre
@@ -299,16 +302,16 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
       if (R() < 0.5) uv.push(u0, v0, u1, v0, u1, v1, u0, v1); else uv.push(u1, v0, u0, v0, u0, v1, u1, v1);
       idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
     };
-    const n = 6 + Math.floor(R() * 3);
+    const n = 4 + Math.floor(R() * 2);
     for (let i = 0; i < n; i++) {
-      const r = Math.sqrt(R()) * 0.22, a = R() * 6.28;
+      const r = Math.sqrt(R()) * 0.18, a = R() * 6.28;
       const pick = R();
       const S = pick < 0.55 ? TUFTS[Math.floor(R() * TUFTS.length)] : pick < 0.92 ? STEMS[Math.floor(R() * STEMS.length)] : DRY[0];
       card(S, Math.cos(a) * r, Math.sin(a) * r, R() * Math.PI, 0.85 + R() * 0.4);
     }
     const mesh = new BABYLON.Mesh(name, scene);
     const vd = new BABYLON.VertexData(); vd.positions = pos; vd.normals = nor; vd.uvs = uv; vd.indices = idx; vd.applyToMesh(mesh);
-    mesh.material = grassMat; mesh.receiveShadows = true; mesh.isPickable = false;
+    mesh.material = grassMat; mesh.receiveShadows = quality === 'ultra'; mesh.isPickable = false;
     return mesh;
   };
   const grassVariants = [0, 1, 2].map((i) => grassClump('grass' + i, i));
@@ -418,7 +421,10 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
   const clouds = BABYLON.MeshBuilder.CreateGround('clouds', { width: 6000, height: 6000 }, scene);
   clouds.position.y = 420; clouds.material = cloudMat; clouds.isPickable = false; clouds.applyFog = false;
 
+  const lightLimited = [...grassSets];
+  if (photo) { photo.mats.leaves.maxSimultaneousLights = 3; photo.mats.bark.maxSimultaneousLights = 3; for (const t of photo.list) lightLimited.push(t.trunk, t.crown, t.far); lightLimited.push(...photo.bushes); }
   return {
+    lightLimited,
     grassDirty() { grassDirty = true; },
     update(t, camPos, player) {
       const gp = player || camPos;
