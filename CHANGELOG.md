@@ -10,6 +10,7 @@
 - **Graswind ruhiger und unregelmäßig** – die Wiese „wogt“ nicht mehr wie ein sich hebender Boden; Bäume wiegen etwas sichtbarer
 - **Fix Boden-Ruckeln:** Die Spielfigur „wippte“ im Stand jedes Bild um ca. 2 cm auf und ab (Bodenkontakt wurde nur in 2-cm-Schritten gesucht) – dadurch hob und senkte sich das ganze Bild. Jetzt wird die exakte Bodenhöhe bestimmt (Abweichung < 0,1 mm)
 - **Gras überarbeitet:** feinere, dünnere Halme (170 pro Büschel statt 70), mehr Farbvariation inkl. trockener Halme, dunklere Halmansätze; Büschel niedriger (ca. 30 cm statt 55 cm) und dichter rund ums Tal
+- **Foto-Gras** (Poly Haven „Grass Bermuda 01“): echte Grasbüschel, Halme mit Ähren und vereinzelt trockenes Gras, 3 gemischte Büschel-Varianten mit je 6–8 Grasbildern; gemaltes Gras nur noch als Rückfall
 - **Natur (Quaternius):** 5 Laubbaum- und 5 Kiefernarten, Büsche (auch blühend), Felsen, Blumengruppen, Farne und Pflanzen statt der Kugel-Bäume; Detailstufen nach Entfernung, alte Bäume bleiben als Rückfall
 - **Look-Pass:** Farbabstimmung wie im Film (etwas weniger Sättigung, kühle Schatten, warme Lichter), wärmeres Sonnenlicht, dichterer atmosphärischer Dunst; Vegetation, Rinde und Felsen realistischer eingefärbt (weg vom Comic-Look); weniger Bloom/Kontrast
 - **Leistung:** weniger Bäume/Pflanzen im Hintergrund (Fokus aufs Tal), Pflanzen bis 80 m, Büsche bis 180 m, Schatten bis 95 m, 2 Schattenstufen auf „Hoch“

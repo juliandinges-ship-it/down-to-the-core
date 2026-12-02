@@ -254,14 +254,18 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
   flushThin();
 
   // ---------- grass & flowers (thin instances) ----------
-  const grassMat = pbr('grassMat', { tex: canvasTexture('blades', T.paintBlades(512, false), { hasAlpha: true }), roughness: 0.9 });
+  // Grass: photo-scanned blades (Poly Haven "Grass Bermuda 01", CC0) cut from an atlas; painted blades as fallback.
+  const grassTex = new BABYLON.Texture('assets/grass/grass_card.png', scene, false, true, BABYLON.Texture.TRILINEAR_SAMPLINGMODE, null,
+    () => { console.warn('grass texture failed, painted fallback'); grassMat.albedoTexture = canvasTexture('blades', T.paintBlades(512, false), { hasAlpha: true }); });
+  grassTex.hasAlpha = true; grassTex.wrapU = grassTex.wrapV = BABYLON.Texture.CLAMP_ADDRESSMODE;
+  const grassMat = pbr('grassMat', { tex: grassTex, roughness: 0.85 });
   const flowerMat = pbr('flowerMat', { tex: canvasTexture('flowers', T.paintBlades(512, true), { hasAlpha: true }), roughness: 0.9 });
   const winds = [];
   if (photo) for (const w of photo.mats.winds) winds.push(w);
-  grade(grassMat, 0.7, [0.86, 0.9, 0.78]); grade(flowerMat, 0.75, [0.9, 0.92, 0.85]);
+  grade(grassMat, 0.85, [0.9, 0.95, 0.82]); grade(flowerMat, 0.75, [0.9, 0.92, 0.85]);
   for (const gm of [grassMat, flowerMat]) {
     try { winds.push(new WindPlugin(gm)); } catch (e) { console.warn('wind plugin failed', e); }
-    gm.transparencyMode = BABYLON.Material.MATERIAL_ALPHATEST; gm.alphaCutOff = 0.45; gm.useAlphaFromAlbedoTexture = true; gm.backFaceCulling = false;
+    gm.transparencyMode = BABYLON.Material.MATERIAL_ALPHATEST; gm.alphaCutOff = 0.4; gm.useAlphaFromAlbedoTexture = true; gm.backFaceCulling = false;
   }
   const clump = (name, w, h, mat) => {
     const pos = [], nor = [], uv = [], idx = [];
@@ -277,7 +281,38 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
     mesh.material = mat; mesh.receiveShadows = true; mesh.isPickable = false;
     return mesh;
   };
-  const grass = clump('grass', 0.62, 0.34, grassMat), flowers = clump('flowers', 0.5, 0.36, flowerMat);
+  // atlas sprites [x0,y0,x1,y1] in px (1024²); base of the plant = bottom edge. 1024 px ≈ 0.9 m.
+  const TUFTS = [[47, 424, 196, 560], [281, 409, 476, 557], [546, 364, 739, 565], [791, 324, 964, 567], [693, 107, 976, 249], [543, 27, 685, 242]];
+  const STEMS = [[359, 25, 487, 325], [43, 692, 180, 1016], [230, 640, 400, 1015], [428, 696, 635, 1020], [709, 676, 891, 1020]];
+  const DRY = [[40, 158, 322, 301]];
+  const grassClump = (name, seed) => {
+    const R = mulberry(seed * 31 + 5);
+    const pos = [], nor = [], uv = [], idx = [];
+    const card = (S, ox, oz, yaw, k) => {
+      const w = (S[2] - S[0]) / 1024 * 0.9 * k, h = (S[3] - S[1]) / 1024 * 0.9 * k;
+      const c = Math.cos(yaw) * w / 2, s = Math.sin(yaw) * w / 2, b = pos.length / 3;
+      const tilt = 0.08 * h; // lean the top slightly away from the clump centre
+      const tx = ox * 0.6 + Math.sin(yaw + 1.57) * tilt, tz = oz * 0.6 + Math.cos(yaw + 1.57) * tilt;
+      pos.push(ox - c, -0.01, oz - s, ox + c, -0.01, oz + s, ox + c + tx, h, oz + s + tz, ox - c + tx, h, oz - s + tz);
+      for (let q = 0; q < 4; q++) nor.push(0, 1, 0);
+      const u0 = S[0] / 1024, u1 = S[2] / 1024, v0 = 1 - S[3] / 1024, v1 = 1 - S[1] / 1024;
+      if (R() < 0.5) uv.push(u0, v0, u1, v0, u1, v1, u0, v1); else uv.push(u1, v0, u0, v0, u0, v1, u1, v1);
+      idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    };
+    const n = 6 + Math.floor(R() * 3);
+    for (let i = 0; i < n; i++) {
+      const r = Math.sqrt(R()) * 0.22, a = R() * 6.28;
+      const pick = R();
+      const S = pick < 0.55 ? TUFTS[Math.floor(R() * TUFTS.length)] : pick < 0.92 ? STEMS[Math.floor(R() * STEMS.length)] : DRY[0];
+      card(S, Math.cos(a) * r, Math.sin(a) * r, R() * Math.PI, 0.85 + R() * 0.4);
+    }
+    const mesh = new BABYLON.Mesh(name, scene);
+    const vd = new BABYLON.VertexData(); vd.positions = pos; vd.normals = nor; vd.uvs = uv; vd.indices = idx; vd.applyToMesh(mesh);
+    mesh.material = grassMat; mesh.receiveShadows = true; mesh.isPickable = false;
+    return mesh;
+  };
+  const grassVariants = [0, 1, 2].map((i) => grassClump('grass' + i, i));
+  const flowers = clump('flowers', 0.5, 0.36, flowerMat);
   const fill = (mesh, count, radius, minDv, scaleMin, scaleMax) => {
     const buf = new Float32Array(count * 16);
     const mtx = new BABYLON.Matrix(), q = new BABYLON.Quaternion(), sc = new BABYLON.Vector3(), p = new BABYLON.Vector3();
@@ -301,7 +336,7 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
     return n;
   };
   const gq = quality === 'niedrig' ? 0.4 : quality === 'mittel' ? 0.6 : quality === 'hoch' ? 0.8 : 1;
-  fill(grass, Math.round(42000 * gq), 62, 0, 0.75, 1.35);
+  for (const gv of grassVariants) fill(gv, Math.round(13000 * gq), 62, 0, 0.8, 1.3);
   fill(flowers, Math.round(1800 * gq), 55, 0, 0.7, 1.1);
 
   // ---------- water ----------
