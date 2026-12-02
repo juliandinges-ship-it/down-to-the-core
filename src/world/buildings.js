@@ -180,7 +180,7 @@ export function buildWorldBuildings(scene, gen, lights) {
       if (gaps((ax + bx) / 2, (az + bz) / 2)) return;
       const ya = gen.height(ax, az) + 0.85, yb = gen.height(bx, bz) + 0.85;
       const len = Math.hypot(bx - ax, yb - ya, bz - az);
-      colliders.push({ seg: [ax, az, bx, bz], r: 0.08, maxY: Math.max(ya, yb) + 0.5 });
+      colliders.push({ seg: [ax, az, bx, bz], r: 0.08, maxY: Math.min(ya, yb) - 0.85 + 0.62 });
       const rr = rope.createInstance('rope'); rr.position.set((ax + bx) / 2, (ya + yb) / 2 - 0.04, (az + bz) / 2);
       rr.scaling.y = len; rr.rotation.z = Math.PI / 2; rr.rotation.y = Math.atan2(-(bz - az), bx - ax);
     };

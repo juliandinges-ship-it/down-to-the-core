@@ -300,7 +300,11 @@ async function buildGame(state) {
         for (let i = 0; i < 9; i++) if (input.hit('Digit' + (i + 1)) && owned[i]) game.dispatch({ type: 'equip', id: owned[i].id });
         if (input.wheel && owned.length > 1) { const i = owned.findIndex((x) => x.id === s.tool); game.dispatch({ type: 'equip', id: owned[(i + input.wheel + owned.length) % owned.length].id }); }
       }
-      if (input.hit('KeyG') && game.held()) { game.dispatch({ type: 'dropCont', ...frontSpot(game.holdingBarrow() ? 0.98 : 0.55) }); sfx.click(); }
+      // G = pick up / put down containers (same key both ways)
+      if (input.hit('KeyG')) {
+        if (game.held()) { game.dispatch({ type: 'dropCont', ...frontSpot(game.holdingBarrow() ? 0.98 : 0.55) }); sfx.click(); }
+        else { const c = contViews.nearest(ctrl.x, ctrl.y, ctrl.z, 2.0); if (c) { game.dispatch({ type: 'takeCont', uid: c.uid, drop: frontSpot(0.6) }); sfx.click(); } }
+      }
       if (input.hit('KeyF')) {
         if (s.gear.includes('taschenlampe')) { flashlight = !flashlight; ui.toast(flashlight ? t('flashOn') : t('flashOff')); sfx.click(); }
         else ui.toast(t('noFlash'), 'bad');
@@ -422,15 +426,17 @@ async function buildGame(state) {
     for (const it of B.interact) if (Math.hypot(ctrl.x - it.x, ctrl.z - it.z) < it.r) near = it;
     let nearPile = null;
     for (const p of piles) if (Math.hypot(ctrl.x - p.x, ctrl.y - p.y, ctrl.z - p.z) < 2) nearPile = p;
-    const nearCont = nearPile ? null : contViews.nearest(ctrl.x, ctrl.y, ctrl.z);
+    const nearCont = contViews.nearest(ctrl.x, ctrl.y, ctrl.z, 2.0);
     const contName = (c) => tn(CONTAINERS.find((x) => x.id === c.id).name);
-    if (nearPile) ui.prompt(settings.lang === 'en' ? 'Pick up load' : 'Ladung aufsammeln');
-    else if (nearCont && !(near && near.id === 'buyer' && !game.held())) ui.prompt(`${contName(nearCont)} ${t('take').toLowerCase()} · ${game.loadOf(nearCont.load).toFixed(1)} / ${game.capOf(nearCont).toFixed(0)} kg`);
-    else if (near) ui.prompt(near.id === 'shop' ? t('shop') : near.id === 'buyer' ? t('buyer') : t('houseAction'));
-    else ui.prompt(null);
+    const pr = [];
+    if (nearPile) pr.push(['E', settings.lang === 'en' ? 'Pick up load' : 'Ladung aufsammeln']);
+    else if (near) pr.push(['E', near.id === 'shop' ? t('shop') : near.id === 'buyer' ? t('buyer') : t('houseAction')]);
+    const heldNow = game.held();
+    if (heldNow) pr.push(['G', `${contName(heldNow)} ${t('putDownShort')}`]);
+    else if (nearCont) pr.push(['G', `${contName(nearCont)} ${t('take').toLowerCase()} · ${game.loadOf(nearCont.load).toFixed(1)} / ${game.capOf(nearCont).toFixed(0)} kg`]);
+    ui.prompt(pr.length ? pr : null);
     if (playing && input.hitAction('interact')) {
       if (nearPile) { game.dispatch({ type: 'pickup', items: nearPile.items }); nearPile.mesh.dispose(); piles.splice(piles.indexOf(nearPile), 1); ui.toast(t('pickup'), 'good'); }
-      else if (nearCont && !(near && near.id === 'buyer' && !game.held())) { game.dispatch({ type: 'takeCont', uid: nearCont.uid, drop: frontSpot(game.holdingBarrow() ? 0.98 : 0.55) }); sfx.click(); }
       else if (near && near.id === 'shop') { ui.openShop(game, act, relockAfterClose); input.unlock(); }
       else if (near && near.id === 'buyer') { ui.openBuyer(game, act, relockAfterClose, scaleNear); input.unlock(); }
       else if (near && near.id === 'house') doSave();

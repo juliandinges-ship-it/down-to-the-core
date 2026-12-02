@@ -53,7 +53,13 @@ export class UI {
   }
 
   target(text, ok) { const e = $('#target', this.hud); e.textContent = text || ''; e.className = ok === false ? 'bad' : ''; $('.crosshair', this.hud).classList.toggle('active', ok === true); }
-  prompt(text) { const e = $('#prompt', this.hud); e.classList.toggle('hidden', !text); if (text) e.innerHTML = `<kbd>E</kbd> ${text}`; }
+  // prompt(text) or prompt([[key, text], ...])
+  prompt(p) {
+    const e = $('#prompt', this.hud);
+    const items = !p ? [] : Array.isArray(p) ? p.filter(Boolean) : [['E', p]];
+    e.classList.toggle('hidden', !items.length);
+    if (items.length) e.innerHTML = items.map(([k, x]) => `<span><kbd>${k}</kbd> ${x}</span>`).join('<span class="sep"></span>');
+  }
   buildbar(html) { const e = $('#buildbar', this.hud); e.classList.toggle('hidden', !html); if (html) e.innerHTML = html; }
   tutorial(text) { const e = $('#tutorial', this.hud); e.classList.toggle('hidden', !text); if (text) e.textContent = text; }
   fps(v, show) { const e = $('#fps', this.hud); e.classList.toggle('hidden', !show); if (show) e.textContent = v; }

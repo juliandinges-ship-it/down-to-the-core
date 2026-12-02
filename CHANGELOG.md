@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1 – Eine Taste für Behälter, Zaun überspringbar (2026-12-02)
+- **G** nimmt Behälter auf **und** stellt sie ab; **E** bleibt für Läden, Haus und Ladung
+- Hinweis unten zeigt beide Tasten gleichzeitig, z. B. „E Rohstoffankauf · G Schubkarre aufnehmen“
+- Zaun: Durchlaufen gesperrt, Überspringen möglich
+
 ## 0.3 – Freie Behälter, fester Zaun, Spaten-Animation (2026-12-02)
 - **Eimer und Schubkarre sind echte Gegenstände:** mit **G** abstellen, mit **E** aufnehmen (tauscht mit dem, was man gerade hält)
 - Gegrabenes Material landet im gehaltenen Eimer, sonst im nächsten abgestellten Behälter (bis 3 m), sonst in den Händen (1 kg)
