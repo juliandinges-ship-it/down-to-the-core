@@ -131,7 +131,7 @@ export class SkinnedRig {
       this.digT += dt / this.digDur;
       if (!this.digAnim) {
         const long = ['schaufel', 'spaten', 'spitzhacke'].includes(this.toolId);
-        this.digAnim = long ? 'Sword_Attack' : s.low ? 'PickUp_Table' : 'Interact';
+        this.digAnim = this.toolId === 'spitzhacke' ? 'Sword_Attack' : (s.low || long) ? 'PickUp_Table' : 'Interact';
         if (this.curName === this.digAnim) { this.cur.stop(); this.curName = ''; }
       }
       name = this.digAnim; loop = false; speed = this.duration(name) / this.digDur;
