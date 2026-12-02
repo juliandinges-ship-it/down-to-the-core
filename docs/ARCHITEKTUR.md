@@ -1,0 +1,46 @@
+# Architektur
+
+## Technologieentscheidung
+
+**Babylon.js** (Apache-2.0, kostenlos, kommerziell nutzbar). Gründe gegenüber Three.js:
+vollständige Engine statt reiner Renderer (Kaskadenschatten, SSAO, Post-Processing, Partikel, LOD, Instancing,
+Material-Plugins, glTF-Import, Audio, Physik-Anbindung) – weniger Eigenbau, mehr Qualität.
+
+## Weg nach Steam
+
+| System | Browser (jetzt) | Desktop/Steam (später) |
+|---|---|---|
+| Rendering, Welt, Spiellogik, UI | Babylon.js im Browser | unverändert in **Electron** (Chromium) |
+| Babylon.js | CDN | per npm lokal eingebunden, Version fest gepinnt |
+| Speichern | localStorage | Dateien im Benutzerordner + **Steam Cloud** |
+| Multiplayer | – | Host-autoritativ über **Steam Networking** (P2P/Relay, kostenlos über Steam) |
+| Erfolge | – | Steamworks Achievements (z. B. `steamworks.js`) |
+| Performance | WebGL 2 | WebGL 2 in Electron, optional später WebGPU |
+
+Anpassen müssen sich nur: Speicher-Adapter, Netzwerk-Transport, Steam-Anbindung, Fenster/Einstellungen.
+
+## Schichten
+
+```
+data/catalog.js        reine Daten (Items, Skills, Rohstoffe, Planung)
+world/generator.js     deterministische Welt aus Seed (Höhe, Schichten, Wege, Wasser)   ─┐ reiner JS-Code,
+world/voxel.js         Dichtefeld, Graben, Raycast, Surface-Nets-Mesher                  │ läuft auch auf einem
+game/game.js           Spielzustand, Befehle (dispatch), Wirtschaft, Tutorial            ─┘ Server/Host ohne Grafik
+world/terrain.js …     Babylon-Darstellung (Meshes, Materialien)
+player/ ui/            Eingabe, Kamera, Figur, Oberfläche
+```
+
+### Multiplayer-Vorbereitung
+Jede Zustandsänderung läuft über `game.dispatch({type, …})` (dig, sell, buyTool, buyContainer, buySkill, equip, die, pickup).
+Im Koop schicken Clients nur Befehle an den Host; der Host prüft (Reichweite, Geld, Härte, Kapazität), führt aus und
+verteilt das Ergebnis. Geländeänderungen sind kleine Operationen `[x, y, z, Radius, Menge]`, die deterministisch
+wiederholt werden können (Speichern, Nachladen, Synchronisieren). Dadurch entstehen keine doppelten Ressourcen.
+
+### Gelände
+- Diggbarer Bereich: 50 × 50 m, Höhe −27 … +5 m, Voxelgröße 1/3 m (≈ 2,2 Mio. Dichtewerte), Chunks 15×16×15.
+- Außerhalb: statisches Höhenfeld 2,4 × 2,4 km (Hügel, Berge, See).
+- Tiefere Regionen (bis 3.000 m) werden später als nachladbare Chunk-Schichten unter dem Grundstück ergänzt.
+
+### Performance-Maßnahmen (umgesetzt)
+Chunk-Meshing nur geänderter Bereiche · Instancing für Bäume/Felsen/Büsche · Thin Instances für Gras ·
+LOD für Bäume · Grafikstufen (Maximal/Hoch/Mittel/Niedrig) · FPS-Anzeige.

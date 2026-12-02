@@ -1,0 +1,217 @@
+// DOM user interface: HUD, panels (shop, buyer), menus, toasts.
+import { t, tn, setLang, getLang } from './i18n.js';
+import { icon } from './icons.js';
+import { TOOLS, CONTAINERS, SKILLS, MATERIALS, skillPrice } from '../data/catalog.js';
+
+const $ = (sel, el = document) => el.querySelector(sel);
+const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
+export const eur = (v) => (Math.round(v * 100) / 100).toLocaleString(getLang() === 'de' ? 'de-DE' : 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+export const kg = (v) => (Math.round(v * 100) / 100).toLocaleString(getLang() === 'de' ? 'de-DE' : 'en-US', { minimumFractionDigits: 1, maximumFractionDigits: 2 }) + ' kg';
+
+export class UI {
+  constructor(root, settings) {
+    this.root = root; this.settings = settings; this.panel = null; this.onClose = null;
+    root.innerHTML = `
+      <div id="hud" class="hidden">
+        <div class="hud-tl"><div class="mine-name"></div><div class="money"></div></div>
+        <div class="hud-tr"><div class="clock"></div><div class="depth"></div></div>
+        <div id="tutorial" class="hidden"></div>
+        <div class="crosshair"><span></span></div>
+        <div id="target"></div>
+        <div id="prompt" class="hidden"></div>
+        <div class="hud-bottom">
+          <div class="toolcard"><div class="ticon"></div><div><div class="tname"></div><div class="tsub"></div></div></div>
+          <div class="bars">
+            <div class="bar carry"><label></label><div><i></i></div></div>
+            <div class="bar stamina"><label></label><div><i></i></div></div>
+            <div class="bar health"><label></label><div><i></i></div></div>
+          </div>
+        </div>
+        <div id="fps" class="hidden"></div>
+      </div>
+      <div id="toasts"></div>
+      <div id="overlay" class="hidden"></div>`;
+    this.hud = $('#hud', root); this.overlay = $('#overlay', root);
+  }
+
+  showHUD(v) { this.hud.classList.toggle('hidden', !v); }
+
+  updateHUD(d) {
+    $('.mine-name', this.hud).textContent = d.name;
+    $('.money', this.hud).textContent = eur(d.money);
+    const hh = Math.floor(d.minute / 60), mm = Math.floor(d.minute % 60);
+    $('.clock', this.hud).innerHTML = `<b>${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}</b> · ${t('day')} ${d.day}`;
+    $('.depth', this.hud).textContent = `${t('depth')} ${d.depth.toFixed(1).replace('.', getLang() === 'de' ? ',' : '.')} m`;
+    if (this._tool !== d.tool.id) { this._tool = d.tool.id; $('.ticon', this.hud).innerHTML = icon(d.tool.id); $('.tname', this.hud).textContent = tn(d.tool.name); }
+    $('.tsub', this.hud).textContent = `${tn(d.container.name)} · ${d.tool.kg.toLocaleString(getLang() === 'de' ? 'de-DE' : 'en-US')} ${t('perDig')}`;
+    const bar = (cls, label, v, max, txt) => { const b = $('.bar.' + cls, this.hud); $('label', b).textContent = `${label} ${txt}`; $('i', b).style.width = Math.max(0, Math.min(100, v / max * 100)) + '%'; };
+    bar('carry', t('carry'), d.carried, d.capacity, `${kg(d.carried)} / ${kg(d.capacity)}`);
+    bar('stamina', t('stamina'), d.stamina, d.maxStamina, '');
+    bar('health', t('health'), d.health, 100, '');
+    $('.bar.carry', this.hud).classList.toggle('full', d.carried >= d.capacity - 0.001);
+  }
+
+  target(text, ok) { const e = $('#target', this.hud); e.textContent = text || ''; e.className = ok === false ? 'bad' : ''; $('.crosshair', this.hud).classList.toggle('active', ok === true); }
+  prompt(text) { const e = $('#prompt', this.hud); e.classList.toggle('hidden', !text); if (text) e.innerHTML = `<kbd>E</kbd> ${text}`; }
+  tutorial(text) { const e = $('#tutorial', this.hud); e.classList.toggle('hidden', !text); if (text) e.textContent = text; }
+  fps(v, show) { const e = $('#fps', this.hud); e.classList.toggle('hidden', !show); if (show) e.textContent = v; }
+
+  toast(msg, kind = '') {
+    if (!msg) return;
+    const box = $('#toasts', this.root);
+    if (this._lastToast === msg && performance.now() - this._lastToastT < 1200) return;
+    this._lastToast = msg; this._lastToastT = performance.now();
+    const e = h('div', 'toast ' + kind, msg); box.appendChild(e);
+    setTimeout(() => e.classList.add('out'), 2600); setTimeout(() => e.remove(), 3100);
+    while (box.children.length > 4) box.firstChild.remove();
+  }
+
+  // ---------- panels ----------
+  isOpen() { return !!this.panel; }
+  close() {
+    if (!this.panel) return;
+    this.overlay.classList.add('hidden'); this.overlay.innerHTML = ''; this.panel = null;
+    const cb = this.onClose; this.onClose = null; cb && cb();
+  }
+  openPanel(kind, title, sub, build, onClose) {
+    this.overlay.innerHTML = '';
+    const p = h('div', 'panel ' + kind);
+    p.innerHTML = `<header><div><h2>${title}</h2><div class="sub">${sub || ''}</div></div><button class="x" aria-label="${t('close')}">✕</button></header><div class="body"></div>`;
+    $('.x', p).onclick = () => this.close();
+    this.overlay.appendChild(p); this.overlay.classList.remove('hidden');
+    this.panel = { kind, el: p, rebuild: () => { const b = $('.body', p); b.innerHTML = ''; build(b); } };
+    this.openedAt = performance.now();
+    this.panel.rebuild();
+    this.onClose = onClose;
+  }
+  refresh() { if (this.panel) this.panel.rebuild(); }
+
+  openShop(game, act, onClose) {
+    let tab = this._shopTab || 'tools';
+    const s = game.s;
+    this.openPanel('shop', t('shop'), game.isOpen() ? t('open') : t('closedNow'), (b) => {
+      const tabs = h('div', 'tabs');
+      for (const k of ['tools', 'transport', 'skills']) {
+        const btn = h('button', k === tab ? 'on' : '', t(k));
+        btn.onclick = () => { tab = this._shopTab = k; this.refresh(); };
+        tabs.appendChild(btn);
+      }
+      b.appendChild(tabs);
+      const money = h('div', 'wallet', `${t('money')}: <b>${eur(s.money)}</b>`); b.appendChild(money);
+      const list = h('div', 'items'); b.appendChild(list);
+      const row = (id, name, stats, priceTxt, btnTxt, enabled, onClick, owned) => {
+        const r = h('div', 'item' + (owned ? ' owned' : ''));
+        r.innerHTML = `<div class="ico">${icon(id)}</div><div class="info"><div class="nm">${name}</div><div class="st">${stats}</div></div><div class="pr">${priceTxt}</div>`;
+        const bt = h('button', 'buy', btnTxt); bt.disabled = !enabled; bt.onclick = onClick; r.appendChild(bt);
+        list.appendChild(r);
+      };
+      if (tab === 'tools') {
+        for (const it of TOOLS) {
+          const own = s.tools.includes(it.id);
+          const hard = Object.values(MATERIALS).filter((m) => m.hardness <= it.hard && m.hardness < 99).map((m) => tn(m.name)).join(', ');
+          const stats = `${it.kg.toLocaleString(getLang() === 'de' ? 'de-DE' : 'en-US')} ${t('perDig')} · ${t('hardness')} ${it.hard} (${hard}) · ${t('reach')} ${it.reach} m`;
+          if (own) row(it.id, tn(it.name), stats, '', s.tool === it.id ? t('equipped') : t('equip'), s.tool !== it.id, () => act({ type: 'equip', id: it.id }), true);
+          else row(it.id, tn(it.name), stats, eur(it.price), t('buy'), s.money >= it.price && game.isOpen(), () => act({ type: 'buyTool', id: it.id }));
+        }
+      } else if (tab === 'transport') {
+        for (const it of CONTAINERS) {
+          const own = s.containers.includes(it.id);
+          row(it.id, tn(it.name), `${t('capacity')} ${kg(it.cap)}`, own ? '' : eur(it.price), own ? t('owned') : t('buy'), !own && s.money >= it.price && game.isOpen(), () => act({ type: 'buyContainer', id: it.id }), own);
+        }
+        list.appendChild(h('div', 'hint', getLang() === 'de' ? 'Schubkarre, Fahrzeuge und Förderbänder folgen in späteren Versionen.' : 'Wheelbarrows, vehicles and conveyors follow in later versions.'));
+      } else {
+        for (const sk of SKILLS) {
+          const lvl = s.skills[sk.id] || 0, maxed = lvl >= sk.max, p = skillPrice(sk, lvl);
+          row(sk.id, `${tn(sk.name)} <span class="lvl">${t('level')} ${lvl}/${sk.max}</span>`, tn(sk.desc), maxed ? '' : eur(p), maxed ? t('max') : t('buy'), !maxed && s.money >= p && game.isOpen(), () => act({ type: 'buySkill', id: sk.id }));
+        }
+      }
+    }, onClose);
+  }
+
+  openBuyer(game, act, onClose) {
+    const s = game.s;
+    this.openPanel('buyer', t('buyer'), game.isOpen() ? t('open') : t('closedNow'), (b) => {
+      const mats = Object.keys(s.carry).filter((m) => s.carry[m] > 0);
+      if (!mats.length) { b.appendChild(h('p', 'empty', t('nothingCarried'))); }
+      let total = 0;
+      const list = h('div', 'items'); b.appendChild(list);
+      for (const m of mats) {
+        const p = game.sellPrice(m), sum = s.carry[m] * p; total += sum;
+        const r = h('div', 'item');
+        r.innerHTML = `<div class="ico">${icon(m)}</div><div class="info"><div class="nm">${tn(MATERIALS[m].name)}</div><div class="st">${kg(s.carry[m])} × ${p.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 3 })} ${t('pricePerKg')}</div></div><div class="pr">${eur(sum)}</div>`;
+        list.appendChild(r);
+      }
+      const prices = h('div', 'prices', Object.keys(MATERIALS).filter((m) => MATERIALS[m].price > 0).map((m) => `${tn(MATERIALS[m].name)} ${game.sellPrice(m).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 3 })} €/kg`).join(' · '));
+      b.appendChild(prices);
+      const foot = h('div', 'foot');
+      foot.innerHTML = `<div>${t('total')}: <b>${eur(total)}</b></div>`;
+      const bt = h('button', 'buy big', t('sellAll')); bt.disabled = !mats.length || !game.isOpen(); bt.onclick = () => act({ type: 'sell' });
+      foot.appendChild(bt); b.appendChild(foot);
+    }, onClose);
+  }
+
+  // ---------- menus ----------
+  showStart(hasSave, saveInfo, onContinue, onNew) {
+    this.overlay.innerHTML = '';
+    const p = h('div', 'start');
+    p.innerHTML = `
+      <div class="logo"><div class="l1">DOWN TO THE</div><div class="l2">CORE</div><div class="ver">${t('version')} 0.1</div></div>
+      <div class="startbox">
+        ${hasSave ? `<button class="buy big cont">${t('continue')}</button><div class="saveinfo">${saveInfo}</div>` : ''}
+        <label>${t('mineName')}<input class="mn" maxlength="28" value="${hasSave ? '' : (getLang() === 'de' ? 'Meine Mine' : 'My Mine')}" placeholder="${getLang() === 'de' ? 'Meine Mine' : 'My Mine'}"></label>
+        <button class="buy big newg">${t('newGame')}</button>
+        <div class="langs"><button data-l="de">Deutsch</button><button data-l="en">English</button></div>
+        <p class="controls">${t('controls')}</p>
+        <p class="note">${t('note')}</p>
+      </div>`;
+    this.overlay.appendChild(p); this.overlay.classList.remove('hidden');
+    this.panel = { kind: 'start', el: p, rebuild() {} };
+    if (hasSave) $('.cont', p).onclick = () => { this.panel = null; this.overlay.classList.add('hidden'); onContinue(); };
+    $('.newg', p).onclick = () => {
+      if (hasSave && !confirm(t('overwrite'))) return;
+      const name = $('.mn', p).value.trim() || (getLang() === 'de' ? 'Meine Mine' : 'My Mine');
+      this.panel = null; this.overlay.classList.add('hidden'); onNew(name);
+    };
+    p.querySelectorAll('.langs button').forEach((b) => { b.classList.toggle('on', b.dataset.l === getLang()); b.onclick = () => { setLang(b.dataset.l); this.settings.lang = b.dataset.l; this.settings.save(); this.showStart(hasSave, saveInfo, onContinue, onNew); }; });
+  }
+
+  showClickToPlay(onClick) {
+    this.overlay.innerHTML = '';
+    const p = h('div', 'clickplay', `<div>${t('clickToPlay')}</div>`);
+    p.onclick = onClick;
+    this.overlay.appendChild(p); this.overlay.classList.remove('hidden');
+    this.panel = { kind: 'click', el: p, rebuild() {} };
+  }
+
+  openMenu(cb) {
+    const st = this.settings;
+    this.openPanel('menu', t('paused'), '', (b) => {
+      const btns = h('div', 'menubtns');
+      const mk = (txt, fn, cls = '') => { const x = h('button', 'buy big ' + cls, txt); x.onclick = fn; btns.appendChild(x); };
+      mk(t('resume'), () => this.close());
+      mk(t('save'), () => cb.save());
+      b.appendChild(btns);
+      const f = h('div', 'settings');
+      f.innerHTML = `
+        <h3>${t('settings')}</h3>
+        <label>${t('sensitivity')} <input type="range" min="0.3" max="3" step="0.05" value="${st.sens}" data-k="sens"></label>
+        <label class="chk"><input type="checkbox" ${st.invertY ? 'checked' : ''} data-k="invertY"> ${t('invertY')}</label>
+        <label>${t('graphics')} <select data-k="quality">${['ultra', 'hoch', 'mittel', 'niedrig'].map((q) => `<option value="${q}" ${st.quality === q ? 'selected' : ''}>${t(q)}</option>`).join('')}</select></label>
+        <label>${t('volume')} <input type="range" min="0" max="1" step="0.05" value="${st.volume}" data-k="volume"></label>
+        <label class="chk"><input type="checkbox" ${st.showFps ? 'checked' : ''} data-k="showFps"> ${t('showFps')}</label>
+        <label class="chk"><input type="checkbox" ${st.tutorial ? 'checked' : ''} data-k="tutorial"> ${t('tutorial')}</label>
+        <label>${t('language')} <select data-k="lang"><option value="de" ${getLang() === 'de' ? 'selected' : ''}>Deutsch</option><option value="en" ${getLang() === 'en' ? 'selected' : ''}>English</option></select></label>
+        <p class="controls">${t('controls')}</p>`;
+      f.querySelectorAll('[data-k]').forEach((inp) => {
+        inp.onchange = inp.oninput = () => {
+          const k = inp.dataset.k;
+          st[k] = inp.type === 'checkbox' ? inp.checked : inp.type === 'range' ? parseFloat(inp.value) : inp.value;
+          st.save(); cb.settingsChanged(k);
+          if (k === 'lang') { setLang(st.lang); this.refresh(); }
+        };
+      });
+      b.appendChild(f);
+      const mm = h('div', 'menubtns'); const x = h('button', 'buy ghost', t('mainMenu')); x.onclick = () => cb.mainMenu(); mm.appendChild(x); b.appendChild(mm);
+    }, cb.onClose);
+  }
+}

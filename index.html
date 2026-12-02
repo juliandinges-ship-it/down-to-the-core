@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Down to the Core</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script>
+    // Visible error reporting (so problems can be screenshotted during tests).
+    (function () {
+      function show(msg) {
+        var box = document.getElementById('errors');
+        if (!box) { box = document.createElement('div'); box.id = 'errors'; document.body.appendChild(box); }
+        if (box.children.length > 5) return;
+        var d = document.createElement('div'); d.textContent = '⚠ ' + msg; box.appendChild(d);
+      }
+      window.__dttcError = show;
+      window.addEventListener('error', function (e) { show((e.message || 'Fehler') + (e.filename ? '\n' + e.filename.split('/').pop() + ':' + e.lineno : '')); });
+      window.addEventListener('unhandledrejection', function (e) { show('Promise: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)); });
+    })();
+  </script>
+</head>
+<body>
+  <canvas id="c" tabindex="1"></canvas>
+  <div id="ui"></div>
+  <div id="loading"><div>DOWN TO THE CORE</div><div class="bar2"><i></i></div><div class="msg">Lade 3D-Engine …</div></div>
+  <script src="https://cdn.babylonjs.com/babylon.js"></script>
+  <script src="https://cdn.babylonjs.com/materialsLibrary/babylonjs.materials.min.js"></script>
+  <script>
+    if (!window.BABYLON) {
+      document.querySelector('#loading .msg').textContent = 'Babylon.js konnte nicht geladen werden (Internetverbindung?).';
+    }
+  </script>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

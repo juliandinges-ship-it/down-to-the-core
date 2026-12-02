@@ -1,0 +1,428 @@
+// Down to the Core – entry point (Babylon.js, browser). Wires world, player, UI and game state.
+import { makeGenerator, LAYOUT } from './world/generator.js';
+import { VoxelGrid } from './world/voxel.js';
+import { TerrainRenderer } from './world/terrain.js';
+import { buildWorldBuildings } from './world/buildings.js';
+import { buildNature } from './world/nature.js';
+import { initMaterials, M, canvasTexture } from './render/materials.js';
+import { initGeo } from './render/geo.js';
+import * as TX from './render/textures.js';
+import { buildCharacter, animate, setTool, setBucket, updateBucket, startDig } from './player/character.js';
+import { Controller } from './player/controller.js';
+import { ShoulderCamera } from './player/camera.js';
+import { Input } from './core/input.js';
+import { initAudio, sfx, setVolume, setAmbience } from './core/audio.js';
+import { Game, newState, SAVE_KEY } from './game/game.js';
+import { TOOLS, MATERIALS } from './data/catalog.js';
+import { UI, eur, kg as fmtKg } from './ui/ui.js';
+import { t, tn, setLang } from './ui/i18n.js';
+
+const V3 = (x, y, z) => new BABYLON.Vector3(x, y, z);
+const smooth = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+
+// ---------- settings & saves ----------
+function loadSettings() {
+  const d = { sens: 1, invertY: false, quality: 'ultra', volume: 0.6, showFps: true, tutorial: true, lang: 'de' };
+  try { Object.assign(d, JSON.parse(localStorage.getItem('dttc_settings') || '{}')); } catch (e) { /* ignore */ }
+  d.save = () => { try { const { save, ...rest } = d; localStorage.setItem('dttc_settings', JSON.stringify(rest)); } catch (e) { /* ignore */ } };
+  return d;
+}
+function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && s.v === 1 ? s : null; } catch (e) { return null; } }
+function writeSave(s) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); return true; } catch (e) { return false; } }
+const QUALITY = {
+  ultra: { scale: () => 1 / Math.min(devicePixelRatio || 1, 2), shadow: 4096, cascades: 4, ssao: true },
+  hoch: { scale: () => 1 / Math.min(devicePixelRatio || 1, 1.5), shadow: 2048, cascades: 3, ssao: true },
+  mittel: { scale: () => 1, shadow: 2048, cascades: 3, ssao: false },
+  niedrig: { scale: () => 1.35, shadow: 1024, cascades: 2, ssao: false },
+};
+
+const settings = loadSettings();
+setLang(settings.lang);
+const canvas = document.getElementById('c');
+const ui = new UI(document.getElementById('ui'), settings);
+const input = new Input(canvas);
+const loading = document.getElementById('loading');
+const setLoading = (msg, p) => { loading.classList.remove('hidden'); loading.querySelector('.msg').textContent = msg; loading.querySelector('i').style.width = (p * 100) + '%'; };
+const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+
+if (!window.BABYLON) throw new Error('Babylon.js nicht geladen');
+const engine = new BABYLON.Engine(canvas, true, { stencil: true, powerPreference: 'high-performance', antialias: true }, true);
+addEventListener('resize', () => engine.resize());
+if (engine.webGLVersion < 2) window.__dttcError && window.__dttcError(t('noWebGL'));
+loading.classList.add('hidden');
+
+let G = null; // running game context
+
+function showStartMenu() {
+  const s = loadSave();
+  const info = s ? `${s.name} · ${t('day')} ${s.day} · ${eur(s.money)}` : '';
+  ui.showHUD(false);
+  ui.showStart(!!s, info, () => startGame(s), (name) => startGame(newState((Math.random() * 2 ** 31) >>> 0, name)));
+}
+showStartMenu();
+
+async function startGame(state) {
+  if (G) { G.dispose(); G = null; }
+  setLoading(t('newGame') === 'Neues Spiel' ? 'Erzeuge Welt …' : 'Generating world …', 0.1);
+  await nextFrame();
+  G = await buildGame(state);
+  loading.classList.add('hidden');
+  ui.showHUD(true);
+  requestPlay();
+}
+
+function requestPlay() {
+  ui.showClickToPlay(() => { ui.close(); initAudio(); setVolume(settings.volume); input.lock(); });
+}
+
+async function buildGame(state) {
+  const q = QUALITY[settings.quality] || QUALITY.ultra;
+  engine.setHardwareScalingLevel(q.scale());
+  const scene = new BABYLON.Scene(engine);
+  scene.clearColor = new BABYLON.Color4(0.62, 0.74, 0.88, 1);
+  scene.fogMode = BABYLON.Scene.FOGMODE_EXP2; scene.fogDensity = 0.0017; scene.fogColor = new BABYLON.Color3(0.68, 0.77, 0.86);
+  scene.skipPointerMovePicking = true;
+
+  // lights & shadows
+  const sun = new BABYLON.DirectionalLight('sun', V3(-0.5, -1, 0.3), scene);
+  sun.position = V3(150, 250, -100); sun.intensity = 3;
+  const hemi = new BABYLON.HemisphericLight('hemi', V3(0, 1, 0), scene);
+  hemi.intensity = 0.3; hemi.groundColor = new BABYLON.Color3(0.25, 0.22, 0.18);
+  let shadow = null;
+  try {
+    if (engine.webGLVersion >= 2) {
+      shadow = new BABYLON.CascadedShadowGenerator(q.shadow, sun);
+      shadow.numCascades = q.cascades; shadow.lambda = 0.88; shadow.shadowMaxZ = 170; shadow.stabilizeCascades = true;
+      shadow.cascadeBlendPercentage = 0.08; shadow.usePercentageCloserFiltering = true; shadow.filteringQuality = BABYLON.ShadowGenerator.QUALITY_HIGH;
+      shadow.bias = 0.004; shadow.normalBias = 0.02; shadow.depthClamp = true;
+    }
+  } catch (e) { console.warn('CSM failed', e); shadow = null; }
+  if (!shadow) {
+    shadow = new BABYLON.ShadowGenerator(2048, sun);
+    shadow.usePercentageCloserFiltering = true; shadow.bias = 0.002; sun.autoUpdateExtends = true;
+  }
+
+  setLoading('Materialien …', 0.2); await nextFrame();
+  initMaterials(scene); initGeo(scene, shadow);
+  setLoading('Gelände …', 0.35); await nextFrame();
+  const gen = makeGenerator(state.seed);
+  const grid = new VoxelGrid(gen);
+  for (const d of state.digs) grid.dig(d[0], d[1], d[2], d[3], d[4]);
+  const terrain = new TerrainRenderer(scene, grid, gen, shadow);
+  terrain.buildAll();
+  setLoading('Gebäude …', 0.55); await nextFrame();
+  const lights = [];
+  const B = buildWorldBuildings(scene, gen, lights);
+  const colliders = [...B.colliders];
+  setLoading('Natur …', 0.7); await nextFrame();
+  const nature = buildNature(scene, gen, colliders, B.colliders, settings.quality);
+
+  // sky + environment
+  let skyMat = null, probe = null;
+  if (BABYLON.SkyMaterial) {
+    skyMat = new BABYLON.SkyMaterial('skyMat', scene);
+    skyMat.backFaceCulling = false; skyMat.useSunPosition = true; skyMat.turbidity = 5; skyMat.rayleigh = 1.5;
+    skyMat.mieCoefficient = 0.004; skyMat.mieDirectionalG = 0.82; skyMat.luminance = 1;
+    const box = BABYLON.MeshBuilder.CreateBox('skyBox', { size: 5000 }, scene);
+    box.material = skyMat; box.infiniteDistance = true; box.applyFog = false; box.isPickable = false;
+    probe = new BABYLON.ReflectionProbe('envProbe', 128, scene);
+    probe.renderList.push(box); probe.refreshRate = BABYLON.RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
+    scene.environmentTexture = probe.cubeTexture;
+  }
+
+  // player
+  setLoading('Spieler …', 0.82); await nextFrame();
+  const camera = new ShoulderCamera(scene, grid, B.colliders);
+  scene.activeCamera = camera.cam;
+  const rig = buildCharacter(scene);
+  const ctrl = new Controller(grid, colliders);
+  const spawn = () => { const p = LAYOUT.spawn; ctrl.setPos(p.x, grid.heightAt(p.x, p.z) + 0.05, p.z); camera.yaw = 0; camera.pitch = 0.15; };
+  if (state.pos) { ctrl.setPos(state.pos[0], state.pos[1] + 0.05, state.pos[2]); camera.yaw = state.yaw || 0; } else spawn();
+  if (grid.solid(ctrl.x, ctrl.y + 0.5, ctrl.z)) spawn();
+  const headLamp = new BABYLON.SpotLight('headLamp', V3(0, 0, 0), V3(0, 0, 1), 0.9, 6, scene);
+  headLamp.intensity = 0; headLamp.range = 28; headLamp.diffuse = new BABYLON.Color3(1, 0.93, 0.8);
+
+  // post processing
+  let pipeline = null, ssao = null;
+  try {
+    pipeline = new BABYLON.DefaultRenderingPipeline('dp', true, scene, [camera.cam]);
+    pipeline.samples = 4; pipeline.fxaaEnabled = true;
+    pipeline.bloomEnabled = true; pipeline.bloomThreshold = 0.85; pipeline.bloomWeight = 0.22; pipeline.bloomKernel = 64; pipeline.bloomScale = 0.5;
+    pipeline.imageProcessingEnabled = true;
+    const ip = pipeline.imageProcessing;
+    ip.toneMappingEnabled = true; ip.toneMappingType = BABYLON.ImageProcessingConfiguration.TONEMAPPING_ACES;
+    ip.exposure = 1.05; ip.contrast = 1.12; ip.vignetteEnabled = true; ip.vignetteWeight = 1.1;
+    pipeline.sharpenEnabled = true; pipeline.sharpen.edgeAmount = 0.15;
+  } catch (e) { console.warn('pipeline failed', e); }
+  const setSSAO = (on) => {
+    try {
+      if (on && !ssao && BABYLON.SSAO2RenderingPipeline.IsSupported) {
+        ssao = new BABYLON.SSAO2RenderingPipeline('ssao', scene, { ssaoRatio: 0.5, blurRatio: 1 }, [camera.cam]);
+        ssao.radius = 1.4; ssao.totalStrength = 1.0; ssao.samples = 16; ssao.maxZ = 120; ssao.expensiveBlur = true; ssao.base = 0.1;
+      } else if (!on && ssao) { scene.postProcessRenderPipelineManager.detachCamerasFromRenderPipeline('ssao', [camera.cam]); ssao.dispose(); ssao = null; }
+    } catch (e) { console.warn('ssao failed', e); }
+  };
+  setSSAO(q.ssao);
+
+  // particles
+  const dotTex = canvasTexture('dot', TX.paintDot(64), { hasAlpha: true });
+  const mkPS = (name, cap, o) => {
+    const ps = new BABYLON.ParticleSystem(name, cap, scene);
+    ps.particleTexture = dotTex; ps.emitter = V3(0, -100, 0); ps.emitRate = 0;
+    ps.minEmitBox = V3(-0.12, 0, -0.12); ps.maxEmitBox = V3(0.12, 0.1, 0.12);
+    Object.assign(ps, o); ps.blendMode = BABYLON.ParticleSystem.BLENDMODE_STANDARD; ps.start();
+    return ps;
+  };
+  const clods = mkPS('clods', 600, { minSize: 0.03, maxSize: 0.09, minLifeTime: 0.45, maxLifeTime: 1.0, gravity: V3(0, -9.8, 0), direction1: V3(-1, 2.2, -1), direction2: V3(1, 3.8, 1), minEmitPower: 0.5, maxEmitPower: 1.3 });
+  const dust = mkPS('dust', 200, { minSize: 0.25, maxSize: 0.7, minLifeTime: 0.8, maxLifeTime: 1.7, gravity: V3(0, 0.25, 0), direction1: V3(-0.4, 0.4, -0.4), direction2: V3(0.4, 1, 0.4), minEmitPower: 0.15, maxEmitPower: 0.45 });
+  const matColor = (m, a = 1) => { const c = BABYLON.Color3.FromHexString(MATERIALS[m]?.color || '#6b4a2f'); return new BABYLON.Color4(c.r, c.g, c.b, a); };
+
+  // dig target marker
+  const marker = BABYLON.MeshBuilder.CreateTorus('marker', { diameter: 0.5, thickness: 0.025, tessellation: 32 }, scene);
+  const markerMat = new BABYLON.StandardMaterial('markerMat', scene);
+  markerMat.emissiveColor = new BABYLON.Color3(1, 0.65, 0.25); markerMat.disableLighting = true; markerMat.alpha = 0.75;
+  marker.material = markerMat; marker.isPickable = false; marker.rotationQuaternion = new BABYLON.Quaternion();
+
+  // game state & commands
+  const world = {
+    dig: (x, y, z, R, a) => { const b = grid.dig(x, y, z, R, a); if (!b) return false; terrain.markDirty(grid.chunksForBox(b)); return true; },
+    materialAt: (x, y, z) => gen.materialAt(x, y, z, grid.heightAt(x, z)),
+    insideProperty: (x, z) => gen.insideProperty(x, z),
+  };
+  const game = new Game(state, world);
+  const piles = [];
+  game.on((ev) => {
+    if (ev.type === 'fail' && ev.reason && t('fail_' + ev.reason)) { ui.toast(t('fail_' + ev.reason), 'bad'); if (ev.reason !== 'cooldown') sfx.error(); }
+    if (ev.type === 'sold') { ui.toast(`${t('sold')}: ${fmtKg(ev.kg)} → ${eur(ev.total)}`, 'good'); sfx.coins(); }
+    if (ev.type === 'bought' || ev.type === 'skill') sfx.buy();
+    if (ev.type === 'tutorial' && settings.tutorial) ui.toast('✓ ' + (ev.step < 4 ? t('tut' + (ev.step - 1)).split('.')[0] : t('tut4').split('!')[0] + '!'), 'good');
+  });
+  const act = (cmd) => { game.dispatch(cmd); ui.refresh(); };
+  window.__dttc = { game, ui, act, openShop: () => ui.openShop(game, act, relockAfterClose), openBuyer: () => ui.openBuyer(game, act, relockAfterClose), openMenu: () => openMenu(), state };
+
+  // interaction & menus
+  let menuOpen = false;
+  const relockAfterClose = () => {
+    input.lock();
+    setTimeout(() => { if (!input.locked && !ui.isOpen() && G) requestPlay(); }, 250);
+  };
+  const doSave = () => {
+    state.pos = [ctrl.x, ctrl.y, ctrl.z]; state.yaw = camera.yaw;
+    if (writeSave(state)) ui.toast(t('saved'), 'good'); else ui.toast('Speichern fehlgeschlagen (Speicher voll?)', 'bad');
+  };
+  const openMenu = () => {
+    menuOpen = true;
+    ui.openMenu({
+      save: doSave,
+      settingsChanged: (k) => {
+        if (k === 'volume') setVolume(settings.volume);
+        if (k === 'quality') { const qq = QUALITY[settings.quality]; engine.setHardwareScalingLevel(qq.scale()); setSSAO(qq.ssao); ui.toast(settings.lang === 'en' ? 'Shadow/vegetation detail applies after restart.' : 'Schatten-/Vegetationsdetails greifen nach Neustart.'); }
+      },
+      mainMenu: () => { doSave(); menuOpen = false; ui.close(); G && G.dispose(); G = null; showStartMenu(); },
+      onClose: () => { menuOpen = false; if (G) relockAfterClose(); },
+    });
+    // extra: rescue button
+    const mb = document.querySelector('.panel.menu .menubtns');
+    if (mb) { const b = document.createElement('button'); b.className = 'buy big ghost'; b.textContent = settings.lang === 'en' ? 'Back to house' : 'Zurück zum Haus'; b.onclick = () => { spawn(); ui.close(); }; mb.appendChild(b); }
+  };
+  input.onLockChange = (locked) => { if (!locked && G && !ui.isOpen()) openMenu(); };
+  const escHandler = (e) => { if (e.code === 'Escape' && ui.isOpen() && ui.panel.kind !== 'start' && ui.panel.kind !== 'click' && performance.now() - (ui.openedAt || 0) > 400) ui.close(); };
+  addEventListener('keydown', escHandler);
+
+  // loop state
+  let time = 0, hudT = 0, fpsT = 0, saveT = 0, stepAcc = 0, regenDelay = 0, envT = 0, lastDay = -1, scaleT = 0, aim = null, failT = 0;
+  const ctx = {
+    dispose() {
+      engine.stopRenderLoop(); removeEventListener('keydown', escHandler); input.onLockChange = null; input.unlock(); scene.dispose();
+    },
+  };
+
+  setLoading('Shader …', 0.92); await nextFrame();
+  const ready = await Promise.race([new Promise((res) => scene.executeWhenReady(() => res(true))), new Promise((res) => setTimeout(() => res(false), 12000))]);
+  if (!ready) terrain.checkFallback();
+  else setTimeout(() => terrain.checkFallback(), 10000);
+
+  engine.runRenderLoop(() => {
+    let dt = Math.min(0.05, engine.getDeltaTime() / 1000);
+    if (!(dt > 0)) dt = 0.016;
+    time += dt;
+    const playing = input.locked && !ui.isOpen();
+    if (playing) game.tick(dt);
+    const s = state, tool = game.tool();
+
+    // --- look & tool switching ---
+    if (playing) {
+      camera.rotate(input.dx, input.dy, 0.0022 * settings.sens, settings.invertY);
+      const owned = TOOLS.filter((x) => s.tools.includes(x.id));
+      for (let i = 0; i < 9; i++) if (input.hit('Digit' + (i + 1)) && owned[i]) game.dispatch({ type: 'equip', id: owned[i].id });
+      if (input.wheel && owned.length > 1) { const i = owned.findIndex((x) => x.id === s.tool); game.dispatch({ type: 'equip', id: owned[(i + input.wheel + owned.length) % owned.length].id }); }
+      if (input.hit('F3')) { settings.showFps = !settings.showFps; settings.save(); }
+    }
+
+    // --- movement ---
+    const f = playing ? (input.down('forward') ? 1 : 0) - (input.down('back') ? 1 : 0) : 0;
+    const r = playing ? (input.down('right') ? 1 : 0) - (input.down('left') ? 1 : 0) : 0;
+    const sy = Math.sin(camera.yaw), cy = Math.cos(camera.yaw);
+    let mx = sy * f + cy * r, mz = cy * f - sy * r; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
+    const moving = ml > 0.01;
+    const sprint = playing && moving && input.down('sprint') && s.stamina > 1 && f >= 0;
+    let speed = (sprint ? 6.8 : 4.2) * game.speedMul();
+    if (s.stamina <= 0.5 && !sprint) speed *= 0.85;
+    const ev = ctrl.update(dt, { mx, mz, jump: playing && input.hitAction('jump') && s.stamina > 5, jumpSpeed: 6.2 }, speed);
+    if (ev.jump) s.stamina = Math.max(0, s.stamina - 5);
+    if (sprint) { s.stamina = Math.max(0, s.stamina - 11 * dt); regenDelay = 0.6; }
+    regenDelay -= dt;
+    if (regenDelay <= 0) s.stamina = Math.min(game.maxStamina(), s.stamina + 16 * dt);
+    if (ev.land) {
+      rig.land = Math.min(1, ev.land / 12);
+      if (ev.land > 5) sfx.land();
+      if (ev.land > 11.5) { s.health -= (ev.land - 11.5) * 9; ui.toast(settings.lang === 'en' ? 'Ouch!' : 'Autsch!', 'bad'); }
+    }
+    s.health = Math.min(100, s.health + 1.5 * dt);
+    if (s.health <= 0 || ctrl.y < -60) {
+      const items = { ...s.carry };
+      game.dispatch({ type: 'die', x: ctrl.x, y: ctrl.y, z: ctrl.z });
+      if (Object.keys(items).length && ctrl.y > -50) {
+        const heap = BABYLON.MeshBuilder.CreateSphere('pile', { diameter: 0.8, segments: 10 }, scene);
+        heap.scaling.y = 0.45; heap.position.set(ctrl.x, ctrl.y, ctrl.z); heap.material = M().dirtHeap;
+        piles.push({ mesh: heap, items, x: ctrl.x, y: ctrl.y, z: ctrl.z });
+      }
+      ui.toast(t('died'), 'bad'); spawn();
+    }
+    // footsteps
+    const hs = Math.hypot(ctrl.vx, ctrl.vz);
+    if (ctrl.grounded && hs > 0.5) { stepAcc += hs * dt; if (stepAcc > (sprint ? 1.0 : 0.72)) { stepAcc = 0; sfx.step(gen.pathWeight(ctrl.x, ctrl.z) > 0.5 ? 'path' : 'grass'); } }
+
+    // --- character & camera ---
+    rig.root.position.set(ctrl.x, ctrl.y, ctrl.z);
+    let dy = camera.yaw - rig.root.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    rig.root.rotation.y += dy * Math.min(1, dt * 22);
+    camera.update(dt, ctrl.x, ctrl.y, ctrl.z);
+
+    // --- aiming & digging ---
+    const cp = camera.cam.position, fw = camera.fwd;
+    const hit = grid.raycast(cp.x, cp.y, cp.z, fw.x, fw.y, fw.z, camera.cur + tool.reach + 1.5, 0.05);
+    aim = null;
+    if (hit) {
+      const chest = [ctrl.x, ctrl.y + 1.15, ctrl.z];
+      const dist = Math.hypot(hit.x - chest[0], hit.y - chest[1], hit.z - chest[2]);
+      const ahead = (hit.x - ctrl.x) * sy + (hit.z - ctrl.z) * cy > -0.2;
+      const n = grid.normalAt(hit.x, hit.y, hit.z);
+      const mat = gen.materialAt(hit.x - n[0] * 0.12, hit.y - n[1] * 0.12, hit.z - n[2] * 0.12, grid.heightAt(hit.x, hit.z));
+      aim = { ...hit, dist, inReach: dist <= tool.reach && ahead, n, mat };
+    }
+    if (aim && aim.inReach) {
+      const own = gen.insideProperty(aim.x, aim.z);
+      const M_ = MATERIALS[aim.mat];
+      const ok = own && M_.hardness <= tool.hard;
+      ui.target(own ? `${tn(M_.name)} · ${t('hardness')} ${M_.hardness < 99 ? M_.hardness : '∞'}${M_.hardness > tool.hard ? ' – ' + t('fail_tooHard') : ''}` : t('fail_outside'), ok);
+      marker.isVisible = true;
+      marker.position.set(aim.x + aim.n[0] * 0.03, aim.y + aim.n[1] * 0.03, aim.z + aim.n[2] * 0.03);
+      BABYLON.Quaternion.FromUnitVectorsToRef(BABYLON.Vector3.Up(), V3(aim.n[0], aim.n[1], aim.n[2]), marker.rotationQuaternion);
+      markerMat.emissiveColor.set(ok ? 1 : 1, ok ? 0.65 : 0.25, ok ? 0.25 : 0.2);
+      if (playing && input.mouseDown && game.digCooldown <= 0) {
+        const res = game.dispatch({ type: 'dig', x: aim.x + fw.x * 0.1, y: aim.y + fw.y * 0.1, z: aim.z + fw.z * 0.1 });
+        if (res.ok) {
+          startDig(rig, tool.interval * 0.95);
+          clods.emitter = V3(aim.x, aim.y + 0.05, aim.z); dust.emitter = clods.emitter;
+          clods.color1 = matColor(res.mat); clods.color2 = matColor(res.mat, 0.9).scale(0.75); clods.color2.a = 1; clods.colorDead = matColor(res.mat, 0);
+          dust.color1 = matColor(res.mat, 0.22); dust.color2 = new BABYLON.Color4(0.6, 0.55, 0.48, 0.15); dust.colorDead = new BABYLON.Color4(0.6, 0.55, 0.5, 0);
+          clods.manualEmitCount = 14 + Math.round(tool.kg * 4); dust.manualEmitCount = 4;
+          sfx.dig(res.mat); regenDelay = 0.8;
+        } else if (res.reason !== 'cooldown') game.digCooldown = 0.6;
+      }
+    } else {
+      marker.isVisible = false;
+      ui.target(aim && !aim.inReach && aim.dist < 6 ? '' : '', null);
+    }
+    terrain.update(6);
+
+    // --- interaction ---
+    let near = null;
+    for (const it of B.interact) if (Math.hypot(ctrl.x - it.x, ctrl.z - it.z) < it.r) near = it;
+    let nearPile = null;
+    for (const p of piles) if (Math.hypot(ctrl.x - p.x, ctrl.y - p.y, ctrl.z - p.z) < 2) nearPile = p;
+    if (nearPile) ui.prompt(settings.lang === 'en' ? 'Pick up load' : 'Ladung aufsammeln');
+    else if (near) ui.prompt(near.id === 'shop' ? t('shop') : near.id === 'buyer' ? t('buyer') : t('houseAction'));
+    else ui.prompt(null);
+    if (playing && input.hitAction('interact')) {
+      if (nearPile) { game.dispatch({ type: 'pickup', items: nearPile.items }); nearPile.mesh.dispose(); piles.splice(piles.indexOf(nearPile), 1); ui.toast(t('pickup'), 'good'); }
+      else if (near && near.id === 'shop') { ui.openShop(game, act, relockAfterClose); input.unlock(); }
+      else if (near && near.id === 'buyer') { ui.openBuyer(game, act, relockAfterClose); input.unlock(); }
+      else if (near && near.id === 'house') doSave();
+    } else if (!playing && ui.isOpen() && (ui.panel.kind === 'shop' || ui.panel.kind === 'buyer') && input.hit('KeyE')) ui.close();
+
+    // --- character animation & held items ---
+    setTool(rig, scene, s.tool);
+    const cont = game.container();
+    setBucket(rig, scene, cont.id);
+    const carried = game.carried();
+    let dom = 'erde', best = 0; for (const k in s.carry) if (s.carry[k] > best) { best = s.carry[k]; dom = k; }
+    updateBucket(rig, carried / game.capacity(), dom === 'lehm' ? M().clayHeap : dom === 'feldstein' ? M().gravelHeap : M().dirtHeap);
+    animate(rig, { dt, speed: hs, sprint, grounded: ctrl.grounded, vy: ctrl.vy, pitch: camera.pitch, time, low: aim ? aim.y < ctrl.y + 0.9 : true, hands: s.tool === 'haende' });
+
+    // --- environment, day/night ---
+    const depth = Math.max(0, grid.heightAt(ctrl.x, ctrl.z) - ctrl.y);
+    const dayF = updateDayNight(s.minute);
+    nature.update(time, cp);
+    const under = smooth(0.8, 3.5, depth);
+    const lampOn = under > 0.05 || dayF < 0.35;
+    headLamp.intensity = lampOn ? 25 : 0;
+    headLamp.position.set(ctrl.x, ctrl.y + 1.75, ctrl.z);
+    headLamp.direction.set(fw.x, fw.y, fw.z);
+    scene.environmentIntensity = (0.15 + dayF * 0.85) * (1 - under * 0.75);
+    hemi.intensity = (0.08 + dayF * 0.24) * (1 - under * 0.7);
+    setAmbience(dayF, under > 0.5);
+
+    // --- periodic UI ---
+    hudT -= dt;
+    if (hudT <= 0) {
+      hudT = 0.1;
+      ui.updateHUD({ name: s.name, money: s.money, minute: s.minute, day: s.day, depth, tool, container: cont, carried, capacity: game.capacity(), stamina: s.stamina, maxStamina: game.maxStamina(), health: s.health });
+      ui.tutorial(settings.tutorial && s.tutorial.enabled && s.tutorial.step < 4 ? t('tut' + s.tutorial.step) : null);
+    }
+    scaleT -= dt;
+    if (scaleT <= 0 && B.scaleScreen) {
+      scaleT = 0.25;
+      const onScale = near && near.id === 'buyer';
+      B.scaleScreen.drawText(onScale ? carried.toFixed(2) + ' kg' : '0.00 kg', 18, 84, 'bold 56px monospace', '#7dff9a', '#061008', true, true);
+    }
+    fpsT -= dt;
+    if (fpsT <= 0) { fpsT = 0.5; ui.fps(`${engine.getFps().toFixed(0)} FPS · ${engine.getHardwareScalingLevel().toFixed(2)}x${terrain.fellBack ? ' · flat' : ''}`, settings.showFps); }
+    saveT += dt;
+    if (saveT > 60 && playing) { saveT = 0; state.pos = [ctrl.x, ctrl.y, ctrl.z]; state.yaw = camera.yaw; writeSave(state); }
+
+    input.endFrame();
+    scene.render();
+  });
+
+  function updateDayNight(minute) {
+    const hrs = minute / 60;
+    const ang = (hrs - 6) / 12 * Math.PI;
+    const el = Math.sin(ang);
+    const sunDir = V3(Math.cos(ang) * 0.8, el, 0.45).normalize();
+    const day = smooth(-0.1, 0.25, el);
+    const low = 1 - smooth(0.05, 0.45, el);
+    if (el > -0.04) { sun.direction = sunDir.scale(-1); sun.diffuse.set(1, 0.95 - low * 0.35, 0.88 - low * 0.55); sun.intensity = 3.2 * smooth(-0.04, 0.2, el); }
+    else { sun.direction = V3(-sunDir.x, sunDir.y, -sunDir.z).normalize(); sun.diffuse.set(0.55, 0.65, 0.95); sun.intensity = 0.22 * smooth(0.04, 0.3, -el); }
+    sun.position = sun.direction.scale(-250);
+    const fogDay = [0.68, 0.77, 0.86], fogDusk = [0.85, 0.6, 0.45], fogNight = [0.025, 0.035, 0.06];
+    const fc = fogDay.map((v, i) => { const d = v * (1 - low) + fogDusk[i] * low; return fogNight[i] + (d - fogNight[i]) * day; });
+    scene.fogColor.set(fc[0], fc[1], fc[2]); scene.clearColor.set(fc[0], fc[1], fc[2], 1);
+    if (skyMat) { skyMat.sunPosition = sunDir.scale(1000); skyMat.luminance = 0.12 + day * 0.9; }
+    nature.cloudMat.emissiveColor.set(0.08 + day * 0.9 + low * 0.05 * day, 0.08 + day * (0.88 - low * 0.2), 0.1 + day * (0.88 - low * 0.35));
+    nature.cloudMat.alpha = 0.35 + day * 0.65;
+    const night = 1 - day;
+    for (const l of lights) {
+      if (l.light) l.light.intensity = l.power * night;
+      if (l.mesh) l.mesh.material.emissiveColor.set(night * 1.6 + (l.always ? 0.9 : 0), night * 1.45 + (l.always ? 0.85 : 0), night * 1.05 + (l.always ? 0.7 : 0));
+    }
+    M().window.emissiveColor.set(night * 0.75, night * 0.55, night * 0.3);
+    envT -= 1;
+    const bucket = Math.round(minute / 12);
+    if (probe && bucket !== lastDay) { lastDay = bucket; probe.cubeTexture.resetRefreshCounter(); }
+    return day;
+  }
+
+  return ctx;
+}

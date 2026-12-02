@@ -1,0 +1,16 @@
+# Benötigte Assets (zum Herunterladen und Hochladen)
+
+Alle kostenlos und CC0. Die Dateien bitte im Chat hochladen; ich baue sie ein und trage sie in `LIZENZEN.md` ein.
+
+## Texturen – Poly Haven (polyhaven.com → Textures)
+Für **Grass Ground**, **Brown Mud** und **Rock 01** jeweils: Auflösung **2K**, Format **JPG**, Karten
+**Diffuse**, **Normal (GL)**, **Rough**, **AO**.
+
+## Himmel – Poly Haven (polyhaven.com → HDRIs)
+Ein sonniger, leicht bewölkter Himmel ohne Gebäude, **2K**, Format **.hdr**.
+
+## Modelle – Quaternius (quaternius.com)
+- **Universal Animation Library** – Spielfigur mit Lauf-, Sprint-, Sprung- und Arbeitsanimationen, Format **glTF/.glb**
+- **Stylized Nature MegaKit** – Bäume, Büsche, Gräser, Felsen, Format **glTF/.glb**
+
+Was danach noch fehlt (Maschinen, Fahrzeuge, Förderbänder), baue ich selbst oder schlage es dir vorher vor.

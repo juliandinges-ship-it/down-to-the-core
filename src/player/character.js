@@ -1,0 +1,137 @@
+// Procedural human character (natural proportions, ~1.80 m) with code-driven animation.
+// Placeholder until a rigged model (e.g. Quaternius Universal Animation Library) is imported.
+import { capsule, sphere, box } from '../render/geo.js';
+import { M } from '../render/materials.js';
+import { buildTool, buildBucket, setBucketFill } from '../render/models.js';
+
+export function buildCharacter(scene) {
+  const m = M();
+  const node = (name, parent, x, y, z) => { const n = new BABYLON.TransformNode(name, scene); n.parent = parent; n.position.set(x, y, z); return n; };
+  const root = node('player', null, 0, 0, 0);
+  const hips = node('hips', root, 0, 0.96, 0);
+  const pelvis = capsule('pelvis', 0.32, 0.165, hips, [0, 0.02, 0], m.trousers, [0, 0, Math.PI / 2]);
+  pelvis.scaling.set(1, 1.2, 0.85);
+  box('belt', 0.36, 0.05, 0.24, hips, [0, 0.12, 0], m.boots);
+  const spine = node('spine', hips, 0, 0.1, 0);
+  const torso = capsule('torso', 0.6, 0.19, spine, [0, 0.27, 0], m.shirt); torso.scaling.set(1.1, 1, 0.7);
+  const vest = capsule('vest', 0.46, 0.196, spine, [0, 0.29, 0], m.vest); vest.scaling.set(1.12, 1, 0.73);
+  box('stripe', 0.42, 0.04, 0.29, spine, [0, 0.33, 0], m.lampOn);
+  capsule('neck', 0.14, 0.05, spine, [0, 0.6, 0], m.skin);
+  const head = node('head', spine, 0, 0.7, 0);
+  const skull = sphere('skull', 0.225, head, [0, 0.08, 0], m.skin, 20); skull.scaling.set(0.9, 1.08, 1);
+  const hair = sphere('hair', 0.235, head, [0, 0.115, -0.018], m.hair, 18); hair.scaling.set(0.94, 0.82, 1.0);
+  sphere('eyeL', 0.024, head, [-0.04, 0.09, 0.098], m.eye, 8); sphere('eyeR', 0.024, head, [0.04, 0.09, 0.098], m.eye, 8);
+  capsule('nose', 0.06, 0.016, head, [0, 0.06, 0.108], m.skin, [0.3, 0, 0]);
+  sphere('earL', 0.05, head, [-0.1, 0.08, 0], m.skin, 8).scaling.set(0.5, 1, 0.8); sphere('earR', 0.05, head, [0.1, 0.08, 0], m.skin, 8).scaling.set(0.5, 1, 0.8);
+  // helmet (hard hat)
+  const helmet = sphere('helmet', 0.26, head, [0, 0.14, 0], m.yellow, 18); helmet.scaling.set(0.95, 0.6, 1.05);
+  box('brim', 0.26, 0.015, 0.31, head, [0, 0.12, 0.015], m.yellow);
+
+  const arm = (side) => {
+    const s = side === 'L' ? -1 : 1;
+    const sh = node('sh' + side, spine, 0.215 * s, 0.5, 0);
+    capsule('upper' + side, 0.32, 0.058, sh, [0, -0.15, 0], m.shirt);
+    const el = node('el' + side, sh, 0, -0.29, 0);
+    capsule('fore' + side, 0.28, 0.048, el, [0, -0.13, 0], m.skin);
+    const hand = node('hand' + side, el, 0, -0.27, 0);
+    sphere('palm' + side, 0.095, hand, [0, 0, 0.01], m.skin, 10).scaling.set(0.75, 1.05, 0.55);
+    return { sh, el, hand };
+  };
+  const leg = (side) => {
+    const s = side === 'L' ? -1 : 1;
+    const hip = node('hip' + side, hips, 0.1 * s, -0.02, 0);
+    capsule('thigh' + side, 0.47, 0.078, hip, [0, -0.22, 0], m.trousers);
+    const knee = node('knee' + side, hip, 0, -0.44, 0);
+    capsule('shin' + side, 0.45, 0.064, knee, [0, -0.2, 0], m.trousers);
+    const foot = node('foot' + side, knee, 0, -0.44, 0);
+    capsule('boot' + side, 0.28, 0.062, foot, [0, -0.005, 0.05], m.boots, [Math.PI / 2, 0, 0]);
+    return { hip, knee, foot };
+  };
+  const L = arm('L'), R = arm('R'), LL = leg('L'), RL = leg('R');
+  const rig = { root, hips, spine, head, L, R, LL, RL, phase: 0, tool: null, toolId: null, bucket: null, bucketId: null, digT: -1, digDur: 0.5, land: 0 };
+  return rig;
+}
+
+export function setTool(rig, scene, id) {
+  if (rig.toolId === id) return;
+  if (rig.tool) rig.tool.dispose();
+  rig.tool = null; rig.toolId = id;
+  if (id === 'haende') return;
+  const t = buildTool(id, scene, 'held');
+  t.parent = rig.R.hand; t.position.set(0, -0.02, 0.02); t.rotation.x = -1.35;
+  rig.tool = t;
+}
+
+export function setBucket(rig, scene, id) {
+  if (rig.bucketId === id) return;
+  if (rig.bucket) rig.bucket.root.dispose();
+  rig.bucket = null; rig.bucketId = id;
+  if (id === 'haende') return;
+  rig.bucket = buildBucket(scene, id === 'eimer_gross');
+  rig.bucket.root.parent = rig.root;
+  rig.bucket.root.position.set(-0.3, 0.98, 0.02);
+}
+
+export function updateBucket(rig, fill, mat) { if (rig.bucket) setBucketFill(rig.bucket, fill, mat); }
+
+export function startDig(rig, dur) { rig.digT = 0; rig.digDur = Math.max(0.3, dur); }
+
+const lerp = (a, b, t) => a + (b - a) * t;
+// s: { dt, speed, sprint, grounded, vy, pitch, time, low (target below waist), hands }
+export function animate(rig, s) {
+  const { dt } = s;
+  const walkAmp = Math.min(1, s.speed / 4.2);
+  rig.phase += dt * (s.speed > 0.15 ? 2.1 + s.speed * 1.35 : 0);
+  const ph = rig.phase, sw = Math.sin(ph) * walkAmp * (s.sprint ? 1.25 : 1);
+  let hipL = -sw * 0.6, hipR = sw * 0.6;
+  let kneeL = (0.1 + Math.max(0, Math.sin(ph + 1.6))) * 0.85 * walkAmp, kneeR = (0.1 + Math.max(0, Math.sin(ph + 1.6 + Math.PI))) * 0.85 * walkAmp;
+  let shL = sw * 0.55, shR = -sw * 0.55, elL = -0.25 - walkAmp * 0.25, elR = -0.25 - walkAmp * 0.25;
+  let spineX = 0.05 * walkAmp + (s.sprint ? 0.14 : 0) + Math.sin(s.time * 1.7) * 0.012;
+  let hipsY = 0.96 - Math.abs(Math.cos(ph)) * 0.045 * walkAmp;
+  let shLz = -0.08, shRz = 0.08;
+
+  if (!s.grounded) {
+    const up = s.vy > 0 ? 1 : 0.6;
+    hipL = -0.55 * up; hipR = 0.15; kneeL = 0.9 * up; kneeR = 0.5; shL = -0.5; shR = -0.5; shLz = -0.4; shRz = 0.4;
+  }
+  if (rig.land > 0) { rig.land = Math.max(0, rig.land - dt * 3.5); hipsY -= rig.land * 0.18; kneeL += rig.land * 0.7; kneeR += rig.land * 0.7; hipL -= rig.land * 0.35; hipR -= rig.land * 0.35; }
+
+  // digging
+  if (rig.digT >= 0) {
+    rig.digT += dt / rig.digDur;
+    const t = Math.min(1, rig.digT);
+    const low = s.low;
+    if (s.hands || rig.toolId === 'loeffel' || rig.toolId === 'kinderschaufel' || rig.toolId === 'gartenschaufel') {
+      // crouch and scoop with both hands
+      const k = Math.sin(t * Math.PI);
+      const reach = low ? 1 : 0.35;
+      spineX += (0.55 * reach) * Math.min(1, t * 3) * (1 - Math.max(0, t - 0.8) * 5);
+      hipsY -= 0.32 * reach * Math.min(1, t * 3) * (1 - Math.max(0, t - 0.8) * 5);
+      kneeL = Math.max(kneeL, 1.0 * reach); kneeR = Math.max(kneeR, 1.0 * reach); hipL = Math.min(hipL, -0.9 * reach); hipR = Math.min(hipR, -0.9 * reach);
+      shR = lerp(-0.6, -1.5, k) - (low ? 0 : 0.4); elR = lerp(-0.3, -0.9, 1 - k);
+      shL = s.hands ? lerp(-0.6, -1.45, k) - (low ? 0 : 0.4) : -0.3; elL = s.hands ? lerp(-0.3, -0.8, 1 - k) : -0.4;
+    } else {
+      // two-handed overhead/stab swing
+      const wind = t < 0.45 ? t / 0.45 : 1 - (t - 0.45) / 0.55;
+      const a = t < 0.45 ? lerp(-0.5, -2.4, wind) : lerp(-0.4, -2.4, Math.max(0, wind));
+      shR = a; shL = a + 0.15; elR = -0.35; elL = -0.6; shLz = -0.05; shRz = 0.05;
+      spineX += t < 0.45 ? -0.12 * wind : 0.35 * (1 - wind) * (low ? 1 : 0.4);
+      hipL -= 0.25; kneeL += 0.3; hipR += 0.15;
+    }
+    if (rig.digT >= 1) rig.digT = -1;
+  }
+  if (rig.bucket && !(rig.digT >= 0 && s.hands)) { shL = 0.05 + sw * 0.1; elL = -0.05; shLz = -0.18; }
+
+  // apply (smoothed)
+  const k = Math.min(1, dt * 18);
+  const set = (n, prop, v) => { n.rotation[prop] = lerp(n.rotation[prop], v, k); };
+  set(rig.LL.hip, 'x', hipL); set(rig.RL.hip, 'x', hipR); set(rig.LL.knee, 'x', kneeL); set(rig.RL.knee, 'x', kneeR);
+  set(rig.L.sh, 'x', shL); set(rig.R.sh, 'x', shR); set(rig.L.el, 'x', elL); set(rig.R.el, 'x', elR);
+  set(rig.L.sh, 'z', shLz); set(rig.R.sh, 'z', shRz);
+  set(rig.spine, 'x', spineX);
+  rig.LL.foot.rotation.x = -rig.LL.knee.rotation.x * 0.5 - rig.LL.hip.rotation.x * 0.3;
+  rig.RL.foot.rotation.x = -rig.RL.knee.rotation.x * 0.5 - rig.RL.hip.rotation.x * 0.3;
+  rig.hips.position.y = lerp(rig.hips.position.y, hipsY, k);
+  rig.head.rotation.x = lerp(rig.head.rotation.x, Math.max(-0.6, Math.min(0.7, s.pitch * 0.55)) - spineX * 0.6, k);
+  if (rig.bucket) { rig.bucket.root.rotation.x = Math.sin(ph) * 0.08 * walkAmp; rig.bucket.root.position.y = rig.hips.position.y + 0.02; }
+}

@@ -1,0 +1,205 @@
+// Vegetation, rocks, water and clouds.
+import { blob, cyl, addCaster } from '../render/geo.js';
+import { M, pbr, canvasTexture } from '../render/materials.js';
+import * as T from '../render/textures.js';
+import { LAYOUT, REGION } from './generator.js';
+import { makeNoise } from '../core/noise.js';
+
+const lin = (hex) => BABYLON.Color3.FromHexString(hex).toLinearSpace();
+
+export function buildNature(scene, gen, colliders, buildingColliders, quality) {
+  const N = makeNoise(777);
+  const m = M();
+  const rnd = mulberry(99);
+  const blocked = (x, z, pad = 0) => {
+    if (gen.insideProperty(x, z, -1.5 - pad)) return true;
+    if (gen.pathDist(x, z) < 2.2 + pad) return true;
+    for (const c of buildingColliders) if (x > c.minX - 3 - pad && x < c.maxX + 3 + pad && z > c.minZ - 3 - pad && z < c.maxZ + 3 + pad) return true;
+    const L = LAYOUT.lake; if (Math.hypot(x - L.x, z - L.z) < L.r + 2) return true;
+    if (gen.streamInfo(x, z).dx < 3.5) return true;
+    return false;
+  };
+  const slope = (x, z) => { const e = 1; return Math.hypot(gen.height(x + e, z) - gen.height(x - e, z), gen.height(x, z + e) - gen.height(x, z - e)) / (2 * e); };
+
+  // ---------- tree templates ----------
+  const leafCol = (base) => (x, y, z) => { const n = N.fbm3(x * 1.3, y * 1.3, z * 1.3, 2); const c = lin(base); const k = 0.7 + n * 0.6 + y * 0.05; return [c.r * k, c.g * k, c.b * k]; };
+  const templates = [];
+  const mkDeciduous = (i, base) => {
+    const trunk = cyl('trunkSrc' + i, 0.22, 0.42, 4.2, null, [0, 2.1, 0], m.bark, null, 10, false);
+    const br = cyl('branch', 0.08, 0.16, 1.6, null, [0.45, 3.4, 0], m.bark, [0, 0, -0.7], 6, false);
+    const parts = [];
+    const nBlobs = 6;
+    for (let b = 0; b < nBlobs; b++) {
+      const a = b / nBlobs * Math.PI * 2 + i, rr = b === 0 ? 0 : 1.1;
+      const f = blob('leaf', 1.25 + rnd() * 0.5, N, i * 10 + b, 0.55, { sub: 2, colorFn: leafCol(base) });
+      f.position.set(Math.cos(a) * rr, 4.6 + (b === 0 ? 0.9 : rnd() * 0.8), Math.sin(a) * rr);
+      parts.push(f);
+    }
+    const crown = BABYLON.Mesh.MergeMeshes(parts, true, true);
+    crown.material = m.leaves; crown.name = 'crownSrc' + i;
+    const trunkM = BABYLON.Mesh.MergeMeshes([trunk, br], true, true); trunkM.material = m.bark; trunkM.name = 'trunkSrc' + i;
+    const lod = blob('crownLod', 2.4, N, i, 0.35, { sub: 1, colorFn: leafCol(base) }); lod.position.y = 5; lod.bakeCurrentTransformIntoVertices(); lod.material = m.leaves;
+    crown.addLODLevel(140, lod); crown.addLODLevel(650, null);
+    trunkM.addLODLevel(650, null);
+    return { trunk: trunkM, crown, r: 0.35 };
+  };
+  const mkConifer = (i) => {
+    const trunk = cyl('ctrunk', 0.15, 0.36, 5, null, [0, 2.5, 0], m.bark, null, 8, false);
+    const parts = [];
+    for (let k = 0; k < 5; k++) {
+      const c = BABYLON.MeshBuilder.CreateCylinder('cone', { diameterTop: 0, diameterBottom: 3.4 - k * 0.55, height: 2.4, tessellation: 9, updatable: true }, scene);
+      c.position.y = 2.2 + k * 1.25;
+      const pos = c.getVerticesData(BABYLON.VertexBuffer.PositionKind);
+      const col = new Float32Array(pos.length / 3 * 4); const base = lin('#2f5a33');
+      for (let p = 0, v = 0; p < pos.length; p += 3, v += 4) {
+        const j = 1 + (N.n3(pos[p] * 3 + k, pos[p + 1] * 3, pos[p + 2] * 3 + i) - 0.5) * 0.35;
+        if (pos[p + 1] < 0) { pos[p] *= j; pos[p + 2] *= j; pos[p + 1] -= 0.2 * j; }
+        const sh = 0.65 + N.n3(pos[p] * 2, pos[p + 1] * 2 + k, pos[p + 2] * 2) * 0.6;
+        col[v] = base.r * sh; col[v + 1] = base.g * sh; col[v + 2] = base.b * sh; col[v + 3] = 1;
+      }
+      c.updateVerticesData(BABYLON.VertexBuffer.PositionKind, pos);
+      c.setVerticesData(BABYLON.VertexBuffer.ColorKind, col);
+      parts.push(c);
+    }
+    const crown = BABYLON.Mesh.MergeMeshes(parts, true, true); crown.material = m.leaves; crown.name = 'cconeSrc' + i;
+    const n = new Float32Array(crown.getTotalVertices() * 3);
+    BABYLON.VertexData.ComputeNormals(crown.getVerticesData('position'), crown.getIndices(), n); crown.setVerticesData('normal', n);
+    trunk.bakeCurrentTransformIntoVertices(); trunk.name = 'ctrunkSrc' + i;
+    crown.addLODLevel(650, null); trunk.addLODLevel(650, null);
+    return { trunk, crown, r: 0.3 };
+  };
+  templates.push(mkDeciduous(0, '#4d7a2c'), mkDeciduous(1, '#5f8a35'), mkDeciduous(2, '#3f6b2a'), mkConifer(0), mkConifer(1));
+  for (const t of templates) { t.trunk.isVisible = false; t.crown.isVisible = false; t.trunk.receiveShadows = t.crown.receiveShadows = true; addCaster(t.trunk); addCaster(t.crown); }
+
+  const sway = [];
+  const maxTrees = quality === 'niedrig' ? 260 : 520;
+  let count = 0;
+  for (let i = 0; i < 9000 && count < maxTrees; i++) {
+    const x = (rnd() - 0.5) * 1000, z = (rnd() - 0.5) * 1000;
+    const dv = Math.hypot(x - 12, (z + 2) * 0.85);
+    if (dv < 34) continue;
+    const forest = N.fbm2(x * 0.012 + 3, z * 0.012 - 9, 3);
+    const p = dv < 60 ? 0.12 : forest > 0.52 ? 0.9 : 0.12;
+    if (rnd() > p || blocked(x, z, 1)) continue;
+    const y = gen.height(x, z);
+    if (y > 160 || slope(x, z) > 0.75) continue;
+    const conifer = y > 25 || forest > 0.62 ? rnd() < 0.75 : rnd() < 0.2;
+    const t = conifer ? templates[3 + (rnd() < 0.5 ? 0 : 1)] : templates[Math.floor(rnd() * 3)];
+    const s = 0.75 + rnd() * 0.6, ry = rnd() * 6.28;
+    const tr = t.trunk.createInstance('trunk'); tr.position.set(x, y - 0.1, z); tr.scaling.setAll(s); tr.rotation.y = ry;
+    const cr = t.crown.createInstance('crown'); cr.position.set(x, y - 0.1, z); cr.scaling.setAll(s); cr.rotation.y = ry;
+    tr.freezeWorldMatrix();
+    sway.push({ m: cr, ph: rnd() * 10, a: conifer ? 0.008 : 0.014 });
+    colliders.push({ x, z, r: t.r * s });
+    count++;
+  }
+
+  // ---------- rocks & bushes ----------
+  const rockSrc = [0, 1, 2].map((i) => { const r = blob('rockSrc' + i, 1, N, 50 + i * 7, 0.9, { sub: 3, squashY: 0.65, flatBottom: -0.2, freq: 1.3 }); r.material = m.rock; r.isVisible = false; addCaster(r); return r; });
+  const bushSrc = [0, 1].map((i) => { const b = blob('bushSrc' + i, 0.8, N, 90 + i * 5, 0.7, { sub: 2, squashY: 0.75, colorFn: leafCol(i ? '#4a7530' : '#567f2e') }); b.material = m.leaves; b.isVisible = false; addCaster(b); return b; });
+  for (let i = 0; i < 1400; i++) {
+    const x = (rnd() - 0.5) * 520, z = (rnd() - 0.5) * 520;
+    if (blocked(x, z, 0.5)) continue;
+    const dv = Math.hypot(x - 12, (z + 2) * 0.85);
+    const y = gen.height(x, z);
+    if (rnd() < 0.45) {
+      if (dv < 30 && rnd() < 0.7) continue;
+      const s = (dv > 60 ? 0.6 + rnd() * 2.2 : 0.25 + rnd() * 0.7);
+      const r = rockSrc[i % 3].createInstance('rock'); r.position.set(x, y - s * 0.15, z); r.scaling.set(s, s * (0.7 + rnd() * 0.5), s * (0.8 + rnd() * 0.4)); r.rotation.y = rnd() * 6.28;
+      r.freezeWorldMatrix();
+      if (s > 0.5) colliders.push({ x, z, r: s * 0.8 });
+    } else {
+      if (dv < 26) continue;
+      const s = 0.6 + rnd() * 0.9;
+      const b = bushSrc[i % 2].createInstance('bush'); b.position.set(x, y + 0.15 * s, z); b.scaling.setAll(s); b.rotation.y = rnd() * 6.28;
+      b.freezeWorldMatrix();
+    }
+  }
+
+  // ---------- grass & flowers (thin instances) ----------
+  const grassMat = pbr('grassMat', { tex: canvasTexture('blades', T.paintBlades(256, false), { hasAlpha: true }), roughness: 0.9 });
+  const flowerMat = pbr('flowerMat', { tex: canvasTexture('flowers', T.paintBlades(256, true), { hasAlpha: true }), roughness: 0.9 });
+  for (const gm of [grassMat, flowerMat]) {
+    gm.transparencyMode = BABYLON.Material.MATERIAL_ALPHATEST; gm.alphaCutOff = 0.45; gm.useAlphaFromAlbedoTexture = true; gm.backFaceCulling = false;
+  }
+  const clump = (name, w, h, mat) => {
+    const pos = [], nor = [], uv = [], idx = [];
+    for (let q = 0; q < 3; q++) {
+      const a = q / 3 * Math.PI, c = Math.cos(a) * w / 2, s = Math.sin(a) * w / 2, b = pos.length / 3;
+      pos.push(-c, 0, -s, c, 0, s, c, h, s, -c, h, -s);
+      for (let k = 0; k < 4; k++) nor.push(0, 1, 0);
+      uv.push(0, 0, 1, 0, 1, 1, 0, 1);
+      idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    }
+    const mesh = new BABYLON.Mesh(name, scene);
+    const vd = new BABYLON.VertexData(); vd.positions = pos; vd.normals = nor; vd.uvs = uv; vd.indices = idx; vd.applyToMesh(mesh);
+    mesh.material = mat; mesh.receiveShadows = true; mesh.isPickable = false;
+    return mesh;
+  };
+  const grass = clump('grass', 0.7, 0.55, grassMat), flowers = clump('flowers', 0.6, 0.5, flowerMat);
+  const fill = (mesh, count, radius, minDv, scaleMin, scaleMax) => {
+    const buf = new Float32Array(count * 16);
+    const mtx = new BABYLON.Matrix(), q = new BABYLON.Quaternion(), sc = new BABYLON.Vector3(), p = new BABYLON.Vector3();
+    let n = 0;
+    for (let i = 0; i < count * 4 && n < count; i++) {
+      const ang = rnd() * Math.PI * 2, rr = Math.sqrt(rnd()) * radius;
+      const x = 6 + Math.cos(ang) * rr, z = -2 + Math.sin(ang) * rr;
+      if (blocked(x, z, -1.2) || gen.insideProperty(x, z, -0.8)) continue;
+      const dense = N.fbm2(x * 0.08, z * 0.08, 2);
+      if (rnd() > dense * 1.6) continue;
+      const y = gen.height(x, z);
+      if (slope(x, z) > 0.6 || y > 60) continue;
+      const s = scaleMin + rnd() * (scaleMax - scaleMin);
+      sc.set(s, s * (0.8 + rnd() * 0.5), s);
+      BABYLON.Quaternion.RotationYawPitchRollToRef(rnd() * 6.28, 0, 0, q);
+      p.set(x, y - 0.03, z);
+      BABYLON.Matrix.ComposeToRef(sc, q, p, mtx);
+      mtx.copyToArray(buf, n * 16); n++;
+    }
+    mesh.thinInstanceSetBuffer('matrix', buf.subarray(0, n * 16), 16, true);
+    return n;
+  };
+  const gq = quality === 'niedrig' ? 0.4 : quality === 'mittel' ? 0.7 : 1;
+  fill(grass, Math.round(30000 * gq), 95, 0, 0.7, 1.5);
+  fill(flowers, Math.round(2600 * gq), 80, 0, 0.6, 1.0);
+
+  // ---------- water ----------
+  const water = pbr('water', { color: '#2a4f5c', roughness: 0.04, alpha: 0.82 });
+  water.metallic = 0.1; water.backFaceCulling = false;
+  const L = LAYOUT.lake;
+  const lake = BABYLON.MeshBuilder.CreateDisc('lake', { radius: L.r + 1, tessellation: 64 }, scene);
+  lake.rotation.x = Math.PI / 2; lake.position.set(L.x, L.level, L.z); lake.material = water; lake.isPickable = false;
+  const left = [], right = [];
+  for (let z = L.z + 8; z < 420; z += 2.5) {
+    const sx = gen.streamX(z);
+    const bank = gen.rawHeight(sx, z);
+    const y = Math.max(L.level, bank - 0.85);
+    const dz = 2.5, dx = gen.streamX(z + dz) - sx, l = Math.hypot(dx, dz);
+    const nx = dz / l, nz = -dx / l, w = 1.6;
+    left.push(new BABYLON.Vector3(sx - nx * w, y, z - nz * w)); right.push(new BABYLON.Vector3(sx + nx * w, y, z + nz * w));
+  }
+  const stream = BABYLON.MeshBuilder.CreateRibbon('stream', { pathArray: [left, right], sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene);
+  stream.material = water; stream.isPickable = false;
+
+  // ---------- clouds ----------
+  const cloudTex = canvasTexture('clouds', T.paintClouds(1024), { hasAlpha: true });
+  const cloudMat = new BABYLON.StandardMaterial('cloudMat', scene);
+  cloudMat.diffuseTexture = cloudTex; cloudMat.diffuseTexture.hasAlpha = true; cloudMat.useAlphaFromDiffuseTexture = true;
+  cloudMat.emissiveColor = new BABYLON.Color3(1, 1, 1); cloudMat.disableLighting = true; cloudMat.backFaceCulling = false; cloudMat.fogEnabled = false;
+  cloudTex.uScale = cloudTex.vScale = 3;
+  const clouds = BABYLON.MeshBuilder.CreateGround('clouds', { width: 6000, height: 6000 }, scene);
+  clouds.position.y = 420; clouds.material = cloudMat; clouds.isPickable = false; clouds.applyFog = false;
+
+  return {
+    update(t, camPos) {
+      for (const s of sway) {
+        if (Math.abs(s.m.position.x - camPos.x) > 90 || Math.abs(s.m.position.z - camPos.z) > 90) continue;
+        s.m.rotation.z = Math.sin(t * 1.3 + s.ph) * s.a; s.m.rotation.x = Math.cos(t * 1.1 + s.ph * 1.7) * s.a * 0.7;
+      }
+      cloudTex.uOffset = t * 0.0008; cloudTex.vOffset = t * 0.0003;
+    },
+    cloudMat, water,
+  };
+}
+
+function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }

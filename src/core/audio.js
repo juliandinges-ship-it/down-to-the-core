@@ -1,0 +1,67 @@
+// Procedural Web Audio sound effects (no audio files needed yet).
+let ctx = null, master = null, ambience = null;
+export function initAudio() {
+  if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+  try {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    master = ctx.createGain(); master.gain.value = 0.6; master.connect(ctx.destination);
+    startAmbience();
+  } catch (e) { ctx = null; }
+}
+export function setVolume(v) { if (master) master.gain.value = v; }
+
+function noiseBuffer(sec) {
+  const b = ctx.createBuffer(1, ctx.sampleRate * sec, ctx.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return b;
+}
+function burst({ dur = 0.25, freq = 800, q = 0.8, gain = 0.5, type = 'lowpass', attack = 0.005, pitchDrop = 0 }) {
+  if (!ctx) return;
+  const src = ctx.createBufferSource(); src.buffer = noiseBuffer(dur + 0.05);
+  const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+  if (pitchDrop) f.frequency.exponentialRampToValueAtTime(Math.max(60, freq * pitchDrop), ctx.currentTime + dur);
+  const g = ctx.createGain(); const t = ctx.currentTime;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + attack); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  src.connect(f); f.connect(g); g.connect(master); src.start(t); src.stop(t + dur + 0.05);
+}
+function tone(freq, dur, gain = 0.2, type = 'sine', delay = 0) {
+  if (!ctx) return;
+  const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + delay;
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.02);
+}
+
+export const sfx = {
+  dig(mat) {
+    if (mat === 'feldstein') { burst({ dur: 0.18, freq: 2600, q: 3, gain: 0.35, type: 'bandpass' }); tone(1450, 0.15, 0.08, 'triangle'); }
+    else if (mat === 'lehm') burst({ dur: 0.3, freq: 420, q: 1.2, gain: 0.55, pitchDrop: 0.5 });
+    else burst({ dur: 0.28, freq: 700, q: 0.7, gain: 0.5, pitchDrop: 0.4 });
+    setTimeout(() => burst({ dur: 0.35, freq: 1800, q: 0.5, gain: 0.08, type: 'highpass', attack: 0.04 }), 60);
+  },
+  step(surface) { burst({ dur: 0.09, freq: surface === 'path' ? 1600 : 900, q: 0.6, gain: 0.07 }); },
+  land() { burst({ dur: 0.2, freq: 500, gain: 0.35, pitchDrop: 0.5 }); },
+  coins() { [1320, 1760, 2093].forEach((f, i) => tone(f, 0.18, 0.09, 'triangle', i * 0.07)); },
+  buy() { tone(880, 0.12, 0.1, 'triangle'); tone(1320, 0.2, 0.1, 'triangle', 0.09); },
+  error() { tone(220, 0.15, 0.1, 'square'); },
+  click() { tone(1200, 0.04, 0.05, 'square'); },
+};
+
+function startAmbience() {
+  // soft wind + occasional birds (day) – gain controlled by setAmbience
+  const src = ctx.createBufferSource(); src.buffer = noiseBuffer(4); src.loop = true;
+  const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 380;
+  const g = ctx.createGain(); g.gain.value = 0.05;
+  src.connect(f); f.connect(g); g.connect(master); src.start();
+  ambience = { g, f, day: 1 };
+  setInterval(() => {
+    if (!ctx || ambience.day < 0.5 || Math.random() > 0.35) return;
+    const base = 2200 + Math.random() * 1800;
+    for (let i = 0; i < 2 + (Math.random() * 3 | 0); i++) tone(base + Math.random() * 400, 0.08, 0.025, 'sine', i * 0.11);
+  }, 2500);
+}
+export function setAmbience(day, underground) {
+  if (!ambience) return;
+  ambience.day = day;
+  ambience.g.gain.value = underground ? 0.015 : 0.035 + 0.02 * Math.sin(performance.now() * 0.0003);
+}
