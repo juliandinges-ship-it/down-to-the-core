@@ -141,7 +141,7 @@ export class SkinnedRig {
     else if (barrow && s.speed > 0.2) { name = 'Push_Loop'; speed = s.speed / 1.5; }
     else if (s.speed > 0.25) {
       if (s.sprint) { name = 'Sprint_Loop'; speed = s.speed / 6.5; }
-      else if (s.speed > 2.6) { name = 'Jog_Fwd_Loop'; speed = s.speed / 3.9; }
+      else if (s.speed > 2.4) { name = 'Jog_Fwd_Loop'; speed = s.speed / 3.6; }
       else { name = 'Walk_Loop'; speed = s.speed / 1.5; }
     }
     this.play(name, loop, Math.max(0.3, Math.min(2.5, speed)));

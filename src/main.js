@@ -338,7 +338,7 @@ async function buildGame(state) {
     let mx = sy * f + cy * r, mz = cy * f - sy * r; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
     const moving = ml > 0.01;
     const sprint = playing && moving && input.down('sprint') && s.stamina > 1 && f >= 0;
-    let speed = (sprint ? 6.8 : 4.2) * game.speedMul() * (game.holdingBarrow() ? 0.88 : 1);
+    let speed = (sprint ? 6.2 : 3.2) * game.speedMul() * (game.holdingBarrow() ? 0.88 : 1);
     if (s.stamina <= 0.5 && !sprint) speed *= 0.85;
     // ladders: face the ladder and press W/S
     const lad = builder.ladderAt(ctrl.x, ctrl.y, ctrl.z);
