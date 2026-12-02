@@ -3,6 +3,8 @@
 ## 0.4 (in Arbeit) – Grafik
 - **Echte Bodentexturen (Poly Haven):** Gras, Erde, Lehm, Fels – triplanar ohne Verzerrung an Wänden, mit **Normalmaps** (Oberflächenstruktur, nah am Spieler) und Anti-Kachel-Mischung beim Gras
 - Feldwege sandig statt dunkel
+- **Wind:** Gras und Wildblumen wiegen sich in Böen
+- **Wasser:** See und Bach mit bewegten Wellen und Lichtreflexen
 - **Zurück zur bisherigen Spielfigur** (Tempo 3,2 m/s, Shift 6,2 m/s). Die Quaternius-Figur bleibt im Projekt und ist mit `?newchar` in der Adresse testbar.
 - Quaternius-Figur (vorerst deaktiviert): echtes, geriggtes 3D-Modell mit Animationen für Stehen, Gehen, Joggen, Sprinten, Springen, Schubkarre schieben, Graben; Arbeitskleidung (Arbeitshose, Warnshirt mit Reflexstreifen, Stiefel) und Schutzhelm; Werkzeuge und Eimer folgen den Händen; alte Figur bleibt als Rückfall erhalten
 - Animationen korrekt auf die Figur übertragen (Rest-Pose-Ausgleich) – Arme schlackern nicht mehr nach außen

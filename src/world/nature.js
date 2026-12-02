@@ -7,6 +7,31 @@ import { makeNoise } from '../core/noise.js';
 
 const lin = (hex) => BABYLON.Color3.FromHexString(hex).toLinearSpace();
 
+// Wind for grass/flower thin instances: bends the upper part of each blade (vertex shader plugin).
+class WindPlugin extends BABYLON.MaterialPluginBase {
+  constructor(material) { super(material, 'DttcWind', 220, { DTTC_WIND: false }); this.time = 0; this._enable(true); }
+  prepareDefines(d) { d.DTTC_WIND = true; }
+  getClassName() { return 'DttcWindPlugin'; }
+  getUniforms() { return { ubo: [{ name: 'dttcTime', size: 1, type: 'float' }], vertex: 'uniform float dttcTime;' }; }
+  bindForSubMesh(ubo) { ubo.updateFloat('dttcTime', this.time); }
+  getCustomCode(type) {
+    if (type !== 'vertex') return null;
+    return {
+      CUSTOM_VERTEX_UPDATE_WORLDPOS: `
+        #ifdef DTTC_WIND
+        {
+          float h = clamp(position.y / 0.55, 0.0, 1.0); h *= h;
+          vec2 wp = worldPos.xz;
+          float gust = 0.55 + 0.45 * sin(dttcTime * 0.7 + wp.x * 0.05 + wp.y * 0.03);
+          float sway = sin(dttcTime * 2.3 + wp.x * 0.45 + wp.y * 0.37) * 0.07 + sin(dttcTime * 3.7 + wp.x * 1.3) * 0.025;
+          worldPos.x += (sway + 0.05 * gust) * h;
+          worldPos.z += sway * 0.6 * h;
+        }
+        #endif`,
+    };
+  }
+}
+
 export function buildNature(scene, gen, colliders, buildingColliders, quality) {
   const N = makeNoise(777);
   const m = M();
@@ -119,7 +144,9 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality) {
   // ---------- grass & flowers (thin instances) ----------
   const grassMat = pbr('grassMat', { tex: canvasTexture('blades', T.paintBlades(256, false), { hasAlpha: true }), roughness: 0.9 });
   const flowerMat = pbr('flowerMat', { tex: canvasTexture('flowers', T.paintBlades(256, true), { hasAlpha: true }), roughness: 0.9 });
+  const winds = [];
   for (const gm of [grassMat, flowerMat]) {
+    try { winds.push(new WindPlugin(gm)); } catch (e) { console.warn('wind plugin failed', e); }
     gm.transparencyMode = BABYLON.Material.MATERIAL_ALPHATEST; gm.alphaCutOff = 0.45; gm.useAlphaFromAlbedoTexture = true; gm.backFaceCulling = false;
   }
   const clump = (name, w, h, mat) => {
@@ -165,6 +192,8 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality) {
 
   // ---------- water ----------
   const water = pbr('water', { color: '#2a4f5c', roughness: 0.04, alpha: 0.82 });
+  const rippleN = canvasTexture('ripples', T.paintNormal(256, (u, v) => (Math.sin(u * Math.PI * 2 * 6 + Math.sin(v * Math.PI * 2 * 3) * 2) + Math.sin(v * Math.PI * 2 * 5 + Math.sin(u * Math.PI * 2 * 4) * 1.5)) * 0.25, 2.2), { linear: true });
+  rippleN.uScale = rippleN.vScale = 9; water.bumpTexture = rippleN; water.bumpTexture.level = 0.35;
   water.metallic = 0.1; water.backFaceCulling = false;
   const L = LAYOUT.lake;
   const lake = BABYLON.MeshBuilder.CreateDisc('lake', { radius: L.r + 1, tessellation: 64 }, scene);
@@ -197,6 +226,8 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality) {
         s.m.rotation.z = Math.sin(t * 1.3 + s.ph) * s.a; s.m.rotation.x = Math.cos(t * 1.1 + s.ph * 1.7) * s.a * 0.7;
       }
       cloudTex.uOffset = t * 0.0008; cloudTex.vOffset = t * 0.0003;
+      for (const w of winds) w.time = t;
+      rippleN.uOffset = t * 0.018; rippleN.vOffset = t * 0.011;
     },
     cloudMat, water,
   };
