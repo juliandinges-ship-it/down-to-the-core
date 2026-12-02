@@ -31,6 +31,7 @@
 - **Volle Behälter bremsen** (Schubkarre bis 25 %, Eimer 10 %); „Tragfähigkeit“ verringert das um 10 % pro Stufe und bleibt +12 % für bloße Hände
 - **Automatisches Speichern** alle 2 Minuten und beim Schließen/Wechseln des Tabs
 - Fix: Beine versinken beim Ducken nicht mehr im Boden
+- **Graben bis zum Erdkern (3.000 m):** Untergrund wird nur noch dort gespeichert, wo gegraben wurde; alle 12 Regionen mit 34 Materialien (Sand, Kies, Sandstein, Schiefer, Kohle, Kalkstein, Erze, Kristalle, Edelsteine, Platin, Diamant, Magma-Kristall, Kernmetall), Regionsname neben der Tiefe, Meldung bei neu entdecktem Material, Ankauf zeigt entdeckte Materialien; neue **Verbesserte Spitzhacke** (Härte 4, 1.200 €); Ziele bis 80 m Tiefe
 - **Natur (Quaternius):** 5 Laubbaum- und 5 Kiefernarten, Büsche (auch blühend), Felsen, Blumengruppen, Farne und Pflanzen statt der Kugel-Bäume; Detailstufen nach Entfernung, alte Bäume bleiben als Rückfall
 - **Look-Pass:** Farbabstimmung wie im Film (etwas weniger Sättigung, kühle Schatten, warme Lichter), wärmeres Sonnenlicht, dichterer atmosphärischer Dunst; Vegetation, Rinde und Felsen realistischer eingefärbt (weg vom Comic-Look); weniger Bloom/Kontrast
 - **Leistung:** weniger Bäume/Pflanzen im Hintergrund (Fokus aufs Tal), Pflanzen bis 80 m, Büsche bis 180 m, Schatten bis 95 m, 2 Schattenstufen auf „Hoch“

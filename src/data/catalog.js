@@ -1,12 +1,63 @@
 // Masterkatalog. `status`: 'aktiv' (in dieser Version spielbar) | 'geplant'.
 // Werte sind vorläufig und werden im Balancing angepasst.
 
+// Materialien: price €/kg, hardness (Werkzeug-Härte nötig), color (Ladung/Haufen), region (Tiefe, s. REGIONS).
+const mat = (de, en, price, hardness, color) => ({ name: { de, en }, price, hardness, color, status: 'aktiv' });
 export const MATERIALS = {
-  erde:        { name: { de: 'Erde', en: 'Soil' },          price: 0.25, hardness: 1, color: '#6b4a2f', status: 'aktiv' },
-  lehm:        { name: { de: 'Lehm', en: 'Clay' },          price: 0.40, hardness: 2, color: '#a0623a', status: 'aktiv' },
-  feldstein:   { name: { de: 'Feldstein', en: 'Fieldstone' }, price: 0.90, hardness: 3, color: '#8a8a86', status: 'aktiv' },
-  grundgestein:{ name: { de: 'Grundgestein', en: 'Bedrock' }, price: 0,    hardness: 99, color: '#3d3d3d', status: 'aktiv' },
+  erde: mat('Erde', 'Soil', 0.25, 1, '#6b4a2f'),
+  lehm: mat('Lehm', 'Clay', 0.40, 2, '#a0623a'),
+  feldstein: mat('Feldstein', 'Fieldstone', 0.90, 3, '#8a8a86'),
+  sand: mat('Sand', 'Sand', 0.55, 2, '#c9b27c'),
+  kies: mat('Kies', 'Gravel', 0.75, 2, '#9a8f80'),
+  sandstein: mat('Sandstein', 'Sandstone', 1.4, 4, '#b98d5a'),
+  schiefer: mat('Schiefer', 'Slate', 1.8, 4, '#4b5058'),
+  kohle: mat('Kohle', 'Coal', 3.5, 4, '#232323'),
+  kalkstein: mat('Kalkstein', 'Limestone', 2.5, 5, '#d9d4c4'),
+  kupfererz: mat('Kupfererz', 'Copper ore', 7, 5, '#b4633a'),
+  erzgestein: mat('Erzgestein', 'Ore rock', 3, 6, '#6b5a4e'),
+  eisenerz: mat('Eisenerz', 'Iron ore', 6, 6, '#8c4a33'),
+  bleierz: mat('Bleierz', 'Lead ore', 8, 6, '#59606b'),
+  zinnerz: mat('Zinnerz', 'Tin ore', 9, 6, '#a8a9ad'),
+  zinkerz: mat('Zinkerz', 'Zinc ore', 10, 6, '#8fa3ad'),
+  nickelerz: mat('Nickelerz', 'Nickel ore', 14, 6, '#8a8f6b'),
+  quarzgestein: mat('Quarzgestein', 'Quartz rock', 6, 7, '#c8c6c2'),
+  quarz: mat('Quarz', 'Quartz', 16, 7, '#eceef0'),
+  silbererz: mat('Silbererz', 'Silver ore', 30, 7, '#c0c4c8'),
+  amethyst: mat('Amethyst', 'Amethyst', 45, 7, '#8a5cc8'),
+  topas: mat('Topas', 'Topaz', 70, 7, '#e8b04a'),
+  granit: mat('Granit', 'Granite', 9, 8, '#8d8580'),
+  golderz: mat('Golderz', 'Gold ore', 130, 8, '#d4af37'),
+  smaragd: mat('Smaragd', 'Emerald', 160, 8, '#2e9e5b'),
+  basalt: mat('Basalt', 'Basalt', 14, 9, '#3a3a3c'),
+  schwefel: mat('Schwefel', 'Sulphur', 35, 9, '#e2d23c'),
+  obsidian: mat('Obsidian', 'Obsidian', 50, 9, '#1b1622'),
+  saphir: mat('Saphir', 'Sapphire', 260, 9, '#2a52be'),
+  rubin: mat('Rubin', 'Ruby', 320, 9, '#c2183a'),
+  mantelgestein: mat('Mantelgestein', 'Mantle rock', 25, 10, '#6e4b3a'),
+  platin: mat('Platin', 'Platinum', 420, 10, '#dfe2e5'),
+  diamant: mat('Diamant', 'Diamond', 900, 10, '#c9f1ff'),
+  kernschlacke: mat('Kernschlacke', 'Core slag', 60, 11, '#7a2e12'),
+  magmakristall: mat('Magma-Kristall', 'Magma crystal', 1600, 11, '#ff6a1a'),
+  kernmetall: mat('Kernmetall', 'Core metal', 5000, 12, '#f3c14b'),
+  grundgestein: mat('Erdkern (Boden)', 'Core floor', 0, 99, '#3d3d3d'),
 };
+
+// Regionen von oben nach unten (Tiefe in m unter der ursprünglichen Oberfläche).
+export const REGIONS = [
+  { id: 'oberboden', name: { de: 'Oberboden', en: 'Topsoil' }, to: 10 },
+  { id: 'lehm', name: { de: 'Lehmregion', en: 'Clay region' }, to: 35 },
+  { id: 'sandkies', name: { de: 'Sand- und Kiesregion', en: 'Sand & gravel region' }, to: 80 },
+  { id: 'sediment', name: { de: 'Sedimentgestein', en: 'Sedimentary rock' }, to: 150 },
+  { id: 'kalk', name: { de: 'Kalksteinregion', en: 'Limestone region' }, to: 250 },
+  { id: 'erz', name: { de: 'Erzregion', en: 'Ore region' }, to: 450 },
+  { id: 'kristall', name: { de: 'Kristallregion', en: 'Crystal region' }, to: 700 },
+  { id: 'tiefe', name: { de: 'Tiefengestein', en: 'Deep rock' }, to: 1000 },
+  { id: 'vulkan', name: { de: 'Vulkanregion', en: 'Volcanic region' }, to: 1400 },
+  { id: 'mantel', name: { de: 'Erdmantel', en: 'Mantle' }, to: 2000 },
+  { id: 'aussenkern', name: { de: 'Äußerer Kernbereich', en: 'Outer core' }, to: 2600 },
+  { id: 'innenkern', name: { de: 'Innerer Erdkern', en: 'Inner core' }, to: 3000 },
+];
+export const regionAt = (depth) => REGIONS.find((r) => depth < r.to) || REGIONS[REGIONS.length - 1];
 
 // kg = Abbaumenge pro Grabung, depth/radius = sichtbarer Abtrag, interval = Sekunden pro Grabung,
 // hard = maximale Materialhärte, reach = Reichweite (m), stamina = Ausdauer pro Grabung.
@@ -17,6 +68,7 @@ export const TOOLS = [
   { id: 'gartenschaufel', name: { de: 'Gartenschaufel', en: 'Garden trowel' },   price: 22,  kg: 1.20, depth: 0.27,  radius: 0.65, interval: 0.55, hard: 2, reach: 2.7, stamina: 5 },
   { id: 'schaufel',       name: { de: 'Große Schaufel', en: 'Shovel' },          price: 90,  kg: 3.00, depth: 0.39,  radius: 0.78, interval: 0.75, hard: 2, reach: 3.0, stamina: 7 },
   { id: 'spaten',         name: { de: 'Spaten', en: 'Spade' },                   price: 240, kg: 4.50, depth: 0.48,  radius: 0.83, interval: 0.80, hard: 2, reach: 3.0, stamina: 8 },
+  { id: 'spitzhacke_plus', name: { de: 'Verbesserte Spitzhacke', en: 'Improved pickaxe' }, price: 1200, kg: 3.2, depth: 0.38, radius: 0.7, interval: 0.8, hard: 4, reach: 3.0, stamina: 9 },
   { id: 'spitzhacke',     name: { de: 'Spitzhacke', en: 'Pickaxe' },            price: 420, kg: 2.20, depth: 0.33,  radius: 0.65, interval: 0.85, hard: 3, reach: 3.0, stamina: 9 },
 ];
 
@@ -76,26 +128,14 @@ export const GOALS = [
     text: { de: 'Kaufe die Spitzhacke, um Feldsteine abzubauen.', en: 'Buy the pickaxe to mine fieldstone.' } },
   { id: 'earn1000', reward: 60, check: (s) => s.stats.earned >= 1000,
     text: { de: 'Verdiene insgesamt 1.000 €.', en: 'Earn 1,000 € in total.' } },
-  { id: 'bedrock',  reward: 100, check: (s) => (s.stats.maxDepth || 0) >= 22,
-    text: { de: 'Grabe bis hinunter zum Grundgestein.', en: 'Dig all the way down to the bedrock.' } },
-  { id: 'shaft',    reward: 0, check: (s) => s.money >= 1500,
-    text: { de: 'Spare 1.500 € für den Förderschacht zu Sohle 2 (Sand & Kies).', en: 'Save 1,500 € for the mine shaft to level 2 (sand & gravel).' } },
+  { id: 'depth35',  reward: 100, check: (s) => (s.stats.maxDepth || 0) >= 35,
+    text: { de: 'Grabe 35 m tief bis in die Sand- und Kiesregion.', en: 'Dig 35 m deep into the sand & gravel region.' } },
+  { id: 'pickplus', reward: 80, check: (s) => s.tools.includes('spitzhacke_plus'),
+    text: { de: 'Kaufe die verbesserte Spitzhacke – für Sandstein und Schiefer.', en: 'Buy the improved pickaxe – for sandstone and slate.' } },
+  { id: 'depth80',  reward: 250, check: (s) => (s.stats.maxDepth || 0) >= 80,
+    text: { de: 'Erreiche 80 m Tiefe – das Sedimentgestein mit Kohle.', en: 'Reach 80 m depth – sedimentary rock with coal.' } },
 ];
 
-// Sohlen (Regionen) – Planungsdaten, aktiv ab Meilenstein 2. Tiefe in m, Schacht-Preis in €.
-export const LEVELS = [
-  { n: 1, name: { de: 'Oberboden & Lehm', en: 'Topsoil & clay' }, from: 0, to: 26, shaft: 0 },
-  { n: 2, name: { de: 'Sand & Kies', en: 'Sand & gravel' }, from: 35, to: 80, shaft: 1500 },
-  { n: 3, name: { de: 'Sedimentgestein', en: 'Sedimentary rock' }, from: 80, to: 150, shaft: 8000 },
-  { n: 4, name: { de: 'Kalkstein', en: 'Limestone' }, from: 150, to: 250, shaft: 35000 },
-  { n: 5, name: { de: 'Erzregion', en: 'Ore region' }, from: 250, to: 450, shaft: 140000 },
-  { n: 6, name: { de: 'Kristallregion', en: 'Crystal region' }, from: 450, to: 700, shaft: 500000 },
-  { n: 7, name: { de: 'Tiefengestein', en: 'Deep rock' }, from: 700, to: 1000, shaft: 1.8e6 },
-  { n: 8, name: { de: 'Vulkanregion', en: 'Volcanic region' }, from: 1000, to: 1400, shaft: 6e6 },
-  { n: 9, name: { de: 'Erdmantel', en: 'Mantle' }, from: 1400, to: 2000, shaft: 2e7 },
-  { n: 10, name: { de: 'Äußerer Kernbereich', en: 'Outer core' }, from: 2000, to: 2600, shaft: 7e7 },
-  { n: 11, name: { de: 'Innerer Erdkern', en: 'Inner core' }, from: 2600, to: 3000, shaft: 2.5e8 },
-];
 
 export const skillPrice = (s, lvl) => Math.round(s.base * Math.pow(s.mult, lvl) * 100) / 100;
 

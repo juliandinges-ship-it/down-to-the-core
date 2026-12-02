@@ -25,4 +25,4 @@ export const ICONS = {
   lehm: S(`<path d="M8 50c6-14 14-20 24-20s18 6 24 20z" fill="#a0623a" stroke="${dark}" stroke-width="2.5"/><path d="M18 44c6-2 10 2 16 0s8-2 12 0" stroke="#c98a5a" stroke-width="2"/>`),
   feldstein: S(`<path d="M10 46l8-18 16-6 14 8 6 16-12 8H20z" fill="#8a8a86" stroke="${dark}" stroke-width="2.5"/><path d="M22 30l8 10 14-6" stroke="#b5b5b0" stroke-width="2"/>`),
 };
-export const icon = (id) => ICONS[id] || (id && id.startsWith('schubkarre') ? ICONS.schubkarre : ICONS.erde);
+export const icon = (id) => ICONS[id] || (id === 'spitzhacke_plus' ? ICONS.spitzhacke : id && id.startsWith('schubkarre') ? ICONS.schubkarre : ICONS.erde);

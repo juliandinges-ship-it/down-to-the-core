@@ -15,8 +15,8 @@ console.log('far mountain h', gen.height(600,300).toFixed(1), 'lake', gen.height
 // mesh all
 t=performance.now(); let verts=0,tris=0,chunks=0,bad=0;
 const wf=(x,y,z,nx,ny,nz,h0)=>gen.vertexWeights(x,y,z,nx,ny,nz,h0);
-for(let c=0;c<g.chunksZ;c++)for(let b=0;b<g.chunksY;b++)for(let a=0;a<g.chunksX;a++){const r=meshChunk(g,a,b,c,wf); if(!r)continue; chunks++; verts+=r.positions.length/3; tris+=r.indices.length/3;
- for(const v of r.positions) if(!Number.isFinite(v)) bad++; for(const v of r.normals) if(!Number.isFinite(v)) bad++; const n=r.positions.length/3; for(const i of r.indices) if(i>=n) bad++; }
+for(let c=0;c<g.chunksZ;c++)for(let a=0;a<g.chunksX;a++){const [b0,b1]=g.surfaceRows(a,c); for(let b=b0;b<=b1;b++){const r=meshChunk(g,a,b,c,wf); if(!r)continue; chunks++; verts+=r.positions.length/3; tris+=r.indices.length/3;
+ for(const v of r.positions) if(!Number.isFinite(v)) bad++; for(const v of r.normals) if(!Number.isFinite(v)) bad++; const n=r.positions.length/3; for(const i of r.indices) if(i>=n) bad++; }}
 console.log('mesh chunks',chunks,'verts',verts,'tris',tris,'ms',(performance.now()-t)|0);
 assert(bad===0 && tris>1000,'mesh valid');
 // raycast down at property center

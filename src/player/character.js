@@ -64,7 +64,7 @@ export function setTool(rig, scene, id) {
   const t = buildTool(id, scene, 'held');
   t.parent = rig.R.hand; t.position.set(0, -0.02, 0.02);
   // long tools hang along the arm (head down), small hand tools point forward
-  t.rotation.x = ['schaufel', 'spaten', 'spitzhacke'].includes(id) ? -0.3 : -1.1;
+  t.rotation.x = ['schaufel', 'spaten', 'spitzhacke', 'spitzhacke_plus'].includes(id) ? -0.3 : -1.1;
   rig.tool = t;
 }
 
@@ -162,7 +162,7 @@ export function animate(rig, s) {
       spineX += t < 0.45 ? -0.12 * wind : 0.35 * (1 - wind) * (low ? 1 : 0.4);
       hipL -= 0.25; kneeL += 0.3; hipR += 0.15;
     }
-    if (rig.digT >= 1) { rig.digT = -1; if (rig.tool && ['schaufel', 'spaten', 'spitzhacke'].includes(rig.toolId)) rig.tool.rotation.x = -0.3; }
+    if (rig.digT >= 1) { rig.digT = -1; if (rig.tool && ['schaufel', 'spaten', 'spitzhacke', 'spitzhacke_plus'].includes(rig.toolId)) rig.tool.rotation.x = -0.3; }
   }
   if (s.climbing) {
     const c = Math.sin(rig.phase * 1.2);

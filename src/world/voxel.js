@@ -5,6 +5,9 @@ import { REGION, BEDROCK_Y } from './generator.js';
 export const CHUNK = { x: 15, y: 16, z: 15 };
 const EDGES = [0, 1, 2, 3, 4, 5, 6, 7, 0, 2, 1, 3, 4, 6, 5, 7, 0, 4, 1, 5, 2, 6, 3, 7];
 
+// Sparse storage: the field is only stored in 16³-point pages that were dug into. Untouched points are
+// computed from the generator (h0 - y), so the grid can reach down to the core (3,000 m) without memory cost.
+const P = 16, PM = 15;
 export class VoxelGrid {
   constructor(gen) {
     const R = REGION;
@@ -14,18 +17,46 @@ export class VoxelGrid {
     this.ny = Math.round((R.y1 - R.y0) / R.vs);
     this.px = this.nx + 1; this.py = this.ny + 1; this.pz = this.nz + 1;
     this.h0 = new Float32Array(this.px * this.pz);
-    this.d = new Float32Array(this.px * this.py * this.pz);
-    for (let k = 0; k < this.pz; k++) for (let i = 0; i < this.px; i++) {
-      const h = gen.height(this.x0 + i * this.vs, this.z0 + k * this.vs);
-      this.h0[i + this.px * k] = h;
-      for (let j = 0; j < this.py; j++) {
-        const v = h - (this.y0 + j * this.vs);
-        this.d[i + this.px * (j + this.py * k)] = v > 2 ? 2 : v < -2 ? -2 : v;
-      }
-    }
+    for (let k = 0; k < this.pz; k++) for (let i = 0; i < this.px; i++) this.h0[i + this.px * k] = gen.height(this.x0 + i * this.vs, this.z0 + k * this.vs);
+    this.pages = new Map();
+    this.coreJ = Math.ceil((BEDROCK_Y - this.y0) / this.vs); // below this: indestructible core floor
     this.chunksX = Math.ceil(this.nx / CHUNK.x);
     this.chunksY = Math.ceil(this.ny / CHUNK.y);
     this.chunksZ = Math.ceil(this.nz / CHUNK.z);
+  }
+  // undug value at a grid point
+  base(i, j, k) {
+    if (j <= 0) return 2;
+    if (i > this.nx) i = this.nx; if (k > this.nz) k = this.nz;
+    const v = this.h0[i + this.px * k] - (this.y0 + j * this.vs);
+    return v > 2 ? 2 : v < -2 ? -2 : v;
+  }
+  pageKey(pi, pj, pk) { return (pj * 64 + pk) * 64 + pi; }
+  // value at a grid point (stored page or generated)
+  pv(i, j, k) {
+    const pg = this.pages.get(((j >> 4) * 64 + (k >> 4)) * 64 + (i >> 4));
+    return pg ? pg[(i & PM) | ((j & PM) << 4) | ((k & PM) << 8)] : this.base(i, j, k);
+  }
+  page(i, j, k) {
+    const key = ((j >> 4) * 64 + (k >> 4)) * 64 + (i >> 4);
+    let pg = this.pages.get(key);
+    if (!pg) {
+      pg = new Float32Array(P * P * P);
+      const bi = i & ~PM, bj = j & ~PM, bk = k & ~PM;
+      for (let lk = 0; lk < P; lk++) for (let lj = 0; lj < P; lj++) for (let li = 0; li < P; li++) pg[li | (lj << 4) | (lk << 8)] = this.base(bi + li, bj + lj, bk + lk);
+      this.pages.set(key, pg);
+    }
+    return pg;
+  }
+  setPv(i, j, k, v) { this.page(i, j, k)[(i & PM) | ((j & PM) << 4) | ((k & PM) << 8)] = v; }
+  // y-range of chunk rows that contain the original surface in column (a, c)
+  surfaceRows(a, c) {
+    let lo = 1e9, hi = -1e9;
+    const i0 = a * CHUNK.x, k0 = c * CHUNK.z, i1 = Math.min(this.nx, i0 + CHUNK.x), k1 = Math.min(this.nz, k0 + CHUNK.z);
+    for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) { const h = this.h0[i + this.px * k]; if (h < lo) lo = h; if (h > hi) hi = h; }
+    const b0 = Math.max(0, Math.floor(((lo - 2.2 - this.y0) / this.vs) / CHUNK.y));
+    const b1 = Math.min(this.chunksY - 1, Math.floor(((hi + 2.2 - this.y0) / this.vs) / CHUNK.y));
+    return [b0, b1];
   }
 
   inRegion(x, z) {
@@ -50,10 +81,8 @@ export class VoxelGrid {
     if (fy >= this.ny) return -2;
     const i = Math.min(this.nx - 1, Math.floor(fx)), j = Math.min(this.ny - 1, Math.floor(fy)), k = Math.min(this.nz - 1, Math.floor(fz));
     const u = fx - i, v = fy - j, w = fz - k;
-    const px = this.px, pxy = this.px * this.py, d = this.d;
-    const o = i + px * j + pxy * k;
-    const c000 = d[o], c100 = d[o + 1], c010 = d[o + px], c110 = d[o + px + 1];
-    const c001 = d[o + pxy], c101 = d[o + pxy + 1], c011 = d[o + pxy + px], c111 = d[o + pxy + px + 1];
+    const c000 = this.pv(i, j, k), c100 = this.pv(i + 1, j, k), c010 = this.pv(i, j + 1, k), c110 = this.pv(i + 1, j + 1, k);
+    const c001 = this.pv(i, j, k + 1), c101 = this.pv(i + 1, j, k + 1), c011 = this.pv(i, j + 1, k + 1), c111 = this.pv(i + 1, j + 1, k + 1);
     const x00 = c000 + (c100 - c000) * u, x10 = c010 + (c110 - c010) * u;
     const x01 = c001 + (c101 - c001) * u, x11 = c011 + (c111 - c011) * u;
     const y0 = x00 + (x10 - x00) * v, y1 = x01 + (x11 - x01) * v;
@@ -66,22 +95,21 @@ export class VoxelGrid {
   dig(cx, cy, cz, R, amount) {
     const vs = this.vs;
     const i0 = Math.max(0, Math.floor((cx - R - this.x0) / vs)), i1 = Math.min(this.nx, Math.ceil((cx + R - this.x0) / vs));
-    const j0 = Math.max(1, Math.floor((cy - R - this.y0) / vs)), j1 = Math.min(this.ny, Math.ceil((cy + R - this.y0) / vs));
+    const j0 = Math.max(this.coreJ + 1, Math.floor((cy - R - this.y0) / vs)), j1 = Math.min(this.ny, Math.ceil((cy + R - this.y0) / vs));
     const k0 = Math.max(0, Math.floor((cz - R - this.z0) / vs)), k1 = Math.min(this.nz, Math.ceil((cz + R - this.z0) / vs));
     if (i0 > i1 || j0 > j1 || k0 > k1) return null;
     let changed = false;
     for (let k = k0; k <= k1; k++) for (let j = j0; j <= j1; j++) {
       const y = this.y0 + j * vs;
-      if (y < BEDROCK_Y + 0.35) continue;
       for (let i = i0; i <= i1; i++) {
         const x = this.x0 + i * vs, z = this.z0 + k * vs;
         const dist = Math.hypot(x - cx, y - cy, z - cz);
         const f = 1 - dist / R;
         if (f <= 0) continue;
         const s = f * f * (3 - 2 * f);
-        const o = i + this.px * (j + this.py * k);
-        const nv = Math.max(-1, this.d[o] - amount * s);
-        if (nv !== this.d[o]) { this.d[o] = nv; changed = true; }
+        const old = this.pv(i, j, k);
+        const nv = Math.max(-1, old - amount * s);
+        if (nv !== old) { this.setPv(i, j, k, nv); changed = true; }
       }
     }
     return changed ? { i0, i1, j0, j1, k0, k1 } : null;
@@ -130,18 +158,27 @@ export class VoxelGrid {
 export function meshChunk(g, a, b, c, weightFn) {
   const i0 = a * CHUNK.x, j0 = b * CHUNK.y, k0 = c * CHUNK.z;
   const i1 = Math.min(g.nx, i0 + CHUNK.x), j1 = Math.min(g.ny, j0 + CHUNK.y), k1 = Math.min(g.nz, k0 + CHUNK.z);
-  const { nx, ny, nz, vs, x0, y0, z0, d, px, py } = g;
+  const { nx, ny, nz, vs, x0, y0, z0 } = g;
   const ci0 = Math.max(0, i0 - 1), cj0 = Math.max(0, j0 - 1), ck0 = Math.max(0, k0 - 1);
   const ci1 = Math.min(nx - 1, i1 - 1), cj1 = Math.min(ny - 1, j1 - 1), ck1 = Math.min(nz - 1, k1 - 1);
   const sx = ci1 - ci0 + 1, sy = cj1 - cj0 + 1, sz = ck1 - ck0 + 1;
   if (sx <= 0 || sy <= 0 || sz <= 0) return null;
+  // copy the needed points (cells + 1) into a local block once – pages/generator are slower to read
+  const bx = sx + 2, by = sy + 2, bz = sz + 2, blk = new Float32Array(bx * by * bz);
+  let pos0 = false, neg0 = false;
+  for (let k = 0; k < bz; k++) for (let j = 0; j < by; j++) for (let i = 0; i < bx; i++) {
+    const v = g.pv(Math.min(nx, ci0 + i), Math.min(ny, cj0 + j), Math.min(nz, ck0 + k));
+    blk[i + bx * (j + by * k)] = v; if (v > 0) pos0 = true; else neg0 = true;
+  }
+  if (!pos0 || !neg0) return null; // all solid or all air
+  const D = (i, j, k) => blk[(i - ci0) + bx * ((j - cj0) + by * (k - ck0))];
   const vmap = new Int32Array(sx * sy * sz).fill(-1);
   const pos = [], nor = [], col = [];
   const cd = new Float32Array(8);
   for (let k = ck0; k <= ck1; k++) for (let j = cj0; j <= cj1; j++) for (let i = ci0; i <= ci1; i++) {
     let mask = 0;
     for (let q = 0; q < 8; q++) {
-      const v = d[(i + (q & 1)) + px * ((j + ((q >> 1) & 1)) + py * (k + ((q >> 2) & 1)))];
+      const v = D(i + (q & 1), j + ((q >> 1) & 1), k + ((q >> 2) & 1));
       cd[q] = v; if (v > 0) mask |= 1 << q;
     }
     if (mask === 0 || mask === 255) continue;
@@ -170,10 +207,10 @@ export function meshChunk(g, a, b, c, weightFn) {
     if (flip) idx.push(p, r, q, p, s, r); else idx.push(p, q, r, p, r, s);
   };
   for (let k = k0; k < k1; k++) for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
-    const s0 = d[i + px * (j + py * k)] > 0;
-    if (j > 0 && k > 0 && (d[(i + 1) + px * (j + py * k)] > 0) !== s0) quad(V(i, j - 1, k - 1), V(i, j, k - 1), V(i, j, k), V(i, j - 1, k), s0);
-    if (i > 0 && k > 0 && (d[i + px * ((j + 1) + py * k)] > 0) !== s0) quad(V(i - 1, j, k - 1), V(i - 1, j, k), V(i, j, k), V(i, j, k - 1), s0);
-    if (i > 0 && j > 0 && (d[i + px * (j + py * (k + 1))] > 0) !== s0) quad(V(i - 1, j - 1, k), V(i, j - 1, k), V(i, j, k), V(i - 1, j, k), s0);
+    const s0 = D(i, j, k) > 0;
+    if (j > 0 && k > 0 && (D(i + 1, j, k) > 0) !== s0) quad(V(i, j - 1, k - 1), V(i, j, k - 1), V(i, j, k), V(i, j - 1, k), s0);
+    if (i > 0 && k > 0 && (D(i, j + 1, k) > 0) !== s0) quad(V(i - 1, j, k - 1), V(i - 1, j, k), V(i, j, k), V(i, j, k - 1), s0);
+    if (i > 0 && j > 0 && (D(i, j, k + 1) > 0) !== s0) quad(V(i - 1, j - 1, k), V(i, j - 1, k), V(i, j, k), V(i - 1, j, k), s0);
   }
   if (idx.length === 0) return null;
   return {

@@ -17,7 +17,7 @@ import { ShoulderCamera } from './player/camera.js';
 import { Input } from './core/input.js';
 import { initAudio, sfx, setVolume, setAmbience } from './core/audio.js';
 import { Game, newState, normalizeState, SAVE_KEY } from './game/game.js';
-import { TOOLS, MATERIALS, PLACEABLES, CONTAINERS, GOALS } from './data/catalog.js';
+import { TOOLS, MATERIALS, PLACEABLES, CONTAINERS, GOALS, regionAt } from './data/catalog.js';
 import { Builder } from './game/building.js';
 import { ContainerViews, loadMat } from './game/containers.js';
 import { icon } from './ui/icons.js';
@@ -238,6 +238,7 @@ async function buildGame(state) {
     if (ev.type === 'fail' && ev.reason && t('fail_' + ev.reason)) { ui.toast(t('fail_' + ev.reason), 'bad'); if (ev.reason !== 'cooldown') sfx.error(); }
     if (ev.type === 'sold') { ui.toast(`${t('sold')}: ${fmtKg(ev.kg)} → ${eur(ev.total)}`, 'good'); sfx.coins(); }
     if (ev.type === 'bought' || ev.type === 'skill') sfx.buy();
+    if (ev.type === 'found' && !['erde', 'lehm', 'feldstein'].includes(ev.mat)) ui.toast(`${t('newMaterial')}: ${tn(MATERIALS[ev.mat].name)} · ${eur(game.sellPrice(ev.mat))}/kg`, 'good');
     if (ev.type === 'goal') { ui.toast(`✓ ${t('goalDone')}${ev.goal.reward ? ' · +' + eur(ev.goal.reward) : ''}`, 'good'); sfx.coins(); }
   });
   const builder = new Builder(scene, grid, game, colliders);
@@ -553,7 +554,7 @@ async function buildGame(state) {
     hudT -= dt;
     if (hudT <= 0) {
       hudT = 0.1;
-      ui.updateHUD({ name: s.name, money: s.money, minute: s.minute, day: s.day, depth, tool, container: cont, carried, capacity: tgCap, stamina: s.stamina, maxStamina: game.maxStamina(), health: s.health });
+      ui.updateHUD({ name: s.name, money: s.money, minute: s.minute, day: s.day, depth, region: tn(regionAt(depth).name), tool, container: cont, carried, capacity: tgCap, stamina: s.stamina, maxStamina: game.maxStamina(), health: s.health });
       { const g = game.goal(); const gi = s.goal + 1;
         ui.tutorial(settings.tutorial ? (g ? `${t('goal')} ${gi}/${GOALS.length}: ${tn(g.text)}${g.reward ? ` · ${t('reward')} ${eur(g.reward)}` : ''}` : t('goalsAllDone')) : null); }
     }

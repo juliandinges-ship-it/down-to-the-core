@@ -3,8 +3,9 @@
 import { makeNoise } from '../core/noise.js';
 
 // Diggable voxel region (metres). Everything outside is a static heightfield.
-export const REGION = { x0: -25, z0: -25, size: 50, y0: -27, y1: 5, vs: 1 / 3 };
-export const BEDROCK_Y = -26;
+// diggable block: 50 × 50 m, from +5 m down to the Earth's core (3,000 m)
+export const REGION = { x0: -25, z0: -25, size: 50, y0: -3005, y1: 5, vs: 1 / 3 };
+export const BEDROCK_Y = -3000;
 
 export const LAYOUT = {
   property: { x: 0, z: 0, half: 12.5 },
@@ -72,12 +73,66 @@ export function makeGenerator(seed) {
   }
 
   // Underground material at a world point. h0 = original surface height.
+  // Geology down to the core: a host rock per region plus veins/pockets of valuable material.
+  // Region borders wobble by a few metres so they are not perfectly flat.
+  const vein = (x, y, z, f, o, thr) => N.n3(x * f + o, y * f - o * 0.7, z * f + o * 1.3) > thr;
   function materialAt(x, y, z, h0) {
     if (y < BEDROCK_Y) return 'grundgestein';
     const d = h0 - y;
-    if (d > 0.9 && N.n3(x * 0.42 + 11, y * 0.42, z * 0.42 - 5) > 0.83) return 'feldstein';
-    const clay = 6.5 + N.fbm2(x * 0.04 + 3, z * 0.04 - 7, 3) * 4 + (N.n3(x * 0.2, y * 0.2, z * 0.2) - 0.5) * 1.6;
-    return d > clay ? 'lehm' : 'erde';
+    const wob = (N.n3(x * 0.05 + 40, y * 0.02, z * 0.05 - 40) - 0.5) * 6;
+    const dd = d + wob;
+    if (dd < 35) {
+      if (d > 0.9 && N.n3(x * 0.42 + 11, y * 0.42, z * 0.42 - 5) > 0.83) return 'feldstein';
+      const clay = 6.5 + N.fbm2(x * 0.04 + 3, z * 0.04 - 7, 3) * 4 + (N.n3(x * 0.2, y * 0.2, z * 0.2) - 0.5) * 1.6;
+      return d > clay ? 'lehm' : 'erde';
+    }
+    if (dd < 80) {
+      if (N.n3(x * 0.42 + 11, y * 0.42, z * 0.42 - 5) > 0.86) return 'feldstein';
+      return N.n3(x * 0.09 + 7, y * 0.12, z * 0.09) > 0.5 ? 'kies' : 'sand';
+    }
+    if (dd < 150) {
+      if (vein(x, y, z, 0.16, 21, 0.74)) return 'kohle';
+      return N.n3(x * 0.03, y * 0.25 + 3, z * 0.03) > 0.55 ? 'schiefer' : 'sandstein'; // layered
+    }
+    if (dd < 250) {
+      if (vein(x, y, z, 0.2, 33, 0.86)) return 'kupfererz';
+      if (vein(x, y, z, 0.16, 21, 0.84)) return 'kohle';
+      return 'kalkstein';
+    }
+    if (dd < 450) {
+      if (vein(x, y, z, 0.22, 51, 0.89)) return 'nickelerz';
+      if (vein(x, y, z, 0.2, 57, 0.87)) return 'zinkerz';
+      if (vein(x, y, z, 0.2, 63, 0.86)) return 'zinnerz';
+      if (vein(x, y, z, 0.18, 69, 0.85)) return 'bleierz';
+      if (vein(x, y, z, 0.15, 75, 0.78)) return 'eisenerz';
+      return 'erzgestein';
+    }
+    if (dd < 700) {
+      if (vein(x, y, z, 0.26, 81, 0.9)) return 'topas';
+      if (vein(x, y, z, 0.24, 87, 0.88)) return 'amethyst';
+      if (vein(x, y, z, 0.2, 93, 0.86)) return 'silbererz';
+      if (vein(x, y, z, 0.18, 99, 0.8)) return 'quarz';
+      return 'quarzgestein';
+    }
+    if (dd < 1000) {
+      if (vein(x, y, z, 0.26, 105, 0.88)) return 'smaragd';
+      if (vein(x, y, z, 0.22, 111, 0.87)) return 'golderz';
+      return 'granit';
+    }
+    if (dd < 1400) {
+      if (vein(x, y, z, 0.28, 117, 0.91)) return 'rubin';
+      if (vein(x, y, z, 0.28, 123, 0.9)) return 'saphir';
+      if (vein(x, y, z, 0.2, 129, 0.86)) return 'obsidian';
+      if (vein(x, y, z, 0.18, 135, 0.84)) return 'schwefel';
+      return 'basalt';
+    }
+    if (dd < 2000) {
+      if (vein(x, y, z, 0.3, 141, 0.91)) return 'diamant';
+      if (vein(x, y, z, 0.24, 147, 0.88)) return 'platin';
+      return 'mantelgestein';
+    }
+    if (dd < 2600) return vein(x, y, z, 0.26, 153, 0.86) ? 'magmakristall' : 'kernschlacke';
+    return 'kernmetall';
   }
 
   // Terrain splat weights [grass, soil, rock, clay] for a surface vertex.
@@ -85,8 +140,9 @@ export function makeGenerator(seed) {
     const d = h0 - y;
     const m = materialAt(x, y - 0.15, z, h0);
     let w0 = 0, w1 = 1, w2 = 0, w3 = 0;
-    if (m === 'feldstein' || m === 'grundgestein') { w1 = 0.1; w2 = 1; }
-    else if (m === 'lehm') { w1 = 0.2; w3 = 1; }
+    if (m === 'lehm') { w1 = 0.2; w3 = 1; }
+    else if (m === 'sand' || m === 'kies') { w1 = 0.35; w3 = 0.9; }
+    else if (m !== 'erde') { w1 = 0.1; w2 = 1; }
     const wet = y < L.level + 0.35 || streamInfo(x, z).dx < 2.4;
     if (d < 0.07 && ny > 0.5 && !wet) {
       // only undisturbed surface keeps grass – every dug spot turns to bare soil right away

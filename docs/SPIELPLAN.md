@@ -3,13 +3,19 @@
 Verbindliche Grundlage für Wirtschaft, Fortschritt und Meilensteine. Alle Zahlen sind **Startwerte fürs Balancing**
 und werden beim Testen angepasst. Entscheidungen von Julian (02.12.2026):
 
-- **Tiefe über Schacht + Sohlen:** oben freies Graben auf dem Grundstück, tiefer nur über Förderschacht mit Lastenaufzug;
-  jede Region ist eine eigene, frei grabbare Sohle.
+- **Selbst nach unten graben, nichts kaufen für Übergänge (Entscheidung 02.12., ersetzt die Sohlen-Idee):**
+  Der Spieler gräbt sich vom eigenen Grundstück aus selbst bis zum Erdkern und baut Schacht, Aufzug, Förderbänder usw.
+  dort, wo er möchte. Bremsen sind nur Werkzeug-Härte, Logistik (Material nach oben) und Gefahren.
+- **Echte Tiefe: 3.000 m** bis zum Inneren Erdkern (keine verdichtete Skala).
+- **Grundstück erweiterbar:** der grabbare Bereich reicht bis zum Kern nach unten; mit Geld lässt sich das Grundstück
+  seitlich vergrößern (mehr Platz für Anlagen und Abbaufelder).
 - **Ausgewogene Mischung** aus selbst graben (mit sohlen-typischen Werkzeugen) und Automatisierung.
   Beispiel-Ziel: Spieler bohrt selbst, der Schutt wird automatisch nach oben gebracht und verkauft.
 - Fundstücke/Easter-Eggs kommen später (nach dem Kern-Spiel).
 
-## 1. Die Sohlen (Regionen)
+## 1. Die Regionen (Tiefe unter der Oberfläche)
+
+*(Die Spalte „Schacht-Preis“ entfällt – es gibt keine bezahlten Übergänge. Die Regionen folgen dem Masterplan: Oberboden 0–10 m, Lehm 10–35 m, danach wie unten.)*
 
 | Sohle | Region | Tiefe | Gesteine (Massenware) | Wertvolles | Härte | Schacht-Preis |
 |---|---|---|---|---|---|---|
@@ -29,7 +35,8 @@ Preise = €/kg beim Rohstoffankauf (schwanken täglich ±6 %, Handelsstufe +4 %
 Faustregel: Jede Sohle bringt pro kg etwa das 2,5–3-Fache, der Schacht kostet etwa das 4-Fache der vorigen.
 **Spielende:** Kernmetall aus dem Inneren Erdkern fördern („Down to the Core“).
 
-Jede Sohle ist ein eigener grabbarer Bereich (ca. 50 × 50 × 30 m) mit Aufzugstation. Gefahren ab Sohle 3:
+Technik: Der Untergrund wird nur dort gespeichert, wo gegraben wurde (16³-Seiten); unberührtes Gestein wird aus dem
+Generator berechnet. Ein 3.000-m-Schacht belegt ca. 9 MB. Gefahren ab Sohle 3:
 Einsturz (Stützen), ab 5 Wasser (Pumpe), ab 6 Gas (Belüftung), ab 8 Hitze (Kühlung/Schutzanzug).
 
 ## 2. Werkzeuge (Härte = was man abbauen kann)
@@ -78,8 +85,8 @@ führen bis zum Kern. M1 enthält die Ziele bis „Förderschacht ansparen“; w
 
 - **M1 Fundament:** dieser Plan, Material-/Werkzeugdaten, Ziel-System, Fähigkeiten-Überarbeitung, Last bremst,
   automatisches Speichern.
-- **M2 Schacht & erste Sohlen:** Förderschacht, Lastenaufzug, Sohlen-System (Wechsel zwischen Bereichen),
-  Sohle 2 und 3, Einsturz + Stützen, Licht unter Tage.
+- **M2 Tiefe & Schacht:** grabbarer Untergrund bis 3.000 m mit allen Regionen/Materialien (erledigt), selbst gebauter
+  Aufzug/Schacht (Plattform, Seilwinde, Etagen), Einsturz + Stützen, Licht unter Tage, Grundstückserweiterung.
 - **M3 Maschinen:** Trichter, Förderband, Übergabestation (Auto-Verkauf), Sieb, Steinbrecher, Strom.
 - **M4 Tiefe:** Sohlen 4–9, neue Werkzeuge, Gefahren (Wasser, Gas, Hitze).
 - **M5 Kern:** Sohlen 10–11, Spielende, Statistik, Neustart-Bonus.

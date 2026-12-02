@@ -42,7 +42,7 @@ export class UI {
     $('.money', this.hud).textContent = eur(d.money);
     const hh = Math.floor(d.minute / 60), mm = Math.floor(d.minute % 60);
     $('.clock', this.hud).innerHTML = `<b>${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}</b> · ${t('day')} ${d.day}`;
-    $('.depth', this.hud).textContent = `${t('depth')} ${d.depth.toFixed(1).replace('.', getLang() === 'de' ? ',' : '.')} m`;
+    $('.depth', this.hud).textContent = `${t('depth')} ${d.depth.toFixed(1).replace('.', getLang() === 'de' ? ',' : '.')} m${d.region ? ' · ' + d.region : ''}`;
     if (this._tool !== d.tool.id) { this._tool = d.tool.id; $('.ticon', this.hud).innerHTML = icon(d.tool.id); $('.tname', this.hud).textContent = tn(d.tool.name); }
     $('.tsub', this.hud).textContent = `${tn(d.container.name)} · ${d.tool.kg.toLocaleString(getLang() === 'de' ? 'de-DE' : 'en-US')} ${t('perDig')}`;
     const bar = (cls, label, v, max, txt) => { const b = $('.bar.' + cls, this.hud); $('label', b).textContent = `${label} ${txt}`; $('i', b).style.width = Math.max(0, Math.min(100, v / max * 100)) + '%'; };
@@ -160,7 +160,7 @@ export class UI {
         r.innerHTML = `<div class="ico">${icon(m)}</div><div class="info"><div class="nm">${tn(MATERIALS[m].name)}</div><div class="st">${kg(sum[m])} × ${p.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 3 })} ${t('pricePerKg')}</div></div><div class="pr">${eur(sub)}</div>`;
         list.appendChild(r);
       }
-      const prices = h('div', 'prices', Object.keys(MATERIALS).filter((m) => MATERIALS[m].price > 0).map((m) => `${tn(MATERIALS[m].name)} ${game.sellPrice(m).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 3 })} €/kg`).join(' · '));
+      const prices = h('div', 'prices', Object.keys(MATERIALS).filter((m) => MATERIALS[m].price > 0 && (['erde', 'lehm', 'feldstein'].includes(m) || (game.s.stats.found || {})[m])).map((m) => `${tn(MATERIALS[m].name)} ${game.sellPrice(m).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 3 })} €/kg`).join(' · '));
       b.appendChild(prices);
       const foot = h('div', 'foot');
       foot.innerHTML = `<div>${t('total')}: <b>${eur(total)}</b></div>`;

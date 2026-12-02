@@ -134,6 +134,8 @@ export class Game {
         if (!this.world.dig(x, y, z, t.radius, amount * (M.hardness === 3 ? 0.8 : 1))) return this.fail('nothing');
         s.digs.push([r3(x), r3(y), r3(z), t.radius, r3(amount * (M.hardness === 3 ? 0.8 : 1))]);
         tg.load[mat] = r3((tg.load[mat] || 0) + kg);
+        if (!s.stats.found) s.stats.found = {};
+        if (!s.stats.found[mat]) { s.stats.found[mat] = 1; this.emit({ type: 'found', mat }); }
         s.stamina = Math.max(0, s.stamina - t.stamina);
         s.stats.dugKg = r3(s.stats.dugKg + kg);
         if (this.world.depthAt) s.stats.maxDepth = Math.max(s.stats.maxDepth || 0, r3(this.world.depthAt(x, y, z)));

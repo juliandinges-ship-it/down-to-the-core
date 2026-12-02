@@ -137,30 +137,31 @@ export class TerrainRenderer {
 
   buildAll() {
     const g = this.grid;
-    for (let c = 0; c < g.chunksZ; c++) for (let b = 0; b < g.chunksY; b++) for (let a = 0; a < g.chunksX; a++) this.buildChunk(a, b, c, true);
+    for (let c = 0; c < g.chunksZ; c++) for (let a = 0; a < g.chunksX; a++) { const [b0, b1] = g.surfaceRows(a, c); for (let b = b0; b <= b1; b++) this.buildChunk(a, b, c, true); }
     this.flushGroups();
     this.buildFar();
   }
 
   // Chunk geometry is kept per chunk, but rendered in groups of 2×2 chunk columns (all heights):
   // ~25 meshes instead of ~100 → far fewer draw calls (each mesh is drawn again for every shadow cascade).
-  groupKey(a, c) { return (a >> 1) + '_' + (c >> 1); }
+  // render groups: 2×2 chunk columns × 4 chunk rows (~10 m × 21 m × 10 m)
+  groupKey(a, b, c) { return (a >> 1) + '_' + (b >> 2) + '_' + (c >> 1); }
 
   buildChunk(a, b, c, deferGroup = false) {
     const key = a + '_' + b + '_' + c;
     const r = meshChunk(this.grid, a, b, c, this.weightFn);
     if (!this.chunkData) this.chunkData = new Map();
     if (r) this.chunkData.set(key, r); else this.chunkData.delete(key);
-    const gk = this.groupKey(a, c);
+    const gk = this.groupKey(a, b, c);
     if (!this.dirtyGroups) this.dirtyGroups = new Set();
     this.dirtyGroups.add(gk);
     if (!deferGroup) this.flushGroups();
   }
 
   buildGroup(gk) {
-    const [ga, gc] = gk.split('_').map(Number);
+    const [ga, gb, gc] = gk.split('_').map(Number);
     const parts = [];
-    for (let c = gc * 2; c < gc * 2 + 2; c++) for (let b = 0; b < this.grid.chunksY; b++) for (let a = ga * 2; a < ga * 2 + 2; a++) {
+    for (let c = gc * 2; c < gc * 2 + 2; c++) for (let b = gb * 4; b < gb * 4 + 4; b++) for (let a = ga * 2; a < ga * 2 + 2; a++) {
       const r = this.chunkData && this.chunkData.get(a + '_' + b + '_' + c); if (r) parts.push(r);
     }
     let mesh = this.meshes.get(gk);
@@ -215,8 +216,16 @@ export class TerrainRenderer {
     for (let i = 0; i < pos.length; i += 3) {
       const x = pos[i], z = pos[i + 2];
       const inside = x > x0 + 0.01 && x < x1 - 0.01 && z > z0 + 0.01 && z < z1 - 0.01;
-      pos[i + 1] = inside ? -40 : gen.height(x, z);
+      pos[i + 1] = inside ? -3100 : gen.height(x, z);
     }
+    // cut a hole where the diggable block is (its vertices were marked by y = -3100)
+    const idx0 = ground.getIndices(), keep = [];
+    for (let t = 0; t < idx0.length; t += 3) {
+      const a = idx0[t], b = idx0[t + 1], c = idx0[t + 2];
+      if (pos[a * 3 + 1] < -3000 || pos[b * 3 + 1] < -3000 || pos[c * 3 + 1] < -3000) continue;
+      keep.push(a, b, c);
+    }
+    ground.setIndices(keep);
     const idx = ground.getIndices();
     const nor = new Float32Array(pos.length);
     BABYLON.VertexData.ComputeNormals(pos, idx, nor);

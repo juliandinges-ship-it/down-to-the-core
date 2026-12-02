@@ -1,13 +1,23 @@
 // Standing containers (buckets, wheelbarrow) as real objects in the world.
 import { buildBucket, setBucketFill, buildWheelbarrow, setBarrowFill } from '../render/models.js';
-import { CONTAINERS } from '../data/catalog.js';
+import { CONTAINERS, MATERIALS } from '../data/catalog.js';
 import { M } from '../render/materials.js';
 
 export function loadMat(load) {
   let dom = 'erde', best = 0;
   for (const k in load) if (load[k] > best) { best = load[k]; dom = k; }
-  return dom === 'lehm' ? M().clayHeap : dom === 'feldstein' ? M().gravelHeap : M().dirtHeap;
+  if (dom === 'lehm') return M().clayHeap;
+  if (dom === 'erde') return M().dirtHeap;
+  if (dom === 'feldstein') return M().gravelHeap;
+  // other materials: rock-textured heap tinted with the material colour (cached per material)
+  if (!heapCache[dom]) {
+    const m = M().gravelHeap.clone('heap_' + dom);
+    m.albedoColor = BABYLON.Color3.FromHexString((MATERIALS[dom] && MATERIALS[dom].color) || '#8d8a84');
+    heapCache[dom] = m;
+  }
+  return heapCache[dom];
 }
+const heapCache = {};
 
 export class ContainerViews {
   constructor(scene, grid, game, colliders) {

@@ -7,10 +7,12 @@ import { hasModel, place, localPoint } from './library.js';
 export function buildTool(id, scene, name = 'tool') {
   const m = M();
   const root = new BABYLON.TransformNode(name + '_' + id, scene);
-  if (hasModel('werkzeug_' + id)) {
+  const modelId = id === 'spitzhacke_plus' ? 'spitzhacke' : id;
+  if (hasModel('werkzeug_' + modelId)) {
     // model: grip at origin, head along +Y, working side +Z → turn upside down (about Z) to match "extends along -y"
     const holder = new BABYLON.TransformNode('toolHolder', scene); holder.parent = root; holder.rotation.z = Math.PI;
-    place('werkzeug_' + id, scene, { parent: holder, cast: id !== 'loeffel' });
+    const c = place('werkzeug_' + modelId, scene, { parent: holder, cast: id !== 'loeffel' });
+    if (id === 'spitzhacke_plus') holder.scaling.setAll(1.08); // a bit heavier
     return root;
   }
   const sc = (mesh, s) => { mesh.scaling.set(s[0], s[1], s[2]); return mesh; };
