@@ -43,9 +43,9 @@ export const PLACEABLES = [
 ];
 
 export const SKILLS = [
-  { id: 'kraft',     name: { de: 'Kraft', en: 'Strength' },        desc: { de: '+12 % Abbaumenge', en: '+12 % dig yield' },       max: 10, base: 5,  mult: 1.8 },
+  { id: 'kraft',     name: { de: 'Kraft', en: 'Strength' },        desc: { de: '+12 % Abbaumenge, +3 % Tempo mit Schubkarre', en: '+12 % dig yield, +3 % wheelbarrow speed' },       max: 10, base: 5,  mult: 1.8 },
   { id: 'ausdauer',  name: { de: 'Ausdauer', en: 'Stamina' },      desc: { de: '+15 maximale Ausdauer', en: '+15 max stamina' },  max: 8,  base: 4,  mult: 1.7 },
-  { id: 'tragkraft', name: { de: 'Tragfähigkeit', en: 'Carrying' }, desc: { de: '+12 % Tragkapazität', en: '+12 % capacity' },    max: 10, base: 6,  mult: 1.8 },
+  { id: 'tragkraft', name: { de: 'Tragfähigkeit', en: 'Carrying' }, desc: { de: '+12 % Tragen mit bloßen Händen (Behälter haben feste Größe)', en: '+12 % bare-hand carrying (containers have a fixed size)' },    max: 10, base: 6,  mult: 1.8 },
   { id: 'laufen',    name: { de: 'Laufgeschwindigkeit', en: 'Move speed' }, desc: { de: '+5 % Tempo', en: '+5 % speed' },      max: 6,  base: 8,  mult: 1.9 },
   { id: 'handel',    name: { de: 'Handelsstufe', en: 'Trading' },  desc: { de: '+4 % Verkaufserlös', en: '+4 % sale price' },   max: 8,  base: 25, mult: 2.0 },
 ];

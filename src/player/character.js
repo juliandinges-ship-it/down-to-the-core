@@ -32,10 +32,10 @@ export function buildCharacter(scene) {
   const arm = (side) => {
     const s = side === 'L' ? -1 : 1;
     const sh = node('sh' + side, spine, 0.215 * s, 0.5, 0);
-    capsule('upper' + side, 0.32, 0.058, sh, [0, -0.15, 0], m.shirt);
-    const el = node('el' + side, sh, 0, -0.29, 0);
-    capsule('fore' + side, 0.28, 0.048, el, [0, -0.13, 0], m.skin);
-    const hand = node('hand' + side, el, 0, -0.27, 0);
+    capsule('upper' + side, 0.34, 0.058, sh, [0, -0.16, 0], m.shirt);
+    const el = node('el' + side, sh, 0, -0.305, 0);
+    capsule('fore' + side, 0.3, 0.048, el, [0, -0.14, 0], m.skin);
+    const hand = node('hand' + side, el, 0, -0.285, 0);
     sphere('palm' + side, 0.095, hand, [0, 0, 0.01], m.skin, 10).scaling.set(0.75, 1.05, 0.55);
     return { sh, el, hand };
   };
@@ -76,7 +76,12 @@ export function setBucket(rig, scene, id) {
   rig.bucket = null; rig.bucketId = id;
   if (id === 'haende') return;
   const it = CONTAINERS.find((x) => x.id === id);
-  if (it && it.barrow) { rig.bucket = attachPlayerBarrow(scene, it.barrow, rig.root); return; }
+  if (it && it.barrow) {
+    rig.bucket = attachPlayerBarrow(scene, it.barrow, rig.root);
+    rig.barrowAnim = rig.pendingPick ? { mode: 'up', t: 0, from: rig.pendingPick } : null;
+    rig.pendingPick = null; rig.barrowDropReady = false;
+    return;
+  }
   rig.bucket = buildBucket(scene, id === 'eimer_gross');
   rig.bucket.root.parent = rig.root;
   rig.bucket.root.position.set(-0.3, 0.98, 0.02);
@@ -163,7 +168,18 @@ export function animate(rig, s) {
     // arms reach forward-down to the grips; spread them sideways to the grip width
     const gx = (rig.bucket.dims.gripX || 0.25) - 0.215;
     const spread = Math.asin(Math.max(-0.6, Math.min(0.6, gx / 0.6)));
-    shL = shR = -0.42; elL = elR = -0.12; shLz = -0.08 - spread; shRz = 0.08 + spread; spineX += 0.12;
+    shL = shR = -0.36; elL = elR = -0.1; shLz = -0.08 - spread; shRz = 0.08 + spread; spineX += 0.16;
+  }
+  // pick up / put down: crouch to the parked barrow (cr = 1 → hands down at the grips)
+  const BA = barrow ? rig.barrowAnim : null;
+  let baE = 1;
+  if (BA) {
+    BA.t = Math.min(1, BA.t + dt / 0.5);
+    baE = BA.t * BA.t * (3 - 2 * BA.t);
+    const cr = BA.mode === 'up' ? 1 - baE : baE;
+    spineX += 0.5 * cr; hipsY -= 0.3 * cr;
+    kneeL = Math.max(kneeL, 1.1 * cr); kneeR = Math.max(kneeR, 1.1 * cr); hipL = Math.min(hipL, -0.75 * cr); hipR = Math.min(hipR, -0.75 * cr);
+    shL = shR = -0.36 - 0.25 * cr;
   }
   else if (rig.bucket && !barrow && !(rig.digT >= 0 && s.hands) && !s.climbing) { shL = 0.05 + sw * 0.1; elL = -0.05; shLz = -0.18; }
 
@@ -185,6 +201,14 @@ export function animate(rig, s) {
     const hl = BABYLON.Vector3.TransformCoordinates(rig.L.hand.getAbsolutePosition(), inv);
     const hr = BABYLON.Vector3.TransformCoordinates(rig.R.hand.getAbsolutePosition(), inv);
     fitBarrowToHands(rig.bucket, (hl.y + hr.y) / 2 - 0.03, (hl.z + hr.z) / 2 + 0.02);
+    const br = rig.bucket.root;
+    if (BA && BA.mode === 'up' && BA.from) {
+      // slide from where it was parked into the hands
+      const lp = BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(BA.from.x, rig.root.position.y, BA.from.z), inv);
+      let dyaw = BA.from.yaw - rig.root.rotation.y; dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
+      br.position.x = lerp(lp.x, 0, baE); br.position.z = lerp(lp.z, br.position.z, baE); br.rotation.y = lerp(dyaw, 0, baE);
+    } else { br.position.x = 0; br.rotation.y = 0; }
+    if (BA && BA.t >= 1) { if (BA.mode === 'down') rig.barrowDropReady = true; else rig.barrowAnim = null; }
     rig.bucket.wheel.rotation.x += s.speed * dt / rig.bucket.dims.wheelR;
     rig.bucket.root.setEnabled(!s.climbing);
   } else if (rig.bucket) { rig.bucket.root.rotation.x = Math.sin(ph) * 0.08 * walkAmp; rig.bucket.root.position.y = rig.hips.position.y + 0.02; }

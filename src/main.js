@@ -334,8 +334,17 @@ async function buildGame(state) {
       }
       // G = pick up / put down containers (same key both ways)
       if (input.hit('KeyG')) {
-        if (game.held()) { game.dispatch({ type: 'dropCont', ...frontSpot(game.holdingBarrow() ? (rig.bucket && rig.bucket.dims ? 0.26 - rig.bucket.dims.gripZ : 0.98) : 0.55) }); sfx.click(); }
-        else { const c = contViews.nearest(ctrl.x, ctrl.y, ctrl.z, 2.0); if (c) { game.dispatch({ type: 'takeCont', uid: c.uid, drop: frontSpot(0.6) }); sfx.click(); } }
+        if (game.held()) {
+          // barrow: crouch and set it down first (drop happens when the animation ends)
+          if (game.holdingBarrow() && rig.bucket && rig.bucket.barrow && !rig.skinned) { if (!rig.barrowAnim) { rig.barrowAnim = { mode: 'down', t: 0 }; sfx.click(); } }
+          else { game.dispatch({ type: 'dropCont', ...frontSpot(game.holdingBarrow() ? 0.98 : 0.55) }); sfx.click(); }
+        } else {
+          const c = contViews.nearest(ctrl.x, ctrl.y, ctrl.z, 2.0);
+          if (c) {
+            if (game.isBarrow(c)) rig.pendingPick = { x: c.x, z: c.z, yaw: c.yaw || 0 };
+            game.dispatch({ type: 'takeCont', uid: c.uid, drop: frontSpot(0.6) }); sfx.click();
+          }
+        }
       }
       if (input.hit('KeyF')) {
         if (s.gear.includes('taschenlampe')) { flashlight = !flashlight; ui.toast(flashlight ? t('flashOn') : t('flashOff')); sfx.click(); }
@@ -356,6 +365,7 @@ async function buildGame(state) {
     const r = playing ? (input.down('right') ? 1 : 0) - (input.down('left') ? 1 : 0) : 0;
     const sy = Math.sin(camera.yaw), cy = Math.cos(camera.yaw);
     let mx = sy * f + cy * r, mz = cy * f - sy * r; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
+    if (rig.barrowAnim) { mx = 0; mz = 0; } // standing still while picking up / setting down the barrow
     const moving = ml > 0.01;
     const sprint = playing && moving && input.down('sprint') && s.stamina > 1 && f >= 0;
     // calm worker pace: walk 1.6 m/s, Shift = jog 4.0 m/s; wheelbarrow ~1.3 m/s (no jogging)
@@ -397,7 +407,13 @@ async function buildGame(state) {
     // --- character & camera ---
     rig.root.position.set(ctrl.x, ctrl.y, ctrl.z);
     let dy = camera.yaw - rig.root.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-    rig.root.rotation.y += dy * Math.min(1, dt * 22);
+    if (!rig.barrowAnim) rig.root.rotation.y += dy * Math.min(1, dt * 22);
+    if (rig.barrowDropReady && rig.bucket && rig.bucket.root) {
+      // set the barrow down exactly where it is now
+      const p = rig.bucket.root.getAbsolutePosition();
+      game.dispatch({ type: 'dropCont', x: p.x, y: contViews.groundY(p.x, ctrl.y + 0.6, p.z), z: p.z, yaw: rig.root.rotation.y });
+      rig.barrowDropReady = false; rig.barrowAnim = null;
+    }
     camera.update(dt, ctrl.x, ctrl.y, ctrl.z);
 
     // --- aiming & digging ---

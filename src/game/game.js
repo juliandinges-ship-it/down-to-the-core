@@ -56,11 +56,12 @@ export class Game {
   // ---- containers ----
   skillCap() { return 1 + 0.12 * this.s.skills.tragkraft; }
   handsCap() { return r3(1.0 * this.skillCap()); }
-  capOf(c) { return r3(CONTAINERS.find((x) => x.id === c.id).cap * this.skillCap()); }
+  // containers have a fixed volume – only bare-hand carrying improves with the carrying skill
+  capOf(c) { return r3(CONTAINERS.find((x) => x.id === c.id).cap); }
   loadOf(load) { let t = 0; for (const k in load) t += load[k]; return r3(t); }
   held() { return this.s.conts.find((c) => c.uid === this.s.held) || null; }
   isBarrow(c) { return !!c && !!(CONTAINERS.find((x) => x.id === c.id) || {}).barrow; }
-  barrowSpeed() { const h = this.held(); const it = h && CONTAINERS.find((x) => x.id === h.id); return it && it.speed ? it.speed : 1; }
+  barrowSpeed() { const h = this.held(); const it = h && CONTAINERS.find((x) => x.id === h.id); return it && it.speed ? Math.min(1, it.speed * (1 + 0.03 * this.s.skills.kraft)) : 1; }
   holdingBarrow() { return this.isBarrow(this.held()); }
   // Where freshly dug material goes: held bucket > nearest standing container (3 m) > hands.
   digTarget(px, py, pz) {
