@@ -41,6 +41,8 @@ const QUALITY = {
 };
 
 const settings = loadSettings();
+const DEV = /[?&]dev\b/.test(location.search);
+let devStamina = false;
 setLang(settings.lang);
 const canvas = document.getElementById('c');
 const ui = new UI(document.getElementById('ui'), settings);
@@ -262,6 +264,13 @@ async function buildGame(state) {
       for (let i = 0; i < 9; i++) if (input.hit('Digit' + (i + 1)) && owned[i]) game.dispatch({ type: 'equip', id: owned[i].id });
       if (input.wheel && owned.length > 1) { const i = owned.findIndex((x) => x.id === s.tool); game.dispatch({ type: 'equip', id: owned[(i + input.wheel + owned.length) % owned.length].id }); }
       if (input.hit('F3')) { settings.showFps = !settings.showFps; settings.save(); }
+      // ---- test mode (only with ?dev in the address) ----
+      if (DEV) {
+        if (input.hit('F8')) { s.money = Math.round((s.money + 1000) * 100) / 100; ui.toast('DEV: +1.000 €', 'good'); }
+        if (input.hit('F9')) { game.tick(3600 * 1200 / 86400 * 1); ui.toast('DEV: +1 Stunde', 'good'); }
+        if (input.hit('F7')) { devStamina = !devStamina; ui.toast('DEV: Unendliche Ausdauer ' + (devStamina ? 'an' : 'aus'), 'good'); }
+        if (devStamina) s.stamina = game.maxStamina();
+      }
     }
 
     // --- movement ---
@@ -402,7 +411,7 @@ async function buildGame(state) {
       if (fastT >= 6 && curScale > base.scale()) { curScale = Math.max(base.scale(), curScale - 0.1); engine.setHardwareScalingLevel(curScale); fastT = 0; }
     }
     fpsT -= dt;
-    if (fpsT <= 0) { fpsT = 0.5; ui.fps(`${engine.getFps().toFixed(0)} FPS · ${engine.getHardwareScalingLevel().toFixed(2)}x${terrain.fellBack ? ' · flat' : ''}`, settings.showFps); }
+    if (fpsT <= 0) { fpsT = 0.5; ui.fps(`${DEV ? 'DEV · ' : ''}${engine.getFps().toFixed(0)} FPS · ${engine.getHardwareScalingLevel().toFixed(2)}x${terrain.fellBack ? ' · flat' : ''}`, settings.showFps); }
     saveT += dt;
     if (saveT > 60 && playing) { saveT = 0; state.pos = [ctrl.x, ctrl.y, ctrl.z]; state.yaw = camera.yaw; writeSave(state); }
 

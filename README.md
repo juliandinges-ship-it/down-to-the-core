@@ -41,6 +41,18 @@ angezeigt werden – sie muss im Spieltest geprüft werden.
 WASD laufen · Maus umsehen · Shift sprinten · Leertaste springen · Linke Maustaste graben (gedrückt halten) ·
 E interagieren · 1–7 oder Mausrad Werkzeug wechseln · F3 FPS · ESC Menü
 
+## Testmodus
+
+Adresse mit `?dev` öffnen: https://juliandinges-ship-it.github.io/down-to-the-core/?dev
+
+| Taste | Wirkung |
+|---|---|
+| F8 | +1.000 € |
+| F9 | Uhrzeit +1 Stunde |
+| F7 | Unendliche Ausdauer an/aus |
+
+Ohne `?dev` sind die Tasten wirkungslos (normales Spiel).
+
 ## Testaufgaben für Version 0.1
 
 1. Spiel starten, umsehen: Wirken Landschaft, Licht, Bäume und Gebäude stimmig? Ruckelt es? (FPS unten rechts)

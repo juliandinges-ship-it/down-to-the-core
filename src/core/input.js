@@ -11,7 +11,7 @@ export class Input {
     this.bind = { ...DEFAULT_BINDINGS };
     this.locked = false; this.onLockChange = null; this.blockGame = false;
     addEventListener('keydown', (e) => {
-      if (e.code === 'Tab' || e.code === 'Space') e.preventDefault();
+      if (e.code === 'Tab' || e.code === 'Space' || /^F[3-9]$/.test(e.code)) e.preventDefault();
       if (!e.repeat) this.pressed.add(e.code);
       this.keys.add(e.code);
     });
