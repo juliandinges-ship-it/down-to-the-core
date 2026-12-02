@@ -128,7 +128,7 @@ async function buildGame(state) {
   setLoading('Natur …', 0.7); await nextFrame();
   let natureModels = null;
   try { natureModels = await loadNatureModels(scene); } catch (e) { console.warn('nature models failed, using procedural trees', e); }
-  const nature = buildNature(scene, gen, colliders, B.colliders, settings.quality, natureModels, terrain.mat);
+  const nature = buildNature(scene, gen, colliders, B.colliders, settings.quality, natureModels, terrain.mat, grid);
 
   // sky + environment
   let skyMat = null, probe = null;
@@ -219,7 +219,7 @@ async function buildGame(state) {
 
   // game state & commands
   const world = {
-    dig: (x, y, z, R, a) => { const b = grid.dig(x, y, z, R, a); if (!b) return false; terrain.markDirty(grid.chunksForBox(b)); return true; },
+    dig: (x, y, z, R, a) => { const b = grid.dig(x, y, z, R, a); if (!b) return false; terrain.markDirty(grid.chunksForBox(b)); nature && nature.grassDirty && nature.grassDirty(); return true; },
     materialAt: (x, y, z) => gen.materialAt(x, y, z, grid.heightAt(x, z)),
     insideProperty: (x, z) => gen.insideProperty(x, z),
   };
@@ -485,7 +485,7 @@ async function buildGame(state) {
     // --- environment, day/night ---
     const depth = Math.max(0, grid.heightAt(ctrl.x, ctrl.z) - ctrl.y);
     const dayF = updateDayNight(s.minute);
-    nature.update(time, cp);
+    nature.update(time, cp, ctrl);
     const under = smooth(0.8, 3.5, depth);
     const lampOn = under > 0.05 || dayF < 0.35;
     // helmet lamp (weak, automatic) vs. flashlight (strong, key F)

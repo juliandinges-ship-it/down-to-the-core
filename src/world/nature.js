@@ -63,7 +63,7 @@ export async function loadNatureModels(scene) {
   return out;
 }
 
-export function buildNature(scene, gen, colliders, buildingColliders, quality, models, terrainMat = null) {
+export function buildNature(scene, gen, colliders, buildingColliders, quality, models, terrainMat = null, grid = null) {
   const N = makeNoise(777);
   const m = M();
   const rnd = mulberry(99);
@@ -235,7 +235,7 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
 
   // ---------- small plants: flowers, ferns, leafy plants (no shadows, close range) ----------
   if (models) {
-    const plants = photo ? [['Fern_1', 0.11], ['Plant_1', 0.5], ['Plant_7', 0.45]] : [['Flower_3_Group', 0.28], ['Flower_4_Group', 0.28], ['Fern_1', 0.11], ['Plant_1', 0.55], ['Plant_7', 0.5]];
+    const plants = photo ? [['Fern_1', 0.11]] : [['Flower_3_Group', 0.28], ['Flower_4_Group', 0.28], ['Fern_1', 0.11], ['Plant_1', 0.55], ['Plant_7', 0.5]];
     if (!photo) for (const [n] of plants) models[n].addLODLevel(80, null);
     let placed = 0;
     for (let i = 0; i < 4000 && placed < 380; i++) {
@@ -336,8 +336,58 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
     return n;
   };
   const gq = quality === 'niedrig' ? 0.4 : quality === 'mittel' ? 0.6 : quality === 'hoch' ? 0.8 : 1;
-  for (const gv of grassVariants) fill(gv, Math.round(13000 * gq), 62, 0, 0.8, 1.3);
-  fill(flowers, Math.round(1800 * gq), 55, 0, 0.7, 1.1);
+  // Grass follows the player: dense ring of clumps around them (cached per 0.5 m cell, deterministic),
+  // rebuilt when they move a few metres or dig. Far meadows are carried by the terrain's grass texture.
+  const GR = quality === 'ultra' ? 34 : quality === 'hoch' ? 28 : quality === 'mittel' ? 22 : 16, CELL = 0.5;
+  const grassSets = [...grassVariants, flowers];
+  const bufs = grassSets.map(() => new Float32Array(Math.ceil(Math.PI * GR * GR / (CELL * CELL)) * 16));
+  const cells = new Map();
+  const hash = (ix, iz, k) => { let h = Math.imul(ix, 374761393) ^ Math.imul(iz, 668265263) ^ Math.imul(k, 2246822519); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  const cellInfo = (ix, iz) => {
+    const key = ix * 131072 + iz;
+    let c = cells.get(key);
+    if (c !== undefined) return c;
+    c = null;
+    const x = (ix + hash(ix, iz, 1)) * CELL, z = (iz + hash(ix, iz, 2)) * CELL;
+    if (!(blocked(x, z, -1.2) || gen.insideProperty(x, z, -0.8))) {
+      const dense = N.fbm2(x * 0.08, z * 0.08, 2);
+      if (hash(ix, iz, 3) < 0.25 + dense * 0.95) {
+        const y = gen.height(x, z);
+        if (slope(x, z) < 0.6 && y < 60) {
+          const f = hash(ix, iz, 4);
+          c = { x, y, z, v: f < 0.04 ? 3 : Math.floor(hash(ix, iz, 5) * 3), s: 0.8 + hash(ix, iz, 6) * 0.55, ry: hash(ix, iz, 7) * 6.283 };
+        }
+      }
+    }
+    cells.set(key, c);
+    return c;
+  };
+  const gq2 = new BABYLON.Quaternion(), gsc = new BABYLON.Vector3(), gps = new BABYLON.Vector3(), gm = new BABYLON.Matrix();
+  let gcx = 1e9, gcz = 1e9, grassDirty = true;
+  const rebuildGrass = (px, pz) => {
+    gcx = px; gcz = pz; grassDirty = false;
+    const counts = grassSets.map(() => 0);
+    const i0 = Math.floor((px - GR) / CELL), i1 = Math.ceil((px + GR) / CELL), k0 = Math.floor((pz - GR) / CELL), k1 = Math.ceil((pz + GR) / CELL);
+    for (let iz = k0; iz <= k1; iz++) for (let ix = i0; ix <= i1; ix++) {
+      const c = cellInfo(ix, iz); if (!c) continue;
+      const d = Math.hypot(c.x - px, c.z - pz); if (d > GR) continue;
+      if (grid && grid.inRegion && grid.inRegion(c.x, c.z) && grid.sample(c.x, c.y - 0.06, c.z) <= 0) continue; // dug away
+      const fade = Math.min(1, (GR - d) / 6); // shrink towards the edge → no hard border
+      const sc = c.s * (0.25 + 0.75 * fade);
+      gsc.set(sc, sc * (0.85 + 0.3 * fade), sc); BABYLON.Quaternion.RotationYawPitchRollToRef(c.ry, 0, 0, gq2); gps.set(c.x, c.y - 0.03, c.z);
+      BABYLON.Matrix.ComposeToRef(gsc, gq2, gps, gm);
+      gm.copyToArray(bufs[c.v], counts[c.v] * 16); counts[c.v]++;
+    }
+    grassSets.forEach((m, i) => {
+      m.isVisible = counts[i] > 0; // a mesh with 0 thin instances would render itself at the origin
+      if (!counts[i]) return;
+      m.thinInstanceSetBuffer('matrix', bufs[i].subarray(0, counts[i] * 16), 16, false);
+      m.thinInstanceRefreshBoundingInfo(false);
+    });
+  };
+  // pre-warm the cell cache for the valley so walking around later only costs a quick lookup
+  for (let iz = Math.floor(-60 / CELL); iz <= 60 / CELL; iz++) for (let ix = Math.floor(-50 / CELL); ix <= 70 / CELL; ix++) cellInfo(ix, iz);
+  rebuildGrass(LAYOUT.spawn ? LAYOUT.spawn.x : 0, LAYOUT.spawn ? LAYOUT.spawn.z : 0);
 
   // ---------- water ----------
   const water = pbr('water', { color: '#2a4f5c', roughness: 0.04, alpha: 0.82 });
@@ -369,7 +419,10 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
   clouds.position.y = 420; clouds.material = cloudMat; clouds.isPickable = false; clouds.applyFog = false;
 
   return {
-    update(t, camPos) {
+    grassDirty() { grassDirty = true; },
+    update(t, camPos, player) {
+      const gp = player || camPos;
+      if (grassDirty || Math.abs(gp.x - gcx) > 4 || Math.abs(gp.z - gcz) > 4) rebuildGrass(gp.x, gp.z);
       for (const s of sway) {
         if (Math.abs(s.m.position.x - camPos.x) > 90 || Math.abs(s.m.position.z - camPos.z) > 90) continue;
         s.m.rotation.z = Math.sin(t * 1.3 + s.ph) * s.a; s.m.rotation.x = Math.cos(t * 1.1 + s.ph * 1.7) * s.a * 0.7;
