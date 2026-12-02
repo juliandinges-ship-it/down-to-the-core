@@ -28,7 +28,7 @@ button { font-family: var(--font); }
 #target { position: absolute; left: 50%; top: calc(50% + 22px); transform: translateX(-50%); font-size: 12.5px; color: #fff; text-shadow: 0 1px 3px #000; white-space: nowrap; }
 #target.bad { color: var(--bad); }
 #prompt .sep { display: inline-block; width: 18px; }
-#prompt { position: absolute; left: 22px; bottom: 18px; max-width: calc(50vw - 300px); min-width: 220px; background: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 14px; backdrop-filter: blur(6px); }
+#prompt { position: absolute; left: 22px; bottom: 34px; max-width: calc(50vw - 300px); min-width: 220px; background: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 14px; backdrop-filter: blur(6px); }
 kbd { display: inline-block; min-width: 22px; text-align: center; background: var(--acc); color: #1b1b1b; border-radius: 4px; padding: 1px 6px; font-weight: 800; font-family: var(--font); margin-right: 6px; }
 .hud-bottom { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; gap: 14px; align-items: stretch; }
 .toolcard { display: flex; gap: 10px; align-items: center; background: var(--bg); padding: 8px 14px 8px 8px; border-radius: 10px; min-width: 220px; backdrop-filter: blur(6px); border: 1px solid var(--line); }
@@ -107,3 +107,5 @@ kbd { display: inline-block; min-width: 22px; text-align: center; background: va
 #buildbar { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); background: var(--bg); border: 1px solid var(--line); border-top: 3px solid #6fd08c; padding: 8px 14px; border-radius: 10px; font-size: 13px; display: flex; gap: 14px; align-items: center; backdrop-filter: blur(6px); }
 #buildbar .slot { display: flex; align-items: center; gap: 6px; opacity: .45; } #buildbar .slot.on { opacity: 1; } #buildbar .slot .ico { width: 30px; height: 30px; }
 #buildbar .slot b { color: var(--acc2); } #buildbar .help { color: var(--mut); font-size: 12px; } #buildbar .why { color: var(--bad); font-size: 12px; }
+
+#version { position: fixed; left: 10px; bottom: 6px; z-index: 50; font: 11px/1.2 ui-monospace, Consolas, monospace; color: rgba(255,255,255,.55); text-shadow: 0 1px 2px rgba(0,0,0,.8); pointer-events: none; }

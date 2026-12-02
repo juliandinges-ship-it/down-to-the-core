@@ -32,7 +32,7 @@ export const CONTAINERS = [
 
 // One-time equipment
 export const GEAR = [
-  { id: 'taschenlampe', name: { de: 'Taschenlampe', en: 'Flashlight' }, desc: { de: 'Heller Lichtkegel – Taste F', en: 'Bright beam – key F' }, price: 8 },
+  { id: 'taschenlampe', name: { de: 'Stirnlampe', en: 'Head lamp' }, desc: { de: 'Licht für Nacht und Tunnel – Taste F', en: 'Light for night and tunnels – key F' }, price: 3 },
 ];
 
 // Placeable objects (bought into storage, placed in build mode, free to pick up again)

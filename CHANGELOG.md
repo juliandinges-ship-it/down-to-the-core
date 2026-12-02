@@ -21,6 +21,9 @@
 - **Behälter mit fester Füllmenge:** Eimer und Schubkarren fassen immer gleich viel; „Tragfähigkeit“ wirkt nur noch auf das Tragen mit bloßen Händen. „Kraft“ macht zusätzlich das Schieben der Schubkarre schneller (+3 % pro Stufe, höchstens normales Gehtempo)
 - Arme minimal länger, Schubkarre dadurch flacher geschoben; **Aufnehmen/Abstellen der Schubkarre animiert** (in die Hocke, Karre gleitet in die Hände bzw. wird sanft abgesetzt, genau dort, wo sie gerade steht)
 - Baumodus (B) nur noch mit freien Händen und wenn man gerade nichts tut (nicht beim Tragen/Schieben, Graben, Klettern); wer im Baumodus etwas aufnimmt, verlässt ihn. **Fix nachts:** Stirnlampe saß im Kopf und beleuchtete Nacken/Hinterkopf von innen (weißer Punkt) – sitzt jetzt vor dem Gesicht
+- **Versionsanzeige** unten links (Version + Zeitpunkt des Updates)
+- **Stirnlampe** muss jetzt für 3 € im Minenbedarf gekauft werden (ersetzt Taschenlampe + automatisches Helmlicht), an/aus mit F; im Dunkeln (Nacht, Tunnel) erscheint unten links der Hinweis „F Stirnlampe einschalten“ bzw. wo es sie gibt
+- **Ducken** (C halten): niedrige Haltung, langsamer, kein Sprinten/Springen, Kamera tiefer; passt durch Tunnel ab ca. 1,2 m Höhe, Aufstehen nur mit genug Kopffreiheit
 - **Natur (Quaternius):** 5 Laubbaum- und 5 Kiefernarten, Büsche (auch blühend), Felsen, Blumengruppen, Farne und Pflanzen statt der Kugel-Bäume; Detailstufen nach Entfernung, alte Bäume bleiben als Rückfall
 - **Look-Pass:** Farbabstimmung wie im Film (etwas weniger Sättigung, kühle Schatten, warme Lichter), wärmeres Sonnenlicht, dichterer atmosphärischer Dunst; Vegetation, Rinde und Felsen realistischer eingefärbt (weg vom Comic-Look); weniger Bloom/Kontrast
 - **Leistung:** weniger Bäume/Pflanzen im Hintergrund (Fokus aufs Tal), Pflanzen bis 80 m, Büsche bis 180 m, Schatten bis 95 m, 2 Schattenstufen auf „Hoch“

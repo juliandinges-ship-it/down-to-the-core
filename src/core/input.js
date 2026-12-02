@@ -1,6 +1,6 @@
 // Keyboard + mouse with pointer lock. Bindings are data so they can be remapped later.
 export const DEFAULT_BINDINGS = {
-  forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', sprint: 'ShiftLeft', jump: 'Space',
+  forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', sprint: 'ShiftLeft', jump: 'Space', crouch: 'KeyC',
   interact: 'KeyE', inventory: 'Tab', fps: 'F3',
 };
 

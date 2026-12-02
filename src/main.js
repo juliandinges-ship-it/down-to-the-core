@@ -7,6 +7,7 @@ import { buildNature, loadNatureModels } from './world/nature.js';
 import { initMaterials, M, canvasTexture } from './render/materials.js';
 import { loadBarrowModels } from './render/models.js';
 import { loadModelLibrary } from './render/library.js';
+import { VERSION, BUILD_TIME } from './version.js';
 import { initGeo } from './render/geo.js';
 import * as TX from './render/textures.js';
 import { buildCharacter, animate, setTool, setBucket, updateBucket, startDig } from './player/character.js';
@@ -54,6 +55,7 @@ const canvas = document.getElementById('c');
 const ui = new UI(document.getElementById('ui'), settings);
 const input = new Input(canvas);
 const loading = document.getElementById('loading');
+{ const v = document.getElementById('version'); if (v) v.textContent = `v${VERSION} · ${BUILD_TIME}`; }
 const setLoading = (msg, p) => { loading.classList.remove('hidden'); loading.querySelector('.msg').textContent = msg; loading.querySelector('i').style.width = (p * 100) + '%'; };
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 
@@ -241,7 +243,7 @@ async function buildGame(state) {
   const contViews = new ContainerViews(scene, grid, game, colliders);
   contViews.update();
   // position in front of the player on the ground (for putting containers down)
-  let wasClimbing = false;
+  let wasClimbing = false, darkNow = false;
   const frontSpot = (dist) => {
     const x = ctrl.x + Math.sin(camera.yaw) * dist, z = ctrl.z + Math.cos(camera.yaw) * dist;
     return { x, y: contViews.groundY(x, ctrl.y + 0.6, z), z, yaw: camera.yaw };
@@ -373,10 +375,15 @@ async function buildGame(state) {
     let mx = sy * f + cy * r, mz = cy * f - sy * r; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
     if (rig.barrowAnim) { mx = 0; mz = 0; } // standing still while picking up / setting down the barrow
     const moving = ml > 0.01;
-    const sprint = playing && moving && input.down('sprint') && s.stamina > 1 && f >= 0;
+    // crouch (hold C): not with the wheelbarrow / on ladders; stand up only where there is head room
+    if (playing && input.down('crouch') && !game.holdingBarrow() && !wasClimbing) ctrl.crouch = true;
+    else if (ctrl.crouch && ctrl.canStand()) ctrl.crouch = false;
+    camera.eyeTarget = ctrl.crouch ? 1.05 : 1.62;
+    const sprint = playing && moving && !ctrl.crouch && input.down('sprint') && s.stamina > 1 && f >= 0;
     // calm worker pace: walk 1.6 m/s, Shift = jog 4.0 m/s; wheelbarrow ~1.3 m/s (no jogging)
     let speed = (rig.skinned ? (sprint && !game.holdingBarrow() ? 4.0 : 1.6) : (sprint && !game.holdingBarrow() ? 6.2 : 3.2)) * game.speedMul() * (game.holdingBarrow() ? game.barrowSpeed() * (rig.skinned ? 0.94 : 1) : 1);
     if (s.stamina <= 0.5 && !sprint) speed *= 0.85;
+    if (ctrl.crouch) speed = Math.min(speed, 1.6 * game.speedMul());
     // ladders: face the ladder and press W/S
     const lad = builder.ladderAt(ctrl.x, ctrl.y, ctrl.z);
     const facingLadder = lad && (sy * lad.fx + cy * lad.fz) > 0.2;
@@ -386,7 +393,7 @@ async function buildGame(state) {
     if (climbing && barrowHeld) { climbing = false; warnT -= dt; if (warnT <= 0) { ui.toast(t('noClimbBarrow'), 'bad'); warnT = 3; } }
     ctrl.maxStep = barrowHeld ? 0.22 : 0.5;
     if (climbing) { mx = r * cy * 0.3; mz = -r * sy * 0.3; }
-    const ev = ctrl.update(dt, { mx, mz, jump: playing && !climbing && !barrowHeld && input.hitAction('jump') && s.stamina > 5, jumpSpeed: 6.2, ladder: climbing ? lad : null, climb: f }, climbing ? 1.5 : speed);
+    const ev = ctrl.update(dt, { mx, mz, jump: playing && !climbing && !barrowHeld && !ctrl.crouch && input.hitAction('jump') && s.stamina > 5, jumpSpeed: 6.2, ladder: climbing ? lad : null, climb: f }, climbing ? 1.5 : speed);
     if (ev.jump) s.stamina = Math.max(0, s.stamina - 5);
     if (sprint) { s.stamina = Math.max(0, s.stamina - 11 * dt); regenDelay = 0.6; }
     regenDelay -= dt;
@@ -490,6 +497,7 @@ async function buildGame(state) {
     const heldNow = game.held();
     if (heldNow) pr.push(['G', `${contName(heldNow)} ${t('putDownShort')}`]);
     else if (nearCont) pr.push(['G', `${contName(nearCont)} ${t('take').toLowerCase()} · ${game.loadOf(nearCont.load).toFixed(1)} / ${game.capOf(nearCont).toFixed(0)} kg`]);
+    if (darkNow && !flashlight && !builder.active) pr.push(['F', s.gear.includes('taschenlampe') ? t('lampHint') : t('lampBuy')]);
     ui.prompt(pr.length ? pr : null);
     if (playing && input.hitAction('interact')) {
       if (nearPile) { game.dispatch({ type: 'pickup', items: nearPile.items }); nearPile.mesh.dispose(); piles.splice(piles.indexOf(nearPile), 1); ui.toast(t('pickup'), 'good'); }
@@ -511,7 +519,7 @@ async function buildGame(state) {
     const tgLoad = tg.blocked ? heldC.load : tg.load, tgCap = tg.blocked ? game.capOf(heldC) : tg.cap;
     const cont = { name: tg.blocked ? CONTAINERS.find((x) => x.id === heldC.id).name : tg.name };
     const carried = game.loadOf(tgLoad);
-    animate(rig, { dt, speed: hs, sprint, grounded: ctrl.grounded, vy: ctrl.vy, pitch: camera.pitch, time, low: aim ? aim.y < ctrl.y + 0.9 : true, hands: s.tool === 'haende', climbing });
+    animate(rig, { dt, speed: hs, sprint, grounded: ctrl.grounded, vy: ctrl.vy, pitch: camera.pitch, time, low: aim ? aim.y < ctrl.y + 0.9 : true, hands: s.tool === 'haende', climbing, crouch: ctrl.crouch });
 
     // --- environment, day/night ---
     const depth = Math.max(0, grid.heightAt(ctrl.x, ctrl.z) - ctrl.y);
@@ -519,12 +527,13 @@ async function buildGame(state) {
     nature.update(time, cp, ctrl);
     const under = smooth(0.8, 3.5, depth);
     const lampOn = under > 0.05 || dayF < 0.35;
-    // helmet lamp (weak, automatic) vs. flashlight (strong, key F)
-    if (flashlight) { headLamp.intensity = 55; headLamp.range = 42; headLamp.angle = 0.75; }
-    else { headLamp.intensity = lampOn ? 12 : 0; headLamp.range = 16; headLamp.angle = 1.1; }
+    // head lamp: bought in the shop, switched with F (no free automatic light any more)
+    darkNow = lampOn;
+    if (flashlight && s.gear.includes('taschenlampe')) { headLamp.intensity = 45; headLamp.range = 38; headLamp.angle = 0.85; }
+    else headLamp.intensity = 0;
     builder.updateLights(ctrl.x, ctrl.z);
     // lamp sits just in front of the face, so it never lights the character's own head/neck from inside
-    { const hl = Math.hypot(fw.x, fw.z) || 1; headLamp.position.set(ctrl.x + fw.x / hl * 0.35, ctrl.y + 1.75, ctrl.z + fw.z / hl * 0.35); }
+    { const hl = Math.hypot(fw.x, fw.z) || 1; headLamp.position.set(ctrl.x + fw.x / hl * 0.35, ctrl.y + (ctrl.crouch ? 1.2 : 1.75), ctrl.z + fw.z / hl * 0.35); }
     headLamp.direction.set(fw.x, fw.y, fw.z);
     scene.environmentIntensity = (0.15 + dayF * 0.85) * (1 - under * 0.75);
     hemi.intensity = (0.08 + dayF * 0.24) * (1 - under * 0.7);

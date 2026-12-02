@@ -38,7 +38,7 @@ angezeigt werden – sie muss im Spieltest geprüft werden.
 
 ## Steuerung
 
-WASD laufen · Maus umsehen · Shift sprinten · Leertaste springen · Linke Maustaste graben (gedrückt halten) ·
+WASD laufen · Maus umsehen · Shift sprinten · Leertaste (springen), C halten (ducken), springen · Linke Maustaste graben (gedrückt halten) ·
 E interagieren · 1–7 oder Mausrad Werkzeug wechseln · G Behälter aufnehmen/abstellen · F Taschenlampe · B Baumodus (R drehen, X aufheben) · F3 FPS · ESC Menü
 
 ## Testmodus

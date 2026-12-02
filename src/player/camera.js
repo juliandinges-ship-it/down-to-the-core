@@ -23,7 +23,9 @@ export class ShoulderCamera {
     const fx = sy * cp, fy = -sp, fz = cy * cp;
     this.fwd.set(fx, fy, fz);
     const rx = cy, rz = -sy;
-    const headY = py + 1.62;
+    this.eye = this.eye ?? 1.62;
+    this.eye += ((this.eyeTarget ?? 1.62) - this.eye) * Math.min(1, dt * 10);
+    const headY = py + this.eye;
     // shoulder offset shrinks against walls
     let side = this.side;
     for (let s = this.side; s >= 0; s -= 0.1) { side = s; if (!this.blocked(px + rx * (s + 0.2), headY, pz + rz * (s + 0.2))) break; }

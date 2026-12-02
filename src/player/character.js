@@ -121,6 +121,11 @@ export function animate(rig, s) {
     const up = s.vy > 0 ? 1 : 0.6;
     hipL = -0.55 * up; hipR = 0.15; kneeL = 0.9 * up; kneeR = 0.5; shL = -0.5; shR = -0.5; shLz = -0.4; shRz = 0.4;
   }
+  // crouching: low stance, short steps
+  if (s.crouch && !s.climbing) {
+    hipsY -= 0.4; spineX += 0.32;
+    hipL = hipL * 0.6 - 0.85; hipR = hipR * 0.6 - 0.85; kneeL = kneeL * 0.6 + 1.25; kneeR = kneeR * 0.6 + 1.25;
+  }
   if (rig.land > 0) { rig.land = Math.max(0, rig.land - dt * 3.5); hipsY -= rig.land * 0.18; kneeL += rig.land * 0.7; kneeR += rig.land * 0.7; hipL -= rig.land * 0.35; hipR -= rig.land * 0.35; }
 
   // digging
