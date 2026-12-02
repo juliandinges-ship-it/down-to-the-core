@@ -477,6 +477,8 @@ async function buildGame(state) {
     setTool(rig, scene, s.tool);
     const heldC = game.held();
     setBucket(rig, scene, heldC ? heldC.id : 'haende');
+    // both hands on the wheelbarrow → tool is put away while pushing
+    if (rig.tool && rig.tool.setEnabled) rig.tool.setEnabled(!game.holdingBarrow());
     if (heldC) updateBucket(rig, game.loadOf(heldC.load) / game.capOf(heldC), loadMat(heldC.load));
     contViews.update();
     // HUD shows where the next shovel load goes
