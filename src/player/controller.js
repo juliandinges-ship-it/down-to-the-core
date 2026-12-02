@@ -52,8 +52,16 @@ export class Controller {
       if (!this.tryMove(this.x, nz)) this.vz *= 0.3;
     }
     // vertical
-    if (this.grounded && input.jump) { this.vy = input.jumpSpeed || 6.2; this.grounded = false; ev.jump = true; }
-    this.vy -= 22 * dt;
+    if (input.ladder) {
+      // climbing: no gravity, vertical speed from input; small push along the ladder lean
+      this.vy = input.climb * 2.6;
+      if (input.climb > 0) { const nx2 = this.x + input.ladder.fx * 0.5 * dt, nz2 = this.z + input.ladder.fz * 0.5 * dt; this.tryMove(nx2, nz2); }
+      if (input.climb < 0 && this.solidAt(this.x, this.y - 0.03, this.z)) this.vy = 0;
+      this.grounded = false; ev.climbing = true;
+    } else {
+      if (this.grounded && input.jump) { this.vy = input.jumpSpeed || 6.2; this.grounded = false; ev.jump = true; }
+      this.vy -= 22 * dt;
+    }
     if (this.vy < -40) this.vy = -40;
     const ny = this.y + this.vy * dt;
     if (this.vy > 0 && this.solidAt(this.x, ny + this.height + 0.05, this.z)) this.vy = 0;
@@ -62,9 +70,9 @@ export class Controller {
       let lift = 0;
       while (lift < 0.9 && this.solidAt(this.x, this.y + lift, this.z)) lift += 0.02;
       this.y += lift;
-      if (!this.grounded && this.vy < 0) { ev.land = -this.vy; }
+      if (!this.grounded && this.vy < 0 && !input.ladder) { ev.land = -this.vy; }
       this.vy = 0; this.grounded = true;
-    } else if (this.grounded && this.vy <= 0) {
+    } else if (this.grounded && this.vy <= 0 && !input.ladder) {
       // stick to ground when walking down slopes
       let drop = 0;
       while (drop < 0.35 && !this.solidAt(this.x, this.y - drop - 0.02, this.z)) drop += 0.02;

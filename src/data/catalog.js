@@ -24,6 +24,19 @@ export const CONTAINERS = [
   { id: 'haende',      name: { de: 'Hände', en: 'Hands' },               price: 0,  cap: 1.0 },
   { id: 'eimer_klein', name: { de: 'Kleiner Eimer', en: 'Small bucket' }, price: 4,  cap: 5 },
   { id: 'eimer_gross', name: { de: 'Großer Eimer', en: 'Large bucket' },  price: 18, cap: 12 },
+  { id: 'schubkarre',  name: { de: 'Schubkarre', en: 'Wheelbarrow' },     price: 140, cap: 50 },
+];
+
+// One-time equipment
+export const GEAR = [
+  { id: 'taschenlampe', name: { de: 'Taschenlampe', en: 'Flashlight' }, desc: { de: 'Heller Lichtkegel – Taste F', en: 'Bright beam – key F' }, price: 8 },
+];
+
+// Placeable objects (bought into storage, placed in build mode, free to pick up again)
+export const PLACEABLES = [
+  { id: 'leiter',      name: { de: 'Holzleiter', en: 'Wooden ladder' },  desc: { de: '3 m – zum Hoch- und Runterklettern', en: '3 m – climb up and down' }, price: 12 },
+  { id: 'stuetze',     name: { de: 'Holzstütze', en: 'Timber prop' },    desc: { de: 'Stützt Decken ab (Einsturz-System folgt)', en: 'Supports ceilings (cave-ins follow later)' }, price: 6 },
+  { id: 'baustrahler', name: { de: 'Baustrahler', en: 'Work light' },     desc: { de: 'Leuchtet Gruben und Tunnel aus', en: 'Lights up pits and tunnels' }, price: 25 },
 ];
 
 export const SKILLS = [

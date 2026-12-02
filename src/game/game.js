@@ -1,6 +1,6 @@
 // Authoritative game state. Every change goes through dispatch(cmd) so that a host
 // can later validate and broadcast the same commands in co-op (host-authoritative).
-import { MATERIALS, TOOLS, CONTAINERS, SKILLS, skillPrice } from '../data/catalog.js';
+import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, skillPrice } from '../data/catalog.js';
 
 export const DAY_MINUTES = 1440;
 export const REAL_SECONDS_PER_DAY = 1200;      // 20 real minutes per in-game day
@@ -11,13 +11,23 @@ export function newState(seed, name) {
   return {
     v: 1, seed: seed >>> 0, name: name || 'Meine Mine',
     money: 0, day: 1, minute: 8 * 60,
-    tools: ['haende'], tool: 'haende', containers: ['haende'],
+    tools: ['haende'], tool: 'haende', containers: ['haende'], container: null, gear: [],
+    items: { leiter: 0, stuetze: 0, baustrahler: 0 }, placed: [],
     skills: { kraft: 0, ausdauer: 0, tragkraft: 0, laufen: 0, handel: 0 },
     carry: {}, stamina: 100, health: 100,
     digs: [], stats: { dugKg: 0, soldKg: 0, earned: 0 },
     tutorial: { enabled: true, step: 0 },
     pos: null, yaw: 0, created: Date.now(),
   };
+}
+
+// Fill in fields added in later versions (old saves stay loadable).
+export function normalizeState(s) {
+  const d = newState(s.seed, s.name);
+  for (const k in d) if (s[k] === undefined) s[k] = d[k];
+  for (const k in d.items) if (s.items[k] === undefined) s.items[k] = 0;
+  for (const k in d.skills) if (s.skills[k] === undefined) s.skills[k] = 0;
+  return s;
 }
 
 const r3 = (v) => Math.round(v * 1000) / 1000;
@@ -34,6 +44,7 @@ export class Game {
 
   tool() { return TOOLS.find((t) => t.id === this.s.tool) || TOOLS[0]; }
   container() {
+    if (this.s.container && this.s.containers.includes(this.s.container)) return CONTAINERS.find((c) => c.id === this.s.container);
     let best = CONTAINERS[0];
     for (const c of CONTAINERS) if (this.s.containers.includes(c.id) && c.cap > best.cap) best = c;
     return best;
@@ -121,6 +132,37 @@ export class Game {
         s.money = Math.round((s.money - p) * 100) / 100;
         s.skills[cmd.id] = lvl + 1;
         this.emit({ type: 'skill', id: cmd.id, level: lvl + 1 });
+        return { ok: true };
+      }
+      case 'buyGear': case 'buyItem': {
+        if (!this.isOpen()) return this.fail('closed');
+        const it = (cmd.type === 'buyGear' ? GEAR : PLACEABLES).find((x) => x.id === cmd.id);
+        if (!it || (cmd.type === 'buyGear' && s.gear.includes(it.id))) return this.fail('invalid');
+        if (s.money < it.price) return this.fail('money');
+        s.money = Math.round((s.money - it.price) * 100) / 100;
+        if (cmd.type === 'buyGear') s.gear.push(it.id); else s.items[it.id] = (s.items[it.id] || 0) + 1;
+        this.emit({ type: 'bought', id: it.id });
+        return { ok: true };
+      }
+      case 'selectContainer': {
+        if (!s.containers.includes(cmd.id)) return this.fail('invalid');
+        s.container = cmd.id; this.emit({ type: 'container', id: cmd.id }); return { ok: true };
+      }
+      case 'place': {
+        if (!(s.items[cmd.item] > 0)) return this.fail('noItem');
+        if (!this.world.insideProperty(cmd.x, cmd.z)) return this.fail('outside');
+        s.items[cmd.item]--;
+        const p = { t: cmd.item, x: r3(cmd.x), y: r3(cmd.y), z: r3(cmd.z), yaw: r3(cmd.yaw), h: r3(cmd.h || 0) };
+        s.placed.push(p);
+        this.emit({ type: 'placed', p, index: s.placed.length - 1 });
+        return { ok: true, p };
+      }
+      case 'unplace': {
+        const p = s.placed[cmd.index];
+        if (!p) return this.fail('invalid');
+        s.placed.splice(cmd.index, 1);
+        s.items[p.t] = (s.items[p.t] || 0) + 1;
+        this.emit({ type: 'unplaced', p, index: cmd.index, auto: !!cmd.auto });
         return { ok: true };
       }
       case 'equip': {

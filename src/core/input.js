@@ -11,13 +11,13 @@ export class Input {
     this.bind = { ...DEFAULT_BINDINGS };
     this.locked = false; this.onLockChange = null; this.blockGame = false;
     addEventListener('keydown', (e) => {
-      if (e.code === 'Tab' || e.code === 'Space' || /^F[3-9]$/.test(e.code)) e.preventDefault();
+      if (e.code === 'Tab' || e.code === 'Space' || e.code === 'KeyF' && this.locked || /^F[3-9]$/.test(e.code)) e.preventDefault();
       if (!e.repeat) this.pressed.add(e.code);
       this.keys.add(e.code);
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => { this.keys.clear(); this.mouseDown = false; });
-    canvas.addEventListener('mousedown', (e) => { if (e.button === 0) this.mouseDown = true; });
+    canvas.addEventListener('mousedown', (e) => { if (e.button === 0) { this.mouseDown = true; this.mouseHit = true; } });
     addEventListener('mouseup', (e) => { if (e.button === 0) this.mouseDown = false; });
     addEventListener('mousemove', (e) => { if (this.locked) { this.dx += e.movementX; this.dy += e.movementY; } });
     addEventListener('wheel', (e) => { if (this.locked) this.wheel += Math.sign(e.deltaY); }, { passive: true });
@@ -32,5 +32,5 @@ export class Input {
   down(action) { return this.keys.has(this.bind[action]) || (action === 'sprint' && this.keys.has('ShiftRight')); }
   hit(code) { return this.pressed.has(code); }
   hitAction(action) { return this.pressed.has(this.bind[action]); }
-  endFrame() { this.pressed.clear(); this.dx = 0; this.dy = 0; this.wheel = 0; }
+  endFrame() { this.mouseHit = false; this.pressed.clear(); this.dx = 0; this.dy = 0; this.wheel = 0; }
 }

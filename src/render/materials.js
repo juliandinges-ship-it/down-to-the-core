@@ -22,7 +22,7 @@ export function pbr(name, o = {}) {
   if (o.bump) { m.bumpTexture = o.bump; m.bumpTexture.level = o.bumpLevel ?? 1; }
   if (o.alpha !== undefined) { m.alpha = o.alpha; m.transparencyMode = BABYLON.Material.MATERIAL_ALPHABLEND; }
   if (o.emissive) m.emissiveColor = BABYLON.Color3.FromHexString(o.emissive);
-  m.maxSimultaneousLights = 6;
+  m.maxSimultaneousLights = 8;
   return m;
 }
 

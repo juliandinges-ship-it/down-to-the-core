@@ -12,8 +12,10 @@ import { Controller } from './player/controller.js';
 import { ShoulderCamera } from './player/camera.js';
 import { Input } from './core/input.js';
 import { initAudio, sfx, setVolume, setAmbience } from './core/audio.js';
-import { Game, newState, SAVE_KEY } from './game/game.js';
-import { TOOLS, MATERIALS } from './data/catalog.js';
+import { Game, newState, normalizeState, SAVE_KEY } from './game/game.js';
+import { TOOLS, MATERIALS, PLACEABLES, CONTAINERS } from './data/catalog.js';
+import { Builder } from './game/building.js';
+import { icon } from './ui/icons.js';
 import { UI, eur, kg as fmtKg } from './ui/ui.js';
 import { t, tn, setLang } from './ui/i18n.js';
 
@@ -82,6 +84,7 @@ function requestPlay() {
 }
 
 async function buildGame(state) {
+  normalizeState(state);
   const q = QUALITY[settings.quality] || QUALITY.hoch;
   engine.setHardwareScalingLevel(q.scale());
   const scene = new BABYLON.Scene(engine);
@@ -203,6 +206,13 @@ async function buildGame(state) {
     if (ev.type === 'bought' || ev.type === 'skill') sfx.buy();
     if (ev.type === 'tutorial' && settings.tutorial) ui.toast('✓ ' + (ev.step < 4 ? t('tut' + (ev.step - 1)).split('.')[0] : t('tut4').split('!')[0] + '!'), 'good');
   });
+  const builder = new Builder(scene, grid, game, colliders);
+  let flashlight = false;
+  game.on((ev) => {
+    if (ev.type === 'placed') { builder.onPlaced(ev.p); sfx.click(); }
+    if (ev.type === 'unplaced') { builder.onUnplaced(ev.index); const nm = tn(PLACEABLES.find((x) => x.id === ev.p.t).name); ui.toast(ev.auto ? `${nm} ${t('returned')}` : `${t('pickedUp')}: ${nm}`, ev.auto ? '' : 'good'); }
+    if (ev.type === 'container') { const c = CONTAINERS.find((x) => x.id === ev.id); ui.toast(`${t('containerNow')}: ${tn(c.name)}`); }
+  });
   const act = (cmd) => { game.dispatch(cmd); ui.refresh(); };
   window.__dttc = { game, ui, act, openShop: () => ui.openShop(game, act, relockAfterClose), openBuyer: () => ui.openBuyer(game, act, relockAfterClose), openMenu: () => openMenu(), state };
 
@@ -261,8 +271,23 @@ async function buildGame(state) {
     if (playing) {
       camera.rotate(input.dx, input.dy, 0.0022 * settings.sens, settings.invertY);
       const owned = TOOLS.filter((x) => s.tools.includes(x.id));
-      for (let i = 0; i < 9; i++) if (input.hit('Digit' + (i + 1)) && owned[i]) game.dispatch({ type: 'equip', id: owned[i].id });
-      if (input.wheel && owned.length > 1) { const i = owned.findIndex((x) => x.id === s.tool); game.dispatch({ type: 'equip', id: owned[(i + input.wheel + owned.length) % owned.length].id }); }
+      if (input.hit('KeyB')) { builder.toggle(); ui.toast(builder.active ? t('buildMode') : t('buildMode') + ' ✕'); }
+      if (builder.active) {
+        for (let i = 0; i < PLACEABLES.length; i++) if (input.hit('Digit' + (i + 1))) { builder.sel = i; builder.clearGhost(); }
+        if (input.wheel) builder.cycle(input.wheel);
+        if (input.hit('KeyR')) builder.rotate();
+      } else {
+        for (let i = 0; i < 9; i++) if (input.hit('Digit' + (i + 1)) && owned[i]) game.dispatch({ type: 'equip', id: owned[i].id });
+        if (input.wheel && owned.length > 1) { const i = owned.findIndex((x) => x.id === s.tool); game.dispatch({ type: 'equip', id: owned[(i + input.wheel + owned.length) % owned.length].id }); }
+      }
+      if (input.hit('KeyQ')) {
+        const own = CONTAINERS.filter((c) => s.containers.includes(c.id));
+        if (own.length > 1) { const i = own.findIndex((c) => c.id === game.container().id); game.dispatch({ type: 'selectContainer', id: own[(i + 1) % own.length].id }); }
+      }
+      if (input.hit('KeyF')) {
+        if (s.gear.includes('taschenlampe')) { flashlight = !flashlight; ui.toast(flashlight ? t('flashOn') : t('flashOff')); sfx.click(); }
+        else ui.toast(t('noFlash'), 'bad');
+      }
       if (input.hit('F3')) { settings.showFps = !settings.showFps; settings.save(); }
       // ---- test mode (only with ?dev in the address) ----
       if (DEV) {
@@ -282,7 +307,12 @@ async function buildGame(state) {
     const sprint = playing && moving && input.down('sprint') && s.stamina > 1 && f >= 0;
     let speed = (sprint ? 6.8 : 4.2) * game.speedMul();
     if (s.stamina <= 0.5 && !sprint) speed *= 0.85;
-    const ev = ctrl.update(dt, { mx, mz, jump: playing && input.hitAction('jump') && s.stamina > 5, jumpSpeed: 6.2 }, speed);
+    // ladders: face the ladder and press W/S
+    const lad = builder.ladderAt(ctrl.x, ctrl.y, ctrl.z);
+    const facingLadder = lad && (sy * lad.fx + cy * lad.fz) > 0.2;
+    const climbing = !!(facingLadder && (f > 0 || (!ctrl.grounded && f !== 0) || (!ctrl.grounded && ctrl.vy <= 0.1 && ctrl.y - lad.p.y > 0.2)));
+    if (climbing) { mx = r * cy * 0.3; mz = -r * sy * 0.3; }
+    const ev = ctrl.update(dt, { mx, mz, jump: playing && !climbing && input.hitAction('jump') && s.stamina > 5, jumpSpeed: 6.2, ladder: climbing ? lad : null, climb: f }, climbing ? 1.5 : speed);
     if (ev.jump) s.stamina = Math.max(0, s.stamina - 5);
     if (sprint) { s.stamina = Math.max(0, s.stamina - 11 * dt); regenDelay = 0.6; }
     regenDelay -= dt;
@@ -315,7 +345,7 @@ async function buildGame(state) {
 
     // --- aiming & digging ---
     const cp = camera.cam.position, fw = camera.fwd;
-    const hit = grid.raycast(cp.x, cp.y, cp.z, fw.x, fw.y, fw.z, camera.cur + tool.reach + 1.5, 0.05);
+    const hit = grid.raycast(cp.x, cp.y, cp.z, fw.x, fw.y, fw.z, camera.cur + (builder.active ? 5 : tool.reach + 1.5), 0.05);
     aim = null;
     if (hit) {
       const chest = [ctrl.x, ctrl.y + 1.15, ctrl.z];
@@ -325,7 +355,21 @@ async function buildGame(state) {
       const mat = gen.materialAt(hit.x - n[0] * 0.12, hit.y - n[1] * 0.12, hit.z - n[2] * 0.12, grid.heightAt(hit.x, hit.z));
       aim = { ...hit, dist, inReach: dist <= tool.reach && ahead, n, mat };
     }
-    if (aim && aim.inReach) {
+    builder.update(aim, camera.yaw, ctrl.x, ctrl.y, ctrl.z);
+    if (builder.active) {
+      marker.isVisible = false; ui.target('', null);
+      const it = builder.selected();
+      if (playing && input.mouseHit && builder.target) {
+        if (builder.valid) game.dispatch({ type: 'place', ...builder.target });
+        else { ui.toast(t('fail_' + builder.reason) || '', 'bad'); sfx.error(); }
+      }
+      if (playing && input.hit('KeyX') && builder.hoverIndex >= 0) game.dispatch({ type: 'unplace', index: builder.hoverIndex });
+      const slots = PLACEABLES.map((p) => `<div class="slot ${p.id === it.id ? 'on' : ''}"><div class="ico">${icon(p.id)}</div>${tn(p.name)} <b>${s.items[p.id] || 0}</b></div>`).join('');
+      const why = builder.target && !builder.valid && builder.reason ? `<span class="why">${t('fail_' + builder.reason)}</span>` : '';
+      const hov = builder.hoverIndex >= 0 ? `<span class="help"><b>X</b> ${t('pickUpHint').replace(/^X: ?/, '')}</span>` : '';
+      ui.buildbar(`<b>${t('buildMode')}</b>${slots}${why}${hov}<span class="help">${t('buildHelp')}</span>`);
+    } else ui.buildbar(null);
+    if (!builder.active && aim && aim.inReach) {
       const own = gen.insideProperty(aim.x, aim.z);
       const M_ = MATERIALS[aim.mat];
       const ok = own && M_.hardness <= tool.hard;
@@ -343,12 +387,14 @@ async function buildGame(state) {
           dust.color1 = matColor(res.mat, 0.22); dust.color2 = new BABYLON.Color4(0.6, 0.55, 0.48, 0.15); dust.colorDead = new BABYLON.Color4(0.6, 0.55, 0.5, 0);
           clods.manualEmitCount = 14 + Math.round(tool.kg * 4); dust.manualEmitCount = 4;
           sfx.dig(res.mat); regenDelay = 0.8;
+          builder.checkSupport(game);
         } else if (res.reason !== 'cooldown') game.digCooldown = 0.6;
       }
     } else {
       marker.isVisible = false;
       ui.target(aim && !aim.inReach && aim.dist < 6 ? '' : '', null);
     }
+    if (lad && facingLadder && !builder.active && !(aim && aim.inReach)) ui.target(t('ladderHint'), null);
     terrain.update(6);
 
     // --- interaction ---
@@ -373,7 +419,7 @@ async function buildGame(state) {
     const carried = game.carried();
     let dom = 'erde', best = 0; for (const k in s.carry) if (s.carry[k] > best) { best = s.carry[k]; dom = k; }
     updateBucket(rig, carried / game.capacity(), dom === 'lehm' ? M().clayHeap : dom === 'feldstein' ? M().gravelHeap : M().dirtHeap);
-    animate(rig, { dt, speed: hs, sprint, grounded: ctrl.grounded, vy: ctrl.vy, pitch: camera.pitch, time, low: aim ? aim.y < ctrl.y + 0.9 : true, hands: s.tool === 'haende' });
+    animate(rig, { dt, speed: hs, sprint, grounded: ctrl.grounded, vy: ctrl.vy, pitch: camera.pitch, time, low: aim ? aim.y < ctrl.y + 0.9 : true, hands: s.tool === 'haende', climbing });
 
     // --- environment, day/night ---
     const depth = Math.max(0, grid.heightAt(ctrl.x, ctrl.z) - ctrl.y);
@@ -381,7 +427,10 @@ async function buildGame(state) {
     nature.update(time, cp);
     const under = smooth(0.8, 3.5, depth);
     const lampOn = under > 0.05 || dayF < 0.35;
-    headLamp.intensity = lampOn ? 25 : 0;
+    // helmet lamp (weak, automatic) vs. flashlight (strong, key F)
+    if (flashlight) { headLamp.intensity = 55; headLamp.range = 42; headLamp.angle = 0.75; }
+    else { headLamp.intensity = lampOn ? 12 : 0; headLamp.range = 16; headLamp.angle = 1.1; }
+    builder.updateLights(ctrl.x, ctrl.z);
     headLamp.position.set(ctrl.x, ctrl.y + 1.75, ctrl.z);
     headLamp.direction.set(fw.x, fw.y, fw.z);
     scene.environmentIntensity = (0.15 + dayF * 0.85) * (1 - under * 0.75);

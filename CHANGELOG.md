@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2 – Ausrüstung & Bauteile (2026-12-02)
+- **Baumodus (B):** Gegenstände aus dem Lager mit grüner/roter Vorschau platzieren (Linksklick), drehen (R), kostenlos wieder aufheben (X); Auswahl per Mausrad oder 1–3
+- **Holzleiter (12 €):** 3 m, lehnt an der Wand; zur Leiter schauen und W/S zum Klettern, zum Runterklettern rückwärts (S) auf die Leiter gehen
+- **Holzstütze (6 €):** passt ihre Höhe automatisch bis zur Tunneldecke an (Einsturz-System folgt später)
+- **Baustrahler (25 €):** Stativ-Scheinwerfer mit echtem Licht (die zwei nächsten leuchten gleichzeitig)
+- **Taschenlampe (8 €):** heller Lichtkegel, Taste F; die automatische Helmlampe ist dafür schwächer
+- **Schubkarre (140 €, 50 kg):** wird vor der Figur geschoben, Rad dreht sich, Füllstand sichtbar; Behälter wechseln mit Q
+- Gegenstände, unter denen weggegraben wird, wandern automatisch zurück ins Lager
+- Neuer Shop-Reiter „Bauen“, Taschenlampe unter „Werkzeuge“
+- Alte Spielstände werden automatisch übernommen
+
 ## 0.1.2 – Laufen im Loch, Spitzhacke, mehr Aushub (2026-12-02)
 - Bewegung: Stufenerkennung (bis 0,5 m automatisch hochsteigen), Entlanggleiten an Wänden, schlankere Gelände-Kollision → in Mulden, Gräben und Tunneln frei laufbar
 - Sichtbarer Abtrag pro Grabung +50 %, Grabradius +25 % (Hände: 1 kg ≈ ½ m tiefe, breitere Mulde)

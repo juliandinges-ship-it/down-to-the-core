@@ -2,7 +2,7 @@
 // Placeholder until a rigged model (e.g. Quaternius Universal Animation Library) is imported.
 import { capsule, sphere, box } from '../render/geo.js';
 import { M } from '../render/materials.js';
-import { buildTool, buildBucket, setBucketFill } from '../render/models.js';
+import { buildTool, buildBucket, setBucketFill, buildWheelbarrow } from '../render/models.js';
 
 export function buildCharacter(scene) {
   const m = M();
@@ -70,12 +70,27 @@ export function setBucket(rig, scene, id) {
   if (rig.bucket) rig.bucket.root.dispose();
   rig.bucket = null; rig.bucketId = id;
   if (id === 'haende') return;
+  if (id === 'schubkarre') {
+    rig.bucket = buildWheelbarrow(scene); rig.bucket.barrow = true;
+    rig.bucket.root.parent = rig.root; rig.bucket.root.position.set(0, 0, 0.98);
+    return;
+  }
   rig.bucket = buildBucket(scene, id === 'eimer_gross');
   rig.bucket.root.parent = rig.root;
   rig.bucket.root.position.set(-0.3, 0.98, 0.02);
 }
 
-export function updateBucket(rig, fill, mat) { if (rig.bucket) setBucketFill(rig.bucket, fill, mat); }
+export function updateBucket(rig, fill, mat) {
+  if (!rig.bucket) return;
+  if (rig.bucket.barrow) {
+    const f = rig.bucket.fill, k = Math.max(0, Math.min(1, fill));
+    f.isVisible = k > 0.01; f.scaling.y = (0.02 + k * 0.3) / 0.02; f.position.y = 0.38 + (0.02 + k * 0.3) / 2;
+    f.scaling.x = f.scaling.z = 1 - k * 0.15;
+    if (mat) f.material = mat;
+    return;
+  }
+  setBucketFill(rig.bucket, fill, mat);
+}
 
 export function startDig(rig, dur) { rig.digT = 0; rig.digDur = Math.max(0.3, dur); }
 
@@ -84,7 +99,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 export function animate(rig, s) {
   const { dt } = s;
   const walkAmp = Math.min(1, s.speed / 4.2);
-  rig.phase += dt * (s.speed > 0.15 ? 2.1 + s.speed * 1.35 : 0);
+  rig.phase += dt * (s.climbing ? Math.abs(s.vy) * 2.2 : s.speed > 0.15 ? 2.1 + s.speed * 1.35 : 0);
   const ph = rig.phase, sw = Math.sin(ph) * walkAmp * (s.sprint ? 1.25 : 1);
   let hipL = -sw * 0.6, hipR = sw * 0.6;
   let kneeL = (0.1 + Math.max(0, Math.sin(ph + 1.6))) * 0.85 * walkAmp, kneeR = (0.1 + Math.max(0, Math.sin(ph + 1.6 + Math.PI))) * 0.85 * walkAmp;
@@ -93,7 +108,7 @@ export function animate(rig, s) {
   let hipsY = 0.96 - Math.abs(Math.cos(ph)) * 0.045 * walkAmp;
   let shLz = -0.08, shRz = 0.08;
 
-  if (!s.grounded) {
+  if (!s.grounded && !s.climbing) {
     const up = s.vy > 0 ? 1 : 0.6;
     hipL = -0.55 * up; hipR = 0.15; kneeL = 0.9 * up; kneeR = 0.5; shL = -0.5; shR = -0.5; shLz = -0.4; shRz = 0.4;
   }
@@ -123,7 +138,13 @@ export function animate(rig, s) {
     }
     if (rig.digT >= 1) rig.digT = -1;
   }
-  if (rig.bucket && !(rig.digT >= 0 && s.hands)) { shL = 0.05 + sw * 0.1; elL = -0.05; shLz = -0.18; }
+  if (s.climbing) {
+    const c = Math.sin(rig.phase * 1.2);
+    shL = -2.4 + c * 0.35; shR = -2.4 - c * 0.35; elL = -0.4; elR = -0.4; hipL = -0.7 - c * 0.4; hipR = -0.7 + c * 0.4; kneeL = 1.0; kneeR = 1.0; spineX = 0;
+  }
+  const barrow = rig.bucket && rig.bucket.barrow;
+  if (barrow && rig.digT < 0 && !s.climbing) { shL = shR = -0.42; elL = elR = -0.12; shLz = -0.12; shRz = 0.12; spineX += 0.12; }
+  else if (rig.bucket && !barrow && !(rig.digT >= 0 && s.hands) && !s.climbing) { shL = 0.05 + sw * 0.1; elL = -0.05; shLz = -0.18; }
 
   // apply (smoothed)
   const k = Math.min(1, dt * 18);
@@ -136,5 +157,8 @@ export function animate(rig, s) {
   rig.RL.foot.rotation.x = -rig.RL.knee.rotation.x * 0.5 - rig.RL.hip.rotation.x * 0.3;
   rig.hips.position.y = lerp(rig.hips.position.y, hipsY, k);
   rig.head.rotation.x = lerp(rig.head.rotation.x, Math.max(-0.6, Math.min(0.7, s.pitch * 0.55)) - spineX * 0.6, k);
-  if (rig.bucket) { rig.bucket.root.rotation.x = Math.sin(ph) * 0.08 * walkAmp; rig.bucket.root.position.y = rig.hips.position.y + 0.02; }
+  if (barrow) {
+    rig.bucket.wheel.rotation.x += s.speed * dt / 0.19;
+    rig.bucket.root.setEnabled(!s.climbing);
+  } else if (rig.bucket) { rig.bucket.root.rotation.x = Math.sin(ph) * 0.08 * walkAmp; rig.bucket.root.position.y = rig.hips.position.y + 0.02; }
 }

@@ -67,7 +67,7 @@ export class TerrainRenderer {
     m.metallic = 0; m.roughness = 0.93;
     m.albedoColor = new BABYLON.Color3(1, 1, 1);
     m.backFaceCulling = false;
-    m.maxSimultaneousLights = 6;
+    m.maxSimultaneousLights = 8;
     if (tri) m.dttc = new TerrainPlugin(m, this.tex);
     return m;
   }

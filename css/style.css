@@ -102,3 +102,7 @@ kbd { display: inline-block; min-width: 22px; text-align: center; background: va
 #errors { position: fixed; left: 10px; bottom: 10px; max-width: 60vw; z-index: 10; font: 12px ui-monospace, monospace; }
 #errors div { background: #3a0f0fe6; color: #ffd6d0; padding: 8px 10px; border-radius: 6px; margin-top: 6px; white-space: pre-wrap; pointer-events: auto; user-select: text; }
 @media (max-width: 900px) { .start { flex-direction: column; gap: 20px; } .logo .l2 { font-size: 80px; } .bars { width: 200px; } }
+
+#buildbar { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); background: var(--bg); border: 1px solid var(--line); border-top: 3px solid #6fd08c; padding: 8px 14px; border-radius: 10px; font-size: 13px; display: flex; gap: 14px; align-items: center; backdrop-filter: blur(6px); }
+#buildbar .slot { display: flex; align-items: center; gap: 6px; opacity: .45; } #buildbar .slot.on { opacity: 1; } #buildbar .slot .ico { width: 30px; height: 30px; }
+#buildbar .slot b { color: var(--acc2); } #buildbar .help { color: var(--mut); font-size: 12px; } #buildbar .why { color: var(--bad); font-size: 12px; }

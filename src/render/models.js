@@ -62,3 +62,58 @@ export function setBucketFill(b, f, colorMat) {
   b.fill.position.y = -0.34 * s + h / 2;
   if (colorMat) b.fill.material = colorMat;
 }
+
+// ---------- placeable objects ----------
+export const LADDER = { height: 3.0, lean: 0.18 };
+
+// type: 'leiter' | 'stuetze' | 'baustrahler'. ghostMat: optional material override (no shadows).
+export function buildPlaceable(scene, type, opts = {}) {
+  const m = M();
+  const ghost = opts.ghostMat;
+  const cast = !ghost;
+  const mat = (x) => ghost || x;
+  const root = new BABYLON.TransformNode('pl_' + type, scene);
+  if (type === 'leiter') {
+    const lean = new BABYLON.TransformNode('lean', scene); lean.parent = root; lean.rotation.x = LADDER.lean;
+    const H = LADDER.height;
+    box('railL', 0.07, H + 0.1, 0.05, lean, [-0.23, H / 2, 0], mat(m.wood), null, cast);
+    box('railR', 0.07, H + 0.1, 0.05, lean, [0.23, H / 2, 0], mat(m.wood), null, cast);
+    for (let y = 0.25; y < H; y += 0.3) cyl('rung', 0.035, 0.035, 0.46, lean, [0, y, 0], mat(m.woodDark), [0, 0, Math.PI / 2], 8, cast);
+  } else if (type === 'stuetze') {
+    const h = opts.h || 2.4;
+    box('foot', 0.32, 0.06, 0.32, root, [0, 0.03, 0], mat(m.woodDark), null, cast);
+    cyl('post', 0.17, 0.19, h - 0.2, root, [0, (h - 0.2) / 2 + 0.05, 0], mat(m.wood), null, 10, cast);
+    box('cap', 1.0, 0.16, 0.2, root, [0, h - 0.08, 0], mat(m.woodDark), null, cast);
+    box('wedge', 0.22, 0.06, 0.22, root, [0, h - 0.19, 0], mat(m.wood), null, cast);
+  } else if (type === 'baustrahler') {
+    for (let i = 0; i < 3; i++) {
+      const a = i / 3 * Math.PI * 2;
+      cyl('leg', 0.025, 0.025, 1.0, root, [Math.sin(a) * 0.22, 0.45, Math.cos(a) * 0.22], mat(m.steelDark), [Math.cos(a) * 0.45, 0, -Math.sin(a) * 0.45], 6, cast);
+    }
+    cyl('pole', 0.035, 0.035, 1.3, root, [0, 1.0, 0], mat(m.steel), null, 8, cast);
+    const head = new BABYLON.TransformNode('head', scene); head.parent = root; head.position.y = 1.62; head.rotation.x = 0.45;
+    box('housing', 0.42, 0.32, 0.14, head, [0, 0, 0], mat(m.yellow), null, cast);
+    const glass = box('glass', 0.36, 0.26, 0.02, head, [0, 0, 0.075], mat(m.lampOn), null, false);
+    box('bracket', 0.5, 0.04, 0.04, head, [0, -0.2, 0], mat(m.steelDark), null, cast);
+    root.metadata = { head, glass };
+  }
+  return root;
+}
+
+export function buildWheelbarrow(scene) {
+  const m = M();
+  const root = new BABYLON.TransformNode('barrow', scene);
+  const green = m.plasticGreen;
+  box('tray', 0.62, 0.26, 0.86, root, [0, 0.5, 0.05], green);
+  box('trayLip', 0.68, 0.04, 0.92, root, [0, 0.64, 0.05], m.steelDark);
+  const fill = box('barrowFill', 0.56, 0.02, 0.78, root, [0, 0.4, 0.05], m.dirtHeap, null, false);
+  const wheel = new BABYLON.TransformNode('wheel', scene); wheel.parent = root; wheel.position.set(0, 0.19, 0.62);
+  cyl('tyre', 0.38, 0.38, 0.09, wheel, [0, 0, 0], m.steelDark, [0, 0, Math.PI / 2], 18);
+  cyl('hub', 0.12, 0.12, 0.11, wheel, [0, 0, 0], m.steel, [0, 0, Math.PI / 2], 10);
+  for (const sx of [-1, 1]) {
+    cyl('handle', 0.035, 0.035, 1.3, root, [sx * 0.27, 0.55, -0.1], m.steel, [Math.PI / 2 + 0.22, 0, 0], 8);
+    box('grip', 0.05, 0.05, 0.16, root, [sx * 0.27, 0.69, -0.72], m.boots);
+    box('legB', 0.04, 0.38, 0.04, root, [sx * 0.22, 0.2, -0.2], m.steel);
+  }
+  return { root, wheel, fill };
+}

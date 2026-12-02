@@ -1,7 +1,7 @@
 // DOM user interface: HUD, panels (shop, buyer), menus, toasts.
 import { t, tn, setLang, getLang } from './i18n.js';
 import { icon } from './icons.js';
-import { TOOLS, CONTAINERS, SKILLS, MATERIALS, skillPrice } from '../data/catalog.js';
+import { TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, skillPrice } from '../data/catalog.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
@@ -19,6 +19,7 @@ export class UI {
         <div class="crosshair"><span></span></div>
         <div id="target"></div>
         <div id="prompt" class="hidden"></div>
+        <div id="buildbar" class="hidden"></div>
         <div class="hud-bottom">
           <div class="toolcard"><div class="ticon"></div><div><div class="tname"></div><div class="tsub"></div></div></div>
           <div class="bars">
@@ -53,6 +54,7 @@ export class UI {
 
   target(text, ok) { const e = $('#target', this.hud); e.textContent = text || ''; e.className = ok === false ? 'bad' : ''; $('.crosshair', this.hud).classList.toggle('active', ok === true); }
   prompt(text) { const e = $('#prompt', this.hud); e.classList.toggle('hidden', !text); if (text) e.innerHTML = `<kbd>E</kbd> ${text}`; }
+  buildbar(html) { const e = $('#buildbar', this.hud); e.classList.toggle('hidden', !html); if (html) e.innerHTML = html; }
   tutorial(text) { const e = $('#tutorial', this.hud); e.classList.toggle('hidden', !text); if (text) e.textContent = text; }
   fps(v, show) { const e = $('#fps', this.hud); e.classList.toggle('hidden', !show); if (show) e.textContent = v; }
 
@@ -91,7 +93,7 @@ export class UI {
     const s = game.s;
     this.openPanel('shop', t('shop'), game.isOpen() ? t('open') : t('closedNow'), (b) => {
       const tabs = h('div', 'tabs');
-      for (const k of ['tools', 'transport', 'skills']) {
+      for (const k of ['tools', 'transport', 'build', 'skills']) {
         const btn = h('button', k === tab ? 'on' : '', t(k));
         btn.onclick = () => { tab = this._shopTab = k; this.refresh(); };
         tabs.appendChild(btn);
@@ -113,6 +115,16 @@ export class UI {
           if (own) row(it.id, tn(it.name), stats, '', s.tool === it.id ? t('equipped') : t('equip'), s.tool !== it.id, () => act({ type: 'equip', id: it.id }), true);
           else row(it.id, tn(it.name), stats, eur(it.price), t('buy'), s.money >= it.price && game.isOpen(), () => act({ type: 'buyTool', id: it.id }));
         }
+        for (const g of GEAR) {
+          const own = s.gear.includes(g.id);
+          row(g.id, tn(g.name), tn(g.desc), own ? '' : eur(g.price), own ? t('owned') : t('buy'), !own && s.money >= g.price && game.isOpen(), () => act({ type: 'buyGear', id: g.id }), own);
+        }
+      } else if (tab === 'build') {
+        for (const it of PLACEABLES) {
+          const n = s.items[it.id] || 0;
+          row(it.id, `${tn(it.name)} <span class="lvl">${t('inStock')}: ${n}</span>`, tn(it.desc), eur(it.price), t('buy'), s.money >= it.price && game.isOpen(), () => act({ type: 'buyItem', id: it.id }));
+        }
+        list.appendChild(h('div', 'hint', t('buildHelp')));
       } else if (tab === 'transport') {
         for (const it of CONTAINERS) {
           const own = s.containers.includes(it.id);
