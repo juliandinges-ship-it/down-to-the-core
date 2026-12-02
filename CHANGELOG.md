@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.1 – Graben sichtbar, mehr Leistung (2026-12-02)
+- Graben trägt pro Schlag etwa doppelt so viel sichtbar ab (Hände: 1 kg ≈ 40 cm tiefe Mulde)
+- Gegrabene Stellen zeigen sofort Erde statt Gras
+- Neue Standard-Grafikstufe „Hoch“ (alte Einstellung „Maximal“ wird einmalig zurückgesetzt)
+- Dynamische Auflösung: senkt bei unter 42 FPS automatisch die Renderauflösung (abschaltbar im Menü)
+- Günstigere Schatten (kürzere Reichweite, weichere Filterstufe), MSAA nur noch auf „Maximal“, leichteres SSAO
+- Weniger Bäume/Gras auf „Hoch“
+
 ## 0.1 – Grundlage (2026-12-02)
 Neustart von Grund auf mit Babylon.js.
 - Echte 3D-Grabung (Tunnel, Überhänge) im 25 × 25 m Grundstück, Gelände bis −26 m

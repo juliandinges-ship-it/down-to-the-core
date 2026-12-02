@@ -22,18 +22,22 @@ const smooth = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a
 
 // ---------- settings & saves ----------
 function loadSettings() {
-  const d = { sens: 1, invertY: false, quality: 'ultra', volume: 0.6, showFps: true, tutorial: true, lang: 'de' };
-  try { Object.assign(d, JSON.parse(localStorage.getItem('dttc_settings') || '{}')); } catch (e) { /* ignore */ }
+  const d = { v: 2, sens: 1, invertY: false, dynRes: true, quality: 'hoch', volume: 0.6, showFps: true, tutorial: true, lang: 'de' };
+  try {
+    const o = JSON.parse(localStorage.getItem('dttc_settings') || '{}');
+    if (!o.v) { delete o.quality; } // v0.1 defaulted to 'ultra' (too slow) -> new default 'hoch'
+    Object.assign(d, o, { v: 2 });
+  } catch (e) { /* ignore */ }
   d.save = () => { try { const { save, ...rest } = d; localStorage.setItem('dttc_settings', JSON.stringify(rest)); } catch (e) { /* ignore */ } };
   return d;
 }
 function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && s.v === 1 ? s : null; } catch (e) { return null; } }
 function writeSave(s) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); return true; } catch (e) { return false; } }
 const QUALITY = {
-  ultra: { scale: () => 1 / Math.min(devicePixelRatio || 1, 2), shadow: 4096, cascades: 4, ssao: true },
-  hoch: { scale: () => 1 / Math.min(devicePixelRatio || 1, 1.5), shadow: 2048, cascades: 3, ssao: true },
-  mittel: { scale: () => 1, shadow: 2048, cascades: 3, ssao: false },
-  niedrig: { scale: () => 1.35, shadow: 1024, cascades: 2, ssao: false },
+  ultra: { scale: () => 1 / Math.min(devicePixelRatio || 1, 1.5), shadow: 4096, cascades: 4, ssao: true, pcf: 'HIGH', minScale: 0.67 },
+  hoch: { scale: () => 1, shadow: 2048, cascades: 3, ssao: false, pcf: 'MEDIUM', minScale: 1 },
+  mittel: { scale: () => 1.25, shadow: 2048, cascades: 2, ssao: false, pcf: 'MEDIUM', minScale: 1.25 },
+  niedrig: { scale: () => 1.6, shadow: 1024, cascades: 2, ssao: false, pcf: 'LOW', minScale: 1.6 },
 };
 
 const settings = loadSettings();
@@ -76,7 +80,7 @@ function requestPlay() {
 }
 
 async function buildGame(state) {
-  const q = QUALITY[settings.quality] || QUALITY.ultra;
+  const q = QUALITY[settings.quality] || QUALITY.hoch;
   engine.setHardwareScalingLevel(q.scale());
   const scene = new BABYLON.Scene(engine);
   scene.clearColor = new BABYLON.Color4(0.62, 0.74, 0.88, 1);
@@ -92,8 +96,8 @@ async function buildGame(state) {
   try {
     if (engine.webGLVersion >= 2) {
       shadow = new BABYLON.CascadedShadowGenerator(q.shadow, sun);
-      shadow.numCascades = q.cascades; shadow.lambda = 0.88; shadow.shadowMaxZ = 170; shadow.stabilizeCascades = true;
-      shadow.cascadeBlendPercentage = 0.08; shadow.usePercentageCloserFiltering = true; shadow.filteringQuality = BABYLON.ShadowGenerator.QUALITY_HIGH;
+      shadow.numCascades = q.cascades; shadow.lambda = 0.85; shadow.shadowMaxZ = 120; shadow.stabilizeCascades = true;
+      shadow.cascadeBlendPercentage = 0.08; shadow.usePercentageCloserFiltering = true; shadow.filteringQuality = BABYLON.ShadowGenerator['QUALITY_' + q.pcf];
       shadow.bias = 0.004; shadow.normalBias = 0.02; shadow.depthClamp = true;
     }
   } catch (e) { console.warn('CSM failed', e); shadow = null; }
@@ -146,7 +150,7 @@ async function buildGame(state) {
   let pipeline = null, ssao = null;
   try {
     pipeline = new BABYLON.DefaultRenderingPipeline('dp', true, scene, [camera.cam]);
-    pipeline.samples = 4; pipeline.fxaaEnabled = true;
+    pipeline.samples = settings.quality === 'ultra' ? 4 : 1; pipeline.fxaaEnabled = true;
     pipeline.bloomEnabled = true; pipeline.bloomThreshold = 0.85; pipeline.bloomWeight = 0.22; pipeline.bloomKernel = 64; pipeline.bloomScale = 0.5;
     pipeline.imageProcessingEnabled = true;
     const ip = pipeline.imageProcessing;
@@ -158,7 +162,7 @@ async function buildGame(state) {
     try {
       if (on && !ssao && BABYLON.SSAO2RenderingPipeline.IsSupported) {
         ssao = new BABYLON.SSAO2RenderingPipeline('ssao', scene, { ssaoRatio: 0.5, blurRatio: 1 }, [camera.cam]);
-        ssao.radius = 1.4; ssao.totalStrength = 1.0; ssao.samples = 16; ssao.maxZ = 120; ssao.expensiveBlur = true; ssao.base = 0.1;
+        ssao.radius = 1.4; ssao.totalStrength = 1.0; ssao.samples = 12; ssao.maxZ = 80; ssao.expensiveBlur = false; ssao.base = 0.1;
       } else if (!on && ssao) { scene.postProcessRenderPipelineManager.detachCamerasFromRenderPipeline('ssao', [camera.cam]); ssao.dispose(); ssao = null; }
     } catch (e) { console.warn('ssao failed', e); }
   };
@@ -216,7 +220,7 @@ async function buildGame(state) {
       save: doSave,
       settingsChanged: (k) => {
         if (k === 'volume') setVolume(settings.volume);
-        if (k === 'quality') { const qq = QUALITY[settings.quality]; engine.setHardwareScalingLevel(qq.scale()); setSSAO(qq.ssao); ui.toast(settings.lang === 'en' ? 'Shadow/vegetation detail applies after restart.' : 'Schatten-/Vegetationsdetails greifen nach Neustart.'); }
+        if (k === 'quality') { const qq = QUALITY[settings.quality]; curScale = qq.scale(); engine.setHardwareScalingLevel(curScale); setSSAO(qq.ssao); ui.toast(settings.lang === 'en' ? 'Shadow/vegetation detail applies after restart.' : 'Schatten-/Vegetationsdetails greifen nach Neustart.'); }
       },
       mainMenu: () => { doSave(); menuOpen = false; ui.close(); G && G.dispose(); G = null; showStartMenu(); },
       onClose: () => { menuOpen = false; if (G) relockAfterClose(); },
@@ -230,6 +234,7 @@ async function buildGame(state) {
   addEventListener('keydown', escHandler);
 
   // loop state
+  let curScale = q.scale(), dynT = 0, slowT = 0, fastT = 0;
   let time = 0, hudT = 0, fpsT = 0, saveT = 0, stepAcc = 0, regenDelay = 0, envT = 0, lastDay = -1, scaleT = 0, aim = null, failT = 0;
   const ctx = {
     dispose() {
@@ -386,6 +391,15 @@ async function buildGame(state) {
       scaleT = 0.25;
       const onScale = near && near.id === 'buyer';
       B.scaleScreen.drawText(onScale ? carried.toFixed(2) + ' kg' : '0.00 kg', 18, 84, 'bold 56px monospace', '#7dff9a', '#061008', true, true);
+    }
+    // dynamic resolution: keep ~45+ FPS by lowering render resolution a little when needed
+    dynT -= dt;
+    if (settings.dynRes && dynT <= 0 && playing) {
+      dynT = 0.5;
+      const fps = engine.getFps(), base = (QUALITY[settings.quality] || QUALITY.hoch);
+      if (fps < 42) { slowT += 0.5; fastT = 0; } else if (fps > 56) { fastT += 0.5; slowT = 0; } else { slowT = fastT = 0; }
+      if (slowT >= 2 && curScale < 2) { curScale = Math.min(2, curScale + 0.15); engine.setHardwareScalingLevel(curScale); slowT = 0; }
+      if (fastT >= 6 && curScale > base.scale()) { curScale = Math.max(base.scale(), curScale - 0.1); engine.setHardwareScalingLevel(curScale); fastT = 0; }
     }
     fpsT -= dt;
     if (fpsT <= 0) { fpsT = 0.5; ui.fps(`${engine.getFps().toFixed(0)} FPS · ${engine.getHardwareScalingLevel().toFixed(2)}x${terrain.fellBack ? ' · flat' : ''}`, settings.showFps); }

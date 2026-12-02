@@ -72,7 +72,7 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality) {
   for (const t of templates) { t.trunk.isVisible = false; t.crown.isVisible = false; t.trunk.receiveShadows = t.crown.receiveShadows = true; addCaster(t.trunk); addCaster(t.crown); }
 
   const sway = [];
-  const maxTrees = quality === 'niedrig' ? 260 : 520;
+  const maxTrees = quality === 'ultra' ? 520 : quality === 'hoch' ? 400 : 260;
   let count = 0;
   for (let i = 0; i < 9000 && count < maxTrees; i++) {
     const x = (rnd() - 0.5) * 1000, z = (rnd() - 0.5) * 1000;
@@ -159,7 +159,7 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality) {
     mesh.thinInstanceSetBuffer('matrix', buf.subarray(0, n * 16), 16, true);
     return n;
   };
-  const gq = quality === 'niedrig' ? 0.4 : quality === 'mittel' ? 0.7 : 1;
+  const gq = quality === 'niedrig' ? 0.4 : quality === 'mittel' ? 0.6 : quality === 'hoch' ? 0.8 : 1;
   fill(grass, Math.round(30000 * gq), 95, 0, 0.7, 1.5);
   fill(flowers, Math.round(2600 * gq), 80, 0, 0.6, 1.0);
 

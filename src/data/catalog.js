@@ -11,13 +11,13 @@ export const MATERIALS = {
 // kg = Abbaumenge pro Grabung, depth/radius = sichtbarer Abtrag, interval = Sekunden pro Grabung,
 // hard = maximale Materialhärte, reach = Reichweite (m), stamina = Ausdauer pro Grabung.
 export const TOOLS = [
-  { id: 'haende',         name: { de: 'Bloße Hände', en: 'Bare hands' },        price: 0,   kg: 0.10, depth: 0.035, radius: 0.45, interval: 0.55, hard: 1, reach: 2.6, stamina: 4 },
-  { id: 'loeffel',        name: { de: 'Löffel', en: 'Spoon' },                  price: 1.5, kg: 0.22, depth: 0.045, radius: 0.42, interval: 0.45, hard: 1, reach: 2.5, stamina: 3 },
-  { id: 'kinderschaufel', name: { de: 'Kinderschaufel', en: 'Toy shovel' },      price: 6,   kg: 0.50, depth: 0.07,  radius: 0.48, interval: 0.55, hard: 1, reach: 2.7, stamina: 4 },
-  { id: 'gartenschaufel', name: { de: 'Gartenschaufel', en: 'Garden trowel' },   price: 22,  kg: 1.20, depth: 0.10,  radius: 0.50, interval: 0.55, hard: 2, reach: 2.7, stamina: 5 },
-  { id: 'schaufel',       name: { de: 'Große Schaufel', en: 'Shovel' },          price: 90,  kg: 3.00, depth: 0.15,  radius: 0.60, interval: 0.75, hard: 2, reach: 3.0, stamina: 7 },
-  { id: 'spaten',         name: { de: 'Spaten', en: 'Spade' },                   price: 240, kg: 4.50, depth: 0.19,  radius: 0.62, interval: 0.80, hard: 2, reach: 3.0, stamina: 8 },
-  { id: 'spitzhacke',     name: { de: 'Spitzhacke', en: 'Pickaxe' },            price: 420, kg: 2.20, depth: 0.12,  radius: 0.50, interval: 0.85, hard: 3, reach: 3.0, stamina: 9 },
+  { id: 'haende',         name: { de: 'Bloße Hände', en: 'Bare hands' },        price: 0,   kg: 0.10, depth: 0.08,  radius: 0.42, interval: 0.55, hard: 1, reach: 2.6, stamina: 4 },
+  { id: 'loeffel',        name: { de: 'Löffel', en: 'Spoon' },                  price: 1.5, kg: 0.22, depth: 0.10,  radius: 0.42, interval: 0.45, hard: 1, reach: 2.5, stamina: 3 },
+  { id: 'kinderschaufel', name: { de: 'Kinderschaufel', en: 'Toy shovel' },      price: 6,   kg: 0.50, depth: 0.14,  radius: 0.48, interval: 0.55, hard: 1, reach: 2.7, stamina: 4 },
+  { id: 'gartenschaufel', name: { de: 'Gartenschaufel', en: 'Garden trowel' },   price: 22,  kg: 1.20, depth: 0.18,  radius: 0.52, interval: 0.55, hard: 2, reach: 2.7, stamina: 5 },
+  { id: 'schaufel',       name: { de: 'Große Schaufel', en: 'Shovel' },          price: 90,  kg: 3.00, depth: 0.26,  radius: 0.62, interval: 0.75, hard: 2, reach: 3.0, stamina: 7 },
+  { id: 'spaten',         name: { de: 'Spaten', en: 'Spade' },                   price: 240, kg: 4.50, depth: 0.32,  radius: 0.66, interval: 0.80, hard: 2, reach: 3.0, stamina: 8 },
+  { id: 'spitzhacke',     name: { de: 'Spitzhacke', en: 'Pickaxe' },            price: 420, kg: 2.20, depth: 0.22,  radius: 0.52, interval: 0.85, hard: 3, reach: 3.0, stamina: 9 },
 ];
 
 export const CONTAINERS = [

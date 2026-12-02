@@ -88,8 +88,9 @@ export function makeGenerator(seed) {
     if (m === 'feldstein' || m === 'grundgestein') { w1 = 0.1; w2 = 1; }
     else if (m === 'lehm') { w1 = 0.2; w3 = 1; }
     const wet = y < L.level + 0.35 || streamInfo(x, z).dx < 2.4;
-    if (d < 0.18 && ny > 0.5 && !wet) {
-      const g = Math.min(1, (ny - 0.5) / 0.3) * (1 - pathWeight(x, z)) * (1 - Math.max(0, d) / 0.18);
+    if (d < 0.07 && ny > 0.5 && !wet) {
+      // only undisturbed surface keeps grass – every dug spot turns to bare soil right away
+      const g = Math.min(1, (ny - 0.5) / 0.3) * (1 - pathWeight(x, z)) * (1 - sm(0.025, 0.07, d));
       w0 += g * 2.5;
     }
     if (d < 0.3 && ny < 0.75 && y > 2) w2 += (0.75 - ny) * 3.2;
