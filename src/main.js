@@ -241,6 +241,7 @@ async function buildGame(state) {
   const contViews = new ContainerViews(scene, grid, game, colliders);
   contViews.update();
   // position in front of the player on the ground (for putting containers down)
+  let wasClimbing = false;
   const frontSpot = (dist) => {
     const x = ctrl.x + Math.sin(camera.yaw) * dist, z = ctrl.z + Math.cos(camera.yaw) * dist;
     return { x, y: contViews.groundY(x, ctrl.y + 0.6, z), z, yaw: camera.yaw };
@@ -323,7 +324,12 @@ async function buildGame(state) {
     if (playing) {
       camera.rotate(input.dx, input.dy, 0.0022 * settings.sens, settings.invertY);
       const owned = TOOLS.filter((x) => s.tools.includes(x.id));
-      if (input.hit('KeyB')) { builder.toggle(); ui.toast(builder.active ? t('buildMode') : t('buildMode') + ' ✕'); }
+      if (input.hit('KeyB')) {
+        // building only with free hands and when not doing anything else
+        if (!builder.active && (game.held() || rig.digT >= 0 || wasClimbing || rig.barrowAnim)) ui.toast(t('buildBusy'), 'bad');
+        else { builder.toggle(); ui.toast(builder.active ? t('buildMode') : t('buildMode') + ' ✕'); }
+      }
+      if (builder.active && game.held()) builder.toggle(false);
       if (builder.active) {
         for (let i = 0; i < PLACEABLES.length; i++) if (input.hit('Digit' + (i + 1))) { builder.sel = i; builder.clearGhost(); }
         if (input.wheel) builder.cycle(input.wheel);
@@ -376,6 +382,7 @@ async function buildGame(state) {
     const facingLadder = lad && (sy * lad.fx + cy * lad.fz) > 0.2;
     const barrowHeld = game.holdingBarrow();
     let climbing = !!(facingLadder && (f > 0 || (!ctrl.grounded && f !== 0) || (!ctrl.grounded && ctrl.vy <= 0.1 && ctrl.y - lad.p.y > 0.2)));
+    wasClimbing = climbing;
     if (climbing && barrowHeld) { climbing = false; warnT -= dt; if (warnT <= 0) { ui.toast(t('noClimbBarrow'), 'bad'); warnT = 3; } }
     ctrl.maxStep = barrowHeld ? 0.22 : 0.5;
     if (climbing) { mx = r * cy * 0.3; mz = -r * sy * 0.3; }
@@ -516,7 +523,8 @@ async function buildGame(state) {
     if (flashlight) { headLamp.intensity = 55; headLamp.range = 42; headLamp.angle = 0.75; }
     else { headLamp.intensity = lampOn ? 12 : 0; headLamp.range = 16; headLamp.angle = 1.1; }
     builder.updateLights(ctrl.x, ctrl.z);
-    headLamp.position.set(ctrl.x, ctrl.y + 1.75, ctrl.z);
+    // lamp sits just in front of the face, so it never lights the character's own head/neck from inside
+    { const hl = Math.hypot(fw.x, fw.z) || 1; headLamp.position.set(ctrl.x + fw.x / hl * 0.35, ctrl.y + 1.75, ctrl.z + fw.z / hl * 0.35); }
     headLamp.direction.set(fw.x, fw.y, fw.z);
     scene.environmentIntensity = (0.15 + dayF * 0.85) * (1 - under * 0.75);
     hemi.intensity = (0.08 + dayF * 0.24) * (1 - under * 0.7);
