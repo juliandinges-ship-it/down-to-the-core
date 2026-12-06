@@ -115,6 +115,7 @@ export const PLACEABLES = [
   { id: 'station',     name: { de: 'Übergabestation', en: 'Transfer station' }, desc: { de: 'Verkauft angeliefertes Material automatisch (8 % Gebühr) – neben den Aufzug oben oder ans Bandende', en: 'Sells delivered material automatically (8 % fee) – next to the lift top or at a belt end' }, price: 1500 },
   { id: 'pumpe',       name: { de: 'Wasserpumpe', en: 'Water pump' }, desc: { de: 'Ab ca. 250 m dringt Wasser ein – pumpt 0,8 m/min ab (braucht Strom)', en: 'From about 250 m water seeps in – pumps 0.8 m/min (needs power)' }, price: 3000 },
   { id: 'luefter',     name: { de: 'Grubenlüfter', en: 'Mine fan' }, desc: { de: 'Ab ca. 450 m sammelt sich Gas – frische Luft im Umkreis von 40 m (braucht Strom)', en: 'From about 450 m gas builds up – fresh air within 40 m (needs power)' }, price: 2000 },
+  { id: 'tbm',         name: { de: 'Tunnelbohrmaschine', en: 'Tunnel boring machine' }, desc: { de: 'Bohrt selbstständig senkrecht nach unten durch jedes Gestein bis zum Kern (Härte 12, braucht Strom). Übergabestation neben dem Startpunkt verkauft die Ausbeute automatisch', en: 'Bores straight down through any rock to the core on its own (hardness 12, needs power). A transfer station next to its start sells the yield automatically' }, price: 8000000 },
   { id: 'generator',   name: { de: 'Generator', en: 'Generator' }, desc: { de: 'Erzeugt Strom aus Kohle (bis 50 kg Tank) – versorgt Elektrowerkzeuge im Umkreis von 30 m', en: 'Makes power from coal (50 kg tank) – powers electric tools within 30 m' }, price: 800 },
   { id: 'verteiler',   name: { de: 'Stromverteiler', en: 'Power junction' }, desc: { de: 'Leitet Strom weiter: verbindet sich bis 30 m mit Generator/anderen Verteilern', en: 'Extends power: links up to 30 m to a generator/other junctions' }, price: 40 },
   { id: 'aufzug',      name: { de: 'Seilwinden-Aufzug', en: 'Winch lift' }, desc: { de: 'Über einen Schacht (mind. 1,1 m breit, 2,5 m tief) setzen – Seilwinde 1,6 m/s bis 120 m; schneller/tiefer mit Antrieben unter Ausrüstung', en: 'Place over a shaft (min. 1.1 m wide, 2.5 m deep) – winch 1.6 m/s to 120 m; faster/deeper with drives under equipment' }, price: 350 },
@@ -174,6 +175,16 @@ export const GOALS = [
     text: { de: 'Stelle eine Übergabestation neben den Aufzug oben – sie verkauft automatisch.', en: 'Put a transfer station next to the lift top – it sells automatically.' } },
   { id: 'depth150', reward: 500, check: (s) => (s.stats.maxDepth || 0) >= 150,
     text: { de: 'Erreiche die Kalksteinregion (150 m).', en: 'Reach the limestone region (150 m).' } },
+  { id: 'pump',     reward: 1000, check: (s) => s.placed.some((p) => p.t === 'pumpe'),
+    text: { de: 'Ab 250 m dringt Wasser ein – stelle eine Wasserpumpe auf.', en: 'From 250 m water seeps in – set up a water pump.' } },
+  { id: 'depth450', reward: 3000, check: (s) => (s.stats.maxDepth || 0) >= 450,
+    text: { de: 'Erreiche die Kristallregion (450 m) – dort brauchst du einen Grubenlüfter.', en: 'Reach the crystal region (450 m) – you will need a mine fan there.' } },
+  { id: 'depth1000', reward: 20000, check: (s) => (s.stats.maxDepth || 0) >= 1000,
+    text: { de: 'Erreiche die Vulkanregion (1.000 m) – denk an Hitzeschutz.', en: 'Reach the volcanic region (1,000 m) – think about heat protection.' } },
+  { id: 'tbm',      reward: 100000, check: (s) => s.placed.some((p) => p.t === 'tbm'),
+    text: { de: 'Stelle eine Tunnelbohrmaschine auf – nur sie kommt durch den Erdkern.', en: 'Set up a tunnel boring machine – only it gets through the core.' } },
+  { id: 'core',     reward: 0, check: (s) => (s.stats.coreSold || 0) >= 100,
+    text: { de: 'Fördere und verkaufe 100 kg Kernmetall aus dem Inneren Erdkern.', en: 'Mine and sell 100 kg of core metal from the inner core.' } },
 ];
 
 

@@ -152,6 +152,21 @@ export function buildPlaceable(scene, type, opts = {}) {
   if (type === 'aufzug') { root.dispose(); return buildLift(scene, { ghostMat: ghost }); }
   if (type === 'generator' || type === 'verteiler') { root.dispose(); return buildPowerPlaceable(scene, type, ghost); }
   if (['trichter', 'band', 'sieb', 'station', 'pumpe', 'luefter'].includes(type)) { root.dispose(); return buildLogistics(scene, type, ghost); }
+  if (type === 'tbm') {
+    // vertical boring machine: drive unit on top, shield body, rotating cutter head below (origin = ground)
+    const p = mat(pwrMat()), d = mat(m.steelDark), st = mat(m.steel);
+    cyl('tbmShield', 2.5, 2.6, 2.2, root, [0, 1.1, 0], p, null, 24, cast);
+    cyl('tbmRing', 2.7, 2.7, 0.18, root, [0, 2.15, 0], d, null, 24, cast);
+    box('tbmDrive', 1.4, 0.9, 1.4, root, [0, 2.7, 0], d, null, cast);
+    cyl('tbmMotor', 0.9, 0.9, 0.7, root, [0, 3.45, 0], p, null, 16, cast);
+    box('tbmCab', 0.9, 0.8, 0.7, root, [1.05, 2.6, 0], p, null, cast);
+    box('tbmWin', 0.7, 0.4, 0.02, root, [1.05, 2.7, 0.36], mat(m.window || m.steel), null, false);
+    const head = cyl('tbmHead', 2.55, 2.4, 0.35, root, [0, -0.17, 0], d, null, 24, cast);
+    for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; cyl('tbmTooth', 0.0, 0.18, 0.3, head, [Math.cos(a) * 0.95, -0.25, Math.sin(a) * 0.95], st, [Math.PI, 0, 0], 6, cast); }
+    cyl('tbmPipe', 0.35, 0.35, 3.2, root, [-1.0, 2.2, 0.6], st, null, 10, cast);
+    root.metadata = { head };
+    return root;
+  }
   if (type === 'grubenlampe') {
     // caged bulb on a small bracket; the root sits on the surface, the lamp points along the surface normal (set by the caller)
     if (!lampMat) lampMat = pbr('liftLampMat', { color: '#fff3d0', emissive: '#ffe2a0', roughness: 0.3 });

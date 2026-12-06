@@ -92,6 +92,38 @@ export class Game {
   carried() { return this.loadOf(this.s.carry); }
   capacity() { return this.handsCap(); }
   maxStamina() { return 100 + 15 * this.s.skills.ausdauer; }
+  // ---- tunnel boring machine: bores straight down 0.35 m/s, 18 kg per 0.3 m into its buffer ----
+  tbmTick(dt) {
+    const s = this.s;
+    for (const p of s.placed) {
+      if (p.t !== 'tbm' || !p.on) continue;
+      if (!p.load) p.load = {};
+      const st = s.placed.find((q) => q.t === 'station' && Math.hypot(q.x - p.ox, q.z - p.oz) < 4.5 && Math.abs(q.y - p.oy) < 2);
+      // built-in vertical conveyor: yield goes straight up into a station next to the start point
+      if (st) { if (!st.load) st.load = {}; for (const m in p.load) { st.load[m] = r3((st.load[m] || 0) + p.load[m]); } p.load = {}; }
+      const buf = Object.values(p.load).reduce((a, b) => a + b, 0);
+      if (buf >= 200) { p.state = 'full'; continue; }
+      // power comes down the machine's own supply line from where it started
+      const g = this.powerSource(p.ox ?? p.x, p.oy ?? p.y, p.oz ?? p.z);
+      if (!g) { p.state = 'noPower'; continue; }
+      p.state = 'run';
+      p.acc = (p.acc || 0) + 0.35 * dt;
+      while (p.acc >= 0.3) {
+        p.acc -= 0.3;
+        const by = p.y - 1.1;
+        const mat = this.world.materialAt(p.x, by, p.z);
+        if ((MATERIALS[mat] || {}).hardness >= 99) { p.on = false; p.state = 'core'; this.emit({ type: 'tbm', on: false, core: true }); break; }
+        this.world.dig(p.x, by, p.z, 1.45, 3); s.digs.push([p.x, r3(by), p.z, 1.45, 3]);
+        p.load[mat] = r3((p.load[mat] || 0) + 18);
+        if (!s.stats.found) s.stats.found = {};
+        if (!s.stats.found[mat]) { s.stats.found[mat] = 1; this.emit({ type: 'found', mat }); }
+        p.y = r3(p.y - 0.3);
+        g.fuel = Math.max(0, r3(g.fuel - 0.05));
+        if (this.world.depthAt) s.stats.maxDepth = Math.max(s.stats.maxDepth || 0, r3(this.world.depthAt(p.x, p.y, p.z)));
+        s.stats.minY = Math.min(s.stats.minY ?? 1e9, r3(p.y - 1.5));
+      }
+    }
+  }
   // ---- hazards of the depth ----
   // water: seeps in below 250 m and rises above the deepest dug point; powered pumps remove it
   // gas: below 450 m the air gets worse unless a powered fan is within 40 m
@@ -228,7 +260,7 @@ export class Game {
         if (!this.isOpen()) return this.fail('closed');
         const loads = this.sellLoads(cmd.near || []);
         let total = 0, kg = 0;
-        for (const L of loads) for (const m in L) { total += L[m] * this.sellPrice(m); kg += L[m]; }
+        for (const L of loads) for (const m in L) { total += L[m] * this.sellPrice(m); kg += L[m]; if (m === 'kernmetall') s.stats.coreSold = r3((s.stats.coreSold || 0) + L[m]); }
         if (kg <= 0) return this.fail('nothingToSell');
         total = Math.round(total * 100) / 100;
         s.money = Math.round((s.money + total) * 100) / 100;
@@ -295,6 +327,7 @@ export class Game {
         if (!this.world.insideProperty(cmd.x, cmd.z)) return this.fail('outside');
         s.items[cmd.item]--;
         const p = { t: cmd.item, x: r3(cmd.x), y: r3(cmd.y), z: r3(cmd.z), yaw: r3(cmd.yaw), h: r3(cmd.h || 0) };
+        if (p.t === 'tbm') { p.ox = p.x; p.oy = p.y; p.oz = p.z; p.on = false; p.acc = 0; p.load = {}; }
         s.placed.push(p);
         this.emit({ type: 'placed', p, index: s.placed.length - 1 });
         return { ok: true, p };
@@ -319,6 +352,10 @@ export class Game {
         g.fuel = r3((g.fuel || 0) + k); src.kohle = r3(have - k); if (src.kohle <= 0) delete src.kohle;
         this.emit({ type: 'refueled', kg: k, fuel: g.fuel });
         return { ok: true, kg: k };
+      }
+      case 'tbmToggle': {
+        const p = s.placed[cmd.index]; if (!p || p.t !== 'tbm') return this.fail('invalid');
+        p.on = !p.on; this.emit({ type: 'tbm', on: p.on }); return { ok: true, on: p.on };
       }
       case 'equip': {
         if (!s.tools.includes(cmd.id)) return this.fail('invalid');

@@ -37,6 +37,7 @@ export class Builder {
     if (p.t === 'grubenlampe') orientToNormal(node, decodeNormal(p.h));
     const o = { node, light: null, collider: null, p };
     if (p.t === 'stuetze') { o.collider = { x: p.x, z: p.z, r: 0.12, prop: true }; this.col.push(o.collider); }
+    if (p.t === 'tbm') { o.collider = { x: p.x, z: p.z, r: 1.4, prop: true }; this.col.push(o.collider); }
     if (['trichter', 'sieb', 'station', 'pumpe', 'luefter'].includes(p.t)) { o.collider = { x: p.x, z: p.z, r: p.t === 'station' ? 1.1 : 0.6, prop: true }; this.col.push(o.collider); }
     if (p.t === 'band') {
       // three little lumps that ride along when the belt carries something
@@ -147,6 +148,14 @@ export class Builder {
         if (mat && b.material !== mat) b.material = mat;
         if (moving) { b.position.z += dt * 1.6; if (b.position.z > 1) b.position.z -= 2; }
       }
+    }
+  }
+  // follow the boring machines down their holes, spin the cutter head while running
+  syncTbm(dt) {
+    for (const o of this.objs) {
+      if (!o.p || o.p.t !== 'tbm') continue;
+      o.node.position.y = o.p.y;
+      if (o.p.on && o.p.state === 'run' && o.node.metadata && o.node.metadata.head) o.node.metadata.head.rotation.y += dt * 2.5;
     }
   }
   nearPlaced(types, px, py, pz, r = 2.2) {
@@ -275,7 +284,7 @@ export class Builder {
   checkSupport(game) {
     for (let i = game.s.placed.length - 1; i >= 0; i--) {
       const p = game.s.placed[i];
-      if (p.t === 'aufzug') continue; // stands over its shaft on purpose
+      if (p.t === 'aufzug' || p.t === 'tbm') continue; // stand over their shafts on purpose
       if (p.t === 'grubenlampe') { const n = decodeNormal(p.h); if (!this.grid.solid(p.x - n[0] * 0.15, p.y - n[1] * 0.15, p.z - n[2] * 0.15)) game.dispatch({ type: 'unplace', index: i, auto: true }); continue; }
       if (!this.grid.solid(p.x, p.y - 0.12, p.z) && !this.grid.solid(p.x + 0.15, p.y - 0.12, p.z) && !this.grid.solid(p.x - 0.15, p.y - 0.12, p.z)) {
         game.dispatch({ type: 'unplace', index: i, auto: true });

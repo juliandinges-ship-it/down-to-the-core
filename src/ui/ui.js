@@ -207,6 +207,20 @@ export class UI {
     this.panel = { kind: 'click', el: p, rebuild() {} };
   }
 
+  // end of the game: stats + keep playing
+  victory(s, onClose) {
+    if (document.pointerLockElement) document.exitPointerLock();
+    this.openPanel('victory', t('victoryTitle'), t('victoryText'), (b) => {
+      const st = s.stats, nf = (v) => Math.round(v).toLocaleString(getLang() === 'de' ? 'de-DE' : 'en-US');
+      b.appendChild(h('div', 'settings', `
+        <h3>${s.name}</h3>
+        <p>${t('day')}: <b>${s.day}</b> · ${t('depth')}: <b>${nf(st.maxDepth || 0)} m</b></p>
+        <p>${getLang() === 'de' ? 'Gegraben' : 'Dug'}: <b>${nf(st.dugKg)} kg</b> · ${getLang() === 'de' ? 'Verkauft' : 'Sold'}: <b>${nf(st.soldKg)} kg</b></p>
+        <p>${getLang() === 'de' ? 'Verdient' : 'Earned'}: <b>${eur(st.earned)}</b> · ${getLang() === 'de' ? 'Materialien entdeckt' : 'Materials found'}: <b>${Object.keys(st.found || {}).length}</b></p>`));
+      const btns = h('div', 'menubtns'); const x = h('button', 'buy big', t('keepPlaying')); x.onclick = () => this.close(); btns.appendChild(x); b.appendChild(btns);
+    }, onClose);
+  }
+
   openMenu(cb) {
     const st = this.settings;
     this.openPanel('menu', t('paused'), '', (b) => {

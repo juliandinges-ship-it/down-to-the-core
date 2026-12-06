@@ -247,6 +247,7 @@ async function buildGame(state) {
       setTimeout(() => { ui.close(); doSave(true); startGame(state); }, 600);
     }
     if (ev.type === 'found' && !['erde', 'lehm', 'feldstein'].includes(ev.mat)) ui.toast(`${t('newMaterial')}: ${tn(MATERIALS[ev.mat].name)} · ${eur(game.sellPrice(ev.mat))}/kg`, 'good');
+    if (ev.type === 'tbm' && ev.core) ui.toast(t('tbmCore'), 'good');
     if (ev.type === 'goal') { ui.toast(`✓ ${t('goalDone')}${ev.goal.reward ? ' · +' + eur(ev.goal.reward) : ''}`, 'good'); sfx.coins(); }
   });
   const builder = new Builder(scene, grid, game, colliders);
@@ -430,6 +431,8 @@ async function buildGame(state) {
       const onP = builder.liftAt(ctrl.x, ctrl.y, ctrl.z);
       for (const o of builder.lifts()) { if (o === onP) continue; const tgt = logi.autoTarget(o.lift); if (tgt !== null) builder.callLift(o, tgt); }
     }
+    if (playing || !ui.isOpen()) game.tbmTick(dt);
+    builder.syncTbm(dt);
     builder.animateBelts(dt, logi.flow, M().gravelHeap);
     ctrl.floors = builder.tickLifts(dt, ctrl); contViews.floors = ctrl.floors;
     if (builder.moving !== liftWasMoving) { sfx.liftClunk(); liftWasMoving = builder.moving; }
@@ -487,7 +490,8 @@ async function buildGame(state) {
     autoT += dt; if (autoT > 120) { autoT = 0; doSave(true); }
     autoSoldT += dt; if (autoSoldT > 15) { autoSoldT = 0; if (autoSoldAcc > 0) { ui.toast(`${t('autoSold')}: +${eur(autoSoldAcc)}`, 'good'); sfx.coins(); autoSoldAcc = 0; } }
     cableT -= dt; if (cableT <= 0) {
-      cableT = 1; builder.updateCables(); terrain.setLamps(builder.lampPoints(), ctrl.x, ctrl.y, ctrl.z);
+      cableT = 1; builder.updateCables();
+      if (!s.won && (s.stats.coreSold || 0) >= 100) { s.won = true; doSave(true); input.unlock(); ui.victory(s, () => relockAfterClose()); sfx.coins(); } terrain.setLamps(builder.lampPoints(), ctrl.x, ctrl.y, ctrl.z);
       let gd = 99; for (const p of s.placed) if (p.t === 'generator' && p.fuel > 0) gd = Math.min(gd, Math.hypot(p.x - ctrl.x, p.y - ctrl.y, p.z - ctrl.z));
       setGenHum(gd < 25 ? 1 - gd / 25 : 0);
     }
@@ -573,7 +577,12 @@ async function buildGame(state) {
     }
     const callLift = !onLift && !builder.active ? builder.liftNear(ctrl.x, ctrl.y, ctrl.z) : null;
     const genI = !onLift && !callLift && !builder.active ? builder.generatorNear(ctrl.x, ctrl.y, ctrl.z) : -1;
-    const logiI = !onLift && !callLift && genI < 0 && !builder.active ? builder.nearPlaced(['trichter', 'station', 'sieb'], ctrl.x, ctrl.y, ctrl.z) : -1;
+    const tbmI = !onLift && !callLift && genI < 0 && !builder.active ? builder.nearPlaced(['tbm'], ctrl.x, ctrl.y, ctrl.z, 3.2) : -1;
+    if (tbmI >= 0) {
+      const tp = s.placed[tbmI], st = tp.state || 'off';
+      pr.push(['E', `${tp.on ? t('tbmStop') : t('tbmStart')} · ${Math.round(grid.heightAt(tp.x, tp.z) - tp.y)} m · ${t('tbm_' + (tp.on ? st : 'off'))}`]);
+    }
+    const logiI = !onLift && !callLift && genI < 0 && tbmI < 0 && !builder.active ? builder.nearPlaced(['trichter', 'station', 'sieb'], ctrl.x, ctrl.y, ctrl.z) : -1;
     if (logiI >= 0) {
       const lp = s.placed[logiI], amt = loadSum(lp.load || {});
       const nm = tn(PLACEABLES.find((x) => x.id === lp.t).name);
@@ -584,7 +593,7 @@ async function buildGame(state) {
       pr.push([(src.kohle || 0) > 0 ? 'E' : '⚡', `${t('genInfo')}: ${fmtKg(gp.fuel || 0)} / 50 kg${(src.kohle || 0) > 0 ? ' · ' + t('refuel') : ''}`]);
     }
     if (callLift) pr.push(['E', `${t('liftCall')} (${Math.round(-callLift.o.lift.y)} m)`]);
-    if (onLift || callLift || genI >= 0) { /* lift / generator prompts only */ }
+    if (onLift || callLift || genI >= 0 || tbmI >= 0) { /* lift / generator / TBM prompts only */ }
     else if (nearPile) pr.push(['E', settings.lang === 'en' ? 'Pick up load' : 'Ladung aufsammeln']);
     else if (near) pr.push(['E', near.id === 'shop' ? t('shop') : near.id === 'buyer' ? t('buyer') : t('houseAction')]);
     const heldNow = game.held();
@@ -592,7 +601,8 @@ async function buildGame(state) {
     else if (nearCont) pr.push(['G', `${contName(nearCont)} ${t('take').toLowerCase()} · ${game.loadOf(nearCont.load).toFixed(1)} / ${game.capOf(nearCont).toFixed(0)} kg`]);
     if (darkNow && !flashlight && !builder.active) pr.push(['F', s.gear.includes('taschenlampe') ? t('lampHint') : t('lampBuy')]);
     ui.prompt(pr.length ? pr : null);
-    if (playing && genI >= 0 && input.hitAction('interact')) game.dispatch({ type: 'refuel', index: genI });
+    if (playing && tbmI >= 0 && input.hitAction('interact')) { game.dispatch({ type: 'tbmToggle', index: tbmI }); sfx.liftClunk(); }
+    else if (playing && genI >= 0 && input.hitAction('interact')) game.dispatch({ type: 'refuel', index: genI });
     else if (playing && callLift && input.hitAction('interact')) { builder.callLift(callLift.o, callLift.rel); sfx.click(); }
     else if (playing && onLift && (input.hitAction('interact') || input.hit('KeyQ'))) {
       const L = onLift.lift, q = input.hit('KeyQ');
