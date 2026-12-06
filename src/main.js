@@ -403,6 +403,7 @@ async function buildGame(state) {
     if (climbing && barrowHeld) { climbing = false; warnT -= dt; if (warnT <= 0) { ui.toast(t('noClimbBarrow'), 'bad'); warnT = 3; } }
     ctrl.maxStep = barrowHeld ? 0.22 : 0.5;
     if (climbing) { mx = r * cy * 0.3; mz = -r * sy * 0.3; }
+    ctrl.floors = builder.tickLifts(dt, ctrl);
     const ev = ctrl.update(dt, { mx, mz, jump: playing && !climbing && !barrowHeld && !ctrl.crouch && input.hitAction('jump') && s.stamina > 5, jumpSpeed: 6.2, ladder: climbing ? lad : null, climb: f }, climbing ? 1.5 : speed);
     if (ev.jump) s.stamina = Math.max(0, s.stamina - 5);
     if (sprint) { s.stamina = Math.max(0, s.stamina - 11 * dt); regenDelay = 0.6; }
@@ -503,14 +504,29 @@ async function buildGame(state) {
     const nearCont = contViews.nearest(ctrl.x, ctrl.y, ctrl.z, 2.0);
     const contName = (c) => tn(CONTAINERS.find((x) => x.id === c.id).name);
     const pr = [];
-    if (nearPile) pr.push(['E', settings.lang === 'en' ? 'Pick up load' : 'Ladung aufsammeln']);
+    // lift: standing on a platform takes over E (and Q)
+    const onLift = !builder.active ? builder.liftAt(ctrl.x, ctrl.y, ctrl.z) : null;
+    if (onLift) {
+      const L = onLift.lift, atTop = L.y > -0.05, depthTxt = `${Math.round(-L.y)} m`;
+      if (L.target !== null) pr.push(['E', `${t('liftStop')} · ${depthTxt}`]);
+      else if (atTop) pr.push(['E', t('liftDown')]);
+      else { pr.push(['E', `${t('liftUp')} · ${depthTxt}`]); if (L.y > L.bottom + 0.05) pr.push(['Q', t('liftDown')]); }
+    }
+    if (onLift) { /* lift prompts only */ }
+    else if (nearPile) pr.push(['E', settings.lang === 'en' ? 'Pick up load' : 'Ladung aufsammeln']);
     else if (near) pr.push(['E', near.id === 'shop' ? t('shop') : near.id === 'buyer' ? t('buyer') : t('houseAction')]);
     const heldNow = game.held();
     if (heldNow) pr.push(['G', `${contName(heldNow)} ${t('putDownShort')}`]);
     else if (nearCont) pr.push(['G', `${contName(nearCont)} ${t('take').toLowerCase()} · ${game.loadOf(nearCont.load).toFixed(1)} / ${game.capOf(nearCont).toFixed(0)} kg`]);
     if (darkNow && !flashlight && !builder.active) pr.push(['F', s.gear.includes('taschenlampe') ? t('lampHint') : t('lampBuy')]);
     ui.prompt(pr.length ? pr : null);
-    if (playing && input.hitAction('interact')) {
+    if (playing && onLift && (input.hitAction('interact') || input.hit('KeyQ'))) {
+      const L = onLift.lift, q = input.hit('KeyQ');
+      if (L.target !== null) builder.rideLift(onLift, 0);
+      else if (q) builder.rideLift(onLift, -1);
+      else builder.rideLift(onLift, L.y > -0.05 ? -1 : 1);
+      sfx.click();
+    } else if (playing && input.hitAction('interact')) {
       if (nearPile) { game.dispatch({ type: 'pickup', items: nearPile.items }); nearPile.mesh.dispose(); piles.splice(piles.indexOf(nearPile), 1); ui.toast(t('pickup'), 'good'); }
       else if (near && near.id === 'shop') { ui.openShop(game, act, relockAfterClose); input.unlock(); }
       else if (near && near.id === 'buyer') { ui.openBuyer(game, act, relockAfterClose, scaleNear); input.unlock(); }

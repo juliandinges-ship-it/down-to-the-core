@@ -1,5 +1,5 @@
 // Build mode: placing ladders, timber props and work lights; ladder climbing helper.
-import { buildPlaceable, LADDER } from '../render/models.js';
+import { buildPlaceable, LADDER, LIFT, setLiftGeometry } from '../render/models.js';
 import { addCaster } from '../render/geo.js';
 import { PLACEABLES } from '../data/catalog.js';
 
@@ -27,6 +27,11 @@ export class Builder {
     node.position.set(p.x, p.y, p.z); node.rotation.y = p.yaw;
     const o = { node, light: null, collider: null };
     if (p.t === 'stuetze') { o.collider = { x: p.x, z: p.z, r: 0.12, prop: true }; this.col.push(o.collider); }
+    if (p.t === 'aufzug') {
+      o.lift = { p, y: Math.min(0, p.py || 0), bottom: this.scanBottom(p.x, p.y, p.z, p.yaw), target: null };
+      o.lift.y = Math.max(o.lift.bottom, o.lift.y);
+      setLiftGeometry(node, o.lift.y, o.lift.bottom);
+    }
     if (p.t === 'baustrahler') {
       // light source just in front of the lens, aimed forward and tilted down like the lamp head
       node.computeWorldMatrix(true);
@@ -78,29 +83,95 @@ export class Builder {
       h = up ? Math.max(1.0, up.t + 0.08) : 2.4;
     }
     const yaw = it.id === 'leiter' ? camYaw : camYaw + this.rot;
-    const floor = aim.n[1] > 0.55;
-    const reach = Math.hypot(aim.x - px, aim.z - pz) < 4.2 && Math.abs(aim.y - py) < 3.5;
+    let floor = aim.n[1] > 0.55;
+    let reach = Math.hypot(aim.x - px, aim.z - pz) < 4.2 && Math.abs(aim.y - py) < 3.5;
+    let liftTop = null, liftShaft = true;
+    if (it.id === 'aufzug') {
+      // sits on the rim of a shaft: top = highest ground just outside the footprint; needs ≥ 2.5 m free shaft
+      const c = Math.cos(yaw), sn = Math.sin(yaw), e = LIFT.half + 0.35;
+      let top = -1e9;
+      for (const [lx, lz] of [[-e, -e], [e, -e], [-e, e], [e, e]]) {
+        const hx = aim.x + lx * c + lz * sn, hz = aim.z - lx * sn + lz * c;
+        const r = this.grid.raycast(hx, py + 4, hz, 0, -1, 0, 12); if (r) top = Math.max(top, r.y);
+      }
+      if (top < -1e8) top = py;
+      liftTop = top;
+      liftShaft = this.scanBottom(aim.x, top, aim.z, yaw) <= -2.5;
+      floor = true; reach = Math.hypot(aim.x - px, aim.z - pz) < 6;
+    }
     const own = this.game.world.insideProperty(aim.x, aim.z);
     const free = this.game.s.placed.every((p) => Math.hypot(p.x - aim.x, p.z - aim.z) > 0.45 || Math.abs(p.y - aim.y) > 1);
-    this.valid = floor && reach && own && free && count > 0;
-    this.reason = count <= 0 ? 'noItem' : !own ? 'outside' : !floor ? 'notFloor' : !reach ? 'tooFar' : !free ? 'occupied' : '';
+    this.valid = floor && reach && own && free && count > 0 && liftShaft;
+    this.reason = count <= 0 ? 'noItem' : !own ? 'outside' : !liftShaft ? 'noShaft' : !floor ? 'notFloor' : !reach ? 'tooFar' : !free ? 'occupied' : '';
     if (!this.ghost || this.ghostType !== it.id || (it.id === 'stuetze' && Math.abs(this.ghostH - h) > 0.05)) {
       this.clearGhost();
       this.ghost = buildPlaceable(this.scene, it.id, { ghostMat: this.ghostOk, h });
       this.ghostType = it.id; this.ghostH = h;
     }
     this.ghost.setEnabled(true);
-    this.ghost.position.set(aim.x, aim.y - 0.02, aim.z);
+    const gy = liftTop !== null ? liftTop : aim.y - 0.02;
+    this.ghost.position.set(aim.x, gy, aim.z);
     this.ghost.rotation.y = yaw;
     const gm = this.valid ? this.ghostOk : this.ghostBad;
     for (const m of this.ghost.getChildMeshes()) m.material = gm;
-    this.target = { item: it.id, x: aim.x, y: aim.y - 0.02, z: aim.z, yaw, h };
+    this.target = { item: it.id, x: aim.x, y: gy, z: aim.z, yaw, h };
+  }
+
+  // ---- lifts ----
+  // Free shaft depth below a lift footprint (negative, relative to the shaft top), limited by the cable length.
+  scanBottom(x, top, z, yaw) {
+    // probe a circle of r = 0.5 m (the platform may touch the wall a little; works for round shafts)
+    const pts = [[x, z]];
+    for (let a = 0; a < 8; a++) pts.push([x + Math.cos(a * Math.PI / 4) * 0.5, z + Math.sin(a * Math.PI / 4) * 0.5]);
+    let free = 0;
+    for (let d = 0.1; d <= LIFT.maxDepth; d += 0.1) {
+      const y = top - d;
+      if (pts.some(([px, pz]) => this.grid.solid(px, y - 0.04, pz))) break;
+      free = d;
+    }
+    return -free;
+  }
+  lifts() { return this.objs.filter((o) => o.lift); }
+  // the lift whose platform the player is standing on
+  liftAt(px, py, pz) {
+    for (const o of this.lifts()) {
+      const p = o.lift.p, dx = px - p.x, dz = pz - p.z, c = Math.cos(p.yaw), s = Math.sin(p.yaw);
+      const lx = dx * c - dz * s, lz = dx * s + dz * c;
+      if (Math.abs(lx) < LIFT.half + 0.05 && Math.abs(lz) < LIFT.half + 0.05 && Math.abs(py - (p.y + o.lift.y)) < 0.4) return o;
+    }
+    return null;
+  }
+  // start/stop: dir +1 up to the top, -1 down to the bottom, 0 stop
+  rideLift(o, dir) {
+    const L = o.lift;
+    if (dir === 0) { L.target = null; return; }
+    L.bottom = this.scanBottom(L.p.x, L.p.y, L.p.z, L.p.yaw);
+    L.target = dir > 0 ? 0 : L.bottom;
+  }
+  // move platforms; carries the player standing on one. Returns platform floors for the controller.
+  tickLifts(dt, ctrl) {
+    const floors = [];
+    for (const o of this.lifts()) {
+      const L = o.lift, p = L.p;
+      if (L.target !== null) {
+        const onIt = this.liftAt(ctrl.x, ctrl.y, ctrl.z) === o;
+        const step = Math.sign(L.target - L.y) * Math.min(Math.abs(L.target - L.y), LIFT.speed * dt);
+        L.y += step;
+        if (onIt) { ctrl.y += step; if (step > 0) ctrl.vy = Math.max(ctrl.vy, 0); }
+        if (Math.abs(L.target - L.y) < 1e-4) { L.y = L.target; L.target = null; this.game.emit({ type: 'liftArrived', top: L.y > -0.05 }); }
+        p.py = Math.round(L.y * 1000) / 1000;
+        setLiftGeometry(o.node, L.y, L.bottom);
+      }
+      floors.push({ x: p.x, z: p.z, yaw: p.yaw, half: LIFT.half + 0.05, y: p.y + L.y });
+    }
+    return floors;
   }
 
   // Objects whose ground was dug away go back to storage.
   checkSupport(game) {
     for (let i = game.s.placed.length - 1; i >= 0; i--) {
       const p = game.s.placed[i];
+      if (p.t === 'aufzug') continue; // stands over its shaft on purpose
       if (!this.grid.solid(p.x, p.y - 0.12, p.z) && !this.grid.solid(p.x + 0.15, p.y - 0.12, p.z) && !this.grid.solid(p.x - 0.15, p.y - 0.12, p.z)) {
         game.dispatch({ type: 'unplace', index: i, auto: true });
       }

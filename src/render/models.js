@@ -1,6 +1,6 @@
 // Procedural props: hand tools and buckets (placeholders until real models are imported).
 import { box, cyl, sphere, addCaster } from './geo.js';
-import { M } from './materials.js';
+import { M, pbr } from './materials.js';
 import { hasModel, place, localPoint } from './library.js';
 
 // Tool node: grip at origin, tool extends along local -y.
@@ -106,6 +106,7 @@ export function buildPlaceable(scene, type, opts = {}) {
   const cast = !ghost;
   const mat = (x) => ghost || x;
   const root = new BABYLON.TransformNode('pl_' + type, scene);
+  if (type === 'aufzug') { root.dispose(); return buildLift(scene, { ghostMat: ghost }); }
   const lib = { leiter: 'bauteil_leiter', stuetze: 'bauteil_stuetze', baustrahler: 'bauteil_baustrahler' }[type];
   if (lib && hasModel(lib)) {
     const o = { cast, material: ghost || undefined };
@@ -256,4 +257,55 @@ function buildWheelbarrowProc(scene) {
     box('legB', 0.04, 0.38, 0.04, root, [sx * 0.22, 0.2, -0.2], m.steel);
   }
   return { root, wheel, fill, dims: { bottom: 0.4, rim: 0.64, w: 0.5, d: 0.72, cz: 0.05, wheelR: 0.19, wheelZ: 0.62, gripZ: -0.72, gripY: 0.69, col: 0.42 } };
+}
+
+// ---- Lift (Seilwinden-Aufzug) ----
+// Frame at the shaft top, guide rails down to the bottom, a platform that moves on them.
+// root origin = shaft top centre (ground level). Platform floor 1.1 × 1.1 m, open towards -z (entrance).
+export const LIFT = { half: 0.55, speed: 1.6, maxDepth: 120 };
+let paintMat = null;
+export function buildLift(scene, opts = {}) {
+  const m = M(), ghost = opts.ghostMat;
+  if (!paintMat) paintMat = pbr('liftPaint', { color: '#d9a31f', metallic: 0.3, roughness: 0.55 });
+  const steel = ghost || m.steel, dark = ghost || m.steelDark, paint = ghost || paintMat, rope = ghost || m.rope;
+  const cast = !ghost;
+  const root = new BABYLON.TransformNode('lift', scene);
+  // head frame: 4 posts, top beams, winch
+  const H = 2.9, o = 0.78;
+  for (const [x, z] of [[-o, -o], [o, -o], [-o, o], [o, o]]) box('liftPost', 0.1, H, 0.1, root, [x, H / 2, z], paint, null, cast);
+  box('liftBeamX1', 1.66, 0.12, 0.12, root, [0, H, -o], paint, null, cast);
+  box('liftBeamX2', 1.66, 0.12, 0.12, root, [0, H, o], paint, null, cast);
+  box('liftBeamZ', 0.12, 0.12, 1.66, root, [0, H + 0.12, 0], paint, null, cast);
+  cyl('liftDrum', 0.34, 0.34, 0.5, root, [0, H + 0.36, 0], dark, [0, 0, Math.PI / 2], 16, cast);
+  box('liftMotor', 0.3, 0.26, 0.34, root, [0.42, H + 0.36, 0], dark, null, cast);
+  // guide rails (unit height, hanging down from the top; scaled to shaft depth)
+  const rails = [];
+  for (const x of [-0.55, 0.55]) { rails.push(box('liftRail', 0.07, 1, 0.07, root, [x, 0, o - 0.06], steel, null, false)); }
+  // platform
+  const plat = new BABYLON.TransformNode('liftPlatform', scene); plat.parent = root;
+  box('liftFloor', 1.1, 0.06, 1.1, plat, [0, -0.03, 0], dark, null, cast);
+  for (const x of [-0.53, 0.53]) {
+    box('liftRailSide', 0.04, 0.04, 1.06, plat, [x, 1.0, 0], paint, null, cast);
+    box('liftRailSideLow', 0.04, 0.04, 1.06, plat, [x, 0.5, 0], paint, null, cast);
+    for (const z of [-0.51, 0.51]) box('liftPostP', 0.05, 1.0, 0.05, plat, [x, 0.5, z], paint, null, cast);
+  }
+  box('liftRailBack', 1.06, 0.04, 0.04, plat, [0, 1.0, 0.53], paint, null, cast);
+  box('liftRailBackLow', 1.06, 0.04, 0.04, plat, [0, 0.5, 0.53], paint, null, cast);
+  box('liftHang', 0.06, 0.06, 1.1, plat, [0, 2.1, 0], dark, null, cast);
+  for (const x of [-0.53, 0.53]) box('liftHangPost', 0.05, 1.1, 0.05, plat, [x, 1.55, 0], dark, null, cast);
+  box('liftHangTop', 1.1, 0.06, 0.06, plat, [0, 2.1, 0], dark, null, cast);
+  // cable from drum to the platform's hanger (unit length, scaled)
+  const cable = cyl('liftCable', 0.025, 0.025, 1, root, [0, 0, 0], rope, null, 6, false);
+  root.metadata = { lift: true, plat, rails, cable, H };
+  setLiftGeometry(root, 0, 2.5);
+  return root;
+}
+// platY / bottomY relative to the root (negative = below the shaft top)
+export function setLiftGeometry(root, platY, bottomY) {
+  const md = root.metadata; if (!md || !md.lift) return;
+  md.plat.position.y = platY;
+  const len = Math.max(0.5, -bottomY + 0.3);
+  for (const r of md.rails) { r.scaling.y = len; r.position.y = 0.3 - len / 2; }
+  const top = md.H + 0.2, bot = platY + 2.1, cl = Math.max(0.05, top - bot);
+  md.cable.scaling.y = cl; md.cable.position.y = bot + cl / 2;
 }

@@ -92,6 +92,7 @@ export const PLACEABLES = [
   { id: 'leiter',      name: { de: 'Holzleiter', en: 'Wooden ladder' },  desc: { de: '3 m – zum Hoch- und Runterklettern', en: '3 m – climb up and down' }, price: 12 },
   { id: 'stuetze',     name: { de: 'Holzstütze', en: 'Timber prop' },    desc: { de: 'Stützt Decken ab (Einsturz-System folgt)', en: 'Supports ceilings (cave-ins follow later)' }, price: 6 },
   { id: 'baustrahler', name: { de: 'Baustrahler', en: 'Work light' },     desc: { de: 'Leuchtet Gruben und Tunnel aus', en: 'Lights up pits and tunnels' }, price: 25 },
+  { id: 'aufzug',      name: { de: 'Seilwinden-Aufzug', en: 'Winch lift' }, desc: { de: 'Über einen Schacht (mind. 1,1 m breit, 2,5 m tief) setzen – fährt bis 120 m, auch mit Schubkarre', en: 'Place over a shaft (min. 1.1 m wide, 2.5 m deep) – goes down to 120 m, wheelbarrow included' }, price: 350 },
 ];
 
 export const SKILLS = [
@@ -130,6 +131,8 @@ export const GOALS = [
     text: { de: 'Verdiene insgesamt 1.000 €.', en: 'Earn 1,000 € in total.' } },
   { id: 'depth35',  reward: 100, check: (s) => (s.stats.maxDepth || 0) >= 35,
     text: { de: 'Grabe 35 m tief bis in die Sand- und Kiesregion.', en: 'Dig 35 m deep into the sand & gravel region.' } },
+  { id: 'lift',     reward: 60, check: (s) => s.placed.some((p) => p.t === 'aufzug'),
+    text: { de: 'Grabe einen Schacht (mind. 1,1 m breit) und baue einen Seilwinden-Aufzug darüber.', en: 'Dig a shaft (at least 1.1 m wide) and build a winch lift over it.' } },
   { id: 'pickplus', reward: 80, check: (s) => s.tools.includes('spitzhacke_plus'),
     text: { de: 'Kaufe die verbesserte Spitzhacke – für Sandstein und Schiefer.', en: 'Buy the improved pickaxe – for sandstone and slate.' } },
   { id: 'depth80',  reward: 250, check: (s) => (s.stats.maxDepth || 0) >= 80,

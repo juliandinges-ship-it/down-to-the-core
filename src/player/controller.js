@@ -8,7 +8,15 @@ export class Controller {
   }
   setPos(x, y, z) { this.x = x; this.y = y; this.z = z; this.vx = this.vy = this.vz = 0; }
 
-  solidAt(x, y, z) { return this.grid.sample(x, y, z) > 0; }
+  solidAt(x, y, z) {
+    if (this.floors) for (const f of this.floors) {
+      // lift platforms: thin walkable slab
+      if (y > f.y || y < f.y - 0.18) continue;
+      const dx = x - f.x, dz = z - f.z, c = Math.cos(f.yaw), s = Math.sin(f.yaw);
+      if (Math.abs(dx * c - dz * s) <= f.half && Math.abs(dx * s + dz * c) <= f.half) return true;
+    }
+    return this.grid.sample(x, y, z) > 0;
+  }
   // Terrain uses a slightly slimmer probe than buildings so narrow pits and tunnels stay walkable.
   // probe heights of the body: standing up to 1.66 m, crouched up to 0.98 m
   probes(low) { return this.crouch ? [low, 0.98] : [low, 1.1, 1.66]; }
