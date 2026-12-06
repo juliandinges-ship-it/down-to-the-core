@@ -50,7 +50,22 @@ export function setLiftHum(on, speed = 1, vol = 1) {
   liftHum.o.frequency.setTargetAtTime(48 + speed * 6, t, 0.2); liftHum.o2.frequency.setTargetAtTime(96 + speed * 12, t, 0.2);
 }
 
+let genHum = null;
+export function setGenHum(vol) {
+  if (!ctx) return;
+  if (!genHum) {
+    const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 38;
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 9; const lg = ctx.createGain(); lg.gain.value = 6; lfo.connect(lg); lg.connect(o.frequency);
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 300;
+    const g = ctx.createGain(); g.gain.value = 0;
+    o.connect(f); f.connect(g); g.connect(master); o.start(); lfo.start();
+    genHum = { g };
+  }
+  genHum.g.gain.setTargetAtTime(Math.max(0, Math.min(1, vol)) * 0.07, ctx.currentTime, 0.3);
+}
+
 export const sfx = {
+  drill() { burst({ dur: 0.3, freq: 2400, q: 2.5, gain: 0.22, type: 'bandpass' }); burst({ dur: 0.25, freq: 600, q: 1, gain: 0.25 }); },
   creak() { burst({ dur: 0.9, freq: 180, q: 6, gain: 0.35, type: 'bandpass', attack: 0.2, pitchDrop: 0.7 }); setTimeout(() => burst({ dur: 0.5, freq: 3000, q: 0.5, gain: 0.06, type: 'highpass', attack: 0.1 }), 400); },
   rumble() { burst({ dur: 1.8, freq: 120, q: 0.7, gain: 0.9, attack: 0.05, pitchDrop: 0.5 }); burst({ dur: 1.2, freq: 900, q: 0.5, gain: 0.25, attack: 0.1 }); },
   liftClunk() { burst({ dur: 0.22, freq: 260, q: 1.4, gain: 0.4, pitchDrop: 0.6 }); tone(140, 0.12, 0.06, 'square'); },

@@ -64,7 +64,7 @@ export function setTool(rig, scene, id) {
   const t = buildTool(id, scene, 'held');
   t.parent = rig.R.hand; t.position.set(0, -0.02, 0.02);
   // long tools hang along the arm (head down), small hand tools point forward
-  t.rotation.x = ['schaufel', 'spaten', 'spitzhacke', 'spitzhacke_plus'].includes(id) ? -0.3 : -1.1;
+  t.rotation.x = ['schaufel', 'spaten', 'spitzhacke', 'spitzhacke_plus'].includes(id) ? -0.3 : id === 'presslufthammer' ? -0.15 : POWER.includes(id) ? -1.25 : -1.1;
   rig.tool = t;
 }
 
@@ -102,6 +102,7 @@ export function startDig(rig, dur) {
  rig.digT = 0; rig.digDur = Math.max(0.3, dur); }
 
 const lerp = (a, b, t) => a + (b - a) * t;
+const POWER = ['presslufthammer', 'bohrmaschine', 'bohrer_profi', 'bohrer_industrie'];
 // s: { dt, speed, sprint, grounded, vy, pitch, time, low (target below waist), hands }
 export function animate(rig, s) {
   if (rig.skinned) return rig.animate(s);
@@ -154,6 +155,16 @@ export function animate(rig, s) {
       spineX += bend; hipsY -= bend * 0.25;
       hipL = Math.min(hipL, -0.35 * bend * 2); kneeL = Math.max(kneeL, 0.6 * bend * 2); kneeR = Math.max(kneeR, 0.3 * bend * 2);
       if (rig.tool) rig.tool.rotation.x = -0.3 + tilt;
+    } else if (POWER.includes(rig.toolId)) {
+      // power tools: both hands on the tool, lean into it, vibration while it runs
+      const on = Math.min(1, t * 6) * Math.min(1, (1 - t) * 6);
+      const jit = Math.sin(rig.digT * 90) * 0.03 * on;
+      const hammer = rig.toolId === 'presslufthammer';
+      const lowK = low ? 1 : 0.4;
+      shR = (hammer ? -0.55 : -1.05) + jit; shL = shR + 0.05 - jit; elR = hammer ? -0.35 : -0.45; elL = elR - 0.1; shLz = 0.25; shRz = -0.02;
+      spineX += (hammer ? 0.35 : 0.15) * lowK * on; hipsY -= 0.12 * lowK * on;
+      kneeL = Math.max(kneeL, 0.45 * lowK * on); kneeR = Math.max(kneeR, 0.45 * lowK * on); hipL = Math.min(hipL, -0.4 * lowK * on); hipR = Math.min(hipR, -0.4 * lowK * on);
+      if (rig.tool) { rig.tool.rotation.x = (hammer ? -0.15 : -1.25) + jit * 2; for (const b of rig.tool.getChildMeshes()) if (b.metadata && b.metadata.spin) b.rotation.y += dt * 60; }
     } else {
       // pickaxe: overhead swing
       const wind = t < 0.45 ? t / 0.45 : 1 - (t - 0.45) / 0.55;
@@ -162,7 +173,7 @@ export function animate(rig, s) {
       spineX += t < 0.45 ? -0.12 * wind : 0.35 * (1 - wind) * (low ? 1 : 0.4);
       hipL -= 0.25; kneeL += 0.3; hipR += 0.15;
     }
-    if (rig.digT >= 1) { rig.digT = -1; if (rig.tool && ['schaufel', 'spaten', 'spitzhacke', 'spitzhacke_plus'].includes(rig.toolId)) rig.tool.rotation.x = -0.3; }
+    if (rig.digT >= 1) { rig.digT = -1; if (rig.tool && ['schaufel', 'spaten', 'spitzhacke', 'spitzhacke_plus'].includes(rig.toolId)) rig.tool.rotation.x = -0.3; if (rig.tool && POWER.includes(rig.toolId)) rig.tool.rotation.x = rig.toolId === 'presslufthammer' ? -0.15 : -1.25; }
   }
   if (s.climbing) {
     const c = Math.sin(rig.phase * 1.2);

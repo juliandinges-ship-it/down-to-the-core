@@ -47,8 +47,51 @@ export function buildTool(id, scene, name = 'tool') {
       cyl('p2', 0.03, 0.07, 0.3, root, [0, -0.69, -0.15], m.toolMetal, [-Math.PI / 2 + 0.25, 0, 0]);
       box('eye', 0.075, 0.1, 0.08, root, [0, -0.72, 0], m.toolMetal);
       break;
+    case 'presslufthammer': {
+      // T-handle at the grip, body and chisel pointing down (-y)
+      const y = pwrMat();
+      box('th', 0.42, 0.045, 0.045, root, [0, 0.0, 0], m.steelDark);
+      box('body', 0.13, 0.42, 0.13, root, [0, -0.25, 0], y);
+      cyl('cyl', 0.1, 0.1, 0.22, root, [0, -0.55, 0], m.steelDark);
+      cyl('bit', 0.03, 0.012, 0.32, root, [0, -0.82, 0], m.toolMetal);
+      break;
+    }
+    case 'bohrmaschine': case 'bohrer_profi': case 'bohrer_industrie': {
+      // motor housing at the grip, long drill bit pointing down (-y); bigger tiers are larger
+      const k = id === 'bohrmaschine' ? 1 : id === 'bohrer_profi' ? 1.25 : 1.55;
+      const col = id === 'bohrer_industrie' ? m.steelDark : pwrMat();
+      box('grip2', 0.36 * k, 0.04, 0.04, root, [0, 0.02, 0], m.steelDark);
+      box('motor', 0.16 * k, 0.3 * k, 0.16 * k, root, [0, -0.17 * k, 0], col);
+      cyl('chuck', 0.08 * k, 0.06 * k, 0.1 * k, root, [0, -0.37 * k, 0], m.steelDark);
+      const bit = cyl('bit', 0.045 * k, 0.02 * k, 0.6 * k, root, [0, -0.72 * k, 0], m.toolMetal, null, 8);
+      bit.metadata = { spin: true };
+      break;
+    }
     default: break;
   }
+  return root;
+}
+let pwrMatC = null;
+const pwrMat = () => pwrMatC || (pwrMatC = pbr('powerToolPaint', { color: '#e0a21a', metallic: 0.2, roughness: 0.5 }));
+
+// Generator and power junction (procedural)
+export function buildPowerPlaceable(scene, type, ghost) {
+  const m = M(), cast = !ghost, g = (x) => ghost || x;
+  const root = new BABYLON.TransformNode('pl_' + type, scene);
+  if (type === 'generator') {
+    box('genFrame', 1.2, 0.08, 0.7, root, [0, 0.04, 0], g(m.steelDark), null, cast);
+    box('genTank', 1.1, 0.28, 0.6, root, [0, 0.72, 0], g(pwrMat()), null, cast);
+    box('genEngine', 0.55, 0.45, 0.5, root, [-0.25, 0.32, 0], g(m.steelDark), null, cast);
+    cyl('genAlt', 0.38, 0.38, 0.5, root, [0.3, 0.3, 0], g(pwrMat()), [0, 0, Math.PI / 2], 16, cast);
+    cyl('genExhaust', 0.07, 0.07, 0.55, root, [-0.45, 1.05, -0.2], g(m.steelDark), null, 8, cast);
+    box('genPanel', 0.3, 0.18, 0.04, root, [0.2, 0.55, 0.33], g(m.steelDark), null, cast);
+    for (const [x, z] of [[-0.55, -0.32], [0.55, -0.32], [-0.55, 0.32], [0.55, 0.32]]) box('genFoot', 0.08, 0.06, 0.08, root, [x, 0.03, z], g(m.steelDark), null, cast);
+  } else {
+    cyl('jPole', 0.06, 0.06, 1.1, root, [0, 0.55, 0], g(m.steelDark), null, 8, cast);
+    box('jBox', 0.28, 0.32, 0.16, root, [0, 1.1, 0], g(pwrMat()), null, cast);
+    box('jPlate', 0.4, 0.04, 0.4, root, [0, 0.02, 0], g(m.steelDark), null, cast);
+  }
+  root.metadata = { cableY: type === 'generator' ? 0.6 : 1.2 };
   return root;
 }
 
@@ -107,6 +150,7 @@ export function buildPlaceable(scene, type, opts = {}) {
   const mat = (x) => ghost || x;
   const root = new BABYLON.TransformNode('pl_' + type, scene);
   if (type === 'aufzug') { root.dispose(); return buildLift(scene, { ghostMat: ghost }); }
+  if (type === 'generator' || type === 'verteiler') { root.dispose(); return buildPowerPlaceable(scene, type, ghost); }
   const lib = { leiter: 'bauteil_leiter', stuetze: 'bauteil_stuetze', baustrahler: 'bauteil_baustrahler' }[type];
   if (lib && hasModel(lib)) {
     const o = { cast, material: ghost || undefined };

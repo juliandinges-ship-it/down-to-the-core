@@ -84,6 +84,41 @@ export class Game {
   carried() { return this.loadOf(this.s.carry); }
   capacity() { return this.handsCap(); }
   maxStamina() { return 100 + 15 * this.s.skills.ausdauer; }
+  // ---- power ----
+  // Network: generators with coal are sources; junctions link everything within 30 m (3D).
+  // Returns the connected nodes that carry power.
+  powerNodes() {
+    const nodes = this.s.placed.filter((p) => p.t === 'generator' || p.t === 'verteiler');
+    const on = new Set(nodes.filter((p) => p.t === 'generator' && p.fuel > 0));
+    let grew = true;
+    while (grew) {
+      grew = false;
+      for (const n of nodes) {
+        if (on.has(n)) continue;
+        for (const o of on) if (Math.hypot(n.x - o.x, n.y - o.y, n.z - o.z) <= 30) { on.add(n); grew = true; break; }
+      }
+    }
+    return on;
+  }
+  // links between nodes (for drawing cables): [a, b, powered]
+  powerLinks() {
+    const nodes = this.s.placed.filter((p) => p.t === 'generator' || p.t === 'verteiler'), on = this.powerNodes(), out = [];
+    for (let i = 0; i < nodes.length; i++) {
+      // each node links to its nearest neighbour(s) in range – keeps the cable picture tidy
+      let best = null, bd = 30.01;
+      for (let j = 0; j < nodes.length; j++) { if (i === j) continue; const d = Math.hypot(nodes[i].x - nodes[j].x, nodes[i].y - nodes[j].y, nodes[i].z - nodes[j].z); if (d < bd && (nodes[j].t === 'generator' || j < i)) { bd = d; best = nodes[j]; } }
+      if (best) out.push([nodes[i], best, on.has(nodes[i]) && on.has(best)]);
+    }
+    return out;
+  }
+  // generator that powers a tool at this position (or null): a live node within 30 m
+  powerSource(x, y, z) {
+    const on = this.powerNodes();
+    if (![...on].some((n) => Math.hypot(n.x - x, n.y - y, n.z - z) <= 30)) return null;
+    let g = null;
+    for (const n of on) if (n.t === 'generator' && (!g || n.fuel > g.fuel)) g = n;
+    return g;
+  }
   // lift drive level 0..3 → speed (m/s) and cable length (m)
   liftSpec() {
     const lv = ['winde4', 'winde3', 'winde2'].find((g) => this.s.gear.includes(g));
@@ -129,6 +164,8 @@ export class Game {
         const M = MATERIALS[mat];
         if (M.hardness > t.hard) return this.fail(mat === 'grundgestein' ? 'bedrock' : 'tooHard', { mat });
         if (s.stamina < t.stamina) return this.fail('tired');
+        let gen = null;
+        if (t.power) { gen = this.powerSource(cmd.px ?? x, cmd.py ?? y, cmd.pz ?? z); if (!gen) return this.fail('noPower'); }
         const tg = this.digTarget(cmd.px ?? x, cmd.py ?? y, cmd.pz ?? z);
         if (tg.blocked) return this.fail(tg.blocked);
         const free = tg.cap - this.loadOf(tg.load);
@@ -139,6 +176,7 @@ export class Game {
         if (!this.world.dig(x, y, z, t.radius, amount * (M.hardness === 3 ? 0.8 : 1))) return this.fail('nothing');
         s.digs.push([r3(x), r3(y), r3(z), t.radius, r3(amount * (M.hardness === 3 ? 0.8 : 1))]);
         this.caveDug(x, y, z, t.radius, mat);
+        if (gen) gen.fuel = Math.max(0, r3(gen.fuel - t.fuel));
         tg.load[mat] = r3((tg.load[mat] || 0) + kg);
         if (!s.stats.found) s.stats.found = {};
         if (!s.stats.found[mat]) { s.stats.found[mat] = 1; this.emit({ type: 'found', mat }); }
@@ -233,6 +271,19 @@ export class Game {
         s.items[p.t] = (s.items[p.t] || 0) + 1;
         this.emit({ type: 'unplaced', p, index: cmd.index, auto: !!cmd.auto });
         return { ok: true };
+      }
+      case 'refuel': {
+        // put coal from the held container (or bare hands) into a generator
+        const g = s.placed[cmd.index];
+        if (!g || g.t !== 'generator') return this.fail('invalid');
+        const src = this.held() ? this.held().load : s.carry;
+        const have = src.kohle || 0, room = 50 - (g.fuel || 0);
+        if (have <= 0) return this.fail('noCoal');
+        if (room <= 0.01) return this.fail('tankFull');
+        const k = r3(Math.min(have, room));
+        g.fuel = r3((g.fuel || 0) + k); src.kohle = r3(have - k); if (src.kohle <= 0) delete src.kohle;
+        this.emit({ type: 'refueled', kg: k, fuel: g.fuel });
+        return { ok: true, kg: k };
       }
       case 'equip': {
         if (!s.tools.includes(cmd.id)) return this.fail('invalid');

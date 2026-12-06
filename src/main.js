@@ -15,7 +15,7 @@ import { Controller } from './player/controller.js';
 import { loadSkinned, SkinnedRig } from './player/skinned.js';
 import { ShoulderCamera } from './player/camera.js';
 import { Input } from './core/input.js';
-import { initAudio, sfx, setVolume, setAmbience, setLiftHum } from './core/audio.js';
+import { initAudio, sfx, setVolume, setAmbience, setLiftHum, setGenHum } from './core/audio.js';
 import { Game, newState, normalizeState, SAVE_KEY } from './game/game.js';
 import { TOOLS, MATERIALS, PLACEABLES, CONTAINERS, GOALS, regionAt } from './data/catalog.js';
 import { Builder } from './game/building.js';
@@ -246,7 +246,7 @@ async function buildGame(state) {
   const contViews = new ContainerViews(scene, grid, game, colliders);
   contViews.update();
   // position in front of the player on the ground (for putting containers down)
-  let wasClimbing = false, darkNow = false, liftWasMoving = false, camShake = 0, caveT = 0, caveRiskNow = 0;
+  let wasClimbing = false, darkNow = false, liftWasMoving = false, camShake = 0, caveT = 0, caveRiskNow = 0, cableT = 0;
   const frontSpot = (dist) => {
     const x = ctrl.x + Math.sin(camera.yaw) * dist, z = ctrl.z + Math.cos(camera.yaw) * dist;
     return { x, y: contViews.groundY(x, ctrl.y + 0.6, z), z, yaw: camera.yaw };
@@ -256,6 +256,7 @@ async function buildGame(state) {
   let flashlight = false;
   game.on((ev) => {
     if (ev.type === 'placed') { builder.onPlaced(ev.p); sfx.click(); }
+    if (ev.type === 'refueled') { ui.toast(`${t('refuel')}: +${fmtKg(ev.kg)} → ${fmtKg(ev.fuel)}`, 'good'); sfx.click(); }
     if (ev.type === 'unplaced') { builder.onUnplaced(ev.index); const nm = tn(PLACEABLES.find((x) => x.id === ev.p.t).name); ui.toast(ev.auto ? `${nm} ${t('returned')}` : `${t('pickedUp')}: ${nm}`, ev.auto ? '' : 'good'); }
     if (ev.type === 'container') { const c = CONTAINERS.find((x) => x.id === ev.id); ui.toast(`${t('containerNow')}: ${tn(c.name)}`); }
     if (ev.type === 'caveWarn') {
@@ -448,6 +449,11 @@ async function buildGame(state) {
     let dy = camera.yaw - rig.root.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     if (!rig.barrowAnim) rig.root.rotation.y += dy * Math.min(1, dt * 22);
     autoT += dt; if (autoT > 120) { autoT = 0; doSave(true); }
+    cableT -= dt; if (cableT <= 0) {
+      cableT = 1; builder.updateCables();
+      let gd = 99; for (const p of s.placed) if (p.t === 'generator' && p.fuel > 0) gd = Math.min(gd, Math.hypot(p.x - ctrl.x, p.y - ctrl.y, p.z - ctrl.z));
+      setGenHum(gd < 25 ? 1 - gd / 25 : 0);
+    }
     if (rig.barrowDropReady && rig.bucket && rig.bucket.root) {
       // set the barrow down exactly where it is now
       const p = rig.bucket.root.getAbsolutePosition();
@@ -500,7 +506,7 @@ async function buildGame(state) {
           clods.color1 = matColor(res.mat); clods.color2 = matColor(res.mat, 0.9).scale(0.75); clods.color2.a = 1; clods.colorDead = matColor(res.mat, 0);
           dust.color1 = matColor(res.mat, 0.22); dust.color2 = new BABYLON.Color4(0.6, 0.55, 0.48, 0.15); dust.colorDead = new BABYLON.Color4(0.6, 0.55, 0.5, 0);
           clods.manualEmitCount = 14 + Math.round(tool.kg * 4); dust.manualEmitCount = 4;
-          sfx.dig(res.mat); regenDelay = 0.8;
+          if (game.tool().power) sfx.drill(); else sfx.dig(res.mat); regenDelay = 0.8;
           builder.checkSupport(game);
         } else if (res.reason !== 'cooldown') game.digCooldown = 0.6;
       }
@@ -529,8 +535,13 @@ async function buildGame(state) {
       if (L.tooDeep && L.y <= L.bottom + 0.05 && L.target === null) pr.push(['!', t('liftTooDeep')]);
     }
     const callLift = !onLift && !builder.active ? builder.liftNear(ctrl.x, ctrl.y, ctrl.z) : null;
+    const genI = !onLift && !callLift && !builder.active ? builder.generatorNear(ctrl.x, ctrl.y, ctrl.z) : -1;
+    if (genI >= 0) {
+      const gp = s.placed[genI], src = game.held() ? game.held().load : s.carry;
+      pr.push([(src.kohle || 0) > 0 ? 'E' : '⚡', `${t('genInfo')}: ${fmtKg(gp.fuel || 0)} / 50 kg${(src.kohle || 0) > 0 ? ' · ' + t('refuel') : ''}`]);
+    }
     if (callLift) pr.push(['E', `${t('liftCall')} (${Math.round(-callLift.o.lift.y)} m)`]);
-    if (onLift || callLift) { /* lift prompts only */ }
+    if (onLift || callLift || genI >= 0) { /* lift / generator prompts only */ }
     else if (nearPile) pr.push(['E', settings.lang === 'en' ? 'Pick up load' : 'Ladung aufsammeln']);
     else if (near) pr.push(['E', near.id === 'shop' ? t('shop') : near.id === 'buyer' ? t('buyer') : t('houseAction')]);
     const heldNow = game.held();
@@ -538,7 +549,8 @@ async function buildGame(state) {
     else if (nearCont) pr.push(['G', `${contName(nearCont)} ${t('take').toLowerCase()} · ${game.loadOf(nearCont.load).toFixed(1)} / ${game.capOf(nearCont).toFixed(0)} kg`]);
     if (darkNow && !flashlight && !builder.active) pr.push(['F', s.gear.includes('taschenlampe') ? t('lampHint') : t('lampBuy')]);
     ui.prompt(pr.length ? pr : null);
-    if (playing && callLift && input.hitAction('interact')) { builder.callLift(callLift.o, callLift.rel); sfx.click(); }
+    if (playing && genI >= 0 && input.hitAction('interact')) game.dispatch({ type: 'refuel', index: genI });
+    else if (playing && callLift && input.hitAction('interact')) { builder.callLift(callLift.o, callLift.rel); sfx.click(); }
     else if (playing && onLift && (input.hitAction('interact') || input.hit('KeyQ'))) {
       const L = onLift.lift, q = input.hit('KeyQ');
       if (L.target !== null) builder.rideLift(onLift, 0);

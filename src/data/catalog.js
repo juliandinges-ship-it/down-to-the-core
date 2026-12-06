@@ -70,6 +70,11 @@ export const TOOLS = [
   { id: 'spaten',         name: { de: 'Spaten', en: 'Spade' },                   price: 240, kg: 4.50, depth: 0.48,  radius: 0.83, interval: 0.80, hard: 2, reach: 3.0, stamina: 8 },
   { id: 'spitzhacke_plus', name: { de: 'Verbesserte Spitzhacke', en: 'Improved pickaxe' }, price: 1200, kg: 3.2, depth: 0.38, radius: 0.7, interval: 0.8, hard: 4, reach: 3.0, stamina: 9 },
   { id: 'spitzhacke',     name: { de: 'Spitzhacke', en: 'Pickaxe' },            price: 420, kg: 2.20, depth: 0.33,  radius: 0.65, interval: 0.85, hard: 3, reach: 3.0, stamina: 9 },
+  // Elektrowerkzeuge: brauchen Strom (Generator mit Kohle, ggf. Stromverteiler); fuel = kg Kohle pro Grabung
+  { id: 'presslufthammer', power: true, fuel: 0.02, name: { de: 'Presslufthammer', en: 'Jackhammer' },        price: 6000,   kg: 6,  depth: 0.45, radius: 0.75, interval: 0.35, hard: 6,  reach: 2.6, stamina: 4 },
+  { id: 'bohrmaschine',    power: true, fuel: 0.03, name: { de: 'Elektrische Bohrmaschine', en: 'Electric drill' }, price: 30000, kg: 9,  depth: 0.55, radius: 0.85, interval: 0.32, hard: 7,  reach: 2.8, stamina: 4 },
+  { id: 'bohrer_profi',    power: true, fuel: 0.05, name: { de: 'Professioneller Bohrer', en: 'Professional drill' }, price: 150000, kg: 15, depth: 0.65, radius: 0.95, interval: 0.3, hard: 8, reach: 3.0, stamina: 4 },
+  { id: 'bohrer_industrie', power: true, fuel: 0.08, name: { de: 'Industrieller Bohrer', en: 'Industrial drill' }, price: 900000, kg: 26, depth: 0.8, radius: 1.15, interval: 0.28, hard: 10, reach: 3.2, stamina: 5 },
 ];
 
 export const CONTAINERS = [
@@ -96,6 +101,8 @@ export const PLACEABLES = [
   { id: 'leiter',      name: { de: 'Holzleiter', en: 'Wooden ladder' },  desc: { de: '3 m – zum Hoch- und Runterklettern', en: '3 m – climb up and down' }, price: 12 },
   { id: 'stuetze',     name: { de: 'Holzstütze', en: 'Timber prop' },    desc: { de: 'Sichert Stollen-Decken im Umkreis von ca. 3 m gegen Einsturz', en: 'Secures tunnel ceilings within about 3 m against cave-ins' }, price: 6 },
   { id: 'baustrahler', name: { de: 'Baustrahler', en: 'Work light' },     desc: { de: 'Leuchtet Gruben und Tunnel aus', en: 'Lights up pits and tunnels' }, price: 25 },
+  { id: 'generator',   name: { de: 'Generator', en: 'Generator' }, desc: { de: 'Erzeugt Strom aus Kohle (bis 50 kg Tank) – versorgt Elektrowerkzeuge im Umkreis von 30 m', en: 'Makes power from coal (50 kg tank) – powers electric tools within 30 m' }, price: 800 },
+  { id: 'verteiler',   name: { de: 'Stromverteiler', en: 'Power junction' }, desc: { de: 'Leitet Strom weiter: verbindet sich bis 30 m mit Generator/anderen Verteilern', en: 'Extends power: links up to 30 m to a generator/other junctions' }, price: 40 },
   { id: 'aufzug',      name: { de: 'Seilwinden-Aufzug', en: 'Winch lift' }, desc: { de: 'Über einen Schacht (mind. 1,1 m breit, 2,5 m tief) setzen – Seilwinde 1,6 m/s bis 120 m; schneller/tiefer mit Antrieben unter Ausrüstung', en: 'Place over a shaft (min. 1.1 m wide, 2.5 m deep) – winch 1.6 m/s to 120 m; faster/deeper with drives under equipment' }, price: 350 },
 ];
 
@@ -141,6 +148,14 @@ export const GOALS = [
     text: { de: 'Kaufe die verbesserte Spitzhacke – für Sandstein und Schiefer.', en: 'Buy the improved pickaxe – for sandstone and slate.' } },
   { id: 'depth80',  reward: 250, check: (s) => (s.stats.maxDepth || 0) >= 80,
     text: { de: 'Erreiche 80 m Tiefe – das Sedimentgestein mit Kohle.', en: 'Reach 80 m depth – sedimentary rock with coal.' } },
+  { id: 'coal',     reward: 50, check: (s) => !!(s.stats.found || {}).kohle,
+    text: { de: 'Finde Kohle im Sedimentgestein (ab ca. 80 m).', en: 'Find coal in the sedimentary rock (from about 80 m).' } },
+  { id: 'gen',      reward: 100, check: (s) => s.placed.some((p) => p.t === 'generator' && p.fuel > 0),
+    text: { de: 'Stelle einen Generator auf und fülle ihn mit Kohle (E am Generator).', en: 'Set up a generator and fill it with coal (E at the generator).' } },
+  { id: 'hammer',   reward: 300, check: (s) => s.tools.includes('presslufthammer'),
+    text: { de: 'Kaufe den Presslufthammer – damit kommst du durch den Kalkstein ab 150 m.', en: 'Buy the jackhammer – it gets you through the limestone from 150 m.' } },
+  { id: 'depth150', reward: 500, check: (s) => (s.stats.maxDepth || 0) >= 150,
+    text: { de: 'Erreiche die Kalksteinregion (150 m).', en: 'Reach the limestone region (150 m).' } },
 ];
 
 

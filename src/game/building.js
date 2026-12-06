@@ -27,6 +27,7 @@ export class Builder {
     node.position.set(p.x, p.y, p.z); node.rotation.y = p.yaw;
     const o = { node, light: null, collider: null };
     if (p.t === 'stuetze') { o.collider = { x: p.x, z: p.z, r: 0.12, prop: true }; this.col.push(o.collider); }
+    if (p.t === 'generator' || p.t === 'verteiler') { o.collider = { x: p.x, z: p.z, r: p.t === 'generator' ? 0.55 : 0.18, prop: true }; this.col.push(o.collider); }
     if (p.t === 'aufzug') {
       o.lift = { p, y: Math.min(0, p.py || 0), bottom: this.scanBottom(p.x, p.y, p.z, p.yaw), target: null };
       o.lift.y = Math.max(o.lift.bottom, o.lift.y);
@@ -115,6 +116,34 @@ export class Builder {
     const gm = this.valid ? this.ghostOk : this.ghostBad;
     for (const m of this.ghost.getChildMeshes()) m.material = gm;
     this.target = { item: it.id, x: aim.x, y: gy, z: aim.z, yaw, h };
+  }
+
+  // ---- power cables: sagging cable between linked generators/junctions (rebuilt when the picture changes) ----
+  updateCables() {
+    const links = this.game.powerLinks ? this.game.powerLinks() : [];
+    const sig = links.map(([a, b, on]) => `${a.x},${a.z},${b.x},${b.z},${on}`).join('|');
+    if (sig === this._cableSig) return;
+    this._cableSig = sig;
+    for (const m of this.cables || []) m.dispose();
+    this.cables = [];
+    if (!this.cableMat) {
+      this.cableMat = new BABYLON.PBRMaterial('cable', this.scene); this.cableMat.albedoColor = new BABYLON.Color3(0.05, 0.05, 0.05); this.cableMat.roughness = 0.6; this.cableMat.metallic = 0;
+      this.cableOff = new BABYLON.PBRMaterial('cableOff', this.scene); this.cableOff.albedoColor = new BABYLON.Color3(0.35, 0.12, 0.1); this.cableOff.roughness = 0.6; this.cableOff.metallic = 0;
+    }
+    const h = (p) => (p.t === 'generator' ? 0.6 : 1.2);
+    for (const [a, b, on] of links) {
+      const A = new BABYLON.Vector3(a.x, a.y + h(a), a.z), B = new BABYLON.Vector3(b.x, b.y + h(b), b.z);
+      const len = BABYLON.Vector3.Distance(A, B), path = [];
+      for (let i = 0; i <= 12; i++) { const t = i / 12; const P = BABYLON.Vector3.Lerp(A, B, t); P.y -= Math.sin(t * Math.PI) * Math.min(1.2, len * 0.04); path.push(P); }
+      const tube = BABYLON.MeshBuilder.CreateTube('cable', { path, radius: 0.018, tessellation: 5 }, this.scene);
+      tube.material = on ? this.cableMat : this.cableOff; tube.isPickable = false;
+      this.cables.push(tube);
+    }
+  }
+  generatorNear(px, py, pz) {
+    const s = this.game.s.placed;
+    for (let i = 0; i < s.length; i++) if (s[i].t === 'generator' && Math.hypot(s[i].x - px, s[i].z - pz) < 1.9 && Math.abs(s[i].y - py) < 1.5) return i;
+    return -1;
   }
 
   // ---- lifts ----
