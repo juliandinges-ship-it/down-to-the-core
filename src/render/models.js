@@ -151,6 +151,15 @@ export function buildPlaceable(scene, type, opts = {}) {
   const root = new BABYLON.TransformNode('pl_' + type, scene);
   if (type === 'aufzug') { root.dispose(); return buildLift(scene, { ghostMat: ghost }); }
   if (type === 'generator' || type === 'verteiler') { root.dispose(); return buildPowerPlaceable(scene, type, ghost); }
+  if (type === 'grubenlampe') {
+    // caged bulb on a small bracket; the root sits on the surface, the lamp points along the surface normal (set by the caller)
+    if (!lampMat) lampMat = pbr('liftLampMat', { color: '#fff3d0', emissive: '#ffe2a0', roughness: 0.3 });
+    box('glBase', 0.14, 0.03, 0.14, root, [0, 0.015, 0], mat(m.steelDark), null, false);
+    cyl('glStem', 0.03, 0.03, 0.1, root, [0, 0.07, 0], mat(m.steelDark), null, 6, false);
+    sphere('glBulb', 0.1, root, [0, 0.16, 0], ghost || lampMat, 10, false);
+    for (const a of [0, Math.PI / 2]) box('glCage', 0.13, 0.13, 0.012, root, [0, 0.16, 0], mat(m.steelDark), [0, a, 0], false);
+    return root;
+  }
   const lib = { leiter: 'bauteil_leiter', stuetze: 'bauteil_stuetze', baustrahler: 'bauteil_baustrahler' }[type];
   if (lib && hasModel(lib)) {
     const o = { cast, material: ghost || undefined };

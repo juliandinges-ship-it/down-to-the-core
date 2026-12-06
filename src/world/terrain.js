@@ -33,11 +33,19 @@ class TerrainPlugin extends BABYLON.MaterialPluginBase {
   }
   prepareDefines(defines) { defines.DTTC_TERRAIN = true; }
   getClassName() { return 'DttcTerrainPlugin'; }
+  // up to 8 mine lamps (xyz + range) light the rock directly in the shader – no real lights needed
+  getUniforms() {
+    const ubo = [], decl = [];
+    for (let i = 0; i < 8; i++) { ubo.push({ name: 'dttcL' + i, size: 4, type: 'vec4' }); decl.push('uniform vec4 dttcL' + i + ';'); }
+    return { ubo, fragment: decl.join('\n') };
+  }
   getSamplers(samplers) { samplers.push('dttcGrass', 'dttcSoil', 'dttcRock', 'dttcClay', 'dttcGrassN', 'dttcSoilN', 'dttcRockN', 'dttcClayN'); }
   bindForSubMesh(ubo) {
     const t = this.tex;
     ubo.setTexture('dttcGrass', t.grass); ubo.setTexture('dttcSoil', t.soil); ubo.setTexture('dttcRock', t.rock); ubo.setTexture('dttcClay', t.clay);
     ubo.setTexture('dttcGrassN', t.grassN); ubo.setTexture('dttcSoilN', t.soilN); ubo.setTexture('dttcRockN', t.rockN); ubo.setTexture('dttcClayN', t.clayN);
+    const L = this.lamps || [];
+    for (let i = 0; i < 8; i++) { const l = L[i]; if (l) ubo.updateFloat4('dttcL' + i, l.x, l.y, l.z, l.r); else ubo.updateFloat4('dttcL' + i, 0, -9999, 0, 0.0001); }
   }
   getCustomCode(shaderType) {
     if (shaderType !== 'fragment') return null;
@@ -87,6 +95,19 @@ class TerrainPlugin extends BABYLON.MaterialPluginBase {
           }
         }
         #endif`,
+      CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR: `
+        #ifdef DTTC_TERRAIN
+        {
+          vec3 dLamp = vec3(0.0);
+          vec4 dLs[8]; dLs[0] = dttcL0; dLs[1] = dttcL1; dLs[2] = dttcL2; dLs[3] = dttcL3; dLs[4] = dttcL4; dLs[5] = dttcL5; dLs[6] = dttcL6; dLs[7] = dttcL7;
+          for (int i = 0; i < 8; i++) {
+            vec3 dl = dLs[i].xyz - vPositionW; float dd = length(dl);
+            float att = max(0.0, 1.0 - dd / dLs[i].w); att *= att;
+            dLamp += att * (0.25 + 0.75 * max(dot(normalW, dl / max(dd, 0.001)), 0.0));
+          }
+          finalColor.rgb += surfaceAlbedo.rgb * dLamp * vec3(2.4, 1.85, 1.25);
+        }
+        #endif`,
     };
   }
 }
@@ -121,7 +142,7 @@ export class TerrainRenderer {
     m.albedoColor = new BABYLON.Color3(1, 1, 1);
     m.backFaceCulling = false;
     m.maxSimultaneousLights = 8;
-    if (tri) m.dttc = new TerrainPlugin(m, this.tex);
+    if (tri) { m.dttc = new TerrainPlugin(m, this.tex); this.plugin = m.dttc; }
     return m;
   }
 
@@ -205,6 +226,12 @@ export class TerrainRenderer {
       if (++n >= maxPerFrame) break;
     }
     if (n) this.flushGroups();
+  }
+
+  // positions of the mine lamps that light the rock (nearest 8 to the player)
+  setLamps(list, px, py, pz) {
+    const near = list.slice().sort((a, b) => Math.hypot(a.x - px, a.y - py, a.z - pz) - Math.hypot(b.x - px, b.y - py, b.z - pz)).slice(0, 8);
+    if (this.plugin) this.plugin.lamps = near.map((l) => ({ x: l.x, y: l.y, z: l.z, r: 7 }));
   }
 
   // Large static heightfield around the diggable region (mountains, hills, lake shore).

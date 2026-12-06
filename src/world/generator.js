@@ -8,7 +8,7 @@ export const REGION = { x0: -25, z0: -25, size: 50, y0: -3005, y1: 5, vs: 1 / 3 
 export const BEDROCK_Y = -3000;
 
 export const LAYOUT = {
-  property: { x: 0, z: 0, half: 12.5 },
+  property: { x: 0, z: 0, half: 12.5, x0: -12.5, x1: 12.5, z0: -12.5, z1: 12.5 },
   house: { x: -3, z: -19.5, rot: 0 },            // front faces +z (towards property)
   shop: { x: 37, z: 11, rot: -Math.PI / 2 },     // front faces -x
   buyer: { x: 40, z: -15, rot: -Math.PI / 2 },
@@ -31,6 +31,18 @@ function segDist(px, pz, ax, az, bx, bz) {
   const vx = bx - ax, vz = bz - az;
   const t = Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / (vx * vx + vz * vz)));
   return Math.hypot(px - (ax + vx * t), pz - (az + vz * t));
+}
+
+// Property size by expansion level (south edge stays fixed: the house is there).
+export const PROPERTY_LEVELS = [
+  { x0: -12.5, x1: 12.5, z0: -12.5, z1: 12.5 },
+  { x0: -16.5, x1: 16.5, z0: -12.5, z1: 18.5 },
+  { x0: -20.5, x1: 20.5, z0: -12.5, z1: 24 },
+  { x0: -24, x1: 24, z0: -12.5, z1: 24 },
+];
+export function setPropertyLevel(lv) {
+  const P = LAYOUT.property, L = PROPERTY_LEVELS[Math.max(0, Math.min(PROPERTY_LEVELS.length - 1, lv | 0))];
+  Object.assign(P, L); P.x = (L.x0 + L.x1) / 2; P.z = (L.z0 + L.z1) / 2; P.half = Math.min(L.x1 - L.x0, L.z1 - L.z0) / 2;
 }
 
 export function makeGenerator(seed) {
@@ -157,7 +169,7 @@ export function makeGenerator(seed) {
 
   function insideProperty(x, z, margin = 0) {
     const P = LAYOUT.property;
-    return Math.abs(x - P.x) <= P.half - margin && Math.abs(z - P.z) <= P.half - margin;
+    return x >= P.x0 + margin && x <= P.x1 - margin && z >= P.z0 + margin && z <= P.z1 - margin;
   }
 
   return { noise: N, height, rawHeight, pathDist, pathWeight, streamX, streamInfo, materialAt, vertexWeights, insideProperty, PATHS };

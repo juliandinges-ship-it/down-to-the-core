@@ -1,5 +1,5 @@
 // Down to the Core – entry point (Babylon.js, browser). Wires world, player, UI and game state.
-import { makeGenerator, LAYOUT } from './world/generator.js';
+import { makeGenerator, LAYOUT, setPropertyLevel } from './world/generator.js';
 import { VoxelGrid } from './world/voxel.js';
 import { TerrainRenderer } from './world/terrain.js';
 import { buildWorldBuildings } from './world/buildings.js';
@@ -120,6 +120,7 @@ async function buildGame(state) {
   setLoading('Materialien …', 0.2); await nextFrame();
   initMaterials(scene); initGeo(scene, shadow);
   setLoading('Gelände …', 0.35); await nextFrame();
+  setPropertyLevel(['grund3', 'grund2', 'grund1'].reduce((lv, g, i) => lv || ((state.gear || []).includes(g) ? 3 - i : 0), 0));
   const gen = makeGenerator(state.seed);
   const grid = new VoxelGrid(gen);
   for (const d of state.digs) grid.dig(d[0], d[1], d[2], d[3], d[4]);
@@ -239,6 +240,11 @@ async function buildGame(state) {
     if (ev.type === 'fail' && ev.reason && t('fail_' + ev.reason)) { ui.toast(t('fail_' + ev.reason), 'bad'); if (ev.reason !== 'cooldown') sfx.error(); }
     if (ev.type === 'sold') { ui.toast(`${t('sold')}: ${fmtKg(ev.kg)} → ${eur(ev.total)}`, 'good'); sfx.coins(); }
     if (ev.type === 'bought' || ev.type === 'skill') sfx.buy();
+    if (ev.type === 'bought' && /^grund\d$/.test(ev.id)) {
+      // new property size: rebuild the world (fence, trees, grass) with the saved state
+      ui.toast(t('propertyGrow'), 'good');
+      setTimeout(() => { ui.close(); doSave(true); startGame(state); }, 600);
+    }
     if (ev.type === 'found' && !['erde', 'lehm', 'feldstein'].includes(ev.mat)) ui.toast(`${t('newMaterial')}: ${tn(MATERIALS[ev.mat].name)} · ${eur(game.sellPrice(ev.mat))}/kg`, 'good');
     if (ev.type === 'goal') { ui.toast(`✓ ${t('goalDone')}${ev.goal.reward ? ' · +' + eur(ev.goal.reward) : ''}`, 'good'); sfx.coins(); }
   });
@@ -450,7 +456,7 @@ async function buildGame(state) {
     if (!rig.barrowAnim) rig.root.rotation.y += dy * Math.min(1, dt * 22);
     autoT += dt; if (autoT > 120) { autoT = 0; doSave(true); }
     cableT -= dt; if (cableT <= 0) {
-      cableT = 1; builder.updateCables();
+      cableT = 1; builder.updateCables(); terrain.setLamps(builder.lampPoints(), ctrl.x, ctrl.y, ctrl.z);
       let gd = 99; for (const p of s.placed) if (p.t === 'generator' && p.fuel > 0) gd = Math.min(gd, Math.hypot(p.x - ctrl.x, p.y - ctrl.y, p.z - ctrl.z));
       setGenHum(gd < 25 ? 1 - gd / 25 : 0);
     }

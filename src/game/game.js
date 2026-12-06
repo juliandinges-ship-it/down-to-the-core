@@ -119,6 +119,7 @@ export class Game {
     for (const n of on) if (n.t === 'generator' && (!g || n.fuel > g.fuel)) g = n;
     return g;
   }
+  propertyLevel() { return ['grund3', 'grund2', 'grund1'].reduce((lv, g, i) => lv || (this.s.gear.includes(g) ? 3 - i : 0), 0); }
   // lift drive level 0..3 → speed (m/s) and cable length (m)
   liftSpec() {
     const lv = ['winde4', 'winde3', 'winde2'].find((g) => this.s.gear.includes(g));

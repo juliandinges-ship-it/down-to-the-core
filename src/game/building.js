@@ -3,6 +3,15 @@ import { buildPlaceable, LADDER, LIFT, setLiftGeometry } from '../render/models.
 import { addCaster } from '../render/geo.js';
 import { PLACEABLES } from '../data/catalog.js';
 
+// lamp normal packed into the placed object's h field (keeps the save format unchanged)
+const encodeNormal = (n) => Math.round((n[0] + 1) * 50) * 10201 + Math.round((n[1] + 1) * 50) * 101 + Math.round((n[2] + 1) * 50);
+const decodeNormal = (h) => { h = Math.round(h || 0); if (!h) return [0, 1, 0]; const x = Math.floor(h / 10201), y = Math.floor((h % 10201) / 101), z = h % 101; const v = [x / 50 - 1, y / 50 - 1, z / 50 - 1]; const l = Math.hypot(...v) || 1; return v.map((c) => c / l); };
+function orientToNormal(node, n) {
+  const up = new BABYLON.Vector3(0, 1, 0), N = new BABYLON.Vector3(n[0], n[1], n[2]).normalize();
+  const axis = BABYLON.Vector3.Cross(up, N); const ang = Math.acos(Math.max(-1, Math.min(1, BABYLON.Vector3.Dot(up, N))));
+  node.rotationQuaternion = axis.lengthSquared() < 1e-6 ? (ang > 1 ? BABYLON.Quaternion.RotationAxis(new BABYLON.Vector3(1, 0, 0), Math.PI) : BABYLON.Quaternion.Identity()) : BABYLON.Quaternion.RotationAxis(axis.normalize(), ang);
+}
+
 export class Builder {
   constructor(scene, grid, game, colliders) {
     this.scene = scene; this.grid = grid; this.game = game; this.col = colliders;
@@ -25,6 +34,7 @@ export class Builder {
   spawn(p) {
     const node = buildPlaceable(this.scene, p.t, { h: p.h });
     node.position.set(p.x, p.y, p.z); node.rotation.y = p.yaw;
+    if (p.t === 'grubenlampe') orientToNormal(node, decodeNormal(p.h));
     const o = { node, light: null, collider: null };
     if (p.t === 'stuetze') { o.collider = { x: p.x, z: p.z, r: 0.12, prop: true }; this.col.push(o.collider); }
     if (p.t === 'generator' || p.t === 'verteiler') { o.collider = { x: p.x, z: p.z, r: p.t === 'generator' ? 0.55 : 0.18, prop: true }; this.col.push(o.collider); }
@@ -87,6 +97,7 @@ export class Builder {
     let floor = aim.n[1] > 0.55;
     let reach = Math.hypot(aim.x - px, aim.z - pz) < 4.2 && Math.abs(aim.y - py) < 3.5;
     let liftTop = null, liftShaft = true;
+    if (it.id === 'grubenlampe') floor = true; // walls and ceilings are fine
     if (it.id === 'aufzug') {
       // sits on the rim of a shaft: top = highest ground just outside the footprint; needs ≥ 2.5 m free shaft
       const c = Math.cos(yaw), sn = Math.sin(yaw), e = LIFT.half + 0.35;
@@ -113,9 +124,10 @@ export class Builder {
     const gy = liftTop !== null ? liftTop : aim.y - 0.02;
     this.ghost.position.set(aim.x, gy, aim.z);
     this.ghost.rotation.y = yaw;
+    if (it.id === 'grubenlampe') { orientToNormal(this.ghost, aim.n); this.ghost.position.set(aim.x, aim.y, aim.z); }
     const gm = this.valid ? this.ghostOk : this.ghostBad;
     for (const m of this.ghost.getChildMeshes()) m.material = gm;
-    this.target = { item: it.id, x: aim.x, y: gy, z: aim.z, yaw, h };
+    this.target = { item: it.id, x: aim.x, y: it.id === 'grubenlampe' ? aim.y : gy, z: aim.z, yaw, h: it.id === 'grubenlampe' ? encodeNormal(aim.n) : h };
   }
 
   // ---- power cables: sagging cable between linked generators/junctions (rebuilt when the picture changes) ----
@@ -163,6 +175,10 @@ export class Builder {
     return -free;
   }
   lifts() { return this.objs.filter((o) => o.lift); }
+  // light points of placed mine lamps (a little in front of the surface)
+  lampPoints() {
+    return this.game.s.placed.filter((p) => p.t === 'grubenlampe').map((p) => { const n = decodeNormal(p.h); return { x: p.x + n[0] * 0.25, y: p.y + n[1] * 0.25, z: p.z + n[2] * 0.25 }; });
+  }
   // the lift whose platform the player is standing on
   liftAt(px, py, pz) {
     for (const o of this.lifts()) {
@@ -234,6 +250,7 @@ export class Builder {
     for (let i = game.s.placed.length - 1; i >= 0; i--) {
       const p = game.s.placed[i];
       if (p.t === 'aufzug') continue; // stands over its shaft on purpose
+      if (p.t === 'grubenlampe') { const n = decodeNormal(p.h); if (!this.grid.solid(p.x - n[0] * 0.15, p.y - n[1] * 0.15, p.z - n[2] * 0.15)) game.dispatch({ type: 'unplace', index: i, auto: true }); continue; }
       if (!this.grid.solid(p.x, p.y - 0.12, p.z) && !this.grid.solid(p.x + 0.15, p.y - 0.12, p.z) && !this.grid.solid(p.x - 0.15, p.y - 0.12, p.z)) {
         game.dispatch({ type: 'unplace', index: i, auto: true });
       }

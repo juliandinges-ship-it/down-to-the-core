@@ -90,6 +90,10 @@ export const CONTAINERS = [
 // One-time equipment
 export const GEAR = [
   { id: 'taschenlampe', name: { de: 'Stirnlampe', en: 'Head lamp' }, desc: { de: 'Licht für Nacht und Tunnel – Taste F', en: 'Light for night and tunnels – key F' }, price: 3 },
+  // Grundstückserweiterungen (nach Norden, Osten und Westen; Süden bleibt am Haus)
+  { id: 'grund1', requires: null, property: 1, name: { de: 'Grundstück erweitern: 33 × 31 m', en: 'Expand property: 33 × 31 m' }, desc: { de: 'Mehr Platz für Anlagen und Abbau (bisher 25 × 25 m)', en: 'More room for machines and mining (was 25 × 25 m)' }, price: 2500 },
+  { id: 'grund2', requires: 'grund1', property: 2, name: { de: 'Grundstück erweitern: 41 × 37 m', en: 'Expand property: 41 × 37 m' }, desc: { de: 'Noch mehr Fläche', en: 'Even more room' }, price: 10000 },
+  { id: 'grund3', requires: 'grund2', property: 3, name: { de: 'Grundstück erweitern: 48 × 37 m', en: 'Expand property: 48 × 37 m' }, desc: { de: 'Größte Ausbaustufe', en: 'Largest stage' }, price: 40000 },
   // Aufzug-Antriebe: gelten für alle Aufzüge; jede Stufe setzt die vorige voraus
   { id: 'winde2', requires: null, lift: 1, name: { de: 'Aufzug: Elektrowinde', en: 'Lift: electric winch' }, desc: { de: 'Alle Aufzüge 3 m/s, Seil bis 400 m', en: 'All lifts 3 m/s, cable to 400 m' }, price: 2500 },
   { id: 'winde3', requires: 'winde2', lift: 2, name: { de: 'Aufzug: Fördermaschine', en: 'Lift: hoisting engine' }, desc: { de: 'Alle Aufzüge 6 m/s, Seil bis 1.200 m', en: 'All lifts 6 m/s, cable to 1,200 m' }, price: 25000 },
@@ -101,6 +105,7 @@ export const PLACEABLES = [
   { id: 'leiter',      name: { de: 'Holzleiter', en: 'Wooden ladder' },  desc: { de: '3 m – zum Hoch- und Runterklettern', en: '3 m – climb up and down' }, price: 12 },
   { id: 'stuetze',     name: { de: 'Holzstütze', en: 'Timber prop' },    desc: { de: 'Sichert Stollen-Decken im Umkreis von ca. 3 m gegen Einsturz', en: 'Secures tunnel ceilings within about 3 m against cave-ins' }, price: 6 },
   { id: 'baustrahler', name: { de: 'Baustrahler', en: 'Work light' },     desc: { de: 'Leuchtet Gruben und Tunnel aus', en: 'Lights up pits and tunnels' }, price: 25 },
+  { id: 'grubenlampe', name: { de: 'Grubenlampe', en: 'Mine lamp' }, desc: { de: 'An Wand oder Decke – leuchtet Stollen im Umkreis von ca. 7 m aus', en: 'On wall or ceiling – lights tunnels within about 7 m' }, price: 8 },
   { id: 'generator',   name: { de: 'Generator', en: 'Generator' }, desc: { de: 'Erzeugt Strom aus Kohle (bis 50 kg Tank) – versorgt Elektrowerkzeuge im Umkreis von 30 m', en: 'Makes power from coal (50 kg tank) – powers electric tools within 30 m' }, price: 800 },
   { id: 'verteiler',   name: { de: 'Stromverteiler', en: 'Power junction' }, desc: { de: 'Leitet Strom weiter: verbindet sich bis 30 m mit Generator/anderen Verteilern', en: 'Extends power: links up to 30 m to a generator/other junctions' }, price: 40 },
   { id: 'aufzug',      name: { de: 'Seilwinden-Aufzug', en: 'Winch lift' }, desc: { de: 'Über einen Schacht (mind. 1,1 m breit, 2,5 m tief) setzen – Seilwinde 1,6 m/s bis 120 m; schneller/tiefer mit Antrieben unter Ausrüstung', en: 'Place over a shaft (min. 1.1 m wide, 2.5 m deep) – winch 1.6 m/s to 120 m; faster/deeper with drives under equipment' }, price: 350 },

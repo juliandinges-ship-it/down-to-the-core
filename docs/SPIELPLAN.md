@@ -86,7 +86,7 @@ führen bis zum Kern. M1 enthält die Ziele bis „Förderschacht ansparen“; w
 - **M1 Fundament:** dieser Plan, Material-/Werkzeugdaten, Ziel-System, Fähigkeiten-Überarbeitung, Last bremst,
   automatisches Speichern.
 - **M2 Tiefe & Schacht:** grabbarer Untergrund bis 3.000 m mit allen Regionen/Materialien (erledigt), selbst gebauter
-  Aufzug/Schacht (Plattform, Seilwinde, Etagen), Einsturz + Stützen, Licht unter Tage, Grundstückserweiterung.
+  Aufzug/Schacht (Plattform, Seilwinde, Etagen), Einsturz + Stützen, Licht unter Tage, Grundstückserweiterung. **Stand 06.12.: alles programmiert**, dazu Strom (Generator/Verteiler) und Elektrowerkzeuge bis Härte 10 (ursprünglich M4).
 - **M3 Maschinen:** Trichter, Förderband, Übergabestation (Auto-Verkauf), Sieb, Steinbrecher, Strom.
 - **M4 Tiefe:** Sohlen 4–9, neue Werkzeuge, Gefahren (Wasser, Gas, Hitze).
 - **M5 Kern:** Sohlen 10–11, Spielende, Statistik, Neustart-Bonus.

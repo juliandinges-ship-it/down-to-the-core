@@ -201,18 +201,13 @@ export function buildWorldBuildings(scene, gen, lights) {
 
   // ---------------- Property fence ----------------
   {
-    const P = LAYOUT.property, h = P.half;
+    const P = LAYOUT.property;
     const post = BABYLON.MeshBuilder.CreateCylinder('postSrc', { diameter: 0.12, height: 1.15, tessellation: 8 }, scene);
     post.material = m.woodDark; post.isVisible = false;
     const rope = BABYLON.MeshBuilder.CreateCylinder('ropeSrc', { diameter: 0.025, height: 1, tessellation: 6 }, scene);
     rope.material = m.rope; rope.isVisible = false;
-    const gaps = (x, z) => (x > h - 0.1 && z > -2.6 && z < 0.6) || (z < -h + 0.1 && x > -4.4 && x < -1.6);
-    const pts = [];
-    for (let i = 0; i <= 10; i++) { const t = -h + i * 2.5; pts.push([t, -h], [t, h]); if (i > 0 && i < 10) pts.push([-h, t], [h, t]); }
-    for (const [x, z] of pts) {
-      const yy = gen.height(x, z);
-      const p = post.createInstance('post'); p.position.set(x, yy + 0.5, z);
-    }
+    // openings: east side towards the shop/buyer path, south side towards the house
+    const gaps = (x, z) => (x > P.x1 - 0.1 && z > -2.6 && z < 0.6) || (z < P.z0 + 0.1 && x > -4.4 && x < -1.6);
     const seg = (ax, az, bx, bz) => {
       if (gaps((ax + bx) / 2, (az + bz) / 2)) return;
       const ya = gen.height(ax, az) + 0.85, yb = gen.height(bx, bz) + 0.85;
@@ -221,11 +216,19 @@ export function buildWorldBuildings(scene, gen, lights) {
       const rr = rope.createInstance('rope'); rr.position.set((ax + bx) / 2, (ya + yb) / 2 - 0.04, (az + bz) / 2);
       rr.scaling.y = len; rr.rotation.z = Math.PI / 2; rr.rotation.y = Math.atan2(-(bz - az), bx - ax);
     };
-    for (let i = 0; i < 10; i++) { const a = -h + i * 2.5, b = a + 2.5; seg(a, -h, b, -h); seg(a, h, b, h); seg(-h, a, -h, b); seg(h, a, h, b); }
+    const side = (ax, az, bx, bz) => {
+      const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 2.5));
+      for (let i = 0; i <= n; i++) {
+        const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n;
+        const p = post.createInstance('post'); p.position.set(x, gen.height(x, z) + 0.5, z);
+        if (i < n) seg(x, z, ax + (bx - ax) * (i + 1) / n, az + (bz - az) * (i + 1) / n);
+      }
+    };
+    side(P.x0, P.z0, P.x1, P.z0); side(P.x0, P.z1, P.x1, P.z1); side(P.x0, P.z0, P.x0, P.z1); side(P.x1, P.z0, P.x1, P.z1);
     // property sign
-    const sp = root(scene, 'propSign', h + 0.6, gen.height(h + 0.6, 1.4), 1.4, -Math.PI / 2);
+    const sp = root(scene, 'propSign', P.x1 + 0.6, gen.height(P.x1 + 0.6, 1.4), 1.4, -Math.PI / 2);
     cyl('sp1', 0.08, 0.08, 1.7, sp, [-0.55, 0.85, 0], m.woodDark); cyl('sp2', 0.08, 0.08, 1.7, sp, [0.55, 0.85, 0], m.woodDark);
-    plane('spBoard', 1.4, 0.55, sp, [0, 1.45, 0.05], signMat('propSignMat', 'GRUNDSTÜCK', '25 × 25 m', '#5b4430', '#f3e6c8'), [0, Math.PI, 0]);
+    plane('spBoard', 1.4, 0.55, sp, [0, 1.45, 0.05], signMat('propSignMat', 'GRUNDSTÜCK', `${Math.round(P.x1 - P.x0)} × ${Math.round(P.z1 - P.z0)} m`, '#5b4430', '#f3e6c8'), [0, Math.PI, 0]);
   }
 
   // fewer draw calls: merge the many small static parts per material
