@@ -188,6 +188,7 @@ export class Game {
   propertyLevel() { return ['grund3', 'grund2', 'grund1'].reduce((lv, g, i) => lv || (this.s.gear.includes(g) ? 3 - i : 0), 0); }
   // lift drive level 0..3 → speed (m/s) and cable length (m)
   liftLevel() { const lv = ['winde4', 'winde3', 'winde2'].find((g) => this.s.gear.includes(g)); return lv ? { winde2: 1, winde3: 2, winde4: 3 }[lv] : 0; }
+  beltLevel() { const lv = ['band4', 'band3', 'band2'].find((g) => this.s.gear.includes(g)); return lv ? { band2: 1, band3: 2, band4: 3 }[lv] : 0; }
   liftSpec() { return [{ speed: 1.6, max: 120 }, { speed: 3, max: 400 }, { speed: 6, max: 1200 }, { speed: 12, max: 3000 }][this.liftLevel()]; }
   speedMul() { return 1 + 0.05 * this.s.skills.laufen; }
   // a full container slows you down (wheelbarrow up to 25 %, bucket 10 %); carrying skill reduces it

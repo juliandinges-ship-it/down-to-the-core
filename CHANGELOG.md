@@ -26,6 +26,12 @@
 - **Ducken** (C halten): niedrige Haltung, langsamer, kein Sprinten/Springen, Kamera tiefer; passt durch Tunnel ab ca. 1,2 m Höhe, Aufstehen nur mit genug Kopffreiheit
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
+- **Schnellerer Spielstart:** 3D-Modelle von 13 MB auf 3,9 MB verkleinert (Texturen als JPEG statt PNG, gleiche Auflösung), Normalmaps von Boden, Rinde und Figur neu komprimiert – das Spiel lädt insgesamt rund 12 MB weniger
+- **Balancing bis zum Erdkern** (durchgerechnet, ca. 14 h ab Presslufthammer statt vorher über 30 h mit Lücken von 7–12 h):
+  - Neu: **Förderband-Motoren** als Ausrüstung (5.000 € / 60.000 € / 400.000 €) – Bänder und Siebe 10 / 20 / 40 kg/s statt immer 5 kg/s; vorher brachten bessere Bohrer ab dem Presslufthammer an der Förderkette nichts mehr
+  - Aufzüge tragen mehr: 200 / 400 / 1.000 / 2.500 kg (vorher bis 1.500 kg)
+  - Neu: **Thermischer Kernbohrer** (2 Mio €, Härte 11) – der äußere Erdkern (2.000–2.600 m) ist jetzt selbst abbaubar; vorher war dort für den Spieler Endstation
+  - Industrieller Bohrer 350.000 € (vorher 900.000 €), Tunnelbohrmaschine 3 Mio € (vorher 8 Mio €)
 - **Spielplan** festgelegt (docs/SPIELPLAN.md): 11 Sohlen bis zum Erdkern über Förderschacht + Aufzug, Materialien/Preise/Härten, Werkzeuge je Sohle, ausgewogene Automatisierung, Meilensteine M1–M6
 - **Ziel-System** ersetzt das Tutorial: immer ein aktuelles Ziel oben links (14 Ziele bis „Förderschacht ansparen“) mit kleiner Belohnung; ältere Spielstände überspringen bereits erfüllte Ziele
 - **Volle Behälter bremsen** (Schubkarre bis 25 %, Eimer 10 %); „Tragfähigkeit“ verringert das um 10 % pro Stufe und bleibt +12 % für bloße Hände

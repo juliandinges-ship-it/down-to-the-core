@@ -8,7 +8,7 @@ export const LOGI = {
   beltRate: 5,      // kg/s a belt moves
   sieveRate: 6,     // kg/s a sieve processes
   sellFee: 0.08,    // transfer station keeps 8 %
-  liftCap: [200, 400, 800, 1500], // platform load by lift drive level
+  liftCap: [200, 400, 1000, 2500], // platform load by lift drive level
 };
 
 // host rock / bulk material that the sieve throws out
@@ -57,6 +57,7 @@ export class Logistics {
     return null;
   }
 
+  beltMul() { return [1, 2, 4, 8][this.game.beltLevel ? this.game.beltLevel() : 0]; }
   liftCap() { return LOGI.liftCap[this.game.liftLevel ? this.game.liftLevel() : 0]; }
 
   // move a share of `from` into `to` (up to `kg`, respecting capacity); returns moved kg
@@ -90,7 +91,7 @@ export class Logistics {
         let bulk = 0; for (const m in p.load) if (BULK.has(m)) { bulk += p.load[m]; delete p.load[m]; }
         if (bulk) p.sieved = r3((p.sieved || 0) + bulk);
       }
-      const rate = (p.t === 'sieb' ? LOGI.sieveRate : LOGI.beltRate) * dt;
+      const rate = (p.t === 'sieb' ? LOGI.sieveRate : LOGI.beltRate) * this.beltMul() * dt;
       const moved = tgt.node ? this.move(p.load, tgt.node.load, capOf(tgt.node), rate) : this.move(p.load, tgt.lift.p.load, this.liftCap(), rate);
       if (moved > 0) { this.flow.set(p, moved / dt); if (tgt.lift) tgt.lift.fedAt = tgt.lift.y, tgt.lift.lastFeed = 0; }
     }
@@ -99,7 +100,7 @@ export class Logistics {
       L.lastFeed = (L.lastFeed ?? 99) + dt;
       if (L.y > -0.05 && sum(L.p.load) > 0) {
         const st = nodes.find((q) => q.t === 'station' && Math.hypot(q.x - L.p.x, q.z - L.p.z) < 3.2 && Math.abs(q.y - L.p.y) < 1.2);
-        if (st) this.move(L.p.load, st.load, LOGI.stationCap, LOGI.beltRate * 2 * dt);
+        if (st) this.move(L.p.load, st.load, LOGI.stationCap, LOGI.beltRate * 2 * this.beltMul() * dt);
       }
     }
     // transfer stations sell automatically (every 2 s)

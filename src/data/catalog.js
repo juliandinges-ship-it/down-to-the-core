@@ -74,7 +74,8 @@ export const TOOLS = [
   { id: 'presslufthammer', power: true, fuel: 0.02, name: { de: 'Presslufthammer', en: 'Jackhammer' },        price: 6000,   kg: 6,  depth: 0.45, radius: 0.75, interval: 0.35, hard: 6,  reach: 2.6, stamina: 4 },
   { id: 'bohrmaschine',    power: true, fuel: 0.03, name: { de: 'Elektrische Bohrmaschine', en: 'Electric drill' }, price: 30000, kg: 9,  depth: 0.55, radius: 0.85, interval: 0.32, hard: 7,  reach: 2.8, stamina: 4 },
   { id: 'bohrer_profi',    power: true, fuel: 0.05, name: { de: 'Professioneller Bohrer', en: 'Professional drill' }, price: 150000, kg: 15, depth: 0.65, radius: 0.95, interval: 0.3, hard: 8, reach: 3.0, stamina: 4 },
-  { id: 'bohrer_industrie', power: true, fuel: 0.08, name: { de: 'Industrieller Bohrer', en: 'Industrial drill' }, price: 900000, kg: 26, depth: 0.8, radius: 1.15, interval: 0.28, hard: 10, reach: 3.2, stamina: 5 },
+  { id: 'bohrer_industrie', power: true, fuel: 0.08, name: { de: 'Industrieller Bohrer', en: 'Industrial drill' }, price: 350000, kg: 26, depth: 0.8, radius: 1.15, interval: 0.28, hard: 10, reach: 3.2, stamina: 5 },
+  { id: 'thermobohrer', power: true, fuel: 0.12, name: { de: 'Thermischer Kernbohrer', en: 'Thermal core drill' }, price: 2000000, kg: 38, depth: 0.9, radius: 1.25, interval: 0.28, hard: 11, reach: 3.3, stamina: 5 },
 ];
 
 export const CONTAINERS = [
@@ -98,9 +99,12 @@ export const GEAR = [
   { id: 'kuehl1', requires: null, name: { de: 'Kühlweste', en: 'Cooling vest' }, desc: { de: 'Schützt bis 75 °C (ca. 1.700 m)', en: 'Protects up to 75 °C (about 1,700 m)' }, price: 60000 },
   { id: 'kuehl2', requires: 'kuehl1', name: { de: 'Hitzeschutzanzug', en: 'Heat suit' }, desc: { de: 'Schützt bis zum Erdkern', en: 'Protects down to the core' }, price: 600000 },
   // Aufzug-Antriebe: gelten für alle Aufzüge; jede Stufe setzt die vorige voraus
-  { id: 'winde2', requires: null, lift: 1, name: { de: 'Aufzug: Elektrowinde', en: 'Lift: electric winch' }, desc: { de: 'Alle Aufzüge 3 m/s, Seil bis 400 m', en: 'All lifts 3 m/s, cable to 400 m' }, price: 2500 },
-  { id: 'winde3', requires: 'winde2', lift: 2, name: { de: 'Aufzug: Fördermaschine', en: 'Lift: hoisting engine' }, desc: { de: 'Alle Aufzüge 6 m/s, Seil bis 1.200 m', en: 'All lifts 6 m/s, cable to 1,200 m' }, price: 25000 },
-  { id: 'winde4', requires: 'winde3', lift: 3, name: { de: 'Aufzug: Schachtförderanlage', en: 'Lift: shaft hoisting plant' }, desc: { de: 'Alle Aufzüge 12 m/s, Seil bis zum Erdkern', en: 'All lifts 12 m/s, cable to the core' }, price: 250000 },
+  { id: 'band2', requires: null, belt: 1, name: { de: 'Förderband: Stärkerer Motor', en: 'Belts: stronger motor' }, desc: { de: 'Alle Bänder und Siebe doppelt so schnell (10 kg/s)', en: 'All belts and sieves twice as fast (10 kg/s)' }, price: 5000 },
+  { id: 'band3', requires: 'band2', belt: 2, name: { de: 'Förderband: Breitband', en: 'Belts: wide belt' }, desc: { de: 'Alle Bänder und Siebe 20 kg/s', en: 'All belts and sieves 20 kg/s' }, price: 60000 },
+  { id: 'band4', requires: 'band3', belt: 3, name: { de: 'Förderband: Hochleistung', en: 'Belts: heavy duty' }, desc: { de: 'Alle Bänder und Siebe 40 kg/s', en: 'All belts and sieves 40 kg/s' }, price: 400000 },
+  { id: 'winde2', requires: null, lift: 1, name: { de: 'Aufzug: Elektrowinde', en: 'Lift: electric winch' }, desc: { de: 'Alle Aufzüge 3 m/s, 400 kg, Seil bis 400 m', en: 'All lifts 3 m/s, cable to 400 m' }, price: 2500 },
+  { id: 'winde3', requires: 'winde2', lift: 2, name: { de: 'Aufzug: Fördermaschine', en: 'Lift: hoisting engine' }, desc: { de: 'Alle Aufzüge 6 m/s, 1.000 kg, Seil bis 1.200 m', en: 'All lifts 6 m/s, cable to 1,200 m' }, price: 25000 },
+  { id: 'winde4', requires: 'winde3', lift: 3, name: { de: 'Aufzug: Schachtförderanlage', en: 'Lift: shaft hoisting plant' }, desc: { de: 'Alle Aufzüge 12 m/s, 2.500 kg, Seil bis zum Erdkern', en: 'All lifts 12 m/s, cable to the core' }, price: 250000 },
 ];
 
 // Placeable objects (bought into storage, placed in build mode, free to pick up again)
@@ -115,7 +119,7 @@ export const PLACEABLES = [
   { id: 'station',     name: { de: 'Übergabestation', en: 'Transfer station' }, desc: { de: 'Verkauft angeliefertes Material automatisch (8 % Gebühr) – neben den Aufzug oben oder ans Bandende', en: 'Sells delivered material automatically (8 % fee) – next to the lift top or at a belt end' }, price: 1500 },
   { id: 'pumpe',       name: { de: 'Wasserpumpe', en: 'Water pump' }, desc: { de: 'Ab ca. 250 m dringt Wasser ein – pumpt 0,8 m/min ab (braucht Strom)', en: 'From about 250 m water seeps in – pumps 0.8 m/min (needs power)' }, price: 3000 },
   { id: 'luefter',     name: { de: 'Grubenlüfter', en: 'Mine fan' }, desc: { de: 'Ab ca. 450 m sammelt sich Gas – frische Luft im Umkreis von 40 m (braucht Strom)', en: 'From about 450 m gas builds up – fresh air within 40 m (needs power)' }, price: 2000 },
-  { id: 'tbm',         name: { de: 'Tunnelbohrmaschine', en: 'Tunnel boring machine' }, desc: { de: 'Bohrt selbstständig senkrecht nach unten durch jedes Gestein bis zum Kern (Härte 12, braucht Strom). Übergabestation neben dem Startpunkt verkauft die Ausbeute automatisch', en: 'Bores straight down through any rock to the core on its own (hardness 12, needs power). A transfer station next to its start sells the yield automatically' }, price: 8000000 },
+  { id: 'tbm',         name: { de: 'Tunnelbohrmaschine', en: 'Tunnel boring machine' }, desc: { de: 'Bohrt selbstständig senkrecht nach unten durch jedes Gestein bis zum Kern (Härte 12, braucht Strom). Übergabestation neben dem Startpunkt verkauft die Ausbeute automatisch', en: 'Bores straight down through any rock to the core on its own (hardness 12, needs power). A transfer station next to its start sells the yield automatically' }, price: 3000000 },
   { id: 'generator',   name: { de: 'Generator', en: 'Generator' }, desc: { de: 'Erzeugt Strom aus Kohle (bis 50 kg Tank) – versorgt Elektrowerkzeuge im Umkreis von 30 m', en: 'Makes power from coal (50 kg tank) – powers electric tools within 30 m' }, price: 800 },
   { id: 'verteiler',   name: { de: 'Stromverteiler', en: 'Power junction' }, desc: { de: 'Leitet Strom weiter: verbindet sich bis 30 m mit Generator/anderen Verteilern', en: 'Extends power: links up to 30 m to a generator/other junctions' }, price: 40 },
   { id: 'aufzug',      name: { de: 'Seilwinden-Aufzug', en: 'Winch lift' }, desc: { de: 'Über einen Schacht (mind. 1,1 m breit, 2,5 m tief) setzen – Seilwinde 1,6 m/s bis 120 m; schneller/tiefer mit Antrieben unter Ausrüstung', en: 'Place over a shaft (min. 1.1 m wide, 2.5 m deep) – winch 1.6 m/s to 120 m; faster/deeper with drives under equipment' }, price: 350 },

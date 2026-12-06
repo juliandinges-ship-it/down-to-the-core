@@ -56,10 +56,10 @@ export function buildTool(id, scene, name = 'tool') {
       cyl('bit', 0.03, 0.012, 0.32, root, [0, -0.82, 0], m.toolMetal);
       break;
     }
-    case 'bohrmaschine': case 'bohrer_profi': case 'bohrer_industrie': {
+    case 'bohrmaschine': case 'bohrer_profi': case 'bohrer_industrie': case 'thermobohrer': {
       // motor housing at the grip, long drill bit pointing down (-y); bigger tiers are larger
-      const k = id === 'bohrmaschine' ? 1 : id === 'bohrer_profi' ? 1.25 : 1.55;
-      const col = id === 'bohrer_industrie' ? m.steelDark : pwrMat();
+      const k = id === 'bohrmaschine' ? 1 : id === 'bohrer_profi' ? 1.25 : id === 'bohrer_industrie' ? 1.55 : 1.7;
+      const col = id === 'bohrer_industrie' ? m.steelDark : id === 'thermobohrer' ? thermMat() : pwrMat();
       box('grip2', 0.36 * k, 0.04, 0.04, root, [0, 0.02, 0], m.steelDark);
       box('motor', 0.16 * k, 0.3 * k, 0.16 * k, root, [0, -0.17 * k, 0], col);
       cyl('chuck', 0.08 * k, 0.06 * k, 0.1 * k, root, [0, -0.37 * k, 0], m.steelDark);
@@ -71,7 +71,8 @@ export function buildTool(id, scene, name = 'tool') {
   }
   return root;
 }
-let pwrMatC = null;
+let pwrMatC = null, thermMatC = null;
+const thermMat = () => thermMatC || (thermMatC = pbr('thermoPaint', { color: '#8a2a1c', metallic: 0.35, roughness: 0.45 }));
 const pwrMat = () => pwrMatC || (pwrMatC = pbr('powerToolPaint', { color: '#e0a21a', metallic: 0.2, roughness: 0.5 }));
 
 // Generator and power junction (procedural)

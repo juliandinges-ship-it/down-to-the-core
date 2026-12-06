@@ -102,7 +102,7 @@ export function startDig(rig, dur) {
  rig.digT = 0; rig.digDur = Math.max(0.3, dur); }
 
 const lerp = (a, b, t) => a + (b - a) * t;
-const POWER = ['presslufthammer', 'bohrmaschine', 'bohrer_profi', 'bohrer_industrie'];
+const POWER = ['presslufthammer', 'bohrmaschine', 'bohrer_profi', 'bohrer_industrie', 'thermobohrer'];
 // s: { dt, speed, sprint, grounded, vy, pitch, time, low (target below waist), hands }
 export function animate(rig, s) {
   if (rig.skinned) return rig.animate(s);
