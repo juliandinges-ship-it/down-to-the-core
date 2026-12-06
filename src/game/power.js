@@ -1,0 +1,100 @@
+// Power grid with real output (kW). Pure logic, runs on the placed objects in the game state.
+//
+// Grid = generators, wind turbines, geothermal plants, batteries and junctions that are at most 30 m apart.
+// Consumers ask for power every tick (powerUse). Order of supply: free power (wind, geothermal) →
+// batteries → coal generators. Surplus free power charges the batteries.
+
+export const POWER = {
+  range: 30,
+  gen: 15,            // kW per coal generator (with fuel)
+  wind: 20,           // kW per wind turbine at full wind
+  geo: 120,           // kW per geothermal plant
+  battCap: 3600,      // kWs per battery (= 1 kWh)
+  battRate: 25,       // kW a battery can give or take
+  coalPerKWs: 0.01 / 15, // kg coal per kWs (full generator: 0.01 kg/s → 50 kg ≈ 83 min)
+  geoDepth: 1000,     // geothermal plant only works this deep
+};
+// demand of the consumers (kW)
+export const DEMAND = { lok: 8, tbm: 40, brecher: 10, sortierer2: 3, sortierer3: 4, pumpe: 6, luefter: 4 };
+export const NODE_TYPES = new Set(['generator', 'verteiler', 'windrad', 'akku', 'geothermie']);
+
+const r3 = (v) => Math.round(v * 1000) / 1000;
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+
+// wind strength 0..1, changes slowly; now and then a calm
+export function windAt(t) {
+  const w = 0.55 + 0.3 * Math.sin(t / 47) + 0.18 * Math.sin(t / 13.7 + 1) + 0.08 * Math.sin(t / 5.3 + 2);
+  return w < 0.18 ? 0 : Math.min(1, w);
+}
+
+export class Power {
+  constructor(game) { this.game = game; this.grids = []; this.sig = ''; this.t = 0; this.wind = windAt(0); this.fail = 'noPower'; }
+
+  nodes() { return this.game.s.placed.filter((p) => NODE_TYPES.has(p.t)); }
+  // connected groups of nodes
+  rebuild() {
+    const nodes = this.nodes();
+    let sig = ''; for (const n of nodes) sig += n.t[0] + n.x + ',' + n.y + ',' + n.z + ';';
+    if (sig === this.sig) return;
+    this.sig = sig;
+    const seen = new Set(), grids = [];
+    for (const n of nodes) {
+      if (seen.has(n)) continue;
+      const g = { nodes: [n], used: 0, cap: 0, keys: new Set(), last: 0 }; seen.add(n);
+      for (let i = 0; i < g.nodes.length; i++) for (const m of nodes) if (!seen.has(m) && dist(g.nodes[i], m) <= POWER.range) { seen.add(m); g.nodes.push(m); }
+      grids.push(g);
+    }
+    // keep last frame's usage where the grid is (roughly) the same
+    for (const g of grids) { const old = this.grids.find((o) => o.nodes[0] === g.nodes[0]); if (old) { g.used = old.used; g.last = old.last; } }
+    this.grids = grids;
+  }
+  freeOf(g) {
+    let f = 0;
+    for (const n of g.nodes) {
+      if (n.t === 'windrad') f += POWER.wind * this.wind;
+      else if (n.t === 'geothermie' && (n.deep ?? true)) f += POWER.geo;
+    }
+    return f;
+  }
+
+  // settle the energy used since the last tick, then open the next tick
+  tick(dt) {
+    this.t += dt; this.wind = windAt(this.t);
+    this.rebuild();
+    for (const g of this.grids) {
+      const U = g.used, free = this.freeOf(g);
+      const batts = g.nodes.filter((n) => n.t === 'akku'), gens = g.nodes.filter((n) => n.t === 'generator' && n.fuel > 0);
+      let rem = Math.max(0, U - free);
+      // batteries
+      const stored = batts.reduce((a, b) => a + (b.e || 0), 0);
+      const dis = Math.min(rem, POWER.battRate * batts.length, stored / Math.max(dt, 1e-6));
+      if (dis > 0) for (const b of batts) b.e = r3(Math.max(0, (b.e || 0) - dis * dt * ((b.e || 0) / stored)));
+      rem -= dis;
+      // coal
+      if (rem > 0 && gens.length) {
+        const per = Math.min(POWER.gen, rem / gens.length);
+        for (const n of gens) n.fuel = Math.max(0, r3(n.fuel - per * dt * POWER.coalPerKWs));
+      }
+      // surplus free power charges the batteries
+      let sur = Math.max(0, free - U);
+      if (sur > 0) for (const b of batts) { const add = Math.min(sur, POWER.battRate, (POWER.battCap - (b.e || 0)) / Math.max(dt, 1e-6)); if (add > 0) { b.e = r3((b.e || 0) + add * dt); sur -= add; } }
+      g.last = U; g.free = free; g.batt = batts.length ? batts.reduce((a, b) => a + (b.e || 0), 0) / (POWER.battCap * batts.length) : null;
+      g.cap = free + (batts.some((b) => (b.e || 0) > 1) ? POWER.battRate * batts.length : 0) + POWER.gen * g.nodes.filter((n) => n.t === 'generator' && n.fuel > 0).length;
+      g.used = 0; g.keys = new Set();
+    }
+  }
+  gridAt(x, y, z) {
+    let best = null, bd = POWER.range + 1e-6;
+    for (const g of this.grids) for (const n of g.nodes) { const d = Math.hypot(n.x - x, n.y - y, n.z - z); if (d <= bd) { bd = d; best = g; } }
+    return best;
+  }
+  // a consumer asks for kw at a position; returns the grid or null (this.fail = 'noPower' | 'lowPower')
+  use(key, x, y, z, kw) {
+    const g = this.gridAt(x, y, z);
+    if (!g || g.cap <= 0) { this.fail = 'noPower'; return null; }
+    if (g.keys.has(key)) return g;
+    if (g.used + kw > g.cap + 1e-6) { this.fail = 'lowPower'; return null; }
+    g.used += kw; g.keys.add(key);
+    return g;
+  }
+}

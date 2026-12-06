@@ -3,6 +3,7 @@
 // Every node has a buffer `p.load` {material: kg}. Connections are found by proximity: a node's output
 // point must be close to the next node's input point.
 import { pointAt as railPoint } from './rails.js';
+import { DEMAND } from './power.js';
 
 export const LOGI = {
   hopperCap: 120, beltCap: 12, sieveCap: 40, stationCap: 400, tbmCap: 200,
@@ -140,8 +141,8 @@ export class Logistics {
       // machines need power (a little coal per tonne)
       let gen = null;
       if (MACHINES.has(p.t)) {
-        gen = this.game.powerSource ? this.game.powerSource(p.x, p.y, p.z) : { fuel: 1 };
-        if (!gen) { p.st = 'noPower'; continue; }
+        gen = this.game.powerUse ? this.game.powerUse(p, p.x, p.y, p.z, DEMAND[p.t]) : {};
+        if (!gen) { p.st = this.game.power.fail; continue; }
         p.st = 'run';
         if (p.t === 'brecher') rate = LOGI.crushRate * this.beltMul() * dt;
       }
@@ -164,7 +165,6 @@ export class Logistics {
       } else if (tgt) {
         moved = this.deliver(p, tgt, rate, null, p.t === 'brecher' ? crush : null);
       }
-      if (gen && gen.fuel !== undefined && moved > 0) gen.fuel = Math.max(0, r3(gen.fuel - moved * 0.0004));
       if (moved > 0) this.flow.set(p, moved / dt);
     }
     // lifts: unload at the top into a transfer station next to the shaft

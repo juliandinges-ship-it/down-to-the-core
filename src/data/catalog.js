@@ -72,11 +72,11 @@ export const TOOLS = [
   { id: 'spitzhacke_plus', name: { de: 'Verbesserte Spitzhacke', en: 'Improved pickaxe' }, price: 1200, kg: 3.2, depth: 0.38, radius: 0.7, interval: 0.8, hard: 4, reach: 3.0, stamina: 9 },
   { id: 'spitzhacke',     name: { de: 'Spitzhacke', en: 'Pickaxe' },            price: 420, kg: 2.20, depth: 0.33,  radius: 0.65, interval: 0.85, hard: 3, reach: 3.0, stamina: 9 },
   // Elektrowerkzeuge: brauchen Strom (Generator mit Kohle, ggf. Stromverteiler); fuel = kg Kohle pro Grabung
-  { id: 'presslufthammer', power: true, fuel: 0.02, name: { de: 'Presslufthammer', en: 'Jackhammer' },        price: 6000,   kg: 6,  depth: 0.45, radius: 0.75, interval: 0.35, hard: 6,  reach: 2.6, stamina: 4 },
-  { id: 'bohrmaschine',    power: true, fuel: 0.03, name: { de: 'Elektrische Bohrmaschine', en: 'Electric drill' }, price: 30000, kg: 9,  depth: 0.55, radius: 0.85, interval: 0.32, hard: 7,  reach: 2.8, stamina: 4 },
-  { id: 'bohrer_profi',    power: true, fuel: 0.05, name: { de: 'Professioneller Bohrer', en: 'Professional drill' }, price: 150000, kg: 15, depth: 0.65, radius: 0.95, interval: 0.3, hard: 8, reach: 3.0, stamina: 4 },
-  { id: 'bohrer_industrie', power: true, fuel: 0.08, name: { de: 'Industrieller Bohrer', en: 'Industrial drill' }, price: 350000, kg: 26, depth: 0.8, radius: 1.15, interval: 0.28, hard: 10, reach: 3.2, stamina: 5 },
-  { id: 'thermobohrer', power: true, fuel: 0.12, name: { de: 'Thermischer Kernbohrer', en: 'Thermal core drill' }, price: 2000000, kg: 38, depth: 0.9, radius: 1.25, interval: 0.28, hard: 11, reach: 3.3, stamina: 5 },
+  { id: 'presslufthammer', power: true, kw: 4, name: { de: 'Presslufthammer', en: 'Jackhammer' },        price: 6000,   kg: 6,  depth: 0.45, radius: 0.75, interval: 0.35, hard: 6,  reach: 2.6, stamina: 4 },
+  { id: 'bohrmaschine',    power: true, kw: 6, name: { de: 'Elektrische Bohrmaschine', en: 'Electric drill' }, price: 30000, kg: 9,  depth: 0.55, radius: 0.85, interval: 0.32, hard: 7,  reach: 2.8, stamina: 4 },
+  { id: 'bohrer_profi',    power: true, kw: 8, name: { de: 'Professioneller Bohrer', en: 'Professional drill' }, price: 150000, kg: 15, depth: 0.65, radius: 0.95, interval: 0.3, hard: 8, reach: 3.0, stamina: 4 },
+  { id: 'bohrer_industrie', power: true, kw: 12, name: { de: 'Industrieller Bohrer', en: 'Industrial drill' }, price: 350000, kg: 26, depth: 0.8, radius: 1.15, interval: 0.28, hard: 10, reach: 3.2, stamina: 5 },
+  { id: 'thermobohrer', power: true, kw: 18, name: { de: 'Thermischer Kernbohrer', en: 'Thermal core drill' }, price: 2000000, kg: 38, depth: 0.9, radius: 1.25, interval: 0.28, hard: 11, reach: 3.3, stamina: 5 },
 ];
 
 export const CONTAINERS = [
@@ -128,8 +128,11 @@ export const PLACEABLES = [
   { id: 'pumpe',       name: { de: 'Wasserpumpe', en: 'Water pump' }, desc: { de: 'Ab ca. 250 m dringt Wasser ein – pumpt 0,8 m/min ab (braucht Strom)', en: 'From about 250 m water seeps in – pumps 0.8 m/min (needs power)' }, price: 3000 },
   { id: 'luefter',     name: { de: 'Grubenlüfter', en: 'Mine fan' }, desc: { de: 'Ab ca. 450 m sammelt sich Gas – frische Luft im Umkreis von 40 m (braucht Strom)', en: 'From about 450 m gas builds up – fresh air within 40 m (needs power)' }, price: 2000 },
   { id: 'tbm',         name: { de: 'Tunnelbohrmaschine', en: 'Tunnel boring machine' }, desc: { de: 'Bohrt selbstständig senkrecht nach unten durch jedes Gestein bis zum Kern (Härte 12, braucht Strom). Übergabestation neben dem Startpunkt verkauft die Ausbeute automatisch', en: 'Bores straight down through any rock to the core on its own (hardness 12, needs power). A transfer station next to its start sells the yield automatically' }, price: 3000000 },
-  { id: 'generator',   name: { de: 'Generator', en: 'Generator' }, desc: { de: 'Erzeugt Strom aus Kohle (bis 50 kg Tank) – versorgt Elektrowerkzeuge im Umkreis von 30 m', en: 'Makes power from coal (50 kg tank) – powers electric tools within 30 m' }, price: 800 },
-  { id: 'verteiler',   name: { de: 'Stromverteiler', en: 'Power junction' }, desc: { de: 'Leitet Strom weiter: verbindet sich bis 30 m mit Generator/anderen Verteilern', en: 'Extends power: links up to 30 m to a generator/other junctions' }, price: 40 },
+  { id: 'generator',   name: { de: 'Generator', en: 'Generator' }, desc: { de: '15 kW aus Kohle (50 kg Tank, voll ausgelastet ca. 80 min) – versorgt alles im Umkreis von 30 m', en: '15 kW from coal (50 kg tank, about 80 min at full load) – powers everything within 30 m' }, price: 800 },
+  { id: 'windrad',     name: { de: 'Windrad', en: 'Wind turbine' }, desc: { de: 'Bis 20 kW kostenlos, je nach Wind (manchmal Flaute). Nur an der Oberfläche', en: 'Up to 20 kW for free, depending on the wind (sometimes calm). Surface only' }, price: 40000 },
+  { id: 'akku',        name: { de: 'Akku-Speicher', en: 'Battery' }, desc: { de: 'Speichert 1 kWh, gibt bis 25 kW ab. Lädt mit überschüssigem Wind-/Erdwärmestrom und überbrückt Flauten', en: 'Stores 1 kWh, delivers up to 25 kW. Charges from surplus wind/geothermal power and bridges calms' }, price: 15000 },
+  { id: 'geothermie',  name: { de: 'Erdwärme-Kraftwerk', en: 'Geothermal plant' }, desc: { de: '120 kW kostenlos und rund um die Uhr. Nur ab 1.000 m Tiefe, wo das Gestein heiß genug ist', en: '120 kW for free, around the clock. Only from 1,000 m depth where the rock is hot enough' }, price: 500000 },
+  { id: 'verteiler',   name: { de: 'Stromverteiler', en: 'Power junction' }, desc: { de: 'Leitet Strom weiter: verbindet sich bis 30 m mit Generatoren, Windrädern, Akkus, Kraftwerken und anderen Verteilern zu einem Netz', en: 'Extends power: links up to 30 m to generators, turbines, batteries, plants and other junctions to form a grid' }, price: 40 },
   { id: 'aufzug',      name: { de: 'Seilwinden-Aufzug', en: 'Winch lift' }, desc: { de: 'Über einen Schacht (mind. 1,1 m breit, 2,5 m tief) setzen – Seilwinde 1,6 m/s bis 120 m; schneller/tiefer mit Antrieben unter Ausrüstung', en: 'Place over a shaft (min. 1.1 m wide, 2.5 m deep) – winch 1.6 m/s to 120 m; faster/deeper with drives under equipment' }, price: 350 },
 ];
 

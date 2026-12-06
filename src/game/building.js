@@ -44,7 +44,7 @@ export class Builder {
       // three little lumps that ride along when the belt carries something
       o.lumps = [0, 1, 2].map((i) => { const b = BABYLON.MeshBuilder.CreateSphere('lump', { diameter: 0.22, segments: 4 }, this.scene); b.parent = node; b.position.set(0, 0.6, -1 + i * 0.67); b.scaling.y = 0.6; b.isVisible = false; b.isPickable = false; return b; });
     }
-    if (p.t === 'generator' || p.t === 'verteiler') { o.collider = { x: p.x, z: p.z, r: p.t === 'generator' ? 0.55 : 0.18, prop: true }; this.col.push(o.collider); }
+    if (['generator', 'verteiler', 'windrad', 'akku', 'geothermie'].includes(p.t)) { o.collider = { x: p.x, z: p.z, r: { generator: 0.55, verteiler: 0.18, windrad: 0.5, akku: 0.5, geothermie: 1.6 }[p.t], prop: true }; this.col.push(o.collider); }
     if (p.t === 'aufzug') {
       o.lift = { p, y: Math.min(0, p.py || 0), bottom: this.scanBottom(p.x, p.y, p.z, p.yaw), target: null };
       o.lift.y = Math.max(o.lift.bottom, o.lift.y);
@@ -121,8 +121,11 @@ export class Builder {
     if (this.rails && (isTrack(it.id) || isVehicle(it.id))) return this.updateRail(it, count, aim, camYaw, px, py, pz);
     const own = this.game.world.insideProperty(aim.x, aim.z);
     const free = this.game.s.placed.every((p) => Math.hypot(p.x - aim.x, p.z - aim.z) > 0.45 || Math.abs(p.y - aim.y) > 1);
-    this.valid = floor && reach && own && free && count > 0 && liftShaft;
-    this.reason = count <= 0 ? 'noItem' : !own ? 'outside' : !liftShaft ? 'noShaft' : !floor ? 'notFloor' : !reach ? 'tooFar' : !free ? 'occupied' : '';
+    // depth rules: wind turbines only outside, geothermal plants only where the rock is hot
+    const depthHere = this.grid.heightAt(aim.x, aim.z) - aim.y;
+    const depthOk = it.id === 'windrad' ? depthHere < 2.5 : it.id === 'geothermie' ? depthHere >= 1000 : true;
+    this.valid = floor && reach && own && free && count > 0 && liftShaft && depthOk;
+    this.reason = count <= 0 ? 'noItem' : !own ? 'outside' : !liftShaft ? 'noShaft' : !depthOk ? (it.id === 'windrad' ? 'onlySurface' : 'tooShallow') : !floor ? 'notFloor' : !reach ? 'tooFar' : !free ? 'occupied' : '';
     if (!this.ghost || this.ghostType !== it.id || (it.id === 'stuetze' && Math.abs(this.ghostH - h) > 0.05)) {
       this.clearGhost();
       this.ghost = buildPlaceable(this.scene, it.id, { ghostMat: this.ghostOk, h });
@@ -208,6 +211,10 @@ export class Builder {
     for (const m of this.ghost.getChildMeshes()) m.material = gm;
     this.target = target;
   }
+  // wind turbine rotors turn with the wind
+  syncPower(dt, wind) {
+    for (const o of this.objs) { const r = o.node.metadata && o.node.metadata.rotor; if (r) r.rotation.z += dt * wind * 4.5; }
+  }
   // carts and locos follow their logical position; cart shows its load
   syncRail() {
     for (const o of this.objs) {
@@ -262,7 +269,7 @@ export class Builder {
       this.cableMat = new BABYLON.PBRMaterial('cable', this.scene); this.cableMat.albedoColor = new BABYLON.Color3(0.05, 0.05, 0.05); this.cableMat.roughness = 0.6; this.cableMat.metallic = 0;
       this.cableOff = new BABYLON.PBRMaterial('cableOff', this.scene); this.cableOff.albedoColor = new BABYLON.Color3(0.35, 0.12, 0.1); this.cableOff.roughness = 0.6; this.cableOff.metallic = 0;
     }
-    const h = (p) => (p.t === 'generator' ? 0.6 : 1.2);
+    const h = (p) => ({ generator: 0.6, windrad: 0.8, akku: 1.4, geothermie: 1.6 }[p.t] || 1.2);
     for (const [a, b, on] of links) {
       const A = new BABYLON.Vector3(a.x, a.y + h(a), a.z), B = new BABYLON.Vector3(b.x, b.y + h(b), b.z);
       const len = BABYLON.Vector3.Distance(A, B), path = [];
@@ -274,7 +281,7 @@ export class Builder {
   }
   generatorNear(px, py, pz) {
     const s = this.game.s.placed;
-    for (let i = 0; i < s.length; i++) if (s[i].t === 'generator' && Math.hypot(s[i].x - px, s[i].z - pz) < 1.9 && Math.abs(s[i].y - py) < 1.5) return i;
+    for (let i = 0; i < s.length; i++) if (['generator', 'windrad', 'akku', 'geothermie', 'verteiler'].includes(s[i].t) && Math.hypot(s[i].x - px, s[i].z - pz) < (s[i].t === 'geothermie' ? 3 : 1.9) && Math.abs(s[i].y - py) < 1.5) return i;
     return -1;
   }
 

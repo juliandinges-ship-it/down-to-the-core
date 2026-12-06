@@ -2,6 +2,7 @@
 // can later validate and broadcast the same commands in co-op (host-authoritative).
 import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, skillPrice } from '../data/catalog.js';
 import { LAYOUT } from '../world/generator.js';
+import { Power, DEMAND, NODE_TYPES } from './power.js';
 
 export const DAY_MINUTES = 1440;
 export const REAL_SECONDS_PER_DAY = 1200;      // 20 real minutes per in-game day
@@ -51,6 +52,7 @@ export class Game {
     this.world = world;        // { dig(x,y,z,R,a)->bool, materialAt(x,y,z), insideProperty(x,z) }
     this.listeners = [];
     this.digCooldown = 0;
+    this.power = new Power(this); this.toolUseT = 0; this.player = { x: 0, y: 0, z: 0 };
   }
   on(fn) { this.listeners.push(fn); }
   emit(ev) { for (const l of this.listeners) l(ev); }
@@ -112,8 +114,8 @@ export class Game {
       const buf = Object.values(p.load).reduce((a, b) => a + b, 0);
       if (buf >= 200) { p.state = 'full'; continue; }
       // power comes down the machine's own supply line from where it started
-      const g = this.powerSource(p.ox ?? p.x, p.oy ?? p.y, p.oz ?? p.z);
-      if (!g) { p.state = 'noPower'; continue; }
+      const g = this.powerUse(p, p.ox ?? p.x, p.oy ?? p.y, p.oz ?? p.z, DEMAND.tbm);
+      if (!g) { p.state = this.power.fail; continue; }
       p.state = 'run';
       p.acc = (p.acc || 0) + 0.35 * dt;
       while (p.acc >= 0.3) {
@@ -126,7 +128,6 @@ export class Game {
         if (!s.stats.found) s.stats.found = {};
         if (!s.stats.found[mat]) { s.stats.found[mat] = 1; this.emit({ type: 'found', mat }); }
         p.y = r3(p.y - 0.3);
-        g.fuel = Math.max(0, r3(g.fuel - 0.05));
         if (this.world.depthAt) s.stats.maxDepth = Math.max(s.stats.maxDepth || 0, r3(this.world.depthAt(p.x, p.y, p.z)));
         s.stats.minY = Math.min(s.stats.minY ?? 1e9, r3(p.y - 1.5));
       }
@@ -139,14 +140,15 @@ export class Game {
   hazardTick(dt, px, py, pz, depth) {
     const s = this.s; if (!s.haz) s.haz = { water: 0, air: 1 };
     const H = s.haz, deep = s.stats.maxDepth || 0;
-    const pumps = s.placed.filter((p) => p.t === 'pumpe' && this.powerSource(p.x, p.y, p.z));
+    // pumps and fans draw power all the time; each remembers whether it got some (p.pw)
+    for (const p of s.placed) if (p.t === 'pumpe' || p.t === 'luefter') p.pw = !!this.powerUse(p, p.x, p.y, p.z, DEMAND[p.t]);
+    const pumps = s.placed.filter((p) => p.t === 'pumpe' && p.pw);
     const inflow = deep > 250 ? 0.3 * (1 + (deep - 250) / 750) : 0; // m per minute
     H.water = Math.max(0, Math.min(30, H.water + (inflow - pumps.length * 0.8) * dt / 60));
-    if (pumps.length && H.water > 0) for (const p of pumps) { const g = this.powerSource(p.x, p.y, p.z); if (g) g.fuel = Math.max(0, r3(g.fuel - 0.004 * dt)); }
     const waterY = (s.stats.minY ?? -1e9) + H.water;
     const inWater = H.water > 0.05 ? waterY - py : -1;
     // air
-    const fan = s.placed.some((p) => p.t === 'luefter' && Math.hypot(p.x - px, p.y - py, p.z - pz) < 40 && this.powerSource(p.x, p.y, p.z));
+    const fan = s.placed.some((p) => p.t === 'luefter' && Math.hypot(p.x - px, p.y - py, p.z - pz) < 40 && p.pw);
     if (depth > 450 && !fan) H.air = Math.max(0, H.air - dt * 0.012 * (1 + (depth - 450) / 600));
     else H.air = Math.min(1, H.air + dt * 0.12);
     const temp = 15 + Math.max(0, depth) * 0.035;
@@ -162,8 +164,8 @@ export class Game {
   // Network: generators with coal are sources; junctions link everything within 30 m (3D).
   // Returns the connected nodes that carry power.
   powerNodes() {
-    const nodes = this.s.placed.filter((p) => p.t === 'generator' || p.t === 'verteiler');
-    const on = new Set(nodes.filter((p) => p.t === 'generator' && p.fuel > 0));
+    const nodes = this.s.placed.filter((p) => NODE_TYPES.has(p.t));
+    const on = new Set(nodes.filter((p) => (p.t === 'generator' && p.fuel > 0) || p.t === 'windrad' || p.t === 'geothermie' || (p.t === 'akku' && (p.e || 0) > 1)));
     let grew = true;
     while (grew) {
       grew = false;
@@ -176,16 +178,27 @@ export class Game {
   }
   // links between nodes (for drawing cables): [a, b, powered]
   powerLinks() {
-    const nodes = this.s.placed.filter((p) => p.t === 'generator' || p.t === 'verteiler'), on = this.powerNodes(), out = [];
+    const nodes = this.s.placed.filter((p) => NODE_TYPES.has(p.t)), on = this.powerNodes(), out = [];
     for (let i = 0; i < nodes.length; i++) {
       // each node links to its nearest neighbour(s) in range – keeps the cable picture tidy
       let best = null, bd = 30.01;
-      for (let j = 0; j < nodes.length; j++) { if (i === j) continue; const d = Math.hypot(nodes[i].x - nodes[j].x, nodes[i].y - nodes[j].y, nodes[i].z - nodes[j].z); if (d < bd && (nodes[j].t === 'generator' || j < i)) { bd = d; best = nodes[j]; } }
+      for (let j = 0; j < nodes.length; j++) { if (i === j) continue; const d = Math.hypot(nodes[i].x - nodes[j].x, nodes[i].y - nodes[j].y, nodes[i].z - nodes[j].z); if (d < bd && (nodes[j].t !== 'verteiler' || j < i)) { bd = d; best = nodes[j]; } }
       if (best) out.push([nodes[i], best, on.has(nodes[i]) && on.has(best)]);
     }
     return out;
   }
-  // generator that powers a tool at this position (or null): a live node within 30 m
+  // ---- power grid (kW) ----
+  powerTick(dt) {
+    this.power.tick(dt);
+    // a power tool in use keeps its share reserved first (the player has priority)
+    if (this.toolUseT > 0) {
+      this.toolUseT -= dt;
+      const t = this.tool(); if (t && t.power) this.powerUse('tool', this.player.x, this.player.y, this.player.z, t.kw || 5);
+    }
+  }
+  powerUse(key, x, y, z, kw) { return this.power.use(key, x, y, z, kw); }
+  powerGridAt(x, y, z) { return this.power.gridAt(x, y, z); }
+  // legacy: generator that powers a tool at this position (or null): a live node within 30 m
   powerSource(x, y, z) {
     const on = this.powerNodes();
     if (![...on].some((n) => Math.hypot(n.x - x, n.y - y, n.z - z) <= 30)) return null;
@@ -240,7 +253,7 @@ export class Game {
         if (s.stamina < t.stamina) return this.fail('tired');
         if (this.underwater) return this.fail('underwater');
         let gen = null;
-        if (t.power) { gen = this.powerSource(cmd.px ?? x, cmd.py ?? y, cmd.pz ?? z); if (!gen) return this.fail('noPower'); }
+        if (t.power) { this.toolUseT = 0.7; gen = this.powerUse('tool', cmd.px ?? x, cmd.py ?? y, cmd.pz ?? z, t.kw || 5); if (!gen) return this.fail(this.power.fail); }
         const tg = this.digTarget(cmd.px ?? x, cmd.py ?? y, cmd.pz ?? z);
         if (tg.blocked) return this.fail(tg.blocked);
         const free = tg.cap - this.loadOf(tg.load);
@@ -251,7 +264,6 @@ export class Game {
         if (!this.world.dig(x, y, z, t.radius, amount * (M.hardness === 3 ? 0.8 : 1))) return this.fail('nothing');
         s.digs.push([r3(x), r3(y), r3(z), t.radius, r3(amount * (M.hardness === 3 ? 0.8 : 1))]);
         this.caveDug(x, y, z, t.radius, mat);
-        if (gen) gen.fuel = Math.max(0, r3(gen.fuel - t.fuel));
         tg.load[mat] = r3((tg.load[mat] || 0) + kg);
         if (!s.stats.found) s.stats.found = {};
         if (!s.stats.found[mat]) { s.stats.found[mat] = 1; this.emit({ type: 'found', mat }); }

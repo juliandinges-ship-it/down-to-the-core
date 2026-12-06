@@ -444,6 +444,9 @@ async function buildGame(state) {
     if (climbing && barrowHeld) { climbing = false; warnT -= dt; if (warnT <= 0) { ui.toast(t('noClimbBarrow'), 'bad'); warnT = 3; } }
     ctrl.maxStep = barrowHeld ? 0.22 : 0.5;
     if (climbing) { mx = r * cy * 0.3; mz = -r * sy * 0.3; }
+    game.player.x = ctrl.x; game.player.y = ctrl.y; game.player.z = ctrl.z;
+    if (playing || !ui.isOpen()) game.powerTick(dt);
+    builder.syncPower(dt, game.power.wind);
     if (playing || !ui.isOpen()) {
       logi.tick(dt);
       // automatic lift trips (only while nobody stands on the platform)
@@ -634,13 +637,18 @@ async function buildGame(state) {
       const nm = tn(PLACEABLES.find((x) => x.id === lp.t).name);
       if (lp.t === 'sortierer2' || lp.t === 'sortierer3') {
         const n = ((lp.sel || {}).L || []).length + ((lp.sel || {}).R || []).length;
-        pr.push(['E', `${nm} ${settings.lang === 'en' ? 'set up' : 'einstellen'} · ${n} ${settings.lang === 'en' ? 'ticked' : 'abgehakt'}${lp.st === 'noPower' ? ' · ⚡ ' + t('noPowerShort') : ''}`]);
-      } else if (lp.t === 'brecher') pr.push(['ℹ', `${nm}: ${fmtKg(amt)} / 60 kg${lp.st === 'noPower' ? ' · ⚡ ' + t('noPowerShort') : ''}${lp.out ? '' : ' · ' + t('noOutput')}`]);
+        pr.push(['E', `${nm} ${settings.lang === 'en' ? 'set up' : 'einstellen'} · ${n} ${settings.lang === 'en' ? 'ticked' : 'abgehakt'}${lp.st === 'noPower' ? ' · ⚡ ' + t('noPowerShort') : lp.st === 'lowPower' ? ' · ⚡ ' + t('lowPower') : ''}`]);
+      } else if (lp.t === 'brecher') pr.push(['ℹ', `${nm}: ${fmtKg(amt)} / 60 kg${lp.st === 'noPower' ? ' · ⚡ ' + t('noPowerShort') : lp.st === 'lowPower' ? ' · ⚡ ' + t('lowPower') : ''}${lp.out ? '' : ' · ' + t('noOutput')}`]);
       else pr.push(['ℹ', lp.t === 'trichter' ? `${nm}: ${fmtKg(amt)} / 120 kg${lp.out ? '' : ' · ' + t('noOutput')}` : lp.t === 'sieb' ? `${nm}: ${t('sieved')} ${fmtKg(lp.sieved || 0)}${lp.out ? '' : ' · ' + t('noOutput')}` : `${nm}: ${t('autoSells')}`]);
     }
     if (genI >= 0) {
-      const gp = s.placed[genI], src = game.held() ? game.held().load : s.carry;
-      pr.push([(src.kohle || 0) > 0 ? 'E' : '⚡', `${t('genInfo')}: ${fmtKg(gp.fuel || 0)} / 50 kg${(src.kohle || 0) > 0 ? ' · ' + t('refuel') : ''}`]);
+      const gp = s.placed[genI], src = game.held() ? game.held().load : s.carry, gr = game.powerGridAt(gp.x, gp.y, gp.z);
+      const nm = tn(PLACEABLES.find((x) => x.id === gp.t).name);
+      if (gp.t === 'generator') pr.push([(src.kohle || 0) > 0 ? 'E' : '⚡', `${nm}: ${fmtKg(gp.fuel || 0)} / 50 kg${(src.kohle || 0) > 0 ? ' · ' + t('refuel') : ''}`]);
+      else if (gp.t === 'windrad') pr.push(['⚡', `${nm}: ${Math.round(game.power.wind * 20)} kW · ${t('windNow')} ${Math.round(game.power.wind * 100)} %`]);
+      else if (gp.t === 'akku') pr.push(['⚡', `${nm}: ${Math.round((gp.e || 0) / 36)} %`]);
+      else pr.push(['⚡', nm]);
+      if (gr) pr.push(['ℹ', `${t('grid')}: ${Math.round(gr.last)} / ${Math.round(gr.cap)} kW${gr.batt !== null && gr.batt !== undefined ? ' · ' + t('battery') + ' ' + Math.round(gr.batt * 100) + ' %' : ''}`]);
     }
     if (callLift) pr.push(['E', `${t('liftCall')} (${Math.round(-callLift.o.lift.y)} m)`]);
     const sortI = logiI >= 0 && /^sortierer/.test(s.placed[logiI].t) ? logiI : -1;
@@ -660,7 +668,7 @@ async function buildGame(state) {
       else if (railAct === 'tip') { const kgT = rails.dump(railV, 1e9); if (kgT > 0) { sfx.dig ? sfx.dig('kies') : sfx.click(); } }
     } else if (playing && sortI >= 0 && input.hitAction('interact')) { ui.openSorter(game, s.placed[sortI], relockAfterClose); input.unlock(); }
     else if (playing && tbmI >= 0 && input.hitAction('interact')) { game.dispatch({ type: 'tbmToggle', index: tbmI }); sfx.liftClunk(); }
-    else if (playing && genI >= 0 && input.hitAction('interact')) game.dispatch({ type: 'refuel', index: genI });
+    else if (playing && genI >= 0 && s.placed[genI].t === 'generator' && input.hitAction('interact')) game.dispatch({ type: 'refuel', index: genI });
     else if (playing && callLift && input.hitAction('interact')) { builder.callLift(callLift.o, callLift.rel); sfx.click(); }
     else if (playing && onLift && (input.hitAction('interact') || input.hit('KeyQ'))) {
       const L = onLift.lift, q = input.hit('KeyQ');

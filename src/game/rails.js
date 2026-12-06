@@ -239,13 +239,13 @@ export class Rails {
       const carts = this.consist(v).filter((w) => w.t === 'lore');
       if (!carts.length) { v.st = 'noCart'; continue; }
       const load = carts.reduce((a, w) => a + loadOf(w.load), 0), cap = carts.length * RAIL.cartCap;
-      if (v.st === 'wait' || v.st === 'noPower' || v.st === 'noCart' || v.st === 'noTrack') {
+      if (v.st === 'wait' || v.st === 'noPower' || v.st === 'lowPower' || v.st === 'noCart' || v.st === 'noTrack') {
         if (Math.abs(load - v.last) > 0.01) { v.idle = 0; v.last = load; } else v.idle += dt;
+        // the battery loco charges at its loading point (needs power there, 8 kW)
+        const g = this.game.powerUse ? this.game.powerUse(v, v.x, v.y, v.z, 8) : true;
+        if (!g) { v.st = this.game.power ? (this.game.power.fail === 'lowPower' ? 'lowPower' : 'noPower') : 'noPower'; continue; }
         v.st = 'wait';
         if (load >= cap * 0.95 || (load > 0.5 && v.idle >= RAIL.waitIdle)) {
-          const g = this.game.powerSource ? this.game.powerSource(v.x, v.y, v.z) : true;
-          if (!g) { v.st = 'noPower'; continue; }
-          if (g && g.fuel !== undefined) g.fuel = Math.max(0, Math.round((g.fuel - 0.3) * 1000) / 1000);
           v.st = 'go';
         }
       } else if (v.st === 'go' || v.st === 'back') {

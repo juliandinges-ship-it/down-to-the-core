@@ -88,6 +88,35 @@ export function buildPowerPlaceable(scene, type, ghost) {
     cyl('genExhaust', 0.07, 0.07, 0.55, root, [-0.45, 1.05, -0.2], g(m.steelDark), null, 8, cast);
     box('genPanel', 0.3, 0.18, 0.04, root, [0.2, 0.55, 0.33], g(m.steelDark), null, cast);
     for (const [x, z] of [[-0.55, -0.32], [0.55, -0.32], [-0.55, 0.32], [0.55, 0.32]]) box('genFoot', 0.08, 0.06, 0.08, root, [x, 0.03, z], g(m.steelDark), null, cast);
+  } else if (type === 'windrad') {
+    // small wind turbine: lattice-free tube mast 9 m, nacelle, three blades (rotor spins with the wind)
+    box('wBase', 1.2, 0.3, 1.2, root, [0, 0.15, 0], g(m.steelDark), null, cast);
+    cyl('wMast', 0.22, 0.38, 9, root, [0, 4.8, 0], g(m.steel), null, 12, cast);
+    box('wNacelle', 0.5, 0.5, 1.2, root, [0, 9.4, -0.1], g(m.steel), null, cast);
+    const rotor = new BABYLON.TransformNode('wRotor', scene); rotor.parent = root; rotor.position.set(0, 9.4, 0.6);
+    cyl('wHub', 0.32, 0.32, 0.3, rotor, [0, 0, 0], g(pwrMat()), [Math.PI / 2, 0, 0], 12, cast);
+    for (let i = 0; i < 3; i++) { const arm = new BABYLON.TransformNode('wArm', scene); arm.parent = rotor; arm.rotation.z = i * Math.PI * 2 / 3; box('wBlade', 0.32, 3.2, 0.06, arm, [0, 1.75, 0.05], g(m.steel), [0, 0.25, 0], cast); }
+    box('wBox', 0.4, 0.6, 0.25, root, [0.5, 0.75, 0], g(pwrMat()), null, cast);
+    if (!ghost) root.metadata = { rotor, cableY: 0.8 };
+    else root.metadata = { cableY: 0.8 };
+    return root;
+  } else if (type === 'akku') {
+    // battery cabinet with status lights
+    box('aCab', 1.0, 1.5, 0.6, root, [0, 0.75, 0], g(m.steelDark), null, cast);
+    box('aDoor', 0.9, 1.3, 0.02, root, [0, 0.8, 0.31], g(pwrMat()), null, cast);
+    for (let i = 0; i < 4; i++) box('aCell', 0.12, 0.06, 0.02, root, [-0.25 + i * 0.17, 1.3, 0.33], g(m.lampOn || m.steel), null, false);
+    for (const x of [-0.35, 0.35]) box('aVent', 0.2, 0.3, 0.02, root, [x, 0.4, 0.33], g(m.steel), null, cast);
+    root.metadata = { cableY: 1.4 };
+    return root;
+  } else if (type === 'geothermie') {
+    // geothermal unit: turbine hall, heat exchanger tank, two well pipes into the rock
+    box('gHall', 3.0, 2.2, 2.0, root, [0, 1.1, 0], g(pwrMat()), null, cast);
+    box('gRoof', 3.2, 0.15, 2.2, root, [0, 2.28, 0], g(m.steelDark), null, cast);
+    cyl('gTank', 1.2, 1.2, 2.6, root, [-2.1, 1.3, 0], g(m.steel), null, 18, cast);
+    for (const z of [-0.5, 0.5]) { cyl('gWell', 0.28, 0.28, 2.4, root, [2.0, 1.2, z], g(m.steelDark), null, 10, cast); box('gPipe', 0.9, 0.22, 0.22, root, [1.55, 2.2, z], g(m.steelDark), null, cast); }
+    cyl('gPipeTop', 0.25, 0.25, 1.3, root, [-1.2, 2.1, 0], g(m.steelDark), [0, 0, Math.PI / 2], 10, cast);
+    root.metadata = { cableY: 1.6 };
+    return root;
   } else {
     cyl('jPole', 0.06, 0.06, 1.1, root, [0, 0.55, 0], g(m.steelDark), null, 8, cast);
     box('jBox', 0.28, 0.32, 0.16, root, [0, 1.1, 0], g(pwrMat()), null, cast);
@@ -152,7 +181,7 @@ export function buildPlaceable(scene, type, opts = {}) {
   const mat = (x) => ghost || x;
   const root = new BABYLON.TransformNode('pl_' + type, scene);
   if (type === 'aufzug') { root.dispose(); return buildLift(scene, { ghostMat: ghost }); }
-  if (type === 'generator' || type === 'verteiler') { root.dispose(); return buildPowerPlaceable(scene, type, ghost); }
+  if (['generator', 'verteiler', 'windrad', 'akku', 'geothermie'].includes(type)) { root.dispose(); return buildPowerPlaceable(scene, type, ghost); }
   if (['trichter', 'band', 'sieb', 'station', 'pumpe', 'luefter', 'brecher', 'sortierer2', 'sortierer3'].includes(type)) { root.dispose(); return buildLogistics(scene, type, ghost); }
   if (type === 'gleis' || type === 'gleis_kurve' || type === 'lore' || type === 'lok') { root.dispose(); return buildRail(scene, type, ghost, opts.h || 0); }
   if (type === 'tbm') {

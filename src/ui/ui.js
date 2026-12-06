@@ -119,7 +119,7 @@ export class UI {
           const own = s.tools.includes(it.id);
           const found = s.stats.found || {};
           const hard = Object.entries(MATERIALS).filter(([k, m]) => m.hardness <= it.hard && m.hardness < 99 && (m.hardness === it.hard || ['erde', 'lehm', 'feldstein'].includes(k)) && (['erde', 'lehm', 'feldstein'].includes(k) || found[k] || m.hardness === it.hard)).map(([, m]) => tn(m.name)).slice(0, 5).join(', ');
-          const stats = `${it.power ? '⚡ ' + t('power') + ' · ' : ''}${it.kg.toLocaleString(getLang() === 'de' ? 'de-DE' : 'en-US')} ${t('perDig')} · ${t('hardness')} ${it.hard} (${hard}) · ${t('reach')} ${it.reach} m`;
+          const stats = `${it.power ? '⚡ ' + (it.kw || 5) + ' kW · ' : ''}${it.kg.toLocaleString(getLang() === 'de' ? 'de-DE' : 'en-US')} ${t('perDig')} · ${t('hardness')} ${it.hard} (${hard}) · ${t('reach')} ${it.reach} m`;
           if (own) row(it.id, tn(it.name), stats, '', s.tool === it.id ? t('equipped') : t('equip'), s.tool !== it.id, () => act({ type: 'equip', id: it.id }), true);
           else row(it.id, tn(it.name), stats, eur(it.price), t('buy'), s.money >= it.price && game.isOpen(), () => act({ type: 'buyTool', id: it.id }));
         }

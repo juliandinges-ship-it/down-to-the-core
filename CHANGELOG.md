@@ -26,6 +26,14 @@
 - **Ducken** (C halten): niedrige Haltung, langsamer, kein Sprinten/Springen, Kamera tiefer; passt durch Tunnel ab ca. 1,2 m Höhe, Aufstehen nur mit genug Kopffreiheit
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
+- **Stromnetz mit Leistung (kW):**
+  - Erzeuger, Akkus und Verteiler bis 30 m Abstand bilden ein **Netz**; jede Maschine braucht Leistung: Presslufthammer 4, Bohrmaschine 6, Profi-Bohrer 8, Industrie-Bohrer 12, Thermobohrer 18, Grubenlok 8 (lädt am Ladepunkt), Tunnelbohrmaschine 40, Steinbrecher 10, Sortieranlage 3/4, Pumpe 6, Lüfter 4 kW
+  - Reicht die Leistung nicht, bleibt die zuletzt dazugekommene Maschine stehen („zu wenig Strom“); **dein Werkzeug hat immer Vorrang**
+  - **Kohlegenerator** 15 kW, verbraucht Kohle nach Auslastung (Tank reicht unter Volllast ca. 80 min, im Leerlauf nichts)
+  - Neu: **Windrad** (40.000 €, nur an der Oberfläche): bis 20 kW kostenlos je nach Wind, Rotor dreht sich mit, ab und zu Flaute
+  - Neu: **Akku-Speicher** (15.000 €): 1 kWh, bis 25 kW; lädt mit überschüssigem Wind-/Erdwärmestrom, überbrückt Flauten
+  - Neu: **Erdwärme-Kraftwerk** (500.000 €, erst ab 1.000 m Tiefe): 120 kW rund um die Uhr
+  - An jedem Erzeuger/Verteiler zeigt die Anzeige „Stromnetz: 23 / 45 kW · Akku 60 %“
 - **Erzaufbereitung:**
   - **Steinbrecher** (12.000 €, Strom): holt Resterz aus Gestein (Schiefer → Kohle, Kalkstein → Kupfer, Erzgestein → Eisen/Zinn, Quarzgestein → Quarz/Silber, Granit → Gold, Basalt → Schwefel/Obsidian, Mantelgestein → Platin, Kernschlacke → Magmakristall); Erde, Lehm, Sand und Kies werden zu **Schotter** (0,80 €/kg)
   - **Sortieranlagen** mit 2 oder 3 Ausgängen (25.000 € / 60.000 €, Strom): mit E öffnet sich eine **Liste zum Abhaken** (nur bereits entdeckte Materialien), welche Materialien links bzw. rechts herausgehen – alles andere läuft geradeaus. Mehrere Anlagen hintereinander sortieren beliebig fein
