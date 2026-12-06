@@ -153,7 +153,7 @@ export function buildPlaceable(scene, type, opts = {}) {
   const root = new BABYLON.TransformNode('pl_' + type, scene);
   if (type === 'aufzug') { root.dispose(); return buildLift(scene, { ghostMat: ghost }); }
   if (type === 'generator' || type === 'verteiler') { root.dispose(); return buildPowerPlaceable(scene, type, ghost); }
-  if (['trichter', 'band', 'sieb', 'station', 'pumpe', 'luefter'].includes(type)) { root.dispose(); return buildLogistics(scene, type, ghost); }
+  if (['trichter', 'band', 'sieb', 'station', 'pumpe', 'luefter', 'brecher', 'sortierer2', 'sortierer3'].includes(type)) { root.dispose(); return buildLogistics(scene, type, ghost); }
   if (type === 'gleis' || type === 'gleis_kurve' || type === 'lore' || type === 'lok') { root.dispose(); return buildRail(scene, type, ghost, opts.h || 0); }
   if (type === 'tbm') {
     // vertical boring machine: drive unit on top, shield body, rotating cutter head below (origin = ground)
@@ -405,6 +405,22 @@ export function buildLogistics(scene, type, ghost) {
     box('sMesh', 0.9, 0.03, 1.2, root, [0, 1.02, 0], g(m.steel), [0.08, 0, 0], cast);
     for (const [x, z] of [[-0.45, -0.6], [0.45, -0.6], [-0.45, 0.6], [0.45, 0.6]]) box('sLeg', 0.07, 0.5, 0.07, root, [x, 0.25, z], g(m.steelDark), null, cast);
     box('sChute', 0.5, 0.06, 0.5, root, [0.75, 0.45, 0], g(m.steelDark), [0, 0, -0.5], cast);
+  } else if (type === 'brecher') {
+    // jaw crusher: heavy frame, feed hopper at the back, flywheel at the side, chute in front
+    box('cFrame', 1.1, 0.9, 1.3, root, [0, 0.45, 0], g(m.steelDark), null, cast);
+    box('cBody', 0.9, 0.6, 1.0, root, [0, 1.15, 0], g(pwrMat()), null, cast);
+    const hop = cyl('cHopper', 1.1, 0.5, 0.5, root, [0, 1.65, -0.3], g(m.steelDark), null, 4, cast); hop.rotation.y = Math.PI / 4; hop.material.backFaceCulling = false;
+    cyl('cWheel', 0.9, 0.9, 0.12, root, [0.62, 1.0, 0], g(m.steel), [0, 0, Math.PI / 2], 18, cast);
+    box('cChute', 0.45, 0.08, 0.6, root, [0, 0.55, 0.75], g(m.steelDark), [0.35, 0, 0], cast);
+  } else if (type === 'sortierer2' || type === 'sortierer3') {
+    // short belt in a frame with a sensor bridge and side chutes
+    box('sFrame', 1.0, 0.45, 1.6, root, [0, 0.25, 0], g(m.steelDark), null, cast);
+    box('sBelt', 0.7, 0.05, 1.6, root, [0, 0.5, 0], g(beltMat), null, cast);
+    box('sBridge', 1.1, 0.12, 0.25, root, [0, 1.25, 0], g(pwrMat()), null, cast);
+    for (const x of [-0.5, 0.5]) box('sPost', 0.08, 0.75, 0.08, root, [x, 0.85, 0], g(pwrMat()), null, cast);
+    box('sBox', 0.4, 0.25, 0.3, root, [0, 1.05, 0], g(m.steelDark), null, cast);
+    box('sChuteR', 0.45, 0.06, 0.4, root, [0.65, 0.4, 0.2], g(m.steel), [0, 0, -0.45], cast);
+    if (type === 'sortierer3') box('sChuteL', 0.45, 0.06, 0.4, root, [-0.65, 0.4, 0.2], g(m.steel), [0, 0, 0.45], cast);
   } else if (type === 'pumpe') {
     box('pBase', 0.8, 0.08, 0.5, root, [0, 0.04, 0], g(m.steelDark), null, cast);
     cyl('pMotor', 0.32, 0.32, 0.5, root, [-0.15, 0.3, 0], g(pwrMat()), [0, 0, Math.PI / 2], 14, cast);

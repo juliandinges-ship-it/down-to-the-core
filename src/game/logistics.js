@@ -7,7 +7,8 @@ import { pointAt as railPoint } from './rails.js';
 export const LOGI = {
   hopperCap: 120, beltCap: 12, sieveCap: 40, stationCap: 400, tbmCap: 200,
   beltRate: 5,      // kg/s a belt moves
-  sieveRate: 6,     // kg/s a sieve processes
+  sieveRate: 6,
+  crushRate: 4,     // kg/s a stone crusher processes     // kg/s a sieve processes
   sellFee: 0.08,    // transfer station keeps 8 %
   liftCap: [200, 400, 1000, 2500], // platform load by lift drive level
 };
@@ -25,24 +26,51 @@ export function ports(p) {
   switch (p.t) {
     case 'trichter': return { out: { x: p.x + dx * 0.9, y: p.y, z: p.z + dz * 0.9 } };
     case 'band': return { in: { x: p.x - dx * 1, y: p.y, z: p.z - dz * 1 }, out: { x: p.x + dx * 1, y: p.y, z: p.z + dz * 1 } };
-    case 'sieb': return { in: { x: p.x - dx * 0.8, y: p.y, z: p.z - dz * 0.8 }, out: { x: p.x + dx * 0.8, y: p.y, z: p.z + dz * 0.8 } };
+    case 'sieb': return { in: { x: p.x - dx * 0.8, y: p.y, z: p.z - dz * 0.8 }, out: { x: p.x + dx * 0.8, y: p.y, z: p.z + dz * 0.8 }, R: { x: p.x + dz * 0.95, y: p.y, z: p.z - dx * 0.95 } };
+    case 'brecher': return { in: { x: p.x - dx * 0.95, y: p.y, z: p.z - dz * 0.95 }, out: { x: p.x + dx * 0.95, y: p.y, z: p.z + dz * 0.95 } };
+    case 'sortierer2': case 'sortierer3': {
+      const P = { in: { x: p.x - dx * 0.9, y: p.y, z: p.z - dz * 0.9 }, out: { x: p.x + dx * 0.9, y: p.y, z: p.z + dz * 0.9 }, R: { x: p.x + dz * 0.9, y: p.y, z: p.z - dx * 0.9 } };
+      if (p.t === 'sortierer3') P.L = { x: p.x - dz * 0.9, y: p.y, z: p.z + dx * 0.9 };
+      return P;
+    }
+    case 'generator': return { in: { x: p.x, y: p.y, z: p.z, r: 1.0 } };
     case 'station': return { in: { x: p.x, y: p.y, z: p.z, r: 1.6 } };
     case 'lore': return { in: { x: p.x, y: p.y, z: p.z, r: 1.0 } };
     case 'tbm': return { out: { x: p.x + dx * 1.6, y: p.y, z: p.z + dz * 1.6 } };
     default: return {};
   }
 }
-const capOf = (p) => ({ trichter: LOGI.hopperCap, band: LOGI.beltCap, sieb: LOGI.sieveCap, station: LOGI.stationCap, tbm: LOGI.tbmCap, lore: 300 }[p.t] || 0);
+const capOf = (p) => ({ trichter: LOGI.hopperCap, band: LOGI.beltCap, sieb: LOGI.sieveCap, station: LOGI.stationCap, tbm: LOGI.tbmCap, lore: 300, brecher: 60, sortierer2: 40, sortierer3: 40 }[p.t] || 0);
+export const MACHINES = new Set(['brecher', 'sortierer2', 'sortierer3']);
+// stone crusher: what it gets out of a host rock (share of the mass); loose soil becomes gravel
+export const CRUSH = {
+  schiefer: [['kohle', 0.04]], kalkstein: [['kupfererz', 0.03]], erzgestein: [['eisenerz', 0.06], ['zinnerz', 0.02]],
+  quarzgestein: [['quarz', 0.06], ['silbererz', 0.01]], granit: [['golderz', 0.01]], basalt: [['schwefel', 0.03], ['obsidian', 0.015]],
+  mantelgestein: [['platin', 0.005]], kernschlacke: [['magmakristall', 0.005]],
+};
+export const TO_GRAVEL = new Set(['erde', 'lehm', 'sand', 'kies']);
+export function crush(load) {
+  const out = {};
+  const add = (m, k) => { if (k > 0) out[m] = r3((out[m] || 0) + k); };
+  for (const m in load) {
+    const k = load[m];
+    if (TO_GRAVEL.has(m)) { add('schotter', k); continue; }
+    let rest = k;
+    for (const [ore, f] of CRUSH[m] || []) { add(ore, k * f); rest -= k * f; }
+    add(m, rest);
+  }
+  return out;
+}
 
 export class Logistics {
   // lifts(): [{ p, y (platform rel. to top), bottom, target, auto }]
   constructor(game, lifts) { this.game = game; this.lifts = lifts; this.sellT = 0; this.flow = new Map(); }
 
-  nodes() { return this.game.s.placed.filter((p) => ['trichter', 'band', 'sieb', 'station', 'tbm', 'lore'].includes(p.t)); }
+  nodes() { return this.game.s.placed.filter((p) => ['trichter', 'band', 'sieb', 'station', 'tbm', 'lore', 'brecher', 'sortierer2', 'sortierer3', 'generator'].includes(p.t)); }
 
   // where does a node deliver to? → { node } or { lift } or null
-  targetOf(p, nodes) {
-    const o = ports(p).out; if (!o) return null;
+  targetOf(p, nodes, key = 'out') {
+    const o = ports(p)[key]; if (!o) return null;
     let best = null, bd = 0.95;
     for (const q of nodes) {
       if (q === p) continue;
@@ -59,6 +87,25 @@ export class Logistics {
     return null;
   }
 
+  // hand material from p to a target (node / lift / generator), optionally filtered and transformed on the way
+  deliver(p, tgt, rate, filter, transform) {
+    if (tgt.lift) {
+      const k = this.move(p.load, tgt.lift.p.load, this.liftCap(), rate, filter);
+      if (k > 0) { tgt.lift.fedAt = tgt.lift.y; tgt.lift.lastFeed = 0; }
+      return k;
+    }
+    const q = tgt.node;
+    if (q.t === 'generator') {
+      // a generator only takes coal, straight into its tank
+      const tmp = {}, k = this.move(p.load, tmp, 50 - (q.fuel || 0), rate, (m) => m === 'kohle' && (!filter || filter(m)));
+      if (k > 0) q.fuel = r3((q.fuel || 0) + k);
+      return k;
+    }
+    if (!transform) return this.move(p.load, q.load, capOf(q), rate, filter);
+    const tmp = {}, k = this.move(p.load, tmp, capOf(q) - sum(q.load), rate, filter);
+    const out = transform(tmp); for (const m in out) q.load[m] = r3((q.load[m] || 0) + out[m]);
+    return k;
+  }
   beltMul() { return [1, 2, 4, 8][this.game.beltLevel ? this.game.beltLevel() : 0]; }
   liftCap() { return LOGI.liftCap[this.game.liftLevel ? this.game.liftLevel() : 0]; }
 
@@ -66,7 +113,8 @@ export class Logistics {
   move(from, to, cap, kg, filter) {
     let room = cap - sum(to); if (room <= 0.0005) return 0;
     let total = 0;
-    const have = sum(from); if (have <= 0) return 0;
+    let have = 0; for (const m in from) if (!filter || filter(m)) have += from[m];
+    if (have <= 0) return 0;
     const amount = Math.min(kg, room, have);
     for (const m in from) {
       if (filter && !filter(m)) continue;
@@ -84,18 +132,40 @@ export class Logistics {
     for (const p of nodes) if (!p.load) p.load = {};
     for (const L of this.lifts()) if (!L.p.load) L.p.load = {};
     for (const p of nodes) {
-      if (p.t === 'station' || p.t === 'lore') continue;
+      if (p.t === 'station' || p.t === 'lore' || p.t === 'generator') continue;
       const tgt = this.targetOf(p, nodes);
       p.out = tgt ? (tgt.node ? 'node' : 'lift') : null;
-      if (!tgt || sum(p.load) <= 0) continue;
-      if (p.t === 'sieb') {
-        // throw out bulk material, pass the valuable rest on
-        let bulk = 0; for (const m in p.load) if (BULK.has(m)) { bulk += p.load[m]; delete p.load[m]; }
-        if (bulk) p.sieved = r3((p.sieved || 0) + bulk);
+      if (sum(p.load) <= 0) continue;
+      let rate = (p.t === 'sieb' ? LOGI.sieveRate : LOGI.beltRate) * this.beltMul() * dt;
+      // machines need power (a little coal per tonne)
+      let gen = null;
+      if (MACHINES.has(p.t)) {
+        gen = this.game.powerSource ? this.game.powerSource(p.x, p.y, p.z) : { fuel: 1 };
+        if (!gen) { p.st = 'noPower'; continue; }
+        p.st = 'run';
+        if (p.t === 'brecher') rate = LOGI.crushRate * this.beltMul() * dt;
       }
-      const rate = (p.t === 'sieb' ? LOGI.sieveRate : LOGI.beltRate) * this.beltMul() * dt;
-      const moved = tgt.node ? this.move(p.load, tgt.node.load, capOf(tgt.node), rate) : this.move(p.load, tgt.lift.p.load, this.liftCap(), rate);
-      if (moved > 0) { this.flow.set(p, moved / dt); if (tgt.lift) tgt.lift.fedAt = tgt.lift.y, tgt.lift.lastFeed = 0; }
+      let moved = 0;
+      if (p.t === 'sieb') {
+        // bulk material goes out of the side chute (to a crusher, belt …) – with nothing there it is thrown away
+        const side = this.targetOf(p, nodes, 'R');
+        p.side = side ? 'node' : null;
+        if (side) moved += this.deliver(p, side, rate, (m) => BULK.has(m));
+        else { let bulk = 0; for (const m in p.load) if (BULK.has(m)) { bulk += p.load[m]; delete p.load[m]; } if (bulk) p.sieved = r3((p.sieved || 0) + bulk); }
+        if (tgt) moved += this.deliver(p, tgt, rate, (m) => !BULK.has(m));
+      } else if (p.t === 'sortierer2' || p.t === 'sortierer3') {
+        // ticked materials leave at the side(s), everything else goes straight on
+        const sel = p.sel || {}, L = new Set(sel.L || []), R = new Set(sel.R || []);
+        const tl = p.t === 'sortierer3' ? this.targetOf(p, nodes, 'L') : null, tr = this.targetOf(p, nodes, 'R');
+        p.sides = [!!tl, !!tr];
+        if (tl) moved += this.deliver(p, tl, rate, (m) => L.has(m));
+        if (tr) moved += this.deliver(p, tr, rate, (m) => R.has(m) && !L.has(m));
+        if (tgt) moved += this.deliver(p, tgt, rate, (m) => !L.has(m) && !R.has(m));
+      } else if (tgt) {
+        moved = this.deliver(p, tgt, rate, null, p.t === 'brecher' ? crush : null);
+      }
+      if (gen && gen.fuel !== undefined && moved > 0) gen.fuel = Math.max(0, r3(gen.fuel - moved * 0.0004));
+      if (moved > 0) this.flow.set(p, moved / dt);
     }
     // lifts: unload at the top into a transfer station next to the shaft
     for (const L of this.lifts()) {

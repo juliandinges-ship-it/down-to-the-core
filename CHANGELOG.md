@@ -26,6 +26,11 @@
 - **Ducken** (C halten): niedrige Haltung, langsamer, kein Sprinten/Springen, Kamera tiefer; passt durch Tunnel ab ca. 1,2 m Höhe, Aufstehen nur mit genug Kopffreiheit
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
+- **Erzaufbereitung:**
+  - **Steinbrecher** (12.000 €, Strom): holt Resterz aus Gestein (Schiefer → Kohle, Kalkstein → Kupfer, Erzgestein → Eisen/Zinn, Quarzgestein → Quarz/Silber, Granit → Gold, Basalt → Schwefel/Obsidian, Mantelgestein → Platin, Kernschlacke → Magmakristall); Erde, Lehm, Sand und Kies werden zu **Schotter** (0,80 €/kg)
+  - **Sortieranlagen** mit 2 oder 3 Ausgängen (25.000 € / 60.000 €, Strom): mit E öffnet sich eine **Liste zum Abhaken** (nur bereits entdeckte Materialien), welche Materialien links bzw. rechts herausgehen – alles andere läuft geradeaus. Mehrere Anlagen hintereinander sortieren beliebig fein
+  - **Kohle direkt in den Generator:** Endet ein Ausgang an einem Generator, läuft die Kohle in seinen Tank
+  - **Sieb** wirft Massengestein jetzt zur rechten Rutsche hinaus – steht dort ein Band oder Steinbrecher, wird es weiterverarbeitet statt weggeworfen
 - **Grubenbahn:**
   - **Gleise** (20 €, 2 m) und **Gleiskurven** (30 €, 90°, R wechselt links/rechts), Stück für Stück gebaut: Ein neues Stück rastet am offenen Gleisende ein und passt sich leichten Steigungen an (max. 45 cm pro Stück). **Nur auf festem Boden** – liegt eine Stelle unter dem Gleis hohl, über einem Loch oder steckt im Fels, wird das Stück rot. Gräbt man später den Boden darunter weg, fällt das Gleis
   - **Lore** (800 €, 300 kg): aufs Gleis setzen, mit E schieben, direkt hineingraben; neben Trichter, Aufzugsplattform oder Übergabestation mit E auskippen. Förderbänder können in eine Lore laden. Fährt eine Lore an eine andere Lore oder Lok, wird **angekuppelt**; Q kuppelt ab

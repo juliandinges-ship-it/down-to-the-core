@@ -628,18 +628,23 @@ async function buildGame(state) {
       pushPrev = [ctrl.x, ctrl.z];
       if (Math.hypot(ctrl.x - pushCart.x, ctrl.z - pushCart.z) > 2.8 || Math.abs(ctrl.y - pushCart.y) > 1.5 || !s.placed.includes(pushCart) || barrowHeld || builder.active) { pushCart = null; pushPrev = null; }
     }
-    const logiI = !onLift && !callLift && genI < 0 && tbmI < 0 && !railV && !builder.active ? builder.nearPlaced(['trichter', 'station', 'sieb'], ctrl.x, ctrl.y, ctrl.z) : -1;
+    const logiI = !onLift && !callLift && genI < 0 && tbmI < 0 && !railV && !builder.active ? builder.nearPlaced(['trichter', 'station', 'sieb', 'brecher', 'sortierer2', 'sortierer3'], ctrl.x, ctrl.y, ctrl.z) : -1;
     if (logiI >= 0) {
       const lp = s.placed[logiI], amt = loadSum(lp.load || {});
       const nm = tn(PLACEABLES.find((x) => x.id === lp.t).name);
-      pr.push(['ℹ', lp.t === 'trichter' ? `${nm}: ${fmtKg(amt)} / 120 kg${lp.out ? '' : ' · ' + t('noOutput')}` : lp.t === 'sieb' ? `${nm}: ${t('sieved')} ${fmtKg(lp.sieved || 0)}${lp.out ? '' : ' · ' + t('noOutput')}` : `${nm}: ${t('autoSells')}`]);
+      if (lp.t === 'sortierer2' || lp.t === 'sortierer3') {
+        const n = ((lp.sel || {}).L || []).length + ((lp.sel || {}).R || []).length;
+        pr.push(['E', `${nm} ${settings.lang === 'en' ? 'set up' : 'einstellen'} · ${n} ${settings.lang === 'en' ? 'ticked' : 'abgehakt'}${lp.st === 'noPower' ? ' · ⚡ ' + t('noPowerShort') : ''}`]);
+      } else if (lp.t === 'brecher') pr.push(['ℹ', `${nm}: ${fmtKg(amt)} / 60 kg${lp.st === 'noPower' ? ' · ⚡ ' + t('noPowerShort') : ''}${lp.out ? '' : ' · ' + t('noOutput')}`]);
+      else pr.push(['ℹ', lp.t === 'trichter' ? `${nm}: ${fmtKg(amt)} / 120 kg${lp.out ? '' : ' · ' + t('noOutput')}` : lp.t === 'sieb' ? `${nm}: ${t('sieved')} ${fmtKg(lp.sieved || 0)}${lp.out ? '' : ' · ' + t('noOutput')}` : `${nm}: ${t('autoSells')}`]);
     }
     if (genI >= 0) {
       const gp = s.placed[genI], src = game.held() ? game.held().load : s.carry;
       pr.push([(src.kohle || 0) > 0 ? 'E' : '⚡', `${t('genInfo')}: ${fmtKg(gp.fuel || 0)} / 50 kg${(src.kohle || 0) > 0 ? ' · ' + t('refuel') : ''}`]);
     }
     if (callLift) pr.push(['E', `${t('liftCall')} (${Math.round(-callLift.o.lift.y)} m)`]);
-    if (onLift || callLift || genI >= 0 || tbmI >= 0 || railAct) { /* lift / generator / TBM / railway prompts only */ }
+    const sortI = logiI >= 0 && /^sortierer/.test(s.placed[logiI].t) ? logiI : -1;
+    if (onLift || callLift || genI >= 0 || tbmI >= 0 || railAct || sortI >= 0) { /* lift / generator / TBM / railway prompts only */ }
     else if (nearPile) pr.push(['E', settings.lang === 'en' ? 'Pick up load' : 'Ladung aufsammeln']);
     else if (near) pr.push(['E', near.id === 'shop' ? t('shop') : near.id === 'buyer' ? t('buyer') : t('houseAction')]);
     const heldNow = game.held();
@@ -653,7 +658,8 @@ async function buildGame(state) {
       else if (railAct === 'release') { pushCart = null; pushPrev = null; sfx.click(); }
       else if (railAct === 'push') { pushCart = railV; pushPrev = [ctrl.x, ctrl.z]; sfx.click(); }
       else if (railAct === 'tip') { const kgT = rails.dump(railV, 1e9); if (kgT > 0) { sfx.dig ? sfx.dig('kies') : sfx.click(); } }
-    } else if (playing && tbmI >= 0 && input.hitAction('interact')) { game.dispatch({ type: 'tbmToggle', index: tbmI }); sfx.liftClunk(); }
+    } else if (playing && sortI >= 0 && input.hitAction('interact')) { ui.openSorter(game, s.placed[sortI], relockAfterClose); input.unlock(); }
+    else if (playing && tbmI >= 0 && input.hitAction('interact')) { game.dispatch({ type: 'tbmToggle', index: tbmI }); sfx.liftClunk(); }
     else if (playing && genI >= 0 && input.hitAction('interact')) game.dispatch({ type: 'refuel', index: genI });
     else if (playing && callLift && input.hitAction('interact')) { builder.callLift(callLift.o, callLift.rel); sfx.click(); }
     else if (playing && onLift && (input.hitAction('interact') || input.hit('KeyQ'))) {

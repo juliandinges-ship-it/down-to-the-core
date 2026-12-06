@@ -207,6 +207,39 @@ export class UI {
     this.panel = { kind: 'click', el: p, rebuild() {} };
   }
 
+  // sorter: tick per material which side it leaves on (unticked = straight on)
+  openSorter(game, p, onClose) {
+    const three = p.t === 'sortierer3', de = getLang() === 'de';
+    if (!p.sel) p.sel = { L: [], R: [] };
+    const found = game.s.stats.found || {};
+    const mats = Object.keys(MATERIALS).filter((m) => MATERIALS[m].price > 0 && (found[m] || ['erde', 'lehm', 'kohle', 'schotter'].includes(m)));
+    const title = tn(PLACEABLES.find((x) => x.id === p.t).name);
+    this.openPanel('sorter', title, de ? 'Abgehakte Materialien gehen zur Seite raus, alles andere geradeaus.' : 'Ticked materials leave at the side, everything else goes straight on.', (b) => {
+      const tbl = h('table', 'sorttbl');
+      const cols = three ? [['L', de ? '◀ Links' : '◀ Left'], ['R', de ? 'Rechts ▶' : 'Right ▶']] : [['R', de ? 'Seite ▶' : 'Side ▶']];
+      tbl.innerHTML = `<tr><th></th><th>${de ? 'Material' : 'Material'}</th>${cols.map((c) => `<th>${c[1]}</th>`).join('')}</tr>`;
+      for (const m of mats) {
+        const tr = h('tr');
+        tr.innerHTML = `<td class="ico">${icon(m)}</td><td>${tn(MATERIALS[m].name)}</td>`;
+        for (const [k] of cols) {
+          const td = h('td'), cb = h('input'); cb.type = 'checkbox'; cb.checked = p.sel[k].includes(m);
+          cb.onchange = () => {
+            for (const kk of ['L', 'R']) p.sel[kk] = p.sel[kk].filter((x) => x !== m);
+            if (cb.checked) p.sel[k].push(m);
+            this.refresh();
+          };
+          td.appendChild(cb); tr.appendChild(td);
+        }
+        tbl.appendChild(tr);
+      }
+      b.appendChild(tbl);
+      const btns = h('div', 'menubtns');
+      const clr = h('button', 'buy', de ? 'Alle abwählen' : 'Clear all'); clr.onclick = () => { p.sel = { L: [], R: [] }; this.refresh(); };
+      const ok = h('button', 'buy big', 'OK'); ok.onclick = () => this.close();
+      btns.append(clr, ok); b.appendChild(btns);
+    }, onClose);
+  }
+
   // end of the game: stats + keep playing
   victory(s, onClose) {
     if (document.pointerLockElement) document.exitPointerLock();
