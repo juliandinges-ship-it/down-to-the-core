@@ -138,6 +138,7 @@ export class Game {
         const amount = t.depth * (kg / (t.kg * hf * (1 + 0.12 * s.skills.kraft)));
         if (!this.world.dig(x, y, z, t.radius, amount * (M.hardness === 3 ? 0.8 : 1))) return this.fail('nothing');
         s.digs.push([r3(x), r3(y), r3(z), t.radius, r3(amount * (M.hardness === 3 ? 0.8 : 1))]);
+        this.caveDug(x, y, z, t.radius, mat);
         tg.load[mat] = r3((tg.load[mat] || 0) + kg);
         if (!s.stats.found) s.stats.found = {};
         if (!s.stats.found[mat]) { s.stats.found[mat] = 1; this.emit({ type: 'found', mat }); }
@@ -260,6 +261,53 @@ export class Game {
   }
 
   fail(reason, extra) { const r = { ok: false, reason, ...extra }; this.emit({ type: 'fail', ...r }); return r; }
+
+  // ---- cave-ins ----
+  // Digging under a ceiling makes the rock around unstable (per 2.5 m cell). Timber props within 3.2 m
+  // secure it. Soft ground gives way early, hard rock holds much longer.
+  caveLimit(mat) { const h = (MATERIALS[mat] || {}).hardness || 1; return h <= 2 ? 7 : h <= 5 ? 14 : h <= 8 ? 24 : 40; }
+  caveSupported(x, y, z) {
+    return this.s.placed.some((p) => p.t === 'stuetze' && Math.hypot(p.x - x, p.z - z) < 3.2 && y - p.y > -1.5 && y - p.y < (p.h || 2.4) + 1.5);
+  }
+  caveDug(x, y, z, R, mat) {
+    const w = this.world;
+    if (!w.ceilingAbove || !w.depthAt || w.depthAt(x, y, z) < 2.5) return;
+    if (!w.ceilingAbove(x, y + R + 0.1, z, 6)) return; // open pit: nothing can fall on you
+    const s = this.s; if (!s.cave) s.cave = {};
+    const key = Math.floor(x / 2.5) + ',' + Math.floor(y / 2.5) + ',' + Math.floor(z / 2.5);
+    const c = s.cave[key] || (s.cave[key] = { v: 0, x, y, z, mat, t: 0 });
+    c.v = r3(c.v + (R / 0.5) * (R / 0.5)); c.x = r3(x); c.y = r3(y); c.z = r3(z); c.mat = mat;
+  }
+  // ceiling risk 0..1+ at a position (worst unsupported cell nearby)
+  caveRisk(x, y, z) {
+    let r = 0;
+    for (const k in this.s.cave || {}) {
+      const c = this.s.cave[k];
+      if (Math.abs(c.x - x) > 3.5 || Math.abs(c.z - z) > 3.5 || Math.abs(c.y - y) > 3) continue;
+      if (this.caveSupported(c.x, c.y, c.z)) continue;
+      r = Math.max(r, c.v / this.caveLimit(c.mat));
+    }
+    return r;
+  }
+  caveTick(dt) {
+    const cave = this.s.cave; if (!cave) return;
+    for (const k in cave) {
+      const c = cave[k];
+      if (this.caveSupported(c.x, c.y, c.z)) { c.t = 0; continue; }
+      const lim = this.caveLimit(c.mat);
+      if (c.v < lim) { c.t = 0; continue; }
+      if (c.t === 0) this.emit({ type: 'caveWarn', x: c.x, y: c.y, z: c.z });
+      c.t += dt;
+      if (c.t >= 4) {
+        // collapse: the ceiling above the dug spot comes down and fills the space again
+        const R = (MATERIALS[c.mat] || {}).hardness <= 2 ? 1.5 : 1.15;
+        const cy = c.y + 0.8;
+        if (this.world.dig(c.x, cy, c.z, R, -3)) this.s.digs.push([c.x, r3(cy), c.z, R, -3]);
+        delete cave[k];
+        this.emit({ type: 'cavein', x: c.x, y: cy, z: c.z, R });
+      }
+    }
+  }
 
   // current goal (or null when all are done)
   goal() { return GOALS[this.s.goal] || null; }

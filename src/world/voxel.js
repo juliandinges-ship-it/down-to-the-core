@@ -108,7 +108,8 @@ export class VoxelGrid {
         if (f <= 0) continue;
         const s = f * f * (3 - 2 * f);
         const old = this.pv(i, j, k);
-        const nv = Math.max(-1, old - amount * s);
+        // amount > 0 removes material, amount < 0 fills it back in (cave-ins)
+        const nv = amount > 0 ? Math.max(-1, old - amount * s) : Math.min(2, old - amount * s);
         if (nv !== old) { this.setPv(i, j, k, nv); changed = true; }
       }
     }
