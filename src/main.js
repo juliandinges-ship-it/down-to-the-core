@@ -429,7 +429,7 @@ async function buildGame(state) {
       logi.tick(dt);
       // automatic lift trips (only while nobody stands on the platform)
       const onP = builder.liftAt(ctrl.x, ctrl.y, ctrl.z);
-      for (const o of builder.lifts()) { if (o === onP) continue; const tgt = logi.autoTarget(o.lift); if (tgt !== null) builder.callLift(o, tgt); }
+      for (const o of builder.lifts()) { if (o === onP) continue; const tgt = logi.autoTarget(o.lift, dt); if (tgt !== null) builder.callLift(o, tgt); }
     }
     if (playing || !ui.isOpen()) game.tbmTick(dt);
     builder.syncTbm(dt);

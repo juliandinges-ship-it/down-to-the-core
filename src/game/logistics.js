@@ -123,15 +123,32 @@ export class Logistics {
     }
   }
 
+  feederLevel(L) {
+    let best = null;
+    for (const q of this.nodes()) {
+      const o = ports(q).out; if (!o) continue;
+      if (Math.hypot(L.p.x - o.x, L.p.z - o.z) >= 1.15) continue;
+      const rel = o.y - L.p.y;
+      if (rel < -0.5 && (L.bottom === undefined || rel >= L.bottom - 0.7) && (best === null || rel < best)) best = rel;
+    }
+    return best;
+  }
   // automatic lift: waits at the level where it is fed; goes up when full or when the feed stops,
   // unloads at the top and returns. Returns the wanted target (rel. y) or null.
-  autoTarget(L) {
+  autoTarget(L, dt = 0) {
     const load = sum(L.p.load || {});
-    if (L.target !== null) return null;
+    if (L.target !== null) { L.idle = 0; return null; }
+    L.idle = (L.idle || 0) + dt;
+    // learn the loading level by itself: a hopper/belt/sieve/TBM whose output ends at the shaft
+    if (L.fedAt === undefined) {
+      const f = this.feederLevel(L); if (f !== null) L.fedAt = f;
+    }
     if (L.y > -0.05) { // at the top
       if (load <= 0.01 && L.fedAt !== undefined && L.fedAt < -0.05) return L.fedAt; // empty → back down
       return null;
     }
+    // standing empty somewhere else than at the feeder → go there
+    if (load <= 0.01 && L.fedAt !== undefined && Math.abs(L.y - L.fedAt) > 0.3 && !(L.lastFeed < 3) && L.idle > 20) return L.fedAt; // after 20 s, so a player who called it can still board
     if (load >= this.liftCap() * 0.95 || (load > 0 && L.lastFeed > 6)) return 0;
     return null;
   }
