@@ -31,8 +31,8 @@
   - Neu: **Förderband-Motoren** als Ausrüstung (5.000 € / 60.000 € / 400.000 €) – Bänder und Siebe 10 / 20 / 40 kg/s statt immer 5 kg/s; vorher brachten bessere Bohrer ab dem Presslufthammer an der Förderkette nichts mehr
   - Aufzüge tragen mehr: 200 / 400 / 1.000 / 2.500 kg (vorher bis 1.500 kg)
   - Neu: **Thermischer Kernbohrer** (2 Mio €, Härte 11) – der äußere Erdkern (2.000–2.600 m) ist jetzt selbst abbaubar; vorher war dort für den Spieler Endstation
-- **Automatischer Aufzug findet die Ladestelle selbst:** Endet ein Trichter, Band oder Sieb am Schacht, fährt der Aufzug von allein auf diese Höhe – auch nach dem Laden eines Spielstands. Steht er leer woanders, kehrt er nach 20 s zur Ladestelle zurück (Zeit zum Einsteigen, wenn du ihn gerufen hast)
   - Industrieller Bohrer 350.000 € (vorher 900.000 €), Tunnelbohrmaschine 3 Mio € (vorher 8 Mio €)
+- **Automatischer Aufzug findet die Ladestelle selbst:** Endet ein Trichter, Band oder Sieb am Schacht, fährt der Aufzug von allein auf diese Höhe – auch nach dem Laden eines Spielstands. Steht er leer woanders, kehrt er nach 20 s zur Ladestelle zurück (Zeit zum Einsteigen, wenn du ihn gerufen hast)
 - **Spielplan** festgelegt (docs/SPIELPLAN.md): 11 Sohlen bis zum Erdkern über Förderschacht + Aufzug, Materialien/Preise/Härten, Werkzeuge je Sohle, ausgewogene Automatisierung, Meilensteine M1–M6
 - **Ziel-System** ersetzt das Tutorial: immer ein aktuelles Ziel oben links (14 Ziele bis „Förderschacht ansparen“) mit kleiner Belohnung; ältere Spielstände überspringen bereits erfüllte Ziele
 - **Volle Behälter bremsen** (Schubkarre bis 25 %, Eimer 10 %); „Tragfähigkeit“ verringert das um 10 % pro Stufe und bleibt +12 % für bloße Hände
