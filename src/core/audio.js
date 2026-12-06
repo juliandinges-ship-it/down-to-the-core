@@ -32,7 +32,26 @@ function tone(freq, dur, gain = 0.2, type = 'sine', delay = 0) {
   o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.02);
 }
 
+// Lift motor: continuous hum while a platform moves (pitch follows speed), clunk on start/stop.
+let liftHum = null;
+export function setLiftHum(on, speed = 1, vol = 1) {
+  if (!ctx) return;
+  if (!liftHum) {
+    const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 55;
+    const o2 = ctx.createOscillator(); o2.type = 'square'; o2.frequency.value = 110;
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 420;
+    const g = ctx.createGain(); g.gain.value = 0;
+    const g2 = ctx.createGain(); g2.gain.value = 0.25;
+    o.connect(f); o2.connect(g2); g2.connect(f); f.connect(g); g.connect(master); o.start(); o2.start();
+    liftHum = { o, o2, g };
+  }
+  const t = ctx.currentTime;
+  liftHum.g.gain.setTargetAtTime(on ? 0.06 * vol : 0, t, 0.12);
+  liftHum.o.frequency.setTargetAtTime(48 + speed * 6, t, 0.2); liftHum.o2.frequency.setTargetAtTime(96 + speed * 12, t, 0.2);
+}
+
 export const sfx = {
+  liftClunk() { burst({ dur: 0.22, freq: 260, q: 1.4, gain: 0.4, pitchDrop: 0.6 }); tone(140, 0.12, 0.06, 'square'); },
   dig(mat) {
     if (mat === 'feldstein') { burst({ dur: 0.18, freq: 2600, q: 3, gain: 0.35, type: 'bandpass' }); tone(1450, 0.15, 0.08, 'triangle'); }
     else if (mat === 'lehm') burst({ dur: 0.3, freq: 420, q: 1.2, gain: 0.55, pitchDrop: 0.5 });

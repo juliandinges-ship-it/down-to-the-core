@@ -85,6 +85,10 @@ export const CONTAINERS = [
 // One-time equipment
 export const GEAR = [
   { id: 'taschenlampe', name: { de: 'Stirnlampe', en: 'Head lamp' }, desc: { de: 'Licht für Nacht und Tunnel – Taste F', en: 'Light for night and tunnels – key F' }, price: 3 },
+  // Aufzug-Antriebe: gelten für alle Aufzüge; jede Stufe setzt die vorige voraus
+  { id: 'winde2', requires: null, lift: 1, name: { de: 'Aufzug: Elektrowinde', en: 'Lift: electric winch' }, desc: { de: 'Alle Aufzüge 3 m/s, Seil bis 400 m', en: 'All lifts 3 m/s, cable to 400 m' }, price: 2500 },
+  { id: 'winde3', requires: 'winde2', lift: 2, name: { de: 'Aufzug: Fördermaschine', en: 'Lift: hoisting engine' }, desc: { de: 'Alle Aufzüge 6 m/s, Seil bis 1.200 m', en: 'All lifts 6 m/s, cable to 1,200 m' }, price: 25000 },
+  { id: 'winde4', requires: 'winde3', lift: 3, name: { de: 'Aufzug: Schachtförderanlage', en: 'Lift: shaft hoisting plant' }, desc: { de: 'Alle Aufzüge 12 m/s, Seil bis zum Erdkern', en: 'All lifts 12 m/s, cable to the core' }, price: 250000 },
 ];
 
 // Placeable objects (bought into storage, placed in build mode, free to pick up again)
@@ -92,7 +96,7 @@ export const PLACEABLES = [
   { id: 'leiter',      name: { de: 'Holzleiter', en: 'Wooden ladder' },  desc: { de: '3 m – zum Hoch- und Runterklettern', en: '3 m – climb up and down' }, price: 12 },
   { id: 'stuetze',     name: { de: 'Holzstütze', en: 'Timber prop' },    desc: { de: 'Stützt Decken ab (Einsturz-System folgt)', en: 'Supports ceilings (cave-ins follow later)' }, price: 6 },
   { id: 'baustrahler', name: { de: 'Baustrahler', en: 'Work light' },     desc: { de: 'Leuchtet Gruben und Tunnel aus', en: 'Lights up pits and tunnels' }, price: 25 },
-  { id: 'aufzug',      name: { de: 'Seilwinden-Aufzug', en: 'Winch lift' }, desc: { de: 'Über einen Schacht (mind. 1,1 m breit, 2,5 m tief) setzen – fährt bis 120 m, auch mit Schubkarre', en: 'Place over a shaft (min. 1.1 m wide, 2.5 m deep) – goes down to 120 m, wheelbarrow included' }, price: 350 },
+  { id: 'aufzug',      name: { de: 'Seilwinden-Aufzug', en: 'Winch lift' }, desc: { de: 'Über einen Schacht (mind. 1,1 m breit, 2,5 m tief) setzen – Seilwinde 1,6 m/s bis 120 m; schneller/tiefer mit Antrieben unter Ausrüstung', en: 'Place over a shaft (min. 1.1 m wide, 2.5 m deep) – winch 1.6 m/s to 120 m; faster/deeper with drives under equipment' }, price: 350 },
 ];
 
 export const SKILLS = [

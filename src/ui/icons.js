@@ -15,6 +15,8 @@ export const ICONS = {
   taschenlampe: S(`<rect x="8" y="26" width="26" height="12" rx="3" fill="#3a3f46" stroke="${dark}" stroke-width="2.5"/><path d="M34 24h8l6-6v28l-6-6h-8z" fill="#e8b82a" stroke="${dark}" stroke-width="2.5"/><path d="M52 22l8-4M53 32h9M52 42l8 4" stroke="#ffe08a" stroke-width="3"/>`),
   leiter: S(`<path d="M20 58 26 6M44 58 38 6" stroke="${wood}" stroke-width="5"/><path d="M23 48h19M24 38h17M25 28h15M26 18h13" stroke="#8b6a48" stroke-width="3.5"/>`),
   stuetze: S(`<rect x="28" y="14" width="8" height="40" fill="${wood}" stroke="${dark}" stroke-width="2"/><rect x="12" y="8" width="40" height="8" rx="1" fill="#8b6a48" stroke="${dark}" stroke-width="2"/><rect x="22" y="54" width="20" height="4" fill="#8b6a48"/><path d="M6 6c8-4 44-4 52 0" stroke="#6b4a2f" stroke-width="3"/>`),
+  aufzug: S(`<path d="M14 8v50M50 8v50M10 8h44" stroke="#d9a31f" stroke-width="4"/><circle cx="32" cy="12" r="5" fill="${dark}"/><path d="M32 17v17" stroke="#b8a37a" stroke-width="2"/><rect x="18" y="34" width="28" height="4" fill="${dark}"/><path d="M20 34V24h24v10" stroke="#d9a31f" stroke-width="2.5"/>`),
+  winde: S(`<rect x="12" y="22" width="40" height="24" rx="4" fill="#5b6066" stroke="${dark}" stroke-width="2.5"/><circle cx="26" cy="34" r="7" fill="#2b2f33"/><path d="M40 28h8M40 34h8M40 40h8" stroke="#e8b82a" stroke-width="3"/><path d="M26 41v14" stroke="#b8a37a" stroke-width="2.5"/>`),
   baustrahler: S(`<path d="M32 30v14M32 44 20 58M32 44l12 14M32 44v14" stroke="#2b2f33" stroke-width="3"/><rect x="18" y="10" width="28" height="20" rx="3" fill="#e8b82a" stroke="${dark}" stroke-width="2.5"/><rect x="22" y="14" width="20" height="12" fill="#fff6cf"/>`),
   kraft: S(`<path d="M14 40c0-10 8-16 14-14l4-10c2-4 8-2 8 2l-2 10c8 0 14 6 14 14 0 8-8 12-20 12S14 48 14 40z" fill="#d9a07e" stroke="${dark}" stroke-width="2.5"/>`),
   ausdauer: S(`<path d="M32 54C14 42 8 32 8 22a12 12 0 0 1 24-4 12 12 0 0 1 24 4c0 10-6 20-24 32z" fill="#c9463d" stroke="${dark}" stroke-width="2.5"/><path d="M14 30h10l4-8 6 16 4-8h10" stroke="#fff" stroke-width="2.5"/>`),
@@ -25,4 +27,4 @@ export const ICONS = {
   lehm: S(`<path d="M8 50c6-14 14-20 24-20s18 6 24 20z" fill="#a0623a" stroke="${dark}" stroke-width="2.5"/><path d="M18 44c6-2 10 2 16 0s8-2 12 0" stroke="#c98a5a" stroke-width="2"/>`),
   feldstein: S(`<path d="M10 46l8-18 16-6 14 8 6 16-12 8H20z" fill="#8a8a86" stroke="${dark}" stroke-width="2.5"/><path d="M22 30l8 10 14-6" stroke="#b5b5b0" stroke-width="2"/>`),
 };
-export const icon = (id) => ICONS[id] || (id === 'spitzhacke_plus' ? ICONS.spitzhacke : id && id.startsWith('schubkarre') ? ICONS.schubkarre : ICONS.erde);
+export const icon = (id) => ICONS[id] || (id === 'spitzhacke_plus' ? ICONS.spitzhacke : id && id.startsWith('winde') ? ICONS.winde : id && id.startsWith('schubkarre') ? ICONS.schubkarre : ICONS.erde);

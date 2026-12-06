@@ -15,7 +15,7 @@ import { Controller } from './player/controller.js';
 import { loadSkinned, SkinnedRig } from './player/skinned.js';
 import { ShoulderCamera } from './player/camera.js';
 import { Input } from './core/input.js';
-import { initAudio, sfx, setVolume, setAmbience } from './core/audio.js';
+import { initAudio, sfx, setVolume, setAmbience, setLiftHum } from './core/audio.js';
 import { Game, newState, normalizeState, SAVE_KEY } from './game/game.js';
 import { TOOLS, MATERIALS, PLACEABLES, CONTAINERS, GOALS, regionAt } from './data/catalog.js';
 import { Builder } from './game/building.js';
@@ -245,7 +245,7 @@ async function buildGame(state) {
   const contViews = new ContainerViews(scene, grid, game, colliders);
   contViews.update();
   // position in front of the player on the ground (for putting containers down)
-  let wasClimbing = false, darkNow = false;
+  let wasClimbing = false, darkNow = false, liftWasMoving = false;
   const frontSpot = (dist) => {
     const x = ctrl.x + Math.sin(camera.yaw) * dist, z = ctrl.z + Math.cos(camera.yaw) * dist;
     return { x, y: contViews.groundY(x, ctrl.y + 0.6, z), z, yaw: camera.yaw };
@@ -403,7 +403,9 @@ async function buildGame(state) {
     if (climbing && barrowHeld) { climbing = false; warnT -= dt; if (warnT <= 0) { ui.toast(t('noClimbBarrow'), 'bad'); warnT = 3; } }
     ctrl.maxStep = barrowHeld ? 0.22 : 0.5;
     if (climbing) { mx = r * cy * 0.3; mz = -r * sy * 0.3; }
-    ctrl.floors = builder.tickLifts(dt, ctrl);
+    ctrl.floors = builder.tickLifts(dt, ctrl); contViews.floors = ctrl.floors;
+    if (builder.moving !== liftWasMoving) { sfx.liftClunk(); liftWasMoving = builder.moving; }
+    setLiftHum(builder.moving, builder.movingSpeed || 1);
     const ev = ctrl.update(dt, { mx, mz, jump: playing && !climbing && !barrowHeld && !ctrl.crouch && input.hitAction('jump') && s.stamina > 5, jumpSpeed: 6.2, ladder: climbing ? lad : null, climb: f }, climbing ? 1.5 : speed);
     if (ev.jump) s.stamina = Math.max(0, s.stamina - 5);
     if (sprint) { s.stamina = Math.max(0, s.stamina - 11 * dt); regenDelay = 0.6; }
@@ -511,8 +513,11 @@ async function buildGame(state) {
       if (L.target !== null) pr.push(['E', `${t('liftStop')} · ${depthTxt}`]);
       else if (atTop) pr.push(['E', t('liftDown')]);
       else { pr.push(['E', `${t('liftUp')} · ${depthTxt}`]); if (L.y > L.bottom + 0.05) pr.push(['Q', t('liftDown')]); }
+      if (L.tooDeep && L.y <= L.bottom + 0.05 && L.target === null) pr.push(['!', t('liftTooDeep')]);
     }
-    if (onLift) { /* lift prompts only */ }
+    const callLift = !onLift && !builder.active ? builder.liftNear(ctrl.x, ctrl.y, ctrl.z) : null;
+    if (callLift) pr.push(['E', `${t('liftCall')} (${Math.round(-callLift.o.lift.y)} m)`]);
+    if (onLift || callLift) { /* lift prompts only */ }
     else if (nearPile) pr.push(['E', settings.lang === 'en' ? 'Pick up load' : 'Ladung aufsammeln']);
     else if (near) pr.push(['E', near.id === 'shop' ? t('shop') : near.id === 'buyer' ? t('buyer') : t('houseAction')]);
     const heldNow = game.held();
@@ -520,7 +525,8 @@ async function buildGame(state) {
     else if (nearCont) pr.push(['G', `${contName(nearCont)} ${t('take').toLowerCase()} · ${game.loadOf(nearCont.load).toFixed(1)} / ${game.capOf(nearCont).toFixed(0)} kg`]);
     if (darkNow && !flashlight && !builder.active) pr.push(['F', s.gear.includes('taschenlampe') ? t('lampHint') : t('lampBuy')]);
     ui.prompt(pr.length ? pr : null);
-    if (playing && onLift && (input.hitAction('interact') || input.hit('KeyQ'))) {
+    if (playing && callLift && input.hitAction('interact')) { builder.callLift(callLift.o, callLift.rel); sfx.click(); }
+    else if (playing && onLift && (input.hitAction('interact') || input.hit('KeyQ'))) {
       const L = onLift.lift, q = input.hit('KeyQ');
       if (L.target !== null) builder.rideLift(onLift, 0);
       else if (q) builder.rideLift(onLift, -1);

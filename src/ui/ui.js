@@ -123,7 +123,10 @@ export class UI {
         }
         for (const g of GEAR) {
           const own = s.gear.includes(g.id);
-          row(g.id, tn(g.name), tn(g.desc), own ? '' : eur(g.price), own ? t('owned') : t('buy'), !own && s.money >= g.price && game.isOpen(), () => act({ type: 'buyGear', id: g.id }), own);
+          const locked = g.requires && !s.gear.includes(g.requires);
+          if (locked && !own && GEAR.find((x) => x.id === g.requires && x.requires && !s.gear.includes(x.requires))) continue; // show only the next step
+          const desc = tn(g.desc) + (locked ? ` · ${t('requiresPrev')}` : '');
+          row(g.id, tn(g.name), desc, own ? '' : eur(g.price), own ? t('owned') : t('buy'), !own && !locked && s.money >= g.price && game.isOpen(), () => act({ type: 'buyGear', id: g.id }), own);
         }
       } else if (tab === 'build') {
         for (const it of PLACEABLES) {

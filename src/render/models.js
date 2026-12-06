@@ -263,10 +263,11 @@ function buildWheelbarrowProc(scene) {
 // Frame at the shaft top, guide rails down to the bottom, a platform that moves on them.
 // root origin = shaft top centre (ground level). Platform floor 1.1 × 1.1 m, open towards -z (entrance).
 export const LIFT = { half: 0.55, speed: 1.6, maxDepth: 120 };
-let paintMat = null;
+let paintMat = null, lampMat = null;
 export function buildLift(scene, opts = {}) {
   const m = M(), ghost = opts.ghostMat;
   if (!paintMat) paintMat = pbr('liftPaint', { color: '#d9a31f', metallic: 0.3, roughness: 0.55 });
+  if (!lampMat) lampMat = pbr('liftLampMat', { color: '#fff3d0', emissive: '#ffe2a0', roughness: 0.3 });
   const steel = ghost || m.steel, dark = ghost || m.steelDark, paint = ghost || paintMat, rope = ghost || m.rope;
   const cast = !ghost;
   const root = new BABYLON.TransformNode('lift', scene);
@@ -294,6 +295,7 @@ export function buildLift(scene, opts = {}) {
   box('liftHang', 0.06, 0.06, 1.1, plat, [0, 2.1, 0], dark, null, cast);
   for (const x of [-0.53, 0.53]) box('liftHangPost', 0.05, 1.1, 0.05, plat, [x, 1.55, 0], dark, null, cast);
   box('liftHangTop', 1.1, 0.06, 0.06, plat, [0, 2.1, 0], dark, null, cast);
+  box('liftLamp', 0.18, 0.06, 0.1, plat, [0, 2.05, 0.08], ghost || lampMat, null, false); // glowing cage lamp
   // cable from drum to the platform's hanger (unit length, scaled)
   const cable = cyl('liftCable', 0.025, 0.025, 1, root, [0, 0, 0], rope, null, 6, false);
   root.metadata = { lift: true, plat, rails, cable, H };

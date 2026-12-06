@@ -84,6 +84,11 @@ export class Game {
   carried() { return this.loadOf(this.s.carry); }
   capacity() { return this.handsCap(); }
   maxStamina() { return 100 + 15 * this.s.skills.ausdauer; }
+  // lift drive level 0..3 → speed (m/s) and cable length (m)
+  liftSpec() {
+    const lv = ['winde4', 'winde3', 'winde2'].find((g) => this.s.gear.includes(g));
+    return [{ speed: 1.6, max: 120 }, { speed: 3, max: 400 }, { speed: 6, max: 1200 }, { speed: 12, max: 3000 }][lv ? { winde2: 1, winde3: 2, winde4: 3 }[lv] : 0];
+  }
   speedMul() { return 1 + 0.05 * this.s.skills.laufen; }
   // a full container slows you down (wheelbarrow up to 25 %, bucket 10 %); carrying skill reduces it
   loadSlow() {
@@ -193,6 +198,7 @@ export class Game {
         if (!this.isOpen()) return this.fail('closed');
         const it = (cmd.type === 'buyGear' ? GEAR : PLACEABLES).find((x) => x.id === cmd.id);
         if (!it || (cmd.type === 'buyGear' && s.gear.includes(it.id))) return this.fail('invalid');
+        if (it.requires && !s.gear.includes(it.requires)) return this.fail('requires');
         if (s.money < it.price) return this.fail('money');
         s.money = Math.round((s.money - it.price) * 100) / 100;
         if (cmd.type === 'buyGear') s.gear.push(it.id); else s.items[it.id] = (s.items[it.id] || 0) + 1;

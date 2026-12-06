@@ -25,8 +25,16 @@ export class ContainerViews {
     this.views = new Map(); // uid -> { root, model, collider }
   }
   groundY(x, y, z) {
-    const h = this.grid.raycast(x, (y ?? this.grid.heightAt(x, z)) + 1.2, z, 0, -1, 0, 6, 0.03);
-    return h ? h.y : this.grid.heightAt(x, z);
+    const from = (y ?? this.grid.heightAt(x, z)) + 1.2;
+    const h = this.grid.raycast(x, from, z, 0, -1, 0, 6, 0.03);
+    let gy = h ? h.y : this.grid.heightAt(x, z);
+    // lift platforms count as ground
+    for (const f of this.floors || []) {
+      if (f.y > from || f.y < gy) continue;
+      const dx = x - f.x, dz = z - f.z, c = Math.cos(f.yaw), s = Math.sin(f.yaw);
+      if (Math.abs(dx * c - dz * s) <= f.half && Math.abs(dx * s + dz * c) <= f.half) gy = f.y;
+    }
+    return gy;
   }
   make(c) {
     const it = CONTAINERS.find((x) => x.id === c.id) || {};

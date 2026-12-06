@@ -119,14 +119,16 @@ export class Builder {
 
   // ---- lifts ----
   // Free shaft depth below a lift footprint (negative, relative to the shaft top), limited by the cable length.
-  scanBottom(x, top, z, yaw) {
+  scanBottom(x, top, z, yaw, spec = this.game.liftSpec ? this.game.liftSpec() : { max: LIFT.maxDepth }) {
     // probe a circle of r = 0.5 m (the platform may touch the wall a little; works for round shafts)
     const pts = [[x, z]];
     for (let a = 0; a < 8; a++) pts.push([x + Math.cos(a * Math.PI / 4) * 0.5, z + Math.sin(a * Math.PI / 4) * 0.5]);
     let free = 0;
-    for (let d = 0.1; d <= LIFT.maxDepth; d += 0.1) {
+    this._tooDeep = false;
+    for (let d = 0.1; d <= spec.max + 0.15; d += 0.1) {
       const y = top - d;
       if (pts.some(([px, pz]) => this.grid.solid(px, y - 0.04, pz))) break;
+      if (d > spec.max) { this._tooDeep = true; break; } // shaft goes on, cable ends here
       free = d;
     }
     return -free;
@@ -145,19 +147,50 @@ export class Builder {
   rideLift(o, dir) {
     const L = o.lift;
     if (dir === 0) { L.target = null; return; }
-    L.bottom = this.scanBottom(L.p.x, L.p.y, L.p.z, L.p.yaw);
+    L.bottom = this.scanBottom(L.p.x, L.p.y, L.p.z, L.p.yaw); L.tooDeep = this._tooDeep;
     L.target = dir > 0 ? 0 : L.bottom;
+  }
+  // send the platform to a height (relative to the top), e.g. when called from a side tunnel
+  callLift(o, rel) {
+    const L = o.lift;
+    L.bottom = this.scanBottom(L.p.x, L.p.y, L.p.z, L.p.yaw); L.tooDeep = this._tooDeep;
+    L.target = Math.max(L.bottom, Math.min(0, rel));
+  }
+  // a lift whose shaft the player stands next to (top rim or side tunnel), but not on the platform
+  liftNear(px, py, pz) {
+    for (const o of this.lifts()) {
+      const L = o.lift, p = L.p;
+      const d = Math.hypot(px - p.x, pz - p.z);
+      if (d < 0.6 || d > 1.9) continue;
+      const rel = py - p.y;
+      if (rel > 0.6 || rel < L.bottom - 0.6) continue;
+      if (Math.abs(rel - L.y) < 0.35 && L.target === null) continue; // already here
+      return { o, rel };
+    }
+    return null;
   }
   // move platforms; carries the player standing on one. Returns platform floors for the controller.
   tickLifts(dt, ctrl) {
     const floors = [];
+    this.moving = false;
     for (const o of this.lifts()) {
       const L = o.lift, p = L.p;
       if (L.target !== null) {
         const onIt = this.liftAt(ctrl.x, ctrl.y, ctrl.z) === o;
-        const step = Math.sign(L.target - L.y) * Math.min(Math.abs(L.target - L.y), LIFT.speed * dt);
+        const spd = this.game.liftSpec ? this.game.liftSpec().speed : LIFT.speed;
+        // ease in/out over the last metre so starts and stops are not abrupt
+        const left = Math.abs(L.target - L.y);
+        const step = Math.sign(L.target - L.y) * Math.min(left, spd * dt * Math.max(0.25, Math.min(1, left / 1.2)));
+        const before = p.y + L.y;
         L.y += step;
         if (onIt) { ctrl.y += step; if (step > 0) ctrl.vy = Math.max(ctrl.vy, 0); }
+        // parked buckets / wheelbarrows on the platform ride along
+        for (const c of this.game.s.conts) {
+          if (c.where !== 'world' || c.y === null || Math.abs(c.y - before) > 0.35) continue;
+          const dx = c.x - p.x, dz = c.z - p.z, cs = Math.cos(p.yaw), sn = Math.sin(p.yaw);
+          if (Math.abs(dx * cs - dz * sn) <= LIFT.half + 0.1 && Math.abs(dx * sn + dz * cs) <= LIFT.half + 0.1) c.y = Math.round((c.y + step) * 1000) / 1000;
+        }
+        this.moving = true; this.movingSpeed = spd;
         if (Math.abs(L.target - L.y) < 1e-4) { L.y = L.target; L.target = null; this.game.emit({ type: 'liftArrived', top: L.y > -0.05 }); }
         p.py = Math.round(L.y * 1000) / 1000;
         setLiftGeometry(o.node, L.y, L.bottom);
