@@ -1,6 +1,7 @@
 // DOM user interface: HUD, panels (shop, buyer), menus, toasts.
 import { t, tn, setLang, getLang } from './i18n.js';
 import { icon } from './icons.js';
+import { VERSION } from '../version.js';
 import { TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, skillPrice } from '../data/catalog.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -178,7 +179,7 @@ export class UI {
     this.overlay.innerHTML = '';
     const p = h('div', 'start');
     p.innerHTML = `
-      <div class="logo"><div class="l1">DOWN TO THE</div><div class="l2">CORE</div><div class="ver">${t('version')} 0.1</div></div>
+      <div class="logo"><div class="l1">DOWN TO THE</div><div class="l2">CORE</div><div class="ver">${t('version')} ${VERSION}</div></div>
       <div class="startbox">
         ${hasSave ? `<button class="buy big cont">${t('continue')}</button><div class="saveinfo">${saveInfo}</div>` : ''}
         <label>${t('mineName')}<input class="mn" maxlength="28" value="${hasSave ? '' : (getLang() === 'de' ? 'Meine Mine' : 'My Mine')}" placeholder="${getLang() === 'de' ? 'Meine Mine' : 'My Mine'}"></label>
