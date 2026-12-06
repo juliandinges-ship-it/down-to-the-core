@@ -2,6 +2,7 @@
 // Pure logic (no rendering), runs on the placed objects in the game state, so it is saved automatically.
 // Every node has a buffer `p.load` {material: kg}. Connections are found by proximity: a node's output
 // point must be close to the next node's input point.
+import { pointAt as railPoint } from './rails.js';
 
 export const LOGI = {
   hopperCap: 120, beltCap: 12, sieveCap: 40, stationCap: 400, tbmCap: 200,
@@ -26,17 +27,18 @@ export function ports(p) {
     case 'band': return { in: { x: p.x - dx * 1, y: p.y, z: p.z - dz * 1 }, out: { x: p.x + dx * 1, y: p.y, z: p.z + dz * 1 } };
     case 'sieb': return { in: { x: p.x - dx * 0.8, y: p.y, z: p.z - dz * 0.8 }, out: { x: p.x + dx * 0.8, y: p.y, z: p.z + dz * 0.8 } };
     case 'station': return { in: { x: p.x, y: p.y, z: p.z, r: 1.6 } };
+    case 'lore': return { in: { x: p.x, y: p.y, z: p.z, r: 1.0 } };
     case 'tbm': return { out: { x: p.x + dx * 1.6, y: p.y, z: p.z + dz * 1.6 } };
     default: return {};
   }
 }
-const capOf = (p) => ({ trichter: LOGI.hopperCap, band: LOGI.beltCap, sieb: LOGI.sieveCap, station: LOGI.stationCap, tbm: LOGI.tbmCap }[p.t] || 0);
+const capOf = (p) => ({ trichter: LOGI.hopperCap, band: LOGI.beltCap, sieb: LOGI.sieveCap, station: LOGI.stationCap, tbm: LOGI.tbmCap, lore: 300 }[p.t] || 0);
 
 export class Logistics {
   // lifts(): [{ p, y (platform rel. to top), bottom, target, auto }]
   constructor(game, lifts) { this.game = game; this.lifts = lifts; this.sellT = 0; this.flow = new Map(); }
 
-  nodes() { return this.game.s.placed.filter((p) => ['trichter', 'band', 'sieb', 'station', 'tbm'].includes(p.t)); }
+  nodes() { return this.game.s.placed.filter((p) => ['trichter', 'band', 'sieb', 'station', 'tbm', 'lore'].includes(p.t)); }
 
   // where does a node deliver to? → { node } or { lift } or null
   targetOf(p, nodes) {
@@ -82,7 +84,7 @@ export class Logistics {
     for (const p of nodes) if (!p.load) p.load = {};
     for (const L of this.lifts()) if (!L.p.load) L.p.load = {};
     for (const p of nodes) {
-      if (p.t === 'station') continue;
+      if (p.t === 'station' || p.t === 'lore') continue;
       const tgt = this.targetOf(p, nodes);
       p.out = tgt ? (tgt.node ? 'node' : 'lift') : null;
       if (!tgt || sum(p.load) <= 0) continue;
@@ -125,8 +127,12 @@ export class Logistics {
 
   feederLevel(L) {
     let best = null;
-    for (const q of this.nodes()) {
-      const o = ports(q).out; if (!o) continue;
+    const outs = this.nodes().map((q) => ports(q).out).filter(Boolean);
+    // track pieces ending next to the shaft: carts are tipped onto the platform there
+    for (const q of this.game.s.placed) if (q.t === 'gleis' || q.t === 'gleis_kurve') for (const sv of [0, q.t === 'gleis' ? 2 : Math.PI]) {
+      const P = railPoint(q, sv); if (Math.hypot(L.p.x - P.x, L.p.z - P.z) < 2.6) outs.push({ x: L.p.x, y: P.y, z: L.p.z });
+    }
+    for (const o of outs) {
       if (Math.hypot(L.p.x - o.x, L.p.z - o.z) >= 1.15) continue;
       const rel = o.y - L.p.y;
       if (rel < -0.5 && (L.bottom === undefined || rel >= L.bottom - 0.7) && (best === null || rel < best)) best = rel;

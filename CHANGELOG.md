@@ -26,6 +26,11 @@
 - **Ducken** (C halten): niedrige Haltung, langsamer, kein Sprinten/Springen, Kamera tiefer; passt durch Tunnel ab ca. 1,2 m Höhe, Aufstehen nur mit genug Kopffreiheit
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
+- **Grubenbahn:**
+  - **Gleise** (20 €, 2 m) und **Gleiskurven** (30 €, 90°, R wechselt links/rechts), Stück für Stück gebaut: Ein neues Stück rastet am offenen Gleisende ein und passt sich leichten Steigungen an (max. 45 cm pro Stück). **Nur auf festem Boden** – liegt eine Stelle unter dem Gleis hohl, über einem Loch oder steckt im Fels, wird das Stück rot. Gräbt man später den Boden darunter weg, fällt das Gleis
+  - **Lore** (800 €, 300 kg): aufs Gleis setzen, mit E schieben, direkt hineingraben; neben Trichter, Aufzugsplattform oder Übergabestation mit E auskippen. Förderbänder können in eine Lore laden. Fährt eine Lore an eine andere Lore oder Lok, wird **angekuppelt**; Q kuppelt ab
+  - **Grubenlok** (15.000 €): zieht beliebig viele angekuppelte Loren automatisch – wartet am Ladepunkt, bis sie voll sind (oder 10 s nichts mehr dazukommt), fährt zum Gleisende, kippt dort in Trichter/Aufzug/Station und kommt zurück. Braucht Strom am Ladepunkt. Fehlt am Ende eine Abladestelle oder ist sie voll, wartet sie dort
+  - Der automatische Aufzug erkennt auch Gleise, die am Schacht enden, als Ladestelle
 - **Schnellerer Spielstart:** 3D-Modelle von 13 MB auf 3,9 MB verkleinert (Texturen als JPEG statt PNG, gleiche Auflösung), Normalmaps von Boden, Rinde und Figur neu komprimiert – das Spiel lädt insgesamt rund 12 MB weniger
 - **Balancing bis zum Erdkern** (durchgerechnet, ca. 14 h ab Presslufthammer statt vorher über 30 h mit Lücken von 7–12 h):
   - Neu: **Förderband-Motoren** als Ausrüstung (5.000 € / 60.000 € / 400.000 €) – Bänder und Siebe 10 / 20 / 40 kg/s statt immer 5 kg/s; vorher brachten bessere Bohrer ab dem Presslufthammer an der Förderkette nichts mehr

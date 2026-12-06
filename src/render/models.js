@@ -2,6 +2,7 @@
 import { box, cyl, sphere, addCaster } from './geo.js';
 import { M, pbr } from './materials.js';
 import { hasModel, place, localPoint } from './library.js';
+import { pieceLen, pointAt } from '../game/rails.js';
 
 // Tool node: grip at origin, tool extends along local -y.
 export function buildTool(id, scene, name = 'tool') {
@@ -153,6 +154,7 @@ export function buildPlaceable(scene, type, opts = {}) {
   if (type === 'aufzug') { root.dispose(); return buildLift(scene, { ghostMat: ghost }); }
   if (type === 'generator' || type === 'verteiler') { root.dispose(); return buildPowerPlaceable(scene, type, ghost); }
   if (['trichter', 'band', 'sieb', 'station', 'pumpe', 'luefter'].includes(type)) { root.dispose(); return buildLogistics(scene, type, ghost); }
+  if (type === 'gleis' || type === 'gleis_kurve' || type === 'lore' || type === 'lok') { root.dispose(); return buildRail(scene, type, ghost, opts.h || 0); }
   if (type === 'tbm') {
     // vertical boring machine: drive unit on top, shield body, rotating cutter head below (origin = ground)
     const p = mat(pwrMat()), d = mat(m.steelDark), st = mat(m.steel);
@@ -419,5 +421,74 @@ export function buildLogistics(scene, type, ghost) {
     box('stPanel', 0.5, 0.7, 0.1, root, [1.25, 1.1, 0], g(pwrMat()), [0, Math.PI / 2, 0], cast);
     box('stHopper', 1.6, 0.3, 1.6, root, [0, 1.15, 0], g(m.steel), null, cast);
   }
+  return root;
+}
+
+// ---- mine railway (procedural) ----
+let railMats = null;
+function railMat() {
+  if (!railMats) railMats = {
+    sleeper: pbr('railSleeper', { color: '#5a4632', roughness: 0.95 }),
+    rail: pbr('railSteel', { color: '#6d6a66', metallic: 0.85, roughness: 0.38 }),
+    tub: pbr('loreTub', { color: '#4f5a52', metallic: 0.55, roughness: 0.6 }),
+    loco: pbr('locoPaint', { color: '#c8551d', metallic: 0.3, roughness: 0.5 }),
+    fill: pbr('loreFill', { color: '#6b5a48', roughness: 1 }),
+  };
+  return railMats;
+}
+// merge the parts of one object per material, keep the result under the root (one draw call per material)
+function mergeUnder(root, cast) {
+  const groups = new Map();
+  for (const m of root.getChildMeshes(false)) { if (m.metadata && m.metadata.keep) continue; const k = m.material ? m.material.uniqueId : 0; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(m); }
+  for (const list of groups.values()) {
+    if (list.length < 2) continue;
+    const merged = BABYLON.Mesh.MergeMeshes(list, true, true);
+    if (!merged) continue;
+    merged.parent = root; merged.receiveShadows = true; merged.isPickable = false;
+    if (cast) addCaster(merged);
+  }
+}
+export function buildRail(scene, type, ghost, h = 0) {
+  const R = railMat(), m = M(), cast = !ghost, g = (x) => ghost || x;
+  const root = new BABYLON.TransformNode('pl_' + type, scene);
+  if (type === 'gleis' || type === 'gleis_kurve') {
+    const p = { t: type, x: 0, y: 0, z: 0, yaw: 0, h }, L = pieceLen(p);
+    const at = (sv) => pointAt(p, sv);
+    // sleepers every 0.5 m
+    for (let sv = 0.25; sv < L; sv += 0.5) { const P = at(sv); box('slp', 1.15, 0.1, 0.2, root, [P.x, P.y + 0.05, P.z], g(R.sleeper), [0, P.yaw, 0], cast); }
+    // two rails from short straight segments
+    const n = type === 'gleis' ? 1 : 8;
+    for (const side of [-0.38, 0.38]) for (let i = 0; i < n; i++) {
+      const A = at(L * i / n), B = at(L * (i + 1) / n);
+      const off = (P) => [P.x + side * Math.cos(P.yaw), P.y + 0.15, P.z - side * Math.sin(P.yaw)];
+      const a = off(A), b = off(B), dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], len = Math.hypot(dx, dy, dz);
+      box('rail', 0.07, 0.1, len + 0.02, root, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], g(R.rail), [-Math.atan2(dy, Math.hypot(dx, dz)), Math.atan2(dx, dz), 0], cast);
+    }
+    if (!ghost) mergeUnder(root, cast);
+    return root;
+  }
+  // wheels + chassis shared by cart and loco (origin = rail top centre, front = +z)
+  for (const z of [-0.45, 0.45]) for (const x of [-0.38, 0.38]) cyl('wheel', 0.34, 0.34, 0.08, root, [x, 0.17 + 0.15, z], g(m.steelDark), [0, 0, Math.PI / 2], 12, cast);
+  box('chassis', 0.85, 0.12, 1.4, root, [0, 0.42, 0], g(m.steelDark), null, cast);
+  for (const z of [-0.78, 0.78]) box('coupler', 0.12, 0.08, 0.16, root, [0, 0.42, z], g(m.steel), null, cast);
+  if (type === 'lore') {
+    box('tubBottom', 0.9, 0.06, 1.3, root, [0, 0.52, 0], g(R.tub), null, cast);
+    for (const x of [-0.47, 0.47]) box('tubSide', 0.05, 0.55, 1.3, root, [x, 0.78, 0], g(R.tub), [0, 0, x > 0 ? -0.18 : 0.18], cast);
+    for (const z of [-0.66, 0.66]) box('tubEnd', 1.05, 0.55, 0.05, root, [0, 0.78, z], g(R.tub), null, cast);
+    if (!ghost) {
+      const fill = box('loreFill', 0.95, 0.4, 1.25, root, [0, 0.62, 0], R.fill, null, false);
+      fill.metadata = { keep: true }; fill.isVisible = false;
+      mergeUnder(root, cast);
+      root.metadata = { fill };
+    }
+    return root;
+  }
+  // locomotive: low body, driver's cab at the back, headlight in front
+  box('locoBody', 0.9, 0.55, 1.0, root, [0, 0.76, 0.2], g(R.loco), null, cast);
+  box('locoCab', 0.9, 0.85, 0.5, root, [0, 0.9, -0.45], g(R.loco), null, cast);
+  box('locoRoof', 1.0, 0.06, 0.65, root, [0, 1.36, -0.45], g(m.steelDark), null, cast);
+  box('locoGrille', 0.6, 0.3, 0.02, root, [0, 0.8, 0.71], g(m.steelDark), null, cast);
+  const lamp = cyl('locoLamp', 0.16, 0.16, 0.08, root, [0, 1.12, 0.71], g(m.lampOn || m.steel), [Math.PI / 2, 0, 0], 10, false);
+  if (!ghost) { lamp.metadata = { keep: true }; mergeUnder(root, cast); root.metadata = { lamp }; }
   return root;
 }

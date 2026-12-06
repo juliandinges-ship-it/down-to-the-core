@@ -2,6 +2,7 @@
 import { buildPlaceable, LADDER, LIFT, setLiftGeometry } from '../render/models.js';
 import { addCaster } from '../render/geo.js';
 import { PLACEABLES } from '../data/catalog.js';
+import { RAIL, isTrack, isVehicle, openEnds, placeFrom, pieceLen, pointAt, nearest } from './rails.js';
 
 // lamp normal packed into the placed object's h field (keeps the save format unchanged)
 const encodeNormal = (n) => Math.round((n[0] + 1) * 50) * 10201 + Math.round((n[1] + 1) * 50) * 101 + Math.round((n[2] + 1) * 50);
@@ -117,6 +118,7 @@ export class Builder {
       liftShaft = this.scanBottom(aim.x, top, aim.z, yaw) <= -2.5;
       floor = true; reach = Math.hypot(aim.x - px, aim.z - pz) < 6;
     }
+    if (this.rails && (isTrack(it.id) || isVehicle(it.id))) return this.updateRail(it, count, aim, camYaw, px, py, pz);
     const own = this.game.world.insideProperty(aim.x, aim.z);
     const free = this.game.s.placed.every((p) => Math.hypot(p.x - aim.x, p.z - aim.z) > 0.45 || Math.abs(p.y - aim.y) > 1);
     this.valid = floor && reach && own && free && count > 0 && liftShaft;
@@ -136,6 +138,89 @@ export class Builder {
     this.target = { item: it.id, x: aim.x, y: it.id === 'grubenlampe' ? aim.y : gy, z: aim.z, yaw, h: it.id === 'grubenlampe' ? encodeNormal(aim.n) : h };
   }
 
+  // ---- railway placement: tracks snap to open track ends and need solid ground; carts/locos go on a track ----
+  groundUnder(piece) {
+    const L = pieceLen(piece);
+    for (let sv = 0; sv <= L + 1e-6; sv += 0.4) {
+      const P = pointAt(piece, Math.min(sv, L)), c = Math.cos(P.yaw), sn = Math.sin(P.yaw);
+      for (const side of [-0.42, 0, 0.42]) {
+        const x = P.x + side * c, z = P.z - side * sn;
+        const hit = this.grid.raycast(x, P.y + 0.45, z, 0, -1, 0, 0.85, 0.03);
+        if (!hit) return 'noGround';            // gap, hole or edge underneath
+        if (hit.y > P.y + 0.22) return 'noGround'; // rock sticks up through the track
+      }
+    }
+    return '';
+  }
+  updateRail(it, count, aim, camYaw, px, py, pz) {
+    const R = this.rails; R.sync();
+    const flip = Math.round(this.rot / (Math.PI / 2)) % 2 === 1;
+    let target = null, why = '';
+    if (isTrack(it.id)) {
+      let J = null, bd = 1.6;
+      for (const e of openEnds(R.net)) { const d = Math.hypot(e.x - aim.x, e.z - aim.z) + Math.max(0, Math.abs(e.y - aim.y) - 0.6); if (d < bd) { bd = d; J = e; } }
+      const end = it.id === 'gleis_kurve' && flip ? 1 : 0;
+      let piece;
+      if (J) {
+        piece = placeFrom(it.id, J, J.out, end, 0);
+        const far = pointAt(piece, end ? 0 : pieceLen(piece));
+        const hit = this.grid.raycast(far.x, far.y + 0.8, far.z, 0, -1, 0, 1.6, 0.03);
+        let dh = hit ? hit.y - J.y : 0;
+        if (Math.abs(dh) > RAIL.maxSlope) why = 'tooSteep';
+        dh = Math.max(-RAIL.maxSlope, Math.min(RAIL.maxSlope, dh));
+        if (Math.abs(dh) < 0.04) dh = 0;
+        piece = placeFrom(it.id, J, J.out, end, Math.round(dh * 100) / 100);
+      } else {
+        const yaw = Math.round((camYaw + this.rot) / (Math.PI / 4)) * (Math.PI / 4);
+        piece = { t: it.id, x: aim.x, y: aim.y, z: aim.z, yaw, h: 0 };
+      }
+      if (!why) why = this.groundUnder(piece);
+      const L = pieceLen(piece), mid = pointAt(piece, L / 2), fin = pointAt(piece, L);
+      const reach = Math.hypot(mid.x - px, mid.z - pz) < 5.5 && Math.abs(mid.y - py) < 3.5;
+      const own = this.game.world.insideProperty(piece.x, piece.z) && this.game.world.insideProperty(fin.x, fin.z);
+      const dup = this.game.s.placed.some((q) => isTrack(q.t) && Math.hypot(q.x - piece.x, q.z - piece.z) < 0.3 && Math.abs(q.y - piece.y) < 0.5 && Math.cos(q.yaw - piece.yaw) > 0.9);
+      if (!why) why = count <= 0 ? 'noItem' : !own ? 'outside' : !reach ? 'tooFar' : dup ? 'occupied' : '';
+      else if (count <= 0) why = 'noItem';
+      target = { item: it.id, x: piece.x, y: piece.y, z: piece.z, yaw: piece.yaw, h: piece.h };
+    } else {
+      const n = nearest(R.net, aim.x, aim.y, aim.z, 1.5);
+      if (!n) { why = count <= 0 ? 'noItem' : 'noTrack'; target = { item: it.id, x: aim.x, y: aim.y, z: aim.z, yaw: camYaw, h: 0 }; }
+      else {
+        const pc = R.net.pcs[n.k]; let sv = n.s;
+        if (!pc.link[0]) sv = Math.max(sv, 0.9); if (!pc.link[1]) sv = Math.min(sv, pc.len - 0.9); // not over the buffer
+        const P = pointAt(pc.p, sv);
+        let yaw = P.yaw; if (Math.cos(camYaw - yaw) < 0) yaw += Math.PI; if (flip) yaw += Math.PI;
+        const busy = R.vehicles().some((v) => Math.hypot(v.x - P.x, v.z - P.z) < RAIL.gap && Math.abs(v.y - P.y) < 1);
+        const reach = Math.hypot(P.x - px, P.z - pz) < 5 && Math.abs(P.y - py) < 3.5;
+        why = count <= 0 ? 'noItem' : busy ? 'occupied' : !reach ? 'tooFar' : '';
+        target = { item: it.id, x: P.x, y: P.y, z: P.z, yaw, h: 0 };
+      }
+    }
+    this.valid = !why; this.reason = why;
+    if (!this.ghost || this.ghostType !== it.id || Math.abs(this.ghostH - target.h) > 0.005) {
+      this.clearGhost();
+      this.ghost = buildPlaceable(this.scene, it.id, { ghostMat: this.ghostOk, h: target.h });
+      this.ghostType = it.id; this.ghostH = target.h;
+    }
+    this.ghost.setEnabled(true);
+    this.ghost.position.set(target.x, target.y + (isVehicle(it.id) ? 0.05 : 0), target.z); this.ghost.rotation.y = target.yaw;
+    const gm = this.valid ? this.ghostOk : this.ghostBad;
+    for (const m of this.ghost.getChildMeshes()) m.material = gm;
+    this.target = target;
+  }
+  // carts and locos follow their logical position; cart shows its load
+  syncRail() {
+    for (const o of this.objs) {
+      const p = o.p; if (!p || !isVehicle(p.t)) continue;
+      o.node.position.set(p.x, p.y + 0.05, p.z); o.node.rotation.y = p.yaw;
+      const md = o.node.metadata;
+      if (md && md.fill) {
+        let l = 0; for (const k in p.load || {}) l += p.load[k];
+        const f = Math.min(1, l / RAIL.cartCap);
+        md.fill.isVisible = f > 0.01; md.fill.scaling.y = Math.max(0.05, f); md.fill.position.y = 0.55 + 0.2 * f;
+      }
+    }
+  }
   // animate material on belts (flow map from Logistics: node → kg/s)
   animateBelts(dt, flow, mat) {
     for (const o of this.objs) {
@@ -284,7 +369,14 @@ export class Builder {
   checkSupport(game) {
     for (let i = game.s.placed.length - 1; i >= 0; i--) {
       const p = game.s.placed[i];
-      if (p.t === 'aufzug' || p.t === 'tbm') continue; // stand over their shafts on purpose
+      if (p.t === 'aufzug' || p.t === 'tbm' || isVehicle(p.t)) continue; // shafts on purpose / carts sit on the track
+      if (isTrack(p.t)) {
+        // a track falls when the ground under its middle or both ends is dug away
+        const L = pieceLen(p), pts = [0.15, L / 2, L - 0.15].map((sv) => pointAt(p, sv));
+        const ok = pts.map((P) => this.grid.solid(P.x, P.y - 0.15, P.z) || this.grid.solid(P.x, P.y - 0.3, P.z));
+        if (!ok[1] || (!ok[0] && !ok[2])) game.dispatch({ type: 'unplace', index: i, auto: true });
+        continue;
+      }
       if (p.t === 'grubenlampe') { const n = decodeNormal(p.h); if (!this.grid.solid(p.x - n[0] * 0.15, p.y - n[1] * 0.15, p.z - n[2] * 0.15)) game.dispatch({ type: 'unplace', index: i, auto: true }); continue; }
       if (!this.grid.solid(p.x, p.y - 0.12, p.z) && !this.grid.solid(p.x + 0.15, p.y - 0.12, p.z) && !this.grid.solid(p.x - 0.15, p.y - 0.12, p.z)) {
         game.dispatch({ type: 'unplace', index: i, auto: true });

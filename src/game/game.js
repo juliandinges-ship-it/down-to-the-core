@@ -78,6 +78,14 @@ export class Game {
       if (d < hd && Math.abs(p.y - py) < 2.5 && ld < 119.9) { hd = d; hop = p; }
     }
     if (hop) { if (!hop.load) hop.load = {}; return { c: null, hopper: hop, cap: 120, load: hop.load, name: { de: 'Trichter', en: 'Hopper' } }; }
+    // a mine cart next to you as well
+    let cart = null, cd = 2.6;
+    for (const p of this.s.placed) {
+      if (p.t !== 'lore') continue;
+      const d = Math.hypot(p.x - px, p.z - pz), ld = p.load ? Object.values(p.load).reduce((a, b) => a + b, 0) : 0;
+      if (d < cd && Math.abs(p.y - py) < 2.2 && ld < 299.9) { cd = d; cart = p; }
+    }
+    if (cart) { if (!cart.load) cart.load = {}; return { c: null, cart, cap: 300, load: cart.load, name: { de: 'Lore', en: 'Mine cart' } }; }
     let best = null, bd = 3.2;
     for (const c of this.s.conts) {
       if (c.where !== 'world' || c.y === null) continue;
@@ -328,6 +336,7 @@ export class Game {
         if (!this.world.insideProperty(cmd.x, cmd.z)) return this.fail('outside');
         s.items[cmd.item]--;
         const p = { t: cmd.item, x: r3(cmd.x), y: r3(cmd.y), z: r3(cmd.z), yaw: r3(cmd.yaw), h: r3(cmd.h || 0) };
+        if (p.t === 'lore' || p.t === 'lok') { p.id = 1 + Math.floor(Math.random() * 1e9); p.cp = []; if (p.t === 'lore') p.load = {}; }
         if (p.t === 'tbm') { p.ox = p.x; p.oy = p.y; p.oz = p.z; p.on = false; p.acc = 0; p.load = {}; }
         s.placed.push(p);
         this.emit({ type: 'placed', p, index: s.placed.length - 1 });
@@ -336,6 +345,9 @@ export class Game {
       case 'unplace': {
         const p = s.placed[cmd.index];
         if (!p) return this.fail('invalid');
+        if (p.t === 'lore' && p.load && Object.values(p.load).some((v) => v > 0.01) && !cmd.auto) return this.fail('notEmpty');
+        if (p.t === 'lok' && p.on) return this.fail('notEmpty');
+        if (p.cp) for (const q of s.placed) if (q.cp) q.cp = q.cp.filter((id) => id !== p.id);
         s.placed.splice(cmd.index, 1);
         s.items[p.t] = (s.items[p.t] || 0) + 1;
         this.emit({ type: 'unplaced', p, index: cmd.index, auto: !!cmd.auto });
