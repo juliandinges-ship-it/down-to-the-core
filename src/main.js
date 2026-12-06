@@ -255,7 +255,7 @@ async function buildGame(state) {
   let autoSoldAcc = 0, autoSoldT = 0;
   contViews.update();
   // position in front of the player on the ground (for putting containers down)
-  let wasClimbing = false, darkNow = false, liftWasMoving = false, camShake = 0, caveT = 0, caveRiskNow = 0, cableT = 0;
+  let wasClimbing = false, darkNow = false, liftWasMoving = false, camShake = 0, caveT = 0, caveRiskNow = 0, cableT = 0, lastHz = null, hzWarnT = 0, waterPlane = null;
   const frontSpot = (dist) => {
     const x = ctrl.x + Math.sin(camera.yaw) * dist, z = ctrl.z + Math.cos(camera.yaw) * dist;
     return { x, y: contViews.groundY(x, ctrl.y + 0.6, z), z, yaw: camera.yaw };
@@ -413,7 +413,7 @@ async function buildGame(state) {
     // calm worker pace: walk 1.6 m/s, Shift = jog 4.0 m/s; wheelbarrow ~1.3 m/s (no jogging)
     let speed = (rig.skinned ? (sprint && !game.holdingBarrow() ? 4.0 : 1.6) : (sprint && !game.holdingBarrow() ? 6.2 : 3.2)) * game.speedMul() * (game.holdingBarrow() ? game.barrowSpeed() * (rig.skinned ? 0.94 : 1) : 1);
     if (s.stamina <= 0.5 && !sprint) speed *= 0.85;
-    speed *= game.loadSlow();
+    speed *= game.loadSlow() * (lastHz ? lastHz.slow : 1);
     if (ctrl.crouch) speed = Math.min(speed, 1.6 * game.speedMul());
     // ladders: face the ladder and press W/S
     const lad = builder.ladderAt(ctrl.x, ctrl.y, ctrl.z);
@@ -446,11 +446,30 @@ async function buildGame(state) {
     }
     s.health = Math.min(100, s.health + 1.5 * dt);
     if (playing) game.caveTick(dt);
+    {
+      const dNow = Math.max(0, grid.heightAt(ctrl.x, ctrl.z) - ctrl.y);
+      lastHz = game.hazardTick(dt, ctrl.x, ctrl.y, ctrl.z, dNow);
+      if (playing) s.health -= lastHz.dmg;
+      hzWarnT -= dt;
+      if (hzWarnT <= 0) {
+        if (lastHz.inWater > 0.2 && !s.placed.some((p) => p.t === 'pumpe')) { ui.toast(t('waterWarn'), 'bad'); hzWarnT = 12; }
+        else if (lastHz.air < 0.6 && lastHz.gasZone) { ui.toast(t('gasWarn'), 'bad'); hzWarnT = 10; }
+        else if (lastHz.temp > lastHz.limit) { ui.toast(t('heatWarn'), 'bad'); hzWarnT = 10; }
+      }
+      // water surface: one plane over the whole diggable block at the current water level (rock hides it elsewhere)
+      if (!waterPlane) {
+        waterPlane = BABYLON.MeshBuilder.CreateGround('mineWater', { width: 50, height: 50 }, scene);
+        const wm = new BABYLON.PBRMaterial('mineWaterMat', scene); wm.albedoColor = new BABYLON.Color3(0.08, 0.16, 0.18); wm.alpha = 0.72; wm.roughness = 0.08; wm.metallic = 0;
+        waterPlane.material = wm; waterPlane.isPickable = false;
+      }
+      waterPlane.isVisible = (s.haz && s.haz.water > 0.05);
+      if (waterPlane.isVisible) waterPlane.position.y = lastHz.waterY;
+    }
     caveT -= dt; if (caveT <= 0) { caveT = 0.4; caveRiskNow = game.caveRisk(ctrl.x, ctrl.y + 1, ctrl.z); }
-    if (s.health <= 0 || ctrl.y < -60) {
+    if (s.health <= 0 || ctrl.y < -3010) {
       const items = { ...s.carry };
       game.dispatch({ type: 'die', x: ctrl.x, y: ctrl.y, z: ctrl.z });
-      if (Object.keys(items).length && ctrl.y > -50) {
+      if (Object.keys(items).length && ctrl.y > -3005) {
         const heap = BABYLON.MeshBuilder.CreateSphere('pile', { diameter: 0.8, segments: 10 }, scene);
         heap.scaling.y = 0.45; heap.position.set(ctrl.x, ctrl.y, ctrl.z); heap.material = M().dirtHeap;
         piles.push({ mesh: heap, items, x: ctrl.x, y: ctrl.y, z: ctrl.z });
@@ -625,7 +644,7 @@ async function buildGame(state) {
     hudT -= dt;
     if (hudT <= 0) {
       hudT = 0.1;
-      ui.updateHUD({ name: s.name, money: s.money, minute: s.minute, day: s.day, depth, region: tn(regionAt(depth).name) + (caveRiskNow > 0.05 ? ` · ${t('ceiling')} ${caveRiskNow >= 1 ? '⚠ ' + t('ceilingBad') : caveRiskNow > 0.65 ? t('ceilingWeak') : Math.round(100 - caveRiskNow * 100) + ' %'}` : ''), tool, container: cont, carried, capacity: tgCap, stamina: s.stamina, maxStamina: game.maxStamina(), health: s.health });
+      ui.updateHUD({ name: s.name, money: s.money, minute: s.minute, day: s.day, depth, region: tn(regionAt(depth).name) + (lastHz && lastHz.inWater > 0 ? ` · ${t('water')}` : '') + (lastHz && lastHz.gasZone ? ` · ${t('air')} ${Math.round(lastHz.air * 100)} %` : '') + (lastHz && lastHz.hotZone ? ` · ${Math.round(lastHz.temp)} °C` : '') + (caveRiskNow > 0.05 ? ` · ${t('ceiling')} ${caveRiskNow >= 1 ? '⚠ ' + t('ceilingBad') : caveRiskNow > 0.65 ? t('ceilingWeak') : Math.round(100 - caveRiskNow * 100) + ' %'}` : ''), tool, container: cont, carried, capacity: tgCap, stamina: s.stamina, maxStamina: game.maxStamina(), health: s.health });
       { const g = game.goal(); const gi = s.goal + 1;
         ui.tutorial(settings.tutorial ? (g ? `${t('goal')} ${gi}/${GOALS.length}: ${tn(g.text)}${g.reward ? ` · ${t('reward')} ${eur(g.reward)}` : ''}` : t('goalsAllDone')) : null); }
     }

@@ -151,7 +151,7 @@ export function buildPlaceable(scene, type, opts = {}) {
   const root = new BABYLON.TransformNode('pl_' + type, scene);
   if (type === 'aufzug') { root.dispose(); return buildLift(scene, { ghostMat: ghost }); }
   if (type === 'generator' || type === 'verteiler') { root.dispose(); return buildPowerPlaceable(scene, type, ghost); }
-  if (['trichter', 'band', 'sieb', 'station'].includes(type)) { root.dispose(); return buildLogistics(scene, type, ghost); }
+  if (['trichter', 'band', 'sieb', 'station', 'pumpe', 'luefter'].includes(type)) { root.dispose(); return buildLogistics(scene, type, ghost); }
   if (type === 'grubenlampe') {
     // caged bulb on a small bracket; the root sits on the surface, the lamp points along the surface normal (set by the caller)
     if (!lampMat) lampMat = pbr('liftLampMat', { color: '#fff3d0', emissive: '#ffe2a0', roughness: 0.3 });
@@ -387,6 +387,16 @@ export function buildLogistics(scene, type, ghost) {
     box('sMesh', 0.9, 0.03, 1.2, root, [0, 1.02, 0], g(m.steel), [0.08, 0, 0], cast);
     for (const [x, z] of [[-0.45, -0.6], [0.45, -0.6], [-0.45, 0.6], [0.45, 0.6]]) box('sLeg', 0.07, 0.5, 0.07, root, [x, 0.25, z], g(m.steelDark), null, cast);
     box('sChute', 0.5, 0.06, 0.5, root, [0.75, 0.45, 0], g(m.steelDark), [0, 0, -0.5], cast);
+  } else if (type === 'pumpe') {
+    box('pBase', 0.8, 0.08, 0.5, root, [0, 0.04, 0], g(m.steelDark), null, cast);
+    cyl('pMotor', 0.32, 0.32, 0.5, root, [-0.15, 0.3, 0], g(pwrMat()), [0, 0, Math.PI / 2], 14, cast);
+    cyl('pHousing', 0.36, 0.36, 0.2, root, [0.25, 0.3, 0], g(m.steelDark), [0, 0, Math.PI / 2], 14, cast);
+    cyl('pHose', 0.09, 0.09, 1.2, root, [0.35, 0.9, 0], g(m.steelDark), null, 8, cast);
+  } else if (type === 'luefter') {
+    for (const x of [-0.35, 0.35]) box('fLeg', 0.06, 0.6, 0.4, root, [x, 0.3, 0], g(m.steelDark), null, cast);
+    cyl('fRing', 0.75, 0.75, 0.35, root, [0, 0.75, 0], g(pwrMat()), [Math.PI / 2, 0, 0], 18, cast);
+    box('fBlade1', 0.6, 0.08, 0.02, root, [0, 0.75, 0.05], g(m.steelDark), null, cast);
+    box('fBlade2', 0.08, 0.6, 0.02, root, [0, 0.75, 0.05], g(m.steelDark), null, cast);
   } else {
     box('stBin', 2.2, 1.0, 2.2, root, [0, 0.5, 0], g(m.steelDark), null, cast);
     box('stRim', 2.3, 0.08, 2.3, root, [0, 1.02, 0], g(pwrMat()), null, cast);

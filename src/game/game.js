@@ -92,6 +92,32 @@ export class Game {
   carried() { return this.loadOf(this.s.carry); }
   capacity() { return this.handsCap(); }
   maxStamina() { return 100 + 15 * this.s.skills.ausdauer; }
+  // ---- hazards of the depth ----
+  // water: seeps in below 250 m and rises above the deepest dug point; powered pumps remove it
+  // gas: below 450 m the air gets worse unless a powered fan is within 40 m
+  // heat: 15 °C + 3.5 °C per 100 m; cooling vest up to 75 °C, heat suit everything
+  hazardTick(dt, px, py, pz, depth) {
+    const s = this.s; if (!s.haz) s.haz = { water: 0, air: 1 };
+    const H = s.haz, deep = s.stats.maxDepth || 0;
+    const pumps = s.placed.filter((p) => p.t === 'pumpe' && this.powerSource(p.x, p.y, p.z));
+    const inflow = deep > 250 ? 0.3 * (1 + (deep - 250) / 750) : 0; // m per minute
+    H.water = Math.max(0, Math.min(30, H.water + (inflow - pumps.length * 0.8) * dt / 60));
+    if (pumps.length && H.water > 0) for (const p of pumps) { const g = this.powerSource(p.x, p.y, p.z); if (g) g.fuel = Math.max(0, r3(g.fuel - 0.004 * dt)); }
+    const waterY = (s.stats.minY ?? -1e9) + H.water;
+    const inWater = H.water > 0.05 ? waterY - py : -1;
+    // air
+    const fan = s.placed.some((p) => p.t === 'luefter' && Math.hypot(p.x - px, p.y - py, p.z - pz) < 40 && this.powerSource(p.x, p.y, p.z));
+    if (depth > 450 && !fan) H.air = Math.max(0, H.air - dt * 0.012 * (1 + (depth - 450) / 600));
+    else H.air = Math.min(1, H.air + dt * 0.12);
+    const temp = 15 + Math.max(0, depth) * 0.035;
+    const limit = s.gear.includes('kuehl2') ? 999 : s.gear.includes('kuehl1') ? 75 : 45;
+    let dmg = 0;
+    if (inWater > 1.55) dmg += 9 * dt;            // head under water
+    if (H.air < 0.4) dmg += (0.4 - H.air) * 20 * dt;
+    if (temp > limit) dmg += (temp - limit) * 0.12 * dt;
+    this.underwater = inWater > 1.25;
+    return { waterY, inWater, air: H.air, temp, limit, dmg, slow: inWater > 0.3 ? 0.65 : 1, gasZone: depth > 450, hotZone: temp > 40 };
+  }
   // ---- power ----
   // Network: generators with coal are sources; junctions link everything within 30 m (3D).
   // Returns the connected nodes that carry power.
@@ -171,6 +197,7 @@ export class Game {
         const M = MATERIALS[mat];
         if (M.hardness > t.hard) return this.fail(mat === 'grundgestein' ? 'bedrock' : 'tooHard', { mat });
         if (s.stamina < t.stamina) return this.fail('tired');
+        if (this.underwater) return this.fail('underwater');
         let gen = null;
         if (t.power) { gen = this.powerSource(cmd.px ?? x, cmd.py ?? y, cmd.pz ?? z); if (!gen) return this.fail('noPower'); }
         const tg = this.digTarget(cmd.px ?? x, cmd.py ?? y, cmd.pz ?? z);
@@ -190,6 +217,7 @@ export class Game {
         s.stamina = Math.max(0, s.stamina - t.stamina);
         s.stats.dugKg = r3(s.stats.dugKg + kg);
         if (this.world.depthAt) s.stats.maxDepth = Math.max(s.stats.maxDepth || 0, r3(this.world.depthAt(x, y, z)));
+        s.stats.minY = Math.min(s.stats.minY ?? 1e9, r3(y - t.radius * 0.6));
         this.digCooldown = t.interval;
         this.tutorialCheck();
         const res = { ok: true, mat, kg, x, y, z, into: tg.c ? tg.c.uid : null };
@@ -299,7 +327,7 @@ export class Game {
       case 'die': {
         const dropped = s.carry; s.carry = {}; s.health = 100; s.stamina = this.maxStamina();
         const h = this.held();
-        if (h && cmd.y > -50) { Object.assign(h, { where: 'world', x: r3(cmd.x), y: r3(cmd.y), z: r3(cmd.z) }); s.held = null; }
+        if (h && cmd.y > -3005) { Object.assign(h, { where: 'world', x: r3(cmd.x), y: r3(cmd.y), z: r3(cmd.z) }); s.held = null; }
         this.emit({ type: 'died', dropped, x: cmd.x, y: cmd.y, z: cmd.z });
         return { ok: true, dropped };
       }

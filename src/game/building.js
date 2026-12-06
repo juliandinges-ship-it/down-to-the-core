@@ -37,7 +37,7 @@ export class Builder {
     if (p.t === 'grubenlampe') orientToNormal(node, decodeNormal(p.h));
     const o = { node, light: null, collider: null, p };
     if (p.t === 'stuetze') { o.collider = { x: p.x, z: p.z, r: 0.12, prop: true }; this.col.push(o.collider); }
-    if (['trichter', 'sieb', 'station'].includes(p.t)) { o.collider = { x: p.x, z: p.z, r: p.t === 'station' ? 1.1 : 0.6, prop: true }; this.col.push(o.collider); }
+    if (['trichter', 'sieb', 'station', 'pumpe', 'luefter'].includes(p.t)) { o.collider = { x: p.x, z: p.z, r: p.t === 'station' ? 1.1 : 0.6, prop: true }; this.col.push(o.collider); }
     if (p.t === 'band') {
       // three little lumps that ride along when the belt carries something
       o.lumps = [0, 1, 2].map((i) => { const b = BABYLON.MeshBuilder.CreateSphere('lump', { diameter: 0.22, segments: 4 }, this.scene); b.parent = node; b.position.set(0, 0.6, -1 + i * 0.67); b.scaling.y = 0.6; b.isVisible = false; b.isPickable = false; return b; });
