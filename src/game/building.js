@@ -35,8 +35,13 @@ export class Builder {
     const node = buildPlaceable(this.scene, p.t, { h: p.h });
     node.position.set(p.x, p.y, p.z); node.rotation.y = p.yaw;
     if (p.t === 'grubenlampe') orientToNormal(node, decodeNormal(p.h));
-    const o = { node, light: null, collider: null };
+    const o = { node, light: null, collider: null, p };
     if (p.t === 'stuetze') { o.collider = { x: p.x, z: p.z, r: 0.12, prop: true }; this.col.push(o.collider); }
+    if (['trichter', 'sieb', 'station'].includes(p.t)) { o.collider = { x: p.x, z: p.z, r: p.t === 'station' ? 1.1 : 0.6, prop: true }; this.col.push(o.collider); }
+    if (p.t === 'band') {
+      // three little lumps that ride along when the belt carries something
+      o.lumps = [0, 1, 2].map((i) => { const b = BABYLON.MeshBuilder.CreateSphere('lump', { diameter: 0.22, segments: 4 }, this.scene); b.parent = node; b.position.set(0, 0.6, -1 + i * 0.67); b.scaling.y = 0.6; b.isVisible = false; b.isPickable = false; return b; });
+    }
     if (p.t === 'generator' || p.t === 'verteiler') { o.collider = { x: p.x, z: p.z, r: p.t === 'generator' ? 0.55 : 0.18, prop: true }; this.col.push(o.collider); }
     if (p.t === 'aufzug') {
       o.lift = { p, y: Math.min(0, p.py || 0), bottom: this.scanBottom(p.x, p.y, p.z, p.yaw), target: null };
@@ -128,6 +133,27 @@ export class Builder {
     const gm = this.valid ? this.ghostOk : this.ghostBad;
     for (const m of this.ghost.getChildMeshes()) m.material = gm;
     this.target = { item: it.id, x: aim.x, y: it.id === 'grubenlampe' ? aim.y : gy, z: aim.z, yaw, h: it.id === 'grubenlampe' ? encodeNormal(aim.n) : h };
+  }
+
+  // animate material on belts (flow map from Logistics: node → kg/s)
+  animateBelts(dt, flow, mat) {
+    for (const o of this.objs) {
+      if (!o.lumps) continue;
+      const p = o.p;
+      const has = p && p.load && Object.keys(p.load).length > 0;
+      const moving = flow && flow.get(p) > 0;
+      for (const b of o.lumps) {
+        b.isVisible = !!has;
+        if (mat && b.material !== mat) b.material = mat;
+        if (moving) { b.position.z += dt * 1.6; if (b.position.z > 1) b.position.z -= 2; }
+      }
+    }
+  }
+  nearPlaced(types, px, py, pz, r = 2.2) {
+    const s = this.game.s.placed;
+    let best = -1, bd = r;
+    for (let i = 0; i < s.length; i++) { const p = s[i]; if (!types.includes(p.t)) continue; const d = Math.hypot(p.x - px, p.z - pz); if (d < bd && Math.abs(p.y - py) < 1.8) { bd = d; best = i; } }
+    return best;
   }
 
   // ---- power cables: sagging cable between linked generators/junctions (rebuilt when the picture changes) ----

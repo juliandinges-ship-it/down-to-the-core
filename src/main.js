@@ -7,6 +7,7 @@ import { buildNature, loadNatureModels } from './world/nature.js';
 import { initMaterials, M, canvasTexture } from './render/materials.js';
 import { loadBarrowModels } from './render/models.js';
 import { loadModelLibrary } from './render/library.js';
+import { Logistics, loadSum } from './game/logistics.js';
 import { VERSION, BUILD_TIME } from './version.js';
 import { initGeo } from './render/geo.js';
 import * as TX from './render/textures.js';
@@ -250,6 +251,8 @@ async function buildGame(state) {
   });
   const builder = new Builder(scene, grid, game, colliders);
   const contViews = new ContainerViews(scene, grid, game, colliders);
+  const logi = new Logistics(game, () => builder.lifts().map((o) => o.lift));
+  let autoSoldAcc = 0, autoSoldT = 0;
   contViews.update();
   // position in front of the player on the ground (for putting containers down)
   let wasClimbing = false, darkNow = false, liftWasMoving = false, camShake = 0, caveT = 0, caveRiskNow = 0, cableT = 0;
@@ -262,6 +265,7 @@ async function buildGame(state) {
   let flashlight = false;
   game.on((ev) => {
     if (ev.type === 'placed') { builder.onPlaced(ev.p); sfx.click(); }
+    if (ev.type === 'autoSold') { autoSoldAcc += ev.total; }
     if (ev.type === 'refueled') { ui.toast(`${t('refuel')}: +${fmtKg(ev.kg)} → ${fmtKg(ev.fuel)}`, 'good'); sfx.click(); }
     if (ev.type === 'unplaced') { builder.onUnplaced(ev.index); const nm = tn(PLACEABLES.find((x) => x.id === ev.p.t).name); ui.toast(ev.auto ? `${nm} ${t('returned')}` : `${t('pickedUp')}: ${nm}`, ev.auto ? '' : 'good'); }
     if (ev.type === 'container') { const c = CONTAINERS.find((x) => x.id === ev.id); ui.toast(`${t('containerNow')}: ${tn(c.name)}`); }
@@ -420,6 +424,13 @@ async function buildGame(state) {
     if (climbing && barrowHeld) { climbing = false; warnT -= dt; if (warnT <= 0) { ui.toast(t('noClimbBarrow'), 'bad'); warnT = 3; } }
     ctrl.maxStep = barrowHeld ? 0.22 : 0.5;
     if (climbing) { mx = r * cy * 0.3; mz = -r * sy * 0.3; }
+    if (playing || !ui.isOpen()) {
+      logi.tick(dt);
+      // automatic lift trips (only while nobody stands on the platform)
+      const onP = builder.liftAt(ctrl.x, ctrl.y, ctrl.z);
+      for (const o of builder.lifts()) { if (o === onP) continue; const tgt = logi.autoTarget(o.lift); if (tgt !== null) builder.callLift(o, tgt); }
+    }
+    builder.animateBelts(dt, logi.flow, M().gravelHeap);
     ctrl.floors = builder.tickLifts(dt, ctrl); contViews.floors = ctrl.floors;
     if (builder.moving !== liftWasMoving) { sfx.liftClunk(); liftWasMoving = builder.moving; }
     setLiftHum(builder.moving, builder.movingSpeed || 1);
@@ -455,6 +466,7 @@ async function buildGame(state) {
     let dy = camera.yaw - rig.root.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     if (!rig.barrowAnim) rig.root.rotation.y += dy * Math.min(1, dt * 22);
     autoT += dt; if (autoT > 120) { autoT = 0; doSave(true); }
+    autoSoldT += dt; if (autoSoldT > 15) { autoSoldT = 0; if (autoSoldAcc > 0) { ui.toast(`${t('autoSold')}: +${eur(autoSoldAcc)}`, 'good'); sfx.coins(); autoSoldAcc = 0; } }
     cableT -= dt; if (cableT <= 0) {
       cableT = 1; builder.updateCables(); terrain.setLamps(builder.lampPoints(), ctrl.x, ctrl.y, ctrl.z);
       let gd = 99; for (const p of s.placed) if (p.t === 'generator' && p.fuel > 0) gd = Math.min(gd, Math.hypot(p.x - ctrl.x, p.y - ctrl.y, p.z - ctrl.z));
@@ -534,7 +546,7 @@ async function buildGame(state) {
     // lift: standing on a platform takes over E (and Q)
     const onLift = !builder.active ? builder.liftAt(ctrl.x, ctrl.y, ctrl.z) : null;
     if (onLift) {
-      const L = onLift.lift, atTop = L.y > -0.05, depthTxt = `${Math.round(-L.y)} m`;
+      const L = onLift.lift, atTop = L.y > -0.05, ll = loadSum(L.p.load || {}), depthTxt = `${Math.round(-L.y)} m${ll > 0 ? ' · ' + fmtKg(ll) : ''}`;
       if (L.target !== null) pr.push(['E', `${t('liftStop')} · ${depthTxt}`]);
       else if (atTop) pr.push(['E', t('liftDown')]);
       else { pr.push(['E', `${t('liftUp')} · ${depthTxt}`]); if (L.y > L.bottom + 0.05) pr.push(['Q', t('liftDown')]); }
@@ -542,6 +554,12 @@ async function buildGame(state) {
     }
     const callLift = !onLift && !builder.active ? builder.liftNear(ctrl.x, ctrl.y, ctrl.z) : null;
     const genI = !onLift && !callLift && !builder.active ? builder.generatorNear(ctrl.x, ctrl.y, ctrl.z) : -1;
+    const logiI = !onLift && !callLift && genI < 0 && !builder.active ? builder.nearPlaced(['trichter', 'station', 'sieb'], ctrl.x, ctrl.y, ctrl.z) : -1;
+    if (logiI >= 0) {
+      const lp = s.placed[logiI], amt = loadSum(lp.load || {});
+      const nm = tn(PLACEABLES.find((x) => x.id === lp.t).name);
+      pr.push(['ℹ', lp.t === 'trichter' ? `${nm}: ${fmtKg(amt)} / 120 kg${lp.out ? '' : ' · ' + t('noOutput')}` : lp.t === 'sieb' ? `${nm}: ${t('sieved')} ${fmtKg(lp.sieved || 0)}${lp.out ? '' : ' · ' + t('noOutput')}` : `${nm}: ${t('autoSells')}`]);
+    }
     if (genI >= 0) {
       const gp = s.placed[genI], src = game.held() ? game.held().load : s.carry;
       pr.push([(src.kohle || 0) > 0 ? 'E' : '⚡', `${t('genInfo')}: ${fmtKg(gp.fuel || 0)} / 50 kg${(src.kohle || 0) > 0 ? ' · ' + t('refuel') : ''}`]);

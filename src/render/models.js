@@ -151,6 +151,7 @@ export function buildPlaceable(scene, type, opts = {}) {
   const root = new BABYLON.TransformNode('pl_' + type, scene);
   if (type === 'aufzug') { root.dispose(); return buildLift(scene, { ghostMat: ghost }); }
   if (type === 'generator' || type === 'verteiler') { root.dispose(); return buildPowerPlaceable(scene, type, ghost); }
+  if (['trichter', 'band', 'sieb', 'station'].includes(type)) { root.dispose(); return buildLogistics(scene, type, ghost); }
   if (type === 'grubenlampe') {
     // caged bulb on a small bracket; the root sits on the surface, the lamp points along the surface normal (set by the caller)
     if (!lampMat) lampMat = pbr('liftLampMat', { color: '#fff3d0', emissive: '#ffe2a0', roughness: 0.3 });
@@ -363,4 +364,34 @@ export function setLiftGeometry(root, platY, bottomY) {
   for (const r of md.rails) { r.scaling.y = len; r.position.y = 0.3 - len / 2; }
   const top = md.H + 0.2, bot = platY + 2.1, cl = Math.max(0.05, top - bot);
   md.cable.scaling.y = cl; md.cable.position.y = bot + cl / 2;
+}
+
+// ---- automation: hopper, conveyor belt, sieve, transfer station (procedural; +z = flow direction) ----
+let beltMat = null;
+export function buildLogistics(scene, type, ghost) {
+  const m = M(), cast = !ghost, g = (x) => ghost || x;
+  if (!beltMat) beltMat = pbr('beltRubber', { color: '#1d1f21', roughness: 0.9 });
+  const root = new BABYLON.TransformNode('pl_' + type, scene);
+  if (type === 'trichter') {
+    for (const [x, z] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) box('hLeg', 0.08, 0.8, 0.08, root, [x, 0.4, z], g(m.steelDark), null, cast);
+    const funnel = cyl('hFunnel', 1.4, 0.45, 0.6, root, [0, 1.1, 0], g(pwrMat()), null, 4, cast); funnel.rotation.y = Math.PI / 4; funnel.material.backFaceCulling = false;
+    box('hChute', 0.35, 0.12, 0.7, root, [0, 0.72, 0.45], g(m.steelDark), [-0.25, 0, 0], cast);
+  } else if (type === 'band') {
+    box('bFrameL', 0.06, 0.12, 2.0, root, [-0.33, 0.45, 0], g(m.steelDark), null, cast);
+    box('bFrameR', 0.06, 0.12, 2.0, root, [0.33, 0.45, 0], g(m.steelDark), null, cast);
+    box('bBelt', 0.6, 0.04, 2.0, root, [0, 0.5, 0], g(beltMat), null, cast);
+    for (const z of [-0.95, 0.95]) cyl('bRoll', 0.12, 0.12, 0.66, root, [0, 0.46, z], g(m.steel), [0, 0, Math.PI / 2], 10, cast);
+    for (const z of [-0.8, 0.8]) for (const x of [-0.3, 0.3]) box('bLeg', 0.05, 0.42, 0.05, root, [x, 0.21, z], g(m.steelDark), null, cast);
+  } else if (type === 'sieb') {
+    box('sBox', 1.0, 0.5, 1.3, root, [0, 0.75, 0], g(pwrMat()), null, cast);
+    box('sMesh', 0.9, 0.03, 1.2, root, [0, 1.02, 0], g(m.steel), [0.08, 0, 0], cast);
+    for (const [x, z] of [[-0.45, -0.6], [0.45, -0.6], [-0.45, 0.6], [0.45, 0.6]]) box('sLeg', 0.07, 0.5, 0.07, root, [x, 0.25, z], g(m.steelDark), null, cast);
+    box('sChute', 0.5, 0.06, 0.5, root, [0.75, 0.45, 0], g(m.steelDark), [0, 0, -0.5], cast);
+  } else {
+    box('stBin', 2.2, 1.0, 2.2, root, [0, 0.5, 0], g(m.steelDark), null, cast);
+    box('stRim', 2.3, 0.08, 2.3, root, [0, 1.02, 0], g(pwrMat()), null, cast);
+    box('stPanel', 0.5, 0.7, 0.1, root, [1.25, 1.1, 0], g(pwrMat()), [0, Math.PI / 2, 0], cast);
+    box('stHopper', 1.6, 0.3, 1.6, root, [0, 1.15, 0], g(m.steel), null, cast);
+  }
+  return root;
 }

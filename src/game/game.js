@@ -70,6 +70,14 @@ export class Game {
   digTarget(px, py, pz) {
     const h = this.held();
     if (h) return this.isBarrow(h) ? { blocked: 'barrowHands' } : { c: h, cap: this.capOf(h), load: h.load, name: CONTAINERS.find((x) => x.id === h.id).name };
+    // a hopper (automation) next to you takes the dirt directly
+    let hop = null, hd = 3.2;
+    for (const p of this.s.placed) {
+      if (p.t !== 'trichter') continue;
+      const d = Math.hypot(p.x - px, p.z - pz), ld = p.load ? Object.values(p.load).reduce((a, b) => a + b, 0) : 0;
+      if (d < hd && Math.abs(p.y - py) < 2.5 && ld < 119.9) { hd = d; hop = p; }
+    }
+    if (hop) { if (!hop.load) hop.load = {}; return { c: null, hopper: hop, cap: 120, load: hop.load, name: { de: 'Trichter', en: 'Hopper' } }; }
     let best = null, bd = 3.2;
     for (const c of this.s.conts) {
       if (c.where !== 'world' || c.y === null) continue;
@@ -121,10 +129,8 @@ export class Game {
   }
   propertyLevel() { return ['grund3', 'grund2', 'grund1'].reduce((lv, g, i) => lv || (this.s.gear.includes(g) ? 3 - i : 0), 0); }
   // lift drive level 0..3 → speed (m/s) and cable length (m)
-  liftSpec() {
-    const lv = ['winde4', 'winde3', 'winde2'].find((g) => this.s.gear.includes(g));
-    return [{ speed: 1.6, max: 120 }, { speed: 3, max: 400 }, { speed: 6, max: 1200 }, { speed: 12, max: 3000 }][lv ? { winde2: 1, winde3: 2, winde4: 3 }[lv] : 0];
-  }
+  liftLevel() { const lv = ['winde4', 'winde3', 'winde2'].find((g) => this.s.gear.includes(g)); return lv ? { winde2: 1, winde3: 2, winde4: 3 }[lv] : 0; }
+  liftSpec() { return [{ speed: 1.6, max: 120 }, { speed: 3, max: 400 }, { speed: 6, max: 1200 }, { speed: 12, max: 3000 }][this.liftLevel()]; }
   speedMul() { return 1 + 0.05 * this.s.skills.laufen; }
   // a full container slows you down (wheelbarrow up to 25 %, bucket 10 %); carrying skill reduces it
   loadSlow() {
