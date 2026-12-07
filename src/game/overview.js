@@ -2,7 +2,7 @@
 import { LOGI, ports } from './logistics.js';
 import { POWER } from './power.js';
 
-const cap = { trichter: LOGI.hopperCap, band: LOGI.beltCap, sieb: LOGI.sieveCap, brecher: 60, sortierer2: 40, sortierer3: 40 };
+const cap = { trichter: LOGI.hopperCap, band: LOGI.beltCap, sieb: LOGI.sieveCap, brecher: 150, sortierer2: 100, sortierer3: 100 };
 const sum = (L) => { let s = 0; for (const k in L || {}) s += L[k]; return s; };
 
 // problems: [{ p, kind }] – kind is an i18n key suffix (issue_*)

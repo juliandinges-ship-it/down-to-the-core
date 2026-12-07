@@ -43,8 +43,9 @@ export class Controller {
   blockedColliders(x, y, z) {
     const r = this.radius;
     for (const c of this.col) {
+      if (c.off) continue;
       if (c.seg) {
-        if (y > c.maxY) continue;
+        if (y > c.maxY || (c.minY !== undefined && y < c.minY)) continue;
         const [ax, az, bx, bz] = c.seg, vx = bx - ax, vz = bz - az;
         const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz)));
         if (Math.hypot(x - ax - vx * t, z - az - vz * t) < c.r + r) return true;

@@ -6,12 +6,12 @@ import { pointAt as railPoint } from './rails.js';
 import { DEMAND } from './power.js';
 
 export const LOGI = {
-  hopperCap: 120, beltCap: 12, sieveCap: 40, stationCap: 400, tbmCap: 200,
-  beltRate: 5,      // kg/s a belt moves
-  sieveRate: 6,
-  crushRate: 4,     // kg/s a stone crusher processes     // kg/s a sieve processes
+  hopperCap: 400, beltCap: 30, sieveCap: 100, stationCap: 1200, tbmCap: 600,
+  beltRate: 15,     // kg/s a belt moves
+  sieveRate: 18,    // kg/s a sieve processes
+  crushRate: 12,    // kg/s a stone crusher processes
   sellFee: 0.08,    // transfer station keeps 8 %
-  liftCap: [200, 400, 1000, 2500], // platform load by lift drive level
+  liftCap: [400, 800, 2000, 5000], // platform load by lift drive level
 };
 
 // host rock / bulk material that the sieve throws out
@@ -41,7 +41,7 @@ export function ports(p) {
     default: return {};
   }
 }
-const capOf = (p) => ({ trichter: LOGI.hopperCap, band: LOGI.beltCap, sieb: LOGI.sieveCap, station: LOGI.stationCap, tbm: LOGI.tbmCap, lore: 300, brecher: 60, sortierer2: 40, sortierer3: 40 }[p.t] || 0);
+const capOf = (p) => ({ trichter: LOGI.hopperCap, band: LOGI.beltCap, sieb: LOGI.sieveCap, station: LOGI.stationCap, tbm: LOGI.tbmCap, lore: 500, brecher: 150, sortierer2: 100, sortierer3: 100 }[p.t] || 0);
 export const MACHINES = new Set(['brecher', 'sortierer2', 'sortierer3']);
 // stone crusher: what it gets out of a host rock (share of the mass); loose soil becomes gravel
 export const CRUSH = {

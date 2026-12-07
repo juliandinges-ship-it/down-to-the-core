@@ -460,6 +460,11 @@ export class Builder {
     for (const o of this.objs) {
       const p = o.p; if (!p || !isVehicle(p.t)) continue;
       o.node.position.set(p.x, p.y + 0.05, p.z); o.node.rotation.y = p.yaw;
+      // solid body along the cart (you can no longer walk through it)
+      if (!o.collider) { o.collider = { seg: [0, 0, 0, 0], r: 0.5, maxY: 0, minY: 0, prop: true }; this.col.push(o.collider); }
+      const hx = Math.sin(p.yaw) * 0.55, hz = Math.cos(p.yaw) * 0.55;
+      o.collider.seg = [p.x - hx, p.z - hz, p.x + hx, p.z + hz]; o.collider.maxY = p.y + 1.2; o.collider.minY = p.y - 1.6;
+      o.collider.off = !!(this.pushing && this.pushing.has(p));
       const md = o.node.metadata;
       if (md && md.fill) {
         let l = 0; for (const k in p.load || {}) l += p.load[k];

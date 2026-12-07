@@ -129,9 +129,9 @@ export class Game {
     for (const p of this.s.placed) {
       if (p.t !== 'lore') continue;
       const d = Math.hypot(p.x - px, p.z - pz), ld = p.load ? Object.values(p.load).reduce((a, b) => a + b, 0) : 0;
-      if (d < cd && Math.abs(p.y - py) < 2.2 && ld < 299.9) { cd = d; cart = p; }
+      if (d < cd && Math.abs(p.y - py) < 2.2 && ld < 499.9) { cd = d; cart = p; }
     }
-    if (cart) { if (!cart.load) cart.load = {}; return { c: null, cart, cap: 300, load: cart.load, name: { de: 'Lore', en: 'Mine cart' } }; }
+    if (cart) { if (!cart.load) cart.load = {}; return { c: null, cart, cap: 500, load: cart.load, name: { de: 'Lore', en: 'Mine cart' } }; }
     let best = null, bd = 3.2;
     for (const c of this.s.conts) {
       if (c.where !== 'world' || c.y === null) continue;
@@ -156,7 +156,7 @@ export class Game {
       // built-in vertical conveyor: yield goes straight up into a station next to the start point
       if (st) { if (!st.load) st.load = {}; for (const m in p.load) { st.load[m] = r3((st.load[m] || 0) + p.load[m]); } p.load = {}; }
       const buf = Object.values(p.load).reduce((a, b) => a + b, 0);
-      if (buf >= 200) { p.state = 'full'; continue; }
+      if (buf >= 600) { p.state = 'full'; continue; }
       // power comes down the machine's own supply line from where it started
       const g = this.powerUse(p, p.ox ?? p.x, p.oy ?? p.y, p.oz ?? p.z, DEMAND.tbm);
       if (!g) { p.state = this.power.fail; continue; }
@@ -168,7 +168,7 @@ export class Game {
         const mat = this.world.materialAt(p.x, by, p.z);
         if ((MATERIALS[mat] || {}).hardness >= 99) { p.on = false; p.state = 'core'; this.emit({ type: 'tbm', on: false, core: true }); break; }
         this.world.dig(p.x, by, p.z, 1.45, 3); s.digs.push([p.x, r3(by), p.z, 1.45, 3]);
-        p.load[mat] = r3((p.load[mat] || 0) + 18);
+        p.load[mat] = r3((p.load[mat] || 0) + 54);
         if (!s.stats.found) s.stats.found = {};
         if (!s.stats.found[mat]) { s.stats.found[mat] = 1; this.emit({ type: 'found', mat }); }
         p.y = r3(p.y - 0.3);

@@ -26,6 +26,9 @@
 - **Ducken** (C halten): niedrige Haltung, langsamer, kein Sprinten/Springen, Kamera tiefer; passt durch Tunnel ab ca. 1,2 m Höhe, Aufstehen nur mit genug Kopffreiheit
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
+- **Mehr Aushub (×4):** Ein Schlag brachte viel zu wenig Kilo für das Loch, das er gräbt (Spaten: 130 Liter Aushub, aber nur 4,5 kg). Alle Werkzeuge bringen jetzt das Vierfache (Hände 0,4 kg, Spaten 18 kg, Presslufthammer 24 kg … Thermobohrer 152 kg). Mitgezogen: Förderband 15 kg/s (Motoren 30/60/120), Sieb 18 kg/s, Steinbrecher 12 kg/s, Trichter 400 kg, Station 1.200 kg, Aufzug 400/800/2.000/5.000 kg, **Lore 500 kg**, Tunnelbohrmaschine 3× Ausbeute
+- **Lore-Tasten getrennt:** E = schieben/loslassen, **Q = auskippen**, **Shift+Q = abkuppeln**. An der Theke von Laden/Rohstoffankauf gehört E immer der Theke (Verkaufen), nicht der Lore
+- **Loren sind fest:** man läuft nicht mehr hindurch (beim Schieben blockiert die eigene Lore natürlich nicht)
 - **Loren direkt verkaufen:** Eine Lore, die bis zu 8 m neben der Waage des Rohstoffankaufs steht (Gleis bis dorthin bauen), wird beim Verkaufen mit verkauft – wie Eimer und Schubkarren
 - **Fehler behoben: Spiel hing nach B (Baumodus)** – die Streckenvorschau nutzte intern denselben Namen wie die Arbeitslichter der Baustrahler; sobald ein normales Bauteil gewählt war, brach jedes Bild ab. Neuer Test dafür
 - **Babylon.js fest auf Version 9.38.1** (vorher immer „die neueste“ – ein Engine-Update hatte heute schon die Farbkorrektur kaputt gemacht)

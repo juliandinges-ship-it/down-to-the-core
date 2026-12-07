@@ -9,9 +9,9 @@
 export const RAIL = {
   len: 2, R: 2,           // straight length, curve radius
   gap: 1.85,              // centre distance of coupled vehicles
-  cartCap: 300,           // kg per cart
+  cartCap: 500,           // kg per cart
   locoSpeed: 3,           // m/s
-  dumpRate: 30,           // kg/s when tipping into a hopper/lift/station
+  dumpRate: 80,           // kg/s when tipping into a hopper/lift/station
   maxSlope: 0.45,         // height change per piece
   waitIdle: 10,           // loco departs when carts stop filling for this long (and are not empty)
 };
