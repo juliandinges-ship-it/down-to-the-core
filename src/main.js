@@ -154,6 +154,7 @@ async function buildGame(state) {
   setLoading('Natur …', 0.7); await nextFrame();
   let natureModels = null;
   try { natureModels = await loadNatureModels(scene); } catch (e) { console.warn('nature models failed, using procedural trees', e); }
+  const meshesBeforeNature = new Set(scene.meshes);
   const nature = buildNature(scene, gen, colliders, B.colliders, settings.quality, natureModels, terrain.mat, grid);
   // building lights don't reach grass/trees (saves per-pixel light work; those materials use max. 3 lights: sun, sky, head lamp)
   for (const l of lights) if (l.light && nature.lightLimited) l.light.excludedMeshes.push(...nature.lightLimited);
@@ -293,6 +294,40 @@ async function buildGame(state) {
   builder.rails = rails; builder.logi = logi;
   let pushCart = null, pushPrev = null, cullT = 0;
   const fpsHist = [];
+  const natureMeshes = scene.meshes.filter((m) => !meshesBeforeNature.has(m));
+  // ---- performance test (menu): switches parts off for a few seconds each and measures ----
+  let perfRun = null, lastPerf = null;
+  const perfPhases = [
+    { id: 'normal', de: 'Normal', en: 'Normal', on() {}, off() {} },
+    { id: 'shadows', de: 'ohne Schatten', en: 'no shadows', on() { sun.shadowEnabled = false; }, off() { sun.shadowEnabled = true; } },
+    { id: 'nature', de: 'ohne Gras/Bäume', en: 'no grass/trees', on() { for (const m of natureMeshes) m.setEnabled(false); }, off() { for (const m of natureMeshes) m.setEnabled(true); } },
+    { id: 'built', de: 'ohne deine Bauten', en: 'without your buildings', on() { for (const o of builder.objs) o.node.setEnabled(false); }, off() { for (const o of builder.objs) o.node.setEnabled(true); builder.cull(ctrl.x, ctrl.y, ctrl.z); } },
+    { id: 'bare', de: 'nur Gelände', en: 'terrain only', on() { sun.shadowEnabled = false; for (const m of natureMeshes) m.setEnabled(false); for (const o of builder.objs) o.node.setEnabled(false); }, off() { sun.shadowEnabled = true; for (const m of natureMeshes) m.setEnabled(true); for (const o of builder.objs) o.node.setEnabled(true); builder.cull(ctrl.x, ctrl.y, ctrl.z); } },
+  ];
+  let perfInst = null;
+  const startPerfTest = () => {
+    if (!perfInst) { try { perfInst = new BABYLON.SceneInstrumentation(scene); } catch (e) { perfInst = null; } }
+    perfRun = { i: 0, phase: null, res: [] }; perfPhases[0].on();
+    ui.toast(t('perfRunning'), 'good');
+  };
+  // measured in real time: frames drawn per second during each phase (the first 0.7 s are skipped)
+  const perfTick = () => {
+    if (!perfRun) return;
+    const now = performance.now(), ph = perfRun.phase || (perfRun.phase = { t0: now, n: 0, dc: [] });
+    const el = (now - ph.t0) / 1000;
+    if (el > 0.7) { if (!ph.m0) ph.m0 = now; ph.n++; if (perfInst && perfInst.drawCallsCounter) ph.dc.push(perfInst.drawCallsCounter.current); }
+    if (el >= 3.2) {
+      const P = perfPhases[perfRun.i], secs = (now - ph.m0) / 1000;
+      perfRun.res.push({ id: P.id, name: P[settings.lang === 'en' ? 'en' : 'de'], fps: secs > 0 ? ph.n / secs : 0, dc: ph.dc.length ? ph.dc.reduce((a, b) => a + b, 0) / ph.dc.length : null });
+      P.off(); perfRun.i++; perfRun.phase = null;
+      if (perfRun.i >= perfPhases.length) {
+        lastPerf = perfRun.res; perfRun = null;
+        ui.toast(t('perfDone'), 'good');
+        input.unlock();
+        ui.openPerf(lastPerf, lastPerf[0].fps, relockAfterClose);
+      } else perfPhases[perfRun.i].on();
+    }
+  };
   // ---- tips on first contact (seen ones are remembered for all saves) ----
   let seenTips = new Set(); try { seenTips = new Set(JSON.parse(localStorage.getItem('dttc_tips_seen') || '[]')); } catch (e) { /* none */ }
   const tipQueue = []; let tipCheckT = 2, tipStartT = 0;
@@ -342,7 +377,7 @@ async function buildGame(state) {
     else game.dispatch(cmd);
     ui.refresh();
   };
-  window.__dttc = { game, ui, act, openShop: () => ui.openShop(game, act, relockAfterClose), openBuyer: () => ui.openBuyer(game, act, relockAfterClose, scaleNear), openMenu: () => openMenu(), state, rails, builder, grid, save: (q) => doSave(q), overview: () => openOverview(), map: () => openMap(), report: () => buildReport(), camera, input, handbook: () => openHandbook(), tips: () => ({ seen: [...seenTips], queue: tipQueue.slice() }) };
+  window.__dttc = { game, ui, act, openShop: () => ui.openShop(game, act, relockAfterClose), openBuyer: () => ui.openBuyer(game, act, relockAfterClose, scaleNear), openMenu: () => openMenu(), state, rails, builder, grid, save: (q) => doSave(q), overview: () => openOverview(), map: () => openMap(), report: () => buildReport(), perfTest: () => startPerfTest(), perfResult: () => ({ lastPerf, perfRun }), camera, input, handbook: () => openHandbook(), tips: () => ({ seen: [...seenTips], queue: tipQueue.slice() }) };
 
   // interaction & menus
   let menuOpen = false;
@@ -385,6 +420,7 @@ async function buildGame(state) {
       `Gebaut: ${Object.entries(cnt).map(([k, v]) => `${k} ${v}`).join(', ') || '-'}`,
       `Stromnetze:\n${grids}`,
       `Störungen:\n${iss}`,
+      `Leistungstest: ${lastPerf ? lastPerf.map((r) => `${r.name} ${nf(r.fps)} FPS${r.dc !== null ? ` / ${nf(r.dc)} DC` : ''}`).join(' · ') : 'noch nicht gemacht (Menü → Leistungstest)'}`,
       `Fehler/Warnungen:\n${log}`,
     ].join('\n');
   };
@@ -447,6 +483,7 @@ async function buildGame(state) {
     const mb = document.querySelector('.panel.menu .menubtns');
     if (mb) { const b = document.createElement('button'); b.className = 'buy big ghost'; b.textContent = settings.lang === 'en' ? 'Back to house' : 'Zurück zum Haus'; b.onclick = () => { spawn(); ui.close(); }; mb.appendChild(b);
       const rb = document.createElement('button'); rb.className = 'buy big ghost'; rb.textContent = settings.lang === 'en' ? 'Bug report (F9)' : 'Fehlerbericht (F9)'; rb.onclick = () => openReport(); mb.appendChild(rb);
+      const pfb = document.createElement('button'); pfb.className = 'buy big ghost'; pfb.textContent = settings.lang === 'en' ? 'Performance test' : 'Leistungstest'; pfb.onclick = () => { ui.close(); menuOpen = false; relockAfterClose(); startPerfTest(); }; mb.appendChild(pfb);
       const pb = document.createElement('button'); pb.className = 'buy big ghost'; pb.textContent = settings.lang === 'en' ? 'Restart with bonus …' : 'Neustart-Bonus …'; pb.onclick = () => openPrestige(); mb.appendChild(pb); }
   };
   input.onLockChange = (locked) => { if (!locked && G && !ui.isOpen()) openMenu(); };
@@ -928,6 +965,7 @@ async function buildGame(state) {
     }
     fpsT -= dt;
     fpsHist.push(dt > 0 ? 1 / dt : 60); if (fpsHist.length > 1800) fpsHist.shift();
+    perfTick();
     if (fpsT <= 0) { fpsT = 0.5; ui.fps(`${DEV ? 'DEV · ' : ''}${engine.getFps().toFixed(0)} FPS · ${engine.getHardwareScalingLevel().toFixed(2)}x${terrain.fellBack ? ' · flat' : ''}${perf ? ` · Frame ${perf.frameTimeCounter.lastSecAverage.toFixed(1)} ms · Render ${perf.renderTimeCounter.lastSecAverage.toFixed(1)} ms · Meshes ${perf.activeMeshesEvaluationTimeCounter.lastSecAverage.toFixed(1)} ms · DC ${perf.drawCallsCounter ? perf.drawCallsCounter.current : "-"} · Obj ${scene.getActiveMeshes().length}` : ''}`, settings.showFps); }
     saveT += dt;
     if (saveT > 60 && playing) { saveT = 0; doSave(true); }

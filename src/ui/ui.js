@@ -69,6 +69,15 @@ export class UI {
   tutorial(text) { const e = $('#tutorial', this.hud); e.classList.toggle('hidden', !text); if (text) e.textContent = text; }
   fps(v, show) { const e = $('#fps', this.hud); e.classList.toggle('hidden', !show); if (show) e.textContent = v; }
 
+  // result of the performance test
+  openPerf(res, base, onClose) {
+    const de = getLang() === 'de';
+    this.openPanel('perf', de ? 'Leistungstest' : 'Performance test', de ? 'So viele Bilder pro Sekunde schafft dein Rechner, wenn ein Teil ausgeschaltet ist. Je größer der Gewinn, desto mehr kostet dieser Teil.' : 'Frames per second your computer reaches with one part switched off. The bigger the gain, the more that part costs.', (b) => {
+      const rows = res.map((r) => { const gain = base > 0 ? (r.fps / base - 1) * 100 : 0; return `<tr><td>${r.name}</td><td><b>${Math.round(r.fps)}</b> FPS</td><td>${r.id === 'normal' ? '' : (gain >= 0 ? '+' : '') + Math.round(gain) + ' %'}</td><td class="st">${r.dc !== null ? Math.round(r.dc) + ' DC' : ''}</td></tr>`; }).join('');
+      b.appendChild(h('div', 'settings', `<table class="sorttbl">${rows}</table><p class="st">${de ? 'Das Ergebnis steht auch im Fehlerbericht (F9) – schick ihn mir, dann weiß ich, wo ich ansetzen muss.' : 'The result is also part of the bug report (F9).'}</p>`));
+      const btns = h('div', 'menubtns'); const ok = h('button', 'buy big', 'OK'); ok.onclick = () => this.close(); btns.appendChild(ok); b.appendChild(btns);
+    }, onClose);
+  }
   // one-time tip card (does not block the game)
   tip(title, text, secs = 16) {
     const e = $('#tipcard', this.root); if (!e) return;

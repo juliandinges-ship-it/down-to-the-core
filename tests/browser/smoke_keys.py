@@ -65,6 +65,13 @@ async def main():
         await key('h')
         out['6_handbuch'] = await pg.evaluate("() => ({ offen: !!document.querySelector('.panel.handbook'), themen: document.querySelectorAll('.hitem').length, lore: [...document.querySelectorAll('.hitem')].map(d => d.innerText).find(t => t.startsWith('Lore')).slice(0, 120) })")
         await key('h'); out['6_zu'] = await pg.evaluate("() => !document.querySelector('.panel.handbook')")
+        # 7) performance test from the menu: runs 5 phases, shows a result, report contains it
+        await pg.evaluate("() => window.__dttc.perfTest()")
+        await pg.wait_for_timeout(2000)
+
+        await pg.wait_for_timeout(15500)
+        out['7_leistung'] = await pg.evaluate("() => ({ panel: !!document.querySelector('.panel.perf'), zeilen: document.querySelectorAll('.panel.perf tr').length, bericht: window.__dttc.report().split('\\n').find(l => l.startsWith('Leistungstest')).slice(0, 90) })")
+        await pg.evaluate("() => window.__dttc.ui.close()")
         # (aiming + X is covered by tests/sim/routes.test.mjs – the stub browser has no real camera)
         out['errors'] = logs[-8:]
         print('RESULT', json.dumps(out, ensure_ascii=False, indent=1))

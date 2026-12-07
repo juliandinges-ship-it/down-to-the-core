@@ -1,12 +1,14 @@
 // Build mode: placing ladders, timber props and work lights; ladder climbing helper.
 import { buildPlaceable, LADDER, LIFT, setLiftGeometry, mergeUnder } from '../render/models.js';
-import { addCaster } from '../render/geo.js';
+import { addCaster, removeCaster } from '../render/geo.js';
 import { PLACEABLES } from '../data/catalog.js';
 import { RAIL, isTrack, isVehicle, openEnds, placeFrom, pieceLen, pointAt, nearest, planRail, connectedTrack, buildNet } from './rails.js';
 import { ports } from './logistics.js';
 import { PLACEABLES as PL_ALL } from '../data/catalog.js';
 import { PortView, PORT_COL } from '../render/portview.js';
-const STATIC_TYPES = new Set(['band', 'trichter', 'sieb', 'station', 'brecher', 'sortierer2', 'sortierer3', 'pumpe', 'luefter', 'generator', 'verteiler', 'akku', 'geothermie', 'stuetze', 'leiter']);
+const STATIC_TYPES = new Set(['band', 'trichter', 'sieb', 'station', 'brecher', 'sortierer2', 'sortierer3', 'pumpe', 'luefter', 'generator', 'verteiler', 'akku', 'geothermie', 'stuetze', 'leiter', 'grubenlampe']); // (baustrahler not: its light hangs on the lamp head part)
+// flat or small pieces: no shadow (each caster is drawn once more per shadow cascade)
+const NO_SHADOW = new Set(['band', 'gleis', 'gleis_kurve', 'grubenlampe', 'verteiler', 'leiter']);
 export const BUILD_GROUPS = [
   { id: 'ausbau', items: ['leiter', 'stuetze', 'baustrahler', 'grubenlampe'] },
   { id: 'foerderung', items: ['aufzug', 'trichter', 'band', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'station'] },
@@ -51,8 +53,9 @@ export class Builder {
     const isStatic = STATIC_TYPES.has(p.t);
     if (isStatic) mergeUnder(node, true);
     node.position.set(p.x, p.y, p.z); node.rotation.y = p.yaw;
-    if (isStatic) { node.computeWorldMatrix(true); for (const m of node.getChildMeshes(false)) { m.computeWorldMatrix(true); m.freezeWorldMatrix(); } }
     if (p.t === 'grubenlampe') orientToNormal(node, decodeNormal(p.h));
+    if (isStatic) { node.computeWorldMatrix(true); for (const m of node.getChildMeshes(false)) { m.computeWorldMatrix(true); m.freezeWorldMatrix(); } }
+    if (NO_SHADOW.has(p.t)) for (const m of node.getChildMeshes(false)) removeCaster(m);
     const o = { node, light: null, collider: null, p };
     for (const m of node.getChildMeshes(false)) m.dttcObj = o; // for aiming at placed objects
     if (p.t === 'stuetze') { o.collider = { x: p.x, z: p.z, r: 0.12, prop: true }; this.col.push(o.collider); }

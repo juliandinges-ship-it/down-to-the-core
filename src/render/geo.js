@@ -111,6 +111,8 @@ export function blob(name, radius, noise, seed, amount, opts = {}) {
 }
 
 export function addCaster(m) { if (shadow) shadow.addShadowCaster(m); }
+export function removeCaster(m) { if (shadow) shadow.removeShadowCaster(m); }
+export function shadowGen() { return shadow; }
 
 // Merge all static child meshes of the given nodes by material (one draw call per material instead of one per part).
 // Meshes in `keep` stay separate (their material is changed at runtime via the mesh reference).
