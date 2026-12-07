@@ -26,11 +26,20 @@ async def main():
         hud = await pg.evaluate("document.querySelector('.money').textContent + ' / ' + document.querySelector('.clock').textContent + ' / ' + document.querySelector('.tname').textContent")
         print('hud:', hud)
         r = await pg.evaluate('''() => { const d=window.__dttc, B=d.builder, st=d.state; st.money=5000; const out=[]; B.toggle(true);
-            for (let k=0;k<40;k++){ if (B.selected().id==='gleis') break; B.cycle(1); }
+            st.items.gleis=1; st.items.trichter=2; st.items.generator=1; B.toggle(false); B.toggle(true); B.select('gleis');
             const y=d.grid.heightAt(4,-12); B.update({x:4,y,z:-12,n:[0,1,0],dist:2}, 0, 4, y, -14); out.push('start:'+B.valid+':'+!!(B.target&&B.target.routeStart));
             B.routeClick(); B.update({x:4,y,z:-2,n:[0,1,0],dist:2}, 0, 4, y, -8); out.push('ziel:'+B.valid+':'+B.reason+':'+B.routeCount+'teile');
             const r=B.routeClick(); const res=r&&r.many? d.game.dispatch({type:'placeMany',pieces:r.many}) : null; out.push('gebaut:'+JSON.stringify(res));
-            B.toggle(false); return JSON.stringify(out); }''')
+            st.items.gleis=0; B.update({x:4,y,z:-12,n:[0,1,0],dist:2}, 0, 4, y, -14);
+            out.push('gruppen:'+B.groups().map(g=>g.id+'='+g.items.join('/')).join(' '));
+            B.selectGroup(0); out.push('taste1:'+B.selected().id); B.cycle(1); out.push('mausrad:'+B.selected().id);
+            await_frame=1; return JSON.stringify(out); }''')
+        await pg.wait_for_timeout(300)
+        await pg.evaluate("() => { const d=window.__dttc, st=d.state; st.items.band=3; st.items.sieb=1; st.items.brecher=1; d.builder.select('band'); }")
+        await pg.wait_for_timeout(400)
+        await pg.locator('#buildbar').screenshot(path=D + 'out_buildbar.png')
+        r2 = await pg.evaluate("document.getElementById('buildbar').innerText.replace(/\\n+/g,' | ')")
+        r = r[:-1] + ',' + repr(r2).replace("'", '"') + ']'
         print('panels:', r)
         await pg.wait_for_timeout(600)
         await pg.screenshot(path=D + 'out_s2.png')

@@ -187,8 +187,8 @@ export class UI {
     const nf = (v) => Math.round(v).toLocaleString(de ? 'de-DE' : 'en-US');
     const row = (sl, i) => {
       const n = i + 1;
-      if (!sl) return `<div class="slot empty" data-n="${n}"><div class="sn">${de ? 'Platz' : 'Slot'} ${n}</div><div class="si">${de ? 'leer' : 'empty'}</div><div class="sb"><button class="buy sm snew" data-n="${n}">${de ? 'Neues Spiel' : 'New game'}</button><button class="buy sm ghost simp" data-n="${n}">${de ? 'Importieren' : 'Import'}</button></div></div>`;
-      return `<div class="slot" data-n="${n}"><div class="sn">${de ? 'Platz' : 'Slot'} ${n}: <b>${sl.name}</b></div>
+      if (!sl) return `<div class="saveslot empty" data-n="${n}"><div class="sn">${de ? 'Platz' : 'Slot'} ${n}</div><div class="si">${de ? 'leer' : 'empty'}</div><div class="sb"><button class="buy sm snew" data-n="${n}">${de ? 'Neues Spiel' : 'New game'}</button><button class="buy sm ghost simp" data-n="${n}">${de ? 'Importieren' : 'Import'}</button></div></div>`;
+      return `<div class="saveslot" data-n="${n}"><div class="sn">${de ? 'Platz' : 'Slot'} ${n}: <b>${sl.name}</b></div>
         <div class="si">${t('day')} ${sl.day} · ${eur(sl.money)} · ${nf(sl.depth)} m${sl.runs > 1 ? ` · ${de ? 'Durchgang' : 'Run'} ${sl.runs}` : ''}</div>
         <div class="sb"><button class="buy sm sload" data-n="${n}">${de ? 'Laden' : 'Load'}</button><button class="buy sm ghost sexp" data-n="${n}">${de ? 'Exportieren' : 'Export'}</button><button class="buy sm ghost simp" data-n="${n}">${de ? 'Importieren' : 'Import'}</button><button class="buy sm ghost sdel" data-n="${n}">${de ? 'Löschen' : 'Delete'}</button></div></div>`;
     };

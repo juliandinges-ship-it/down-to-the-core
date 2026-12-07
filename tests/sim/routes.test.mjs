@@ -13,8 +13,8 @@ const game = new Game(s, { insideProperty: (x, z) => gen.insideProperty(x, z), c
 const B = Object.create(Builder.prototype);
 Object.assign(B, { grid: g, game, scene: {}, objs: [], col: [], active: true, rot: 0, ghostOk: {}, ghostBad: {} });
 B.logi = new Logistics(game, () => []); B.rails = new Rails(game, () => []);
-const sel = (id) => { B.sel = PLACEABLES.findIndex((p) => p.id === id); };
-B.selected = () => PLACEABLES[B.sel];
+const sel = (id) => { B.selId = id; B.route = null; };
+
 const at = (x, z) => ({ x, y: g.heightAt(x, z), z, n: [0, 1, 0], dist: 3 });
 const click = () => { const r = B.routeClick(); if (r && r.many) return game.dispatch({ type: 'placeMany', pieces: r.many }); return r; };
 // a track route of ~12 m straight ahead, then 8 m to the right

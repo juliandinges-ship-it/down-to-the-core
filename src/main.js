@@ -468,11 +468,12 @@ async function buildGame(state) {
       if (input.hit('KeyB')) {
         // building only with free hands and when not doing anything else
         if (!builder.active && (game.held() || rig.digT >= 0 || wasClimbing || rig.barrowAnim)) ui.toast(t('buildBusy'), 'bad');
+        else if (!builder.active && !builder.available().length) { ui.toast(t('nothingToBuild'), 'bad'); sfx.error(); }
         else { builder.toggle(); ui.toast(builder.active ? t('buildMode') : t('buildMode') + ' ✕'); }
       }
       if (builder.active && game.held()) builder.toggle(false);
       if (builder.active) {
-        for (let i = 0; i < PLACEABLES.length; i++) if (input.hit('Digit' + (i + 1))) { builder.sel = i; builder.clearGhost(); }
+        for (let i = 0; i < 5; i++) if (input.hit('Digit' + (i + 1))) builder.selectGroup(i);
         if (input.wheel) builder.cycle(input.wheel);
         if (input.hit('KeyR')) builder.rotate();
       } else {
@@ -644,7 +645,7 @@ async function buildGame(state) {
     if (builder.active) {
       marker.isVisible = false; ui.target('', null);
       const it = builder.selected();
-      const routeItem = it.id === 'gleis' || it.id === 'band';
+      const routeItem = !!it && (it.id === 'gleis' || it.id === 'band');
       if (playing && input.mouseHit && builder.target) {
         if (routeItem) {
           const r = builder.valid ? builder.routeClick() : null;
@@ -661,13 +662,17 @@ async function buildGame(state) {
         let n = 0; for (const i of idx.sort((a, b) => b - a)) if (game.dispatch({ type: 'unplace', index: i }).ok) n++;
         if (idx.length > 1) ui.toast(`${n} ${t('routeRemoved')}`, 'good');
       }
-      const slots = PLACEABLES.map((p) => `<div class="slot ${p.id === it.id ? 'on' : ''}"><div class="ico">${icon(p.id)}</div>${tn(p.name)} <b>${s.items[p.id] || 0}</b></div>`).join('');
+      // compact bar: group tabs (number keys), the piece in hand, the other pieces of its group
+      const grps = builder.groups(), cur = grps.find((g) => it && g.items.includes(it.id));
+      const tabs = grps.map((g, i) => `<span class="btab ${g === cur ? 'on' : ''}"><b>${i + 1}</b> ${t('grp_' + g.id)}</span>`).join('');
+      const others = cur ? cur.items.filter((id) => id !== it.id).map((id) => `<span class="bmini" title="${tn(PLACEABLES.find((x) => x.id === id).name)}">${icon(id)}<b>${s.items[id] || 0}</b></span>`).join('') : '';
+      const slots = it ? `<div class="btabs">${tabs}</div><div class="bsel"><div class="ico">${icon(it.id)}</div><div><div class="bnm">${tn(it.name)}</div><div class="bcnt">${t('inStock')}: <b>${s.items[it.id] || 0}</b></div></div>${others ? `<div class="bothers">${others}</div>` : ''}</div>` : `<span class="why">${t('nothingToBuild')}</span>`;
       const why = builder.target && !builder.valid && builder.reason ? `<span class="why">${t('fail_' + builder.reason)}</span>` : '';
       const hp = builder.hoverIndex >= 0 ? s.placed[builder.hoverIndex] : null;
       const lineable = hp && (hp.t === 'band' || hp.t === 'gleis' || hp.t === 'gleis_kurve');
       const hov = hp ? `<span class="help"><b>X</b> ${t('pickUpHint').replace(/^X: ?/, '')}${lineable ? ` · <b>Shift+X</b> ${t('removeLine')}` : ''}</span>` : '';
       const rt = routeItem ? `<span class="help">${builder.route ? `${t('routeTarget')} · ${builder.routeCount || 0} ${t('pieces')}${builder.routeCost > 0 ? ' · ' + t('routeBuy') + ' ' + eur(builder.routeCost) : ''} · <b>${t('rightClick')}/Q</b> ${t('cancel')}` : t('routeStartHint')}</span>` : '';
-      ui.buildbar(`<b>${t('buildMode')}</b>${slots}${why}${rt}${hov}<span class="help">${t('buildHelp')}</span>`);
+      ui.buildbar(`${slots}<div class="binfo">${why}${rt}${hov}</div><div class="help">${t('buildHelp')}</div>`);
     } else ui.buildbar(null);
     if (!builder.active && aim && aim.inReach) {
       const own = gen.insideProperty(aim.x, aim.z);

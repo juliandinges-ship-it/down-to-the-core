@@ -7,6 +7,13 @@ import { ports } from './logistics.js';
 import { PLACEABLES as PL_ALL } from '../data/catalog.js';
 import { PortView, PORT_COL } from '../render/portview.js';
 const STATIC_TYPES = new Set(['band', 'trichter', 'sieb', 'station', 'brecher', 'sortierer2', 'sortierer3', 'pumpe', 'luefter', 'generator', 'verteiler', 'akku', 'geothermie', 'stuetze', 'leiter']);
+export const BUILD_GROUPS = [
+  { id: 'ausbau', items: ['leiter', 'stuetze', 'baustrahler', 'grubenlampe'] },
+  { id: 'foerderung', items: ['aufzug', 'trichter', 'band', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'station'] },
+  { id: 'bahn', items: ['gleis', 'gleis_kurve', 'lore', 'lok'] },
+  { id: 'strom', items: ['generator', 'verteiler', 'windrad', 'akku', 'geothermie'] },
+  { id: 'sonstiges', items: ['pumpe', 'luefter', 'tbm'] },
+];
 const ROUTE = new Set(['gleis', 'band']); // built as a route: click start, click target
 const FLOW_TYPES = new Set(['trichter', 'band', 'sieb', 'station', 'brecher', 'sortierer2', 'sortierer3', 'tbm']);
 
@@ -23,7 +30,7 @@ export class Builder {
   constructor(scene, grid, game, colliders) {
     this.scene = scene; this.grid = grid; this.game = game; this.col = colliders;
     this.objs = [];           // parallel to state.placed: { node, light, collider }
-    this.active = false; this.sel = 0; this.rot = 0;
+    this.active = false; this.selId = null; this.rot = 0;
     this.ghost = null; this.ghostType = null; this.ghostH = 0; this.valid = false; this.target = null; this.hoverIndex = -1;
     const gm = (name, c) => { const m = new BABYLON.StandardMaterial(name, scene); m.diffuseColor = c; m.emissiveColor = c.scale(0.6); m.alpha = 0.45; m.disableLighting = false; return m; };
     this.ghostOk = gm('ghostOk', new BABYLON.Color3(0.3, 1, 0.45));
@@ -79,14 +86,32 @@ export class Builder {
   onUnplaced(index) { const o = this.objs[index]; if (o) { this.despawn(o); this.objs.splice(index, 1); } }
 
   available() { return PLACEABLES.filter((it) => (this.game.s.items[it.id] || 0) > 0); }
-  selected() { const a = PLACEABLES; return a[((this.sel % a.length) + a.length) % a.length]; }
+  // what the build bar shows: only what you own (plus the piece in hand, so it does not vanish when used up)
+  visible() { return PLACEABLES.filter((it) => (this.game.s.items[it.id] || 0) > 0 || it.id === this.selId); }
+  groups() {
+    const vis = new Set(this.visible().map((x) => x.id));
+    return BUILD_GROUPS.map((g) => ({ id: g.id, items: g.items.filter((i) => vis.has(i)) })).filter((g) => g.items.length);
+  }
+  selected() { return PLACEABLES.find((x) => x.id === this.selId) || this.available()[0] || null; }
+  select(id) { if (id !== this.selId) { this.selId = id; this.clearGhost(); this.cancelRoute(); } }
+  // number key k: jump to group k (again: next item in that group)
+  selectGroup(k) {
+    const g = this.groups()[k]; if (!g) return;
+    const i = g.items.indexOf(this.selId);
+    this.select(i < 0 ? g.items[0] : g.items[(i + 1) % g.items.length]);
+  }
 
   toggle(on) {
     this.active = on ?? !this.active;
     if (!this.active) { this.clearGhost(); this.cancelRoute(); if (this.portView) this.portView.hide(); }
-    else { const av = this.available(); if (av.length) this.sel = PLACEABLES.indexOf(av[0]); }
+    else if (!this.selId || !(this.game.s.items[this.selId] > 0)) { const av = this.available(); this.selId = av.length ? av[0].id : null; }
   }
-  cycle(d) { this.sel += d; this.clearGhost(); }
+  // mouse wheel: through everything visible, group by group
+  cycle(d) {
+    const all = this.groups().flatMap((g) => g.items); if (!all.length) return;
+    const i = all.indexOf(this.selId);
+    this.select(all[((i < 0 ? 0 : i + d) % all.length + all.length) % all.length]);
+  }
   rotate() { this.rot += Math.PI / 2; }
   clearGhost() { if (this.ghost) this.ghost.dispose(false, false); this.ghost = null; this.ghostType = null; }
 
@@ -112,6 +137,7 @@ export class Builder {
       });
     }
     const it = this.selected();
+    if (!it) { if (this.ghost) this.ghost.setEnabled(false); this.hidePool(); return; }
     const count = this.game.s.items[it.id] || 0;
     if (!ROUTE.has(it.id)) { if (this.route) this.cancelRoute(); this.hidePool(); }
     if (!aim) { if (this.ghost) this.ghost.setEnabled(false); this.hidePool(); return; }
