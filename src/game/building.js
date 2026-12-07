@@ -155,7 +155,8 @@ export class Builder {
     let liftTop = null, liftShaft = true;
     if (it.id === 'grubenlampe') floor = true; // walls and ceilings are fine
     if (it.id === 'aufzug') {
-      // sits on the rim of a shaft: top = highest ground just outside the footprint; needs ≥ 2.5 m free shaft
+      // headframe: top = highest ground just outside the footprint. No shaft needed beforehand –
+      // dig it underneath (also standing on the platform); the lift always goes down as far as it is dug
       const c = Math.cos(yaw), sn = Math.sin(yaw), e = LIFT.half + 0.35;
       let top = -1e9;
       for (const [lx, lz] of [[-e, -e], [e, -e], [-e, e], [e, e]]) {
@@ -163,11 +164,8 @@ export class Builder {
         const r = this.grid.raycast(hx, py + 4, hz, 0, -1, 0, 12); if (r) top = Math.max(top, r.y);
       }
       if (top < -1e8) top = py;
-      // wide pit: all four corners are down in the pit – the rim is where you stand
-      if (top < py - 0.8) top = py;
       liftTop = top;
       this.shaftFree = -this.scanBottom(aim.x, top, aim.z, yaw);
-      liftShaft = this.shaftFree >= 2.5;
       floor = true; reach = Math.hypot(aim.x - px, aim.z - pz) < 6;
     }
     if (this.rails && (isTrack(it.id) || isVehicle(it.id))) return this.updateRail(it, count, aim, camYaw, px, py, pz);

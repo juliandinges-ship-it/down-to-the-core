@@ -133,7 +133,7 @@ export const PLACEABLES = [
   { id: 'akku',        name: { de: 'Akku-Speicher', en: 'Battery' }, desc: { de: 'Speichert 1 kWh, gibt bis 25 kW ab. Lädt mit überschüssigem Wind-/Erdwärmestrom und überbrückt Flauten', en: 'Stores 1 kWh, delivers up to 25 kW. Charges from surplus wind/geothermal power and bridges calms' }, price: 15000 },
   { id: 'geothermie',  name: { de: 'Erdwärme-Kraftwerk', en: 'Geothermal plant' }, desc: { de: '120 kW kostenlos und rund um die Uhr. Nur ab 1.000 m Tiefe, wo das Gestein heiß genug ist', en: '120 kW for free, around the clock. Only from 1,000 m depth where the rock is hot enough' }, price: 500000 },
   { id: 'verteiler',   name: { de: 'Stromverteiler', en: 'Power junction' }, desc: { de: 'Leitet Strom weiter: verbindet sich bis 30 m mit Generatoren, Windrädern, Akkus, Kraftwerken und anderen Verteilern zu einem Netz', en: 'Extends power: links up to 30 m to generators, turbines, batteries, plants and other junctions to form a grid' }, price: 40 },
-  { id: 'aufzug',      name: { de: 'Seilwinden-Aufzug', en: 'Winch lift' }, desc: { de: 'Über einen Schacht (mind. 1,1 m breit, 2,5 m tief) setzen – Seilwinde 1,6 m/s bis 120 m; schneller/tiefer mit Antrieben unter Ausrüstung', en: 'Place over a shaft (min. 1.1 m wide, 2.5 m deep) – winch 1.6 m/s to 120 m; faster/deeper with drives under equipment' }, price: 350 },
+  { id: 'aufzug',      name: { de: 'Seilwinden-Aufzug', en: 'Winch lift' }, desc: { de: 'Überall auf festen Boden setzen, auch in eine Grube – dann darunter den Schacht graben (auch von der Plattform aus), der Aufzug fährt so tief wie gegraben. Seilwinde 1,6 m/s bis 120 m; schneller/tiefer mit Antrieben unter Ausrüstung', en: 'Place it on any solid ground, also in a pit – then dig the shaft underneath (also from the platform); it goes as deep as you dig. Winch 1.6 m/s to 120 m; faster/deeper with drives under equipment' }, price: 350 },
 ];
 
 export const SKILLS = [
@@ -178,7 +178,7 @@ export const GOALS = [
   { id: 'depth35',  reward: 100, check: (s) => (s.stats.maxDepth || 0) >= 35,
     text: { de: 'Grabe 35 m tief bis in die Sand- und Kiesregion.', en: 'Dig 35 m deep into the sand & gravel region.' } },
   { id: 'lift',     reward: 60, check: (s) => s.placed.some((p) => p.t === 'aufzug'),
-    text: { de: 'Grabe einen Schacht (mind. 1,1 m breit) und baue einen Seilwinden-Aufzug darüber.', en: 'Dig a shaft (at least 1.1 m wide) and build a winch lift over it.' } },
+    text: { de: 'Stell einen Seilwinden-Aufzug auf und grab darunter einen Schacht – der Aufzug fährt mit nach unten.', en: 'Set up a winch lift and dig a shaft underneath – the lift follows you down.' } },
   { id: 'pickplus', reward: 80, check: (s) => s.tools.includes('spitzhacke_plus'),
     text: { de: 'Kaufe die verbesserte Spitzhacke – für Sandstein und Schiefer.', en: 'Buy the improved pickaxe – for sandstone and slate.' } },
   { id: 'depth80',  reward: 250, check: (s) => (s.stats.maxDepth || 0) >= 80,

@@ -22,12 +22,14 @@ const narrow = tryLift(0.75, 5);
 check(narrow.ok, 'schmaler Schacht (1,5 m): Aufzug lässt sich setzen' + (narrow.ok ? '' : ' – ' + narrow.why));
 const wide = tryLift(1.6, 4);
 check(wide.ok, 'breite Grube (3,2 m): Aufzug lässt sich setzen' + (wide.ok ? '' : ' – ' + wide.why));
-check(!wide.ok || Math.abs(wide.y - wide.top) < 1.2, 'Aufzug sitzt auf Randhöhe, nicht am Grubenboden');
+
 const shallow = tryLift(1.6, 1.5);
-check(!shallow.ok && shallow.why === 'noShaft', 'zu flache Grube (1,5 m): abgelehnt');
+check(shallow.ok, 'flache Mulde (1,5 m): Aufzug lässt sich trotzdem setzen (Schacht wird darunter gegraben)');
+const none = tryLift(0.75, 0);
+check(none.ok && none.free < 0.5, 'auch auf ungegrabenem Boden setzbar, Schacht 0 m');
 const funnel = tryLift(1.8, 3, true);
 console.log('  Trichtergrube 3 m tief (oben 3,6 m, unten eng):', funnel.ok ? 'geht' : 'abgelehnt, frei ' + funnel.free.toFixed(1) + ' m');
-check(funnel.free !== undefined, 'Meldung kennt die gemessene freie Tiefe');
+check(funnel.ok, 'Trichtergrube: setzbar');
 const funnel2 = tryLift(1.8, 5, true);
 console.log('  Trichtergrube 5 m tief:', funnel2.ok ? 'geht' : 'abgelehnt, frei ' + funnel2.free.toFixed(1) + ' m');
 done();
