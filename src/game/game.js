@@ -4,7 +4,7 @@ import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, skillPri
 import { LAYOUT } from '../world/generator.js';
 import { PERKS, shardsFor } from '../data/catalog.js';
 import { Power, DEMAND, NODE_TYPES } from './power.js';
-import { BULK } from './logistics.js';
+import { BULK, LOGI } from './logistics.js';
 
 export const DAY_MINUTES = 1440;
 export const REAL_SECONDS_PER_DAY = 1200;      // 20 real minutes per in-game day
@@ -487,6 +487,25 @@ export class Game {
         g.fuel = r3((g.fuel || 0) + k); src.kohle = r3(have - k); if (src.kohle <= 0) delete src.kohle;
         this.emit({ type: 'refueled', kg: k, fuel: g.fuel });
         return { ok: true, kg: k };
+      }
+      case 'dumpInto': {
+        // empty what you carry (bucket, wheelbarrow, hands) into a hopper or transfer station
+        const p = s.placed[cmd.index]; if (!p || !['trichter', 'station'].includes(p.t)) return this.fail('invalid');
+        const h = this.held(), src = h ? h.load : s.carry;
+        let have = 0; for (const m in src) have += src[m];
+        if (have <= 0.001) return this.fail('nothingCarried');
+        if (!p.load) p.load = {};
+        let inside = 0; for (const m in p.load) inside += p.load[m];
+        const room = (p.t === 'trichter' ? LOGI.hopperCap : LOGI.stationCap) - inside;
+        if (room <= 0.01) return this.fail('targetFull');
+        const amt = Math.min(have, room);
+        for (const m in src) {
+          const part = src[m] * amt / have;
+          p.load[m] = r3((p.load[m] || 0) + part); src[m] = r3(src[m] - part);
+          if (src[m] <= 0.001) delete src[m];
+        }
+        this.emit({ type: 'dumped', kg: amt, into: p.t });
+        return { ok: true, kg: amt };
       }
       case 'tbmToggle': {
         const p = s.placed[cmd.index]; if (!p || p.t !== 'tbm') return this.fail('invalid');
