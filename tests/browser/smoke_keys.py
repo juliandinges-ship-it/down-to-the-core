@@ -58,6 +58,13 @@ async def main():
         out['5_tasten'] = await pg.evaluate("() => ({ bau: window.__dttc.input.bind.build, aufheben: window.__dttc.input.bind.pickup, gespeichert: JSON.parse(localStorage.getItem('dttc_keys')).build, steuerung: document.querySelector('.panel.menu .controls').innerText.slice(0, 60) })")
         out['5_label_nach_N'] = lbl
         await pg.evaluate("() => { window.__dttc.input.resetBindings(); window.__dttc.ui.close(); }")
+        # 6) tips: first one appears after a few seconds, handbook opens with H and lists every tip
+        await pg.evaluate("() => localStorage.removeItem('dttc_tips_seen')")
+        await pg.wait_for_timeout(5500)
+        out['6_tipp'] = await pg.evaluate("() => { const e = document.getElementById('tipcard'); return e && !e.classList.contains('hidden') ? e.innerText.slice(0, 80) : null; }")
+        await key('h')
+        out['6_handbuch'] = await pg.evaluate("() => ({ offen: !!document.querySelector('.panel.handbook'), themen: document.querySelectorAll('.hitem').length, lore: [...document.querySelectorAll('.hitem')].map(d => d.innerText).find(t => t.startsWith('Lore')).slice(0, 120) })")
+        await key('h'); out['6_zu'] = await pg.evaluate("() => !document.querySelector('.panel.handbook')")
         # (aiming + X is covered by tests/sim/routes.test.mjs – the stub browser has no real camera)
         out['errors'] = logs[-8:]
         print('RESULT', json.dumps(out, ensure_ascii=False, indent=1))

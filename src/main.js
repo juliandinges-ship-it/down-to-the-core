@@ -24,6 +24,7 @@ import { Builder } from './game/building.js';
 import { Rails, RAIL, railLoad } from './game/rails.js';
 import { OreScan, SCAN } from './render/scan.js';
 import { collectIssues, gridSummary } from './game/overview.js';
+import { TIPS } from './data/tips.js';
 import { ContainerViews, loadMat } from './game/containers.js';
 import { icon } from './ui/icons.js';
 import { UI, eur, kg as fmtKg } from './ui/ui.js';
@@ -34,7 +35,7 @@ const smooth = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a
 
 // ---------- settings & saves ----------
 function loadSettings() {
-  const d = { v: 2, sens: 1, invertY: false, dynRes: true, quality: 'hoch', volume: 0.6, showFps: true, tutorial: true, lang: 'de', caveins: false };
+  const d = { v: 2, sens: 1, invertY: false, dynRes: true, quality: 'hoch', volume: 0.6, showFps: true, tutorial: true, lang: 'de', caveins: false, tips: true };
   try {
     const o = JSON.parse(localStorage.getItem('dttc_settings') || '{}');
     if (!o.v) { delete o.quality; } // v0.1 defaulted to 'ultra' (too slow) -> new default 'hoch'
@@ -292,6 +293,17 @@ async function buildGame(state) {
   builder.rails = rails; builder.logi = logi;
   let pushCart = null, pushPrev = null, cullT = 0;
   const fpsHist = [];
+  // ---- tips on first contact (seen ones are remembered for all saves) ----
+  let seenTips = new Set(); try { seenTips = new Set(JSON.parse(localStorage.getItem('dttc_tips_seen') || '[]')); } catch (e) { /* none */ }
+  const tipQueue = []; let tipCheckT = 2, tipStartT = 0;
+  const wantTip = (id) => { if (settings.tips && !seenTips.has(id) && !tipQueue.includes(id)) tipQueue.push(id); };
+  const flushTips = () => {
+    if (!tipQueue.length || ui.tipActive() || ui.isOpen()) return;
+    const id = tipQueue.shift(), tp = TIPS.find((x) => x.id === id); if (!tp) return;
+    seenTips.add(id); try { localStorage.setItem('dttc_tips_seen', JSON.stringify([...seenTips])); } catch (e) { /* ignore */ }
+    ui.tip(tn(tp.title), tn(tp.text));
+  };
+  const openHandbook = () => { input.unlock(); ui.openHandbook(TIPS, seenTips, () => { seenTips = new Set(); try { localStorage.removeItem('dttc_tips_seen'); } catch (e) { /* ignore */ } }, relockAfterClose); };
   let autoSoldAcc = 0, autoSoldT = 0;
   contViews.update();
   // position in front of the player on the ground (for putting containers down)
@@ -330,7 +342,7 @@ async function buildGame(state) {
     else game.dispatch(cmd);
     ui.refresh();
   };
-  window.__dttc = { game, ui, act, openShop: () => ui.openShop(game, act, relockAfterClose), openBuyer: () => ui.openBuyer(game, act, relockAfterClose, scaleNear), openMenu: () => openMenu(), state, rails, builder, grid, save: (q) => doSave(q), overview: () => openOverview(), map: () => openMap(), report: () => buildReport(), camera, input };
+  window.__dttc = { game, ui, act, openShop: () => ui.openShop(game, act, relockAfterClose), openBuyer: () => ui.openBuyer(game, act, relockAfterClose, scaleNear), openMenu: () => openMenu(), state, rails, builder, grid, save: (q) => doSave(q), overview: () => openOverview(), map: () => openMap(), report: () => buildReport(), camera, input, handbook: () => openHandbook(), tips: () => ({ seen: [...seenTips], queue: tipQueue.slice() }) };
 
   // interaction & menus
   let menuOpen = false;
@@ -501,6 +513,7 @@ async function buildGame(state) {
         if (s.gear.includes('taschenlampe')) { flashlight = !flashlight; ui.toast(flashlight ? t('flashOn') : t('flashOff')); sfx.click(); }
         else ui.toast(t('noFlash'), 'bad');
       }
+      if (input.hitAction('handbook')) openHandbook();
       if (input.hitAction('inventory') && !builder.active) openOverview();
       if (input.hitAction('map') && !builder.active) openMap();
       if (input.hitAction('geologist') && (s.skills.geologe || 0) > 0) {
@@ -808,6 +821,23 @@ async function buildGame(state) {
     }
     if (darkNow && !flashlight && !builder.active) pr.push([K('lamp'), s.gear.includes('taschenlampe') ? t('lampHint') : t('lampBuy')]);
     ui.prompt(pr.length ? pr : null);
+    // which tips are due (checked twice a second)
+    tipStartT += dt; tipCheckT -= dt;
+    if (tipCheckT <= 0 && settings.tips) {
+      tipCheckT = 0.5;
+      if (tipStartT > 4) wantTip('handbuch');
+      if (game.held()) wantTip('behaelter');
+      if (near && near.id === 'buyer') wantTip('verkaufen');
+      if (near && near.id === 'shop') wantTip('laden');
+      if (builder.active) { wantTip('baumodus'); const bi = builder.selected(); if (bi && (bi.id === 'gleis' || bi.id === 'band')) wantTip('strecke'); }
+      for (const tp of TIPS) if (tp.near && !seenTips.has(tp.id) && builder.nearPlaced(tp.near, ctrl.x, ctrl.y, ctrl.z, 3.5) >= 0) wantTip(tp.id);
+      if ((s.stats.maxDepth || 0) >= 250) wantTip('gefahren');
+      if ((s.stats.maxDepth || 0) >= 1000) wantTip('neustart');
+      if (s.orders && s.orders.length) wantTip('auftraege');
+      if (s.day >= 3) wantTip('uebersicht');
+      if ((s.skills.geologe || 0) > 0) wantTip('geologe');
+      flushTips();
+    }
     const shiftQ = input.down('sprint');
     if (playing && railV && !onLift && input.hitAction('action2')) {
       if (shiftQ && (railV.cp || []).length) { rails.uncouple(railV); sfx.click(); }
@@ -834,7 +864,7 @@ async function buildGame(state) {
       else if (near && near.id === 'buyer') { ui.openBuyer(game, act, relockAfterClose, scaleNear); input.unlock(); }
       else if (near && near.id === 'house') doSave();
     } else if (!playing && ui.isOpen() && (ui.panel.kind === 'shop' || ui.panel.kind === 'buyer') && input.hitAction('interact')) ui.close();
-    else if (!playing && ui.isOpen() && ((ui.panel.kind === 'overview' && input.hitAction('inventory')) || (ui.panel.kind === 'minemap' && input.hitAction('map'))) && performance.now() - (ui.openedAt || 0) > 250) ui.close();
+    else if (!playing && ui.isOpen() && ((ui.panel.kind === 'overview' && input.hitAction('inventory')) || (ui.panel.kind === 'minemap' && input.hitAction('map')) || (ui.panel.kind === 'handbook' && input.hitAction('handbook'))) && performance.now() - (ui.openedAt || 0) > 250) ui.close();
 
     // --- character animation & held items ---
     setTool(rig, scene, s.tool);

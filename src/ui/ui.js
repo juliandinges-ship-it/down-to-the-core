@@ -35,6 +35,7 @@ export class UI {
         <div id="fps" class="hidden"></div>
       </div>
       <div id="toasts"></div>
+      <div id="tipcard" class="hidden"></div>
       <div id="overlay" class="hidden"></div>`;
     this.hud = $('#hud', root); this.overlay = $('#overlay', root);
   }
@@ -68,6 +69,36 @@ export class UI {
   tutorial(text) { const e = $('#tutorial', this.hud); e.classList.toggle('hidden', !text); if (text) e.textContent = text; }
   fps(v, show) { const e = $('#fps', this.hud); e.classList.toggle('hidden', !show); if (show) e.textContent = v; }
 
+  // one-time tip card (does not block the game)
+  tip(title, text, secs = 16) {
+    const e = $('#tipcard', this.root); if (!e) return;
+    e.innerHTML = `<div class="tt">💡 ${title}</div><div class="tx">${text}</div><div class="tf">${t('tipFoot')}</div>`;
+    e.classList.remove('hidden', 'out');
+    clearTimeout(this._tipT1); clearTimeout(this._tipT2);
+    this._tipUntil = performance.now() + secs * 1000;
+    this._tipT1 = setTimeout(() => e.classList.add('out'), secs * 1000 - 500);
+    this._tipT2 = setTimeout(() => e.classList.add('hidden'), secs * 1000);
+  }
+  tipActive() { return performance.now() < (this._tipUntil || 0); }
+  hideTip() { const e = $('#tipcard', this.root); if (e) e.classList.add('hidden'); this._tipUntil = 0; }
+  // handbook: every tip, the ones you have met first
+  openHandbook(tips, seen, onReset, onClose) {
+    const de = getLang() === 'de';
+    this.openPanel('handbook', de ? 'Handbuch' : 'Handbook', de ? 'Alle Tipps zum Nachlesen. Tasten änderst du im Menü (ESC).' : 'All tips to read up. Change keys in the menu (ESC).', (b) => {
+      const list = h('div', 'hbook');
+      const sorted = tips.slice().sort((a, c) => (seen.has(c.id) ? 1 : 0) - (seen.has(a.id) ? 1 : 0));
+      for (const tp of sorted) {
+        const d = h('details', 'hitem' + (seen.has(tp.id) ? '' : ' new'));
+        d.innerHTML = `<summary>${tn(tp.title)}${seen.has(tp.id) ? '' : ` <span class="lvl">${de ? 'noch nicht entdeckt' : 'not met yet'}</span>`}</summary><p>${tn(tp.text)}</p>`;
+        list.appendChild(d);
+      }
+      b.appendChild(list);
+      const btns = h('div', 'menubtns');
+      const rs = h('button', 'buy big ghost', de ? 'Tipps erneut zeigen' : 'Show tips again'); rs.onclick = () => { onReset(); this.refresh(); };
+      const ok = h('button', 'buy big', 'OK'); ok.onclick = () => this.close();
+      btns.append(rs, ok); b.appendChild(btns);
+    }, onClose);
+  }
   toast(msg, kind = '') {
     if (!msg) return;
     const box = $('#toasts', this.root);
@@ -419,6 +450,7 @@ export class UI {
         <label>${t('volume')} <input type="range" min="0" max="1" step="0.05" value="${st.volume}" data-k="volume"></label>
         <label class="chk"><input type="checkbox" ${st.showFps ? 'checked' : ''} data-k="showFps"> ${t('showFps')}</label>
         <label class="chk"><input type="checkbox" ${st.caveins ? 'checked' : ''} data-k="caveins"> ${t('caveinsSetting')}</label>
+        <label class="chk"><input type="checkbox" ${st.tips ? 'checked' : ''} data-k="tips"> ${t('tipsSetting')}</label>
         <label class="chk"><input type="checkbox" ${st.tutorial ? 'checked' : ''} data-k="tutorial"> ${t('tutorial')}</label>
         <label>${t('language')} <select data-k="lang"><option value="de" ${getLang() === 'de' ? 'selected' : ''}>Deutsch</option><option value="en" ${getLang() === 'en' ? 'selected' : ''}>English</option></select></label>
         <p class="controls">${t('controls')}</p>`;

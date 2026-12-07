@@ -26,6 +26,8 @@
 - **Ducken** (C halten): niedrige Haltung, langsamer, kein Sprinten/Springen, Kamera tiefer; passt durch Tunnel ab ca. 1,2 m Höhe, Aufstehen nur mit genug Kopffreiheit
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
+- **Tipps beim ersten Kontakt:** Triffst du zum ersten Mal auf etwas Neues (Lore, Lok, Trichter, Förderband, Sieb, Brecher, Sortierer, Station, Aufzug, Strom, Tunnelbohrmaschine, Baumodus, Strecken bauen, Behälter, Laden, Rohstoffankauf, Aufträge, Gefahren ab 250 m, Geologe, Neustart-Bonus …), erklärt eine kleine Karte oben rechts in 2–3 Sätzen, wie es funktioniert – mit den eingestellten Tasten. Jeder Tipp kommt nur einmal (gilt für alle Spielstände), abschaltbar im Menü
+- **Handbuch (H):** alle 22 Tipps zum Nachlesen, noch nicht entdeckte markiert, „Tipps erneut zeigen“
 - **Tastenbelegung änderbar** (ESC → Tastenbelegung): alle 18 Aktionen, Taste anklicken und neue drücken; ist die Taste schon vergeben, wird getauscht (keine Doppelbelegung). „Standard wiederherstellen“. Alle Hinweise, Beschreibungen und die Steuerungsübersicht zeigen automatisch die eingestellten Tasten. Neue Zweitaktion-Taste (Standard Q) für Lore kippen/Aufzug runter; Handbuch-Taste H
 - **Einstürze vorerst aus:** neuer Schalter im Menü (ESC → Einstellungen → „Einstürze“), Standard **aus**. Holzstützen bleiben kaufbar. Wird nach dem Spieltest überarbeitet (erst ab ca. 35 m, nur in Stollen, längere Warnzeit) und dann wieder eingeschaltet
 - **Fehler behoben: Absturz bei Einsturz-Warnung/Einsturz** („s is not defined“) – der Fehler steckte seit dem Einbau der Einstürze im Code und trat auf, sobald ein Einsturz in deiner Nähe drohte
