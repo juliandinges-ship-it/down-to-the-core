@@ -641,6 +641,7 @@ async function buildGame(state) {
       const mat = gen.materialAt(hit.x - n[0] * 0.12, hit.y - n[1] * 0.12, hit.z - n[2] * 0.12, grid.heightAt(hit.x, hit.z));
       aim = { ...hit, dist, inReach: dist <= tool.reach && ahead, n, mat };
     }
+    builder.pickRay = { o: cp, d: fw, len: camera.cur + 6 };
     builder.update(aim, camera.yaw, ctrl.x, ctrl.y, ctrl.z);
     if (builder.active) {
       marker.isVisible = false; ui.target('', null);
@@ -670,7 +671,7 @@ async function buildGame(state) {
       const why = builder.target && !builder.valid && builder.reason ? `<span class="why">${t('fail_' + builder.reason)}</span>` : '';
       const hp = builder.hoverIndex >= 0 ? s.placed[builder.hoverIndex] : null;
       const lineable = hp && (hp.t === 'band' || hp.t === 'gleis' || hp.t === 'gleis_kurve');
-      const hov = hp ? `<span class="help"><b>X</b> ${t('pickUpHint').replace(/^X: ?/, '')}${lineable ? ` · <b>Shift+X</b> ${t('removeLine')}` : ''}</span>` : '';
+      const hov = hp ? `<span class="help"><b>X</b> ${tn(PLACEABLES.find((x) => x.id === hp.t).name)} ${t('pickUpHint').replace(/^X: ?/, '')}${lineable ? ` · <b>Shift+X</b> ${t('removeLine')}` : ''}</span>` : '';
       const rt = routeItem ? `<span class="help">${builder.route ? `${t('routeTarget')} · ${builder.routeCount || 0} ${t('pieces')}${builder.routeCost > 0 ? ' · ' + t('routeBuy') + ' ' + eur(builder.routeCost) : ''} · <b>${t('rightClick')}/Q</b> ${t('cancel')}` : t('routeStartHint')}</span>` : '';
       ui.buildbar(`${slots}<div class="binfo">${why}${rt}${hov}</div><div class="help">${t('buildHelp')}</div>`);
     } else ui.buildbar(null);

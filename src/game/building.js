@@ -54,6 +54,7 @@ export class Builder {
     if (isStatic) { node.computeWorldMatrix(true); for (const m of node.getChildMeshes(false)) { m.computeWorldMatrix(true); m.freezeWorldMatrix(); } }
     if (p.t === 'grubenlampe') orientToNormal(node, decodeNormal(p.h));
     const o = { node, light: null, collider: null, p };
+    for (const m of node.getChildMeshes(false)) m.dttcObj = o; // for aiming at placed objects
     if (p.t === 'stuetze') { o.collider = { x: p.x, z: p.z, r: 0.12, prop: true }; this.col.push(o.collider); }
     if (p.t === 'tbm') { o.collider = { x: p.x, z: p.z, r: 1.4, prop: true }; this.col.push(o.collider); }
     if (['trichter', 'sieb', 'station', 'pumpe', 'luefter', 'brecher', 'sortierer2', 'sortierer3'].includes(p.t)) { o.collider = { x: p.x, z: p.z, r: p.t === 'station' ? 1.1 : 0.6, prop: true }; this.col.push(o.collider); }
@@ -103,7 +104,7 @@ export class Builder {
 
   toggle(on) {
     this.active = on ?? !this.active;
-    if (!this.active) { this.clearGhost(); this.cancelRoute(); if (this.portView) this.portView.hide(); }
+    if (!this.active) { this.clearGhost(); this.cancelRoute(); if (this.portView) this.portView.hide(); this.hoverIndex = -1; this.markHover(); }
     else if (!this.selId || !(this.game.s.items[this.selId] > 0)) { const av = this.available(); this.selId = av.length ? av[0].id : null; }
   }
   // mouse wheel: through everything visible, group by group
@@ -127,15 +128,37 @@ export class Builder {
       if (!this.portView) this.portView = new PortView(this.scene);
       this.portView.show(this.portArrows(px, py, pz, prevTarget));
     }
-    // hover an existing object (for picking up)
-    if (aim) {
+    // hover an existing object (for picking up): first what the crosshair really hits on the models …
+    let picked = false;
+    const R = this.pickRay;
+    if (R && this.scene && this.scene.pickWithRay && BABYLON.Ray) {
+      try {
+        const ray = new BABYLON.Ray(new BABYLON.Vector3(R.o.x, R.o.y, R.o.z), new BABYLON.Vector3(R.d.x, R.d.y, R.d.z), R.len);
+        const pi = this.scene.pickWithRay(ray, (m) => !!m.dttcObj && m.isEnabled());
+        if (pi && pi.hit === true && pi.pickedMesh && pi.pickedMesh.dttcObj && (!aim || aim.t === undefined || pi.distance <= aim.t + 0.4)) {
+          const i = this.game.s.placed.indexOf(pi.pickedMesh.dttcObj.p);
+          if (i >= 0) { this.hoverIndex = i; picked = true; }
+        }
+      } catch (e) { /* picking is optional */ }
+    }
+    // … otherwise the object closest to the aimed ground point
+    if (aim && !picked) {
       let best = 1.0;
       this.game.s.placed.forEach((p, i) => {
-        const c = isTrack(p.t) ? pointAt(p, pieceLen(p) / 2) : p; // tracks: measured from their middle
+        // long pieces (belts, tracks): distance to the whole piece, not just its middle
+        let c = p;
+        if (p.t === 'band' || isTrack(p.t)) {
+          const a = p.t === 'band' ? { x: p.x - Math.sin(p.yaw), z: p.z - Math.cos(p.yaw) } : pointAt(p, 0);
+          const b = p.t === 'band' ? { x: p.x + Math.sin(p.yaw), z: p.z + Math.cos(p.yaw) } : pointAt(p, pieceLen(p));
+          const vx = b.x - a.x, vz = b.z - a.z, L2 = vx * vx + vz * vz || 1;
+          const u = Math.max(0, Math.min(1, ((aim.x - a.x) * vx + (aim.z - a.z) * vz) / L2));
+          c = { x: a.x + vx * u, y: p.y, z: a.z + vz * u };
+        }
         const d = Math.hypot(c.x - aim.x, c.z - aim.z) + Math.max(0, Math.abs(c.y - aim.y) - 1.5);
         if (d < best) { best = d; this.hoverIndex = i; }
       });
     }
+    this.markHover();
     const it = this.selected();
     if (!it) { if (this.ghost) this.ghost.setEnabled(false); this.hidePool(); return; }
     const count = this.game.s.items[it.id] || 0;
@@ -188,6 +211,13 @@ export class Builder {
     this.target = { item: it.id, x: aim.x, y: it.id === 'grubenlampe' ? aim.y : gy, z: aim.z, yaw, h: it.id === 'grubenlampe' ? encodeNormal(aim.n) : h };
   }
 
+  // outline around the object X would pick up
+  markHover() {
+    const o = this.hoverIndex >= 0 ? this.objs.find((q) => q.p === this.game.s.placed[this.hoverIndex]) : null;
+    if (o === this.hoverObj) return;
+    const set = (q, on) => { if (!q || !q.node || q.node.isDisposed && q.node.isDisposed()) return; for (const m of q.node.getChildMeshes(false)) { try { m.renderOutline = on; if (on) { m.outlineWidth = 0.025; m.outlineColor = new BABYLON.Color3(1, 0.85, 0.3); } } catch (e) { /* ignore */ } } };
+    set(this.hoverObj, false); set(o, true); this.hoverObj = o;
+  }
   canBuild(x, z) { return this.game.world.canBuild ? this.game.world.canBuild(x, z) : this.game.world.insideProperty(x, z); }
   groundY(x, z, yRef) { const h = this.grid.raycast(x, yRef + 1.3, z, 0, -1, 0, 2.8, 0.03); return h ? h.y : null; }
 

@@ -258,7 +258,7 @@ export class UI {
     return `<div class="orders">${s.orders.map((o) => {
       const left = o.until - s.day, pct = Math.round(o.done / o.kg * 100);
       return `<div class="order"><div class="ico">${icon(o.mat)}</div><div class="info"><div class="nm">${fmtKgUi(o.kg)} ${tn(MATERIALS[o.mat].name)} <span class="lvl">${left <= 0 ? (de ? 'heute letzter Tag' : 'last day today') : (de ? `noch ${left} Tag${left > 1 ? 'e' : ''}` : `${left} day${left > 1 ? 's' : ''} left`)}</span></div>
-        <div class="bar"><i style="width:${pct}%"></i></div><div class="st">${fmtKgUi(o.done)} / ${fmtKgUi(o.kg)} · ${de ? 'Bonus' : 'bonus'} <b>${eur(o.reward)}</b> ${de ? 'zusätzlich zum Verkaufspreis' : 'on top of the sale price'}</div></div></div>`;
+        <div class="pbar"><i style="width:${pct}%"></i></div><div class="st">${fmtKgUi(o.done)} / ${fmtKgUi(o.kg)} · ${de ? 'Bonus' : 'bonus'} <b>${eur(o.reward)}</b> ${de ? 'zusätzlich zum Verkaufspreis' : 'on top of the sale price'}</div></div></div>`;
     }).join('')}</div>`;
   }
   // operations overview (Tab)
@@ -274,7 +274,7 @@ export class UI {
       sec(de ? 'Stromnetze' : 'Power grids', data.grids.length ? data.grids.map((g, i) => {
         const pct = g.cap > 0 ? Math.min(100, Math.round(g.used / g.cap * 100)) : 100;
         const src = [g.gens && `${g.gens}× ${de ? 'Generator' : 'generator'} (${nf(g.fuel)} kg ${de ? 'Kohle' : 'coal'})`, g.wind && `${g.wind}× ${de ? 'Windrad' : 'turbine'} (Wind ${g.windPct} %)`, g.geo && `${g.geo}× ${de ? 'Erdwärme' : 'geothermal'}`, g.batts && `${g.batts}× Akku${g.batt !== null ? ` ${Math.round(g.batt * 100)} %` : ''}`].filter(Boolean).join(' · ');
-        return `<div class="grid"><div class="nm">${de ? 'Netz' : 'Grid'} ${i + 1} <span class="lvl">${nf(g.depth)} m</span></div><div class="bar ${pct >= 95 ? 'hot' : ''}"><i style="width:${pct}%"></i></div><div class="st">${nf(g.used)} / ${nf(g.cap)} kW · ${src || (de ? 'kein Erzeuger' : 'no source')}</div></div>`;
+        return `<div class="grid"><div class="nm">${de ? 'Netz' : 'Grid'} ${i + 1} <span class="lvl">${nf(g.depth)} m</span></div><div class="pbar ${pct >= 95 ? 'hot' : ''}"><i style="width:${pct}%"></i></div><div class="st">${nf(g.used)} / ${nf(g.cap)} kW · ${src || (de ? 'kein Erzeuger' : 'no source')}</div></div>`;
       }).join('') : `<p class="empty">${de ? 'Noch kein Stromnetz.' : 'No power grid yet.'}</p>`);
       sec(de ? 'Störungen' : 'Problems', data.issues.length ? `<ul class="issues">${data.issues.map((x) => `<li><b>${x.name}</b> · ${nf(x.depth)} m – ${x.msg}</li>`).join('')}</ul>` : `<p class="empty">${de ? 'Alles läuft. 👍' : 'Everything is running. 👍'}</p>`);
       const btns = h('div', 'menubtns'); const ok = h('button', 'buy big', 'OK'); ok.onclick = () => this.close(); btns.appendChild(ok); b.appendChild(btns);

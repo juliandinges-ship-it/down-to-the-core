@@ -50,6 +50,14 @@ check(rb && rb.ok, 'Bandstrecke gebaut (' + (rb && rb.n) + ' Bänder)');
 const nodes = B.logi.nodes(), hop = s.placed.find((p) => p.t === 'trichter');
 let cur = hop, steps = 0; while (cur && cur.t !== 'sieb' && steps < 10) { const tg = B.logi.targetOf(cur, nodes); cur = tg && tg.node; steps++; }
 check(cur && cur.t === 'sieb', 'Trichter ist über die Bänder mit dem Sieb verbunden');
+// aiming at a belt: the ground point behind its end still selects it (it used to need the exact middle)
+const belt = s.placed.find((p) => p.t === 'band');
+const tip = { x: belt.x + Math.sin(belt.yaw) * 0.9 + Math.cos(belt.yaw) * 0.6, z: belt.z + Math.cos(belt.yaw) * 0.9 - Math.sin(belt.yaw) * 0.6 };
+B.update(at(tip.x, tip.z), 0, belt.x, belt.y, belt.z - 3);
+check(s.placed[B.hoverIndex] && s.placed[B.hoverIndex].t === 'band', 'Band wird auch am Ende/seitlich anvisiert');
+const nB = s.placed.filter((p) => p.t === 'band').length;
+game.dispatch({ type: 'unplace', index: B.hoverIndex });
+check(s.placed.filter((p) => p.t === 'band').length === nB - 1, 'Band lässt sich mit X abbauen');
 // outside the property, but inside the 140 m building area
 sel('gleis'); B.route = null;
 const ox = 60, oz = 40;
