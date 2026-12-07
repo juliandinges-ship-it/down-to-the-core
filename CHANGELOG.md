@@ -26,13 +26,21 @@
 - **Ducken** (C halten): niedrige Haltung, langsamer, kein Sprinten/Springen, Kamera tiefer; passt durch Tunnel ab ca. 1,2 m Höhe, Aufstehen nur mit genug Kopffreiheit
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
+- **Spielstände neu:** Die Welt wird nicht mehr als Liste aller Grabschläge gespeichert (wäre nach ca. 10–12 h Spielzeit am Browser-Limit gescheitert), sondern als veränderte Weltbereiche, gepackt. Ein großes Bergwerk braucht so unter 1 MB, Laden geht etwa 8× schneller. Gespeichert wird in der IndexedDB des Browsers (viel mehr Platz)
+- **3 Speicherplätze** im Startmenü: Laden, Neues Spiel, Löschen, **Exportieren/Importieren als Datei** (Sicherung, später Umzug in die Steam-Version). Der bisherige Spielstand landet automatisch in Platz 1
+- **Baumodus zeigt Anschlüsse:** Pfeile an allen Ein- und Ausgängen von Trichter, Band, Sieb, Brecher, Sortierer, Station und Tunnelbohrmaschine – grün = verbunden, rot = Ausgang führt ins Leere, blau = Eingang noch ungenutzt; offene Gleisenden gelb. Auch das Objekt in der Vorschau zeigt seine Anschlüsse
+- **Betriebsübersicht (Tab):** Einnahmen pro Stunde (davon automatisch), Aufträge, alle Stromnetze mit Auslastung/Kohle/Akku, Störungen mit Tiefe (Generator leer, kein/zu wenig Strom, Ausgang führt nirgendwohin, Stau, Lok findet keine Abladestelle …)
+- **Karte der Mine (M):** Seitenansicht mit gegrabenen Bereichen, Aufzügen, Gleisen, Maschinen und deiner Position, Regionen beschriftet, Tiefe logarithmisch; Blickrichtung umschaltbar
+- **Aufträge:** Ab Tag 2 bieten die Händler jeden Morgen bis zu 3 Aufträge an (z. B. „80 kg Kupfererz in 4 Tagen“) – jeder verkaufte Kilo zählt mit (auch automatisch verkauft), bei Erfüllung gibt es einen Bonus zusätzlich zum Verkaufspreis. Sichtbar in der Übersicht und beim Rohstoffankauf
+- **Leistung:** Feste Bauteile (Bänder, Maschinen, Stützen, Leitern …) werden pro Objekt zu wenigen Teilen zusammengefasst; Objekte weiter als 110 m entfernt werden ausgeblendet
+- **Fehler behoben:** Der Geologe lag auf G, das schon „Behälter aufnehmen/abstellen“ ist – jetzt Taste **V**
 - **Neustart-Bonus** (Menü → „Neustart-Bonus …“, auch im Abschlussfenster): ab 1.000 m Tiefe neu beginnen in einer **neuen Welt** (andere Erzadern). Dafür gibt es **Kernsplitter** (mehr für mehr Verdienst, größere Tiefe und verkauftes Kernmetall: ca. 15 bei 1.000 m, ca. 80 nach dem Spielende). Vor dem Bestätigen kaufst du dauerhafte Freischaltungen: Startkapital, Startausrüstung (Spitzhacke + Schubkarre → Verb. Spitzhacke → Presslufthammer + Generator), Erfahrener Bergmann (+5 % Grabmenge), Gute Kontakte (+5 % Erlös), Großes Grundstück, Vorräte (Leitern, Stützen, Grubenlampen). Neustart mit doppelter Bestätigung
 - **Fünf neue Fähigkeiten** (kosten Geld wie die bisherigen):
   - **Grabtempo** (10 Stufen): −4 % Pause zwischen zwei Schlägen, für alle Werkzeuge und Bohrer
   - **Zähigkeit** (5 Stufen): −10 % Schaden durch Wasser, Gas, Hitze, Stürze und Einstürze; die Luft reicht länger
   - **Erzgespür** (5 Stufen): +3 % mehr Erz und Edelsteine pro Schlag
   - **Technik** (5 Stufen): +5 % Leistung aller Stromerzeuger, Kohle reicht 5 % länger
-  - **Geologe** (3 Stufen): Taste **G** – wertvolles Erz im Umkreis von 4 / 7 / 10 m leuchtet 7 s lang in seiner Farbe durch den Fels (alle 12 s nutzbar)
+  - **Geologe** (3 Stufen): Taste **V** – wertvolles Erz im Umkreis von 4 / 7 / 10 m leuchtet 7 s lang in seiner Farbe durch den Fels (alle 12 s nutzbar)
 - **Stromnetz mit Leistung (kW):**
   - Erzeuger, Akkus und Verteiler bis 30 m Abstand bilden ein **Netz**; jede Maschine braucht Leistung: Presslufthammer 4, Bohrmaschine 6, Profi-Bohrer 8, Industrie-Bohrer 12, Thermobohrer 18, Grubenlok 8 (lädt am Ladepunkt), Tunnelbohrmaschine 40, Steinbrecher 10, Sortieranlage 3/4, Pumpe 6, Lüfter 4 kW
   - Reicht die Leistung nicht, bleibt die zuletzt dazugekommene Maschine stehen („zu wenig Strom“); **dein Werkzeug hat immer Vorrang**

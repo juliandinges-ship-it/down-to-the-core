@@ -10,6 +10,7 @@ const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) 
 export const eur = (v) => (Math.round(v * 100) / 100).toLocaleString(getLang() === 'de' ? 'de-DE' : 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
 export const kg = (v) => (Math.round(v * 100) / 100).toLocaleString(getLang() === 'de' ? 'de-DE' : 'en-US', { minimumFractionDigits: 1, maximumFractionDigits: 2 }) + ' kg';
 
+const fmtKgUi = (v) => (v >= 1000 ? (v / 1000).toLocaleString(getLang() === 'de' ? 'de-DE' : 'en-US', { maximumFractionDigits: 2 }) + ' t' : Math.round(v).toLocaleString(getLang() === 'de' ? 'de-DE' : 'en-US') + ' kg');
 export class UI {
   constructor(root, settings) {
     this.root = root; this.settings = settings; this.panel = null; this.onClose = null;
@@ -166,6 +167,7 @@ export class UI {
         r.innerHTML = `<div class="ico">${icon(m)}</div><div class="info"><div class="nm">${tn(MATERIALS[m].name)}</div><div class="st">${kg(sum[m])} × ${p.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 3 })} ${t('pricePerKg')}</div></div><div class="pr">${eur(sub)}</div>`;
         list.appendChild(r);
       }
+      const od = h('div', 'ovsec'); od.innerHTML = `<h3>${getLang() === 'de' ? 'Aufträge' : 'Orders'}</h3>${this.ordersHtml(game)}`; b.appendChild(od);
       const prices = h('div', 'prices', Object.keys(MATERIALS).filter((m) => MATERIALS[m].price > 0 && (['erde', 'lehm', 'feldstein'].includes(m) || (game.s.stats.found || {})[m])).map((m) => `${tn(MATERIALS[m].name)} ${game.sellPrice(m).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 3 })} €/kg`).join(' · '));
       b.appendChild(prices);
       const foot = h('div', 'foot');
@@ -229,6 +231,69 @@ export class UI {
     p.onclick = onClick;
     this.overlay.appendChild(p); this.overlay.classList.remove('hidden');
     this.panel = { kind: 'click', el: p, rebuild() {} };
+  }
+
+  // trader orders (shown in the overview and at the buyer)
+  ordersHtml(game) {
+    const de = getLang() === 'de', s = game.s;
+    if (!s.orders.length) return `<p class="empty">${de ? (s.day < 2 ? 'Ab Tag 2 bieten die Händler jeden Morgen neue Aufträge an.' : 'Gerade keine Aufträge – morgen früh gibt es neue.') : (s.day < 2 ? 'From day 2 the traders offer new orders every morning.' : 'No orders right now – new ones tomorrow morning.')}</p>`;
+    return `<div class="orders">${s.orders.map((o) => {
+      const left = o.until - s.day, pct = Math.round(o.done / o.kg * 100);
+      return `<div class="order"><div class="ico">${icon(o.mat)}</div><div class="info"><div class="nm">${fmtKgUi(o.kg)} ${tn(MATERIALS[o.mat].name)} <span class="lvl">${left <= 0 ? (de ? 'heute letzter Tag' : 'last day today') : (de ? `noch ${left} Tag${left > 1 ? 'e' : ''}` : `${left} day${left > 1 ? 's' : ''} left`)}</span></div>
+        <div class="bar"><i style="width:${pct}%"></i></div><div class="st">${fmtKgUi(o.done)} / ${fmtKgUi(o.kg)} · ${de ? 'Bonus' : 'bonus'} <b>${eur(o.reward)}</b> ${de ? 'zusätzlich zum Verkaufspreis' : 'on top of the sale price'}</div></div></div>`;
+    }).join('')}</div>`;
+  }
+  // operations overview (Tab)
+  openOverview(game, data, onClose) {
+    const de = getLang() === 'de';
+    this.openPanel('overview', de ? 'Betriebsübersicht' : 'Operations overview', `${t('day')} ${game.s.day} · ${eur(game.s.money)}`, (b) => {
+      const inc = game.incomeRate(), st = game.s.stats;
+      const nf = (v) => Math.round(v).toLocaleString(de ? 'de-DE' : 'en-US');
+      const sec = (title, html) => { const d = h('div', 'ovsec'); d.innerHTML = `<h3>${title}</h3>${html}`; b.appendChild(d); };
+      sec(de ? 'Einnahmen' : 'Income', `<p><b>${eur(inc.perHour)}</b> ${de ? 'pro Stunde (letzte 10 Minuten)' : 'per hour (last 10 minutes)'} · ${de ? 'davon automatisch' : 'automatic'} ${Math.round(inc.autoShare * 100)} %</p>
+        <p class="st">${de ? 'Insgesamt verdient' : 'Earned in total'} ${eur(st.earned)} · ${de ? 'verkauft' : 'sold'} ${nf(st.soldKg)} kg · ${de ? 'tiefster Punkt' : 'deepest point'} ${nf(st.maxDepth || 0)} m · ${de ? 'Aufträge erfüllt' : 'orders done'} ${st.orders || 0}</p>`);
+      sec(de ? 'Aufträge' : 'Orders', this.ordersHtml(game));
+      sec(de ? 'Stromnetze' : 'Power grids', data.grids.length ? data.grids.map((g, i) => {
+        const pct = g.cap > 0 ? Math.min(100, Math.round(g.used / g.cap * 100)) : 100;
+        const src = [g.gens && `${g.gens}× ${de ? 'Generator' : 'generator'} (${nf(g.fuel)} kg ${de ? 'Kohle' : 'coal'})`, g.wind && `${g.wind}× ${de ? 'Windrad' : 'turbine'} (Wind ${g.windPct} %)`, g.geo && `${g.geo}× ${de ? 'Erdwärme' : 'geothermal'}`, g.batts && `${g.batts}× Akku${g.batt !== null ? ` ${Math.round(g.batt * 100)} %` : ''}`].filter(Boolean).join(' · ');
+        return `<div class="grid"><div class="nm">${de ? 'Netz' : 'Grid'} ${i + 1} <span class="lvl">${nf(g.depth)} m</span></div><div class="bar ${pct >= 95 ? 'hot' : ''}"><i style="width:${pct}%"></i></div><div class="st">${nf(g.used)} / ${nf(g.cap)} kW · ${src || (de ? 'kein Erzeuger' : 'no source')}</div></div>`;
+      }).join('') : `<p class="empty">${de ? 'Noch kein Stromnetz.' : 'No power grid yet.'}</p>`);
+      sec(de ? 'Störungen' : 'Problems', data.issues.length ? `<ul class="issues">${data.issues.map((x) => `<li><b>${x.name}</b> · ${nf(x.depth)} m – ${x.msg}</li>`).join('')}</ul>` : `<p class="empty">${de ? 'Alles läuft. 👍' : 'Everything is running. 👍'}</p>`);
+      const btns = h('div', 'menubtns'); const ok = h('button', 'buy big', 'OK'); ok.onclick = () => this.close(); btns.appendChild(ok); b.appendChild(btns);
+    }, onClose);
+  }
+  // side view of the mine (M): dug rock, lifts, tracks, machines, you
+  openMap(data, onClose) {
+    const de = getLang() === 'de';
+    this.openPanel('minemap', de ? 'Karte der Mine (Seitenansicht)' : 'Mine map (side view)', de ? 'Tiefe logarithmisch: oben fein, unten gestaucht' : 'Depth is logarithmic: fine at the top, compressed below', (b) => {
+      const W = 560, H = 900, cv = h('canvas'); cv.width = W; cv.height = H; cv.className = 'mapcv';
+      const g = cv.getContext('2d'), X = (v) => 60 + (v + 25 + (data.axis === 'z' ? 0 : 0)) / 50 * (W - 80), Y = (d) => 20 + 300 * Math.log10(1 + Math.max(0, d) / 5);
+      // regions
+      let prev = 0;
+      data.regions.forEach((r, i) => { const y0 = Y(prev), y1 = Y(r.to); g.fillStyle = i % 2 ? '#2a2f35' : '#23282d'; g.fillRect(60, y0, W - 80, y1 - y0); g.fillStyle = '#9aa3ad'; g.font = '11px sans-serif'; g.fillText(tn(r.name), 64, y0 + 12); prev = r.to; });
+      // depth scale
+      g.fillStyle = '#c9d1d9'; g.font = '11px sans-serif'; g.textAlign = 'right';
+      for (const d of [0, 10, 25, 50, 100, 250, 500, 1000, 2000, 3000]) { g.fillText(d + ' m', 54, Y(d) + 4); g.fillRect(56, Y(d), 4, 1); }
+      g.textAlign = 'left';
+      // dug cells
+      g.fillStyle = '#d9b26a';
+      for (let i = 0; i < data.dug.length; i += 2) g.fillRect(X(data.dug[i]) - 1, Y(data.dug[i + 1]) - 1, 2.4, 2.4);
+      // objects
+      for (const o of data.objs) {
+        if (o.t === 'aufzug') { g.strokeStyle = '#7fb3ff'; g.lineWidth = 2; g.beginPath(); g.moveTo(X(o.a), Y(o.d)); g.lineTo(X(o.a), Y(o.d2)); g.stroke(); }
+        else if (o.t === 'gleis') { g.fillStyle = '#ffcc33'; g.fillRect(X(o.a) - 2, Y(o.d) - 1, 4, 2); }
+        else { g.fillStyle = o.c || '#e0a21a'; g.fillRect(X(o.a) - 2.5, Y(o.d) - 2.5, 5, 5); }
+      }
+      // player
+      g.fillStyle = '#ff4d4d'; g.beginPath(); const px = X(data.player.a), py = Y(data.player.d); g.moveTo(px, py - 7); g.lineTo(px - 5, py + 3); g.lineTo(px + 5, py + 3); g.fill();
+      b.appendChild(cv);
+      const leg = h('p', 'st'); leg.innerHTML = `<span style="color:#ff4d4d">▲</span> ${de ? 'Du' : 'You'} · <span style="color:#d9b26a">■</span> ${de ? 'gegraben' : 'dug'} · <span style="color:#7fb3ff">│</span> ${de ? 'Aufzug' : 'lift'} · <span style="color:#ffcc33">▬</span> ${de ? 'Gleis' : 'track'} · <span style="color:#e0a21a">■</span> ${de ? 'Maschine' : 'machine'} · ${de ? 'Blick' : 'view'}: ${data.axis === 'z' ? (de ? 'von der Seite (Nord–Süd)' : 'from the side (north–south)') : (de ? 'von vorne (West–Ost)' : 'from the front (west–east)')}`;
+      b.appendChild(leg);
+      const btns = h('div', 'menubtns');
+      const sw = h('button', 'buy big ghost', de ? 'Blickrichtung wechseln' : 'Switch view'); sw.onclick = () => { if (data.swap) { this.close(); data.swap(); } };
+      const ok = h('button', 'buy big', 'OK'); ok.onclick = () => this.close();
+      btns.append(sw, ok); b.appendChild(btns);
+    }, onClose);
   }
 
   // sorter: tick per material which side it leaves on (unticked = straight on)

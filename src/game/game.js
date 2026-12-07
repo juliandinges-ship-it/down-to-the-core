@@ -24,6 +24,7 @@ export function newState(seed, name) {
     tutorial: { enabled: true, step: 0 }, goal: 0,
     pos: null, yaw: 0, created: Date.now(),
     meta: { shards: 0, runs: 1, perks: {}, best: { depth: 0, earned: 0 } },   // survives a restart with bonus
+    orders: [], orderDay: 0, nextOrder: 1,
   };
 }
 
@@ -268,6 +269,54 @@ export class Game {
     const i = Object.keys(MATERIALS).indexOf(matId);
     return (1 + 0.06 * Math.sin(this.s.day * 1.7 + i * 2.1)) * (1 + 0.04 * this.s.skills.handel);
   }
+  // ---- sales log (income rate) and trader orders ----
+  recordSale(m, kg, euro, auto) {
+    if (!this.sales) this.sales = [];
+    this.sales.push([this.clock || 0, euro, auto ? 1 : 0]);
+    while (this.sales.length && this.sales[0][0] < (this.clock || 0) - 900) this.sales.shift();
+    for (const o of this.s.orders) {
+      if (o.mat !== m || o.done >= o.kg) continue;
+      o.done = r3(Math.min(o.kg, o.done + kg));
+      if (o.done >= o.kg) {
+        this.s.money = Math.round((this.s.money + o.reward) * 100) / 100;
+        this.s.stats.earned = Math.round((this.s.stats.earned + o.reward) * 100) / 100;
+        this.s.stats.orders = (this.s.stats.orders || 0) + 1;
+        this.emit({ type: 'orderDone', order: o });
+      }
+    }
+    this.s.orders = this.s.orders.filter((o) => o.done < o.kg);
+  }
+  // € per hour of play over the last 10 minutes (real time)
+  incomeRate() {
+    const now = this.clock || 0, from = Math.max(0, now - 600);
+    let e = 0, a = 0; for (const [t, v, au] of this.sales || []) if (t >= from) { e += v; if (au) a += v; }
+    const span = Math.max(60, Math.min(600, now));
+    return { perHour: e / span * 3600, autoShare: e > 0 ? a / e : 0 };
+  }
+  orderTick() {
+    const s = this.s;
+    const before = s.orders.length;
+    s.orders = s.orders.filter((o) => o.until >= s.day);
+    if (s.orders.length < before) this.emit({ type: 'orderExpired' });
+    if (s.orderDay === s.day || s.day < 2) return;
+    s.orderDay = s.day;
+    // what can be ordered: materials you have found and that are worth something
+    const found = Object.keys(s.stats.found || {}).filter((m) => MATERIALS[m] && MATERIALS[m].price > 0.3 && !['erde', 'schotter', 'grundgestein'].includes(m));
+    if (!found.length) return;
+    const daily = Math.max(150, (s.stats.earned || 0) / Math.max(1, s.day - 1));
+    let added = 0;
+    while (s.orders.length < 3) {
+      const m = found[Math.floor(Math.random() * found.length)];
+      if (s.orders.some((o) => o.mat === m)) { if (found.length <= s.orders.length) break; continue; }
+      // worth about a third of a day's income, but never more kilos than you sell in ~half a day
+      const dailyKg = Math.max(80, (s.stats.soldKg || 0) / Math.max(1, s.day - 1));
+      const kg = Math.max(10, Math.round(Math.min(daily * (0.25 + Math.random() * 0.35) / MATERIALS[m].price, dailyKg * 0.5) / 5) * 5);
+      const reward = Math.round(kg * MATERIALS[m].price * 0.5 / 10) * 10 + 20;
+      s.orders.push({ id: s.nextOrder++, mat: m, kg, done: 0, reward, until: s.day + 2 + Math.floor(Math.random() * 3) });
+      added++;
+    }
+    if (added) this.emit({ type: 'orders', n: added });
+  }
   perk(id) { return (this.s.meta && this.s.meta.perks && this.s.meta.perks[id]) || 0; }
   sellPrice(matId) { return Math.round(MATERIALS[matId].price * this.priceFactor(matId) * (1 + 0.05 * this.perk('kontakte')) * 1000) / 1000; }
 
@@ -275,6 +324,8 @@ export class Game {
     const s = this.s;
     s.minute += dt * DAY_MINUTES / REAL_SECONDS_PER_DAY;
     if (s.minute >= DAY_MINUTES) { s.minute -= DAY_MINUTES; s.day++; this.emit({ type: 'newDay', day: s.day }); }
+    this.clock = (this.clock || 0) + dt;
+    if (this.orderT === undefined || (this.orderT -= dt) <= 0) { this.orderT = 5; this.orderTick(); }
     this.digCooldown = Math.max(0, this.digCooldown - dt);
   }
 
@@ -327,7 +378,7 @@ export class Game {
         if (!this.isOpen()) return this.fail('closed');
         const loads = this.sellLoads(cmd.near || []);
         let total = 0, kg = 0;
-        for (const L of loads) for (const m in L) { total += L[m] * this.sellPrice(m); kg += L[m]; if (m === 'kernmetall') s.stats.coreSold = r3((s.stats.coreSold || 0) + L[m]); }
+        for (const L of loads) for (const m in L) { const e = L[m] * this.sellPrice(m); total += e; kg += L[m]; if (m === 'kernmetall') s.stats.coreSold = r3((s.stats.coreSold || 0) + L[m]); this.recordSale(m, L[m], e, false); }
         if (kg <= 0) return this.fail('nothingToSell');
         total = Math.round(total * 100) / 100;
         s.money = Math.round((s.money + total) * 100) / 100;

@@ -19,10 +19,11 @@ import { Input } from './core/input.js';
 import { initAudio, sfx, setVolume, setAmbience, setLiftHum, setGenHum } from './core/audio.js';
 import { Game, newState, normalizeState, prestigeState } from './game/game.js';
 import { migrateLocal, listSlots, loadSlot, saveSlot, deleteSlot, exportSlot, importFile, lastSlot, SLOTS } from './core/storage.js';
-import { TOOLS, MATERIALS, PLACEABLES, CONTAINERS, GOALS, regionAt } from './data/catalog.js';
+import { TOOLS, MATERIALS, PLACEABLES, CONTAINERS, GOALS, regionAt, REGIONS } from './data/catalog.js';
 import { Builder } from './game/building.js';
 import { Rails, RAIL, railLoad } from './game/rails.js';
 import { OreScan, SCAN } from './render/scan.js';
+import { collectIssues, gridSummary } from './game/overview.js';
 import { ContainerViews, loadMat } from './game/containers.js';
 import { icon } from './ui/icons.js';
 import { UI, eur, kg as fmtKg } from './ui/ui.js';
@@ -260,6 +261,8 @@ async function buildGame(state) {
       setTimeout(() => { ui.close(); const vox = grid.exportPages(); doSave(true).finally(() => { state.vox = vox; startGame(state, slot); }); }, 600);
     }
     if (ev.type === 'found' && !['erde', 'lehm', 'feldstein'].includes(ev.mat)) ui.toast(`${t('newMaterial')}: ${tn(MATERIALS[ev.mat].name)} · ${eur(game.sellPrice(ev.mat))}/kg`, 'good');
+    if (ev.type === 'orders') ui.toast(t('newOrders'), 'good');
+    if (ev.type === 'orderDone') { ui.toast(`${t('orderDone')}: ${tn(MATERIALS[ev.order.mat].name)} · +${eur(ev.order.reward)}`, 'good'); sfx.coins(); }
     if (ev.type === 'coupled') { ui.toast(t('coupled'), 'good'); sfx.liftClunk(); }
     if (ev.type === 'tbm' && ev.core) ui.toast(t('tbmCore'), 'good');
     if (ev.type === 'goal') { ui.toast(`✓ ${t('goalDone')}${ev.goal.reward ? ' · +' + eur(ev.goal.reward) : ''}`, 'good'); sfx.coins(); }
@@ -322,7 +325,7 @@ async function buildGame(state) {
     else game.dispatch(cmd);
     ui.refresh();
   };
-  window.__dttc = { game, ui, act, openShop: () => ui.openShop(game, act, relockAfterClose), openBuyer: () => ui.openBuyer(game, act, relockAfterClose, scaleNear), openMenu: () => openMenu(), state, rails, builder, grid, save: (q) => doSave(q) };
+  window.__dttc = { game, ui, act, openShop: () => ui.openShop(game, act, relockAfterClose), openBuyer: () => ui.openBuyer(game, act, relockAfterClose, scaleNear), openMenu: () => openMenu(), state, rails, builder, grid, save: (q) => doSave(q), overview: () => openOverview(), map: () => openMap() };
 
   // interaction & menus
   let menuOpen = false;
@@ -343,6 +346,39 @@ async function buildGame(state) {
   const onPageHide = () => doSave(true, true);
   document.addEventListener('visibilitychange', onHide);
   addEventListener('pagehide', onPageHide);
+  // operations overview (Tab) and mine map (M)
+  const openOverview = () => {
+    const H = (p) => grid.heightAt(p.x, p.z) - p.y;
+    const issues = collectIssues(game, logi, rails).map((x) => ({ name: tn((PLACEABLES.find((q) => q.id === x.p.t) || { name: { de: x.p.t, en: x.p.t } }).name), depth: Math.max(0, H(x.p)), msg: t('issue_' + x.kind) }));
+    const grids = gridSummary(game).map((g) => ({ ...g, depth: Math.max(0, H(g)) }));
+    input.unlock(); ui.openOverview(game, { issues, grids }, relockAfterClose);
+  };
+  let mapAxis = 'x';
+  const openMap = () => {
+    // dug rock from the stored pages: air where there was rock, projected on the chosen axis
+    const dug = [], seen = new Set(), vs = grid.vs;
+    for (const [key, pg] of grid.pages) {
+      const pi = key % 64, pk = Math.floor(key / 64) % 64, pj = Math.floor(key / 4096);
+      for (let idx = 0; idx < 4096; idx += 1) {
+        if (pg[idx] > 0) continue;
+        const li = idx & 15, lj = (idx >> 4) & 15, lk = idx >> 8, i = pi * 16 + li, j = pj * 16 + lj, k = pk * 16 + lk;
+        if (grid.base(i, j, k) <= 0) continue; // was air anyway
+        const x = grid.x0 + i * vs, y = grid.y0 + j * vs, z = grid.z0 + k * vs, a = mapAxis === 'x' ? x : z;
+        const d = grid.heightAt(x, z) - y, cell = Math.round(a * 2) + ':' + Math.round(Math.log10(1 + Math.max(0, d) / 5) * 300);
+        if (seen.has(cell)) continue; seen.add(cell); dug.push(a, d);
+      }
+    }
+    const objs = [];
+    for (const o of builder.objs) {
+      const p = o.p; if (!p) continue;
+      const a = mapAxis === 'x' ? p.x : p.z, d = grid.heightAt(p.x, p.z) - p.y;
+      if (p.t === 'aufzug') objs.push({ t: 'aufzug', a, d, d2: d - (o.lift ? o.lift.bottom : 0) });
+      else if (p.t === 'gleis' || p.t === 'gleis_kurve') objs.push({ t: 'gleis', a, d });
+      else if (!['leiter', 'stuetze', 'grubenlampe', 'baustrahler', 'verteiler'].includes(p.t)) objs.push({ t: p.t, a, d, c: ['generator', 'windrad', 'akku', 'geothermie'].includes(p.t) ? '#7be07b' : '#e0a21a' });
+    }
+    input.unlock();
+    ui.openMap({ dug, objs, regions: REGIONS, axis: mapAxis, player: { a: mapAxis === 'x' ? ctrl.x : ctrl.z, d: grid.heightAt(ctrl.x, ctrl.z) - ctrl.y }, swap: () => { mapAxis = mapAxis === 'x' ? 'z' : 'x'; openMap(); } }, relockAfterClose);
+  };
   // restart with bonus: new world, Kernsplitter and perks carry over
   const openPrestige = () => {
     menuOpen = false; input.unlock();
@@ -432,7 +468,9 @@ async function buildGame(state) {
         if (s.gear.includes('taschenlampe')) { flashlight = !flashlight; ui.toast(flashlight ? t('flashOn') : t('flashOff')); sfx.click(); }
         else ui.toast(t('noFlash'), 'bad');
       }
-      if (input.hit('KeyG') && (s.skills.geologe || 0) > 0) {
+      if (input.hitAction('inventory') && !builder.active) openOverview();
+      if (input.hit('KeyM') && !builder.active) openMap();
+      if (input.hit('KeyV') && (s.skills.geologe || 0) > 0) {
         if (oreScan.cool > 0) ui.toast(t('scanWait').replace('{s}', Math.ceil(oreScan.cool)));
         else {
           const n = oreScan.scan((x, y, z) => grid.solid(x, y, z), (x, y, z) => gen.materialAt(x, y, z, grid.heightAt(x, z)), ctrl.x, ctrl.y + 1, ctrl.z, SCAN.ranges[s.skills.geologe]);
@@ -715,6 +753,7 @@ async function buildGame(state) {
       else if (near && near.id === 'buyer') { ui.openBuyer(game, act, relockAfterClose, scaleNear); input.unlock(); }
       else if (near && near.id === 'house') doSave();
     } else if (!playing && ui.isOpen() && (ui.panel.kind === 'shop' || ui.panel.kind === 'buyer') && input.hit('KeyE')) ui.close();
+    else if (!playing && ui.isOpen() && ((ui.panel.kind === 'overview' && input.hit('Tab')) || (ui.panel.kind === 'minemap' && input.hit('KeyM'))) && performance.now() - (ui.openedAt || 0) > 250) ui.close();
 
     // --- character animation & held items ---
     setTool(rig, scene, s.tool);

@@ -146,7 +146,7 @@ export const SKILLS = [
   { id: 'zaehigkeit', name: { de: 'Zähigkeit', en: 'Toughness' },  desc: { de: '−10 % Schaden durch Wasser, Gas, Hitze, Stürze und Einstürze, Luft reicht länger', en: '−10 % damage from water, gas, heat, falls and cave-ins, air lasts longer' }, max: 5, base: 400, mult: 2.5 },
   { id: 'erzgespuer', name: { de: 'Erzgespür', en: 'Ore sense' }, desc: { de: '+3 % mehr Erz und Edelsteine pro Schlag (nicht bei Erde und Gestein)', en: '+3 % more ore and gems per strike (not soil or plain rock)' }, max: 5, base: 150, mult: 2.4 },
   { id: 'technik',   name: { de: 'Technik', en: 'Engineering' },   desc: { de: '+5 % Leistung aller Stromerzeuger, Kohle reicht 5 % länger', en: '+5 % output of all power sources, coal lasts 5 % longer' }, max: 5, base: 2000, mult: 2.6 },
-  { id: 'geologe',   name: { de: 'Geologe', en: 'Geologist' },     desc: { de: 'Taste G: zeigt kurz, wo wertvolles Erz im Fels steckt (Reichweite 4 / 7 / 10 m)', en: 'Key G: briefly shows where valuable ore hides in the rock (range 4 / 7 / 10 m)' }, max: 3, base: 1000, mult: 6 },
+  { id: 'geologe',   name: { de: 'Geologe', en: 'Geologist' },     desc: { de: 'Taste V: zeigt kurz, wo wertvolles Erz im Fels steckt (Reichweite 4 / 7 / 10 m)', en: 'Key V: briefly shows where valuable ore hides in the rock (range 4 / 7 / 10 m)' }, max: 3, base: 1000, mult: 6 },
 ];
 // ---- Ziele: immer genau eines ist aktiv; check(s) prüft den Spielstand, reward in €. (Plan: docs/SPIELPLAN.md)
 const anyCont = (s, f) => s.conts.some(f);

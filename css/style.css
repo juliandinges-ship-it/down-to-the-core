@@ -126,3 +126,15 @@ kbd { display: inline-block; min-width: 22px; text-align: center; background: va
 .slot .sb { display: flex; gap: 6px; flex-wrap: wrap; }
 .buy.sm { padding: 5px 10px; font-size: 12.5px; }
 .startbox { max-height: 94vh; overflow-y: auto; }
+/* overview / orders / map */
+.panel.overview .body, .panel.minemap .body { max-height: 74vh; overflow-y: auto; }
+.ovsec { margin-bottom: 14px; } .ovsec h3 { font-size: 14px; margin: 0 0 6px; color: var(--acc2); }
+.ovsec p { margin: 2px 0; font-size: 14px; } .ovsec .st, .order .st, .grid .st { font-size: 12px; color: var(--mut); }
+.orders { display: flex; flex-direction: column; gap: 8px; }
+.order { display: grid; grid-template-columns: 40px 1fr; gap: 10px; align-items: center; background: #ffffff07; border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; }
+.order .ico { width: 40px; height: 40px; } .order .nm, .grid .nm { font-weight: 700; font-size: 14px; }
+.bar { height: 7px; background: #ffffff14; border-radius: 4px; overflow: hidden; margin: 4px 0; } .bar i { display: block; height: 100%; background: var(--acc); }
+.bar.hot i { background: #d9534f; }
+.grid { margin-bottom: 8px; }
+.issues { margin: 0; padding-left: 18px; font-size: 13px; } .issues li { margin: 3px 0; }
+.mapcv { width: 100%; max-width: 560px; display: block; margin: 0 auto 6px; border-radius: 8px; background: #1b1f23; }

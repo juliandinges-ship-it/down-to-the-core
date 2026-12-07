@@ -1,0 +1,40 @@
+// Operations overview: what is earning money, how the power grids are doing and which machines are stuck.
+import { LOGI, ports } from './logistics.js';
+import { POWER } from './power.js';
+
+const cap = { trichter: LOGI.hopperCap, band: LOGI.beltCap, sieb: LOGI.sieveCap, brecher: 60, sortierer2: 40, sortierer3: 40 };
+const sum = (L) => { let s = 0; for (const k in L || {}) s += L[k]; return s; };
+
+// problems: [{ p, kind }] – kind is an i18n key suffix (issue_*)
+export function collectIssues(game, logi, rails) {
+  const s = game.s, out = [], add = (p, kind) => out.push({ p, kind });
+  const nodes = logi.nodes();
+  for (const p of s.placed) {
+    switch (p.t) {
+      case 'generator': if ((p.fuel || 0) <= 0) add(p, 'genEmpty'); else if (p.fuel < 5) add(p, 'genLow'); break;
+      case 'trichter': case 'band': case 'sieb': case 'brecher': case 'sortierer2': case 'sortierer3': {
+        const full = sum(p.load) >= cap[p.t] * 0.9;
+        if (p.st === 'noPower') add(p, 'noPower'); else if (p.st === 'lowPower') add(p, 'lowPower');
+        else if (ports(p).out && !logi.targetOf(p, nodes)) { if (sum(p.load) > 0) add(p, 'noOutput'); }
+        else if (full) add(p, 'blocked');
+        break;
+      }
+      case 'pumpe': case 'luefter': if (p.pw === false) add(p, 'noPower'); break;
+      case 'tbm': if (p.on && ['noPower', 'lowPower', 'full'].includes(p.state)) add(p, p.state === 'full' ? 'tbmFull' : p.state); break;
+      case 'lok': if (p.on && ['noPower', 'lowPower', 'noTarget', 'noCart', 'noTrack'].includes(p.st)) add(p, 'loco_' + p.st); break;
+      default: break;
+    }
+  }
+  void rails;
+  return out;
+}
+// grids for the overview: [{ used, cap, batt, gens, wind, geo, fuel }]
+export function gridSummary(game) {
+  return game.power.grids.map((g) => ({
+    used: g.last || 0, cap: g.cap || 0, batt: g.batt, x: g.nodes[0].x, y: g.nodes[0].y, z: g.nodes[0].z,
+    gens: g.nodes.filter((n) => n.t === 'generator').length, wind: g.nodes.filter((n) => n.t === 'windrad').length,
+    geo: g.nodes.filter((n) => n.t === 'geothermie').length, batts: g.nodes.filter((n) => n.t === 'akku').length,
+    fuel: g.nodes.filter((n) => n.t === 'generator').reduce((a, n) => a + (n.fuel || 0), 0),
+    windPct: Math.round(game.power.wind * 100), max: POWER,
+  }));
+}

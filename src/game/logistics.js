@@ -182,7 +182,7 @@ export class Logistics {
       let total = 0, kg = 0;
       for (const st of nodes) {
         if (st.t !== 'station') continue;
-        for (const m in st.load) { total += st.load[m] * this.game.sellPrice(m) * (1 - LOGI.sellFee); kg += st.load[m]; if (m === 'kernmetall') s.stats.coreSold = r3((s.stats.coreSold || 0) + st.load[m]); }
+        for (const m in st.load) { const e = st.load[m] * this.game.sellPrice(m) * (1 - LOGI.sellFee); total += e; kg += st.load[m]; if (m === 'kernmetall') s.stats.coreSold = r3((s.stats.coreSold || 0) + st.load[m]); if (this.game.recordSale) this.game.recordSale(m, st.load[m], e, true); }
         st.load = {};
       }
       if (kg > 0) {
