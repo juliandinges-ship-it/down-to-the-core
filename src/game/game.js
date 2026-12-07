@@ -515,6 +515,9 @@ export class Game {
   sellLoads(nearUids) {
     const L = [this.s.carry];
     for (const c of this.s.conts) if (c.where === 'hand' || nearUids.includes(c.uid)) L.push(c.load);
+    // mine carts standing next to the buyer's scale are sold too
+    const B = LAYOUT.buyerScale;
+    if (B) for (const p of this.s.placed) if (p.t === 'lore' && p.load && Math.hypot(p.x - B.x, p.z - B.z) < 8) L.push(p.load);
     return L;
   }
 
