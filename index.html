@@ -14,9 +14,13 @@
         if (box.children.length > 5) return;
         var d = document.createElement('div'); d.textContent = '⚠ ' + msg; box.appendChild(d);
       }
-      window.__dttcError = show;
-      window.addEventListener('error', function (e) { show((e.message || 'Fehler') + (e.filename ? '\n' + e.filename.split('/').pop() + ':' + e.lineno : '')); });
-      window.addEventListener('unhandledrejection', function (e) { show('Promise: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)); });
+      // error log for the bug report (F9): errors, failed promises, console errors/warnings
+      var log = window.__dttcLog = [];
+      function rec(kind, msg) { log.push({ t: new Date().toISOString().slice(11, 19), kind: kind, msg: String(msg).slice(0, 600) }); if (log.length > 60) log.shift(); }
+      window.__dttcError = function (m) { rec('error', m); show(m); };
+      window.addEventListener('error', function (e) { var m = (e.message || 'Fehler') + (e.filename ? '\n' + e.filename.split('/').pop() + ':' + e.lineno + ':' + e.colno : '') + (e.error && e.error.stack ? '\n' + e.error.stack.split('\n').slice(0, 4).join('\n') : ''); rec('error', m); show((e.message || 'Fehler') + (e.filename ? '\n' + e.filename.split('/').pop() + ':' + e.lineno : '')); });
+      window.addEventListener('unhandledrejection', function (e) { var m = 'Promise: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason); rec('error', m); show(m); });
+      ['error', 'warn'].forEach(function (k) { var o = console[k]; console[k] = function () { try { rec(k, Array.prototype.map.call(arguments, function (a) { return a && a.stack ? a.stack : (typeof a === 'object' ? JSON.stringify(a) : String(a)); }).join(' ')); } catch (x) {} return o.apply(console, arguments); }; });
     })();
   </script>
 </head>

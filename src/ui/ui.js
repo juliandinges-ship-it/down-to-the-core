@@ -233,6 +233,24 @@ export class UI {
     this.panel = { kind: 'click', el: p, rebuild() {} };
   }
 
+  // bug report: text to copy or save
+  openReport(text, onClose) {
+    const de = getLang() === 'de';
+    this.openPanel('report', de ? 'Fehlerbericht' : 'Bug report', de ? 'Kopieren und an Claude schicken – gern mit einem Screenshot und ein paar Worten, was passiert ist.' : 'Copy and send it – ideally with a screenshot and a few words on what happened.', (b) => {
+      const ta = h('textarea', 'reporttxt'); ta.value = text; ta.readOnly = true; b.appendChild(ta);
+      const btns = h('div', 'menubtns');
+      const cp = h('button', 'buy big', de ? 'Kopieren' : 'Copy');
+      cp.onclick = async () => {
+        let ok = false;
+        try { await navigator.clipboard.writeText(text); ok = true; } catch (e) { ta.select(); try { ok = document.execCommand('copy'); } catch (x) { ok = false; } }
+        this.toast(ok ? (de ? 'Bericht kopiert' : 'Report copied') : (de ? 'Kopieren ging nicht – Text markieren und Strg+C' : 'Copy failed – select the text and press Ctrl+C'), ok ? 'good' : 'bad');
+      };
+      const sv = h('button', 'buy big ghost', de ? 'Als Datei speichern' : 'Save as file');
+      sv.onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' })); a.download = `dttc-fehlerbericht-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.txt`; document.body.appendChild(a); a.click(); a.remove(); };
+      const ok = h('button', 'buy big ghost', de ? 'Schließen' : 'Close'); ok.onclick = () => this.close();
+      btns.append(cp, sv, ok); b.appendChild(btns);
+    }, onClose);
+  }
   // trader orders (shown in the overview and at the buyer)
   ordersHtml(game) {
     const de = getLang() === 'de', s = game.s;

@@ -138,3 +138,4 @@ kbd { display: inline-block; min-width: 22px; text-align: center; background: va
 .grid { margin-bottom: 8px; }
 .issues { margin: 0; padding-left: 18px; font-size: 13px; } .issues li { margin: 3px 0; }
 .mapcv { width: 100%; max-width: 560px; display: block; margin: 0 auto 6px; border-radius: 8px; background: #1b1f23; }
+.reporttxt { width: 100%; height: 46vh; background: #0f1215; color: #cfd6dd; border: 1px solid var(--line); border-radius: 8px; font: 12px/1.4 ui-monospace, Consolas, monospace; padding: 10px; resize: vertical; box-sizing: border-box; }

@@ -26,6 +26,8 @@
 - **Ducken** (C halten): niedrige Haltung, langsamer, kein Sprinten/Springen, Kamera tiefer; passt durch Tunnel ab ca. 1,2 m Höhe, Aufstehen nur mit genug Kopffreiheit
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
+- **Fehlerbericht (F9, auch im Menü):** Version, Browser, Grafikkarte, FPS (Durchschnitt und schlechteste 5 %), Spielstand, Position und Tiefe, Gebautes, Stromnetze, Störungen und die letzten Fehler/Warnungen mit Fundstelle – „Kopieren“ oder „Als Datei speichern“. Im Testmodus ist „+1 Stunde“ deshalb von F9 auf **F6** gewandert
+- **Tests im Projekt:** 17 Testdateien (Aufzug, Einsturz, Gefahren, Förderkette, Auto-Aufzug, Sortierung, Bahn, Bahn → Aufzug, Gleisboden, Tunnelbohrmaschine, Stromnetz, Aufträge, Neustart-Bonus, Spielstände, Anschluss-Pfeile, Ziele, Grundlogik) prüfen sich selbst – `npm test`. Browser-Tests unter `tests/browser`
 - **Spielstände neu:** Die Welt wird nicht mehr als Liste aller Grabschläge gespeichert (wäre nach ca. 10–12 h Spielzeit am Browser-Limit gescheitert), sondern als veränderte Weltbereiche, gepackt. Ein großes Bergwerk braucht so unter 1 MB, Laden geht etwa 8× schneller. Gespeichert wird in der IndexedDB des Browsers (viel mehr Platz)
 - **3 Speicherplätze** im Startmenü: Laden, Neues Spiel, Löschen, **Exportieren/Importieren als Datei** (Sicherung, später Umzug in die Steam-Version). Der bisherige Spielstand landet automatisch in Platz 1
 - **Baumodus zeigt Anschlüsse:** Pfeile an allen Ein- und Ausgängen von Trichter, Band, Sieb, Brecher, Sortierer, Station und Tunnelbohrmaschine – grün = verbunden, rot = Ausgang führt ins Leere, blau = Eingang noch ungenutzt; offene Gleisenden gelb. Auch das Objekt in der Vorschau zeigt seine Anschlüsse

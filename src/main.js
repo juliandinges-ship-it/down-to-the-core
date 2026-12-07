@@ -287,6 +287,7 @@ async function buildGame(state) {
   });
   builder.rails = rails; builder.logi = logi;
   let pushCart = null, pushPrev = null, cullT = 0;
+  const fpsHist = [];
   let autoSoldAcc = 0, autoSoldT = 0;
   contViews.update();
   // position in front of the player on the ground (for putting containers down)
@@ -325,7 +326,7 @@ async function buildGame(state) {
     else game.dispatch(cmd);
     ui.refresh();
   };
-  window.__dttc = { game, ui, act, openShop: () => ui.openShop(game, act, relockAfterClose), openBuyer: () => ui.openBuyer(game, act, relockAfterClose, scaleNear), openMenu: () => openMenu(), state, rails, builder, grid, save: (q) => doSave(q), overview: () => openOverview(), map: () => openMap() };
+  window.__dttc = { game, ui, act, openShop: () => ui.openShop(game, act, relockAfterClose), openBuyer: () => ui.openBuyer(game, act, relockAfterClose, scaleNear), openMenu: () => openMenu(), state, rails, builder, grid, save: (q) => doSave(q), overview: () => openOverview(), map: () => openMap(), report: () => buildReport() };
 
   // interaction & menus
   let menuOpen = false;
@@ -346,6 +347,32 @@ async function buildGame(state) {
   const onPageHide = () => doSave(true, true);
   document.addEventListener('visibilitychange', onHide);
   addEventListener('pagehide', onPageHide);
+  // bug report (F9 / menu): everything needed to understand a problem, copy or save as file
+  const buildReport = () => {
+    const nf = (v, d = 0) => Number(v || 0).toFixed(d);
+    const fh = fpsHist.slice().sort((a, b) => a - b), avg = fh.length ? fh.reduce((a, b) => a + b, 0) / fh.length : 0;
+    let gpu = '-'; try { const gi = engine.getGlInfo(); gpu = `${gi.vendor} · ${gi.renderer} · WebGL ${engine.webGLVersion}`; } catch (e) { /* ignore */ }
+    const cnt = {}; for (const p of state.placed) cnt[p.t] = (cnt[p.t] || 0) + 1;
+    const grids = gridSummary(game).map((g, i) => `  Netz ${i + 1}: ${nf(g.used)} / ${nf(g.cap)} kW, ${g.gens} Gen. (${nf(g.fuel)} kg Kohle), ${g.wind} Windr., ${g.geo} Erdw., ${g.batts} Akku`).join('\n') || '  –';
+    const iss = collectIssues(game, logi, rails).map((x) => `  ${x.p.t} bei ${nf(x.p.x, 1)}/${nf(x.p.y, 1)}/${nf(x.p.z, 1)}: ${x.kind}`).join('\n') || '  –';
+    const log = (window.__dttcLog || []).slice(-25).map((e) => `  [${e.t}] ${e.kind}: ${e.msg}`).join('\n') || '  keine';
+    return [
+      `Down to the Core – Fehlerbericht`,
+      `Version ${VERSION} (${BUILD_TIME}) · ${new Date().toLocaleString('de-DE')}${DEV ? ' · DEV' : ''}`,
+      `Browser: ${navigator.userAgent}`,
+      `Grafik: ${gpu} · Stufe ${settings.quality} · Skalierung ${engine.getHardwareScalingLevel().toFixed(2)} · ${innerWidth}×${innerHeight}`,
+      `FPS (letzte ~30 s): Ø ${nf(avg)} · schlechteste 5 % ${nf(fh[Math.floor(fh.length * 0.05)] || 0)} · Draw Calls ${scene.getEngine()._drawCalls ? scene.getEngine()._drawCalls.current : '-'} · aktive Meshes ${scene.getActiveMeshes().length}`,
+      ``,
+      `Spielstand: Platz ${slot} · „${state.name}“ · Tag ${state.day} ${String(Math.floor(state.minute / 60)).padStart(2, '0')}:${String(Math.floor(state.minute % 60)).padStart(2, '0')} · ${nf(state.money, 2)} € · Durchgang ${(state.meta && state.meta.runs) || 1}`,
+      `Position: ${nf(ctrl.x, 2)} / ${nf(ctrl.y, 2)} / ${nf(ctrl.z, 2)} · Tiefe ${nf(grid.heightAt(ctrl.x, ctrl.z) - ctrl.y, 1)} m · max. ${nf(state.stats.maxDepth)} m · Gesundheit ${nf(state.health)} · Ausdauer ${nf(state.stamina)}`,
+      `Werkzeug ${state.tool} · Behälter ${game.held() ? game.held().id : '-'} · Baumodus ${builder.active ? 'an' : 'aus'} · Weltseiten ${grid.pages.size}`,
+      `Gebaut: ${Object.entries(cnt).map(([k, v]) => `${k} ${v}`).join(', ') || '-'}`,
+      `Stromnetze:\n${grids}`,
+      `Störungen:\n${iss}`,
+      `Fehler/Warnungen:\n${log}`,
+    ].join('\n');
+  };
+  const openReport = () => { input.unlock(); ui.openReport(buildReport(), relockAfterClose); };
   // operations overview (Tab) and mine map (M)
   const openOverview = () => {
     const H = (p) => grid.heightAt(p.x, p.z) - p.y;
@@ -402,6 +429,7 @@ async function buildGame(state) {
     // extra: rescue button
     const mb = document.querySelector('.panel.menu .menubtns');
     if (mb) { const b = document.createElement('button'); b.className = 'buy big ghost'; b.textContent = settings.lang === 'en' ? 'Back to house' : 'Zurück zum Haus'; b.onclick = () => { spawn(); ui.close(); }; mb.appendChild(b);
+      const rb = document.createElement('button'); rb.className = 'buy big ghost'; rb.textContent = settings.lang === 'en' ? 'Bug report (F9)' : 'Fehlerbericht (F9)'; rb.onclick = () => openReport(); mb.appendChild(rb);
       const pb = document.createElement('button'); pb.className = 'buy big ghost'; pb.textContent = settings.lang === 'en' ? 'Restart with bonus …' : 'Neustart-Bonus …'; pb.onclick = () => openPrestige(); mb.appendChild(pb); }
   };
   input.onLockChange = (locked) => { if (!locked && G && !ui.isOpen()) openMenu(); };
@@ -478,10 +506,11 @@ async function buildGame(state) {
         }
       }
       if (input.hit('F3')) { settings.showFps = !settings.showFps; settings.save(); }
+      if (input.hit('F9')) openReport();
       // ---- test mode (only with ?dev in the address) ----
       if (DEV) {
         if (input.hit('F8')) { s.money = Math.round((s.money + 1000) * 100) / 100; ui.toast('DEV: +1.000 €', 'good'); }
-        if (input.hit('F9')) { game.tick(3600 * 1200 / 86400 * 1); ui.toast('DEV: +1 Stunde', 'good'); }
+        if (input.hit('F6')) { game.tick(3600 * 1200 / 86400 * 1); ui.toast('DEV: +1 Stunde', 'good'); }
         if (input.hit('F7')) { devStamina = !devStamina; ui.toast('DEV: Unendliche Ausdauer ' + (devStamina ? 'an' : 'aus'), 'good'); }
         if (devStamina) s.stamina = game.maxStamina();
       }
@@ -816,6 +845,7 @@ async function buildGame(state) {
       if (fastT >= 6 && curScale > base.scale()) { curScale = Math.max(base.scale(), curScale - 0.1); engine.setHardwareScalingLevel(curScale); fastT = 0; }
     }
     fpsT -= dt;
+    fpsHist.push(dt > 0 ? 1 / dt : 60); if (fpsHist.length > 1800) fpsHist.shift();
     if (fpsT <= 0) { fpsT = 0.5; ui.fps(`${DEV ? 'DEV · ' : ''}${engine.getFps().toFixed(0)} FPS · ${engine.getHardwareScalingLevel().toFixed(2)}x${terrain.fellBack ? ' · flat' : ''}${perf ? ` · Frame ${perf.frameTimeCounter.lastSecAverage.toFixed(1)} ms · Render ${perf.renderTimeCounter.lastSecAverage.toFixed(1)} ms · Meshes ${perf.activeMeshesEvaluationTimeCounter.lastSecAverage.toFixed(1)} ms · DC ${perf.drawCallsCounter ? perf.drawCallsCounter.current : "-"} · Obj ${scene.getActiveMeshes().length}` : ''}`, settings.showFps); }
     saveT += dt;
     if (saveT > 60 && playing) { saveT = 0; doSave(true); }

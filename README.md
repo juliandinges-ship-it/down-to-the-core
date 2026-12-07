@@ -48,10 +48,14 @@ Adresse mit `?dev` öffnen: https://juliandinges-ship-it.github.io/down-to-the-c
 | Taste | Wirkung |
 |---|---|
 | F8 | +1.000 € |
-| F9 | Uhrzeit +1 Stunde |
+| F6 | Uhrzeit +1 Stunde |
 | F7 | Unendliche Ausdauer an/aus |
 
 Ohne `?dev` sind die Tasten wirkungslos (normales Spiel).
+
+**F9 (immer, auch ohne `?dev`): Fehlerbericht** – Version, Grafik, FPS, Position, Gebautes, Stromnetze, Störungen und die letzten Fehler. „Kopieren“ oder „Als Datei speichern“ und an Claude schicken. Auch im Menü (ESC) als Knopf.
+
+Alle Tests: `npm test` (bzw. `node tests/run.mjs`).
 
 ## Testaufgaben für Version 0.1
 
