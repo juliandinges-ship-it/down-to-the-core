@@ -58,6 +58,14 @@ check(s.placed[B.hoverIndex] && s.placed[B.hoverIndex].t === 'band', 'Band wird 
 const nB = s.placed.filter((p) => p.t === 'band').length;
 game.dispatch({ type: 'unplace', index: B.hoverIndex });
 check(s.placed.filter((p) => p.t === 'band').length === nB - 1, 'Band lässt sich mit X abbauen');
+// outside build mode: X works on things in reach, not on things far away
+B.active = false;
+const b2 = s.placed.find((p) => p.t === 'band');
+B.hoverOnly(at(b2.x, b2.z), b2.x, b2.y, b2.z - 2);
+check(s.placed[B.hoverIndex] === b2, 'außerhalb des Baumodus: Band in Reichweite anvisiert');
+B.hoverOnly(at(b2.x, b2.z), b2.x + 20, b2.y, b2.z);
+check(B.hoverIndex === -1, 'außerhalb des Baumodus: zu weit weg → nichts markiert');
+B.active = true;
 // outside the property, but inside the 140 m building area
 sel('gleis'); B.route = null;
 const ox = 60, oz = 40;

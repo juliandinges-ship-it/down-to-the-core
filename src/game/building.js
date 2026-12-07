@@ -128,36 +128,7 @@ export class Builder {
       if (!this.portView) this.portView = new PortView(this.scene);
       this.portView.show(this.portArrows(px, py, pz, prevTarget));
     }
-    // hover an existing object (for picking up): first what the crosshair really hits on the models …
-    let picked = false;
-    const R = this.pickRay;
-    if (R && this.scene && this.scene.pickWithRay && BABYLON.Ray) {
-      try {
-        const ray = new BABYLON.Ray(new BABYLON.Vector3(R.o.x, R.o.y, R.o.z), new BABYLON.Vector3(R.d.x, R.d.y, R.d.z), R.len);
-        const pi = this.scene.pickWithRay(ray, (m) => !!m.dttcObj && m.isEnabled());
-        if (pi && pi.hit === true && pi.pickedMesh && pi.pickedMesh.dttcObj && (!aim || aim.t === undefined || pi.distance <= aim.t + 0.4)) {
-          const i = this.game.s.placed.indexOf(pi.pickedMesh.dttcObj.p);
-          if (i >= 0) { this.hoverIndex = i; picked = true; }
-        }
-      } catch (e) { /* picking is optional */ }
-    }
-    // … otherwise the object closest to the aimed ground point
-    if (aim && !picked) {
-      let best = 1.0;
-      this.game.s.placed.forEach((p, i) => {
-        // long pieces (belts, tracks): distance to the whole piece, not just its middle
-        let c = p;
-        if (p.t === 'band' || isTrack(p.t)) {
-          const a = p.t === 'band' ? { x: p.x - Math.sin(p.yaw), z: p.z - Math.cos(p.yaw) } : pointAt(p, 0);
-          const b = p.t === 'band' ? { x: p.x + Math.sin(p.yaw), z: p.z + Math.cos(p.yaw) } : pointAt(p, pieceLen(p));
-          const vx = b.x - a.x, vz = b.z - a.z, L2 = vx * vx + vz * vz || 1;
-          const u = Math.max(0, Math.min(1, ((aim.x - a.x) * vx + (aim.z - a.z) * vz) / L2));
-          c = { x: a.x + vx * u, y: p.y, z: a.z + vz * u };
-        }
-        const d = Math.hypot(c.x - aim.x, c.z - aim.z) + Math.max(0, Math.abs(c.y - aim.y) - 1.5);
-        if (d < best) { best = d; this.hoverIndex = i; }
-      });
-    }
+    this.computeHover(aim);
     this.markHover();
     const it = this.selected();
     if (!it) { if (this.ghost) this.ghost.setEnabled(false); this.hidePool(); return; }
@@ -211,6 +182,48 @@ export class Builder {
     this.target = { item: it.id, x: aim.x, y: it.id === 'grubenlampe' ? aim.y : gy, z: aim.z, yaw, h: it.id === 'grubenlampe' ? encodeNormal(aim.n) : h };
   }
 
+  // which placed object is aimed at (for picking up) → this.hoverIndex
+  computeHover(aim, px, py, pz, maxReach = Infinity, near = 1.0) {
+    this.hoverIndex = -1;
+    // hover an existing object (for picking up): first what the crosshair really hits on the models …
+    let picked = false;
+    const R = this.pickRay;
+    if (R && this.scene && this.scene.pickWithRay && BABYLON.Ray) {
+      try {
+        const ray = new BABYLON.Ray(new BABYLON.Vector3(R.o.x, R.o.y, R.o.z), new BABYLON.Vector3(R.d.x, R.d.y, R.d.z), R.len);
+        const pi = this.scene.pickWithRay(ray, (m) => !!m.dttcObj && m.isEnabled());
+        if (pi && pi.hit === true && pi.pickedMesh && pi.pickedMesh.dttcObj && (!aim || aim.t === undefined || pi.distance <= aim.t + 0.4)) {
+          const i = this.game.s.placed.indexOf(pi.pickedMesh.dttcObj.p);
+          if (i >= 0) { this.hoverIndex = i; picked = true; }
+        }
+      } catch (e) { /* picking is optional */ }
+    }
+    // … otherwise the object closest to the aimed ground point
+    if (aim && !picked) {
+      let best = near;
+      this.game.s.placed.forEach((p, i) => {
+        // long pieces (belts, tracks): distance to the whole piece, not just its middle
+        let c = p;
+        if (p.t === 'band' || isTrack(p.t)) {
+          const a = p.t === 'band' ? { x: p.x - Math.sin(p.yaw), z: p.z - Math.cos(p.yaw) } : pointAt(p, 0);
+          const b = p.t === 'band' ? { x: p.x + Math.sin(p.yaw), z: p.z + Math.cos(p.yaw) } : pointAt(p, pieceLen(p));
+          const vx = b.x - a.x, vz = b.z - a.z, L2 = vx * vx + vz * vz || 1;
+          const u = Math.max(0, Math.min(1, ((aim.x - a.x) * vx + (aim.z - a.z) * vz) / L2));
+          c = { x: a.x + vx * u, y: p.y, z: a.z + vz * u };
+        }
+        const d = Math.hypot(c.x - aim.x, c.z - aim.z) + Math.max(0, Math.abs(c.y - aim.y) - 1.5);
+        if (d < best) { best = d; this.hoverIndex = i; }
+      });
+    }
+    if (this.hoverIndex >= 0 && maxReach < Infinity) {
+      const p = this.game.s.placed[this.hoverIndex];
+      const c = isTrack(p.t) ? pointAt(p, pieceLen(p) / 2) : p;
+      if (Math.hypot(c.x - px, c.z - pz) > maxReach || Math.abs(c.y - py) > 3) this.hoverIndex = -1;
+    }
+  }
+  // outside build mode: aim at objects in reach to pick them up with X
+  hoverOnly(aim, px, py, pz) { this.computeHover(aim, px, py, pz, 4.5, 0.7); this.markHover(); }
+  clearHover() { if (this.hoverIndex >= 0 || this.hoverObj) { this.hoverIndex = -1; this.markHover(); } }
   // outline around the object X would pick up
   markHover() {
     const o = this.hoverIndex >= 0 ? this.objs.find((q) => q.p === this.game.s.placed[this.hoverIndex]) : null;

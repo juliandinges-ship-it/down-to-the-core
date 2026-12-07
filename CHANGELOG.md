@@ -26,6 +26,7 @@
 - **Ducken** (C halten): niedrige Haltung, langsamer, kein Sprinten/Springen, Kamera tiefer; passt durch Tunnel ab ca. 1,2 m Höhe, Aufstehen nur mit genug Kopffreiheit
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
+- **Abbauen auch ohne Baumodus:** Zielst du beim normalen Laufen auf etwas Gebautes in Reichweite (bis 4,5 m), bekommt es den gelben Umriss, unten links steht „X … aufheben“ – X baut es ab, Shift+X die ganze Gleis-/Bandstrecke. Nicht beim Tragen eines Behälters oder Schieben einer Lore
 - **Abbauen per Fadenkreuz:** Im Baumodus wird jetzt das Teil markiert (gelber Umriss), das das Fadenkreuz wirklich trifft – vorher zählte nur der Bodenpunkt dahinter, und Förderbänder ließen sich kaum anvisieren. Bänder und Gleise werden zusätzlich über ihre ganze Länge erkannt. Der Hinweis nennt das Teil („X Förderband aufheben“)
 - **Fehler behoben:** Die Anzeigen Tragen/Ausdauer/Gesundheit waren seit der Betriebsübersicht gequetscht (doppelt vergebener Stilname)
 - **Baumenü neu und schlank:** zeigt nur, was du im Lager hast, sortiert in Gruppen (Ausbau, Förderung, Bahn, Strom, Sonstiges). Zahlentasten springen in eine Gruppe (nochmal drücken = nächstes Teil darin), Mausrad blättert. Groß das gewählte Teil mit Anzahl, daneben klein die übrigen Teile der Gruppe. Ohne Bauteile im Lager startet der Baumodus nicht, sondern sagt, wo man welche bekommt. (Behoben: die Speicherplätze im Startmenü hatten die Bauleiste mit ihrem Stil aufgebläht)

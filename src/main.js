@@ -643,6 +643,8 @@ async function buildGame(state) {
     }
     builder.pickRay = { o: cp, d: fw, len: camera.cur + 6 };
     builder.update(aim, camera.yaw, ctrl.x, ctrl.y, ctrl.z);
+    // outside build mode too: aim at something you built and pick it up with X
+    if (!builder.active) { if (playing && !game.held() && !pushCart) builder.hoverOnly(aim, ctrl.x, ctrl.y, ctrl.z); else builder.clearHover(); }
     if (builder.active) {
       marker.isVisible = false; ui.target('', null);
       const it = builder.selected();
@@ -780,6 +782,17 @@ async function buildGame(state) {
     const heldNow = game.held();
     if (heldNow) pr.push(['G', `${contName(heldNow)} ${t('putDownShort')}`]);
     else if (nearCont) pr.push(['G', `${contName(nearCont)} ${t('take').toLowerCase()} · ${game.loadOf(nearCont.load).toFixed(1)} / ${game.capOf(nearCont).toFixed(0)} kg`]);
+    if (!builder.active && builder.hoverIndex >= 0) {
+      const hp = s.placed[builder.hoverIndex], nm = tn(PLACEABLES.find((x) => x.id === hp.t).name);
+      const lineable = hp.t === 'band' || hp.t === 'gleis' || hp.t === 'gleis_kurve';
+      pr.push(['X', `${nm} ${t('pickUpHint').replace(/^X: ?/, '')}${lineable ? ` · Shift+X ${t('removeLine')}` : ''}`]);
+      if (playing && input.hit('KeyX')) {
+        const idx = lineable && (input.keys.has('ShiftLeft') || input.keys.has('ShiftRight')) ? builder.lineOf(builder.hoverIndex) : [builder.hoverIndex];
+        let n = 0; for (const i of idx.sort((a, b) => b - a)) { const r = game.dispatch({ type: 'unplace', index: i }); if (r.ok) n++; else if (idx.length === 1) { ui.toast(t('fail_' + r.reason) || '', 'bad'); sfx.error(); } }
+        if (idx.length > 1) ui.toast(`${n} ${t('routeRemoved')}`, 'good');
+        builder.clearHover();
+      }
+    }
     if (darkNow && !flashlight && !builder.active) pr.push(['F', s.gear.includes('taschenlampe') ? t('lampHint') : t('lampBuy')]);
     ui.prompt(pr.length ? pr : null);
     if (playing && railV && !onLift && input.hit('KeyQ') && (railV.cp || []).length) { rails.uncouple(railV); sfx.click(); }
