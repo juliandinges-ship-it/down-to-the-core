@@ -283,7 +283,7 @@ async function buildGame(state) {
     return T;
   });
   builder.rails = rails; builder.logi = logi;
-  let pushCart = null, pushPrev = null;
+  let pushCart = null, pushPrev = null, cullT = 0;
   let autoSoldAcc = 0, autoSoldT = 0;
   contViews.update();
   // position in front of the player on the ground (for putting containers down)
@@ -479,6 +479,7 @@ async function buildGame(state) {
     game.player.x = ctrl.x; game.player.y = ctrl.y; game.player.z = ctrl.z;
     if (playing || !ui.isOpen()) game.powerTick(dt);
     builder.syncPower(dt, game.power.wind);
+    cullT -= dt; if (cullT <= 0) { cullT = 0.5; builder.cull(ctrl.x, ctrl.y, ctrl.z); }
     oreScan.tick(dt);
     if (playing || !ui.isOpen()) {
       logi.tick(dt);

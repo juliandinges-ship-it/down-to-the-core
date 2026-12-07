@@ -482,12 +482,13 @@ function railMat() {
   return railMats;
 }
 // merge the parts of one object per material, keep the result under the root (one draw call per material)
-function mergeUnder(root, cast) {
+export function mergeUnder(root, cast) {
   const groups = new Map();
   for (const m of root.getChildMeshes(false)) { if (m.metadata && m.metadata.keep) continue; const k = m.material ? m.material.uniqueId : 0; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(m); }
   for (const list of groups.values()) {
     if (list.length < 2) continue;
-    const merged = BABYLON.Mesh.MergeMeshes(list, true, true);
+    let merged = null;
+    try { merged = BABYLON.Mesh.MergeMeshes(list, true, true); } catch (e) { merged = null; } // e.g. glTF parts with other vertex attributes
     if (!merged) continue;
     merged.parent = root; merged.receiveShadows = true; merged.isPickable = false;
     if (cast) addCaster(merged);

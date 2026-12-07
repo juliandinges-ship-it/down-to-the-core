@@ -1,10 +1,11 @@
 // Build mode: placing ladders, timber props and work lights; ladder climbing helper.
-import { buildPlaceable, LADDER, LIFT, setLiftGeometry } from '../render/models.js';
+import { buildPlaceable, LADDER, LIFT, setLiftGeometry, mergeUnder } from '../render/models.js';
 import { addCaster } from '../render/geo.js';
 import { PLACEABLES } from '../data/catalog.js';
 import { RAIL, isTrack, isVehicle, openEnds, placeFrom, pieceLen, pointAt, nearest } from './rails.js';
 import { ports } from './logistics.js';
 import { PortView, PORT_COL } from '../render/portview.js';
+const STATIC_TYPES = new Set(['band', 'trichter', 'sieb', 'station', 'brecher', 'sortierer2', 'sortierer3', 'pumpe', 'luefter', 'generator', 'verteiler', 'akku', 'geothermie', 'stuetze', 'leiter']);
 const FLOW_TYPES = new Set(['trichter', 'band', 'sieb', 'station', 'brecher', 'sortierer2', 'sortierer3', 'tbm']);
 
 // lamp normal packed into the placed object's h field (keeps the save format unchanged)
@@ -37,7 +38,11 @@ export class Builder {
 
   spawn(p) {
     const node = buildPlaceable(this.scene, p.t, { h: p.h });
+    // static objects: parts merged per material (fewer draw calls), world matrix frozen
+    const isStatic = STATIC_TYPES.has(p.t);
+    if (isStatic) mergeUnder(node, true);
     node.position.set(p.x, p.y, p.z); node.rotation.y = p.yaw;
+    if (isStatic) { node.computeWorldMatrix(true); for (const m of node.getChildMeshes(false)) { m.computeWorldMatrix(true); m.freezeWorldMatrix(); } }
     if (p.t === 'grubenlampe') orientToNormal(node, decodeNormal(p.h));
     const o = { node, light: null, collider: null, p };
     if (p.t === 'stuetze') { o.collider = { x: p.x, z: p.z, r: 0.12, prop: true }; this.col.push(o.collider); }
@@ -244,6 +249,14 @@ export class Builder {
     const gm = this.valid ? this.ghostOk : this.ghostBad;
     for (const m of this.ghost.getChildMeshes()) m.material = gm;
     this.target = target;
+  }
+  // hide objects far away from the player (underground they are never visible from afar anyway)
+  cull(px, py, pz) {
+    for (const o of this.objs) {
+      const far = o.p && o.p.t === 'windrad' ? 260 : 110;
+      const vis = Math.hypot(o.node.position.x - px, o.node.position.y - py, o.node.position.z - pz) < far;
+      if (o.node.isEnabled() !== vis) o.node.setEnabled(vis);
+    }
   }
   // wind turbine rotors turn with the wind
   syncPower(dt, wind) {
