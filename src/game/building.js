@@ -2,10 +2,12 @@
 import { buildPlaceable, LADDER, LIFT, setLiftGeometry, mergeUnder } from '../render/models.js';
 import { addCaster } from '../render/geo.js';
 import { PLACEABLES } from '../data/catalog.js';
-import { RAIL, isTrack, isVehicle, openEnds, placeFrom, pieceLen, pointAt, nearest } from './rails.js';
+import { RAIL, isTrack, isVehicle, openEnds, placeFrom, pieceLen, pointAt, nearest, planRail, connectedTrack, buildNet } from './rails.js';
 import { ports } from './logistics.js';
+import { PLACEABLES as PL_ALL } from '../data/catalog.js';
 import { PortView, PORT_COL } from '../render/portview.js';
 const STATIC_TYPES = new Set(['band', 'trichter', 'sieb', 'station', 'brecher', 'sortierer2', 'sortierer3', 'pumpe', 'luefter', 'generator', 'verteiler', 'akku', 'geothermie', 'stuetze', 'leiter']);
+const ROUTE = new Set(['gleis', 'band']); // built as a route: click start, click target
 const FLOW_TYPES = new Set(['trichter', 'band', 'sieb', 'station', 'brecher', 'sortierer2', 'sortierer3', 'tbm']);
 
 // lamp normal packed into the placed object's h field (keeps the save format unchanged)
@@ -81,7 +83,7 @@ export class Builder {
 
   toggle(on) {
     this.active = on ?? !this.active;
-    if (!this.active) { this.clearGhost(); if (this.portView) this.portView.hide(); }
+    if (!this.active) { this.clearGhost(); this.cancelRoute(); if (this.portView) this.portView.hide(); }
     else { const av = this.available(); if (av.length) this.sel = PLACEABLES.indexOf(av[0]); }
   }
   cycle(d) { this.sel += d; this.clearGhost(); }
@@ -104,13 +106,16 @@ export class Builder {
     if (aim) {
       let best = 1.0;
       this.game.s.placed.forEach((p, i) => {
-        const d = Math.hypot(p.x - aim.x, p.z - aim.z) + Math.max(0, Math.abs(p.y - aim.y) - 1.5);
+        const c = isTrack(p.t) ? pointAt(p, pieceLen(p) / 2) : p; // tracks: measured from their middle
+        const d = Math.hypot(c.x - aim.x, c.z - aim.z) + Math.max(0, Math.abs(c.y - aim.y) - 1.5);
         if (d < best) { best = d; this.hoverIndex = i; }
       });
     }
     const it = this.selected();
     const count = this.game.s.items[it.id] || 0;
-    if (!aim) { if (this.ghost) this.ghost.setEnabled(false); return; }
+    if (!ROUTE.has(it.id)) { if (this.route) this.cancelRoute(); this.hidePool(); }
+    if (!aim) { if (this.ghost) this.ghost.setEnabled(false); this.hidePool(); return; }
+    if (ROUTE.has(it.id)) return this.updateRoute(it, aim, camYaw, px, py, pz);
     let h = 0;
     if (it.id === 'stuetze') {
       const up = this.grid.raycast(aim.x, aim.y + 0.08, aim.z, 0, 1, 0, 3.2, 0.04);
@@ -135,13 +140,13 @@ export class Builder {
       floor = true; reach = Math.hypot(aim.x - px, aim.z - pz) < 6;
     }
     if (this.rails && (isTrack(it.id) || isVehicle(it.id))) return this.updateRail(it, count, aim, camYaw, px, py, pz);
-    const own = this.game.world.insideProperty(aim.x, aim.z);
+    const own = this.canBuild(aim.x, aim.z);
     const free = this.game.s.placed.every((p) => Math.hypot(p.x - aim.x, p.z - aim.z) > 0.45 || Math.abs(p.y - aim.y) > 1);
     // depth rules: wind turbines only outside, geothermal plants only where the rock is hot
     const depthHere = this.grid.heightAt(aim.x, aim.z) - aim.y;
     const depthOk = it.id === 'windrad' ? depthHere < 2.5 : it.id === 'geothermie' ? depthHere >= 1000 : true;
     this.valid = floor && reach && own && free && count > 0 && liftShaft && depthOk;
-    this.reason = count <= 0 ? 'noItem' : !own ? 'outside' : !liftShaft ? 'noShaft' : !depthOk ? (it.id === 'windrad' ? 'onlySurface' : 'tooShallow') : !floor ? 'notFloor' : !reach ? 'tooFar' : !free ? 'occupied' : '';
+    this.reason = count <= 0 ? 'noItem' : !own ? 'buildArea' : !liftShaft ? 'noShaft' : !depthOk ? (it.id === 'windrad' ? 'onlySurface' : 'tooShallow') : !floor ? 'notFloor' : !reach ? 'tooFar' : !free ? 'occupied' : '';
     if (!this.ghost || this.ghostType !== it.id || (it.id === 'stuetze' && Math.abs(this.ghostH - h) > 0.05)) {
       this.clearGhost();
       this.ghost = buildPlaceable(this.scene, it.id, { ghostMat: this.ghostOk, h });
@@ -157,6 +162,122 @@ export class Builder {
     this.target = { item: it.id, x: aim.x, y: it.id === 'grubenlampe' ? aim.y : gy, z: aim.z, yaw, h: it.id === 'grubenlampe' ? encodeNormal(aim.n) : h };
   }
 
+  canBuild(x, z) { return this.game.world.canBuild ? this.game.world.canBuild(x, z) : this.game.world.insideProperty(x, z); }
+  groundY(x, z, yRef) { const h = this.grid.raycast(x, yRef + 1.3, z, 0, -1, 0, 2.8, 0.03); return h ? h.y : null; }
+
+  // ---- routes (tracks, belts): 1st click = start, 2nd click = target; missing pieces are bought on the way ----
+  cancelRoute() { this.route = null; this.hidePool(); }
+  routeStart(it, aim, camYaw) {
+    if (it.id === 'gleis') {
+      if (this.rails) this.rails.sync();
+      let J = null, bd = 1.6;
+      for (const e of this.rails ? openEnds(this.rails.net) : []) { const d = Math.hypot(e.x - aim.x, e.z - aim.z) + Math.max(0, Math.abs(e.y - aim.y) - 0.6); if (d < bd) { bd = d; J = e; } }
+      if (J) return { x: J.x, y: J.y, z: J.z, out: J.out, fixed: true };
+      return { x: aim.x, y: aim.y, z: aim.z, out: Math.round(camYaw / (Math.PI / 4)) * (Math.PI / 4), fixed: false };
+    }
+    // belt: continue at a free output (hopper, belt end, sieve, machine …)
+    let best = null, bd = 1.5;
+    if (this.logi) {
+      const nodes = this.logi.nodes();
+      for (const q of nodes) { const o = ports(q).out; if (!o || this.logi.targetOf(q, nodes)) continue; const d = Math.hypot(o.x - aim.x, o.z - aim.z) + Math.max(0, Math.abs(q.y - aim.y) - 1); if (d < bd) { bd = d; best = { x: o.x, y: q.y, z: o.z, fixed: true }; } }
+    }
+    return best || { x: aim.x, y: aim.y, z: aim.z, fixed: false };
+  }
+  planBelt(S, E) {
+    let dx = E.x - S.x, dz = E.z - S.z;
+    // end exactly at a free input nearby (hopper, sieve, machine, station …)
+    if (this.logi) {
+      let best = null, bd = 1.6;
+      for (const q of this.logi.nodes()) { if (q.t === 'generator' || q.t === 'lore') continue; const i = ports(q).in; if (!i) continue; const d = Math.hypot(i.x - E.x, i.z - E.z); if (d < bd) { bd = d; best = i; } }
+      if (best) { dx = best.x - S.x; dz = best.z - S.z; }
+    }
+    const dist = Math.hypot(dx, dz);
+    if (dist < 1) return { err: 'tooShort' };
+    const n = Math.max(1, Math.round(dist / 2)); if (n > 40) return { err: 'tooLong' };
+    const ux = dx / dist, uz = dz / dist, yaw = Math.atan2(dx, dz), pieces = [];
+    let prev = S.y;
+    for (let i = 0; i < n; i++) {
+      const cx = S.x + ux * (1 + 2 * i), cz = S.z + uz * (1 + 2 * i), gy = this.groundY(cx, cz, prev);
+      const p = { t: 'band', x: cx, y: gy === null ? prev : gy, z: cz, yaw, h: 0 };
+      p.bad = gy === null ? 'noGround' : Math.abs(gy - prev) > 0.6 ? 'tooSteep' : '';
+      pieces.push(p); prev = p.y;
+    }
+    return { pieces };
+  }
+  updateRoute(it, aim, camYaw, px, py, pz) {
+    if (this.ghost) this.ghost.setEnabled(false);
+    const s = this.game.s;
+    if (!this.route) {
+      // first click sets the start: show where the route would begin
+      const S = this.routeStart(it, aim, camYaw);
+      const reach = Math.hypot(S.x - px, S.z - pz) < 6 && Math.abs(S.y - py) < 3.5;
+      const own = this.canBuild(S.x, S.z);
+      const first = it.id === 'gleis' ? placeFrom('gleis', S, S.out, 0, 0) : { t: 'band', x: S.x + Math.sin(camYaw), y: S.y, z: S.z + Math.cos(camYaw), yaw: camYaw, h: 0 };
+      this.valid = reach && own; this.reason = !own ? 'buildArea' : !reach ? 'tooFar' : '';
+      this.showPool([first], [this.valid]);
+      this.routeInfo = '';
+      this.target = { routeStart: S };
+      return;
+    }
+    const S = this.route.S;
+    const plan = it.id === 'gleis' ? planRail(S, aim, (x, z, y) => this.groundY(x, z, y)) : this.planBelt(S, aim);
+    if (plan.err) { this.valid = false; this.reason = plan.err; this.showPool([], []); this.routeInfo = ''; this.target = { route: [] }; return; }
+    const placed = s.placed, ok = [];
+    let why = '';
+    for (const p of plan.pieces) {
+      let r = '';
+      if (p.t === 'band') r = p.bad || '';
+      else { r = p.steep ? 'tooSteep' : this.groundUnder(p); if (!r && placed.some((q) => isTrack(q.t) && Math.hypot(q.x - p.x, q.z - p.z) < 0.3 && Math.abs(q.y - p.y) < 0.5 && Math.cos(q.yaw - p.yaw) > 0.9)) r = 'occupied'; }
+      const L = p.t === 'band' ? 0 : pieceLen(p), fin = p.t === 'band' ? p : pointAt(p, L);
+      if (!r && (!this.canBuild(p.x, p.z) || !this.canBuild(fin.x, fin.z))) r = 'buildArea';
+      ok.push(!r); if (r && !why) why = r;
+    }
+    // pieces you do not have are bought right away (at the shop price)
+    const need = {}; for (const p of plan.pieces) need[p.t] = (need[p.t] || 0) + 1;
+    let cost = 0; for (const t in need) cost += Math.max(0, need[t] - (s.items[t] || 0)) * PL_ALL.find((x) => x.id === t).price;
+    if (!why && cost > s.money) why = 'money';
+    this.valid = !why; this.reason = why;
+    this.routeInfo = `${plan.pieces.length} × ${Object.keys(need).length > 1 ? '' : ''}${cost > 0 ? ' · ' + Math.round(cost).toLocaleString('de-DE') + ' €' : ''}`;
+    this.routeCount = plan.pieces.length; this.routeCost = cost;
+    this.showPool(plan.pieces, ok);
+    this.target = { route: plan.pieces.map((p) => ({ item: p.t, x: p.x, y: p.y, z: p.z, yaw: p.yaw, h: p.h || 0 })) };
+  }
+  // left click in build mode with a route item: returns null | 'start' | { many }
+  routeClick() {
+    const T = this.target; if (!T) return null;
+    if (T.routeStart) { if (!this.valid) return null; this.route = { S: T.routeStart }; return 'start'; }
+    if (T.route && this.valid && T.route.length) { const many = T.route; this.route = null; this.hidePool(); return { many }; }
+    return null;
+  }
+  // preview of several pieces (pooled ghosts, flat models tilted along their slope)
+  showPool(pieces, ok) {
+    if (!this.pool) this.pool = {};
+    const used = {};
+    pieces.forEach((p, i) => {
+      const arr = this.pool[p.t] || (this.pool[p.t] = []), k = used[p.t] = (used[p.t] || 0) + 1;
+      if (!arr[k - 1]) arr[k - 1] = buildPlaceable(this.scene, p.t, { ghostMat: this.ghostOk, h: 0 });
+      const g = arr[k - 1];
+      g.setEnabled(true); g.position.set(p.x, p.y, p.z); g.rotation.y = p.yaw;
+      g.rotation.x = p.t === 'gleis' ? -Math.atan2(p.h || 0, RAIL.len) : 0;
+      const gm = ok[i] ? this.ghostOk : this.ghostBad;
+      for (const m of g.getChildMeshes()) m.material = gm;
+    });
+    for (const t in this.pool) this.pool[t].forEach((g, i) => { if (i >= (used[t] || 0)) g.setEnabled(false); });
+  }
+  hidePool() { if (this.pool) for (const t in this.pool) for (const g of this.pool[t]) g.setEnabled(false); }
+  // every piece of the line (track or belt) the object at index i belongs to
+  lineOf(i) {
+    const s = this.game.s, p = s.placed[i]; if (!p) return [];
+    if (isTrack(p.t)) return connectedTrack(s.placed, i);
+    if (p.t !== 'band' || !this.logi) return [i];
+    const nodes = this.logi.nodes(), out = new Set([p]), q = [p];
+    while (q.length) {
+      const a = q.shift();
+      const nxt = this.logi.targetOf(a, nodes); if (nxt && nxt.node && nxt.node.t === 'band' && !out.has(nxt.node)) { out.add(nxt.node); q.push(nxt.node); }
+      for (const b of nodes) if (b.t === 'band' && !out.has(b)) { const tg = this.logi.targetOf(b, nodes); if (tg && tg.node === a) { out.add(b); q.push(b); } }
+    }
+    return [...out].map((b) => s.placed.indexOf(b));
+  }
   // arrows for the conveyor/machine ports near the player, including the object being placed
   portArrows(px, py, pz, T) {
     const L = this.logi, nodes = L.nodes();
@@ -219,9 +340,9 @@ export class Builder {
       if (!why) why = this.groundUnder(piece);
       const L = pieceLen(piece), mid = pointAt(piece, L / 2), fin = pointAt(piece, L);
       const reach = Math.hypot(mid.x - px, mid.z - pz) < 5.5 && Math.abs(mid.y - py) < 3.5;
-      const own = this.game.world.insideProperty(piece.x, piece.z) && this.game.world.insideProperty(fin.x, fin.z);
+      const own = this.canBuild(piece.x, piece.z) && this.canBuild(fin.x, fin.z);
       const dup = this.game.s.placed.some((q) => isTrack(q.t) && Math.hypot(q.x - piece.x, q.z - piece.z) < 0.3 && Math.abs(q.y - piece.y) < 0.5 && Math.cos(q.yaw - piece.yaw) > 0.9);
-      if (!why) why = count <= 0 ? 'noItem' : !own ? 'outside' : !reach ? 'tooFar' : dup ? 'occupied' : '';
+      if (!why) why = count <= 0 ? 'noItem' : !own ? 'buildArea' : !reach ? 'tooFar' : dup ? 'occupied' : '';
       else if (count <= 0) why = 'noItem';
       target = { item: it.id, x: piece.x, y: piece.y, z: piece.z, yaw: piece.yaw, h: piece.h };
     } else {

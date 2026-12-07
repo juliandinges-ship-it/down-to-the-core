@@ -246,6 +246,7 @@ async function buildGame(state) {
     dig: (x, y, z, R, a) => { const b = grid.dig(x, y, z, R, a); if (!b) return false; terrain.markDirty(grid.chunksForBox(b)); nature && nature.grassDirty && nature.grassDirty(); return true; },
     materialAt: (x, y, z) => gen.materialAt(x, y, z, grid.heightAt(x, z)),
     insideProperty: (x, z) => gen.insideProperty(x, z),
+    canBuild: (x, z) => Math.hypot(x, z) < 140, // building is allowed around the property too (digging only on it)
     depthAt: (x, y, z) => grid.heightAt(x, z) - y,
     ceilingAbove: (x, y, z, max) => !!grid.raycast(x, y, z, 0, 1, 0, max, 0.1),
   };
@@ -360,7 +361,7 @@ async function buildGame(state) {
       `Down to the Core – Fehlerbericht`,
       `Version ${VERSION} (${BUILD_TIME}) · ${new Date().toLocaleString('de-DE')}${DEV ? ' · DEV' : ''}`,
       `Browser: ${navigator.userAgent}`,
-      `Grafik: ${gpu} · Stufe ${settings.quality} · Skalierung ${engine.getHardwareScalingLevel().toFixed(2)} · ${innerWidth}×${innerHeight}`,
+      `Babylon.js ${(window.BABYLON && BABYLON.Engine && BABYLON.Engine.Version) || "?"} · Grafik: ${gpu} · Stufe ${settings.quality} · Skalierung ${engine.getHardwareScalingLevel().toFixed(2)} · ${innerWidth}×${innerHeight}`,
       `FPS (letzte ~30 s): Ø ${nf(avg)} · schlechteste 5 % ${nf(fh[Math.floor(fh.length * 0.05)] || 0)} · Draw Calls ${scene.getEngine()._drawCalls ? scene.getEngine()._drawCalls.current : '-'} · aktive Meshes ${scene.getActiveMeshes().length}`,
       ``,
       `Spielstand: Platz ${slot} · „${state.name}“ · Tag ${state.day} ${String(Math.floor(state.minute / 60)).padStart(2, '0')}:${String(Math.floor(state.minute % 60)).padStart(2, '0')} · ${nf(state.money, 2)} € · Durchgang ${(state.meta && state.meta.runs) || 1}`,
@@ -643,15 +644,30 @@ async function buildGame(state) {
     if (builder.active) {
       marker.isVisible = false; ui.target('', null);
       const it = builder.selected();
+      const routeItem = it.id === 'gleis' || it.id === 'band';
       if (playing && input.mouseHit && builder.target) {
-        if (builder.valid) game.dispatch({ type: 'place', ...builder.target });
+        if (routeItem) {
+          const r = builder.valid ? builder.routeClick() : null;
+          if (r === 'start') sfx.click();
+          else if (r && r.many) { const res = game.dispatch({ type: 'placeMany', pieces: r.many }); if (!res.ok) { ui.toast(t('fail_' + res.reason) || '', 'bad'); sfx.error(); } else if (res.bought) ui.toast(`${t('routeBuilt')} · ${t('routeBought')} ${eur(res.cost)}`, 'good'); }
+          else { ui.toast(t('fail_' + builder.reason) || '', 'bad'); sfx.error(); }
+        } else if (builder.valid) game.dispatch({ type: 'place', ...builder.target });
         else { ui.toast(t('fail_' + builder.reason) || '', 'bad'); sfx.error(); }
       }
-      if (playing && input.hit('KeyX') && builder.hoverIndex >= 0) game.dispatch({ type: 'unplace', index: builder.hoverIndex });
+      if (playing && builder.route && (input.rightHit || input.hit('KeyQ'))) { builder.cancelRoute(); sfx.click(); }
+      if (playing && input.hit('KeyX') && builder.hoverIndex >= 0) {
+        // Shift+X: the whole line (all connected track pieces / belts)
+        const idx = input.keys.has('ShiftLeft') || input.keys.has('ShiftRight') ? builder.lineOf(builder.hoverIndex) : [builder.hoverIndex];
+        let n = 0; for (const i of idx.sort((a, b) => b - a)) if (game.dispatch({ type: 'unplace', index: i }).ok) n++;
+        if (idx.length > 1) ui.toast(`${n} ${t('routeRemoved')}`, 'good');
+      }
       const slots = PLACEABLES.map((p) => `<div class="slot ${p.id === it.id ? 'on' : ''}"><div class="ico">${icon(p.id)}</div>${tn(p.name)} <b>${s.items[p.id] || 0}</b></div>`).join('');
       const why = builder.target && !builder.valid && builder.reason ? `<span class="why">${t('fail_' + builder.reason)}</span>` : '';
-      const hov = builder.hoverIndex >= 0 ? `<span class="help"><b>X</b> ${t('pickUpHint').replace(/^X: ?/, '')}</span>` : '';
-      ui.buildbar(`<b>${t('buildMode')}</b>${slots}${why}${hov}<span class="help">${t('buildHelp')}</span>`);
+      const hp = builder.hoverIndex >= 0 ? s.placed[builder.hoverIndex] : null;
+      const lineable = hp && (hp.t === 'band' || hp.t === 'gleis' || hp.t === 'gleis_kurve');
+      const hov = hp ? `<span class="help"><b>X</b> ${t('pickUpHint').replace(/^X: ?/, '')}${lineable ? ` · <b>Shift+X</b> ${t('removeLine')}` : ''}</span>` : '';
+      const rt = routeItem ? `<span class="help">${builder.route ? `${t('routeTarget')} · ${builder.routeCount || 0} ${t('pieces')}${builder.routeCost > 0 ? ' · ' + t('routeBuy') + ' ' + eur(builder.routeCost) : ''} · <b>${t('rightClick')}/Q</b> ${t('cancel')}` : t('routeStartHint')}</span>` : '';
+      ui.buildbar(`<b>${t('buildMode')}</b>${slots}${why}${rt}${hov}<span class="help">${t('buildHelp')}</span>`);
     } else ui.buildbar(null);
     if (!builder.active && aim && aim.inReach) {
       const own = gen.insideProperty(aim.x, aim.z);

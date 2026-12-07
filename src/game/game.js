@@ -440,9 +440,19 @@ export class Game {
         if (h) Object.assign(h, { where: 'world', x: r3(cmd.drop.x), y: r3(cmd.drop.y), z: r3(cmd.drop.z), yaw: r3(cmd.drop.yaw || 0) });
         c.where = 'hand'; s.held = c.uid; this.emit({ type: 'contTaken', uid: c.uid }); return { ok: true };
       }
+      case 'placeMany': {
+        // a whole route (tracks / belts): buy what is missing, then place piece by piece
+        const need = {}; for (const p of cmd.pieces) need[p.item] = (need[p.item] || 0) + 1;
+        let cost = 0; for (const t in need) cost += Math.max(0, need[t] - (s.items[t] || 0)) * PLACEABLES.find((x) => x.id === t).price;
+        if (cost > s.money + 1e-6) return this.fail('money');
+        s.money = Math.round((s.money - cost) * 100) / 100;
+        for (const t in need) s.items[t] = Math.max(s.items[t] || 0, need[t]);
+        let n = 0; for (const p of cmd.pieces) if (this._dispatch({ type: 'place', ...p }).ok) n++;
+        return { ok: n > 0, n, cost, bought: cost > 0 };
+      }
       case 'place': {
         if (!(s.items[cmd.item] > 0)) return this.fail('noItem');
-        if (!this.world.insideProperty(cmd.x, cmd.z)) return this.fail('outside');
+        if (!(this.world.canBuild ? this.world.canBuild(cmd.x, cmd.z) : this.world.insideProperty(cmd.x, cmd.z))) return this.fail('outside');
         s.items[cmd.item]--;
         const p = { t: cmd.item, x: r3(cmd.x), y: r3(cmd.y), z: r3(cmd.z), yaw: r3(cmd.yaw), h: r3(cmd.h || 0) };
         if (p.t === 'lore' || p.t === 'lok') { p.id = 1 + Math.floor(Math.random() * 1e9); p.cp = []; if (p.t === 'lore') p.load = {}; }

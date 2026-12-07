@@ -265,3 +265,51 @@ export class Rails {
   }
 }
 export const railLoad = loadOf;
+
+// ---- route building: start point → target, straight pieces plus at most one 90° curve ----
+export function farEnd(p, end) {
+  if (end === 0) { const P = pointAt(p, pieceLen(p)); return { x: P.x, y: P.y, z: P.z, out: P.yaw }; }
+  const P = pointAt(p, 0); return { x: P.x, y: P.y, z: P.z, out: P.yaw + Math.PI };
+}
+// S: { x, y, z, out, fixed } (fixed = continues an open track end with its heading), E: { x, z }
+// groundY(x, z, yRef) → ground height near yRef or null. Returns { pieces } or { err }
+export function planRail(S, E, groundY, maxPieces = 40) {
+  let out = S.out;
+  if (!S.fixed) out = Math.round(Math.atan2(E.x - S.x, E.z - S.z) / (Math.PI / 4)) * (Math.PI / 4);
+  const dx = E.x - S.x, dz = E.z - S.z;
+  const f = dx * Math.sin(out) + dz * Math.cos(out), l = dx * Math.cos(out) - dz * Math.sin(out);
+  const seq = [];
+  if (Math.abs(l) < 1.5) {
+    const n = Math.round(f / RAIL.len); if (n < 1) return { err: 'tooShort' };
+    for (let i = 0; i < n; i++) seq.push(['gleis', 0]);
+  } else {
+    const n1 = Math.round((f - RAIL.R) / RAIL.len), n2 = Math.round((Math.abs(l) - RAIL.R) / RAIL.len);
+    if (n1 < 0 || n2 < 0) return { err: 'tooClose' };
+    for (let i = 0; i < n1; i++) seq.push(['gleis', 0]);
+    seq.push(['gleis_kurve', l > 0 ? 0 : 1]);
+    for (let i = 0; i < n2; i++) seq.push(['gleis', 0]);
+  }
+  if (seq.length > maxPieces) return { err: 'tooLong' };
+  let J = { x: S.x, y: S.y, z: S.z, out };
+  const pieces = [];
+  for (const [t, end] of seq) {
+    let p = placeFrom(t, J, J.out, end, 0);
+    const far = farEnd(p, end), gy = groundY(far.x, far.z, J.y);
+    let dh = gy === null ? 0 : gy - J.y;
+    const steep = Math.abs(dh) > RAIL.maxSlope;
+    dh = Math.max(-RAIL.maxSlope, Math.min(RAIL.maxSlope, dh)); if (Math.abs(dh) < 0.04) dh = 0;
+    p = placeFrom(t, J, J.out, end, Math.round(dh * 100) / 100);
+    p.steep = steep; p.end = end;
+    pieces.push(p);
+    J = farEnd(p, end);
+  }
+  return { pieces };
+}
+// all track pieces connected to the piece at placed-index i (for removing a whole line)
+export function connectedTrack(placed, i) {
+  const net = buildNet(placed), k0 = net.pcs.findIndex((pc) => pc.i === i);
+  if (k0 < 0) return [i];
+  const seen = new Set([k0]), q = [k0];
+  while (q.length) { const k = q.shift(); for (const L of net.pcs[k].link) if (L && !seen.has(L.k)) { seen.add(L.k); q.push(L.k); } }
+  return [...seen].map((k) => net.pcs[k].i);
+}
