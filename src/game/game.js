@@ -24,7 +24,7 @@ export function newState(seed, name) {
     tutorial: { enabled: true, step: 0 }, goal: 0,
     pos: null, yaw: 0, created: Date.now(),
     meta: { shards: 0, runs: 1, perks: {}, best: { depth: 0, earned: 0 } },   // survives a restart with bonus
-    orders: [], orderDay: 0, nextOrder: 1,
+    orders: [], orderDay: 0, nextOrder: 1, known: {},   // known: building pieces ever owned
   };
 }
 
@@ -71,6 +71,9 @@ export function normalizeState(s) {
   for (const k in d.skills) if (s.skills[k] === undefined) s.skills[k] = 0;
   if (s.stats.maxDepth === undefined) s.stats.maxDepth = 0;
   if (!s.meta.perks) s.meta.perks = {};
+  // pieces you own or have built count as known (stay in the build bar)
+  for (const k in s.items) if (s.items[k] > 0) s.known[k] = 1;
+  for (const p of s.placed) s.known[p.t] = 1;
   if (!s.meta.best) s.meta.best = { depth: 0, earned: 0 };
   // goals: older saves skip goals they already fulfil (no reward for those)
   while (s.goal < GOALS.length && GOALS[s.goal].check(s)) s.goal++;
@@ -425,7 +428,7 @@ export class Game {
         if (it.requires && !s.gear.includes(it.requires)) return this.fail('requires');
         if (s.money < it.price) return this.fail('money');
         s.money = Math.round((s.money - it.price) * 100) / 100;
-        if (cmd.type === 'buyGear') s.gear.push(it.id); else s.items[it.id] = (s.items[it.id] || 0) + 1;
+        if (cmd.type === 'buyGear') s.gear.push(it.id); else { s.items[it.id] = (s.items[it.id] || 0) + 1; if (!s.known) s.known = {}; s.known[it.id] = 1; }
         this.emit({ type: 'bought', id: it.id });
         return { ok: true };
       }

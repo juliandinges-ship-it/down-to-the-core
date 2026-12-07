@@ -327,7 +327,7 @@ async function buildGame(state) {
     else game.dispatch(cmd);
     ui.refresh();
   };
-  window.__dttc = { game, ui, act, openShop: () => ui.openShop(game, act, relockAfterClose), openBuyer: () => ui.openBuyer(game, act, relockAfterClose, scaleNear), openMenu: () => openMenu(), state, rails, builder, grid, save: (q) => doSave(q), overview: () => openOverview(), map: () => openMap(), report: () => buildReport() };
+  window.__dttc = { game, ui, act, openShop: () => ui.openShop(game, act, relockAfterClose), openBuyer: () => ui.openBuyer(game, act, relockAfterClose, scaleNear), openMenu: () => openMenu(), state, rails, builder, grid, save: (q) => doSave(q), overview: () => openOverview(), map: () => openMap(), report: () => buildReport(), camera, input };
 
   // interaction & menus
   let menuOpen = false;
@@ -468,7 +468,6 @@ async function buildGame(state) {
       if (input.hit('KeyB')) {
         // building only with free hands and when not doing anything else
         if (!builder.active && (game.held() || rig.digT >= 0 || wasClimbing || rig.barrowAnim)) ui.toast(t('buildBusy'), 'bad');
-        else if (!builder.active && !builder.available().length) { ui.toast(t('nothingToBuild'), 'bad'); sfx.error(); }
         else { builder.toggle(); ui.toast(builder.active ? t('buildMode') : t('buildMode') + ' ✕'); }
       }
       if (builder.active && game.held()) builder.toggle(false);
@@ -669,7 +668,7 @@ async function buildGame(state) {
       const grps = builder.groups(), cur = grps.find((g) => it && g.items.includes(it.id));
       const tabs = grps.map((g, i) => `<span class="btab ${g === cur ? 'on' : ''}"><b>${i + 1}</b> ${t('grp_' + g.id)}</span>`).join('');
       const others = cur ? cur.items.filter((id) => id !== it.id).map((id) => `<span class="bmini" title="${tn(PLACEABLES.find((x) => x.id === id).name)}">${icon(id)}<b>${s.items[id] || 0}</b></span>`).join('') : '';
-      const slots = it ? `<div class="btabs">${tabs}</div><div class="bsel"><div class="ico">${icon(it.id)}</div><div><div class="bnm">${tn(it.name)}</div><div class="bcnt">${t('inStock')}: <b>${s.items[it.id] || 0}</b></div></div>${others ? `<div class="bothers">${others}</div>` : ''}</div>` : `<span class="why">${t('nothingToBuild')}</span>`;
+      const slots = it ? `<div class="btabs">${tabs}</div><div class="bsel"><div class="ico">${icon(it.id)}</div><div><div class="bnm">${tn(it.name)}</div><div class="bcnt">${t('inStock')}: <b>${s.items[it.id] || 0}</b></div></div>${others ? `<div class="bothers">${others}</div>` : ''}</div>` : `<div class="bsel"><span class="why">${t('nothingToBuild')}</span></div>`;
       const why = builder.target && !builder.valid && builder.reason ? `<span class="why">${t('fail_' + builder.reason)}</span>` : '';
       const hp = builder.hoverIndex >= 0 ? s.placed[builder.hoverIndex] : null;
       const lineable = hp && (hp.t === 'band' || hp.t === 'gleis' || hp.t === 'gleis_kurve');

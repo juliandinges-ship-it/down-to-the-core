@@ -88,7 +88,10 @@ export class Builder {
 
   available() { return PLACEABLES.filter((it) => (this.game.s.items[it.id] || 0) > 0); }
   // what the build bar shows: only what you own (plus the piece in hand, so it does not vanish when used up)
-  visible() { return PLACEABLES.filter((it) => (this.game.s.items[it.id] || 0) > 0 || it.id === this.selId); }
+  visible() {
+    const s = this.game.s; if (!s.known) s.known = {};
+    for (const k in s.items) if (s.items[k] > 0) s.known[k] = 1; // everything you have had once stays known
+    return PLACEABLES.filter((it) => (s.items[it.id] || 0) > 0 || it.id === this.selId || (ROUTE.has(it.id) && s.known && s.known[it.id])); }
   groups() {
     const vis = new Set(this.visible().map((x) => x.id));
     return BUILD_GROUPS.map((g) => ({ id: g.id, items: g.items.filter((i) => vis.has(i)) })).filter((g) => g.items.length);
@@ -105,7 +108,7 @@ export class Builder {
   toggle(on) {
     this.active = on ?? !this.active;
     if (!this.active) { this.clearGhost(); this.cancelRoute(); if (this.portView) this.portView.hide(); this.hoverIndex = -1; this.markHover(); }
-    else if (!this.selId || !(this.game.s.items[this.selId] > 0)) { const av = this.available(); this.selId = av.length ? av[0].id : null; }
+    else if (!this.selId || !this.visible().some((x) => x.id === this.selId && (this.game.s.items[x.id] > 0 || ROUTE.has(x.id)))) { const av = this.visible(); this.selId = av.length ? av[0].id : null; }
   }
   // mouse wheel: through everything visible, group by group
   cycle(d) {
@@ -222,7 +225,7 @@ export class Builder {
     }
   }
   // outside build mode: aim at objects in reach to pick them up with X
-  hoverOnly(aim, px, py, pz) { this.computeHover(aim, px, py, pz, 4.5, 0.7); this.markHover(); }
+  hoverOnly(aim, px, py, pz) { this.lastAim = aim; this.computeHover(aim, px, py, pz, 4.5, 0.7); this.markHover(); }
   clearHover() { if (this.hoverIndex >= 0 || this.hoverObj) { this.hoverIndex = -1; this.markHover(); } }
   // outline around the object X would pick up
   markHover() {
