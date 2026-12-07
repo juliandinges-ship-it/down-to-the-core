@@ -161,8 +161,11 @@ export class Builder {
         const r = this.grid.raycast(hx, py + 4, hz, 0, -1, 0, 12); if (r) top = Math.max(top, r.y);
       }
       if (top < -1e8) top = py;
+      // wide pit: all four corners are down in the pit – the rim is where you stand
+      if (top < py - 0.8) top = py;
       liftTop = top;
-      liftShaft = this.scanBottom(aim.x, top, aim.z, yaw) <= -2.5;
+      this.shaftFree = -this.scanBottom(aim.x, top, aim.z, yaw);
+      liftShaft = this.shaftFree >= 2.5;
       floor = true; reach = Math.hypot(aim.x - px, aim.z - pz) < 6;
     }
     if (this.rails && (isTrack(it.id) || isVehicle(it.id))) return this.updateRail(it, count, aim, camYaw, px, py, pz);
@@ -536,9 +539,9 @@ export class Builder {
   // ---- lifts ----
   // Free shaft depth below a lift footprint (negative, relative to the shaft top), limited by the cable length.
   scanBottom(x, top, z, yaw, spec = this.game.liftSpec ? this.game.liftSpec() : { max: LIFT.maxDepth }) {
-    // probe a circle of r = 0.5 m (the platform may touch the wall a little; works for round shafts)
+    // probe a circle of r = 0.4 m (the platform may touch the wall a little; works for round shafts)
     const pts = [[x, z]];
-    for (let a = 0; a < 8; a++) pts.push([x + Math.cos(a * Math.PI / 4) * 0.5, z + Math.sin(a * Math.PI / 4) * 0.5]);
+    for (let a = 0; a < 8; a++) pts.push([x + Math.cos(a * Math.PI / 4) * 0.4, z + Math.sin(a * Math.PI / 4) * 0.4]);
     let free = 0;
     this._tooDeep = false;
     for (let d = 0.1; d <= spec.max + 0.15; d += 0.1) {
