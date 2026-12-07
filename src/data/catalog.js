@@ -63,20 +63,20 @@ export const regionAt = (depth) => REGIONS.find((r) => depth < r.to) || REGIONS[
 // kg = Abbaumenge pro Grabung, depth/radius = sichtbarer Abtrag, interval = Sekunden pro Grabung,
 // hard = maximale Materialhärte, reach = Reichweite (m), stamina = Ausdauer pro Grabung.
 export const TOOLS = [
-  { id: 'haende',         name: { de: 'Bloße Hände', en: 'Bare hands' },        price: 0,   kg: 0.4, depth: 0.12,  radius: 0.53, interval: 0.55, hard: 1, reach: 2.6, stamina: 4 },
-  { id: 'loeffel',        name: { de: 'Löffel', en: 'Spoon' },                  price: 1.5, kg: 0.88, depth: 0.15,  radius: 0.53, interval: 0.45, hard: 1, reach: 2.5, stamina: 3 },
-  { id: 'kinderschaufel', name: { de: 'Kinderschaufel', en: 'Toy shovel' },      price: 6,   kg: 2, depth: 0.21,  radius: 0.60, interval: 0.55, hard: 1, reach: 2.7, stamina: 4 },
-  { id: 'gartenschaufel', name: { de: 'Gartenschaufel', en: 'Garden trowel' },   price: 22,  kg: 4.8, depth: 0.27,  radius: 0.65, interval: 0.55, hard: 2, reach: 2.7, stamina: 5 },
-  { id: 'schaufel',       name: { de: 'Große Schaufel', en: 'Shovel' },          price: 90,  kg: 12, depth: 0.39,  radius: 0.78, interval: 0.75, hard: 2, reach: 3.0, stamina: 7 },
-  { id: 'spaten',         name: { de: 'Spaten', en: 'Spade' },                   price: 240, kg: 18, depth: 0.48,  radius: 0.83, interval: 0.80, hard: 2, reach: 3.0, stamina: 8 },
-  { id: 'spitzhacke_plus', name: { de: 'Verbesserte Spitzhacke', en: 'Improved pickaxe' }, price: 1200, kg: 12.8, depth: 0.38, radius: 0.7, interval: 0.8, hard: 4, reach: 3.0, stamina: 9 },
-  { id: 'spitzhacke',     name: { de: 'Spitzhacke', en: 'Pickaxe' },            price: 420, kg: 8.8, depth: 0.33,  radius: 0.65, interval: 0.85, hard: 3, reach: 3.0, stamina: 9 },
+  { id: 'haende',         name: { de: 'Bloße Hände', en: 'Bare hands' },        price: 0,   kg: 0.4, depth: 0.22,  radius: 0.64, interval: 0.55, hard: 1, reach: 2.6, stamina: 4 },
+  { id: 'loeffel',        name: { de: 'Löffel', en: 'Spoon' },                  price: 1.5, kg: 0.88, depth: 0.27,  radius: 0.64, interval: 0.45, hard: 1, reach: 2.5, stamina: 3 },
+  { id: 'kinderschaufel', name: { de: 'Kinderschaufel', en: 'Toy shovel' },      price: 6,   kg: 2, depth: 0.38,  radius: 0.72, interval: 0.55, hard: 1, reach: 2.7, stamina: 4 },
+  { id: 'gartenschaufel', name: { de: 'Gartenschaufel', en: 'Garden trowel' },   price: 22,  kg: 4.8, depth: 0.49,  radius: 0.78, interval: 0.55, hard: 2, reach: 2.7, stamina: 5 },
+  { id: 'schaufel',       name: { de: 'Große Schaufel', en: 'Shovel' },          price: 90,  kg: 12, depth: 0.7,  radius: 0.94, interval: 0.75, hard: 2, reach: 3.0, stamina: 7 },
+  { id: 'spaten',         name: { de: 'Spaten', en: 'Spade' },                   price: 240, kg: 18, depth: 0.86,  radius: 1, interval: 0.80, hard: 2, reach: 3.0, stamina: 8 },
+  { id: 'spitzhacke_plus', name: { de: 'Verbesserte Spitzhacke', en: 'Improved pickaxe' }, price: 1200, kg: 12.8, depth: 0.68, radius: 0.84, interval: 0.8, hard: 4, reach: 3.0, stamina: 9 },
+  { id: 'spitzhacke',     name: { de: 'Spitzhacke', en: 'Pickaxe' },            price: 420, kg: 8.8, depth: 0.59,  radius: 0.78, interval: 0.85, hard: 3, reach: 3.0, stamina: 9 },
   // Elektrowerkzeuge: brauchen Strom (Generator mit Kohle, ggf. Stromverteiler); fuel = kg Kohle pro Grabung
-  { id: 'presslufthammer', power: true, kw: 4, name: { de: 'Presslufthammer', en: 'Jackhammer' },        price: 6000,   kg: 24,  depth: 0.45, radius: 0.75, interval: 0.35, hard: 6,  reach: 2.6, stamina: 4 },
-  { id: 'bohrmaschine',    power: true, kw: 6, name: { de: 'Elektrische Bohrmaschine', en: 'Electric drill' }, price: 30000, kg: 36,  depth: 0.55, radius: 0.85, interval: 0.32, hard: 7,  reach: 2.8, stamina: 4 },
-  { id: 'bohrer_profi',    power: true, kw: 8, name: { de: 'Professioneller Bohrer', en: 'Professional drill' }, price: 150000, kg: 60, depth: 0.65, radius: 0.95, interval: 0.3, hard: 8, reach: 3.0, stamina: 4 },
-  { id: 'bohrer_industrie', power: true, kw: 12, name: { de: 'Industrieller Bohrer', en: 'Industrial drill' }, price: 350000, kg: 104, depth: 0.8, radius: 1.15, interval: 0.28, hard: 10, reach: 3.2, stamina: 5 },
-  { id: 'thermobohrer', power: true, kw: 18, name: { de: 'Thermischer Kernbohrer', en: 'Thermal core drill' }, price: 2000000, kg: 152, depth: 0.9, radius: 1.25, interval: 0.28, hard: 11, reach: 3.3, stamina: 5 },
+  { id: 'presslufthammer', power: true, kw: 4, name: { de: 'Presslufthammer', en: 'Jackhammer' },        price: 6000,   kg: 24,  depth: 0.81, radius: 0.9, interval: 0.35, hard: 6,  reach: 2.6, stamina: 4 },
+  { id: 'bohrmaschine',    power: true, kw: 6, name: { de: 'Elektrische Bohrmaschine', en: 'Electric drill' }, price: 30000, kg: 36,  depth: 0.99, radius: 1.02, interval: 0.32, hard: 7,  reach: 2.8, stamina: 4 },
+  { id: 'bohrer_profi',    power: true, kw: 8, name: { de: 'Professioneller Bohrer', en: 'Professional drill' }, price: 150000, kg: 60, depth: 1.17, radius: 1.14, interval: 0.3, hard: 8, reach: 3.0, stamina: 4 },
+  { id: 'bohrer_industrie', power: true, kw: 12, name: { de: 'Industrieller Bohrer', en: 'Industrial drill' }, price: 350000, kg: 104, depth: 1.44, radius: 1.38, interval: 0.28, hard: 10, reach: 3.2, stamina: 5 },
+  { id: 'thermobohrer', power: true, kw: 18, name: { de: 'Thermischer Kernbohrer', en: 'Thermal core drill' }, price: 2000000, kg: 152, depth: 1.62, radius: 1.5, interval: 0.28, hard: 11, reach: 3.3, stamina: 5 },
 ];
 
 export const CONTAINERS = [
