@@ -2,7 +2,8 @@
 import { t, tn, setLang, getLang } from './i18n.js';
 import { icon } from './icons.js';
 import { VERSION } from '../version.js';
-import { TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, skillPrice } from '../data/catalog.js';
+import { TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, skillPrice, PERKS, PRESTIGE_DEPTH } from '../data/catalog.js';
+import { prestigeDraft, buyPerk } from '../game/game.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
@@ -240,6 +241,43 @@ export class UI {
     }, onClose);
   }
 
+  // restart with bonus: Kernsplitter, perks (bought on a draft), confirm → new world
+  openPrestige(game, onConfirm, onClose) {
+    const de = getLang() === 'de', s = game.s, depth = Math.round(s.stats.maxDepth || 0);
+    const draft = prestigeDraft(s), can = depth >= PRESTIGE_DEPTH;
+    let confirm = false;
+    this.openPanel('prestige', de ? 'Neustart-Bonus' : 'Restart with bonus', de
+      ? `Durchgang ${(s.meta && s.meta.runs) || 1} · Neu beginnen in einer neuen Welt – Kernsplitter und Freischaltungen bleiben für immer.`
+      : `Run ${(s.meta && s.meta.runs) || 1} · Start over in a new world – Kernsplitter and unlocks stay forever.`, (b) => {
+      const head = h('div', 'settings');
+      head.innerHTML = can
+        ? `<p>${de ? 'Für diesen Durchgang bekommst du' : 'This run gives you'} <b>+${draft.gained} ${de ? 'Kernsplitter' : 'Kernsplitter'}</b> · ${de ? 'verfügbar' : 'available'}: <b>${draft.shards}</b></p>
+           <p style="opacity:.7">${de ? 'Mehr Splitter: mehr verdienen, tiefer graben, Kernmetall verkaufen.' : 'More shards: earn more, dig deeper, sell core metal.'}</p>`
+        : `<p>${de ? `Möglich ab ${PRESTIGE_DEPTH.toLocaleString('de-DE')} m Tiefe – deine Bestmarke: <b>${depth} m</b>.` : `Possible from ${PRESTIGE_DEPTH.toLocaleString('en-US')} m depth – your record: <b>${depth} m</b>.`}</p>`;
+      b.appendChild(head);
+      // perks
+      const list = h('div', 'items');
+      for (const P of PERKS) {
+        const lvl = draft.perks[P.id] || 0, max = lvl >= P.max, cost = max ? 0 : P.cost(lvl);
+        const row = h('div', 'item');
+        row.innerHTML = `<div class="ico">${icon(P.id)}</div><div class="info"><div class="nm">${tn(P.name)}<span class="lvl">${lvl} / ${P.max}</span></div><div class="st">${tn(P.desc)}</div></div><div></div>`;
+        const btn = h('button', 'buy', max ? 'max' : `${cost} ◆`);
+        btn.disabled = !can || max || draft.shards < cost;
+        btn.onclick = () => { if (buyPerk(draft, P.id)) { confirm = false; this.refresh(); } };
+        row.appendChild(btn); list.appendChild(row);
+      }
+      b.appendChild(list);
+      const btns = h('div', 'menubtns');
+      if (can) {
+        const go = h('button', 'buy big' + (confirm ? ' danger' : ''), confirm ? (de ? 'Wirklich? Alles außer Splittern und Freischaltungen geht verloren' : 'Sure? Everything except shards and unlocks is lost') : (de ? 'Neu beginnen' : 'Start over'));
+        go.onclick = () => { if (!confirm) { confirm = true; this.refresh(); } else { this.close(); onConfirm(draft); } };
+        btns.appendChild(go);
+      }
+      const back = h('button', 'buy big ghost', de ? 'Zurück' : 'Back'); back.onclick = () => this.close(); btns.appendChild(back);
+      b.appendChild(btns);
+    }, onClose);
+  }
+
   // end of the game: stats + keep playing
   victory(s, onClose) {
     if (document.pointerLockElement) document.exitPointerLock();
@@ -250,7 +288,9 @@ export class UI {
         <p>${t('day')}: <b>${s.day}</b> · ${t('depth')}: <b>${nf(st.maxDepth || 0)} m</b></p>
         <p>${getLang() === 'de' ? 'Gegraben' : 'Dug'}: <b>${nf(st.dugKg)} kg</b> · ${getLang() === 'de' ? 'Verkauft' : 'Sold'}: <b>${nf(st.soldKg)} kg</b></p>
         <p>${getLang() === 'de' ? 'Verdient' : 'Earned'}: <b>${eur(st.earned)}</b> · ${getLang() === 'de' ? 'Materialien entdeckt' : 'Materials found'}: <b>${Object.keys(st.found || {}).length}</b></p>`));
-      const btns = h('div', 'menubtns'); const x = h('button', 'buy big', t('keepPlaying')); x.onclick = () => this.close(); btns.appendChild(x); b.appendChild(btns);
+      const btns = h('div', 'menubtns'); const x = h('button', 'buy big', t('keepPlaying')); x.onclick = () => this.close(); btns.appendChild(x);
+      if (this.onPrestige) { const y = h('button', 'buy big', getLang() === 'de' ? 'Neu beginnen mit Bonus …' : 'Start over with bonus …'); y.onclick = () => { this.onClose = null; this.onPrestige(); }; btns.appendChild(y); }
+      b.appendChild(btns);
     }, onClose);
   }
 

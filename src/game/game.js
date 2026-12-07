@@ -2,6 +2,7 @@
 // can later validate and broadcast the same commands in co-op (host-authoritative).
 import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, skillPrice } from '../data/catalog.js';
 import { LAYOUT } from '../world/generator.js';
+import { PERKS, shardsFor } from '../data/catalog.js';
 import { Power, DEMAND, NODE_TYPES } from './power.js';
 import { BULK } from './logistics.js';
 
@@ -22,7 +23,43 @@ export function newState(seed, name) {
     digs: [], stats: { dugKg: 0, soldKg: 0, earned: 0, maxDepth: 0 },
     tutorial: { enabled: true, step: 0 }, goal: 0,
     pos: null, yaw: 0, created: Date.now(),
+    meta: { shards: 0, runs: 1, perks: {}, best: { depth: 0, earned: 0 } },   // survives a restart with bonus
   };
+}
+
+// a fresh run in a new world; Kernsplitter and perks carry over, start bonuses are applied
+// the restart panel works on a draft: owned + new Kernsplitter, perks bought before confirming
+export function prestigeDraft(old) {
+  const m = old.meta || {};
+  return {
+    shards: (m.shards || 0) + shardsFor(old), gained: shardsFor(old), runs: (m.runs || 1) + 1, perks: { ...(m.perks || {}) },
+    best: { depth: Math.max(m.best?.depth || 0, old.stats.maxDepth || 0), earned: Math.max(m.best?.earned || 0, old.stats.earned || 0) },
+  };
+}
+export function buyPerk(draft, id) {
+  const P = PERKS.find((x) => x.id === id); if (!P) return false;
+  const lvl = draft.perks[id] || 0; if (lvl >= P.max) return false;
+  const c = P.cost(lvl); if (draft.shards < c) return false;
+  draft.shards -= c; draft.perks[id] = lvl + 1; return true;
+}
+export function prestigeState(old, draft = prestigeDraft(old)) {
+  const n = newState((Math.random() * 2 ** 31) >>> 0, old.name);
+  n.meta = { shards: draft.shards, runs: draft.runs, perks: { ...draft.perks }, best: draft.best };
+  applyPerks(n);
+  n.tutorial.enabled = false;
+  return n;
+}
+export function applyPerks(n) {
+  const P = n.meta.perks || {};
+  n.money += 1000 * (P.kapital || 0);
+  const eq = P.ausruestung || 0;
+  if (eq >= 1) { n.tools.push('spitzhacke'); n.tool = 'spitzhacke'; n.containers.push('schubkarre'); }
+  if (eq >= 2) { n.tools.push('spitzhacke_plus'); n.tool = 'spitzhacke_plus'; }
+  if (eq >= 3) { n.tools.push('presslufthammer'); n.items.generator = (n.items.generator || 0) + 1; }
+  if (P.grundstueck) n.gear.push('grund1');
+  const v = P.vorraete || 0;
+  if (v) { n.items.leiter += 10 * v; n.items.stuetze += 6 * v; n.items.grubenlampe = (n.items.grubenlampe || 0) + 4 * v; }
+  if (n.tools.includes('spitzhacke')) n.gear.push('taschenlampe');
 }
 
 // Fill in fields added in later versions (old saves stay loadable).
@@ -32,6 +69,8 @@ export function normalizeState(s) {
   for (const k in d.items) if (s.items[k] === undefined) s.items[k] = 0;
   for (const k in d.skills) if (s.skills[k] === undefined) s.skills[k] = 0;
   if (s.stats.maxDepth === undefined) s.stats.maxDepth = 0;
+  if (!s.meta.perks) s.meta.perks = {};
+  if (!s.meta.best) s.meta.best = { depth: 0, earned: 0 };
   // goals: older saves skip goals they already fulfil (no reward for those)
   while (s.goal < GOALS.length && GOALS[s.goal].check(s)) s.goal++;
   // v0.2 -> v0.3: containers become real objects; old ones wait next to the house
@@ -229,7 +268,8 @@ export class Game {
     const i = Object.keys(MATERIALS).indexOf(matId);
     return (1 + 0.06 * Math.sin(this.s.day * 1.7 + i * 2.1)) * (1 + 0.04 * this.s.skills.handel);
   }
-  sellPrice(matId) { return Math.round(MATERIALS[matId].price * this.priceFactor(matId) * 1000) / 1000; }
+  perk(id) { return (this.s.meta && this.s.meta.perks && this.s.meta.perks[id]) || 0; }
+  sellPrice(matId) { return Math.round(MATERIALS[matId].price * this.priceFactor(matId) * (1 + 0.05 * this.perk('kontakte')) * 1000) / 1000; }
 
   tick(dt) {
     const s = this.s;
@@ -265,8 +305,8 @@ export class Game {
         if (free <= 0.0005) return this.fail('full');
         const hf = M.hardness === 1 ? 1 : M.hardness === 2 ? 0.7 : 0.5;
         const sense = BULK.has(mat) || mat === 'erde' || mat === 'lehm' || mat === 'sand' || mat === 'kies' ? 1 : 1 + 0.03 * (s.skills.erzgespuer || 0);
-        const kg = r3(Math.min(free, t.kg * hf * (1 + 0.12 * s.skills.kraft) * sense));
-        const amount = t.depth * Math.min(1, kg / (t.kg * hf * (1 + 0.12 * s.skills.kraft)));
+        const kg = r3(Math.min(free, t.kg * hf * (1 + 0.12 * s.skills.kraft) * (1 + 0.05 * this.perk('bergmann')) * sense));
+        const amount = t.depth * Math.min(1, kg / (t.kg * hf * (1 + 0.12 * s.skills.kraft) * (1 + 0.05 * this.perk('bergmann'))));
         if (!this.world.dig(x, y, z, t.radius, amount * (M.hardness === 3 ? 0.8 : 1))) return this.fail('nothing');
         s.digs.push([r3(x), r3(y), r3(z), t.radius, r3(amount * (M.hardness === 3 ? 0.8 : 1))]);
         this.caveDug(x, y, z, t.radius, mat);

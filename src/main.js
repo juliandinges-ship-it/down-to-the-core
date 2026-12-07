@@ -17,7 +17,7 @@ import { loadSkinned, SkinnedRig } from './player/skinned.js';
 import { ShoulderCamera } from './player/camera.js';
 import { Input } from './core/input.js';
 import { initAudio, sfx, setVolume, setAmbience, setLiftHum, setGenHum } from './core/audio.js';
-import { Game, newState, normalizeState, SAVE_KEY } from './game/game.js';
+import { Game, newState, normalizeState, SAVE_KEY, prestigeState } from './game/game.js';
 import { TOOLS, MATERIALS, PLACEABLES, CONTAINERS, GOALS, regionAt } from './data/catalog.js';
 import { Builder } from './game/building.js';
 import { Rails, RAIL, railLoad } from './game/rails.js';
@@ -330,6 +330,16 @@ async function buildGame(state) {
   const onPageHide = () => doSave(true);
   document.addEventListener('visibilitychange', onHide);
   addEventListener('pagehide', onPageHide);
+  // restart with bonus: new world, Kernsplitter and perks carry over
+  const openPrestige = () => {
+    menuOpen = false; input.unlock();
+    ui.openPrestige(game, (draft) => {
+      const n = prestigeState(state, draft);
+      writeSave(n);
+      setTimeout(() => startGame(n), 50);
+    }, relockAfterClose);
+  };
+  ui.onPrestige = openPrestige;
   const openMenu = () => {
     menuOpen = true;
     ui.openMenu({
@@ -343,7 +353,8 @@ async function buildGame(state) {
     });
     // extra: rescue button
     const mb = document.querySelector('.panel.menu .menubtns');
-    if (mb) { const b = document.createElement('button'); b.className = 'buy big ghost'; b.textContent = settings.lang === 'en' ? 'Back to house' : 'Zurück zum Haus'; b.onclick = () => { spawn(); ui.close(); }; mb.appendChild(b); }
+    if (mb) { const b = document.createElement('button'); b.className = 'buy big ghost'; b.textContent = settings.lang === 'en' ? 'Back to house' : 'Zurück zum Haus'; b.onclick = () => { spawn(); ui.close(); }; mb.appendChild(b);
+      const pb = document.createElement('button'); pb.className = 'buy big ghost'; pb.textContent = settings.lang === 'en' ? 'Restart with bonus …' : 'Neustart-Bonus …'; pb.onclick = () => openPrestige(); mb.appendChild(pb); }
   };
   input.onLockChange = (locked) => { if (!locked && G && !ui.isOpen()) openMenu(); };
   const escHandler = (e) => { if (e.code === 'Escape' && ui.isOpen() && ui.panel.kind !== 'start' && ui.panel.kind !== 'click' && performance.now() - (ui.openedAt || 0) > 400) ui.close(); };

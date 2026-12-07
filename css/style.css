@@ -116,3 +116,5 @@ kbd { display: inline-block; min-width: 22px; text-align: center; background: va
 .sorttbl td { padding: 3px 6px; border-top: 1px solid rgba(255,255,255,.07); }
 .sorttbl td.ico svg { width: 24px; height: 24px; vertical-align: middle; }
 .sorttbl input[type=checkbox] { width: 18px; height: 18px; cursor: pointer; }
+.buy.danger { background: #d9534f; color: #fff; }
+.panel.prestige .menubtns { flex-wrap: wrap; }

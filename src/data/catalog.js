@@ -208,6 +208,22 @@ export const GOALS = [
 ];
 
 
+// ---- Neustart-Bonus: dauerhafte Freischaltungen für Kernsplitter (bleiben über alle Durchgänge) ----
+export const PRESTIGE_DEPTH = 1000;
+export const PERKS = [
+  { id: 'kapital',     name: { de: 'Startkapital', en: 'Starting capital' }, desc: { de: '+1.000 € zu Beginn jedes Durchgangs', en: '+1,000 € at the start of every run' }, max: 10, cost: (l) => 3 * (l + 1) },
+  { id: 'ausruestung', name: { de: 'Startausrüstung', en: 'Starting gear' }, desc: { de: 'Stufe 1: Spitzhacke + Schubkarre · 2: Verbesserte Spitzhacke · 3: Presslufthammer + Generator', en: 'Level 1: pickaxe + wheelbarrow · 2: improved pickaxe · 3: jackhammer + generator' }, max: 3, cost: (l) => [5, 15, 40][l] },
+  { id: 'bergmann',    name: { de: 'Erfahrener Bergmann', en: 'Seasoned miner' }, desc: { de: '+5 % Grabmenge (wirkt sofort)', en: '+5 % dig yield (applies at once)' }, max: 10, cost: (l) => 4 * (l + 1) },
+  { id: 'kontakte',    name: { de: 'Gute Kontakte', en: 'Good contacts' }, desc: { de: '+5 % Verkaufserlös (wirkt sofort)', en: '+5 % sale price (applies at once)' }, max: 10, cost: (l) => 4 * (l + 1) },
+  { id: 'grundstueck', name: { de: 'Großes Grundstück', en: 'Large property' }, desc: { de: 'Start mit der ersten Grundstückserweiterung', en: 'Start with the first property expansion' }, max: 1, cost: () => 20 },
+  { id: 'vorraete',    name: { de: 'Vorräte', en: 'Supplies' }, desc: { de: 'Pro Stufe zum Start: 10 Leitern, 6 Stützen, 4 Grubenlampen', en: 'Per level at the start: 10 ladders, 6 props, 4 mine lamps' }, max: 3, cost: (l) => 3 * (l + 1) },
+];
+// Kernsplitter for a run: money earned, depth below 1,000 m and core metal sold
+export function shardsFor(s) {
+  const st = s.stats || {};
+  if ((st.maxDepth || 0) < PRESTIGE_DEPTH) return 0;
+  return Math.floor(10 * Math.sqrt((st.earned || 0) / 1e6) + ((st.maxDepth || 0) - PRESTIGE_DEPTH) / 100 + (st.coreSold || 0) / 10) + 5;
+}
 export const skillPrice = (s, lvl) => Math.round(s.base * Math.pow(s.mult, lvl) * 100) / 100;
 
 // ---------- Langfristige Planung (noch nicht spielbar) ----------

@@ -26,6 +26,7 @@
 - **Ducken** (C halten): niedrige Haltung, langsamer, kein Sprinten/Springen, Kamera tiefer; passt durch Tunnel ab ca. 1,2 m Höhe, Aufstehen nur mit genug Kopffreiheit
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
+- **Neustart-Bonus** (Menü → „Neustart-Bonus …“, auch im Abschlussfenster): ab 1.000 m Tiefe neu beginnen in einer **neuen Welt** (andere Erzadern). Dafür gibt es **Kernsplitter** (mehr für mehr Verdienst, größere Tiefe und verkauftes Kernmetall: ca. 15 bei 1.000 m, ca. 80 nach dem Spielende). Vor dem Bestätigen kaufst du dauerhafte Freischaltungen: Startkapital, Startausrüstung (Spitzhacke + Schubkarre → Verb. Spitzhacke → Presslufthammer + Generator), Erfahrener Bergmann (+5 % Grabmenge), Gute Kontakte (+5 % Erlös), Großes Grundstück, Vorräte (Leitern, Stützen, Grubenlampen). Neustart mit doppelter Bestätigung
 - **Fünf neue Fähigkeiten** (kosten Geld wie die bisherigen):
   - **Grabtempo** (10 Stufen): −4 % Pause zwischen zwei Schlägen, für alle Werkzeuge und Bohrer
   - **Zähigkeit** (5 Stufen): −10 % Schaden durch Wasser, Gas, Hitze, Stürze und Einstürze; die Luft reicht länger
