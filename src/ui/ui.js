@@ -176,28 +176,51 @@ export class UI {
   }
 
   // ---------- menus ----------
-  showStart(hasSave, saveInfo, onContinue, onNew) {
+  // start screen: 3 save slots (load / new / export / delete), import from file
+  showStart(slots, last, cb) {
+    const de = getLang() === 'de';
     this.overlay.innerHTML = '';
     const p = h('div', 'start');
+    const lastOk = slots[last - 1] ? last : slots.findIndex(Boolean) + 1;
+    const nf = (v) => Math.round(v).toLocaleString(de ? 'de-DE' : 'en-US');
+    const row = (sl, i) => {
+      const n = i + 1;
+      if (!sl) return `<div class="slot empty" data-n="${n}"><div class="sn">${de ? 'Platz' : 'Slot'} ${n}</div><div class="si">${de ? 'leer' : 'empty'}</div><div class="sb"><button class="buy sm snew" data-n="${n}">${de ? 'Neues Spiel' : 'New game'}</button><button class="buy sm ghost simp" data-n="${n}">${de ? 'Importieren' : 'Import'}</button></div></div>`;
+      return `<div class="slot" data-n="${n}"><div class="sn">${de ? 'Platz' : 'Slot'} ${n}: <b>${sl.name}</b></div>
+        <div class="si">${t('day')} ${sl.day} · ${eur(sl.money)} · ${nf(sl.depth)} m${sl.runs > 1 ? ` · ${de ? 'Durchgang' : 'Run'} ${sl.runs}` : ''}</div>
+        <div class="sb"><button class="buy sm sload" data-n="${n}">${de ? 'Laden' : 'Load'}</button><button class="buy sm ghost sexp" data-n="${n}">${de ? 'Exportieren' : 'Export'}</button><button class="buy sm ghost simp" data-n="${n}">${de ? 'Importieren' : 'Import'}</button><button class="buy sm ghost sdel" data-n="${n}">${de ? 'Löschen' : 'Delete'}</button></div></div>`;
+    };
     p.innerHTML = `
       <div class="logo"><div class="l1">DOWN TO THE</div><div class="l2">CORE</div><div class="ver">${t('version')} ${VERSION}</div></div>
       <div class="startbox">
-        ${hasSave ? `<button class="buy big cont">${t('continue')}</button><div class="saveinfo">${saveInfo}</div>` : ''}
-        <label>${t('mineName')}<input class="mn" maxlength="28" value="${hasSave ? '' : (getLang() === 'de' ? 'Meine Mine' : 'My Mine')}" placeholder="${getLang() === 'de' ? 'Meine Mine' : 'My Mine'}"></label>
+        ${lastOk ? `<button class="buy big cont">${t('continue')}</button><div class="saveinfo">${slots[lastOk - 1].name} · ${t('day')} ${slots[lastOk - 1].day} · ${eur(slots[lastOk - 1].money)}</div>` : ''}
+        <label>${t('mineName')}<input class="mn" maxlength="28" value="" placeholder="${de ? 'Meine Mine' : 'My Mine'}"></label>
         <button class="buy big newg">${t('newGame')}</button>
+        <div class="slots">${slots.map(row).join('')}</div>
+        <input type="file" class="impfile" accept=".json,application/json" hidden>
         <div class="langs"><button data-l="de">Deutsch</button><button data-l="en">English</button></div>
         <p class="controls">${t('controls')}</p>
         <p class="note">${t('note')}</p>
       </div>`;
     this.overlay.appendChild(p); this.overlay.classList.remove('hidden');
     this.panel = { kind: 'start', el: p, rebuild() {} };
-    if (hasSave) $('.cont', p).onclick = () => { this.panel = null; this.overlay.classList.add('hidden'); onContinue(); };
+    const leave = () => { this.panel = null; this.overlay.classList.add('hidden'); };
+    const name = () => $('.mn', p).value.trim() || (de ? 'Meine Mine' : 'My Mine');
+    if (lastOk) $('.cont', p).onclick = () => { leave(); cb.load(lastOk); };
+    // "new game": first free slot, otherwise overwrite the last used one after asking
     $('.newg', p).onclick = () => {
-      if (hasSave && !confirm(t('overwrite'))) return;
-      const name = $('.mn', p).value.trim() || (getLang() === 'de' ? 'Meine Mine' : 'My Mine');
-      this.panel = null; this.overlay.classList.add('hidden'); onNew(name);
+      let n = slots.findIndex((x) => !x) + 1;
+      if (!n) { n = lastOk || 1; if (!confirm(t('overwrite'))) return; }
+      leave(); cb.newGame(n, name());
     };
-    p.querySelectorAll('.langs button').forEach((b) => { b.classList.toggle('on', b.dataset.l === getLang()); b.onclick = () => { setLang(b.dataset.l); this.settings.lang = b.dataset.l; this.settings.save(); this.showStart(hasSave, saveInfo, onContinue, onNew); }; });
+    p.querySelectorAll('.snew').forEach((b) => { b.onclick = () => { leave(); cb.newGame(+b.dataset.n, name()); }; });
+    p.querySelectorAll('.sload').forEach((b) => { b.onclick = () => { leave(); cb.load(+b.dataset.n); }; });
+    p.querySelectorAll('.sexp').forEach((b) => { b.onclick = () => cb.exp(+b.dataset.n); });
+    p.querySelectorAll('.sdel').forEach((b) => { b.onclick = () => { if (confirm(de ? `Spielstand in Platz ${b.dataset.n} wirklich löschen?` : `Really delete the save in slot ${b.dataset.n}?`)) cb.del(+b.dataset.n); }; });
+    const fi = $('.impfile', p); let impN = 1;
+    p.querySelectorAll('.simp').forEach((b) => { b.onclick = () => { impN = +b.dataset.n; if (slots[impN - 1] && !confirm(t('overwrite'))) return; fi.value = ''; fi.click(); }; });
+    fi.onchange = () => { if (fi.files[0]) cb.imp(fi.files[0], impN); };
+    p.querySelectorAll('.langs button').forEach((b) => { b.classList.toggle('on', b.dataset.l === getLang()); b.onclick = () => { setLang(b.dataset.l); this.settings.lang = b.dataset.l; this.settings.save(); this.showStart(slots, last, cb); }; });
   }
 
   showClickToPlay(onClick) {

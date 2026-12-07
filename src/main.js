@@ -17,7 +17,8 @@ import { loadSkinned, SkinnedRig } from './player/skinned.js';
 import { ShoulderCamera } from './player/camera.js';
 import { Input } from './core/input.js';
 import { initAudio, sfx, setVolume, setAmbience, setLiftHum, setGenHum } from './core/audio.js';
-import { Game, newState, normalizeState, SAVE_KEY, prestigeState } from './game/game.js';
+import { Game, newState, normalizeState, prestigeState } from './game/game.js';
+import { migrateLocal, listSlots, loadSlot, saveSlot, deleteSlot, exportSlot, importFile, lastSlot, SLOTS } from './core/storage.js';
 import { TOOLS, MATERIALS, PLACEABLES, CONTAINERS, GOALS, regionAt } from './data/catalog.js';
 import { Builder } from './game/building.js';
 import { Rails, RAIL, railLoad } from './game/rails.js';
@@ -41,8 +42,7 @@ function loadSettings() {
   d.save = () => { try { const { save, ...rest } = d; localStorage.setItem('dttc_settings', JSON.stringify(rest)); } catch (e) { /* ignore */ } };
   return d;
 }
-function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && s.v === 1 ? s : null; } catch (e) { return null; } }
-function writeSave(s) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); return true; } catch (e) { return false; } }
+let slot = 1; // save slot of the running game
 const QUALITY = {
   ultra: { scale: () => 1 / Math.min(devicePixelRatio || 1, 1.5), shadow: 4096, cascades: 4, ssao: true, pcf: 'HIGH', minScale: 0.67 },
   hoch: { scale: () => 1, shadow: 2048, cascades: 2, ssao: false, pcf: 'MEDIUM', minScale: 1 },
@@ -70,15 +70,24 @@ loading.classList.add('hidden');
 
 let G = null; // running game context
 
-function showStartMenu() {
-  const s = loadSave();
-  const info = s ? `${s.name} · ${t('day')} ${s.day} · ${eur(s.money)}` : '';
+async function showStartMenu() {
   ui.showHUD(false);
-  ui.showStart(!!s, info, () => startGame(s), (name) => startGame(newState((Math.random() * 2 ** 31) >>> 0, name)));
+  try { await migrateLocal(); } catch (e) { /* ignore */ }
+  let slots = [];
+  try { slots = await listSlots(); } catch (e) { console.warn('IndexedDB nicht verfügbar', e); slots = new Array(SLOTS).fill(null); }
+  const load = async (n) => { const s = await loadSlot(n); if (s) startGame(s, n); };
+  ui.showStart(slots, lastSlot(), {
+    load,
+    newGame: (n, name) => startGame(newState((Math.random() * 2 ** 31) >>> 0, name), n),
+    del: async (n) => { await deleteSlot(n); showStartMenu(); },
+    exp: (n) => exportSlot(n),
+    imp: async (file, n) => { try { await importFile(file, n); ui.toast(t('imported'), 'good'); } catch (e) { ui.toast(t('importFailed'), 'bad'); } showStartMenu(); },
+  });
 }
 showStartMenu();
 
-async function startGame(state) {
+async function startGame(state, n = slot) {
+  slot = n;
   if (G) { G.dispose(); G = null; }
   setLoading(t('newGame') === 'Neues Spiel' ? 'Erzeuge Welt …' : 'Generating world …', 0.1);
   await nextFrame();
@@ -126,6 +135,8 @@ async function buildGame(state) {
   setPropertyLevel(['grund3', 'grund2', 'grund1'].reduce((lv, g, i) => lv || ((state.gear || []).includes(g) ? 3 - i : 0), 0));
   const gen = makeGenerator(state.seed);
   const grid = new VoxelGrid(gen);
+  // dug world: compact pages (new saves) plus any single strikes recorded since (old saves: all of them)
+  if (state.vox) { grid.importPages(state.vox); delete state.vox; }
   for (const d of state.digs) grid.dig(d[0], d[1], d[2], d[3], d[4]);
   const terrain = new TerrainRenderer(scene, grid, gen, shadow);
   terrain.buildAll();
@@ -246,7 +257,7 @@ async function buildGame(state) {
     if (ev.type === 'bought' && /^grund\d$/.test(ev.id)) {
       // new property size: rebuild the world (fence, trees, grass) with the saved state
       ui.toast(t('propertyGrow'), 'good');
-      setTimeout(() => { ui.close(); doSave(true); startGame(state); }, 600);
+      setTimeout(() => { ui.close(); const vox = grid.exportPages(); doSave(true).finally(() => { state.vox = vox; startGame(state, slot); }); }, 600);
     }
     if (ev.type === 'found' && !['erde', 'lehm', 'feldstein'].includes(ev.mat)) ui.toast(`${t('newMaterial')}: ${tn(MATERIALS[ev.mat].name)} · ${eur(game.sellPrice(ev.mat))}/kg`, 'good');
     if (ev.type === 'coupled') { ui.toast(t('coupled'), 'good'); sfx.liftClunk(); }
@@ -311,7 +322,7 @@ async function buildGame(state) {
     else game.dispatch(cmd);
     ui.refresh();
   };
-  window.__dttc = { game, ui, act, openShop: () => ui.openShop(game, act, relockAfterClose), openBuyer: () => ui.openBuyer(game, act, relockAfterClose, scaleNear), openMenu: () => openMenu(), state, rails, builder };
+  window.__dttc = { game, ui, act, openShop: () => ui.openShop(game, act, relockAfterClose), openBuyer: () => ui.openBuyer(game, act, relockAfterClose, scaleNear), openMenu: () => openMenu(), state, rails, builder, grid, save: (q) => doSave(q) };
 
   // interaction & menus
   let menuOpen = false;
@@ -319,15 +330,17 @@ async function buildGame(state) {
     input.lock();
     setTimeout(() => { if (!input.locked && !ui.isOpen() && G) requestPlay(); }, 250);
   };
-  const doSave = (quiet = false) => {
+  const doSave = (quiet = false, fast = false) => {
     state.pos = [ctrl.x, ctrl.y, ctrl.z]; state.yaw = camera.yaw;
-    const ok = writeSave(state);
-    if (!quiet || !ok) { if (ok) ui.toast(t('saved'), 'good'); else ui.toast('Speichern fehlgeschlagen (Speicher voll?)', 'bad'); }
+    const vox = grid.exportPages();
+    state.digs = []; // they are part of the pages now
+    return saveSlot(slot, state, vox, fast).then(() => { if (!quiet) ui.toast(t('saved'), 'good'); return true; })
+      .catch((e) => { console.warn(e); ui.toast(t('saveFailed'), 'bad'); return false; });
   };
   // autosave: every 2 minutes and when the tab is hidden/closed
   let autoT = 0;
-  const onHide = () => { if (document.visibilityState === 'hidden') doSave(true); };
-  const onPageHide = () => doSave(true);
+  const onHide = () => { if (document.visibilityState === 'hidden') doSave(true, true); };
+  const onPageHide = () => doSave(true, true);
   document.addEventListener('visibilitychange', onHide);
   addEventListener('pagehide', onPageHide);
   // restart with bonus: new world, Kernsplitter and perks carry over
@@ -335,8 +348,7 @@ async function buildGame(state) {
     menuOpen = false; input.unlock();
     ui.openPrestige(game, (draft) => {
       const n = prestigeState(state, draft);
-      writeSave(n);
-      setTimeout(() => startGame(n), 50);
+      saveSlot(slot, n, null).finally(() => startGame(n, slot));
     }, relockAfterClose);
   };
   ui.onPrestige = openPrestige;
@@ -348,7 +360,7 @@ async function buildGame(state) {
         if (k === 'volume') setVolume(settings.volume);
         if (k === 'quality') { const qq = QUALITY[settings.quality]; curScale = qq.scale(); engine.setHardwareScalingLevel(curScale); setSSAO(qq.ssao); ui.toast(settings.lang === 'en' ? 'Shadow/vegetation detail applies after restart.' : 'Schatten-/Vegetationsdetails greifen nach Neustart.'); }
       },
-      mainMenu: () => { doSave(); menuOpen = false; ui.close(); G && G.dispose(); G = null; showStartMenu(); },
+      mainMenu: () => { menuOpen = false; ui.close(); doSave(true).finally(() => { G && G.dispose(); G = null; showStartMenu(); }); },
       onClose: () => { menuOpen = false; if (G) relockAfterClose(); },
     });
     // extra: rescue button
@@ -531,7 +543,6 @@ async function buildGame(state) {
     rig.root.position.set(ctrl.x, ctrl.y, ctrl.z);
     let dy = camera.yaw - rig.root.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     if (!rig.barrowAnim) rig.root.rotation.y += dy * Math.min(1, dt * 22);
-    autoT += dt; if (autoT > 120) { autoT = 0; doSave(true); }
     autoSoldT += dt; if (autoSoldT > 15) { autoSoldT = 0; if (autoSoldAcc > 0) { ui.toast(`${t('autoSold')}: +${eur(autoSoldAcc)}`, 'good'); sfx.coins(); autoSoldAcc = 0; } }
     cableT -= dt; if (cableT <= 0) {
       cableT = 1; builder.updateCables();
@@ -767,7 +778,7 @@ async function buildGame(state) {
     fpsT -= dt;
     if (fpsT <= 0) { fpsT = 0.5; ui.fps(`${DEV ? 'DEV · ' : ''}${engine.getFps().toFixed(0)} FPS · ${engine.getHardwareScalingLevel().toFixed(2)}x${terrain.fellBack ? ' · flat' : ''}${perf ? ` · Frame ${perf.frameTimeCounter.lastSecAverage.toFixed(1)} ms · Render ${perf.renderTimeCounter.lastSecAverage.toFixed(1)} ms · Meshes ${perf.activeMeshesEvaluationTimeCounter.lastSecAverage.toFixed(1)} ms · DC ${perf.drawCallsCounter ? perf.drawCallsCounter.current : "-"} · Obj ${scene.getActiveMeshes().length}` : ''}`, settings.showFps); }
     saveT += dt;
-    if (saveT > 60 && playing) { saveT = 0; state.pos = [ctrl.x, ctrl.y, ctrl.z]; state.yaw = camera.yaw; writeSave(state); }
+    if (saveT > 60 && playing) { saveT = 0; doSave(true); }
 
     input.endFrame();
     scene.render();

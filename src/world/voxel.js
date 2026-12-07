@@ -8,6 +8,8 @@ const EDGES = [0, 1, 2, 3, 4, 5, 6, 7, 0, 2, 1, 3, 4, 6, 5, 7, 0, 4, 1, 5, 2, 6,
 // Sparse storage: the field is only stored in 16³-point pages that were dug into. Untouched points are
 // computed from the generator (h0 - y), so the grid can reach down to the core (3,000 m) without memory cost.
 const P = 16, PM = 15;
+const b64 = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 4096) s += String.fromCharCode.apply(null, bytes.slice(i, i + 4096)); return (typeof btoa === 'function' ? btoa(s) : Buffer.from(s, 'binary').toString('base64')); };
+const unb64 = (str) => { const s = typeof atob === 'function' ? atob(str) : Buffer.from(str, 'base64').toString('binary'); const a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; };
 export class VoxelGrid {
   constructor(gen) {
     const R = REGION;
@@ -48,7 +50,55 @@ export class VoxelGrid {
     }
     return pg;
   }
-  setPv(i, j, k, v) { this.page(i, j, k)[(i & PM) | ((j & PM) << 4) | ((k & PM) << 8)] = v; }
+  setPv(i, j, k, v) {
+    this.page(i, j, k)[(i & PM) | ((j & PM) << 4) | ((k & PM) << 8)] = v;
+    if (this.dirty) this.dirty.add(((j >> 4) * 64 + (k >> 4)) * 64 + (i >> 4));
+  }
+  // ---- compact save: only pages that were dug into, stored as the difference to the untouched ground,
+  // quantised to 1/40 and run-length encoded (untouched parts are long runs of zeros) ----
+  exportPages() {
+    if (!this.enc) this.enc = new Map();
+    if (!this.dirty) this.dirty = new Set(this.pages.keys());
+    for (const key of this.dirty) {
+      const pg = this.pages.get(key); if (!pg) continue;
+      const pi = key % 64, pk = Math.floor(key / 64) % 64, pj = Math.floor(key / 4096);
+      const bytes = [];
+      let runV = null, runN = 0;
+      for (let idx = 0; idx < P * P * P; idx++) {
+        const li = idx & PM, lj = (idx >> 4) & PM, lk = idx >> 8;
+        const b = Math.round(this.base(pi * P + li, pj * P + lj, pk * P + lk) * 40);
+        const d = Math.max(-127, Math.min(127, Math.round(pg[idx] * 40) - b));
+        if (d === runV && runN < 255) runN++;
+        else { if (runN) bytes.push(runN, runV & 255); runV = d; runN = 1; }
+      }
+      bytes.push(runN, runV & 255);
+      // all zero → page is back to untouched ground (refilled): no need to store it
+      this.enc.set(key, bytes.length === 2 * Math.ceil(4096 / 255) && bytes.every((v, i) => i % 2 === 1 ? v === 0 : true) ? null : b64(bytes));
+    }
+    this.dirty = new Set();
+    const out = {};
+    for (const [k, v] of this.enc) if (v) out[k] = v;
+    return { q: 40, p: out };
+  }
+  importPages(vox) {
+    if (!vox || !vox.p) return;
+    for (const key in vox.p) {
+      const kk = +key, pi = kk % 64, pk = Math.floor(kk / 64) % 64, pj = Math.floor(kk / 4096);
+      const bytes = unb64(vox.p[key]), pg = new Float32Array(P * P * P);
+      let idx = 0;
+      for (let n = 0; n < bytes.length; n += 2) {
+        const cnt = bytes[n], d = bytes[n + 1] > 127 ? bytes[n + 1] - 256 : bytes[n + 1];
+        for (let c = 0; c < cnt && idx < P * P * P; c++, idx++) {
+          const li = idx & PM, lj = (idx >> 4) & PM, lk = idx >> 8;
+          pg[idx] = (Math.round(this.base(pi * P + li, pj * P + lj, pk * P + lk) * 40) + d) / 40;
+        }
+      }
+      this.pages.set(kk, pg);
+      if (!this.enc) this.enc = new Map();
+      this.enc.set(kk, vox.p[key]);
+    }
+    if (!this.dirty) this.dirty = new Set();
+  }
   // y-range of chunk rows that contain the original surface in column (a, c)
   surfaceRows(a, c) {
     let lo = 1e9, hi = -1e9;
