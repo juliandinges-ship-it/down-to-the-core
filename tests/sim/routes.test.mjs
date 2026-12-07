@@ -66,6 +66,14 @@ check(s.placed[B.hoverIndex] === b2, 'außerhalb des Baumodus: Band in Reichweit
 B.hoverOnly(at(b2.x, b2.z), b2.x + 20, b2.y, b2.z);
 check(B.hoverIndex === -1, 'außerhalb des Baumodus: zu weit weg → nichts markiert');
 B.active = true;
+// regression: switching from a route piece to anything else in build mode must not crash
+// (the work-light list used the same property name as the route preview – froze the game, 0.5.68)
+B.workLights = [{ intensity: 0 }, { intensity: 0 }]; B.pool = [{ intensity: 0 }, { intensity: 0 }];
+s.items.leiter = 1; sel('band');
+B.update(at(2, 2), 0, 2, g.heightAt(2, 2), 0);
+let crashed = null;
+try { sel('leiter'); B.update(at(2, 2), 0, 2, g.heightAt(2, 2), 0); B.update(null, 0, 2, g.heightAt(2, 2), 0); B.toggle(false); B.toggle(true); } catch (e) { crashed = e.message; }
+check(!crashed, 'Wechsel Band → Leiter im Baumodus ohne Absturz' + (crashed ? ' (' + crashed + ')' : ''));
 // outside the property, but inside the 140 m building area
 sel('gleis'); B.route = null;
 const ox = 60, oz = 40;

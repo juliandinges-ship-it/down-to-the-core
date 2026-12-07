@@ -26,6 +26,9 @@
 - **Ducken** (C halten): niedrige Haltung, langsamer, kein Sprinten/Springen, Kamera tiefer; passt durch Tunnel ab ca. 1,2 m Höhe, Aufstehen nur mit genug Kopffreiheit
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
+- **Fehler behoben: Spiel hing nach B (Baumodus)** – die Streckenvorschau nutzte intern denselben Namen wie die Arbeitslichter der Baustrahler; sobald ein normales Bauteil gewählt war, brach jedes Bild ab. Neuer Test dafür
+- **Babylon.js fest auf Version 9.38.1** (vorher immer „die neueste“ – ein Engine-Update hatte heute schon die Farbkorrektur kaputt gemacht)
+- Browsertests: Fehler im Spielablauf werden nicht mehr verschluckt, sondern gemeldet
 - **Fehler behoben: Baumodus ließ sich bei leerem Lager nicht öffnen** (damit ging auch das Abbauen im Baumodus nicht). Er öffnet sich jetzt immer; bei leerem Lager erklärt die Leiste, wo es Bauteile gibt und dass X zum Abbauen funktioniert
 - Gleise und Förderbänder bleiben in der Leiste, sobald man sie einmal hatte – auch bei 0 im Lager (Strecken kaufen Fehlendes ja automatisch)
 - Neuer Browsertest mit echten Tastendrücken (Baumodus mit leerem/vollem Lager, Gruppen 1–5, Mausrad, Band bleibt sichtbar)

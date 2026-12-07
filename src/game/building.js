@@ -37,7 +37,7 @@ export class Builder {
     this.ghostBad = gm('ghostBad', new BABYLON.Color3(1, 0.3, 0.25));
     // Two work lights exist from the start and are moved to the nearest lamps. Adding/removing lights
     // would force every material to recompile its shaders (long freeze, can even crash weak GPUs).
-    this.pool = [0, 1].map((i) => {
+    this.workLights = [0, 1].map((i) => {
       const L = new BABYLON.SpotLight('workLight' + i, new BABYLON.Vector3(0, -50, 0), new BABYLON.Vector3(0, -1, 0), 1.5, 2, scene);
       L.intensity = 0; L.range = 26; L.diffuse = new BABYLON.Color3(1, 0.95, 0.82); L.specular = new BABYLON.Color3(0.35, 0.33, 0.3);
       return L;
@@ -323,10 +323,10 @@ export class Builder {
   }
   // preview of several pieces (pooled ghosts, flat models tilted along their slope)
   showPool(pieces, ok) {
-    if (!this.pool) this.pool = {};
+    if (!this.ghostPool) this.ghostPool = {};
     const used = {};
     pieces.forEach((p, i) => {
-      const arr = this.pool[p.t] || (this.pool[p.t] = []), k = used[p.t] = (used[p.t] || 0) + 1;
+      const arr = this.ghostPool[p.t] || (this.ghostPool[p.t] = []), k = used[p.t] = (used[p.t] || 0) + 1;
       if (!arr[k - 1]) arr[k - 1] = buildPlaceable(this.scene, p.t, { ghostMat: this.ghostOk, h: 0 });
       const g = arr[k - 1];
       g.setEnabled(true); g.position.set(p.x, p.y, p.z); g.rotation.y = p.yaw;
@@ -334,9 +334,9 @@ export class Builder {
       const gm = ok[i] ? this.ghostOk : this.ghostBad;
       for (const m of g.getChildMeshes()) m.material = gm;
     });
-    for (const t in this.pool) this.pool[t].forEach((g, i) => { if (i >= (used[t] || 0)) g.setEnabled(false); });
+    for (const t in this.ghostPool) this.ghostPool[t].forEach((g, i) => { if (i >= (used[t] || 0)) g.setEnabled(false); });
   }
-  hidePool() { if (this.pool) for (const t in this.pool) for (const g of this.pool[t]) g.setEnabled(false); }
+  hidePool() { if (this.ghostPool) for (const t in this.ghostPool) for (const g of this.ghostPool[t]) g.setEnabled(false); }
   // every piece of the line (track or belt) the object at index i belongs to
   lineOf(i) {
     const s = this.game.s, p = s.placed[i]; if (!p) return [];
@@ -650,7 +650,7 @@ export class Builder {
   updateLights(px, pz) {
     const lamps = this.objs.filter((o) => o.light);
     lamps.sort((a, b) => Math.hypot(a.node.position.x - px, a.node.position.z - pz) - Math.hypot(b.node.position.x - px, b.node.position.z - pz));
-    this.pool.forEach((L, i) => {
+    this.workLights.forEach((L, i) => {
       const o = lamps[i];
       if (o) { L.position.copyFrom(o.light.pos); L.direction.copyFrom(o.light.dir); L.intensity = 60; }
       else L.intensity = 0;

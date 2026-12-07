@@ -10,7 +10,7 @@
         if (k === Symbol.iterator) return function*(){};
         if (k in store) return store[k];
         if (k === 'executeWhenReady') return (cb)=>{ setTimeout(cb, 10); };
-        if (k === 'runRenderLoop') return (cb)=>{ window.__loop = setInterval(()=>{ try{cb()}catch(e){ window.__errs.push('loop: '+e.stack); } }, 16); };
+        if (k === 'runRenderLoop') return (cb)=>{ window.__loop = setInterval(()=>{ try{cb()}catch(e){ const m='loop: '+e.stack; if (!window.__errs.includes(m)) { window.__errs.push(m); setTimeout(()=>{ throw new Error('RENDER LOOP ERROR: '+e.stack); }, 0); } } }, 16); };
         if (k === 'stopRenderLoop') return ()=>clearInterval(window.__loop);
         if (k === 'length') return 0;
         if (k === 'getContext') return ()=>document.createElement('canvas').getContext('2d');
