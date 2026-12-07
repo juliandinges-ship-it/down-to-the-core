@@ -417,6 +417,7 @@ export class UI {
         <label class="chk"><input type="checkbox" ${st.dynRes ? 'checked' : ''} data-k="dynRes"> ${t('dynRes')}</label>
         <label>${t('volume')} <input type="range" min="0" max="1" step="0.05" value="${st.volume}" data-k="volume"></label>
         <label class="chk"><input type="checkbox" ${st.showFps ? 'checked' : ''} data-k="showFps"> ${t('showFps')}</label>
+        <label class="chk"><input type="checkbox" ${st.caveins ? 'checked' : ''} data-k="caveins"> ${t('caveinsSetting')}</label>
         <label class="chk"><input type="checkbox" ${st.tutorial ? 'checked' : ''} data-k="tutorial"> ${t('tutorial')}</label>
         <label>${t('language')} <select data-k="lang"><option value="de" ${getLang() === 'de' ? 'selected' : ''}>Deutsch</option><option value="en" ${getLang() === 'en' ? 'selected' : ''}>English</option></select></label>
         <p class="controls">${t('controls')}</p>`;

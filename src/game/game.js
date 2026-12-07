@@ -550,6 +550,7 @@ export class Game {
     return this.s.placed.some((p) => p.t === 'stuetze' && Math.hypot(p.x - x, p.z - z) < 3.2 && y - p.y > -1.5 && y - p.y < (p.h || 2.4) + 1.5);
   }
   caveDug(x, y, z, R, mat) {
+    if (this.caveOn === false) return; // switched off in the settings
     const w = this.world;
     if (!w.ceilingAbove || !w.depthAt || w.depthAt(x, y, z) < 2.5) return;
     if (!w.ceilingAbove(x, y + R + 0.1, z, 6)) return; // open pit: nothing can fall on you
@@ -571,7 +572,7 @@ export class Game {
     return r;
   }
   caveTick(dt) {
-    const cave = this.s.cave; if (!cave) return;
+    const cave = this.s.cave; if (!cave || this.caveOn === false) return;
     for (const k in cave) {
       const c = cave[k];
       // the rock above was dug away meanwhile (open pit now): nothing left to fall down

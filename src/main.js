@@ -34,7 +34,7 @@ const smooth = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a
 
 // ---------- settings & saves ----------
 function loadSettings() {
-  const d = { v: 2, sens: 1, invertY: false, dynRes: true, quality: 'hoch', volume: 0.6, showFps: true, tutorial: true, lang: 'de' };
+  const d = { v: 2, sens: 1, invertY: false, dynRes: true, quality: 'hoch', volume: 0.6, showFps: true, tutorial: true, lang: 'de', caveins: false };
   try {
     const o = JSON.parse(localStorage.getItem('dttc_settings') || '{}');
     if (!o.v) { delete o.quality; } // v0.1 defaulted to 'ultra' (too slow) -> new default 'hoch'
@@ -573,6 +573,7 @@ async function buildGame(state) {
       if (ev.land > 11.5) { s.health -= (ev.land - 11.5) * 9 * game.toughMul(); ui.toast(settings.lang === 'en' ? 'Ouch!' : 'Autsch!', 'bad'); }
     }
     s.health = Math.min(100, s.health + 1.5 * dt);
+    game.caveOn = !!settings.caveins;
     if (playing) game.caveTick(dt);
     {
       const dNow = Math.max(0, grid.heightAt(ctrl.x, ctrl.z) - ctrl.y);
@@ -593,7 +594,7 @@ async function buildGame(state) {
       waterPlane.isVisible = (s.haz && s.haz.water > 0.05);
       if (waterPlane.isVisible) waterPlane.position.y = lastHz.waterY;
     }
-    caveT -= dt; if (caveT <= 0) { caveT = 0.4; caveRiskNow = game.caveRisk(ctrl.x, ctrl.y + 1, ctrl.z); }
+    caveT -= dt; if (caveT <= 0) { caveT = 0.4; caveRiskNow = settings.caveins ? game.caveRisk(ctrl.x, ctrl.y + 1, ctrl.z) : 0; }
     if (s.health <= 0 || ctrl.y < -3010) {
       const items = { ...s.carry };
       game.dispatch({ type: 'die', x: ctrl.x, y: ctrl.y, z: ctrl.z });

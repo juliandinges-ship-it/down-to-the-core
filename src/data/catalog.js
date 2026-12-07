@@ -111,7 +111,7 @@ export const GEAR = [
 // Placeable objects (bought into storage, placed in build mode, free to pick up again)
 export const PLACEABLES = [
   { id: 'leiter',      name: { de: 'Holzleiter', en: 'Wooden ladder' },  desc: { de: '3 m – zum Hoch- und Runterklettern', en: '3 m – climb up and down' }, price: 12 },
-  { id: 'stuetze',     name: { de: 'Holzstütze', en: 'Timber prop' },    desc: { de: 'Sichert Stollen-Decken im Umkreis von ca. 3 m gegen Einsturz', en: 'Secures tunnel ceilings within about 3 m against cave-ins' }, price: 6 },
+  { id: 'stuetze',     name: { de: 'Holzstütze', en: 'Timber prop' },    desc: { de: 'Sichert Stollen-Decken im Umkreis von ca. 3 m gegen Einsturz (nur nötig, wenn Einstürze in den Einstellungen an sind)', en: 'Secures tunnel ceilings within about 3 m against cave-ins (only needed when cave-ins are switched on in the settings)' }, price: 6 },
   { id: 'baustrahler', name: { de: 'Baustrahler', en: 'Work light' },     desc: { de: 'Leuchtet Gruben und Tunnel aus', en: 'Lights up pits and tunnels' }, price: 25 },
   { id: 'grubenlampe', name: { de: 'Grubenlampe', en: 'Mine lamp' }, desc: { de: 'An Wand oder Decke – leuchtet Stollen im Umkreis von ca. 7 m aus', en: 'On wall or ceiling – lights tunnels within about 7 m' }, price: 8 },
   { id: 'trichter',    name: { de: 'Trichter', en: 'Hopper' }, desc: { de: 'Grab direkt hinein (120 kg) – gibt vorne aufs Förderband ab', en: 'Dig straight into it (120 kg) – feeds a belt at its front' }, price: 250 },

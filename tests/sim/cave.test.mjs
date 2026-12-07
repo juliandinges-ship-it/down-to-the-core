@@ -28,4 +28,16 @@ for (const withProp of [false, true]) {
 
 // ---- checks ----
 
+// switched off in the settings: digging under a ceiling leaves no danger behind, nothing collapses
+{
+  const gen = makeGenerator(3), g = new VoxelGrid(gen);
+  const s = newState(3); s.tools = ['haende', 'spaten']; s.tool = 'spaten'; s.minute = 600;
+  const world = { insideProperty: () => true, materialAt: (x, y, z) => gen.materialAt(x, y, z, g.heightAt(x, z)), dig: (x, y, z, R, a) => !!g.dig(x, y, z, R, a), depthAt: (x, y, z) => g.heightAt(x, z) - y, ceilingAbove: (x, y, z, m) => !!g.raycast(x, y, z, 0, 1, 0, m, 0.1) };
+  const game = new Game(s, world); game.caveOn = false; const ev = []; game.on((e) => { if (['caveWarn', 'cavein'].includes(e.type)) ev.push(e.type); });
+  const ty = g.heightAt(2, 2) - 8;
+  for (let x = 1; x < 6; x += 0.4) g.dig(x, ty, 2, 0.9, 3);
+  for (let x = 1; x < 6; x += 0.4) { game.digCooldown = 0; s.stamina = 100; s.carry = {}; game.dispatch({ type: 'dig', x, y: ty + 0.3, z: 2.4 }); }
+  for (let i = 0; i < 60; i++) game.caveTick(0.1);
+  check(!ev.length && !Object.keys(s.cave || {}).length, 'Einstürze aus: keine Warnung, kein Einsturz');
+}
 done();
