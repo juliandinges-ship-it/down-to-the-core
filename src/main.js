@@ -312,7 +312,7 @@ async function buildGame(state) {
     if (ev.type === 'cavein') {
       const d = Math.hypot(ev.x - ctrl.x, ev.y - (ctrl.y + 0.9), ev.z - ctrl.z);
       if (d < 20) { sfx.rumble(); camShake = 0.6; }
-      if (d < ev.R + 0.7) { s.health -= 40 * game.toughMul(); ui.toast(t('caveHit'), 'bad'); }
+      if (d < ev.R + 0.7) { state.health -= 40 * game.toughMul(); ui.toast(t('caveHit'), 'bad'); }
       else if (d < 20) ui.toast(t('caveIn'), 'bad');
     }
   });

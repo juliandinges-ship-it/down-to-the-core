@@ -15,6 +15,14 @@ for (const withProp of [false, true]) {
   const before=g.sample(3,ty,2);
   for (let i=0;i<60;i++) game.caveTick(0.1);
   check(withProp ? !ev.includes('cavein') : ev.includes('cavein'), withProp ? 'mit Stütze: kein Einsturz' : 'ohne Stütze: Stollen stürzt ein');
+  if (!withProp) {
+    // dig the rock above away (open pit) → old warnings vanish, nothing collapses any more
+    game.dispatch && 0;
+    for (let y2 = ty + 1.5; y2 < top + 1; y2 += 0.4) for (let x = 1; x < 6; x += 0.5) g.dig(x, y2, 2, 1.3, 3);
+    s.cave = { k: { v: 99, x: 3, y: ty, z: 2, mat: 'erde', t: 0 } };
+    const evn = ev.length; for (let i = 0; i < 60; i++) game.caveTick(0.1);
+    check(!Object.keys(s.cave).length && ev.length === evn, 'offene Grube: alte Einsturz-Warnung verschwindet, kein Einsturz');
+  }
   console.log(withProp?'WITH prop':'NO prop', 'game digs ok',n,'events',ev.join(','),'risk now', game.caveRisk(3,ty,2).toFixed(2), 'tunnel density before/after', before.toFixed(2), g.sample(3,ty+0.8,2).toFixed(2));
 }
 

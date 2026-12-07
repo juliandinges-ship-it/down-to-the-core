@@ -42,6 +42,12 @@ async def main():
         await pg.evaluate(f"() => {{ {st}.items.band = 0; {st}.items.trichter = 0; {st}.items.generator = 0; {st}.items.leiter = 0; }}")
         await key('b'); out['3_band_bekannt'] = await pg.evaluate(f"() => ({{ aktiv: {B}.active, sichtbar: {B}.visible().map(x => x.id).join(',') }})")
         await key('b')
+        # 4) every game event once (cave-in on top of you, warnings, orders …) – handlers must not crash
+        out['4_events'] = await pg.evaluate('''() => { const d = window.__dttc, g = d.game, p = g.player, h0 = d.state.health;
+          for (const ev of [{ type: 'caveWarn', x: p.x, y: p.y, z: p.z }, { type: 'cavein', x: p.x, y: p.y + 1, z: p.z, R: 1.5 }, { type: 'orders', n: 2 },
+            { type: 'orderDone', order: { mat: 'kupfererz', reward: 100 } }, { type: 'coupled' }, { type: 'found', mat: 'kupfererz' }, { type: 'dumped', kg: 5 }, { type: 'tbm', on: false, core: true }, { type: 'perk', id: 'kapital' }]) g.emit(ev);
+          return { gesundheitVorher: h0, nachher: d.state.health }; }''')
+        await pg.wait_for_timeout(300)
         # (aiming + X is covered by tests/sim/routes.test.mjs – the stub browser has no real camera)
         out['errors'] = logs[-8:]
         print('RESULT', json.dumps(out, ensure_ascii=False, indent=1))

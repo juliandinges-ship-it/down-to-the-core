@@ -26,6 +26,9 @@
 - **Ducken** (C halten): niedrige Haltung, langsamer, kein Sprinten/Springen, Kamera tiefer; passt durch Tunnel ab ca. 1,2 m Höhe, Aufstehen nur mit genug Kopffreiheit
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
+- **Fehler behoben: Absturz bei Einsturz-Warnung/Einsturz** („s is not defined“) – der Fehler steckte seit dem Einbau der Einstürze im Code und trat auf, sobald ein Einsturz in deiner Nähe drohte
+- **Einsturz-Warnung in offenen Gruben behoben:** gemerkte Gefahrenstellen werden jetzt neu geprüft – ist der Fels darüber weggegraben, verschwindet die Warnung („Decke bricht ein“) und es stürzt nichts mehr ein. Das Risiko pro Schlag ist wieder so hoch wie vor den größeren Löchern
+- Browsertest löst jetzt jedes Spielereignis einmal aus (Einsturz auf dem Spieler, Aufträge, Funde …)
 - **Eimer/Schubkarre in den Trichter schütten:** Mit vollem Behälter (oder Material in den Händen) am Trichter oder an der Übergabestation erscheint „E Hineinschütten“ – es kommt so viel hinein, wie Platz ist. Behoben: Trichter-Anzeige und Lore rechneten noch mit 120 statt 400 kg
 - **Größere Löcher pro Schlag (×2 Volumen):** zusätzlich zu den 4-fachen Kilo graben alle Werkzeuge jetzt etwa doppelt so viel weg (Tiefe ×1,8, Radius ×1,2 – Spaten: rund 260 statt 130 Liter pro Stich). Man kommt sichtbar schneller voran und schneller in die Tiefe
 - **Mehr Aushub (×4):** Ein Schlag brachte viel zu wenig Kilo für das Loch, das er gräbt (Spaten: 130 Liter Aushub, aber nur 4,5 kg). Alle Werkzeuge bringen jetzt das Vierfache (Hände 0,4 kg, Spaten 18 kg, Presslufthammer 24 kg … Thermobohrer 152 kg). Mitgezogen: Förderband 15 kg/s (Motoren 30/60/120), Sieb 18 kg/s, Steinbrecher 12 kg/s, Trichter 400 kg, Station 1.200 kg, Aufzug 400/800/2.000/5.000 kg, **Lore 500 kg**, Tunnelbohrmaschine 3× Ausbeute

@@ -556,15 +556,16 @@ export class Game {
     const s = this.s; if (!s.cave) s.cave = {};
     const key = Math.floor(x / 2.5) + ',' + Math.floor(y / 2.5) + ',' + Math.floor(z / 2.5);
     const c = s.cave[key] || (s.cave[key] = { v: 0, x, y, z, mat, t: 0 });
-    c.v = r3(c.v + (R / 0.5) * (R / 0.5)); c.x = r3(x); c.y = r3(y); c.z = r3(z); c.mat = mat;
+    c.v = r3(c.v + (R / 0.6) * (R / 0.6)); // (0.6: tools dig wider since 0.5.72 – same risk per strike as before) c.x = r3(x); c.y = r3(y); c.z = r3(z); c.mat = mat;
   }
+  caveRoofed(c) { const w = this.world; return !w.ceilingAbove || !!w.ceilingAbove(c.x, c.y + 1.0, c.z, 6); }
   // ceiling risk 0..1+ at a position (worst unsupported cell nearby)
   caveRisk(x, y, z) {
     let r = 0;
     for (const k in this.s.cave || {}) {
       const c = this.s.cave[k];
       if (Math.abs(c.x - x) > 3.5 || Math.abs(c.z - z) > 3.5 || Math.abs(c.y - y) > 3) continue;
-      if (this.caveSupported(c.x, c.y, c.z)) continue;
+      if (this.caveSupported(c.x, c.y, c.z) || !this.caveRoofed(c)) continue;
       r = Math.max(r, c.v / this.caveLimit(c.mat));
     }
     return r;
@@ -573,6 +574,8 @@ export class Game {
     const cave = this.s.cave; if (!cave) return;
     for (const k in cave) {
       const c = cave[k];
+      // the rock above was dug away meanwhile (open pit now): nothing left to fall down
+      if (!this.caveRoofed(c)) { delete cave[k]; continue; }
       if (this.caveSupported(c.x, c.y, c.z)) { c.t = 0; continue; }
       const lim = this.caveLimit(c.mat);
       if (c.v < lim) { c.t = 0; continue; }
