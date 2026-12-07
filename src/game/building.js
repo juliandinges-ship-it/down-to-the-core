@@ -3,6 +3,9 @@ import { buildPlaceable, LADDER, LIFT, setLiftGeometry } from '../render/models.
 import { addCaster } from '../render/geo.js';
 import { PLACEABLES } from '../data/catalog.js';
 import { RAIL, isTrack, isVehicle, openEnds, placeFrom, pieceLen, pointAt, nearest } from './rails.js';
+import { ports } from './logistics.js';
+import { PortView, PORT_COL } from '../render/portview.js';
+const FLOW_TYPES = new Set(['trichter', 'band', 'sieb', 'station', 'brecher', 'sortierer2', 'sortierer3', 'tbm']);
 
 // lamp normal packed into the placed object's h field (keeps the save format unchanged)
 const encodeNormal = (n) => Math.round((n[0] + 1) * 50) * 10201 + Math.round((n[1] + 1) * 50) * 101 + Math.round((n[2] + 1) * 50);
@@ -73,7 +76,7 @@ export class Builder {
 
   toggle(on) {
     this.active = on ?? !this.active;
-    if (!this.active) this.clearGhost();
+    if (!this.active) { this.clearGhost(); if (this.portView) this.portView.hide(); }
     else { const av = this.available(); if (av.length) this.sel = PLACEABLES.indexOf(av[0]); }
   }
   cycle(d) { this.sel += d; this.clearGhost(); }
@@ -82,8 +85,16 @@ export class Builder {
 
   // aim: { x,y,z,n,dist } from main; camYaw; player pos
   update(aim, camYaw, px, py, pz) {
+    const prevTarget = this.target;
     this.target = null; this.hoverIndex = -1;
     if (!this.active) return;
+    // arrows at inputs/outputs (refreshed 5× per second)
+    const now = performance.now();
+    if (this.logi && (!this.portT || now - this.portT > 200)) {
+      this.portT = now;
+      if (!this.portView) this.portView = new PortView(this.scene);
+      this.portView.show(this.portArrows(px, py, pz, prevTarget));
+    }
     // hover an existing object (for picking up)
     if (aim) {
       let best = 1.0;
@@ -141,6 +152,29 @@ export class Builder {
     this.target = { item: it.id, x: aim.x, y: it.id === 'grubenlampe' ? aim.y : gy, z: aim.z, yaw, h: it.id === 'grubenlampe' ? encodeNormal(aim.n) : h };
   }
 
+  // arrows for the conveyor/machine ports near the player, including the object being placed
+  portArrows(px, py, pz, T) {
+    const L = this.logi, nodes = L.nodes();
+    const ghost = T && FLOW_TYPES.has(T.item) && this.valid ? { t: T.item, x: T.x, y: T.y, z: T.z, yaw: T.yaw, load: {} } : null;
+    const all = ghost ? nodes.concat([ghost]) : nodes;
+    const near = all.filter((p) => p === ghost || (Math.hypot(p.x - px, p.z - pz) < 24 && Math.abs(p.y - py) < 8));
+    const fed = new Set();
+    for (const p of all) for (const key of ['out', 'L', 'R']) { const tg = ports(p)[key] && L.targetOf(p, all, key); if (tg && tg.node) fed.add(tg.node); }
+    const list = [];
+    for (const p of near) {
+      if (!FLOW_TYPES.has(p.t)) continue;
+      const P = ports(p);
+      for (const key in P) {
+        const o = P[key], d = Math.hypot(o.x - p.x, o.z - p.z);
+        if (d < 0.1) continue; // round intake (station): no direction to show
+        const yaw = Math.atan2(o.x - p.x, o.z - p.z);
+        if (key === 'in') list.push({ x: o.x, y: o.y + 0.5, z: o.z, yaw: yaw + Math.PI, c: fed.has(p) ? PORT_COL.ok : PORT_COL.in });
+        else list.push({ x: o.x, y: o.y + 0.75, z: o.z, yaw, c: L.targetOf(p, all, key) ? PORT_COL.ok : PORT_COL.open });
+      }
+    }
+    if (this.rails) for (const e of openEnds(this.rails.net)) if (Math.hypot(e.x - px, e.z - pz) < 24 && Math.abs(e.y - py) < 8) list.push({ x: e.x, y: e.y + 0.45, z: e.z, yaw: e.out, c: PORT_COL.rail });
+    return list;
+  }
   // ---- railway placement: tracks snap to open track ends and need solid ground; carts/locos go on a track ----
   groundUnder(piece) {
     const L = pieceLen(piece);

@@ -282,7 +282,7 @@ async function buildGame(state) {
     }
     return T;
   });
-  builder.rails = rails;
+  builder.rails = rails; builder.logi = logi;
   let pushCart = null, pushPrev = null;
   let autoSoldAcc = 0, autoSoldT = 0;
   contViews.update();
