@@ -3,6 +3,7 @@
 import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, skillPrice } from '../data/catalog.js';
 import { LAYOUT } from '../world/generator.js';
 import { Power, DEMAND, NODE_TYPES } from './power.js';
+import { BULK } from './logistics.js';
 
 export const DAY_MINUTES = 1440;
 export const REAL_SECONDS_PER_DAY = 1200;      // 20 real minutes per in-game day
@@ -16,7 +17,7 @@ export function newState(seed, name) {
     tools: ['haende'], tool: 'haende', containers: ['haende'], container: null, gear: [],
     items: { leiter: 0, stuetze: 0, baustrahler: 0 }, placed: [],
     conts: [], held: null, nextUid: 1,   // container instances: { uid, id, where: 'hand'|'world', x,y,z,yaw, load }
-    skills: { kraft: 0, ausdauer: 0, tragkraft: 0, laufen: 0, handel: 0 },
+    skills: { kraft: 0, ausdauer: 0, tragkraft: 0, laufen: 0, handel: 0, grabtempo: 0, zaehigkeit: 0, erzgespuer: 0, technik: 0, geologe: 0 },
     carry: {}, stamina: 100, health: 100,
     digs: [], stats: { dugKg: 0, soldKg: 0, earned: 0, maxDepth: 0 },
     tutorial: { enabled: true, step: 0 }, goal: 0,
@@ -149,7 +150,7 @@ export class Game {
     const inWater = H.water > 0.05 ? waterY - py : -1;
     // air
     const fan = s.placed.some((p) => p.t === 'luefter' && Math.hypot(p.x - px, p.y - py, p.z - pz) < 40 && p.pw);
-    if (depth > 450 && !fan) H.air = Math.max(0, H.air - dt * 0.012 * (1 + (depth - 450) / 600));
+    if (depth > 450 && !fan) H.air = Math.max(0, H.air - dt * 0.012 * (1 + (depth - 450) / 600) * this.toughMul());
     else H.air = Math.min(1, H.air + dt * 0.12);
     const temp = 15 + Math.max(0, depth) * 0.035;
     const limit = s.gear.includes('kuehl2') ? 999 : s.gear.includes('kuehl1') ? 75 : 45;
@@ -158,6 +159,7 @@ export class Game {
     if (H.air < 0.4) dmg += (0.4 - H.air) * 20 * dt;
     if (temp > limit) dmg += (temp - limit) * 0.12 * dt;
     this.underwater = inWater > 1.25;
+    dmg *= this.toughMul();
     return { waterY, inWater, air: H.air, temp, limit, dmg, slow: inWater > 0.3 ? 0.65 : 1, gasZone: depth > 450, hotZone: temp > 40 };
   }
   // ---- power ----
@@ -211,6 +213,9 @@ export class Game {
   liftLevel() { const lv = ['winde4', 'winde3', 'winde2'].find((g) => this.s.gear.includes(g)); return lv ? { winde2: 1, winde3: 2, winde4: 3 }[lv] : 0; }
   beltLevel() { const lv = ['band4', 'band3', 'band2'].find((g) => this.s.gear.includes(g)); return lv ? { band2: 1, band3: 2, band4: 3 }[lv] : 0; }
   liftSpec() { return [{ speed: 1.6, max: 120 }, { speed: 3, max: 400 }, { speed: 6, max: 1200 }, { speed: 12, max: 3000 }][this.liftLevel()]; }
+  digInterval(t) { return t.interval * (1 - 0.04 * (this.s.skills.grabtempo || 0)); }
+  toughMul() { return 1 - 0.1 * (this.s.skills.zaehigkeit || 0); }
+  techMul() { return 1 + 0.05 * (this.s.skills.technik || 0); }
   speedMul() { return 1 + 0.05 * this.s.skills.laufen; }
   // a full container slows you down (wheelbarrow up to 25 %, bucket 10 %); carrying skill reduces it
   loadSlow() {
@@ -259,8 +264,9 @@ export class Game {
         const free = tg.cap - this.loadOf(tg.load);
         if (free <= 0.0005) return this.fail('full');
         const hf = M.hardness === 1 ? 1 : M.hardness === 2 ? 0.7 : 0.5;
-        const kg = r3(Math.min(free, t.kg * hf * (1 + 0.12 * s.skills.kraft)));
-        const amount = t.depth * (kg / (t.kg * hf * (1 + 0.12 * s.skills.kraft)));
+        const sense = BULK.has(mat) || mat === 'erde' || mat === 'lehm' || mat === 'sand' || mat === 'kies' ? 1 : 1 + 0.03 * (s.skills.erzgespuer || 0);
+        const kg = r3(Math.min(free, t.kg * hf * (1 + 0.12 * s.skills.kraft) * sense));
+        const amount = t.depth * Math.min(1, kg / (t.kg * hf * (1 + 0.12 * s.skills.kraft)));
         if (!this.world.dig(x, y, z, t.radius, amount * (M.hardness === 3 ? 0.8 : 1))) return this.fail('nothing');
         s.digs.push([r3(x), r3(y), r3(z), t.radius, r3(amount * (M.hardness === 3 ? 0.8 : 1))]);
         this.caveDug(x, y, z, t.radius, mat);
@@ -271,7 +277,7 @@ export class Game {
         s.stats.dugKg = r3(s.stats.dugKg + kg);
         if (this.world.depthAt) s.stats.maxDepth = Math.max(s.stats.maxDepth || 0, r3(this.world.depthAt(x, y, z)));
         s.stats.minY = Math.min(s.stats.minY ?? 1e9, r3(y - t.radius * 0.6));
-        this.digCooldown = t.interval;
+        this.digCooldown = this.digInterval(t);
         this.tutorialCheck();
         const res = { ok: true, mat, kg, x, y, z, into: tg.c ? tg.c.uid : null };
         this.emit({ type: 'dug', ...res });

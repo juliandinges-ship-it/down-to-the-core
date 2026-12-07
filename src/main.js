@@ -21,6 +21,7 @@ import { Game, newState, normalizeState, SAVE_KEY } from './game/game.js';
 import { TOOLS, MATERIALS, PLACEABLES, CONTAINERS, GOALS, regionAt } from './data/catalog.js';
 import { Builder } from './game/building.js';
 import { Rails, RAIL, railLoad } from './game/rails.js';
+import { OreScan, SCAN } from './render/scan.js';
 import { ContainerViews, loadMat } from './game/containers.js';
 import { icon } from './ui/icons.js';
 import { UI, eur, kg as fmtKg } from './ui/ui.js';
@@ -253,6 +254,7 @@ async function buildGame(state) {
     if (ev.type === 'goal') { ui.toast(`✓ ${t('goalDone')}${ev.goal.reward ? ' · +' + eur(ev.goal.reward) : ''}`, 'good'); sfx.coins(); }
   });
   const builder = new Builder(scene, grid, game, colliders);
+  const oreScan = new OreScan(scene);
   const contViews = new ContainerViews(scene, grid, game, colliders);
   const logi = new Logistics(game, () => builder.lifts().map((o) => o.lift));
   // railway: carts tip into hoppers, transfer stations and lift platforms
@@ -294,7 +296,7 @@ async function buildGame(state) {
     if (ev.type === 'cavein') {
       const d = Math.hypot(ev.x - ctrl.x, ev.y - (ctrl.y + 0.9), ev.z - ctrl.z);
       if (d < 20) { sfx.rumble(); camShake = 0.6; }
-      if (d < ev.R + 0.7) { s.health -= 40; ui.toast(t('caveHit'), 'bad'); }
+      if (d < ev.R + 0.7) { s.health -= 40 * game.toughMul(); ui.toast(t('caveHit'), 'bad'); }
       else if (d < 20) ui.toast(t('caveIn'), 'bad');
     }
   });
@@ -407,6 +409,13 @@ async function buildGame(state) {
         if (s.gear.includes('taschenlampe')) { flashlight = !flashlight; ui.toast(flashlight ? t('flashOn') : t('flashOff')); sfx.click(); }
         else ui.toast(t('noFlash'), 'bad');
       }
+      if (input.hit('KeyG') && (s.skills.geologe || 0) > 0) {
+        if (oreScan.cool > 0) ui.toast(t('scanWait').replace('{s}', Math.ceil(oreScan.cool)));
+        else {
+          const n = oreScan.scan((x, y, z) => grid.solid(x, y, z), (x, y, z) => gen.materialAt(x, y, z, grid.heightAt(x, z)), ctrl.x, ctrl.y + 1, ctrl.z, SCAN.ranges[s.skills.geologe]);
+          ui.toast(n ? t('scanFound').replace('{n}', n) : t('scanNone'), n ? 'good' : ''); sfx.click();
+        }
+      }
       if (input.hit('F3')) { settings.showFps = !settings.showFps; settings.save(); }
       // ---- test mode (only with ?dev in the address) ----
       if (DEV) {
@@ -447,6 +456,7 @@ async function buildGame(state) {
     game.player.x = ctrl.x; game.player.y = ctrl.y; game.player.z = ctrl.z;
     if (playing || !ui.isOpen()) game.powerTick(dt);
     builder.syncPower(dt, game.power.wind);
+    oreScan.tick(dt);
     if (playing || !ui.isOpen()) {
       logi.tick(dt);
       // automatic lift trips (only while nobody stands on the platform)
@@ -468,7 +478,7 @@ async function buildGame(state) {
     if (ev.land) {
       rig.land = Math.min(1, ev.land / 12);
       if (ev.land > 5) sfx.land();
-      if (ev.land > 11.5) { s.health -= (ev.land - 11.5) * 9; ui.toast(settings.lang === 'en' ? 'Ouch!' : 'Autsch!', 'bad'); }
+      if (ev.land > 11.5) { s.health -= (ev.land - 11.5) * 9 * game.toughMul(); ui.toast(settings.lang === 'en' ? 'Ouch!' : 'Autsch!', 'bad'); }
     }
     s.health = Math.min(100, s.health + 1.5 * dt);
     if (playing) game.caveTick(dt);
@@ -565,7 +575,7 @@ async function buildGame(state) {
       if (playing && input.mouseDown && game.digCooldown <= 0) {
         const res = game.dispatch({ type: 'dig', x: aim.x + fw.x * 0.1, y: aim.y + fw.y * 0.1, z: aim.z + fw.z * 0.1, px: ctrl.x, py: ctrl.y, pz: ctrl.z });
         if (res.ok) {
-          startDig(rig, tool.interval * 0.95);
+          startDig(rig, game.digInterval(tool) * 0.95);
           clods.emitter = V3(aim.x, aim.y + 0.05, aim.z); dust.emitter = clods.emitter;
           clods.color1 = matColor(res.mat); clods.color2 = matColor(res.mat, 0.9).scale(0.75); clods.color2.a = 1; clods.colorDead = matColor(res.mat, 0);
           dust.color1 = matColor(res.mat, 0.22); dust.color2 = new BABYLON.Color4(0.6, 0.55, 0.48, 0.15); dust.colorDead = new BABYLON.Color4(0.6, 0.55, 0.5, 0);

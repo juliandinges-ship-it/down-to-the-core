@@ -48,13 +48,14 @@ export class Power {
     for (const g of grids) { const old = this.grids.find((o) => o.nodes[0] === g.nodes[0]); if (old) { g.used = old.used; g.last = old.last; } }
     this.grids = grids;
   }
+  tech() { return this.game.techMul ? this.game.techMul() : 1; }
   freeOf(g) {
     let f = 0;
     for (const n of g.nodes) {
       if (n.t === 'windrad') f += POWER.wind * this.wind;
       else if (n.t === 'geothermie' && (n.deep ?? true)) f += POWER.geo;
     }
-    return f;
+    return f * this.tech();
   }
 
   // settle the energy used since the last tick, then open the next tick
@@ -72,14 +73,14 @@ export class Power {
       rem -= dis;
       // coal
       if (rem > 0 && gens.length) {
-        const per = Math.min(POWER.gen, rem / gens.length);
-        for (const n of gens) n.fuel = Math.max(0, r3(n.fuel - per * dt * POWER.coalPerKWs));
+        const per = Math.min(POWER.gen * this.tech(), rem / gens.length);
+        for (const n of gens) n.fuel = Math.max(0, r3(n.fuel - per * dt * POWER.coalPerKWs / this.tech()));
       }
       // surplus free power charges the batteries
       let sur = Math.max(0, free - U);
       if (sur > 0) for (const b of batts) { const add = Math.min(sur, POWER.battRate, (POWER.battCap - (b.e || 0)) / Math.max(dt, 1e-6)); if (add > 0) { b.e = r3((b.e || 0) + add * dt); sur -= add; } }
       g.last = U; g.free = free; g.batt = batts.length ? batts.reduce((a, b) => a + (b.e || 0), 0) / (POWER.battCap * batts.length) : null;
-      g.cap = free + (batts.some((b) => (b.e || 0) > 1) ? POWER.battRate * batts.length : 0) + POWER.gen * g.nodes.filter((n) => n.t === 'generator' && n.fuel > 0).length;
+      g.cap = free + (batts.some((b) => (b.e || 0) > 1) ? POWER.battRate * batts.length : 0) + POWER.gen * this.tech() * g.nodes.filter((n) => n.t === 'generator' && n.fuel > 0).length;
       g.used = 0; g.keys = new Set();
     }
   }

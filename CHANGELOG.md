@@ -26,6 +26,12 @@
 - **Ducken** (C halten): niedrige Haltung, langsamer, kein Sprinten/Springen, Kamera tiefer; passt durch Tunnel ab ca. 1,2 m Höhe, Aufstehen nur mit genug Kopffreiheit
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
+- **Fünf neue Fähigkeiten** (kosten Geld wie die bisherigen):
+  - **Grabtempo** (10 Stufen): −4 % Pause zwischen zwei Schlägen, für alle Werkzeuge und Bohrer
+  - **Zähigkeit** (5 Stufen): −10 % Schaden durch Wasser, Gas, Hitze, Stürze und Einstürze; die Luft reicht länger
+  - **Erzgespür** (5 Stufen): +3 % mehr Erz und Edelsteine pro Schlag
+  - **Technik** (5 Stufen): +5 % Leistung aller Stromerzeuger, Kohle reicht 5 % länger
+  - **Geologe** (3 Stufen): Taste **G** – wertvolles Erz im Umkreis von 4 / 7 / 10 m leuchtet 7 s lang in seiner Farbe durch den Fels (alle 12 s nutzbar)
 - **Stromnetz mit Leistung (kW):**
   - Erzeuger, Akkus und Verteiler bis 30 m Abstand bilden ein **Netz**; jede Maschine braucht Leistung: Presslufthammer 4, Bohrmaschine 6, Profi-Bohrer 8, Industrie-Bohrer 12, Thermobohrer 18, Grubenlok 8 (lädt am Ladepunkt), Tunnelbohrmaschine 40, Steinbrecher 10, Sortieranlage 3/4, Pumpe 6, Lüfter 4 kW
   - Reicht die Leistung nicht, bleibt die zuletzt dazugekommene Maschine stehen („zu wenig Strom“); **dein Werkzeug hat immer Vorrang**
