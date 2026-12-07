@@ -2,7 +2,7 @@
 import { buildPlaceable, LADDER, LIFT, setLiftGeometry, mergeUnder, setBeltSlope } from '../render/models.js';
 import { addCaster, removeCaster } from '../render/geo.js';
 import { PLACEABLES } from '../data/catalog.js';
-import { RAIL, isTrack, isVehicle, openEnds, placeFrom, pieceLen, pointAt, nearest, planRail, connectedTrack, buildNet } from './rails.js';
+import { RAIL, isTrack, isVehicle, openEnds, placeFrom, pieceLen, pointAt, nearest, connectedTrack, buildNet, railLeg } from './rails.js';
 import { ports } from './logistics.js';
 import { PLACEABLES as PL_ALL } from '../data/catalog.js';
 import { PortView, PORT_COL } from '../render/portview.js';
@@ -12,11 +12,12 @@ const NO_SHADOW = new Set(['band', 'gleis', 'gleis_kurve', 'grubenlampe', 'verte
 export const BUILD_GROUPS = [
   { id: 'ausbau', items: ['leiter', 'stuetze', 'baustrahler', 'grubenlampe'] },
   { id: 'foerderung', items: ['aufzug', 'trichter', 'band', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'station'] },
-  { id: 'bahn', items: ['gleis', 'gleis_kurve', 'lore', 'lok'] },
+  { id: 'bahn', items: ['gleis', 'lore', 'lok'] },
   { id: 'strom', items: ['generator', 'verteiler', 'windrad', 'akku', 'geothermie'] },
   { id: 'sonstiges', items: ['pumpe', 'luefter', 'tbm'] },
 ];
 export const BELT_MAX_DEG = 30, BELT_MAX_LEG = 8; // inclined belts: max angle, max trestle height
+export const ROUTE_MAX = 60; // metres per click
 const ROUTE = new Set(['gleis', 'band']); // built as a route: click start, click target
 const FLOW_TYPES = new Set(['trichter', 'band', 'sieb', 'station', 'brecher', 'sortierer2', 'sortierer3', 'tbm']);
 
@@ -49,7 +50,7 @@ export class Builder {
   }
 
   spawn(p) {
-    const node = buildPlaceable(this.scene, p.t, { h: p.h, lg: p.lg });
+    const node = buildPlaceable(this.scene, p.t, { h: p.h, lg: p.lg, len: p.len, r: p.r, a: p.a });
     // static objects: parts merged per material (fewer draw calls), world matrix frozen
     const isStatic = STATIC_TYPES.has(p.t);
     if (isStatic) mergeUnder(node, true);
@@ -65,7 +66,8 @@ export class Builder {
     if (p.t === 'band') {
       // three little lumps that ride along when the belt carries something
       const lp = (node.metadata && node.metadata.tilt) || node;
-      o.lumps = [0, 1, 2].map((i) => { const b = BABYLON.MeshBuilder.CreateSphere('lump', { diameter: 0.22, segments: 4 }, this.scene); b.parent = lp; b.position.set(0, 0.6, -1 + i * 0.67); b.scaling.y = 0.6; b.isVisible = false; b.isPickable = false; return b; });
+      const bl = p.len || 2, nl = Math.max(3, Math.round(bl * 1.5)); o.halfL = bl / 2;
+      o.lumps = Array.from({ length: nl }, (_, i) => i).map((i) => { const b = BABYLON.MeshBuilder.CreateSphere('lump', { diameter: 0.22, segments: 4 }, this.scene); b.parent = lp; b.position.set(0, 0.6, -bl / 2 + i * bl / nl); b.scaling.y = 0.6; b.isVisible = false; b.isPickable = false; return b; });
     }
     if (['generator', 'verteiler', 'windrad', 'akku', 'geothermie'].includes(p.t)) { o.collider = { x: p.x, z: p.z, r: { generator: 0.55, verteiler: 0.18, windrad: 0.5, akku: 0.5, geothermie: 1.6 }[p.t], prop: true }; this.col.push(o.collider); }
     if (p.t === 'aufzug') {
@@ -214,8 +216,9 @@ export class Builder {
         // long pieces (belts, tracks): distance to the whole piece, not just its middle
         let c = p;
         if (p.t === 'band' || isTrack(p.t)) {
-          const a = p.t === 'band' ? { x: p.x - Math.sin(p.yaw), z: p.z - Math.cos(p.yaw) } : pointAt(p, 0);
-          const b = p.t === 'band' ? { x: p.x + Math.sin(p.yaw), z: p.z + Math.cos(p.yaw) } : pointAt(p, pieceLen(p));
+          const hl = (p.len || 2) / 2;
+          const a = p.t === 'band' ? { x: p.x - Math.sin(p.yaw) * hl, z: p.z - Math.cos(p.yaw) * hl } : pointAt(p, 0);
+          const b = p.t === 'band' ? { x: p.x + Math.sin(p.yaw) * hl, z: p.z + Math.cos(p.yaw) * hl } : pointAt(p, pieceLen(p));
           const vx = b.x - a.x, vz = b.z - a.z, L2 = vx * vx + vz * vz || 1;
           const u = Math.max(0, Math.min(1, ((aim.x - a.x) * vx + (aim.z - a.z) * vz) / L2));
           c = { x: a.x + vx * u, y: p.y, z: a.z + vz * u };
@@ -254,47 +257,96 @@ export class Builder {
       return { x: aim.x, y: aim.y, z: aim.z, out: Math.round(camYaw / (Math.PI / 4)) * (Math.PI / 4), fixed: false };
     }
     // belt: continue at a free output (hopper, belt end, sieve, machine …)
-    let best = null, bd = 1.5;
+    let best = null, bd = 2.2;
     if (this.logi) {
       const nodes = this.logi.nodes();
-      for (const q of nodes) { const o = ports(q).out; if (!o || this.logi.targetOf(q, nodes)) continue; const d = Math.hypot(o.x - aim.x, o.z - aim.z) + Math.max(0, Math.abs(o.y - aim.y) - 1); if (d < bd) { bd = d; best = { x: o.x, y: o.y, z: o.z, fixed: true }; } }
+      for (const q of nodes) { const o = ports(q).out; if (!o || this.logi.targetOf(q, nodes)) continue; const d = Math.hypot(o.x - aim.x, o.z - aim.z) + Math.max(0, Math.abs(o.y - aim.y) - 1); if (d < bd) { bd = d; best = { x: o.x, y: o.y, z: o.z, fixed: true, dock: q.t }; } }
     }
     return best || { x: aim.x, y: aim.y, z: aim.z, fixed: false };
   }
-  // belt route: one straight line from start to target, also up or down (max BELT_MAX_DEG);
-  // raised parts stand on a trestle down to the ground, terrain in the way blocks the route
+  // belt leg: one straight from S to the target (any length), also up or down (max BELT_MAX_DEG).
+  // Internally split every ≤ 2 m to hug ramps and stand on trestles over dips; pieces lying on the ground are merged again.
   planBelt(S, E) {
-    let dx = E.x - S.x, dz = E.z - S.z, ey = E.y;
-    // end exactly at a free input nearby (hopper, sieve, machine, station …)
+    let dx = E.x - S.x, dz = E.z - S.z, ey = E.y, dock = null;
+    // end exactly at a free input nearby (hopper, sieve, machine, station, start of a belt …) or over a lift platform
     if (this.logi) {
-      let best = null, bd = 1.6;
-      for (const q of this.logi.nodes()) { if (q.t === 'generator' || q.t === 'lore') continue; const i = ports(q).in; if (!i) continue; const d = Math.hypot(i.x - E.x, i.z - E.z) + Math.max(0, Math.abs(i.y - E.y) - 1.5); if (d < bd) { bd = d; best = i; } }
-      if (best) { dx = best.x - S.x; dz = best.z - S.z; ey = best.y; }
+      let best = null, bd = 2.0;
+      const nodes = this.logi.nodes(), fed = new Set();
+      for (const q of nodes) { const tg = this.logi.targetOf(q, nodes); if (tg && tg.node) fed.add(tg.node); }
+      for (const q of nodes) {
+        if (q.t === 'generator' || q.t === 'lore' || (q.t === 'band' && fed.has(q))) continue;
+        const i = ports(q).in; if (!i) continue;
+        const d = Math.hypot(i.x - E.x, i.z - E.z) + Math.max(0, Math.abs(i.y - E.y) - 1.5);
+        if (d < bd) { bd = d; best = { x: i.x, y: i.y, z: i.z, t: q.t }; }
+      }
+      for (const L of this.logi.lifts ? this.logi.lifts() : []) {
+        const d = Math.hypot(L.p.x - E.x, L.p.z - E.z) + Math.max(0, Math.abs(L.p.y + L.y - E.y) - 1.5);
+        if (d < bd) { bd = d; best = { x: L.p.x, y: L.p.y + L.y, z: L.p.z, t: 'aufzug' }; }
+      }
+      if (best) { dx = best.x - S.x; dz = best.z - S.z; ey = best.y; dock = best.t; }
     }
     const dist = Math.hypot(dx, dz);
-    if (dist < 1) return { err: 'tooShort' };
-    const n = Math.max(1, Math.round(dist / 2)); if (n > 40) return { err: 'tooLong' };
-    const ux = dx / dist, uz = dz / dist, yaw = Math.atan2(dx, dz), pieces = [];
-    // heights at the piece joints: the straight line, lifted onto the terrain where the ground is higher
-    // (the belt then hugs a ramp instead of cutting through it)
+    if (dist < 0.8) return { err: 'tooShort' };
+    if (dist > ROUTE_MAX) return { err: 'tooLong' };
+    const n = Math.max(1, Math.ceil(dist / 2 - 0.05)), seg = dist / n;
+    const ux = dx / dist, uz = dz / dist, yaw = Math.atan2(dx, dz), raw = [];
+    // heights at the joints: the straight line, lifted onto the terrain where the ground is higher
     const lift = (x, y, z) => { if (!this.grid.solid(x, y + 0.05, z)) return y; for (let k = 0.1; k <= 3; k += 0.1) if (!this.grid.solid(x, y + k + 0.05, z)) return y + k; return y + 3; };
     const J = [S.y];
-    for (let k = 1; k < n; k++) J.push(lift(S.x + ux * 2 * k, S.y + (ey - S.y) * k / n, S.z + uz * 2 * k));
+    for (let k = 1; k < n; k++) J.push(lift(S.x + ux * seg * k, S.y + (ey - S.y) * k / n, S.z + uz * seg * k));
     J.push(ey);
     let slope = 0;
     for (let i = 0; i < n; i++) {
-      const rise = J[i + 1] - J[i], cx = S.x + ux * (1 + 2 * i), cz = S.z + uz * (1 + 2 * i), cy = (J[i] + J[i + 1]) / 2;
-      const deg = Math.abs(Math.atan2(rise, 2)) * 180 / Math.PI; slope = Math.max(slope, deg);
-      const p = { t: 'band', x: cx, y: cy, z: cz, yaw, h: Math.abs(rise) < 0.02 ? 0 : rise, lg: 0 };
-      // ground under the middle (trestle) and terrain cutting through the belt
+      const rise = J[i + 1] - J[i], cx = S.x + ux * seg * (i + 0.5), cz = S.z + uz * seg * (i + 0.5), cy = (J[i] + J[i + 1]) / 2;
+      const deg = Math.abs(Math.atan2(rise, seg)) * 180 / Math.PI; slope = Math.max(slope, deg);
+      const p = { t: 'band', x: cx, y: cy, z: cz, yaw, len: seg, h: Math.abs(rise) < 0.02 ? 0 : rise, lg: 0 };
       const hit = this.grid.raycast(cx, cy + 0.35, cz, 0, -1, 0, BELT_MAX_LEG + 0.4, 0.03);
       let bad = deg > BELT_MAX_DEG + 0.01 ? 'beltSteep' : '';
       if (!bad && !hit) bad = 'beltHigh';
       if (!bad) p.lg = Math.max(0, cy - hit.y) < 0.12 ? 0 : Math.max(0, cy - hit.y);
-      if (!bad) for (const u of [-0.6, 0, 0.6]) if (this.grid.solid(cx + ux * u, cy + rise * u / 2 + 0.65, cz + uz * u)) { bad = 'beltBlocked'; break; }
-      p.bad = bad; pieces.push(p);
+      if (!bad) for (const u of [-0.3, 0, 0.3]) if (this.grid.solid(cx + ux * seg * u, cy + rise * u + 0.65, cz + uz * seg * u)) { bad = 'beltBlocked'; break; }
+      p.bad = bad; raw.push(p);
     }
-    return { pieces, slope };
+    // merge neighbours lying on the ground with the same slope into one long belt
+    const pieces = [];
+    for (const p of raw) {
+      const q = pieces[pieces.length - 1];
+      if (q && !q.bad && !p.bad && !q.lg && !p.lg && Math.abs(q.h / q.len - p.h / p.len) < 0.004) {
+        const L = q.len + p.len, h = q.h + p.h;
+        q.x = (q.x * q.len + p.x * p.len) / L; q.z = (q.z * q.len + p.z * p.len) / L; q.y = (q.y - q.h / 2) + h / 2; q.len = L; q.h = Math.abs(h) < 0.02 ? 0 : h;
+      } else pieces.push(p);
+    }
+    return { pieces, slope, len: dist, dock, end: { x: S.x + dx, y: ey, z: S.z + dz } };
+  }
+  // track leg: from S (open end with its heading, or free) through the target point; curve r = 3 m where needed,
+  // straights split every ≤ 4 m to follow the ground (max slope like the old pieces), merged again where even
+  planRailLeg(S, E) {
+    const geo = railLeg(S, S.fixed ? S.out : null, E);
+    if (geo.err) return geo;
+    const total = geo.reduce((a, g) => a + pieceLen(g), 0);
+    if (total > ROUTE_MAX) return { err: 'tooLong' };
+    const perM = RAIL.maxSlope / RAIL.len, raw = [];
+    let y = S.y;
+    for (const g of geo) {
+      const subs = [];
+      if (g.t === 'gleis') { const k = Math.max(1, Math.ceil(g.len / RAIL.sub - 0.01)), l = g.len / k; for (let i = 0; i < k; i++) subs.push({ t: 'gleis', x: g.x + Math.sin(g.yaw) * l * i, z: g.z + Math.cos(g.yaw) * l * i, yaw: g.yaw, len: l }); }
+      else subs.push(g);
+      for (const sub of subs) {
+        const p = { ...sub, y, h: 0 }, L = pieceLen(p), far = pointAt(p, L), gy = this.groundY(far.x, far.z, y);
+        let dh = gy === null ? 0 : gy - y;
+        p.steep = Math.abs(dh) > perM * L + 0.05;
+        dh = Math.max(-perM * L, Math.min(perM * L, dh)); if (Math.abs(dh) < 0.04) dh = 0;
+        p.h = Math.round(dh * 100) / 100; y += p.h; raw.push(p);
+      }
+    }
+    const pieces = [];
+    for (const p of raw) {
+      const q = pieces[pieces.length - 1];
+      if (q && q.t === 'gleis' && p.t === 'gleis' && !q.steep && !p.steep && Math.abs(q.yaw - p.yaw) < 1e-3 && Math.abs(q.h / q.len - p.h / p.len) < 0.003) { q.len += p.len; q.h = Math.round((q.h + p.h) * 100) / 100; }
+      else pieces.push(p);
+    }
+    const last = pieces[pieces.length - 1], fin = pointAt(last, pieceLen(last));
+    return { pieces, len: total, end: { x: fin.x, y: fin.y, z: fin.z, out: fin.yaw } };
   }
   updateRoute(it, aim, camYaw, px, py, pz) {
     if (this.ghost) this.ghost.setEnabled(false);
@@ -304,55 +356,66 @@ export class Builder {
       const S = this.routeStart(it, aim, camYaw);
       const reach = Math.hypot(S.x - px, S.z - pz) < 6 && Math.abs(S.y - py) < 3.5;
       const own = this.canBuild(S.x, S.z);
-      const first = it.id === 'gleis' ? placeFrom('gleis', S, S.out, 0, 0) : { t: 'band', x: S.x + Math.sin(camYaw), y: S.y, z: S.z + Math.cos(camYaw), yaw: camYaw, h: 0, lg: 0 };
+      const first = it.id === 'gleis' ? { t: 'gleis', x: S.x, y: S.y, z: S.z, yaw: S.fixed ? S.out : camYaw, h: 0, len: 1 } : { t: 'band', x: S.x + Math.sin(camYaw) * 0.5, y: S.y, z: S.z + Math.cos(camYaw) * 0.5, yaw: camYaw, h: 0, len: 1 };
       this.valid = reach && own; this.reason = !own ? 'buildArea' : !reach ? 'tooFar' : '';
       this.showPool([first], [this.valid]);
-      this.routeInfo = '';
+      this.routeInfo = ''; this.routeDock = S.fixed ? (S.dock || 'gleis') : null;
       this.target = { routeStart: S };
       return;
     }
     const S = this.route.S;
-    const plan = it.id === 'gleis' ? planRail(S, aim, (x, z, y) => this.groundY(x, z, y)) : this.planBelt(S, aim);
-    if (plan.err) { this.valid = false; this.reason = plan.err; this.showPool([], []); this.routeInfo = ''; this.target = { route: [] }; return; }
+    const plan = it.id === 'gleis' ? this.planRailLeg(S, aim) : this.planBelt(S, aim);
+    if (plan.err) { this.valid = false; this.reason = plan.err; this.showPool([], []); this.routeInfo = ''; this.routeLen = 0; this.routeCost = 0; this.target = { route: [] }; return; }
     const placed = s.placed, ok = [];
     let why = '';
     for (const p of plan.pieces) {
       let r = '';
       if (p.t === 'band') r = p.bad || '';
       else { r = p.steep ? 'tooSteep' : this.groundUnder(p); if (!r && placed.some((q) => isTrack(q.t) && Math.hypot(q.x - p.x, q.z - p.z) < 0.3 && Math.abs(q.y - p.y) < 0.5 && Math.cos(q.yaw - p.yaw) > 0.9)) r = 'occupied'; }
-      const L = p.t === 'band' ? 0 : pieceLen(p), fin = p.t === 'band' ? p : pointAt(p, L);
+      const fin = p.t === 'band' ? p : pointAt(p, pieceLen(p));
       if (!r && (!this.canBuild(p.x, p.z) || !this.canBuild(fin.x, fin.z))) r = 'buildArea';
       ok.push(!r); if (r && !why) why = r;
     }
-    // pieces you do not have are bought right away (at the shop price)
-    const need = {}; for (const p of plan.pieces) need[p.t] = (need[p.t] || 0) + 1;
-    let cost = 0; for (const t in need) cost += Math.max(0, need[t] - (s.items[t] || 0)) * PL_ALL.find((x) => x.id === t).price;
+    // metres you do not have in stock are bought right away (price per metre)
+    const metres = Math.round(plan.len * 10) / 10, stock = s.items[it.id] || 0;
+    const cost = Math.round(Math.max(0, metres - stock) * PL_ALL.find((x) => x.id === it.id).price * 100) / 100;
     if (!why && cost > s.money) why = 'money';
     this.valid = !why; this.reason = why;
-    this.routeInfo = `${plan.pieces.length} × ${Object.keys(need).length > 1 ? '' : ''}${cost > 0 ? ' · ' + Math.round(cost).toLocaleString('de-DE') + ' €' : ''}`;
-    this.routeCount = plan.pieces.length; this.routeCost = cost;
+    this.routeLen = metres; this.routeCost = cost; this.routeCount = plan.pieces.length;
+    this.routeSlope = plan.slope || 0; this.routeDock = plan.dock || null;
     this.showPool(plan.pieces, ok);
-    this.target = { route: plan.pieces.map((p) => ({ item: p.t, x: p.x, y: p.y, z: p.z, yaw: p.yaw, h: p.h || 0, ...(p.t === 'band' && p.lg ? { lg: p.lg } : {}) })) };
-    this.routeSlope = plan.slope || 0;
+    this.target = {
+      route: plan.pieces.map((p) => ({ item: p.t, x: p.x, y: p.y, z: p.z, yaw: p.yaw, h: p.h || 0, len: p.len, ...(p.t === 'gleis_kurve' ? { r: p.r, a: p.a } : {}), ...(p.t === 'band' && p.lg ? { lg: p.lg } : {}) })),
+      end: plan.end, dock: plan.dock || null,
+    };
   }
-  // left click in build mode with a route item: returns null | 'start' | { many }
+  // left click in build mode with a route item: returns null | 'start' | { many, next, dock }
+  // every further click builds up to there and the route goes on from the new end (right click / Q ends it)
   routeClick() {
     const T = this.target; if (!T) return null;
     if (T.routeStart) { if (!this.valid) return null; this.route = { S: T.routeStart }; return 'start'; }
-    if (T.route && this.valid && T.route.length) { const many = T.route; this.route = null; this.hidePool(); return { many }; }
+    if (T.route && this.valid && T.route.length) return { many: T.route, next: T.end, dock: T.dock };
     return null;
   }
-  // preview of several pieces (pooled ghosts, flat models tilted along their slope)
+  // after a leg was built: go on from its end (tracks keep their heading), or stop when docked onto an input
+  routeContinue(r) {
+    if (!r || r.dock || !r.next) { this.route = null; this.hidePool(); return; }
+    const E = r.next;
+    this.route = { S: { x: E.x, y: E.y, z: E.z, out: E.out, fixed: E.out !== undefined } };
+  }
+  // preview of several pieces (pooled ghosts: straights/belts stretched to their length, curves cached by shape)
   showPool(pieces, ok) {
     if (!this.ghostPool) this.ghostPool = {};
     const used = {};
     pieces.forEach((p, i) => {
-      const arr = this.ghostPool[p.t] || (this.ghostPool[p.t] = []), k = used[p.t] = (used[p.t] || 0) + 1;
-      if (!arr[k - 1]) arr[k - 1] = buildPlaceable(this.scene, p.t, { ghostMat: this.ghostOk, h: 0 });
+      const key = p.t === 'gleis_kurve' ? 'k' + (p.r || RAIL.R) + ':' + Math.round((p.a === undefined ? Math.PI / 2 : p.a) * 36 / Math.PI) : p.t;
+      const arr = this.ghostPool[key] || (this.ghostPool[key] = []), k = used[key] = (used[key] || 0) + 1;
+      if (!arr[k - 1]) arr[k - 1] = buildPlaceable(this.scene, p.t, { ghostMat: this.ghostOk, h: 0, len: 2, r: p.r, a: p.a === undefined ? undefined : Math.round(p.a * 36 / Math.PI) * Math.PI / 36 });
       const g = arr[k - 1];
       g.setEnabled(true); g.position.set(p.x, p.y, p.z); g.rotation.y = p.yaw;
-      g.rotation.x = p.t === 'gleis' ? -Math.atan2(p.h || 0, RAIL.len) : 0;
-      if (p.t === 'band') setBeltSlope(g, p.h || 0);
+      if (p.t === 'gleis') { const L = p.len || 2; g.rotation.x = -Math.atan2(p.h || 0, L); g.scaling.z = Math.hypot(L, p.h || 0) / 2; }
+      else g.rotation.x = 0;
+      if (p.t === 'band') setBeltSlope(g, p.h || 0, p.len || 2, 2);
       const gm = ok[i] ? this.ghostOk : this.ghostBad;
       for (const m of g.getChildMeshes()) m.material = gm;
     });
@@ -505,7 +568,7 @@ export class Builder {
       for (const b of o.lumps) {
         b.isVisible = !!has;
         if (mat && b.material !== mat) b.material = mat;
-        if (moving) { b.position.z += dt * 1.6; if (b.position.z > 1) b.position.z -= 2; }
+        if (moving) { const hl = o.halfL || 1; b.position.z += dt * 1.6; if (b.position.z > hl) b.position.z -= 2 * hl; }
       }
     }
   }

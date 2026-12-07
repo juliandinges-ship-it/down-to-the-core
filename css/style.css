@@ -150,3 +150,5 @@ kbd { display: inline-block; min-width: 22px; text-align: center; background: va
 .panel.handbook .body { max-height: 74vh; overflow-y: auto; }
 .hbook { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; } .hitem { background: #ffffff07; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
 .hitem summary { cursor: pointer; font-weight: 700; } .hitem p { margin: 6px 0 2px; font-size: 13px; line-height: 1.45; } .hitem.new { opacity: .7; }
+
+#buildbar .dock { color: #7fe08a; }

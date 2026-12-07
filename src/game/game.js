@@ -11,12 +11,20 @@ export const REAL_SECONDS_PER_DAY = 1200;      // 20 real minutes per in-game da
 export const OPEN_FROM = 6 * 60, OPEN_TO = 22 * 60;
 export const SAVE_KEY = 'dttc_save_v1';
 
+// belts and tracks are stocked and paid by the metre (curves come out of the track stock)
+const r1 = (v) => Math.round(v * 10) / 10;
+export const stockOf = (t) => (t === 'gleis_kurve' ? 'gleis' : t);
+export function unitsOf(p) {
+  if (p.t === 'band' || p.t === 'gleis') return r1(p.len || 2);
+  if (p.t === 'gleis_kurve') return r1((p.r || 2) * Math.abs(p.a === undefined ? Math.PI / 2 : p.a));
+  return 1;
+}
 export function newState(seed, name) {
   return {
     v: 1, seed: seed >>> 0, name: name || 'Meine Mine',
     money: 0, day: 1, minute: 8 * 60,
     tools: ['haende'], tool: 'haende', containers: ['haende'], container: null, gear: [],
-    items: { leiter: 0, stuetze: 0, baustrahler: 0 }, placed: [],
+    items: { leiter: 0, stuetze: 0, baustrahler: 0 }, placed: [], metres: 1, // belts and tracks are counted in metres
     conts: [], held: null, nextUid: 1,   // container instances: { uid, id, where: 'hand'|'world', x,y,z,yaw, load }
     skills: { kraft: 0, ausdauer: 0, tragkraft: 0, laufen: 0, handel: 0, grabtempo: 0, zaehigkeit: 0, erzgespuer: 0, technik: 0, geologe: 0 },
     carry: {}, stamina: 100, health: 100,
@@ -66,6 +74,12 @@ export function applyPerks(n) {
 // Fill in fields added in later versions (old saves stay loadable).
 export function normalizeState(s) {
   const d = newState(s.seed, s.name);
+  // before 0.5.82 belts and tracks were bought as 2 m pieces (curves: 90°, r = 2 m) – now the stock is in metres
+  if (s.metres === undefined && s.items) {
+    if (s.items.band) s.items.band = s.items.band * 2;
+    s.items.gleis = Math.round(((s.items.gleis || 0) * 2 + (s.items.gleis_kurve || 0) * Math.PI) * 10) / 10;
+    if (s.items.gleis_kurve) s.items.gleis_kurve = 0;
+  }
   for (const k in d) if (s[k] === undefined) s[k] = d[k];
   for (const k in d.items) if (s.items[k] === undefined) s.items[k] = 0;
   for (const k in d.skills) if (s.skills[k] === undefined) s.skills[k] = 0;
@@ -426,9 +440,10 @@ export class Game {
         const it = (cmd.type === 'buyGear' ? GEAR : PLACEABLES).find((x) => x.id === cmd.id);
         if (!it || (cmd.type === 'buyGear' && s.gear.includes(it.id))) return this.fail('invalid');
         if (it.requires && !s.gear.includes(it.requires)) return this.fail('requires');
-        if (s.money < it.price) return this.fail('money');
-        s.money = Math.round((s.money - it.price) * 100) / 100;
-        if (cmd.type === 'buyGear') s.gear.push(it.id); else { s.items[it.id] = (s.items[it.id] || 0) + 1; if (!s.known) s.known = {}; s.known[it.id] = 1; }
+        const qty = it.pack || 1, price = Math.round(it.price * qty * 100) / 100;
+        if (s.money < price) return this.fail('money');
+        s.money = Math.round((s.money - price) * 100) / 100;
+        if (cmd.type === 'buyGear') s.gear.push(it.id); else { s.items[it.id] = r1((s.items[it.id] || 0) + qty); if (!s.known) s.known = {}; s.known[it.id] = 1; }
         this.emit({ type: 'bought', id: it.id });
         return { ok: true };
       }
@@ -445,8 +460,9 @@ export class Game {
       }
       case 'placeMany': {
         // a whole route (tracks / belts): buy what is missing, then place piece by piece
-        const need = {}; for (const p of cmd.pieces) need[p.item] = (need[p.item] || 0) + 1;
+        const need = {}; for (const p of cmd.pieces) { const k = stockOf(p.item); need[k] = r1((need[k] || 0) + unitsOf({ t: p.item, ...p })); }
         let cost = 0; for (const t in need) cost += Math.max(0, need[t] - (s.items[t] || 0)) * PLACEABLES.find((x) => x.id === t).price;
+        cost = Math.round(cost * 100) / 100;
         if (cost > s.money + 1e-6) return this.fail('money');
         s.money = Math.round((s.money - cost) * 100) / 100;
         for (const t in need) s.items[t] = Math.max(s.items[t] || 0, need[t]);
@@ -454,10 +470,13 @@ export class Game {
         return { ok: n > 0, n, cost, bought: cost > 0 };
       }
       case 'place': {
-        if (!(s.items[cmd.item] > 0)) return this.fail('noItem');
+        const key = stockOf(cmd.item), units = unitsOf({ t: cmd.item, ...cmd });
+        if (!((s.items[key] || 0) >= units - 0.051)) return this.fail('noItem');
         if (!(this.world.canBuild ? this.world.canBuild(cmd.x, cmd.z) : this.world.insideProperty(cmd.x, cmd.z))) return this.fail('outside');
-        s.items[cmd.item]--;
+        s.items[key] = Math.max(0, r1((s.items[key] || 0) - units));
         const p = { t: cmd.item, x: r3(cmd.x), y: r3(cmd.y), z: r3(cmd.z), yaw: r3(cmd.yaw), h: r3(cmd.h || 0) };
+        if ((p.t === 'band' || p.t === 'gleis') && cmd.len && Math.abs(cmd.len - 2) > 1e-3) p.len = r3(cmd.len);
+        if (p.t === 'gleis_kurve' && cmd.a !== undefined) { p.r = r3(cmd.r || 2); p.a = r3(cmd.a); }
         if (p.t === 'band' && cmd.lg > 0) p.lg = r3(cmd.lg);
         if (p.t === 'lore' || p.t === 'lok') { p.id = 1 + Math.floor(Math.random() * 1e9); p.cp = []; if (p.t === 'lore') p.load = {}; }
         if (p.t === 'tbm') { p.ox = p.x; p.oy = p.y; p.oz = p.z; p.on = false; p.acc = 0; p.load = {}; }
@@ -472,7 +491,7 @@ export class Game {
         if (p.t === 'lok' && p.on) return this.fail('notEmpty');
         if (p.cp) for (const q of s.placed) if (q.cp) q.cp = q.cp.filter((id) => id !== p.id);
         s.placed.splice(cmd.index, 1);
-        s.items[p.t] = (s.items[p.t] || 0) + 1;
+        s.items[stockOf(p.t)] = r1((s.items[stockOf(p.t)] || 0) + unitsOf(p));
         this.emit({ type: 'unplaced', p, index: cmd.index, auto: !!cmd.auto });
         return { ok: true };
       }

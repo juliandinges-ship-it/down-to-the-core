@@ -175,8 +175,11 @@ export class UI {
         }
       } else if (tab === 'build') {
         for (const it of PLACEABLES) {
-          const n = s.items[it.id] || 0;
-          row(it.id, `${tn(it.name)} <span class="lvl">${t('inStock')}: ${n}</span>`, tn(it.desc), eur(it.price), t('buy'), s.money >= it.price && game.isOpen(), () => act({ type: 'buyItem', id: it.id }));
+          if (it.hidden) continue;
+          const n = s.items[it.id] || 0, pk = it.pack || 1, pr = it.price * pk;
+          const stock = it.unit === 'm' ? `${n.toLocaleString(getLang() === 'de' ? 'de-DE' : 'en-US', { maximumFractionDigits: 1 })} m` : n;
+          const label = it.unit === 'm' ? `${tn(it.name)} · ${pk} m <span class="lvl">${t('inStock')}: ${stock} · ${eur(it.price)}/m</span>` : `${tn(it.name)} <span class="lvl">${t('inStock')}: ${stock}</span>`;
+          row(it.id, label, tn(it.desc), eur(pr), t('buy'), s.money >= pr && game.isOpen(), () => act({ type: 'buyItem', id: it.id }));
         }
         list.appendChild(h('div', 'hint', t('buildHelp')));
       } else if (tab === 'transport') {

@@ -26,7 +26,7 @@ export function ports(p) {
   const [dx, dz] = dirOf(p);
   switch (p.t) {
     case 'trichter': return { out: { x: p.x + dx * 0.9, y: p.y, z: p.z + dz * 0.9 } };
-    case 'band': { const hh = (p.h || 0) / 2; return { in: { x: p.x - dx * 1, y: p.y - hh, z: p.z - dz * 1 }, out: { x: p.x + dx * 1, y: p.y + hh, z: p.z + dz * 1 } }; }
+    case 'band': { const hh = (p.h || 0) / 2, hl = (p.len || 2) / 2; return { in: { x: p.x - dx * hl, y: p.y - hh, z: p.z - dz * hl }, out: { x: p.x + dx * hl, y: p.y + hh, z: p.z + dz * hl } }; }
     case 'sieb': return { in: { x: p.x - dx * 0.8, y: p.y, z: p.z - dz * 0.8 }, out: { x: p.x + dx * 0.8, y: p.y, z: p.z + dz * 0.8 }, R: { x: p.x + dz * 0.95, y: p.y, z: p.z - dx * 0.95 } };
     case 'brecher': return { in: { x: p.x - dx * 0.95, y: p.y, z: p.z - dz * 0.95 }, out: { x: p.x + dx * 0.95, y: p.y, z: p.z + dz * 0.95 } };
     case 'sortierer2': case 'sortierer3': {
@@ -41,7 +41,7 @@ export function ports(p) {
     default: return {};
   }
 }
-const capOf = (p) => ({ trichter: LOGI.hopperCap, band: LOGI.beltCap, sieb: LOGI.sieveCap, station: LOGI.stationCap, tbm: LOGI.tbmCap, lore: 500, brecher: 150, sortierer2: 100, sortierer3: 100 }[p.t] || 0);
+const capOf = (p) => ({ trichter: LOGI.hopperCap, band: LOGI.beltCap * (p.len || 2) / 2, sieb: LOGI.sieveCap, station: LOGI.stationCap, tbm: LOGI.tbmCap, lore: 500, brecher: 150, sortierer2: 100, sortierer3: 100 }[p.t] || 0);
 export const MACHINES = new Set(['brecher', 'sortierer2', 'sortierer3']);
 // stone crusher: what it gets out of a host rock (share of the mass); loose soil becomes gravel
 export const CRUSH = {

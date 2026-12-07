@@ -1,13 +1,16 @@
-// Mine railway: track pieces (straight 2 m / 90° curve r = 2 m), mine carts and a mine locomotive.
+// Mine railway: track pieces (straight, any length / curve with radius r and angle a), mine carts and a mine locomotive.
 // Pure logic (no Babylon) so it can be simulated in node.
 //
-// Track piece p: { t: 'gleis' | 'gleis_kurve', x, y, z, yaw, h }  – starts at (x,y,z), heading yaw
+// Track piece p: { t: 'gleis' | 'gleis_kurve', x, y, z, yaw, h, len?, r?, a? } – starts at (x,y,z), heading yaw
 // (direction (sin yaw, cos yaw)), h = height change over the piece (gentle slopes).
+// Straight: len (default 2 m). Curve: radius r (default 2 m), angle a (default +90°, + = to the right).
 // Vehicles p: { t: 'lore' | 'lok', x, y, z, yaw, id, cp: [ids of coupled neighbours], load }
 // Runtime position on the net: { k: piece, s: distance along it, dir: ±1 (vehicle front vs. piece direction) }
 
 export const RAIL = {
-  len: 2, R: 2,           // straight length, curve radius
+  len: 2, R: 2,           // defaults of old pieces: straight length, curve radius
+  routeR: 3,              // curve radius of routes built today
+  sub: 4,                 // straights are split every ≤ 4 m to follow the ground
   gap: 1.85,              // centre distance of coupled vehicles
   cartCap: 500,           // kg per cart
   locoSpeed: 3,           // m/s
@@ -18,13 +21,14 @@ export const RAIL = {
 export const isTrack = (t) => t === 'gleis' || t === 'gleis_kurve';
 export const isVehicle = (t) => t === 'lore' || t === 'lok';
 
-export function pieceLen(p) { return p.t === 'gleis' ? RAIL.len : Math.PI * RAIL.R / 2; }
+const curveA = (p) => (p.a === undefined ? Math.PI / 2 : p.a);
+export function pieceLen(p) { return p.t === 'gleis' ? (p.len || RAIL.len) : (p.r || RAIL.R) * Math.abs(curveA(p)); }
 // local offset at distance s (+x = to the right of the start heading for the curve)
 function local(p, s) {
   const L = pieceLen(p), ly = (p.h || 0) * s / L;
   if (p.t === 'gleis') return [0, ly, s, 0];
-  const th = s / RAIL.R;
-  return [RAIL.R - RAIL.R * Math.cos(th), ly, RAIL.R * Math.sin(th), th];
+  const R = p.r || RAIL.R, sg = curveA(p) < 0 ? -1 : 1, th = s / R;
+  return [sg * (R - R * Math.cos(th)), ly, R * Math.sin(th), sg * th];
 }
 export function pointAt(p, s) {
   const [lx, ly, lz, ta] = local(p, s), c = Math.cos(p.yaw), sn = Math.sin(p.yaw);
@@ -312,4 +316,31 @@ export function connectedTrack(placed, i) {
   const seen = new Set([k0]), q = [k0];
   while (q.length) { const k = q.shift(); for (const L of net.pcs[k].link) if (L && !seen.has(L.k)) { seen.add(L.k); q.push(L.k); } }
   return [...seen].map((k) => net.pcs[k].i);
+}
+
+// ---- free routes (today): from a point with heading through a target point ----
+// one leg = optional curve (radius RAIL.routeR, turning towards the target) + a straight to the target.
+// J: { x, y, z }, out: heading (null = free: straight towards T). Returns [{ t, x, z, yaw, len | r, a }] (no heights yet) or { err }
+export function railLeg(J, out, T, R = RAIL.routeR) {
+  const dx = T.x - J.x, dz = T.z - J.z, D = Math.hypot(dx, dz);
+  if (D < 0.8) return { err: 'tooShort' };
+  if (out === null || out === undefined) return [{ t: 'gleis', x: J.x, z: J.z, yaw: Math.atan2(dx, dz), len: D }];
+  const f = dx * Math.sin(out) + dz * Math.cos(out), l = dx * Math.cos(out) - dz * Math.sin(out);
+  if (Math.abs(l) < 0.05 && f > 0) return [{ t: 'gleis', x: J.x, z: J.z, yaw: out, len: f }];
+  const sg = l >= 0 ? 1 : -1;
+  // centre of the turning circle; target must lie outside it
+  const cx = J.x + sg * R * Math.cos(out), cz = J.z - sg * R * Math.sin(out);
+  if (Math.hypot(T.x - cx, T.z - cz) < R + 0.3) return { err: 'tooClose' };
+  // turn until the heading points at the target (cross product changes sign)
+  const at = (phi) => pointAt({ t: 'gleis_kurve', x: J.x, y: 0, z: J.z, yaw: out, r: R, a: sg * phi }, R * phi);
+  const cross = (phi) => { const P = at(phi), hx = Math.sin(P.yaw), hz = Math.cos(P.yaw); return (hx * (T.z - P.z) - hz * (T.x - P.x)) * sg; };
+  let lo = 0, hi = null, prev = cross(1e-4);
+  for (let phi = 0.02; phi < 2 * Math.PI; phi += 0.02) { const c = cross(phi); if ((c > 0) !== (prev > 0)) { lo = phi - 0.02; hi = phi; break; } prev = c; }
+  if (hi === null) return { err: 'tooClose' };
+  for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if ((cross(m) > 0) === (cross(lo) > 0)) lo = m; else hi = m; }
+  const phi = (lo + hi) / 2, E = at(phi), rest = Math.hypot(T.x - E.x, T.z - E.z);
+  if (phi > Math.PI * 1.01) return { err: 'tooClose' };
+  const out2 = [{ t: 'gleis_kurve', x: J.x, z: J.z, yaw: out, r: R, a: sg * phi }];
+  if (rest > 0.05) out2.push({ t: 'gleis', x: E.x, z: E.z, yaw: E.yaw, len: rest });
+  return out2;
 }

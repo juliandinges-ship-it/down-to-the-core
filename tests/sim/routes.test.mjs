@@ -55,9 +55,7 @@ const belt = s.placed.find((p) => p.t === 'band');
 const tip = { x: belt.x + Math.sin(belt.yaw) * 0.9 + Math.cos(belt.yaw) * 0.6, z: belt.z + Math.cos(belt.yaw) * 0.9 - Math.sin(belt.yaw) * 0.6 };
 B.update(at(tip.x, tip.z), 0, belt.x, belt.y, belt.z - 3);
 check(s.placed[B.hoverIndex] && s.placed[B.hoverIndex].t === 'band', 'Band wird auch am Ende/seitlich anvisiert');
-const nB = s.placed.filter((p) => p.t === 'band').length;
-game.dispatch({ type: 'unplace', index: B.hoverIndex });
-check(s.placed.filter((p) => p.t === 'band').length === nB - 1, 'Band lässt sich mit X abbauen');
+const hovered = B.hoverIndex;
 // outside build mode: X works on things in reach, not on things far away
 B.active = false;
 const b2 = s.placed.find((p) => p.t === 'band');
@@ -66,6 +64,9 @@ check(s.placed[B.hoverIndex] === b2, 'außerhalb des Baumodus: Band in Reichweit
 B.hoverOnly(at(b2.x, b2.z), b2.x + 20, b2.y, b2.z);
 check(B.hoverIndex === -1, 'außerhalb des Baumodus: zu weit weg → nichts markiert');
 B.active = true;
+const nB = s.placed.filter((p) => p.t === 'band').length, st0 = s.items.band || 0, bl = s.placed[hovered].len || 2;
+game.dispatch({ type: 'unplace', index: hovered });
+check(s.placed.filter((p) => p.t === 'band').length === nB - 1 && Math.abs((s.items.band || 0) - st0 - bl) < 0.11, 'Band lässt sich mit X abbauen, Meter zurück ins Lager (' + bl.toFixed(1) + ' m)');
 // regression: switching from a route piece to anything else in build mode must not crash
 // (the work-light list used the same property name as the route preview – froze the game, 0.5.68)
 B.workLights = [{ intensity: 0 }, { intensity: 0 }]; B.pool = [{ intensity: 0 }, { intensity: 0 }];

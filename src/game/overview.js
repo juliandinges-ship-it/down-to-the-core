@@ -13,7 +13,7 @@ export function collectIssues(game, logi, rails) {
     switch (p.t) {
       case 'generator': if ((p.fuel || 0) <= 0) add(p, 'genEmpty'); else if (p.fuel < 5) add(p, 'genLow'); break;
       case 'trichter': case 'band': case 'sieb': case 'brecher': case 'sortierer2': case 'sortierer3': {
-        const full = sum(p.load) >= cap[p.t] * 0.9;
+        const full = sum(p.load) >= (p.t === 'band' ? cap.band * (p.len || 2) / 2 : cap[p.t]) * 0.9;
         if (p.st === 'noPower') add(p, 'noPower'); else if (p.st === 'lowPower') add(p, 'lowPower');
         else if (ports(p).out && !logi.targetOf(p, nodes)) { if (sum(p.load) > 0) add(p, 'noOutput'); }
         else if (full) add(p, 'blocked');
