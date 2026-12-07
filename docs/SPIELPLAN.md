@@ -87,6 +87,7 @@ führen bis zum Kern. M1 enthält die Ziele bis „Förderschacht ansparen“; w
   automatisches Speichern.
 - **M2 Tiefe & Schacht:** grabbarer Untergrund bis 3.000 m mit allen Regionen/Materialien (erledigt), selbst gebauter
   Aufzug/Schacht (Plattform, Seilwinde, Etagen), Einsturz + Stützen, Licht unter Tage, Grundstückserweiterung. **Stand 06.12.: alles programmiert**, dazu Strom (Generator/Verteiler) und Elektrowerkzeuge bis Härte 10 (ursprünglich M4).
+- **Stand 07.12. früh:** Alle geplanten Spielfunktionen sind eingebaut (Grubenbahn, Steinbrecher/Sortieranlagen, Stromnetz mit kW inkl. Windrad/Akku/Erdwärme, 5 neue Fähigkeiten, Neustart-Bonus). Offen: Fundstücke/Easter Eggs (bewusst später), Julians erster Spieltest, echte Modelle für die Maschinen (ChatGPT), Release-Themen (M6).
 - **Stand 06.12. abends:** M3 (Trichter, Band, Sieb, Übergabestation, Auto-Aufzug), Gefahren (Wasser/Gas/Hitze), Tunnelbohrmaschine und Spielende sind programmiert – das Spiel ist von Anfang bis Ende spielbar. Offen: Balancing, Grafik (Gebäude, Figur), Release-Themen (M6).
 - **M3 Maschinen:** Trichter, Förderband, Übergabestation (Auto-Verkauf), Sieb, Steinbrecher, Strom.
 - **M4 Tiefe:** Sohlen 4–9, neue Werkzeuge, Gefahren (Wasser, Gas, Hitze).
