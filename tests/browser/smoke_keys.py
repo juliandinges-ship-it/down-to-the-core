@@ -48,6 +48,16 @@ async def main():
             { type: 'orderDone', order: { mat: 'kupfererz', reward: 100 } }, { type: 'coupled' }, { type: 'found', mat: 'kupfererz' }, { type: 'dumped', kg: 5 }, { type: 'tbm', on: false, core: true }, { type: 'perk', id: 'kapital' }]) g.emit(ev);
           return { gesundheitVorher: h0, nachher: d.state.health }; }''')
         await pg.wait_for_timeout(300)
+        # 5) change a key binding in the menu: build mode on N; N was free; then put build on X (pick up) → swapped
+        await pg.evaluate("() => { localStorage.removeItem('dttc_keys'); window.__dttc.input.resetBindings(); window.__dttc.openMenu(); }")
+        await pg.wait_for_timeout(200)
+        clickKey = "() => [...document.querySelectorAll('.kbrow')].find(r => r.firstChild.textContent === 'Baumodus').querySelector('button').click()"
+        await pg.evaluate(clickKey); await pg.keyboard.press('n'); await pg.wait_for_timeout(150)
+        lbl = await pg.evaluate("() => [...document.querySelectorAll('.kbrow')].find(r => r.firstChild.textContent === 'Baumodus').querySelector('button').innerText")
+        await pg.evaluate(clickKey); await pg.keyboard.press('x'); await pg.wait_for_timeout(150)
+        out['5_tasten'] = await pg.evaluate("() => ({ bau: window.__dttc.input.bind.build, aufheben: window.__dttc.input.bind.pickup, gespeichert: JSON.parse(localStorage.getItem('dttc_keys')).build, steuerung: document.querySelector('.panel.menu .controls').innerText.slice(0, 60) })")
+        out['5_label_nach_N'] = lbl
+        await pg.evaluate("() => { window.__dttc.input.resetBindings(); window.__dttc.ui.close(); }")
         # (aiming + X is covered by tests/sim/routes.test.mjs – the stub browser has no real camera)
         out['errors'] = logs[-8:]
         print('RESULT', json.dumps(out, ensure_ascii=False, indent=1))

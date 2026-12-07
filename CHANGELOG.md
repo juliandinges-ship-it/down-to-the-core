@@ -26,6 +26,7 @@
 - **Ducken** (C halten): niedrige Haltung, langsamer, kein Sprinten/Springen, Kamera tiefer; passt durch Tunnel ab ca. 1,2 m Höhe, Aufstehen nur mit genug Kopffreiheit
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
+- **Tastenbelegung änderbar** (ESC → Tastenbelegung): alle 18 Aktionen, Taste anklicken und neue drücken; ist die Taste schon vergeben, wird getauscht (keine Doppelbelegung). „Standard wiederherstellen“. Alle Hinweise, Beschreibungen und die Steuerungsübersicht zeigen automatisch die eingestellten Tasten. Neue Zweitaktion-Taste (Standard Q) für Lore kippen/Aufzug runter; Handbuch-Taste H
 - **Einstürze vorerst aus:** neuer Schalter im Menü (ESC → Einstellungen → „Einstürze“), Standard **aus**. Holzstützen bleiben kaufbar. Wird nach dem Spieltest überarbeitet (erst ab ca. 35 m, nur in Stollen, längere Warnzeit) und dann wieder eingeschaltet
 - **Fehler behoben: Absturz bei Einsturz-Warnung/Einsturz** („s is not defined“) – der Fehler steckte seit dem Einbau der Einstürze im Code und trat auf, sobald ein Einsturz in deiner Nähe drohte
 - **Einsturz-Warnung in offenen Gruben behoben:** gemerkte Gefahrenstellen werden jetzt neu geprüft – ist der Fels darüber weggegraben, verschwindet die Warnung („Decke bricht ein“) und es stürzt nichts mehr ein. Das Risiko pro Schlag ist wieder so hoch wie vor den größeren Löchern

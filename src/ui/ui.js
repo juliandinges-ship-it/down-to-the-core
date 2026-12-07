@@ -4,6 +4,7 @@ import { icon } from './icons.js';
 import { VERSION } from '../version.js';
 import { TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, skillPrice, PERKS, PRESTIGE_DEPTH } from '../data/catalog.js';
 import { prestigeDraft, buyPerk } from '../game/game.js';
+import { BINDING_ORDER } from '../core/input.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
@@ -421,6 +422,23 @@ export class UI {
         <label class="chk"><input type="checkbox" ${st.tutorial ? 'checked' : ''} data-k="tutorial"> ${t('tutorial')}</label>
         <label>${t('language')} <select data-k="lang"><option value="de" ${getLang() === 'de' ? 'selected' : ''}>Deutsch</option><option value="en" ${getLang() === 'en' ? 'selected' : ''}>English</option></select></label>
         <p class="controls">${t('controls')}</p>`;
+      // key bindings: click a key, press the new one (a key used elsewhere is swapped)
+      if (cb.input) {
+        const kb = h('div', 'keybinds'); kb.innerHTML = `<h3>${t('keysTitle')}</h3>`;
+        const grid = h('div', 'kbgrid');
+        for (const a of BINDING_ORDER) {
+          const row = h('div', 'kbrow'); row.innerHTML = `<span>${t('act_' + a)}</span>`;
+          const b = h('button', 'buy sm ghost', cb.input.key(a));
+          b.onclick = () => {
+            b.textContent = t('pressKey'); b.classList.add('wait');
+            cb.input.capture = (code) => { if (code !== 'Escape' && !/^F([1-9]|1[0-2])$/.test(code)) cb.input.rebind(a, code); this.refresh(); };
+          };
+          row.appendChild(b); grid.appendChild(row);
+        }
+        kb.appendChild(grid);
+        const rs = h('button', 'buy sm ghost', t('keysReset')); rs.onclick = () => { cb.input.resetBindings(); this.refresh(); }; kb.appendChild(rs);
+        f.appendChild(kb);
+      }
       f.querySelectorAll('[data-k]').forEach((inp) => {
         inp.onchange = inp.oninput = () => {
           const k = inp.dataset.k;
