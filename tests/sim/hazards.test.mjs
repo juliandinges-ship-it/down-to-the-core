@@ -1,0 +1,24 @@
+import { check, done } from './_helpers.mjs';
+import { Game, newState } from '../../src/game/game.js';
+// water from 250 m, gas from 450 m, heat from 1,000 m – with pump, fan and cooling vest as counters
+const s = newState(1); s.stats.maxDepth = 320; s.stats.minY = -320;
+const g = new Game(s, { insideProperty: () => true });
+const tick = (n, y, d) => { let h; for (let i = 0; i < n; i++) { g.powerTick(1); h = g.hazardTick(1, 0, y, 0, d); } return h; };
+let h = tick(600, -319, 319);
+check(s.haz.water > 0.5, 'ohne Pumpe steigt das Wasser (' + s.haz.water.toFixed(2) + ' m)');
+s.placed.push({ t: 'generator', x: 0, y: -300, z: 0, fuel: 20 }, { t: 'pumpe', x: 0, y: -310, z: 0 });
+h = tick(600, -319, 319);
+check(s.haz.water < 0.1, 'Pumpe mit Strom pumpt es ab');
+h = tick(60, -600, 600);
+check(h.air < 1 && h.dmg > 0, 'ohne Lüfter wird bei 600 m die Luft knapp');
+s.placed.push({ t: 'luefter', x: 0, y: -598, z: 0 }, { t: 'verteiler', x: 0, y: -580, z: 0 });
+for (let y = -330; y > -580; y -= 28) s.placed.push({ t: 'verteiler', x: 0, y, z: 0 });
+h = tick(20, -600, 600);
+check(h.air > 0.9, 'Lüfter über eine Verteilerkette bringt Luft');
+h = g.hazardTick(1, 0, -2000, 0, 2000);
+check(h.dmg > 0, 'bei 2.000 m ohne Schutz Hitzeschaden');
+s.gear.push('kuehl1'); const h2 = g.hazardTick(1, 0, -1500, 0, 1500);
+check(h2.dmg < h.dmg, 'Kühlweste mindert die Hitze');
+s.skills.zaehigkeit = 5; const h3 = g.hazardTick(1, 0, -2000, 0, 2000);
+check(h3.dmg < h.dmg, 'Zähigkeit senkt den Schaden');
+done();
