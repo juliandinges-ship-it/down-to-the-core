@@ -728,7 +728,7 @@ async function buildGame(state) {
       const hp = builder.hoverIndex >= 0 ? s.placed[builder.hoverIndex] : null;
       const lineable = hp && (hp.t === 'band' || hp.t === 'gleis' || hp.t === 'gleis_kurve');
       const hov = hp ? `<span class="help"><b>${K('pickup')}</b> ${tn(PLACEABLES.find((x) => x.id === hp.t).name)} ${t('pickUpHint').replace(/^X: ?/, '')}${lineable ? ` · <b>${K('sprint')}+${K('pickup')}</b> ${t('removeLine')}` : ''}</span>` : '';
-      const rt = routeItem ? `<span class="help">${builder.route ? `${t('routeTarget')} · ${builder.routeCount || 0} ${t('pieces')}${builder.routeCost > 0 ? ' · ' + t('routeBuy') + ' ' + eur(builder.routeCost) : ''} · <b>${t('rightClick')}/${K('action2')}</b> ${t('cancel')}` : t('routeStartHint')}</span>` : '';
+      const rt = routeItem ? `<span class="help">${builder.route ? `${t('routeTarget')} · ${builder.routeCount || 0} ${t('pieces')}${builder.selId === 'band' && builder.routeSlope >= 1 ? ` · ${t('slope')} ${Math.round(builder.routeSlope)}°` : ''}${builder.routeCost > 0 ? ' · ' + t('routeBuy') + ' ' + eur(builder.routeCost) : ''} · <b>${t('rightClick')}/${K('action2')}</b> ${t('cancel')}` : t('routeStartHint')}</span>` : '';
       ui.buildbar(`${slots}<div class="binfo">${why}${rt}${hov}</div><div class="help">${t('buildHelp')}</div>`);
     } else ui.buildbar(null);
     if (!builder.active && aim && aim.inReach) {

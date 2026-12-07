@@ -458,6 +458,7 @@ export class Game {
         if (!(this.world.canBuild ? this.world.canBuild(cmd.x, cmd.z) : this.world.insideProperty(cmd.x, cmd.z))) return this.fail('outside');
         s.items[cmd.item]--;
         const p = { t: cmd.item, x: r3(cmd.x), y: r3(cmd.y), z: r3(cmd.z), yaw: r3(cmd.yaw), h: r3(cmd.h || 0) };
+        if (p.t === 'band' && cmd.lg > 0) p.lg = r3(cmd.lg);
         if (p.t === 'lore' || p.t === 'lok') { p.id = 1 + Math.floor(Math.random() * 1e9); p.cp = []; if (p.t === 'lore') p.load = {}; }
         if (p.t === 'tbm') { p.ox = p.x; p.oy = p.y; p.oz = p.z; p.on = false; p.acc = 0; p.load = {}; }
         s.placed.push(p);

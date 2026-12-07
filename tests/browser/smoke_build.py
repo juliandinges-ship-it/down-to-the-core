@@ -41,6 +41,14 @@ async def main():
         r2 = await pg.evaluate("document.getElementById('buildbar').innerText.replace(/\\n+/g,' | ')")
         r = r[:-1] + ',' + repr(r2).replace("'", '"') + ']'
         print('panels:', r)
+        # inclined belt with a trestle: built, previewed and removed without errors
+        sl = await pg.evaluate('''() => { const d=window.__dttc, st=d.state, y=d.grid.heightAt(-6,-8); st.items.band=(st.items.band||0)+2;
+            const r=d.game.dispatch({type:'place',item:'band',x:-6,y:y+1,z:-8,yaw:0,h:0.9,lg:1.0});
+            d.builder.select('band'); d.builder.update({x:-6,y,z:-12,n:[0,1,0],dist:2},0,-6,y,-14); d.builder.routeClick();
+            d.builder.update({x:-6,y:y+3,z:-2,n:[0,1,0],dist:2},0,-6,y,-8);
+            const i=st.placed.indexOf(r.p); const u=d.game.dispatch({type:'unplace',index:i});
+            return 'schraeg:'+r.ok+':h='+r.p.h+':lg='+r.p.lg+':vorschau='+d.builder.reason+'/'+Math.round(d.builder.routeSlope||0)+'°:abbau='+u.ok; }''')
+        print('beltslope:', sl)
         await pg.wait_for_timeout(600)
         await pg.screenshot(path=D + 'out_s2.png')
         errs = await pg.evaluate("window.__errs")

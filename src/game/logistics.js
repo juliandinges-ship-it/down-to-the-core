@@ -26,7 +26,7 @@ export function ports(p) {
   const [dx, dz] = dirOf(p);
   switch (p.t) {
     case 'trichter': return { out: { x: p.x + dx * 0.9, y: p.y, z: p.z + dz * 0.9 } };
-    case 'band': return { in: { x: p.x - dx * 1, y: p.y, z: p.z - dz * 1 }, out: { x: p.x + dx * 1, y: p.y, z: p.z + dz * 1 } };
+    case 'band': { const hh = (p.h || 0) / 2; return { in: { x: p.x - dx * 1, y: p.y - hh, z: p.z - dz * 1 }, out: { x: p.x + dx * 1, y: p.y + hh, z: p.z + dz * 1 } }; }
     case 'sieb': return { in: { x: p.x - dx * 0.8, y: p.y, z: p.z - dz * 0.8 }, out: { x: p.x + dx * 0.8, y: p.y, z: p.z + dz * 0.8 }, R: { x: p.x + dz * 0.95, y: p.y, z: p.z - dx * 0.95 } };
     case 'brecher': return { in: { x: p.x - dx * 0.95, y: p.y, z: p.z - dz * 0.95 }, out: { x: p.x + dx * 0.95, y: p.y, z: p.z + dz * 0.95 } };
     case 'sortierer2': case 'sortierer3': {

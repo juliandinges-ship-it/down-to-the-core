@@ -182,7 +182,7 @@ export function buildPlaceable(scene, type, opts = {}) {
   const root = new BABYLON.TransformNode('pl_' + type, scene);
   if (type === 'aufzug') { root.dispose(); return buildLift(scene, { ghostMat: ghost }); }
   if (['generator', 'verteiler', 'windrad', 'akku', 'geothermie'].includes(type)) { root.dispose(); return buildPowerPlaceable(scene, type, ghost); }
-  if (['trichter', 'band', 'sieb', 'station', 'pumpe', 'luefter', 'brecher', 'sortierer2', 'sortierer3'].includes(type)) { root.dispose(); return buildLogistics(scene, type, ghost); }
+  if (['trichter', 'band', 'sieb', 'station', 'pumpe', 'luefter', 'brecher', 'sortierer2', 'sortierer3'].includes(type)) { root.dispose(); return buildLogistics(scene, type, ghost, opts); }
   if (type === 'gleis' || type === 'gleis_kurve' || type === 'lore' || type === 'lok') { root.dispose(); return buildRail(scene, type, ghost, opts.h || 0); }
   if (type === 'tbm') {
     // vertical boring machine: drive unit on top, shield body, rotating cutter head below (origin = ground)
@@ -415,7 +415,7 @@ export function setLiftGeometry(root, platY, bottomY) {
 
 // ---- automation: hopper, conveyor belt, sieve, transfer station (procedural; +z = flow direction) ----
 let beltMat = null;
-export function buildLogistics(scene, type, ghost) {
+export function buildLogistics(scene, type, ghost, opts = {}) {
   const m = M(), cast = !ghost, g = (x) => ghost || x;
   if (!beltMat) beltMat = pbr('beltRubber', { color: '#1d1f21', roughness: 0.9 });
   const root = new BABYLON.TransformNode('pl_' + type, scene);
@@ -424,11 +424,24 @@ export function buildLogistics(scene, type, ghost) {
     const funnel = cyl('hFunnel', 1.4, 0.45, 0.6, root, [0, 1.1, 0], g(pwrMat()), null, 4, cast); funnel.rotation.y = Math.PI / 4; funnel.material.backFaceCulling = false;
     box('hChute', 0.35, 0.12, 0.7, root, [0, 0.72, 0.45], g(m.steelDark), [-0.25, 0, 0], cast);
   } else if (type === 'band') {
-    box('bFrameL', 0.06, 0.12, 2.0, root, [-0.33, 0.45, 0], g(m.steelDark), null, cast);
-    box('bFrameR', 0.06, 0.12, 2.0, root, [0.33, 0.45, 0], g(m.steelDark), null, cast);
-    box('bBelt', 0.6, 0.04, 2.0, root, [0, 0.5, 0], g(beltMat), null, cast);
-    for (const z of [-0.95, 0.95]) cyl('bRoll', 0.12, 0.12, 0.66, root, [0, 0.46, z], g(m.steel), [0, 0, Math.PI / 2], 10, cast);
-    for (const z of [-0.8, 0.8]) for (const x of [-0.3, 0.3]) box('bLeg', 0.05, 0.42, 0.05, root, [x, 0.21, z], g(m.steelDark), null, cast);
+    // the belt body sits in a tilted child: rise h over 2 m horizontal (inclined belts); legs stay vertical down to the ground
+    const T = new BABYLON.TransformNode('bTilt', scene); T.parent = root;
+    root.metadata = { ...(root.metadata || {}), tilt: T };
+    setBeltSlope(root, opts.h || 0);
+    box('bFrameL', 0.06, 0.12, 2.0, T, [-0.33, 0.45, 0], g(m.steelDark), null, cast);
+    box('bFrameR', 0.06, 0.12, 2.0, T, [0.33, 0.45, 0], g(m.steelDark), null, cast);
+    box('bBelt', 0.6, 0.04, 2.0, T, [0, 0.5, 0], g(beltMat), null, cast);
+    for (const z of [-0.95, 0.95]) cyl('bRoll', 0.12, 0.12, 0.66, T, [0, 0.46, z], g(m.steel), [0, 0, Math.PI / 2], 10, cast);
+    const lg = Math.max(0, opts.lg || 0);
+    if (Math.abs(opts.h || 0) < 0.05 && lg < 0.05) {
+      for (const z of [-0.8, 0.8]) for (const x of [-0.3, 0.3]) box('bLeg', 0.05, 0.42, 0.05, T, [x, 0.21, z], g(m.steelDark), null, cast);
+    } else {
+      // inclined / raised belt: a trestle in the middle, down to the ground
+      const L = lg + 0.42;
+      for (const x of [-0.3, 0.3]) box('bPost', 0.07, L, 0.07, root, [x, 0.42 - L / 2, 0], g(m.steelDark), null, cast);
+      box('bCross', 0.66, 0.06, 0.06, root, [0, 0.3, 0], g(m.steelDark), null, cast);
+      if (L > 1.6) box('bCross', 0.66, 0.06, 0.06, root, [0, 0.42 - L * 0.6, 0], g(m.steelDark), null, cast);
+    }
   } else if (type === 'sieb') {
     box('sBox', 1.0, 0.5, 1.3, root, [0, 0.75, 0], g(pwrMat()), null, cast);
     box('sMesh', 0.9, 0.03, 1.2, root, [0, 1.02, 0], g(m.steel), [0.08, 0, 0], cast);
@@ -482,6 +495,11 @@ function railMat() {
   return railMats;
 }
 // merge the parts of one object per material, keep the result under the root (one draw call per material)
+// tilt of a belt piece: rise h (m) over its 2 m horizontal length
+export function setBeltSlope(root, h) {
+  const T = root.metadata && root.metadata.tilt; if (!T) return;
+  T.rotation.x = -Math.atan2(h, 2); T.scaling.z = Math.hypot(2, h) / 2;
+}
 export function mergeUnder(root, cast) {
   const groups = new Map();
   for (const m of root.getChildMeshes(false)) {

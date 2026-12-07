@@ -1,5 +1,5 @@
 // Build mode: placing ladders, timber props and work lights; ladder climbing helper.
-import { buildPlaceable, LADDER, LIFT, setLiftGeometry, mergeUnder } from '../render/models.js';
+import { buildPlaceable, LADDER, LIFT, setLiftGeometry, mergeUnder, setBeltSlope } from '../render/models.js';
 import { addCaster, removeCaster } from '../render/geo.js';
 import { PLACEABLES } from '../data/catalog.js';
 import { RAIL, isTrack, isVehicle, openEnds, placeFrom, pieceLen, pointAt, nearest, planRail, connectedTrack, buildNet } from './rails.js';
@@ -16,6 +16,7 @@ export const BUILD_GROUPS = [
   { id: 'strom', items: ['generator', 'verteiler', 'windrad', 'akku', 'geothermie'] },
   { id: 'sonstiges', items: ['pumpe', 'luefter', 'tbm'] },
 ];
+export const BELT_MAX_DEG = 30, BELT_MAX_LEG = 8; // inclined belts: max angle, max trestle height
 const ROUTE = new Set(['gleis', 'band']); // built as a route: click start, click target
 const FLOW_TYPES = new Set(['trichter', 'band', 'sieb', 'station', 'brecher', 'sortierer2', 'sortierer3', 'tbm']);
 
@@ -48,7 +49,7 @@ export class Builder {
   }
 
   spawn(p) {
-    const node = buildPlaceable(this.scene, p.t, { h: p.h });
+    const node = buildPlaceable(this.scene, p.t, { h: p.h, lg: p.lg });
     // static objects: parts merged per material (fewer draw calls), world matrix frozen
     const isStatic = STATIC_TYPES.has(p.t);
     if (isStatic) mergeUnder(node, true);
@@ -63,7 +64,8 @@ export class Builder {
     if (['trichter', 'sieb', 'station', 'pumpe', 'luefter', 'brecher', 'sortierer2', 'sortierer3'].includes(p.t)) { o.collider = { x: p.x, z: p.z, r: p.t === 'station' ? 1.1 : 0.6, prop: true }; this.col.push(o.collider); }
     if (p.t === 'band') {
       // three little lumps that ride along when the belt carries something
-      o.lumps = [0, 1, 2].map((i) => { const b = BABYLON.MeshBuilder.CreateSphere('lump', { diameter: 0.22, segments: 4 }, this.scene); b.parent = node; b.position.set(0, 0.6, -1 + i * 0.67); b.scaling.y = 0.6; b.isVisible = false; b.isPickable = false; return b; });
+      const lp = (node.metadata && node.metadata.tilt) || node;
+      o.lumps = [0, 1, 2].map((i) => { const b = BABYLON.MeshBuilder.CreateSphere('lump', { diameter: 0.22, segments: 4 }, this.scene); b.parent = lp; b.position.set(0, 0.6, -1 + i * 0.67); b.scaling.y = 0.6; b.isVisible = false; b.isPickable = false; return b; });
     }
     if (['generator', 'verteiler', 'windrad', 'akku', 'geothermie'].includes(p.t)) { o.collider = { x: p.x, z: p.z, r: { generator: 0.55, verteiler: 0.18, windrad: 0.5, akku: 0.5, geothermie: 1.6 }[p.t], prop: true }; this.col.push(o.collider); }
     if (p.t === 'aufzug') {
@@ -257,30 +259,44 @@ export class Builder {
     let best = null, bd = 1.5;
     if (this.logi) {
       const nodes = this.logi.nodes();
-      for (const q of nodes) { const o = ports(q).out; if (!o || this.logi.targetOf(q, nodes)) continue; const d = Math.hypot(o.x - aim.x, o.z - aim.z) + Math.max(0, Math.abs(q.y - aim.y) - 1); if (d < bd) { bd = d; best = { x: o.x, y: q.y, z: o.z, fixed: true }; } }
+      for (const q of nodes) { const o = ports(q).out; if (!o || this.logi.targetOf(q, nodes)) continue; const d = Math.hypot(o.x - aim.x, o.z - aim.z) + Math.max(0, Math.abs(o.y - aim.y) - 1); if (d < bd) { bd = d; best = { x: o.x, y: o.y, z: o.z, fixed: true }; } }
     }
     return best || { x: aim.x, y: aim.y, z: aim.z, fixed: false };
   }
+  // belt route: one straight line from start to target, also up or down (max BELT_MAX_DEG);
+  // raised parts stand on a trestle down to the ground, terrain in the way blocks the route
   planBelt(S, E) {
-    let dx = E.x - S.x, dz = E.z - S.z;
+    let dx = E.x - S.x, dz = E.z - S.z, ey = E.y;
     // end exactly at a free input nearby (hopper, sieve, machine, station …)
     if (this.logi) {
       let best = null, bd = 1.6;
-      for (const q of this.logi.nodes()) { if (q.t === 'generator' || q.t === 'lore') continue; const i = ports(q).in; if (!i) continue; const d = Math.hypot(i.x - E.x, i.z - E.z); if (d < bd) { bd = d; best = i; } }
-      if (best) { dx = best.x - S.x; dz = best.z - S.z; }
+      for (const q of this.logi.nodes()) { if (q.t === 'generator' || q.t === 'lore') continue; const i = ports(q).in; if (!i) continue; const d = Math.hypot(i.x - E.x, i.z - E.z) + Math.max(0, Math.abs(i.y - E.y) - 1.5); if (d < bd) { bd = d; best = i; } }
+      if (best) { dx = best.x - S.x; dz = best.z - S.z; ey = best.y; }
     }
     const dist = Math.hypot(dx, dz);
     if (dist < 1) return { err: 'tooShort' };
     const n = Math.max(1, Math.round(dist / 2)); if (n > 40) return { err: 'tooLong' };
     const ux = dx / dist, uz = dz / dist, yaw = Math.atan2(dx, dz), pieces = [];
-    let prev = S.y;
+    // heights at the piece joints: the straight line, lifted onto the terrain where the ground is higher
+    // (the belt then hugs a ramp instead of cutting through it)
+    const lift = (x, y, z) => { if (!this.grid.solid(x, y + 0.05, z)) return y; for (let k = 0.1; k <= 3; k += 0.1) if (!this.grid.solid(x, y + k + 0.05, z)) return y + k; return y + 3; };
+    const J = [S.y];
+    for (let k = 1; k < n; k++) J.push(lift(S.x + ux * 2 * k, S.y + (ey - S.y) * k / n, S.z + uz * 2 * k));
+    J.push(ey);
+    let slope = 0;
     for (let i = 0; i < n; i++) {
-      const cx = S.x + ux * (1 + 2 * i), cz = S.z + uz * (1 + 2 * i), gy = this.groundY(cx, cz, prev);
-      const p = { t: 'band', x: cx, y: gy === null ? prev : gy, z: cz, yaw, h: 0 };
-      p.bad = gy === null ? 'noGround' : Math.abs(gy - prev) > 0.6 ? 'tooSteep' : '';
-      pieces.push(p); prev = p.y;
+      const rise = J[i + 1] - J[i], cx = S.x + ux * (1 + 2 * i), cz = S.z + uz * (1 + 2 * i), cy = (J[i] + J[i + 1]) / 2;
+      const deg = Math.abs(Math.atan2(rise, 2)) * 180 / Math.PI; slope = Math.max(slope, deg);
+      const p = { t: 'band', x: cx, y: cy, z: cz, yaw, h: Math.abs(rise) < 0.02 ? 0 : rise, lg: 0 };
+      // ground under the middle (trestle) and terrain cutting through the belt
+      const hit = this.grid.raycast(cx, cy + 0.35, cz, 0, -1, 0, BELT_MAX_LEG + 0.4, 0.03);
+      let bad = deg > BELT_MAX_DEG + 0.01 ? 'beltSteep' : '';
+      if (!bad && !hit) bad = 'beltHigh';
+      if (!bad) p.lg = Math.max(0, cy - hit.y) < 0.12 ? 0 : Math.max(0, cy - hit.y);
+      if (!bad) for (const u of [-0.6, 0, 0.6]) if (this.grid.solid(cx + ux * u, cy + rise * u / 2 + 0.65, cz + uz * u)) { bad = 'beltBlocked'; break; }
+      p.bad = bad; pieces.push(p);
     }
-    return { pieces };
+    return { pieces, slope };
   }
   updateRoute(it, aim, camYaw, px, py, pz) {
     if (this.ghost) this.ghost.setEnabled(false);
@@ -290,7 +306,7 @@ export class Builder {
       const S = this.routeStart(it, aim, camYaw);
       const reach = Math.hypot(S.x - px, S.z - pz) < 6 && Math.abs(S.y - py) < 3.5;
       const own = this.canBuild(S.x, S.z);
-      const first = it.id === 'gleis' ? placeFrom('gleis', S, S.out, 0, 0) : { t: 'band', x: S.x + Math.sin(camYaw), y: S.y, z: S.z + Math.cos(camYaw), yaw: camYaw, h: 0 };
+      const first = it.id === 'gleis' ? placeFrom('gleis', S, S.out, 0, 0) : { t: 'band', x: S.x + Math.sin(camYaw), y: S.y, z: S.z + Math.cos(camYaw), yaw: camYaw, h: 0, lg: 0 };
       this.valid = reach && own; this.reason = !own ? 'buildArea' : !reach ? 'tooFar' : '';
       this.showPool([first], [this.valid]);
       this.routeInfo = '';
@@ -318,7 +334,8 @@ export class Builder {
     this.routeInfo = `${plan.pieces.length} × ${Object.keys(need).length > 1 ? '' : ''}${cost > 0 ? ' · ' + Math.round(cost).toLocaleString('de-DE') + ' €' : ''}`;
     this.routeCount = plan.pieces.length; this.routeCost = cost;
     this.showPool(plan.pieces, ok);
-    this.target = { route: plan.pieces.map((p) => ({ item: p.t, x: p.x, y: p.y, z: p.z, yaw: p.yaw, h: p.h || 0 })) };
+    this.target = { route: plan.pieces.map((p) => ({ item: p.t, x: p.x, y: p.y, z: p.z, yaw: p.yaw, h: p.h || 0, ...(p.t === 'band' && p.lg ? { lg: p.lg } : {}) })) };
+    this.routeSlope = plan.slope || 0;
   }
   // left click in build mode with a route item: returns null | 'start' | { many }
   routeClick() {
@@ -337,6 +354,7 @@ export class Builder {
       const g = arr[k - 1];
       g.setEnabled(true); g.position.set(p.x, p.y, p.z); g.rotation.y = p.yaw;
       g.rotation.x = p.t === 'gleis' ? -Math.atan2(p.h || 0, RAIL.len) : 0;
+      if (p.t === 'band') setBeltSlope(g, p.h || 0);
       const gm = ok[i] ? this.ghostOk : this.ghostBad;
       for (const m of g.getChildMeshes()) m.material = gm;
     });
