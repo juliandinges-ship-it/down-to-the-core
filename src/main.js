@@ -750,10 +750,15 @@ async function buildGame(state) {
           if (r === 'start') sfx.click();
           else if (r && r.many) { const res = game.dispatch({ type: 'placeMany', pieces: r.many }); if (!res.ok) { ui.toast(t('fail_' + res.reason) || '', 'bad'); sfx.error(); } else { builder.routeContinue(r); sfx.click(); if (res.bought) ui.toast(`${t('routeBuilt')} · ${t('routeBought')} ${eur(res.cost)}`, 'good'); if (r.dock) ui.toast(t('docked'), 'good'); } }
           else { ui.toast(t('fail_' + builder.reason) || '', 'bad'); sfx.error(); }
+        } else if (it.id === 'becherwerk') {
+          const r = builder.valid ? builder.bechClick() : null;
+          if (r === 'start') sfx.click();
+          else if (r === 'place') { const res = game.dispatch({ type: 'place', ...builder.target }); if (res.ok) { builder.bechFoot = null; sfx.click(); } else { ui.toast(t('fail_' + res.reason) || '', 'bad'); sfx.error(); } }
+          else { ui.toast(t('fail_' + builder.reason) || '', 'bad'); sfx.error(); }
         } else if (builder.valid) game.dispatch({ type: 'place', ...builder.target });
         else { ui.toast(t('fail_' + builder.reason) || '', 'bad'); sfx.error(); }
       }
-      if (playing && builder.route && (input.rightHit || input.hitAction('action2'))) { builder.cancelRoute(); sfx.click(); }
+      if (playing && (builder.route || builder.bechFoot) && (input.rightHit || input.hitAction('action2'))) { builder.cancelRoute(); sfx.click(); }
       if (playing && input.hitAction('pickup') && builder.hoverIndex >= 0) {
         // Shift+X: the whole line (all connected track pieces / belts)
         const idx = input.down('sprint') ? builder.lineOf(builder.hoverIndex) : [builder.hoverIndex];
@@ -771,7 +776,8 @@ async function buildGame(state) {
       const lineable = hp && (hp.t === 'band' || hp.t === 'gleis' || hp.t === 'gleis_kurve');
       const hov = hp ? `<span class="help"><b>${K('pickup')}</b> ${tn(PLACEABLES.find((x) => x.id === hp.t).name)} ${t('pickUpHint').replace(/^X: ?/, '')}${lineable ? ` · <b>${K('sprint')}+${K('pickup')}</b> ${t('removeLine')}` : ''}</span>` : '';
       const rt = routeItem ? `<span class="help">${builder.route ? `${t('routeTarget')} · ${(builder.routeLen || 0).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 1 })} m${builder.selId === 'band' && builder.routeSlope >= 1 ? ` · ${t('slope')} ${Math.round(builder.routeSlope)}°` : ''}${builder.routeCost > 0 ? ' · ' + t('routeBuy') + ' ' + eur(builder.routeCost) : ''}${builder.routeDock ? ` · <b class="dock">⚓ ${t('dockOn')} ${dockName(builder.routeDock)}</b>` : ''} · <b>${t('rightClick')}/${K('action2')}</b> ${t('routeEnd')}` : `${builder.routeDock ? `<b class="dock">⚓ ${t('dockFrom')} ${dockName(builder.routeDock)}</b> · ` : ''}${t('routeStartHint')}`}</span>` : '';
-      ui.buildbar(`${slots}<div class="binfo">${why}${rt}${hov}</div><div class="help">${t('buildHelp')}</div>`);
+      const bt = it && it.id === 'becherwerk' ? `<span class="help">${builder.bechFoot ? `${t('bechTop')} · ${(builder.bechLen || 0).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 1 })} m · <b>${t('rightClick')}/${K('action2')}</b> ${t('routeEnd')}` : t('bechFootHint')}</span>` : '';
+      ui.buildbar(`${slots}<div class="binfo">${why}${rt}${bt}${hov}</div><div class="help">${t('buildHelp')}</div>`);
     } else ui.buildbar(null);
     if (!builder.active && aim && aim.inReach) {
       const own = gen.insideProperty(aim.x, aim.z);

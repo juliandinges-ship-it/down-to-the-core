@@ -82,4 +82,10 @@ check(refused && refused.reason === 'undermine' && refused.what === 'becherwerk'
 // removing it gives the metres back
 const have = s.items.becherwerk; const ru = game.dispatch({ type: 'unplace', index: s.placed.indexOf(bw) });
 check(ru.ok && Math.abs(s.items.becherwerk - have - len) < 0.11, 'abbauen: die Meter kommen zurück ins Lager');
+// free head height: a 6 m elevator in the same shaft ends on a middle level (paid 6 m, out port 6 m above the foot)
+s.items.becherwerk = 0; game.dispatch({ type: 'buyItem', id: 'becherwerk' }); game.dispatch({ type: 'buyItem', id: 'becherwerk' });
+const st1 = s.items.becherwerk;
+const r2 = game.dispatch({ type: 'place', item: 'becherwerk', x: X, y: floor, z: Z, yaw: 0, len: 6 });
+check(r2.ok && Math.abs(ports(r2.p).out.y - (floor + 6)) < 0.01 && Math.abs((st1 - s.items.becherwerk) - 6) < 0.11, 'Kopf auf Zwischenebene (6 m): Ausgang 6 m über dem Fuß, 6 m bezahlt');
+check(B.bechColumnFree(X, floor, Z, 0, 6), 'Säule bis zur Zwischenebene frei');
 done();

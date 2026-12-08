@@ -37,6 +37,14 @@ async def main():
         ok = ok and '"near":0' in r2.replace('"near":0','"near":0')  and json.loads(r2)['near'] >= 0
         await pg.keyboard.down('KeyE'); await pg.wait_for_timeout(600); await pg.keyboard.up('KeyE')
         await pg.wait_for_timeout(1200)
+        r4 = await pg.evaluate('''() => { const d=window.__dttc, b=d.builder, s=d.state, c=d.ctrl; s.items.becherwerk=20; b.active=true; b.selId='becherwerk';
+          const x=c.x-4, z=c.z, y=d.grid.heightAt(x,z)-5; b.bechFoot={x,y,z,yaw:0};
+          b.updateBecherTop({id:'becherwerk'}, 20, {x:x+1,y:y+7,z,n:[0,0,1]}); const a={valid:b.valid, reason:b.reason, len:b.target.len};
+          b.updateBecherTop({id:'becherwerk'}, 20, {x:x+1,y:y+1,z,n:[0,0,1]}); const lo={valid:b.valid, reason:b.reason};
+          b.cancelRoute(); b.active=false; return JSON.stringify({a, lo, cleared: !b.bechFoot}); }''')
+        print('top:', r4)
+        j4 = json.loads(r4)
+        ok = ok and j4['lo']['reason'] == 'bechMin' and j4['a']['len'] == 7 and j4['cleared']
         errs = await pg.evaluate("window.__errs")
         bad = [l for l in logs if 'PAGEERROR' in l]
         for e in (errs or [])[:5]: print('ERR', e[:600])

@@ -183,6 +183,7 @@ export class Builder {
     if (!it) { if (this.ghost) this.ghost.setEnabled(false); this.hidePool(); return; }
     const count = this.game.s.items[it.id] || 0;
     if (!ROUTE.has(it.id)) { if (this.route) this.cancelRoute(); this.hidePool(); }
+    if (it.id !== 'becherwerk') this.bechFoot = null;
     if (!aim) { if (this.ghost) this.ghost.setEnabled(false); this.hidePool(); return; }
     if (ROUTE.has(it.id)) return this.updateRoute(it, aim, camYaw, px, py, pz);
     let h = 0;
@@ -193,10 +194,13 @@ export class Builder {
     const yaw = it.id === 'leiter' ? camYaw : camYaw + this.rot;
     // bucket elevator: reaches up to the original ground level above the aimed spot (3–60 m, paid by the metre)
     let bwLen = 0, bwFail = '';
+    if (it.id === 'becherwerk' && this.bechFoot) return this.updateBecherTop(it, count, aim);
     if (it.id === 'becherwerk') {
       bwLen = Math.round((this.grid.heightAt(aim.x, aim.z) - aim.y) * 10) / 10;
       bwFail = bwLen < 3 ? 'bechMin' : bwLen > BECHER_MAX ? 'bechMax' : !this.bechColumnFree(aim.x, aim.y, aim.z, yaw, bwLen) ? 'bechBlocked' : '';
       h = bwLen;
+      // 1st click only sets the foot (the head is chosen with the 2nd click): the preview shows the way up to the surface
+      bwFail = ''; bwLen = Math.max(3, Math.min(BECHER_MAX, bwLen)); h = bwLen;
     }
     let floor = aim.n[1] > 0.55;
     let reach = Math.hypot(aim.x - px, aim.z - pz) < 4.2 && Math.abs(aim.y - py) < 3.5;
@@ -223,7 +227,7 @@ export class Builder {
     // depth rules: wind turbines only outside, geothermal plants only where the rock is hot
     const depthHere = this.grid.heightAt(aim.x, aim.z) - aim.y;
     const depthOk = it.id === 'windrad' ? depthHere < 2.5 : it.id === 'geothermie' ? depthHere >= 1000 : true;
-    const need = it.id === 'becherwerk' ? Math.max(3, bwLen) : 1;
+    const need = it.id === 'becherwerk' ? 3 : 1;
     this.valid = floor && reach && own && free && count >= need - 0.051 && liftShaft && depthOk && legsOk && !bwFail;
     this.reason = count <= 0 ? 'noItem' : count < need - 0.051 ? 'noMetres' : !own ? 'buildArea' : !liftShaft ? 'noShaft' : !depthOk ? (it.id === 'windrad' ? 'onlySurface' : 'tooShallow') : !floor ? 'notFloor' : !legsOk ? 'noLegs' : bwFail ? bwFail : !reach ? 'tooFar' : !free ? 'occupied' : '';
     if (!this.ghost || this.ghostType !== it.id || ((it.id === 'stuetze' || it.id === 'becherwerk') && Math.abs(this.ghostH - h) > 0.05)) {
@@ -296,7 +300,7 @@ export class Builder {
   groundY(x, z, yRef) { const h = this.grid.raycast(x, yRef + 1.3, z, 0, -1, 0, 2.8, 0.03); return h ? h.y : null; }
 
   // ---- routes (tracks, belts): 1st click = start, 2nd click = target; missing pieces are bought on the way ----
-  cancelRoute() { this.route = null; this.hidePool(); }
+  cancelRoute() { this.route = null; this.bechFoot = null; this.hidePool(); }
   routeStart(it, aim, camYaw) {
     if (it.id === 'gleis') {
       if (this.rails) this.rails.sync();
@@ -741,6 +745,31 @@ export class Builder {
   // ---- bucket hoists (hand-cranked) ----
   eimerzugs() { return this.objs.filter((o) => o.eimer); }
   // bucket elevator: the shaft above the foot must be free (1 × 1 m) up to the top
+  // bucket elevator, 2nd step: the foot is set, the aimed height is where the head goes (shaft wall, a side tunnel, or the surface)
+  updateBecherTop(it, count, aim) {
+    const F = this.bechFoot;
+    const len = Math.round((aim.y - F.y) * 10) / 10;
+    const fail = len < 3 ? 'bechMin' : len > BECHER_MAX ? 'bechMax' : !this.bechColumnFree(F.x, F.y, F.z, F.yaw, len) ? 'bechBlocked' : '';
+    const shown = Math.max(3, Math.min(BECHER_MAX, len));
+    this.valid = !fail && count >= len - 0.051 && this.canBuild(F.x, F.z);
+    this.reason = fail || (count < len - 0.051 ? 'noMetres' : !this.canBuild(F.x, F.z) ? 'buildArea' : '');
+    if (!this.ghost || this.ghostType !== it.id || Math.abs(this.ghostH - shown) > 0.05) {
+      this.clearGhost();
+      this.ghost = buildPlaceable(this.scene, it.id, { ghostMat: this.ghostOk, h: shown, len: shown });
+      this.ghostType = it.id; this.ghostH = shown;
+    }
+    this.ghost.setEnabled(true); this.ghost.position.set(F.x, F.y, F.z); this.ghost.rotation.y = F.yaw;
+    const gm = this.valid ? this.ghostOk : this.ghostBad;
+    for (const m of this.ghost.getChildMeshes()) m.material = gm;
+    this.bechLen = len;
+    this.target = { item: it.id, x: F.x, y: F.y, z: F.z, yaw: F.yaw, h: 0, len };
+  }
+  // left click with the bucket elevator: 1st click = foot, 2nd click = head height → place
+  bechClick() {
+    const T = this.target; if (!T || !this.valid) return null;
+    if (!this.bechFoot) { this.bechFoot = { x: T.x, y: T.y, z: T.z, yaw: T.yaw }; return 'start'; }
+    return 'place';
+  }
   bechColumnFree(x, y, z, yaw, len) {
     const c = Math.cos(yaw), sn = Math.sin(yaw);
     for (let d = 0.4; d <= len - 0.2; d += 0.4) for (const [lx, lz] of [[0, 0], [-0.4, -0.4], [0.4, -0.4], [-0.4, 0.4], [0.4, 0.4]]) if (this.grid.solid(x + lx * c + lz * sn, y + d, z - lx * sn + lz * c)) return false;
