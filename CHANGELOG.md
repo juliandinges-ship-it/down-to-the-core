@@ -26,6 +26,7 @@
 - **Ducken** (C halten): niedrige Haltung, langsamer, kein Sprinten/Springen, Kamera tiefer; passt durch Tunnel ab ca. 1,2 m Höhe, Aufstehen nur mit genug Kopffreiheit
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
+- **Ich-Perspektive: Hände weiter vorne** – Hände, Werkzeug, Eimer und Leiter-Griffe sitzen jetzt 24 cm weiter vor der Kamera und sind damit besser im Bild (Wert `HAND_FWD` in `src/player/viewmodel.js`)
 - **Neu: Ich-Perspektive** (Standard): Kamera auf Augenhöhe, die Figur wird ausgeblendet, vorne sieht man Hände/Arme mit dem Werkzeug (zeichnen sich nie in Wände hinein). **Taste P** (frei belegbar) bzw. Menü → „Ansicht“ wechselt zur Schulterkamera
   - Eigene Bewegungen je Werkzeug: Hände/Kelle schöpfen, Schaufel/Spaten stechen und heben, Spitzhacke holt aus und schlägt zu, Presslufthammer/Bohrer rütteln; Hände wippen beim Laufen, Kamera wippt leicht mit
   - Zweihändig bei Schaufel, Spaten, Spitzhacke, Hammer und Bohrern; Eimer hängt in der linken Hand; auf der Leiter greifen beide Hände abwechselnd; mit der Schubkarre sieht man Unterarme und Hände an den Griffen

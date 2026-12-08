@@ -17,6 +17,7 @@ export function toolKind(id) {
   if (POWER.includes(id)) return id === 'presslufthammer' ? 'hammer' : 'drill';
   return 'small';
 }
+export const HAND_FWD = 0.24; // extra forward distance of both hands (m)
 const lerp = (a, b, t) => a + (b - a) * t;
 const ease = (k) => k * k * (3 - 2 * k);
 const seg = (t, a, b) => ease(Math.min(1, Math.max(0, (t - a) / (b - a))));
@@ -41,6 +42,7 @@ export function vmPose(st) {
   const bx = Math.sin(st.phase) * 0.014 * w, by = -Math.abs(Math.cos(st.phase)) * 0.02 * w + Math.sin(st.time * 1.6) * 0.004;
   for (const h of [P.R, P.L]) { h.x += bx; h.y += by; }
   if (st.landing) { P.R.y -= st.landing * 0.06; P.L.y -= st.landing * 0.06; }
+  P.R.z += HAND_FWD; P.L.z += HAND_FWD; // hands further out in front of the camera (0.5.93)
   // digging
   const t = st.dig;
   if (t >= 0) {
@@ -74,11 +76,11 @@ export function vmPose(st) {
   if (st.climbing) {
     const c = Math.sin(st.phase * 1.2);
     P.showTool = false; P.twoHand = false; P.bucket = false;
-    P.R = { x: 0.22, y: -0.05 + c * 0.12, z: 0.42 }; P.L = { x: -0.22, y: -0.05 - c * 0.12, z: 0.42 };
+    P.R = { x: 0.22, y: -0.05 + c * 0.12, z: 0.42 + HAND_FWD }; P.L = { x: -0.22, y: -0.05 - c * 0.12, z: 0.42 + HAND_FWD };
   }
   // a bucket hangs in the left hand (unless that hand is on the tool)
   if (P.bucket && P.twoHand) P.bucket = false;
-  if (P.bucket) { P.L = { x: -0.3 + bx, y: -0.14 + by, z: 0.52 }; } // raised a little so the bucket shows at the bottom left
+  if (P.bucket) { P.L = { x: -0.3 + bx, y: -0.14 + by, z: 0.52 + HAND_FWD }; } // raised a little so the bucket shows at the bottom left
   return P;
 }
 
