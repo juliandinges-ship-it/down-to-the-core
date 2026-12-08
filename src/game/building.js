@@ -998,13 +998,12 @@ export class Builder {
     return this.grid.previewDig(x, y, z, R, amount, () => { const q = near.find((p) => !this.supported(p)); return q ? q.t : null; });
   }
   // After digging: belts are never removed – their trestle reaches down to the new ground (at most BELT_MAX_LEG).
-  // Other things whose ground is gone anyway (old saves, cave-ins) go back to storage as before.
+  // 0.5.101: nothing else is removed either. Built things never vanish by themselves (rails at a pit edge,
+  // over a TBM hole, old saves): they stay where they are, the player removes them by hand (refund as always).
   checkSupport(game) {
     for (let i = game.s.placed.length - 1; i >= 0; i--) {
       const p = game.s.placed[i];
-      if (p.t === 'band') { if (!p.steil) this.fitTrestle(p, i); continue; }
-      if (!Builder.checked(p.t)) continue; // shafts on purpose / carts sit on the track
-      if (!this.supported(p)) game.dispatch({ type: 'unplace', index: i, auto: true });
+      if (p.t === 'band' && !p.steil) this.fitTrestle(p, i);
     }
   }
   // belt: leg length = distance from the belt centre down to the ground (ground belts keep their short legs while the ground holds)

@@ -496,7 +496,7 @@ export function buildLogistics(scene, type, ghost, opts = {}) {
     const hlg = Math.max(0, opts.lg || 0); // stand height: the hopper hangs at a raised belt, the legs reach down to the ground
     for (const [x, z] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) box('hLeg', 0.08, 0.8 + hlg, 0.08, root, [x, 0.4 - hlg / 2, z], g(m.steelDark), null, cast);
     if (hlg > 1.6) for (let k = 1; k * 1.5 < hlg; k++) { box('hBrace', 1.0, 0.05, 0.05, root, [0, 0.4 - k * 1.5, -0.5], g(m.steelDark), null, cast); box('hBrace', 1.0, 0.05, 0.05, root, [0, 0.4 - k * 1.5, 0.5], g(m.steelDark), null, cast); box('hBrace', 0.05, 0.05, 1.0, root, [-0.5, 0.4 - k * 1.5, 0], g(m.steelDark), null, cast); box('hBrace', 0.05, 0.05, 1.0, root, [0.5, 0.4 - k * 1.5, 0], g(m.steelDark), null, cast); }
-    const funnel = cyl('hFunnel', 1.4, 0.45, 0.6, root, [0, 1.1, 0], g(pwrMat()), null, 4, cast); funnel.rotation.y = Math.PI / 4; funnel.material.backFaceCulling = false;
+    const funnel = cyl('hFunnel', 1.4, 0.45, 0.6, root, [0, 1.1, 0], g(pwrMat()), null, 24, cast); funnel.material.backFaceCulling = false; // round mouth like the intake radius
     box('hChute', 0.35, 0.12, 0.7, root, [0, 0.72, 0.45], g(m.steelDark), [-0.25, 0, 0], cast);
   } else if (type === 'band') {
     // belt of any length L: the body sits in a tilted child (rise h over L horizontal); trestles stay vertical down to the ground
