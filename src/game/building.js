@@ -96,8 +96,8 @@ export class Builder {
       o.colliders = beltColliders(p); for (const c of o.colliders) this.col.push(c);
       // three little lumps that ride along when the belt carries something
       const lp = (node.metadata && node.metadata.tilt) || node;
-      const bl = p.len || 2, nl = Math.max(3, Math.round(bl * 1.5)); o.halfL = bl / 2;
-      o.lumps = Array.from({ length: nl }, (_, i) => i).map((i) => { const b = BABYLON.MeshBuilder.CreateSphere('lump', { diameter: 0.24, segments: 5 }, this.scene); b.parent = lp; b.position.set((i % 3 - 1) * 0.07, lp === node ? 0.55 : 0.04, -bl / 2 + i * bl / nl); b.scaling.set(1.5, 0.45, 1.2); b.rotation.y = i * 1.3; b.isVisible = false; b.isPickable = false; return b; });
+      const bl = p.len || 2, nl = Math.max(5, Math.round(bl * 2.6)); o.halfL = bl / 2;
+      o.lumps = Array.from({ length: nl }, (_, i) => i).map((i) => { const b = BABYLON.MeshBuilder.CreateSphere('lump', { diameter: 0.24, segments: 5 }, this.scene); b.parent = lp; const rnd = (k) => { const v = Math.sin((i + 1) * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); }; const sz = 0.75 + rnd(1) * 0.6; b.position.set((rnd(2) - 0.5) * 0.16, (lp === node ? 0.55 : 0.03) + sz * 0.02, -bl / 2 + (i + rnd(3) * 0.6) * bl / nl); b.scaling.set(1.25 * sz, 0.55 * sz * (0.8 + rnd(4) * 0.5), 1.05 * sz); b.rotation.set(0, rnd(5) * 6.28, (rnd(6) - 0.5) * 0.4); b.isVisible = false; b.isPickable = false; return b; });
     }
     if (['generator', 'verteiler', 'windrad', 'akku', 'geothermie'].includes(p.t)) { o.collider = { x: p.x, z: p.z, r: { generator: 0.55, verteiler: 0.18, windrad: 0.5, akku: 0.5, geothermie: 1.6 }[p.t], prop: true }; this.col.push(o.collider); }
     if (p.t === 'aufzug') {

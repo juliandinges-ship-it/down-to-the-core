@@ -26,6 +26,7 @@
 - **Ducken** (C halten): niedrige Haltung, langsamer, kein Sprinten/Springen, Kamera tiefer; passt durch Tunnel ab ca. 1,2 m Höhe, Aufstehen nur mit genug Kopffreiheit
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
+- Material auf dem Band: Farbe korrigiert (war viel zu hell/beige, jetzt erdbraun usw.), Haufen dichter, unterschiedlich groß und unregelmäßig statt gleichmäßiger flacher Scheiben
 - **Größere Löcher pro Schlag:** Jeder Schlag nimmt sichtbar mehr Boden weg (Radius ×1,2, Tiefe ×2 – in einer Grube ca. 2–2,7× schneller in die Tiefe). Der Ertrag in kg pro Schlag bleibt gleich
 - **Förderbänder sind fest:** Man läuft nicht mehr hindurch – drumherum, drüberspringen oder geduckt (C) darunter durch, wo Platz ist (aufrecht ab ca. 1,3 m Gestell, geduckt ab ca. 0,65 m). Wer doch einmal im Band steckt, kommt wieder heraus
 - **Material auf dem Band** in seiner Farbe (Erde braun, Lehm, Kohle …) als flache Haufen direkt auf der Bandfläche statt hellgrauer Kugeln

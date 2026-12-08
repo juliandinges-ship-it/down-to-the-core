@@ -240,7 +240,7 @@ async function buildGame(state) {
   const dust = mkPS('dust', 200, { minSize: 0.25, maxSize: 0.7, minLifeTime: 0.8, maxLifeTime: 1.7, gravity: V3(0, 0.25, 0), direction1: V3(-0.4, 0.4, -0.4), direction2: V3(0.4, 1, 0.4), minEmitPower: 0.15, maxEmitPower: 0.45 });
   // heaps on the belts in the colour of what they carry (one shared material per raw material)
   const lumpMats = {};
-  const lumpMat = (m) => lumpMats[m] || (lumpMats[m] = (() => { const x = M().dirtHeap.clone('lump_' + m); x.albedoColor = BABYLON.Color3.FromHexString(MATERIALS[m]?.color || '#6b4a2f'); x.roughness = 1; return x; })());
+  const lumpMat = (m) => lumpMats[m] || (lumpMats[m] = (() => { const x = M().dirtHeap.clone('lump_' + m); x.albedoColor = BABYLON.Color3.FromHexString(MATERIALS[m]?.color || '#6b4a2f').toLinearSpace().scale(0.85); x.roughness = 1; return x; })());
   const matColor = (m, a = 1) => { const c = BABYLON.Color3.FromHexString(MATERIALS[m]?.color || '#6b4a2f'); return new BABYLON.Color4(c.r, c.g, c.b, a); };
 
   // dig target marker
