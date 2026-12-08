@@ -6,10 +6,11 @@ import { pointAt as railPoint } from './rails.js';
 import { DEMAND } from './power.js';
 
 export const LOGI = {
-  hopperCap: 400, beltCap: 30, sieveCap: 100, pitCap: 5000, tbmCap: 600,
+  hopperCap: 400, beltCap: 30, sieveCap: 100, pitCap: 5000, tbmCap: 600, becherCap: 200,
   beltRate: 15,     // kg/s a belt moves
   sieveRate: 18,    // kg/s a sieve processes
   crushRate: 12,    // kg/s a stone crusher processes
+  becherRate: 22,   // kg/s a bucket elevator lifts (needs power)
   liftCap: [400, 800, 2000, 5000], // platform load by lift drive level
 };
 
@@ -39,13 +40,15 @@ export function ports(p) {
     // the TBM's built-in vertical conveyor brings the yield up to where it started – a belt takes it from there
     case 'tbm': { const ox = p.ox ?? p.x, oy = p.oy ?? p.y, oz = p.oz ?? p.z; return { out: { x: ox + dx * 1.6, y: oy, z: oz + dz * 1.6 } }; }
     case 'lore': return { in: { x: p.x, y: p.y, z: p.z, r: 1.0 } };
+    // bucket elevator: fed at the foot from behind, unloads at the top 1.15 m in front of the shaft (p.len = height in m)
+    case 'becherwerk': return { in: { x: p.x - dx * 1.1, y: p.y, z: p.z - dz * 1.1 }, out: { x: p.x + dx * 1.15, y: p.y + (p.len || 3), z: p.z + dz * 1.15 } };
     default: return {};
   }
 }
 export const PIT_REACH = 2.0;   // a belt/output ending within 2 m of the pit centre drops onto its grate
 export const PIT_DOCK = 0.8;    // docked belts end 0.8 m from the centre, over the grate
-export const capOf = (p) => ({ trichter: LOGI.hopperCap, band: LOGI.beltCap * (p.len || 2) / 2, sieb: LOGI.sieveCap, abwurf: LOGI.pitCap, tbm: LOGI.tbmCap, lore: 500, brecher: 150, sortierer2: 100, sortierer3: 100 }[p.t] || 0);
-export const MACHINES = new Set(['brecher', 'sortierer2', 'sortierer3']);
+export const capOf = (p) => ({ trichter: LOGI.hopperCap, band: LOGI.beltCap * (p.len || 2) / 2, sieb: LOGI.sieveCap, abwurf: LOGI.pitCap, tbm: LOGI.tbmCap, becherwerk: LOGI.becherCap, lore: 500, brecher: 150, sortierer2: 100, sortierer3: 100 }[p.t] || 0);
+export const MACHINES = new Set(['brecher', 'sortierer2', 'sortierer3', 'becherwerk']);
 // stone crusher: what it gets out of a host rock (share of the mass); loose soil becomes gravel
 export const CRUSH = {
   schiefer: [['kohle', 0.04]], kalkstein: [['kupfererz', 0.03]], erzgestein: [['eisenerz', 0.06], ['zinnerz', 0.02]],
@@ -89,7 +92,7 @@ export class Logistics {
   constructor(game, lifts) { this.game = game; this.lifts = lifts; this.sellT = 0; this.flow = new Map(); }
 
   nodes() {
-    const N = this.game.s.placed.filter((p) => ['trichter', 'band', 'sieb', 'abwurf', 'tbm', 'lore', 'brecher', 'sortierer2', 'sortierer3', 'generator'].includes(p.t));
+    const N = this.game.s.placed.filter((p) => ['trichter', 'band', 'sieb', 'abwurf', 'tbm', 'lore', 'brecher', 'sortierer2', 'sortierer3', 'generator', 'becherwerk'].includes(p.t));
     if (this.game.pit) N.push(this.game.pit); // the fixed drop pit at the buyer (not a placed object)
     return N;
   }
@@ -174,11 +177,12 @@ export class Logistics {
       const tgt = this.targetOf(p, nodes);
       p.out = tgt ? (tgt.node ? 'node' : 'lift') : null;
       if (sum(p.load) <= 0) continue;
-      let rate = (p.t === 'sieb' ? LOGI.sieveRate : LOGI.beltRate) * this.beltMul() * dt;
+      let rate = (p.t === 'sieb' ? LOGI.sieveRate : p.t === 'becherwerk' ? LOGI.becherRate : LOGI.beltRate) * this.beltMul() * dt;
       // machines need power (a little coal per tonne)
       let gen = null;
       if (MACHINES.has(p.t)) {
-        gen = this.game.powerUse ? this.game.powerUse(p, p.x, p.y, p.z, DEMAND[p.t]) : {};
+        // the drive sits at the head of the elevator (the surface), that is where the power cable arrives
+        gen = this.game.powerUse ? this.game.powerUse(p, p.x, p.y + (p.t === 'becherwerk' ? (p.len || 0) : 0), p.z, DEMAND[p.t]) : {};
         if (!gen) { p.st = this.game.power.fail; continue; }
         p.st = 'run';
         if (p.t === 'brecher') rate = LOGI.crushRate * this.beltMul() * dt;

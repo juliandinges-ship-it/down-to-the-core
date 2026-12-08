@@ -182,6 +182,7 @@ export function buildPlaceable(scene, type, opts = {}) {
   const root = new BABYLON.TransformNode('pl_' + type, scene);
   if (type === 'aufzug') { root.dispose(); return buildLift(scene, { ghostMat: ghost }); }
   if (type === 'eimerzug') { root.dispose(); return buildEimerzug(scene, { ghostMat: ghost }); }
+  if (type === 'becherwerk') { root.dispose(); return buildBecherwerk(scene, { ghostMat: ghost, len: opts.len }); }
   if (['generator', 'verteiler', 'windrad', 'akku', 'geothermie'].includes(type)) { root.dispose(); return buildPowerPlaceable(scene, type, ghost); }
   if (['trichter', 'band', 'sieb', 'pumpe', 'luefter', 'brecher', 'sortierer2', 'sortierer3'].includes(type)) { root.dispose(); return buildLogistics(scene, type, ghost, opts); }
   if (type === 'gleis' || type === 'gleis_kurve' || type === 'lore' || type === 'lok') { root.dispose(); return buildRail(scene, type, ghost, opts.h || 0, opts); }
@@ -456,6 +457,33 @@ export function setEimerGeometry(root, by, fill, ang = 0) {
   md.cable.scaling.y = cl; md.cable.position.y = bot + cl / 2;
   md.crank.rotation.z = ang;
   md.fill.isVisible = fill > 0.02; md.fill.position.y = EIMER.h - 0.1 + Math.min(1, fill) * 0.07;
+}
+
+// ---- Becherwerk (bucket elevator) ----
+// Vertical duct of height len with a foot housing (feed chute behind, -z) and a head housing with motor (discharge chute in front, +z).
+// root origin = floor of the shaft, centred; the unloading point is 1.15 m in front at the top (see ports() in logistics.js).
+let bwPaint = null;
+export function buildBecherwerk(scene, opts = {}) {
+  const m = M(), ghost = opts.ghostMat, cast = !ghost, L = Math.max(3, opts.len || 3);
+  if (!bwPaint) bwPaint = pbr('bwPaint', { color: '#d9a31f', metallic: 0.3, roughness: 0.55 });
+  const paint = ghost || bwPaint, dark = ghost || m.steelDark, steel = ghost || m.steel;
+  const root = new BABYLON.TransformNode('becherwerk', scene);
+  // duct
+  box('bwDuct', 0.8, L, 0.8, root, [0, L / 2, 0], dark, null, cast);
+  for (let y = 2; y < L - 1; y += 3) box('bwFlange', 0.96, 0.08, 0.96, root, [0, y, 0], steel, null, false);
+  box('bwCover', 0.5, 0.9, 0.04, root, [0, Math.min(1.6, L / 2), 0.42], steel, null, false); // inspection hatch
+  // foot housing + feed chute from behind
+  box('bwFoot', 1.1, 0.95, 1.1, root, [0, 0.475, 0], paint, null, cast);
+  box('bwFeed', 0.7, 0.12, 0.8, root, [0, 0.52, -0.85], steel, [0.35, 0, 0], cast);
+  for (const x of [-0.37, 0.37]) box('bwFeedWall', 0.04, 0.3, 0.8, root, [x, 0.62, -0.85], steel, null, cast);
+  // head housing, motor and discharge chute pointing forward (+z)
+  box('bwHead', 1.1, 0.95, 1.1, root, [0, L - 0.475, 0], paint, null, cast);
+  box('bwMotor', 0.5, 0.4, 0.5, root, [0.15, L + 0.2, 0], dark, null, cast);
+  cyl('bwFan', 0.3, 0.3, 0.12, root, [0.15, L + 0.46, 0], steel, null, 12, false);
+  box('bwChute', 0.7, 0.1, 0.95, root, [0, L - 0.55, 0.85], steel, [0.4, 0, 0], cast);
+  for (const x of [-0.37, 0.37]) box('bwChuteWall', 0.04, 0.3, 0.95, root, [x, L - 0.4, 0.85], steel, [0.4, 0, 0], cast);
+  root.metadata = { becher: true, len: L };
+  return root;
 }
 
 // ---- automation: hopper, conveyor belt, sieve, machines (procedural; +z = flow direction) ----

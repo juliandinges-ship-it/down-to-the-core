@@ -887,7 +887,7 @@ async function buildGame(state) {
       if (Math.hypot(ctrl.x - pushCart.x, ctrl.z - pushCart.z) > 2.8 || Math.abs(ctrl.y - pushCart.y) > 1.5 || !s.placed.includes(pushCart) || barrowHeld || builder.active) { pushCart = null; pushPrev = null; }
     }
     let dumpI = -1;
-    const logiI = !lockE && !callLift && genI < 0 && tbmI < 0 && !railV && !builder.active ? builder.nearPlaced(['trichter', 'sieb', 'brecher', 'sortierer2', 'sortierer3'], ctrl.x, ctrl.y, ctrl.z) : -1;
+    const logiI = !lockE && !callLift && genI < 0 && tbmI < 0 && !railV && !builder.active ? builder.nearPlaced(['trichter', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'becherwerk'], ctrl.x, ctrl.y, ctrl.z) : -1;
     if (logiI >= 0) {
       const lp = s.placed[logiI], amt = loadSum(lp.load || {});
       const nm = tn(PLACEABLES.find((x) => x.id === lp.t).name);
@@ -898,9 +898,10 @@ async function buildGame(state) {
       else {
         // carrying something? E empties it into the hopper
         const src = game.held() ? game.held().load : s.carry; let carried = 0; for (const m in src) carried += src[m];
-        if (lp.t === 'trichter' && carried > 0.001) { pr.push([K('interact'), `${t('dumpInto')} (${fmtKg(carried)})`]); dumpI = logiI; }
+        if ((lp.t === 'trichter' || lp.t === 'becherwerk') && carried > 0.001) { pr.push([K('interact'), `${t('dumpInto')} (${fmtKg(carried)})`]); dumpI = logiI; }
       }
-      if (lp.t !== 'sortierer2' && lp.t !== 'sortierer3' && lp.t !== 'brecher') pr.push(['ℹ', lp.t === 'trichter' ? `${nm}: ${fmtKg(amt)} / ${LOGI.hopperCap} kg${lp.out ? '' : ' · ' + t('noOutput')}` : lp.t === 'sieb' ? `${nm}: ${t('sieved')} ${fmtKg(lp.sieved || 0)}${lp.out ? '' : ' · ' + t('noOutput')}` : nm]);
+      if (lp.t === 'becherwerk') pr.push(['ℹ', `${t('bechState')}: ${fmtKg(amt)} / ${LOGI.becherCap} kg · ${Math.round(lp.len || 0)} m${lp.st === 'noPower' ? ' · ⚡ ' + t('noPowerShort') : lp.st === 'lowPower' ? ' · ⚡ ' + t('lowPower') : ''}${lp.out ? '' : ' · ' + t('bechOut')}`]);
+      else if (lp.t !== 'sortierer2' && lp.t !== 'sortierer3' && lp.t !== 'brecher') pr.push(['ℹ', lp.t === 'trichter' ? `${nm}: ${fmtKg(amt)} / ${LOGI.hopperCap} kg${lp.out ? '' : ' · ' + t('noOutput')}` : lp.t === 'sieb' ? `${nm}: ${t('sieved')} ${fmtKg(lp.sieved || 0)}${lp.out ? '' : ' · ' + t('noOutput')}` : nm]);
     }
     // standing at the Annahme next to the buyer's scale: tip what you carry in, it is sold at once
     if (dumpI < 0 && logiI < 0 && game.pit && !lockE && !railV && !builder.active && Math.hypot(ctrl.x - game.pit.x, ctrl.z - game.pit.z) < LAYOUT.sellPit.half + 1.2 && Math.abs(ctrl.y - game.pit.y) < 2) {

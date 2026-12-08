@@ -7,12 +7,12 @@ import { ports, PIT_REACH, PIT_DOCK } from './logistics.js';
 const LIFT_EDGE = 1.15; // a belt leaving a lift top starts this far from the shaft centre
 import { PLACEABLES as PL_ALL } from '../data/catalog.js';
 import { PortView, PORT_COL } from '../render/portview.js';
-const STATIC_TYPES = new Set(['band', 'trichter', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'pumpe', 'luefter', 'generator', 'verteiler', 'akku', 'geothermie', 'stuetze', 'leiter', 'grubenlampe']); // (baustrahler not: its light hangs on the lamp head part)
+const STATIC_TYPES = new Set(['band', 'becherwerk', 'trichter', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'pumpe', 'luefter', 'generator', 'verteiler', 'akku', 'geothermie', 'stuetze', 'leiter', 'grubenlampe']); // (baustrahler not: its light hangs on the lamp head part)
 // flat or small pieces: no shadow (each caster is drawn once more per shadow cascade)
 const NO_SHADOW = new Set(['band', 'gleis', 'gleis_kurve', 'grubenlampe', 'verteiler', 'leiter']);
 export const BUILD_GROUPS = [
   { id: 'ausbau', items: ['leiter', 'stuetze', 'baustrahler', 'grubenlampe'] },
-  { id: 'foerderung', items: ['eimerzug', 'aufzug', 'trichter', 'band', 'sieb', 'brecher', 'sortierer2', 'sortierer3'] },
+  { id: 'foerderung', items: ['eimerzug', 'aufzug', 'becherwerk', 'trichter', 'band', 'sieb', 'brecher', 'sortierer2', 'sortierer3'] },
   { id: 'bahn', items: ['gleis', 'lore', 'lok'] },
   { id: 'strom', items: ['generator', 'verteiler', 'windrad', 'akku', 'geothermie'] },
   { id: 'sonstiges', items: ['pumpe', 'luefter', 'tbm'] },
@@ -20,7 +20,8 @@ export const BUILD_GROUPS = [
 export const BELT_MAX_DEG = 30, BELT_MAX_LEG = 8; // inclined belts: max angle, max trestle height
 export const ROUTE_MAX = 60; // metres per click
 const ROUTE = new Set(['gleis', 'band']); // built as a route: click start, click target
-const FLOW_TYPES = new Set(['trichter', 'band', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'tbm']);
+const BECHER_MAX = 60;
+const FLOW_TYPES = new Set(['trichter', 'band', 'becherwerk', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'tbm']);
 
 // lamp normal packed into the placed object's h field (keeps the save format unchanged)
 const encodeNormal = (n) => Math.round((n[0] + 1) * 50) * 10201 + Math.round((n[1] + 1) * 50) * 101 + Math.round((n[2] + 1) * 50);
@@ -90,6 +91,7 @@ export class Builder {
     for (const m of node.getChildMeshes(false)) m.dttcObj = o; // for aiming at placed objects
     if (p.t === 'stuetze') { o.collider = { x: p.x, z: p.z, r: 0.12, prop: true }; this.col.push(o.collider); }
     if (p.t === 'tbm') { o.collider = { x: p.x, z: p.z, r: 1.4, prop: true }; this.col.push(o.collider); }
+    if (p.t === 'becherwerk') { o.collider = { x: p.x, z: p.z, r: 0.6, prop: true }; this.col.push(o.collider); }
     if (['trichter', 'sieb', 'pumpe', 'luefter', 'brecher', 'sortierer2', 'sortierer3'].includes(p.t)) { o.collider = { x: p.x, z: p.z, r: 0.6, prop: true }; this.col.push(o.collider); }
     if (p.t === 'band') {
       // the belt is an obstacle: walk around it, jump over it or crouch underneath where there is room (pieces of ≤ 1.5 m follow its slope)
@@ -188,6 +190,13 @@ export class Builder {
       h = up ? Math.max(1.0, up.t + 0.08) : 2.4;
     }
     const yaw = it.id === 'leiter' ? camYaw : camYaw + this.rot;
+    // bucket elevator: reaches up to the original ground level above the aimed spot (3–60 m, paid by the metre)
+    let bwLen = 0, bwFail = '';
+    if (it.id === 'becherwerk') {
+      bwLen = Math.round((this.grid.heightAt(aim.x, aim.z) - aim.y) * 10) / 10;
+      bwFail = bwLen < 3 ? 'bechMin' : bwLen > BECHER_MAX ? 'bechMax' : !this.bechColumnFree(aim.x, aim.y, aim.z, yaw, bwLen) ? 'bechBlocked' : '';
+      h = bwLen;
+    }
     let floor = aim.n[1] > 0.55;
     let reach = Math.hypot(aim.x - px, aim.z - pz) < 4.2 && Math.abs(aim.y - py) < 3.5;
     let liftTop = null, liftShaft = true;
@@ -213,11 +222,12 @@ export class Builder {
     // depth rules: wind turbines only outside, geothermal plants only where the rock is hot
     const depthHere = this.grid.heightAt(aim.x, aim.z) - aim.y;
     const depthOk = it.id === 'windrad' ? depthHere < 2.5 : it.id === 'geothermie' ? depthHere >= 1000 : true;
-    this.valid = floor && reach && own && free && count > 0 && liftShaft && depthOk && legsOk;
-    this.reason = count <= 0 ? 'noItem' : !own ? 'buildArea' : !liftShaft ? 'noShaft' : !depthOk ? (it.id === 'windrad' ? 'onlySurface' : 'tooShallow') : !floor ? 'notFloor' : !legsOk ? 'noLegs' : !reach ? 'tooFar' : !free ? 'occupied' : '';
-    if (!this.ghost || this.ghostType !== it.id || (it.id === 'stuetze' && Math.abs(this.ghostH - h) > 0.05)) {
+    const need = it.id === 'becherwerk' ? Math.max(3, bwLen) : 1;
+    this.valid = floor && reach && own && free && count >= need - 0.051 && liftShaft && depthOk && legsOk && !bwFail;
+    this.reason = count <= 0 ? 'noItem' : count < need - 0.051 ? 'noMetres' : !own ? 'buildArea' : !liftShaft ? 'noShaft' : !depthOk ? (it.id === 'windrad' ? 'onlySurface' : 'tooShallow') : !floor ? 'notFloor' : !legsOk ? 'noLegs' : bwFail ? bwFail : !reach ? 'tooFar' : !free ? 'occupied' : '';
+    if (!this.ghost || this.ghostType !== it.id || ((it.id === 'stuetze' || it.id === 'becherwerk') && Math.abs(this.ghostH - h) > 0.05)) {
       this.clearGhost();
-      this.ghost = buildPlaceable(this.scene, it.id, { ghostMat: this.ghostOk, h });
+      this.ghost = buildPlaceable(this.scene, it.id, { ghostMat: this.ghostOk, h, len: it.id === 'becherwerk' ? bwLen : undefined });
       this.ghostType = it.id; this.ghostH = h;
     }
     this.ghost.setEnabled(true);
@@ -227,7 +237,7 @@ export class Builder {
     if (it.id === 'grubenlampe') { orientToNormal(this.ghost, aim.n); this.ghost.position.set(aim.x, aim.y, aim.z); }
     const gm = this.valid ? this.ghostOk : this.ghostBad;
     for (const m of this.ghost.getChildMeshes()) m.material = gm;
-    this.target = { item: it.id, x: aim.x, y: it.id === 'grubenlampe' ? aim.y : gy, z: aim.z, yaw, h: it.id === 'grubenlampe' ? encodeNormal(aim.n) : h };
+    this.target = { item: it.id, x: aim.x, y: it.id === 'grubenlampe' ? aim.y : gy, z: aim.z, yaw, h: it.id === 'grubenlampe' ? encodeNormal(aim.n) : h, ...(it.id === 'becherwerk' ? { len: bwLen, h: 0 } : {}) };
   }
 
   // which placed object is aimed at (for picking up) → this.hoverIndex
@@ -702,6 +712,12 @@ export class Builder {
 
   // ---- bucket hoists (hand-cranked) ----
   eimerzugs() { return this.objs.filter((o) => o.eimer); }
+  // bucket elevator: the shaft above the foot must be free (1 × 1 m) up to the top
+  bechColumnFree(x, y, z, yaw, len) {
+    const c = Math.cos(yaw), sn = Math.sin(yaw);
+    for (let d = 0.4; d <= len - 0.2; d += 0.4) for (const [lx, lz] of [[0, 0], [-0.4, -0.4], [0.4, -0.4], [-0.4, 0.4], [0.4, 0.4]]) if (this.grid.solid(x + lx * c + lz * sn, y + d, z - lx * sn + lz * c)) return false;
+    return true;
+  }
   // the four feet of the frame stand on solid ground (they reach 0.35 m below the placement height)
   eimerLegsOk(x, y, z, yaw) {
     const c = Math.cos(yaw), sn = Math.sin(yaw);

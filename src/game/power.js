@@ -15,7 +15,7 @@ export const POWER = {
   geoDepth: 1000,     // geothermal plant only works this deep
 };
 // demand of the consumers (kW)
-export const DEMAND = { lok: 8, tbm: 40, brecher: 10, sortierer2: 3, sortierer3: 4, pumpe: 6, luefter: 4 };
+export const DEMAND = { lok: 8, tbm: 40, becherwerk: 6, brecher: 10, sortierer2: 3, sortierer3: 4, pumpe: 6, luefter: 4 };
 export const NODE_TYPES = new Set(['generator', 'verteiler', 'windrad', 'akku', 'geothermie']);
 
 const r3 = (v) => Math.round(v * 1000) / 1000;

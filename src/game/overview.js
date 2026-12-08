@@ -2,7 +2,7 @@
 import { LOGI, ports } from './logistics.js';
 import { POWER } from './power.js';
 
-const cap = { trichter: LOGI.hopperCap, band: LOGI.beltCap, sieb: LOGI.sieveCap, brecher: 150, sortierer2: 100, sortierer3: 100 };
+const cap = { trichter: LOGI.hopperCap, band: LOGI.beltCap, sieb: LOGI.sieveCap, brecher: 150, sortierer2: 100, sortierer3: 100, becherwerk: LOGI.becherCap };
 const sum = (L) => { let s = 0; for (const k in L || {}) s += L[k]; return s; };
 
 // problems: [{ p, kind }] – kind is an i18n key suffix (issue_*)
@@ -12,7 +12,7 @@ export function collectIssues(game, logi, rails) {
   for (const p of s.placed) {
     switch (p.t) {
       case 'generator': if ((p.fuel || 0) <= 0) add(p, 'genEmpty'); else if (p.fuel < 5) add(p, 'genLow'); break;
-      case 'trichter': case 'band': case 'sieb': case 'brecher': case 'sortierer2': case 'sortierer3': {
+      case 'trichter': case 'band': case 'sieb': case 'brecher': case 'sortierer2': case 'sortierer3': case 'becherwerk': {
         const full = sum(p.load) >= (p.t === 'band' ? cap.band * (p.len || 2) / 2 : cap[p.t]) * 0.9;
         if (p.st === 'noPower') add(p, 'noPower'); else if (p.st === 'lowPower') add(p, 'lowPower');
         else if (ports(p).out && !logi.targetOf(p, nodes)) { if (sum(p.load) > 0) add(p, 'noOutput'); }

@@ -19,6 +19,7 @@ export const beltHeap = (p) => Math.max(60, LOGI.beltCap * (p.len || 2) / 2 * 3)
 export const stockOf = (t) => (t === 'gleis_kurve' ? 'gleis' : t);
 export function unitsOf(p) {
   if (p.t === 'band' || p.t === 'gleis') return r1(p.len || 2);
+  if (p.t === 'becherwerk') return r1(p.len || 3); // bucket elevator: paid by the metre of height
   if (p.t === 'gleis_kurve') return r1((p.r || 2) * Math.abs(p.a === undefined ? Math.PI / 2 : p.a));
   return 1;
 }
@@ -163,6 +164,14 @@ export class Game {
       if (d < ed && Math.abs(p.y + (p.by || 0) + 0.3 - py) < 2.0 && this.loadOf(p.load || {}) < EIMER_CAP - 0.1) { ed = d; eb = p; }
     }
     if (eb) { if (!eb.load) eb.load = {}; return { c: null, eimer: eb, cap: EIMER_CAP, load: eb.load, name: { de: 'Eimerzug', en: 'Bucket hoist' } }; }
+    // the foot of a bucket elevator next to you takes the dirt directly
+    let bw = null, bwd = 2.6;
+    for (const p of this.s.placed) {
+      if (p.t !== 'becherwerk') continue;
+      const d = Math.hypot(p.x - px, p.z - pz);
+      if (d < bwd && Math.abs(p.y - py) < 2.5 && this.loadOf(p.load || {}) < LOGI.becherCap - 0.1) { bwd = d; bw = p; }
+    }
+    if (bw) { if (!bw.load) bw.load = {}; return { c: null, becher: bw, cap: LOGI.becherCap, load: bw.load, name: { de: 'Becherwerk', en: 'Bucket elevator' } }; }
     // a mine cart next to you as well
     let cart = null, cd = 2.6;
     for (const p of this.s.placed) {
@@ -518,6 +527,7 @@ export class Game {
         if (p.t === 'band' && cmd.lg > 0) p.lg = r3(cmd.lg);
         if (p.t === 'lore' || p.t === 'lok') { p.id = 1 + Math.floor(Math.random() * 1e9); p.cp = []; if (p.t === 'lore') p.load = {}; }
         if (p.t === 'eimerzug') { p.by = 0; p.load = {}; }
+        if (p.t === 'becherwerk') { p.len = r3(cmd.len || 3); p.load = {}; }
         if (p.t === 'tbm') { p.ox = p.x; p.oy = p.y; p.oz = p.z; p.on = false; p.acc = 0; p.load = {}; }
         s.placed.push(p);
         this.emit({ type: 'placed', p, index: s.placed.length - 1 });
@@ -550,14 +560,14 @@ export class Game {
       }
       case 'dumpInto': {
         // empty what you carry (bucket, wheelbarrow, hands) into a hopper, the Annahme at the buyer or straight onto a belt
-        const p = cmd.pit ? this.pit : s.placed[cmd.index]; if (!p || !['trichter', 'abwurf', 'band'].includes(p.t)) return this.fail('invalid');
+        const p = cmd.pit ? this.pit : s.placed[cmd.index]; if (!p || !['trichter', 'abwurf', 'band', 'becherwerk'].includes(p.t)) return this.fail('invalid');
         const h = this.held(), src = h ? h.load : s.carry;
         let have = 0; for (const m in src) have += src[m];
         if (have <= 0.001) return this.fail('nothingCarried');
         if (!p.load) p.load = {};
         let inside = 0; for (const m in p.load) inside += p.load[m];
         // a belt takes a heap of up to 3× its running load (at least 60 kg) and carries it off at its normal rate
-        const room = (p.t === 'trichter' ? LOGI.hopperCap : p.t === 'band' ? beltHeap(p) : LOGI.pitCap) - inside;
+        const room = (p.t === 'trichter' ? LOGI.hopperCap : p.t === 'band' ? beltHeap(p) : p.t === 'becherwerk' ? LOGI.becherCap : LOGI.pitCap) - inside;
         if (room <= 0.01) return this.fail('targetFull');
         const amt = Math.min(have, room);
         for (const m in src) {
