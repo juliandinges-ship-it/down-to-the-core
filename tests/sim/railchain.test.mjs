@@ -13,7 +13,7 @@ const game=new Game(s,{ insideProperty:()=>true, materialAt:()=> 'kalkstein', di
 game.powerUse=()=>({});
 const lift={t:'aufzug',x:cx,y:top,z:cz,yaw:0,py:0};
 const fy=top-20;
-s.placed.push(lift, {t:'station',x:cx+2.5,y:top,z:cz,yaw:0});
+s.placed.push(lift, {t:'band',x:cx+2.15,y:top,z:cz,yaw:Math.PI/2}, {t:'abwurf',x:cx+4.2,y:top,z:cz,yaw:0});
 // track from x=cx-14 to the shaft edge (ends 1.3 m before the shaft centre)
 const tr=[{t:'gleis',x:cx-13.3,y:fy,z:cz,yaw:Math.PI/2,h:0}];
 for(let i=0;i<5;i++){ const e=openEnds(buildNet(tr)).sort((a,b)=>b.x-a.x)[0]; tr.push(placeFrom('gleis',e,e.out,0,0)); }
@@ -23,7 +23,7 @@ s.placed.push(lok,c1,c2);
 const B=Object.create(Builder.prototype); B.grid=g; B.game=game;
 const o={ lift:{p:lift,y:0,bottom:B.scanBottom(cx,top,cz,0),target:null}, node:{}, p:lift }; B.objs=[o];
 const L=new Logistics(game, ()=>[o.lift]);
-const R=new Rails(game, ()=>{ const T=[]; for(const p of s.placed) if(p.t==='station'){ if(!p.load)p.load={}; T.push({x:p.x,y:p.y,z:p.z,r:2.2,load:p.load,cap:400}); }
+const R=new Rails(game, ()=>{ const T=[]; for(const p of s.placed) if(p.t==='abwurf'){ if(!p.load)p.load={}; T.push({x:p.x,y:p.y,z:p.z,r:2.2,load:p.load,cap:400}); }
   const Lf=o.lift; if(!lift.load) lift.load={}; if(Lf.target===null) T.push({x:lift.x,y:lift.y+Lf.y,z:lift.z,r:1.9,load:lift.load,cap:L.liftCap(),fed:()=>{Lf.fedAt=Lf.y;Lf.lastFeed=0;}}); return T; });
 R.sync(); console.log('on track', R.onTrack(lok), R.onTrack(c1), R.onTrack(c2), 'lok at', lok.x.toFixed(2));
 // first: move the train back to the loading end, player digs 600 kg into the carts
@@ -37,6 +37,6 @@ console.log(log.slice(0,16).join('\n')); console.log('money', s.money, 'sold', s
 
 // ---- checks ----
 
-check(s.stats.soldKg >= 499, 'Grubenbahn → Aufzugsplattform → Station: alle 500 kg verkauft');
+check(s.stats.soldKg >= 499, 'Grubenbahn → Aufzugsplattform → Band → Annahme: alle 500 kg verkauft');
 
 done();

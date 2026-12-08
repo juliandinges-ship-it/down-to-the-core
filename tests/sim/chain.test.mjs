@@ -11,7 +11,7 @@ const s=newState(1); s.minute=600; s.money=0;
 const game=new Game(s,{ insideProperty:()=>true, materialAt:()=> 'kalkstein', dig:()=>true, depthAt:()=>20 });
 const lift={t:'aufzug',x:cx,y:top,z:cz,yaw:0,py:0};
 const fy=top-20; // tunnel level
-s.placed.push(lift, {t:'trichter',x:cx-3.9,y:fy,z:cz,yaw:Math.PI/2}, {t:'band',x:cx-2.0,y:fy,z:cz,yaw:Math.PI/2}, {t:'station',x:cx+2.5,y:top,z:cz,yaw:0});
+s.placed.push(lift, {t:'trichter',x:cx-3.9,y:fy,z:cz,yaw:Math.PI/2}, {t:'band',x:cx-2.0,y:fy,z:cz,yaw:Math.PI/2}, {t:'band',x:cx+2.15,y:top,z:cz,yaw:Math.PI/2}, {t:'abwurf',x:cx+4.2,y:top,z:cz,yaw:0});
 // hopper filled with mixed material
 s.placed[1].load={kalkstein:80, kupfererz:20};
 const B=Object.create(Builder.prototype); B.grid=g; B.game=game;
@@ -31,6 +31,6 @@ console.log('hopper left', loadSum(s.placed[1].load).toFixed(1), 'belt', loadSum
 
 // ---- checks ----
 
-check(s.stats.soldKg > 99 && s.money > 0, 'Trichter → Band → Aufzug → Station verkauft alles ('+s.stats.soldKg+' kg)');
+check(s.stats.soldKg > 99 && s.money > 0, 'Trichter → Band → Aufzug → Band → Annahme verkauft alles ('+s.stats.soldKg+' kg)');
 
 done();

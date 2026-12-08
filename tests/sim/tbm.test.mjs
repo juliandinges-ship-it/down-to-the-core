@@ -10,11 +10,11 @@ const top=g.heightAt(0,0);
 s.placed.push({t:'generator',x:4,y:top,z:0,fuel:50},{t:'generator',x:5,y:top,z:0,fuel:50},{t:'generator',x:6,y:top,z:0,fuel:50});
 game.dispatch({type:'place',item:'tbm',x:0,y:top,z:0,yaw:0}); // fails without item
 s.items.tbm=1; game.dispatch({type:'place',item:'tbm',x:0,y:top,z:0,yaw:0});
-s.placed.push({t:'station',x:3,y:top,z:3,yaw:0});
 const tb=s.placed.find(p=>p.t==='tbm'); game.dispatch({type:'tbmToggle',index:s.placed.indexOf(tb)});
 const L=new Logistics(game,()=>[]);
 let t=0; for(;t<200;t+=0.25){ game.powerTick(0.25); game.tbmTick(0.25); L.tick(0.25); }
 console.log('after 200 s: TBM depth', (top-tb.y).toFixed(1),'m state', tb.state,'money', s.money.toFixed(2),'fuel', s.placed[0].fuel, 'goal idx', s.goal);
+check(s.money > 1000, 'verkauft die Ausbeute selbst, ohne Station (' + s.money.toFixed(0) + ' €)');
 check(top - tb.y > 40, 'bohrt in 200 s über 40 m tief ('+(top-tb.y).toFixed(0)+' m)');
 // test core end quickly: jump machine to near the core with plenty of fuel and power via a local generator
 tb.y=-2995; s.placed[0].fuel=50; s.placed.push({t:'geothermie',x:4,y:-2995,z:0}); for(let i=0;i<100;i++){ game.powerTick(0.5); game.tbmTick(0.5); L.tick(0.5); }

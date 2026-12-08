@@ -4,7 +4,7 @@ import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, skillPri
 import { LAYOUT } from '../world/generator.js';
 import { PERKS, shardsFor } from '../data/catalog.js';
 import { Power, DEMAND, NODE_TYPES } from './power.js';
-import { BULK, LOGI } from './logistics.js';
+import { BULK, LOGI, autoSell } from './logistics.js';
 
 export const DAY_MINUTES = 1440;
 export const REAL_SECONDS_PER_DAY = 1200;      // 20 real minutes per in-game day
@@ -74,6 +74,7 @@ export function applyPerks(n) {
 }
 
 // Fill in fields added in later versions (old saves stay loadable).
+const STATION_REFUND = 1500; // price of the former transfer station
 export function normalizeState(s) {
   const d = newState(s.seed, s.name);
   // before 0.5.82 belts and tracks were bought as 2 m pieces (curves: 90°, r = 2 m) – now the stock is in metres
@@ -83,6 +84,14 @@ export function normalizeState(s) {
     if (s.items.gleis_kurve) s.items.gleis_kurve = 0;
   }
   for (const k in d) if (s[k] === undefined) s[k] = d[k];
+  // 0.5.86: the transfer station is gone (replaced by the Annahme at the buyer) – built and stored ones are refunded
+  if (s.items.station || s.placed.some((p) => p.t === 'station')) {
+    const n = (s.items.station || 0) + s.placed.filter((p) => p.t === 'station').length;
+    s.placed = s.placed.filter((p) => p.t !== 'station');
+    s.money = Math.round((s.money + n * STATION_REFUND) * 100) / 100;
+    s.stationRefund = { n, money: n * STATION_REFUND };
+  }
+  delete s.items.station; if (s.known) delete s.known.station;
   for (const k in d.items) if (s.items[k] === undefined) s.items[k] = 0;
   for (const k in d.skills) if (s.skills[k] === undefined) s.skills[k] = 0;
   if (s.stats.maxDepth === undefined) s.stats.maxDepth = 0;
@@ -109,7 +118,10 @@ const r3 = (v) => Math.round(v * 1000) / 1000;
 export class Game {
   constructor(state, world) {
     this.s = state;
-    this.world = world;        // { dig(x,y,z,R,a)->bool, materialAt(x,y,z), insideProperty(x,z) }
+    this.world = world;        // { dig(x,y,z,R,a)->bool, materialAt(x,y,z), insideProperty(x,z), sellPit? {x,y,z} }
+    // the Annahme (drop pit) next to the buyer's scale: a fixed logistics sink that sells at once
+    const P = world && world.sellPit;
+    this.pit = P ? { t: 'abwurf', x: P.x, y: P.y, z: P.z, yaw: 0, load: {}, fixed: true } : null;
     this.listeners = [];
     this.digCooldown = 0;
     this.power = new Power(this); this.toolUseT = 0; this.player = { x: 0, y: 0, z: 0 };
@@ -178,9 +190,8 @@ export class Game {
     for (const p of s.placed) {
       if (p.t !== 'tbm' || !p.on) continue;
       if (!p.load) p.load = {};
-      const st = s.placed.find((q) => q.t === 'station' && Math.hypot(q.x - p.ox, q.z - p.oz) < 4.5 && Math.abs(q.y - p.oy) < 2);
-      // built-in vertical conveyor: yield goes straight up into a station next to the start point
-      if (st) { if (!st.load) st.load = {}; for (const m in p.load) { st.load[m] = r3((st.load[m] || 0) + p.load[m]); } p.load = {}; }
+      // built-in vertical conveyor: the yield goes up and is sold straight away at the full price (no belt needed)
+      if (Object.keys(p.load).length) autoSell(this, p.load);
       const buf = Object.values(p.load).reduce((a, b) => a + b, 0);
       if (buf >= 600) { p.state = 'full'; continue; }
       // power comes down the machine's own supply line from where it started
@@ -521,15 +532,15 @@ export class Game {
         return { ok: true, kg: k };
       }
       case 'dumpInto': {
-        // empty what you carry (bucket, wheelbarrow, hands) into a hopper, transfer station or straight onto a belt
-        const p = s.placed[cmd.index]; if (!p || !['trichter', 'station', 'band'].includes(p.t)) return this.fail('invalid');
+        // empty what you carry (bucket, wheelbarrow, hands) into a hopper, the Annahme at the buyer or straight onto a belt
+        const p = cmd.pit ? this.pit : s.placed[cmd.index]; if (!p || !['trichter', 'abwurf', 'band'].includes(p.t)) return this.fail('invalid');
         const h = this.held(), src = h ? h.load : s.carry;
         let have = 0; for (const m in src) have += src[m];
         if (have <= 0.001) return this.fail('nothingCarried');
         if (!p.load) p.load = {};
         let inside = 0; for (const m in p.load) inside += p.load[m];
         // a belt takes a heap of up to 3× its running load (at least 60 kg) and carries it off at its normal rate
-        const room = (p.t === 'trichter' ? LOGI.hopperCap : p.t === 'band' ? beltHeap(p) : LOGI.stationCap) - inside;
+        const room = (p.t === 'trichter' ? LOGI.hopperCap : p.t === 'band' ? beltHeap(p) : LOGI.pitCap) - inside;
         if (room <= 0.01) return this.fail('targetFull');
         const amt = Math.min(have, room);
         for (const m in src) {

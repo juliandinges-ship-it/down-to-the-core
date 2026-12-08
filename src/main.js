@@ -254,6 +254,7 @@ async function buildGame(state) {
     canBuild: (x, z) => Math.hypot(x, z) < 140, // building is allowed around the property too (digging only on it)
     depthAt: (x, y, z) => grid.heightAt(x, z) - y,
     ceilingAbove: (x, y, z, max) => !!grid.raycast(x, y, z, 0, 1, 0, max, 0.1),
+    sellPit: { x: LAYOUT.sellPit.x, y: grid.heightAt(LAYOUT.sellPit.x, LAYOUT.sellPit.z), z: LAYOUT.sellPit.z },
   };
   const game = new Game(state, world);
   const piles = [];
@@ -277,13 +278,13 @@ async function buildGame(state) {
   const oreScan = new OreScan(scene);
   const contViews = new ContainerViews(scene, grid, game, colliders);
   const logi = new Logistics(game, () => builder.lifts().map((o) => o.lift));
-  // railway: carts tip into hoppers, transfer stations and lift platforms
+  // railway: carts tip into hoppers, the Annahme at the buyer and lift platforms
   const rails = new Rails(game, () => {
     const T = [];
     for (const p of game.s.placed) {
       if (p.t === 'trichter') { if (!p.load) p.load = {}; T.push({ x: p.x, y: p.y, z: p.z, r: 1.7, load: p.load, cap: LOGI.hopperCap }); }
-      else if (p.t === 'station') { if (!p.load) p.load = {}; const ip = ports(p).in; T.push({ x: p.x, y: p.y, z: p.z, r: 2.2, load: p.load, cap: LOGI.stationCap }, { x: ip.x, y: p.y, z: ip.z, r: 1.4, load: p.load, cap: LOGI.stationCap }); }
     }
+    if (game.pit) T.push({ x: game.pit.x, y: game.pit.y, z: game.pit.z, r: LAYOUT.sellPit.half + 1.4, load: game.pit.load, cap: LOGI.pitCap });
     for (const o of builder.lifts()) {
       const L = o.lift; if (!L.p.load) L.p.load = {};
       if (L.target !== null) continue;
@@ -340,6 +341,9 @@ async function buildGame(state) {
   };
   const openHandbook = () => { input.unlock(); ui.openHandbook(TIPS, seenTips, () => { seenTips = new Set(); try { localStorage.removeItem('dttc_tips_seen'); } catch (e) { /* ignore */ } }, relockAfterClose); };
   let autoSoldAcc = 0, autoSoldT = 0;
+  const dockName = (id) => { if (id === 'abwurf') return t('pitName'); const it = PLACEABLES.find((x) => x.id === id); return it ? tn(it.name) : id; };
+  // 0.5.86: transfer stations were removed and refunded – say so once
+  if (state.stationRefund) { const R = state.stationRefund; delete state.stationRefund; setTimeout(() => ui.toast(t('stationRefund').replace('{n}', R.n).replace('{eur}', eur(R.money)), 'good'), 3000); }
   contViews.update();
   // position in front of the player on the ground (for putting containers down)
   let wasClimbing = false, darkNow = false, liftWasMoving = false, camShake = 0, caveT = 0, caveRiskNow = 0, cableT = 0, lastHz = null, hzWarnT = 0, waterPlane = null;
@@ -729,7 +733,7 @@ async function buildGame(state) {
       const hp = builder.hoverIndex >= 0 ? s.placed[builder.hoverIndex] : null;
       const lineable = hp && (hp.t === 'band' || hp.t === 'gleis' || hp.t === 'gleis_kurve');
       const hov = hp ? `<span class="help"><b>${K('pickup')}</b> ${tn(PLACEABLES.find((x) => x.id === hp.t).name)} ${t('pickUpHint').replace(/^X: ?/, '')}${lineable ? ` · <b>${K('sprint')}+${K('pickup')}</b> ${t('removeLine')}` : ''}</span>` : '';
-      const rt = routeItem ? `<span class="help">${builder.route ? `${t('routeTarget')} · ${(builder.routeLen || 0).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 1 })} m${builder.selId === 'band' && builder.routeSlope >= 1 ? ` · ${t('slope')} ${Math.round(builder.routeSlope)}°` : ''}${builder.routeCost > 0 ? ' · ' + t('routeBuy') + ' ' + eur(builder.routeCost) : ''}${builder.routeDock ? ` · <b class="dock">⚓ ${t('dockOn')} ${tn(PLACEABLES.find((x) => x.id === builder.routeDock).name)}</b>` : ''} · <b>${t('rightClick')}/${K('action2')}</b> ${t('routeEnd')}` : `${builder.routeDock ? `<b class="dock">⚓ ${t('dockFrom')} ${tn(PLACEABLES.find((x) => x.id === builder.routeDock).name)}</b> · ` : ''}${t('routeStartHint')}`}</span>` : '';
+      const rt = routeItem ? `<span class="help">${builder.route ? `${t('routeTarget')} · ${(builder.routeLen || 0).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 1 })} m${builder.selId === 'band' && builder.routeSlope >= 1 ? ` · ${t('slope')} ${Math.round(builder.routeSlope)}°` : ''}${builder.routeCost > 0 ? ' · ' + t('routeBuy') + ' ' + eur(builder.routeCost) : ''}${builder.routeDock ? ` · <b class="dock">⚓ ${t('dockOn')} ${dockName(builder.routeDock)}</b>` : ''} · <b>${t('rightClick')}/${K('action2')}</b> ${t('routeEnd')}` : `${builder.routeDock ? `<b class="dock">⚓ ${t('dockFrom')} ${dockName(builder.routeDock)}</b> · ` : ''}${t('routeStartHint')}`}</span>` : '';
       ui.buildbar(`${slots}<div class="binfo">${why}${rt}${hov}</div><div class="help">${t('buildHelp')}</div>`);
     } else ui.buildbar(null);
     if (!builder.active && aim && aim.inReach) {
@@ -814,7 +818,7 @@ async function buildGame(state) {
       if (Math.hypot(ctrl.x - pushCart.x, ctrl.z - pushCart.z) > 2.8 || Math.abs(ctrl.y - pushCart.y) > 1.5 || !s.placed.includes(pushCart) || barrowHeld || builder.active) { pushCart = null; pushPrev = null; }
     }
     let dumpI = -1;
-    const logiI = !onLift && !callLift && genI < 0 && tbmI < 0 && !railV && !builder.active ? builder.nearPlaced(['trichter', 'station', 'sieb', 'brecher', 'sortierer2', 'sortierer3'], ctrl.x, ctrl.y, ctrl.z) : -1;
+    const logiI = !onLift && !callLift && genI < 0 && tbmI < 0 && !railV && !builder.active ? builder.nearPlaced(['trichter', 'sieb', 'brecher', 'sortierer2', 'sortierer3'], ctrl.x, ctrl.y, ctrl.z) : -1;
     if (logiI >= 0) {
       const lp = s.placed[logiI], amt = loadSum(lp.load || {});
       const nm = tn(PLACEABLES.find((x) => x.id === lp.t).name);
@@ -823,14 +827,20 @@ async function buildGame(state) {
         pr.push([K('interact'), `${nm} ${settings.lang === 'en' ? 'set up' : 'einstellen'} · ${n} ${settings.lang === 'en' ? 'ticked' : 'abgehakt'}${lp.st === 'noPower' ? ' · ⚡ ' + t('noPowerShort') : lp.st === 'lowPower' ? ' · ⚡ ' + t('lowPower') : ''}`]);
       } else if (lp.t === 'brecher') pr.push(['ℹ', `${nm}: ${fmtKg(amt)} / 150 kg${lp.st === 'noPower' ? ' · ⚡ ' + t('noPowerShort') : lp.st === 'lowPower' ? ' · ⚡ ' + t('lowPower') : ''}${lp.out ? '' : ' · ' + t('noOutput')}`]);
       else {
-        // carrying something? E empties it into the hopper / station
+        // carrying something? E empties it into the hopper
         const src = game.held() ? game.held().load : s.carry; let carried = 0; for (const m in src) carried += src[m];
-        if ((lp.t === 'trichter' || lp.t === 'station') && carried > 0.001) { pr.push([K('interact'), `${t('dumpInto')} (${fmtKg(carried)})`]); dumpI = logiI; }
+        if (lp.t === 'trichter' && carried > 0.001) { pr.push([K('interact'), `${t('dumpInto')} (${fmtKg(carried)})`]); dumpI = logiI; }
       }
-      if (lp.t !== 'sortierer2' && lp.t !== 'sortierer3' && lp.t !== 'brecher') pr.push(['ℹ', lp.t === 'trichter' ? `${nm}: ${fmtKg(amt)} / ${LOGI.hopperCap} kg${lp.out ? '' : ' · ' + t('noOutput')}` : lp.t === 'sieb' ? `${nm}: ${t('sieved')} ${fmtKg(lp.sieved || 0)}${lp.out ? '' : ' · ' + t('noOutput')}` : `${nm}: ${t('autoSells')}`]);
+      if (lp.t !== 'sortierer2' && lp.t !== 'sortierer3' && lp.t !== 'brecher') pr.push(['ℹ', lp.t === 'trichter' ? `${nm}: ${fmtKg(amt)} / ${LOGI.hopperCap} kg${lp.out ? '' : ' · ' + t('noOutput')}` : lp.t === 'sieb' ? `${nm}: ${t('sieved')} ${fmtKg(lp.sieved || 0)}${lp.out ? '' : ' · ' + t('noOutput')}` : nm]);
+    }
+    // standing at the Annahme next to the buyer's scale: tip what you carry in, it is sold at once
+    if (dumpI < 0 && logiI < 0 && game.pit && !onLift && !railV && !builder.active && Math.hypot(ctrl.x - game.pit.x, ctrl.z - game.pit.z) < LAYOUT.sellPit.half + 1.2 && Math.abs(ctrl.y - game.pit.y) < 2) {
+      const src = game.held() ? game.held().load : s.carry; let carried = 0; for (const m in src) carried += src[m];
+      if (carried > 0.001) { pr.push([K('interact'), `${t('dumpInto')} (${fmtKg(carried)})`]); dumpI = -2; }
+      pr.push(['ℹ', `${t('pitName')}: ${t('pitSells')}`]);
     }
     // standing next to a belt with something to tip: shovel it straight onto the belt
-    if (dumpI < 0 && logiI < 0 && !onLift && !callLift && !railV && !builder.active) {
+    if (dumpI === -1 && logiI < 0 && !onLift && !callLift && !railV && !builder.active) {
       const src = game.held() ? game.held().load : s.carry; let carried = 0; for (const m in src) carried += src[m];
       if (carried > 0.001) { const bi = builder.nearBelt(ctrl.x, ctrl.y, ctrl.z); if (bi >= 0) { pr.push([K('interact'), `${t('dumpOnBelt')} (${fmtKg(carried)})`]); dumpI = bi; } }
     }
@@ -845,7 +855,7 @@ async function buildGame(state) {
     }
     if (callLift) pr.push([K('interact'), `${t('liftCall')} (${Math.round(-callLift.o.lift.y)} m)`]);
     const sortI = logiI >= 0 && /^sortierer/.test(s.placed[logiI].t) ? logiI : -1;
-    if (onLift || callLift || genI >= 0 || tbmI >= 0 || railAct || sortI >= 0 || dumpI >= 0) { /* lift / generator / TBM / railway prompts only */ }
+    if (onLift || callLift || genI >= 0 || tbmI >= 0 || railAct || sortI >= 0 || dumpI !== -1) { /* lift / generator / TBM / railway prompts only */ }
     else if (nearPile) pr.push([K('interact'), settings.lang === 'en' ? 'Pick up load' : 'Ladung aufsammeln']);
     else if (near) pr.push([K('interact'), near.id === 'shop' ? t('shop') : near.id === 'buyer' ? t('buyer') : t('houseAction')]);
     const heldNow = game.held();
@@ -872,6 +882,7 @@ async function buildGame(state) {
       if (game.held()) wantTip('behaelter');
       if (near && near.id === 'buyer') wantTip('verkaufen');
       if (near && near.id === 'shop') wantTip('laden');
+      if (game.pit && Math.hypot(ctrl.x - game.pit.x, ctrl.z - game.pit.z) < 5) wantTip('annahme');
       if (builder.active) { wantTip('baumodus'); const bi = builder.selected(); if (bi && (bi.id === 'gleis' || bi.id === 'band')) wantTip('strecke'); }
       for (const tp of TIPS) if (tp.near && !seenTips.has(tp.id) && builder.nearPlaced(tp.near, ctrl.x, ctrl.y, ctrl.z, 3.5) >= 0) wantTip(tp.id);
       if ((s.stats.maxDepth || 0) >= 250) wantTip('gefahren');
@@ -890,7 +901,7 @@ async function buildGame(state) {
       if (railAct === 'loco') { rails.toggleLoco(railV); sfx.liftClunk(); }
       else if (railAct === 'release') { pushCart = null; pushPrev = null; sfx.click(); }
       else if (railAct === 'push') { pushCart = railV; pushPrev = [ctrl.x, ctrl.z]; sfx.click(); }
-    } else if (playing && dumpI >= 0 && input.hitAction('interact')) { const r = game.dispatch({ type: 'dumpInto', index: dumpI }); if (r.ok) { ui.toast(`${t('dumped')}: ${fmtKg(r.kg)}`, 'good'); sfx.dig ? sfx.dig('kies') : sfx.click(); } else { ui.toast(t('fail_' + r.reason) || '', 'bad'); sfx.error(); } }
+    } else if (playing && dumpI !== -1 && input.hitAction('interact')) { const r = game.dispatch(dumpI === -2 ? { type: 'dumpInto', pit: true } : { type: 'dumpInto', index: dumpI }); if (r.ok) { ui.toast(`${t('dumped')}: ${fmtKg(r.kg)}`, 'good'); sfx.dig ? sfx.dig('kies') : sfx.click(); } else { ui.toast(t('fail_' + r.reason) || '', 'bad'); sfx.error(); } }
     else if (playing && sortI >= 0 && input.hitAction('interact')) { ui.openSorter(game, s.placed[sortI], relockAfterClose); input.unlock(); }
     else if (playing && tbmI >= 0 && input.hitAction('interact')) { game.dispatch({ type: 'tbmToggle', index: tbmI }); sfx.liftClunk(); }
     else if (playing && genI >= 0 && s.placed[genI].t === 'generator' && input.hitAction('interact')) game.dispatch({ type: 'refuel', index: genI });

@@ -3,15 +3,16 @@ import { buildPlaceable, LADDER, LIFT, setLiftGeometry, mergeUnder, setBeltSlope
 import { addCaster, removeCaster } from '../render/geo.js';
 import { PLACEABLES } from '../data/catalog.js';
 import { RAIL, isTrack, isVehicle, openEnds, placeFrom, pieceLen, pointAt, nearest, connectedTrack, buildNet, railLeg } from './rails.js';
-import { ports } from './logistics.js';
+import { ports, PIT_REACH, PIT_DOCK } from './logistics.js';
+const LIFT_EDGE = 1.15; // a belt leaving a lift top starts this far from the shaft centre
 import { PLACEABLES as PL_ALL } from '../data/catalog.js';
 import { PortView, PORT_COL } from '../render/portview.js';
-const STATIC_TYPES = new Set(['band', 'trichter', 'sieb', 'station', 'brecher', 'sortierer2', 'sortierer3', 'pumpe', 'luefter', 'generator', 'verteiler', 'akku', 'geothermie', 'stuetze', 'leiter', 'grubenlampe']); // (baustrahler not: its light hangs on the lamp head part)
+const STATIC_TYPES = new Set(['band', 'trichter', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'pumpe', 'luefter', 'generator', 'verteiler', 'akku', 'geothermie', 'stuetze', 'leiter', 'grubenlampe']); // (baustrahler not: its light hangs on the lamp head part)
 // flat or small pieces: no shadow (each caster is drawn once more per shadow cascade)
 const NO_SHADOW = new Set(['band', 'gleis', 'gleis_kurve', 'grubenlampe', 'verteiler', 'leiter']);
 export const BUILD_GROUPS = [
   { id: 'ausbau', items: ['leiter', 'stuetze', 'baustrahler', 'grubenlampe'] },
-  { id: 'foerderung', items: ['aufzug', 'trichter', 'band', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'station'] },
+  { id: 'foerderung', items: ['aufzug', 'trichter', 'band', 'sieb', 'brecher', 'sortierer2', 'sortierer3'] },
   { id: 'bahn', items: ['gleis', 'lore', 'lok'] },
   { id: 'strom', items: ['generator', 'verteiler', 'windrad', 'akku', 'geothermie'] },
   { id: 'sonstiges', items: ['pumpe', 'luefter', 'tbm'] },
@@ -19,7 +20,7 @@ export const BUILD_GROUPS = [
 export const BELT_MAX_DEG = 30, BELT_MAX_LEG = 8; // inclined belts: max angle, max trestle height
 export const ROUTE_MAX = 60; // metres per click
 const ROUTE = new Set(['gleis', 'band']); // built as a route: click start, click target
-const FLOW_TYPES = new Set(['trichter', 'band', 'sieb', 'station', 'brecher', 'sortierer2', 'sortierer3', 'tbm']);
+const FLOW_TYPES = new Set(['trichter', 'band', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'tbm']);
 
 // lamp normal packed into the placed object's h field (keeps the save format unchanged)
 const encodeNormal = (n) => Math.round((n[0] + 1) * 50) * 10201 + Math.round((n[1] + 1) * 50) * 101 + Math.round((n[2] + 1) * 50);
@@ -78,7 +79,7 @@ export class Builder {
     for (const m of node.getChildMeshes(false)) m.dttcObj = o; // for aiming at placed objects
     if (p.t === 'stuetze') { o.collider = { x: p.x, z: p.z, r: 0.12, prop: true }; this.col.push(o.collider); }
     if (p.t === 'tbm') { o.collider = { x: p.x, z: p.z, r: 1.4, prop: true }; this.col.push(o.collider); }
-    if (['trichter', 'sieb', 'station', 'pumpe', 'luefter', 'brecher', 'sortierer2', 'sortierer3'].includes(p.t)) { o.collider = { x: p.x, z: p.z, r: p.t === 'station' ? 1.1 : 0.6, prop: true }; this.col.push(o.collider); }
+    if (['trichter', 'sieb', 'pumpe', 'luefter', 'brecher', 'sortierer2', 'sortierer3'].includes(p.t)) { o.collider = { x: p.x, z: p.z, r: 0.6, prop: true }; this.col.push(o.collider); }
     if (p.t === 'band') {
       // three little lumps that ride along when the belt carries something
       const lp = (node.metadata && node.metadata.tilt) || node;
@@ -277,6 +278,14 @@ export class Builder {
     if (this.logi) {
       const nodes = this.logi.nodes();
       for (const q of nodes) { const o = ports(q).out; if (!o || this.logi.targetOf(q, nodes)) continue; const d = Math.hypot(o.x - aim.x, o.z - aim.z) + Math.max(0, Math.abs(o.y - aim.y) - 1); if (d < bd) { bd = d; best = { x: o.x, y: o.y, z: o.z, fixed: true, dock: q.t }; } }
+      // top of a lift: the belt starts right at the shaft edge on the side you aim at – the lift unloads onto it
+      for (const L of this.logi.lifts ? this.logi.lifts() : []) {
+        if (this.logi.liftBelt(L, nodes)) continue;
+        const ax = aim.x - L.p.x, az = aim.z - L.p.z, al = Math.hypot(ax, az);
+        if (al > 3.6 || Math.abs(aim.y - L.p.y) > 1.5) continue;
+        const ux = al > 0.05 ? ax / al : 0, uz = al > 0.05 ? az / al : 1, d = Math.max(0, al - LIFT_EDGE);
+        if (d < bd) { bd = d; best = { x: L.p.x + ux * LIFT_EDGE, y: L.p.y, z: L.p.z + uz * LIFT_EDGE, fixed: true, dock: 'aufzug' }; }
+      }
     }
     return best || { x: aim.x, y: aim.y, z: aim.z, fixed: false };
   }
@@ -284,7 +293,7 @@ export class Builder {
   // Internally split every ≤ 2 m to hug ramps and stand on trestles over dips; pieces lying on the ground are merged again.
   planBelt(S, E) {
     let dx = E.x - S.x, dz = E.z - S.z, ey = E.y, dock = null;
-    // end exactly at a free input nearby (hopper, sieve, machine, station, start of a belt …) or over a lift platform
+    // end exactly at a free input nearby (hopper, sieve, machine, the Annahme, start of a belt …) or over a lift platform
     if (this.logi) {
       let best = null, bd = 2.0;
       const nodes = this.logi.nodes(), fed = new Set();
@@ -292,6 +301,12 @@ export class Builder {
       for (const q of nodes) {
         if (q.t === 'generator' || q.t === 'lore' || (q.t === 'band' && fed.has(q))) continue;
         const i = ports(q).in; if (!i) continue;
+        if (q.t === 'abwurf') {
+          // Annahme: aim anywhere on (or next to) the grate – the belt ends over it, coming from whichever side the start is
+          const d = Math.max(0, Math.hypot(i.x - E.x, i.z - E.z) - PIT_REACH) + Math.max(0, Math.abs(i.y - E.y) - 1.5);
+          if (d < bd) { const ax = S.x - i.x, az = S.z - i.z, al = Math.hypot(ax, az) || 1; bd = d; best = { x: i.x + ax / al * PIT_DOCK, y: i.y, z: i.z + az / al * PIT_DOCK, t: q.t }; }
+          continue;
+        }
         const d = Math.hypot(i.x - E.x, i.z - E.z) + Math.max(0, Math.abs(i.y - E.y) - 1.5);
         if (d < bd) { bd = d; best = { x: i.x, y: i.y, z: i.z, t: q.t }; }
       }
@@ -465,7 +480,7 @@ export class Builder {
       const P = ports(p);
       for (const key in P) {
         const o = P[key], d = Math.hypot(o.x - p.x, o.z - p.z);
-        if (d < 0.1) continue; // round intake (station): no direction to show
+        if (d < 0.1) continue; // round intake: no direction to show
         const yaw = Math.atan2(o.x - p.x, o.z - p.z);
         if (key === 'in') list.push({ x: o.x, y: o.y + 0.5, z: o.z, yaw: yaw + Math.PI, c: fed.has(p) ? PORT_COL.ok : PORT_COL.in });
         else list.push({ x: o.x, y: o.y + 0.75, z: o.z, yaw, c: L.targetOf(p, all, key) ? PORT_COL.ok : PORT_COL.open });

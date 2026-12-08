@@ -25,7 +25,7 @@ const fy = groundAt(x0, z0 - 1.5);
 check(top - fy > 3, 'Grube ist ' + (top - fy).toFixed(1) + ' m tief');
 s.placed.push({ t: 'trichter', x: x0, y: fy, z: z0 - 2.5, yaw: 0, load: { erde: 300 } });
 const endZ = z0 + ramp + 2, ty = groundAt(x0, endZ);
-s.placed.push({ t: 'station', x: x0, y: ty, z: endZ + 1.2, yaw: 0, load: {} });
+s.placed.push({ t: 'abwurf', x: x0, y: ty, z: endZ + 1.2, yaw: 0, load: {} });
 sel('band');
 const at = (x, z) => ({ x, y: groundAt(x, z), z, n: [0, 1, 0], dist: 3 });
 B.update(at(x0, z0 - 1.6), 0, x0, fy, z0 - 1);
@@ -45,11 +45,11 @@ check(gap < 0.05, 'Bandenden schließen in der Höhe aneinander an');
 // run the logistics: earth goes up and is sold at the station
 const money0 = s.money;
 for (let i = 0; i < 400; i++) logi.tick(0.1);
-const st = s.placed.find((p) => p.t === 'station'), hop = s.placed.find((p) => p.t === 'trichter');
+const st = s.placed.find((p) => p.t === 'abwurf'), hop = s.placed.find((p) => p.t === 'trichter');
 const left = Object.values(hop.load).reduce((a, b) => a + b, 0);
 console.log('  Trichter noch', Math.round(left), 'kg · Geld +', Math.round(s.money - money0), '€');
 check(left < 300, 'Erde fließt den Hang hinauf aus dem Trichter');
-check(s.money > money0 || Object.values(st.load).some((v) => v > 0), 'Erde kommt oben an der Station an');
+check(s.money > money0 || Object.values(st.load).some((v) => v > 0), 'Erde kommt oben an der Annahme an');
 // a wall straight up: too steep
 sel('band'); s.items.band = 50;
 B.update(at(x0, z0 - 1.6), 0, x0, fy, z0 - 1); click();

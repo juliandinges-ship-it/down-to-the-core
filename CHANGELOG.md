@@ -26,6 +26,10 @@
 - **Ducken** (C halten): niedrige Haltung, langsamer, kein Sprinten/Springen, Kamera tiefer; passt durch Tunnel ab ca. 1,2 m Höhe, Aufstehen nur mit genug Kopffreiheit
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
+- **Neu: Annahme am Rohstoffankauf** (ersetzt die Übergabestation): ein Abwurfschacht mit Gitterrost neben der Waage. Förderbänder docken **von jeder Seite** an (Ziel irgendwo auf den Rost setzen, das Band endet darüber), Loren kippen mit Q hinein, Behälter mit E. Alles wird sofort zum **vollen Preis** verkauft
+- **Aufzug gibt oben aufs Förderband ab:** Ein Band, das oben neben dem Schacht beginnt, nimmt die Ladung ab (der Bandstart rastet am Aufzug ein). So läuft es Grube → Aufzug → Band → Annahme
+- **Übergabestation gestrichen**, ebenso die **Verkaufsgebühr** (vorher 8 %). Alte Spielstände: gebaute und gelagerte Stationen werden entfernt und mit je 1.500 € erstattet (Hinweis beim Laden). Ziel „Übergabestation aufstellen“ → „Material in die Annahme liefern“
+- Tunnelbohrmaschine verkauft ihre Ausbeute jetzt selbst über ihr eingebautes Förderwerk (keine Station mehr nötig, ohne Gebühr)
 - **Neben dem Band graben:** Ohne Behälter in der Hand landet das Gegrabene direkt auf einem Förderband im Umkreis von 2 m (wie beim Trichter und der Lore); die Anzeige zeigt „Förderband“ als Ziel. Trichter nimmt beim Graben jetzt bis 400 kg (vorher fälschlich 120 kg)
 - **Direkt aufs Band schippen:** Neben einem Förderband (egal wo entlang) leert E deinen Behälter aufs Band – ganz ohne Trichter. Ein Band nimmt einen Haufen bis zum 3-Fachen seiner Laufmenge (mind. 60 kg) und trägt ihn im normalen Tempo ab
 - **Annahmestelle an der Übergabestation:** Niedriger Annahmebunker an der Rückseite mit Schrägaufzug in den Bunker. Förderbänder docken dort an (Ziel rastet ein, ⚓ „dockt an Übergabestation“), Loren können dort auch kippen. Bänder, die schon an der Station enden, liefern weiter. Test erweitert (27 Prüfungen)

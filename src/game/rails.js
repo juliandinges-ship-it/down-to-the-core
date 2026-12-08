@@ -14,7 +14,7 @@ export const RAIL = {
   gap: 1.85,              // centre distance of coupled vehicles
   cartCap: 500,           // kg per cart
   locoSpeed: 3,           // m/s
-  dumpRate: 80,           // kg/s when tipping into a hopper/lift/station
+  dumpRate: 80,           // kg/s when tipping into a hopper/lift/drop pit
   maxSlope: 0.45,         // height change per piece
   waitIdle: 10,           // loco departs when carts stop filling for this long (and are not empty)
 };
@@ -115,7 +115,7 @@ export function posPoint(net, pos) {
 const loadOf = (L) => { let s = 0; for (const k in L || {}) s += L[k]; return s; };
 
 export class Rails {
-  // targets(): dump targets [{ x, y, z, r, load, cap }] (hoppers, stations, lift platforms)
+  // targets(): dump targets [{ x, y, z, r, load, cap }] (hoppers, the drop pit, lift platforms)
   constructor(game, targets = () => []) { this.game = game; this.targets = targets; this.net = { pcs: [] }; this.pos = new Map(); this.sig = ''; }
 
   vehicles() { return this.game.s.placed.filter((p) => isVehicle(p.t)); }
@@ -256,10 +256,10 @@ export class Rails {
         const r = this.moveConsist(v, (v.st === 'go' ? v.go : -v.go) * RAIL.locoSpeed * dt);
         if (r.blocked) { if (v.st === 'go') { v.st = 'unload'; v.idle = 0; } else { v.st = 'wait'; v.idle = 0; v.last = -1; } }
       } else if (v.st === 'unload' || v.st === 'noTarget') {
-        // tipping point: a hopper / lift / station next to any vehicle of the train takes every cart's load
+        // tipping point: a hopper / lift / drop pit next to any vehicle of the train takes every cart's load
         let moved = 0, T = null;
         for (const w of this.consist(v)) { T = this.dumpTarget(w, 0.7); if (T) break; }
-        if (!T) { v.st = load > 0.01 ? 'noTarget' : 'back'; continue; } // waits at the end until a hopper/lift/station is there
+        if (!T) { v.st = load > 0.01 ? 'noTarget' : 'back'; continue; } // waits at the end until a hopper/lift/drop pit is there
         v.st = 'unload';
         for (const w of carts) moved += this.dump(w, RAIL.dumpRate * dt, T);
         v.idle = moved > 0 ? 0 : v.idle + dt;

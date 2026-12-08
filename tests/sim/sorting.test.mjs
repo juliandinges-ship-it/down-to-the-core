@@ -10,8 +10,8 @@ const hop={t:'trichter',x:0,y:0,z:0,yaw:0,load:{kalkstein:60,kupfererz:20,erde:2
 const belt={t:'band',x:0,y:0,z:1.9,yaw:0,load:{}};
 const sieve={t:'sieb',x:0,y:0,z:3.7,yaw:0,load:{}};          // in at z 2.9, out at 4.5, right chute at x+0.95
 const crusher={t:'brecher',x:1.9,y:0,z:3.7,yaw:Math.PI/2,load:{}}; // in at x 0.95 (back), out at x 2.85
-const st1={t:'station',x:3.9,y:0,z:3.7,yaw:0,load:{}};        // crusher output -> station (r 1.6)
-const st2={t:'station',x:0,y:0,z:5.9,yaw:0,load:{}};          // sieve front -> station
+const st1={t:'abwurf',x:3.9,y:0,z:3.7,yaw:0,load:{}};        // crusher output -> station (r 1.6)
+const st2={t:'abwurf',x:0,y:0,z:5.9,yaw:0,load:{}};          // sieve front -> station
 s.placed.push(hop,belt,sieve,crusher,st1,st2,gen);
 const L=new Logistics(game,()=>[]);
 let sold={}; const origEmit=game.emit; game.emit=(e)=>{ if(e.type==='autoSold') {} };
@@ -27,8 +27,8 @@ s.placed.length=0;
 const hop2={t:'trichter',x:10,y:0,z:0,yaw:0,load:{kohle:30,kupfererz:20,kalkstein:40}};
 const so={t:'sortierer3',x:10,y:0,z:1.8,yaw:0,load:{},sel:{L:['kohle'],R:['kupfererz']}}; // in z 0.9 (hopper out z 0.9)
 const g2={t:'generator',x:9.1,y:0,z:1.8,yaw:0,fuel:5};       // left port at x-0.9
-const sR={t:'station',x:11.6,y:0,z:1.8,yaw:0,load:{}};       // right port x+0.9 (r1.6 from 10.9 ok)
-const sF={t:'station',x:10,y:0,z:3.6,yaw:0,load:{}};
+const sR={t:'abwurf',x:11.6,y:0,z:1.8,yaw:0,load:{}};       // right port x+0.9 (r1.6 from 10.9 ok)
+const sF={t:'abwurf',x:10,y:0,z:3.6,yaw:0,load:{}};
 game.powerSource=()=>g2;
 s.placed.push(hop2,so,g2,sR,sF);
 const rec={R:{},F:{}};

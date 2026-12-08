@@ -60,8 +60,9 @@ Einsturz (Stützen), ab 5 Wasser (Pumpe), ab 6 Gas (Belüftung), ab 8 Hitze (Kü
 Stufen, jeweils ein spürbarer Sprung:
 1. **Von Hand:** Hände → Eimer → Schubkarren (fertig).
 2. **Am Schacht:** Lastenaufzug (Material + Spieler), Lore auf Schienen auf der Sohle.
-3. **Halbautomatisch:** Abwurfschacht/Trichter neben dem Arbeitsplatz → Förderband → Aufzug → Übergabestation oben,
-   die automatisch an den Rohstoffankauf verkauft (kleine Gebühr). *Der Spieler gräbt/bohrt, der Rest läuft.*
+3. **Halbautomatisch:** Trichter neben dem Arbeitsplatz → Förderband → Aufzug → Förderband oben → **Annahme**
+   (Abwurfschacht neben der Waage des Rohstoffankaufs), die sofort zum vollen Preis verkauft (seit 0.5.86 ohne Gebühr;
+   die Übergabestation wurde gestrichen). *Der Spieler gräbt/bohrt, der Rest läuft.*
 4. **Vollautomatisch (spät):** Bohranlagen, die selbst abbauen; Sieb/Steinbrecher/Sortierer trennen Wertvolles
    von Massenware; Strom über Generatoren (Kohle aus Sohle 3 → später Geothermie).
 

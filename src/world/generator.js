@@ -16,6 +16,7 @@ export const LAYOUT = {
   spawn: { x: -3, z: -14.6 },
   shopDoor: { x: 31.2, z: 11 },
   buyerScale: { x: 29.7, z: -17.3 },
+  sellPit: { x: 31.0, z: -11.4, half: 1.6 },     // Annahme (drop pit) next to the scale: belts, carts and containers unload here and it sells at once
   houseDoor: { x: -3, z: -15.6 },
 };
 

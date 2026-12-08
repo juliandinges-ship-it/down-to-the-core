@@ -182,7 +182,7 @@ export function buildPlaceable(scene, type, opts = {}) {
   const root = new BABYLON.TransformNode('pl_' + type, scene);
   if (type === 'aufzug') { root.dispose(); return buildLift(scene, { ghostMat: ghost }); }
   if (['generator', 'verteiler', 'windrad', 'akku', 'geothermie'].includes(type)) { root.dispose(); return buildPowerPlaceable(scene, type, ghost); }
-  if (['trichter', 'band', 'sieb', 'station', 'pumpe', 'luefter', 'brecher', 'sortierer2', 'sortierer3'].includes(type)) { root.dispose(); return buildLogistics(scene, type, ghost, opts); }
+  if (['trichter', 'band', 'sieb', 'pumpe', 'luefter', 'brecher', 'sortierer2', 'sortierer3'].includes(type)) { root.dispose(); return buildLogistics(scene, type, ghost, opts); }
   if (type === 'gleis' || type === 'gleis_kurve' || type === 'lore' || type === 'lok') { root.dispose(); return buildRail(scene, type, ghost, opts.h || 0, opts); }
   if (type === 'tbm') {
     // vertical boring machine: drive unit on top, shield body, rotating cutter head below (origin = ground)
@@ -413,7 +413,7 @@ export function setLiftGeometry(root, platY, bottomY) {
   md.cable.scaling.y = cl; md.cable.position.y = bot + cl / 2;
 }
 
-// ---- automation: hopper, conveyor belt, sieve, transfer station (procedural; +z = flow direction) ----
+// ---- automation: hopper, conveyor belt, sieve, machines (procedural; +z = flow direction) ----
 let beltMat = null;
 export function buildLogistics(scene, type, ghost, opts = {}) {
   const m = M(), cast = !ghost, g = (x) => ghost || x;
@@ -480,17 +480,6 @@ export function buildLogistics(scene, type, ghost, opts = {}) {
     cyl('fRing', 0.75, 0.75, 0.35, root, [0, 0.75, 0], g(pwrMat()), [Math.PI / 2, 0, 0], 18, cast);
     box('fBlade1', 0.6, 0.08, 0.02, root, [0, 0.75, 0.05], g(m.steelDark), null, cast);
     box('fBlade2', 0.08, 0.6, 0.02, root, [0, 0.75, 0.05], g(m.steelDark), null, cast);
-  } else {
-    box('stBin', 2.2, 1.0, 2.2, root, [0, 0.5, 0], g(m.steelDark), null, cast);
-    box('stRim', 2.3, 0.08, 2.3, root, [0, 1.02, 0], g(pwrMat()), null, cast);
-    box('stPanel', 0.5, 0.7, 0.1, root, [1.25, 1.1, 0], g(pwrMat()), [0, Math.PI / 2, 0], cast);
-    box('stHopper', 1.6, 0.3, 1.6, root, [0, 1.15, 0], g(m.steel), null, cast);
-    // intake (Annahmestelle) at the back: low receiving bin where belts dock, inclined elevator into the bin
-    box('stInBin', 1.0, 0.42, 1.0, root, [0, 0.21, -1.75], g(m.steelDark), null, cast);
-    for (const [x, z, w, d] of [[-0.5, -1.75, 0.06, 1.1], [0.5, -1.75, 0.06, 1.1], [0, -2.27, 1.06, 0.06]]) box('stInRim', w, 0.16, d, root, [x, 0.5, z], g(pwrMat()), null, cast);
-    box('stInFill', 0.88, 0.02, 0.88, root, [0, 0.43, -1.75], g(beltMat), null, cast);
-    box('stElev', 0.42, 0.26, 1.15, root, [0, 0.82, -1.22], g(m.steel), [-Math.atan2(0.75, 0.75), 0, 0], cast);
-    box('stElevCap', 0.46, 0.06, 1.15, root, [0, 0.97, -1.22], g(pwrMat()), [-Math.atan2(0.75, 0.75), 0, 0], cast);
   }
   return root;
 }

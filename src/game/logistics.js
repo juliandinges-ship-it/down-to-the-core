@@ -1,4 +1,4 @@
-// Material flow for the automation: hopper → belts → (sieve) → lift → transfer station (auto-sell).
+// Material flow for the automation: hopper → belts → (sieve) → lift → belt → Annahme (drop pit at the buyer, sells at once).
 // Pure logic (no rendering), runs on the placed objects in the game state, so it is saved automatically.
 // Every node has a buffer `p.load` {material: kg}. Connections are found by proximity: a node's output
 // point must be close to the next node's input point.
@@ -6,11 +6,10 @@ import { pointAt as railPoint } from './rails.js';
 import { DEMAND } from './power.js';
 
 export const LOGI = {
-  hopperCap: 400, beltCap: 30, sieveCap: 100, stationCap: 1200, tbmCap: 600,
+  hopperCap: 400, beltCap: 30, sieveCap: 100, pitCap: 5000, tbmCap: 600,
   beltRate: 15,     // kg/s a belt moves
   sieveRate: 18,    // kg/s a sieve processes
   crushRate: 12,    // kg/s a stone crusher processes
-  sellFee: 0.08,    // transfer station keeps 8 %
   liftCap: [400, 800, 2000, 5000], // platform load by lift drive level
 };
 
@@ -35,15 +34,15 @@ export function ports(p) {
       return P;
     }
     case 'generator': return { in: { x: p.x, y: p.y, z: p.z, r: 1.0 } };
-    // intake (Annahmestelle) on the back side: belts dock there; old belts ending at the bin itself still deliver
-    case 'station': return { in: { x: p.x - dx * STATION_INTAKE, y: p.y, z: p.z - dz * STATION_INTAKE, r: 1.0, alt: { x: p.x, y: p.y, z: p.z, r: 1.6 } } };
+    // Annahme (drop pit at the buyer): takes material from every side over its whole grate
+    case 'abwurf': return { in: { x: p.x, y: p.y, z: p.z, r: PIT_REACH } };
     case 'lore': return { in: { x: p.x, y: p.y, z: p.z, r: 1.0 } };
-    case 'tbm': return { out: { x: p.x + dx * 1.6, y: p.y, z: p.z + dz * 1.6 } };
     default: return {};
   }
 }
-export const STATION_INTAKE = 1.75; // metres from the station centre to its intake
-export const capOf = (p) => ({ trichter: LOGI.hopperCap, band: LOGI.beltCap * (p.len || 2) / 2, sieb: LOGI.sieveCap, station: LOGI.stationCap, tbm: LOGI.tbmCap, lore: 500, brecher: 150, sortierer2: 100, sortierer3: 100 }[p.t] || 0);
+export const PIT_REACH = 2.0;   // a belt/output ending within 2 m of the pit centre drops onto its grate
+export const PIT_DOCK = 0.8;    // docked belts end 0.8 m from the centre, over the grate
+export const capOf = (p) => ({ trichter: LOGI.hopperCap, band: LOGI.beltCap * (p.len || 2) / 2, sieb: LOGI.sieveCap, abwurf: LOGI.pitCap, tbm: LOGI.tbmCap, lore: 500, brecher: 150, sortierer2: 100, sortierer3: 100 }[p.t] || 0);
 export const MACHINES = new Set(['brecher', 'sortierer2', 'sortierer3']);
 // stone crusher: what it gets out of a host rock (share of the mass); loose soil becomes gravel
 export const CRUSH = {
@@ -65,11 +64,43 @@ export function crush(load) {
   return out;
 }
 
+// sell a load at the full price (no fee) – the Annahme and the TBM's own conveyor; returns the sold kg
+export function autoSell(game, load) {
+  const s = game.s;
+  let total = 0, kg = 0;
+  for (const m in load) {
+    const e = load[m] * game.sellPrice(m); total += e; kg += load[m];
+    if (m === 'kernmetall') s.stats.coreSold = r3((s.stats.coreSold || 0) + load[m]);
+    if (game.recordSale) game.recordSale(m, load[m], e, true);
+  }
+  for (const m in load) delete load[m];
+  if (kg <= 0) return 0;
+  total = Math.round(total * 100) / 100;
+  s.money = Math.round((s.money + total) * 100) / 100;
+  s.stats.soldKg = r3(s.stats.soldKg + kg); s.stats.earned = Math.round((s.stats.earned + total) * 100) / 100;
+  game.emit({ type: 'autoSold', total, kg });
+  return kg;
+}
+
 export class Logistics {
   // lifts(): [{ p, y (platform rel. to top), bottom, target, auto }]
   constructor(game, lifts) { this.game = game; this.lifts = lifts; this.sellT = 0; this.flow = new Map(); }
 
-  nodes() { return this.game.s.placed.filter((p) => ['trichter', 'band', 'sieb', 'station', 'tbm', 'lore', 'brecher', 'sortierer2', 'sortierer3', 'generator'].includes(p.t)); }
+  nodes() {
+    const N = this.game.s.placed.filter((p) => ['trichter', 'band', 'sieb', 'abwurf', 'tbm', 'lore', 'brecher', 'sortierer2', 'sortierer3', 'generator'].includes(p.t));
+    if (this.game.pit) N.push(this.game.pit); // the fixed drop pit at the buyer (not a placed object)
+    return N;
+  }
+  // belts whose input lies at the top of a lift: the lift unloads onto them
+  liftBelt(L, nodes) {
+    let best = null, bd = 2.4;
+    for (const q of nodes) {
+      if (q.t !== 'band' && q.t !== 'abwurf') continue;
+      const i = ports(q).in, d = Math.hypot(i.x - L.p.x, i.z - L.p.z);
+      if (d < (q.t === 'abwurf' ? PIT_REACH + 1.4 : bd) && Math.abs(i.y - L.p.y) < 1.2 && (!best || d < best.d)) best = { node: q, d };
+    }
+    return best;
+  }
 
   // where does a node deliver to? → { node } or { lift } or null
   targetOf(p, nodes, key = 'out') {
@@ -137,7 +168,7 @@ export class Logistics {
     for (const p of nodes) if (!p.load) p.load = {};
     for (const L of this.lifts()) if (!L.p.load) L.p.load = {};
     for (const p of nodes) {
-      if (p.t === 'station' || p.t === 'lore' || p.t === 'generator') continue;
+      if (p.t === 'abwurf' || p.t === 'lore' || p.t === 'generator') continue;
       const tgt = this.targetOf(p, nodes);
       p.out = tgt ? (tgt.node ? 'node' : 'lift') : null;
       if (sum(p.load) <= 0) continue;
@@ -171,31 +202,26 @@ export class Logistics {
       }
       if (moved > 0) this.flow.set(p, moved / dt);
     }
-    // lifts: unload at the top into a transfer station next to the shaft
+    // lifts: unload at the top onto a belt that starts next to the shaft
     for (const L of this.lifts()) {
       L.lastFeed = (L.lastFeed ?? 99) + dt;
-      if (L.y > -0.05 && sum(L.p.load) > 0) {
-        const st = nodes.find((q) => q.t === 'station' && Math.hypot(q.x - L.p.x, q.z - L.p.z) < 3.2 && Math.abs(q.y - L.p.y) < 1.2);
-        if (st) this.move(L.p.load, st.load, LOGI.stationCap, LOGI.beltRate * 2 * this.beltMul() * dt);
+      L.outBelt = false;
+      if (L.y > -0.05) {
+        const b = this.liftBelt(L, nodes);
+        L.outBelt = !!b;
+        if (b && sum(L.p.load) > 0) {
+          const k = this.move(L.p.load, b.node.load, capOf(b.node), LOGI.beltRate * 2 * this.beltMul() * dt);
+          if (k > 0) this.flow.set(L.p, k / dt);
+        }
       }
     }
-    // transfer stations sell automatically (every 2 s)
+    // the Annahme sells everything it gets at the full price (checked every 2 s)
     this.sellT += dt;
     if (this.sellT >= 2) {
       this.sellT = 0;
-      let total = 0, kg = 0;
-      for (const st of nodes) {
-        if (st.t !== 'station') continue;
-        for (const m in st.load) { const e = st.load[m] * this.game.sellPrice(m) * (1 - LOGI.sellFee); total += e; kg += st.load[m]; if (m === 'kernmetall') s.stats.coreSold = r3((s.stats.coreSold || 0) + st.load[m]); if (this.game.recordSale) this.game.recordSale(m, st.load[m], e, true); }
-        st.load = {};
-      }
-      if (kg > 0) {
-        total = Math.round(total * 100) / 100;
-        s.money = Math.round((s.money + total) * 100) / 100;
-        s.stats.soldKg = r3(s.stats.soldKg + kg); s.stats.earned = Math.round((s.stats.earned + total) * 100) / 100;
-        this.game.emit({ type: 'autoSold', total, kg });
-        this.game.goalCheck();
-      }
+      let kg = 0;
+      for (const st of nodes) if (st.t === 'abwurf') kg += autoSell(this.game, st.load);
+      if (kg > 0) { s.stats.pitKg = r3((s.stats.pitKg || 0) + kg); this.game.goalCheck(); }
     }
   }
 
