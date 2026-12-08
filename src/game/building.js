@@ -31,6 +31,17 @@ function orientToNormal(node, n) {
   node.rotationQuaternion = axis.lengthSquared() < 1e-6 ? (ang > 1 ? BABYLON.Quaternion.RotationAxis(new BABYLON.Vector3(1, 0, 0), Math.PI) : BABYLON.Quaternion.Identity()) : BABYLON.Quaternion.RotationAxis(axis.normalize(), ang);
 }
 
+// collision pieces of a belt: body from just under the rollers up to the belt surface (+0.5 m over p.y at the ports)
+export function beltColliders(p) {
+  const P = ports(p), A = P.in, E = P.out, L = Math.hypot(E.x - A.x, E.z - A.z), n = Math.max(1, Math.ceil(L / 1.5)), out = [];
+  for (let k = 0; k < n; k++) {
+    const t0 = k / n, t1 = (k + 1) / n;
+    const y0 = A.y + (E.y - A.y) * t0 + 0.5, y1 = A.y + (E.y - A.y) * t1 + 0.5;
+    out.push({ seg: [A.x + (E.x - A.x) * t0, A.z + (E.z - A.z) * t0, A.x + (E.x - A.x) * t1, A.z + (E.z - A.z) * t1], r: 0.34, maxY: Math.max(y0, y1) + 0.03, under: Math.min(y0, y1) - 0.16, belt: true });
+  }
+  return out;
+}
+
 export class Builder {
   constructor(scene, grid, game, colliders) {
     this.scene = scene; this.grid = grid; this.game = game; this.col = colliders;
@@ -81,10 +92,12 @@ export class Builder {
     if (p.t === 'tbm') { o.collider = { x: p.x, z: p.z, r: 1.4, prop: true }; this.col.push(o.collider); }
     if (['trichter', 'sieb', 'pumpe', 'luefter', 'brecher', 'sortierer2', 'sortierer3'].includes(p.t)) { o.collider = { x: p.x, z: p.z, r: 0.6, prop: true }; this.col.push(o.collider); }
     if (p.t === 'band') {
+      // the belt is an obstacle: walk around it, jump over it or crouch underneath where there is room (pieces of ≤ 1.5 m follow its slope)
+      o.colliders = beltColliders(p); for (const c of o.colliders) this.col.push(c);
       // three little lumps that ride along when the belt carries something
       const lp = (node.metadata && node.metadata.tilt) || node;
       const bl = p.len || 2, nl = Math.max(3, Math.round(bl * 1.5)); o.halfL = bl / 2;
-      o.lumps = Array.from({ length: nl }, (_, i) => i).map((i) => { const b = BABYLON.MeshBuilder.CreateSphere('lump', { diameter: 0.22, segments: 4 }, this.scene); b.parent = lp; b.position.set(0, lp === node ? 0.6 : 0.1, -bl / 2 + i * bl / nl); b.scaling.y = 0.6; b.isVisible = false; b.isPickable = false; return b; });
+      o.lumps = Array.from({ length: nl }, (_, i) => i).map((i) => { const b = BABYLON.MeshBuilder.CreateSphere('lump', { diameter: 0.24, segments: 5 }, this.scene); b.parent = lp; b.position.set((i % 3 - 1) * 0.07, lp === node ? 0.55 : 0.04, -bl / 2 + i * bl / nl); b.scaling.set(1.5, 0.45, 1.2); b.rotation.y = i * 1.3; b.isVisible = false; b.isPickable = false; return b; });
     }
     if (['generator', 'verteiler', 'windrad', 'akku', 'geothermie'].includes(p.t)) { o.collider = { x: p.x, z: p.z, r: { generator: 0.55, verteiler: 0.18, windrad: 0.5, akku: 0.5, geothermie: 1.6 }[p.t], prop: true }; this.col.push(o.collider); }
     if (p.t === 'aufzug') {
@@ -105,6 +118,7 @@ export class Builder {
   }
   despawn(o) {
     if (o.collider) { const i = this.col.indexOf(o.collider); if (i >= 0) this.col.splice(i, 1); }
+    for (const c of o.colliders || []) { const i = this.col.indexOf(c); if (i >= 0) this.col.splice(i, 1); }
     o.node.dispose(false, false);
   }
   onPlaced(p) { this.objs.push(this.spawn(p)); }
@@ -257,7 +271,8 @@ export class Builder {
   markHover() {
     const o = this.hoverIndex >= 0 ? this.objs.find((q) => q.p === this.game.s.placed[this.hoverIndex]) : null;
     if (o === this.hoverObj) return;
-    const set = (q, on) => { if (!q || !q.node || q.node.isDisposed && q.node.isDisposed()) return; for (const m of q.node.getChildMeshes(false)) { try { m.renderOutline = on; if (on) { m.outlineWidth = 0.025; m.outlineColor = new BABYLON.Color3(1, 0.85, 0.3); } } catch (e) { /* ignore */ } } };
+    // thin, soft outline – only the object itself, not the material riding on it
+    const set = (q, on) => { if (!q || !q.node || q.node.isDisposed && q.node.isDisposed()) return; for (const m of q.node.getChildMeshes(false)) { if (m.name === 'lump') continue; try { m.renderOutline = on; if (on) { m.outlineWidth = 0.008; m.outlineColor = new BABYLON.Color3(0.95, 0.8, 0.35); } } catch (e) { /* ignore */ } } };
     set(this.hoverObj, false); set(o, true); this.hoverObj = o;
   }
   canBuild(x, z) { return this.game.world.canBuild ? this.game.world.canBuild(x, z) : this.game.world.insideProperty(x, z); }
@@ -589,15 +604,17 @@ export class Builder {
       }
     }
   }
-  // animate material on belts (flow map from Logistics: node → kg/s)
-  animateBelts(dt, flow, mat) {
+  // animate material on belts (flow map from Logistics: node → kg/s); matFor(material id) → render material in that colour
+  animateBelts(dt, flow, matFor) {
     for (const o of this.objs) {
       if (!o.lumps) continue;
       const p = o.p;
-      const has = p && p.load && Object.keys(p.load).length > 0;
+      let main = null, best = 0; for (const k in (p && p.load) || {}) if (p.load[k] > best) { best = p.load[k]; main = k; }
+      const has = !!main;
       const moving = flow && flow.get(p) > 0;
+      const mat = has && matFor ? matFor(main) : null;
       for (const b of o.lumps) {
-        b.isVisible = !!has;
+        b.isVisible = has;
         if (mat && b.material !== mat) b.material = mat;
         if (moving) { const hl = o.halfL || 1; b.position.z += dt * 1.6; if (b.position.z > hl) b.position.z -= 2 * hl; }
       }

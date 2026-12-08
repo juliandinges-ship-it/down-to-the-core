@@ -26,6 +26,10 @@
 - **Ducken** (C halten): niedrige Haltung, langsamer, kein Sprinten/Springen, Kamera tiefer; passt durch Tunnel ab ca. 1,2 m Höhe, Aufstehen nur mit genug Kopffreiheit
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
+- **Größere Löcher pro Schlag:** Jeder Schlag nimmt sichtbar mehr Boden weg (Radius ×1,2, Tiefe ×2 – in einer Grube ca. 2–2,7× schneller in die Tiefe). Der Ertrag in kg pro Schlag bleibt gleich
+- **Förderbänder sind fest:** Man läuft nicht mehr hindurch – drumherum, drüberspringen oder geduckt (C) darunter durch, wo Platz ist (aufrecht ab ca. 1,3 m Gestell, geduckt ab ca. 0,65 m). Wer doch einmal im Band steckt, kommt wieder heraus
+- **Material auf dem Band** in seiner Farbe (Erde braun, Lehm, Kohle …) als flache Haufen direkt auf der Bandfläche statt hellgrauer Kugeln
+- **Markierung beim Anvisieren** dünner und dezenter, die Haufen auf dem Band werden nicht mehr mit umrandet
 - **Gebautes verschwindet nicht mehr von selbst:** Gräbst du unter einem Förderband, bleibt es stehen und bekommt ein Gestell bis zum neuen Boden (bis 8 m) – vorher wanderte das ganze Bandstück zurück ins Lager, sobald unter seiner Mitte gegraben wurde (Lücken in der Strecke, „Ausgang staut sich“). Bei allem anderen (Trichter, Maschinen, Gleise, Leitern, Stempel, Lampen …) wird das Graben verweigert, wenn es den Boden darunter wegnehmen würde: „Darunter steht … – erst abbauen (X), dann hier graben.“
 - **Neu: Annahme am Rohstoffankauf** (ersetzt die Übergabestation): ein Abwurfschacht mit Gitterrost neben der Waage. Förderbänder docken **von jeder Seite** an (Ziel irgendwo auf den Rost setzen, das Band endet darüber), Loren kippen mit Q hinein, Behälter mit E. Alles wird sofort zum **vollen Preis** verkauft
 - **Aufzug gibt oben aufs Förderband ab:** Ein Band, das oben neben dem Schacht beginnt, nimmt die Ladung ab (der Bandstart rastet am Aufzug ein). So läuft es Grube → Aufzug → Band → Annahme

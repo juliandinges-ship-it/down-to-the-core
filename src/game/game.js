@@ -74,6 +74,8 @@ export function applyPerks(n) {
 }
 
 // Fill in fields added in later versions (old saves stay loadable).
+// size of the hole a strike leaves, relative to the tool values in the catalog (kg per strike are not affected)
+export const DIG_SIZE = { radius: 1.2, depth: 2 };
 const STATION_REFUND = 1500; // price of the former transfer station
 export function normalizeState(s) {
   const d = newState(s.seed, s.name);
@@ -397,11 +399,13 @@ export class Game {
         const sense = BULK.has(mat) || mat === 'erde' || mat === 'lehm' || mat === 'sand' || mat === 'kies' ? 1 : 1 + 0.03 * (s.skills.erzgespuer || 0);
         const kg = r3(Math.min(free, t.kg * hf * (1 + 0.12 * s.skills.kraft) * (1 + 0.05 * this.perk('bergmann')) * sense));
         const amount = t.depth * Math.min(1, kg / (t.kg * hf * (1 + 0.12 * s.skills.kraft) * (1 + 0.05 * this.perk('bergmann'))));
+        // hole per strike (0.5.90: bigger – the yield in kg stays the same, you just get down faster)
+        const R = r3(t.radius * DIG_SIZE.radius), A = amount * DIG_SIZE.depth * (M.hardness === 3 ? 0.8 : 1);
         // built things never vanish: a dig that would take the ground from under one is refused
-        const under = this.world.undermines && this.world.undermines(x, y, z, t.radius, amount * (M.hardness === 3 ? 0.8 : 1));
+        const under = this.world.undermines && this.world.undermines(x, y, z, R, A);
         if (under) return this.fail('undermine', { what: under });
-        if (!this.world.dig(x, y, z, t.radius, amount * (M.hardness === 3 ? 0.8 : 1))) return this.fail('nothing');
-        s.digs.push([r3(x), r3(y), r3(z), t.radius, r3(amount * (M.hardness === 3 ? 0.8 : 1))]);
+        if (!this.world.dig(x, y, z, R, A)) return this.fail('nothing');
+        s.digs.push([r3(x), r3(y), r3(z), R, r3(A)]);
         this.caveDug(x, y, z, t.radius, mat);
         tg.load[mat] = r3((tg.load[mat] || 0) + kg);
         if (!s.stats.found) s.stats.found = {};
@@ -409,7 +413,7 @@ export class Game {
         s.stamina = Math.max(0, s.stamina - t.stamina);
         s.stats.dugKg = r3(s.stats.dugKg + kg);
         if (this.world.depthAt) s.stats.maxDepth = Math.max(s.stats.maxDepth || 0, r3(this.world.depthAt(x, y, z)));
-        s.stats.minY = Math.min(s.stats.minY ?? 1e9, r3(y - t.radius * 0.6));
+        s.stats.minY = Math.min(s.stats.minY ?? 1e9, r3(y - R * 0.6));
         this.digCooldown = this.digInterval(t);
         this.tutorialCheck();
         const res = { ok: true, mat, kg, x, y, z, into: tg.c ? tg.c.uid : null };

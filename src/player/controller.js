@@ -46,6 +46,8 @@ export class Controller {
       if (c.off) continue;
       if (c.seg) {
         if (y > c.maxY || (c.minY !== undefined && y < c.minY)) continue;
+        if (c.under !== undefined && y + this.top() < c.under) continue; // fits underneath (e.g. crouching under a belt)
+        if (this.ignoreCol && this.ignoreCol.has(c)) continue;
         const [ax, az, bx, bz] = c.seg, vx = bx - ax, vz = bz - az;
         const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz)));
         if (Math.hypot(x - ax - vx * t, z - az - vz * t) < c.r + r) return true;
@@ -56,6 +58,13 @@ export class Controller {
   }
   // Move horizontally; if a low ledge blocks, step up onto it (up to 0.5 m, like stairs).
   tryMove(nx, nz) {
+    // already inside an obstacle (landed on a belt, it was built around us …): it must not trap us – only the others count
+    this.ignoreCol = null;
+    if (this.blockedColliders(this.x, this.y, this.z)) { this.ignoreCol = new Set(this.col.filter((c) => c.seg && this.blockedColliders1(c, this.x, this.y, this.z))); }
+    try { return this.tryMove0(nx, nz); } finally { this.ignoreCol = null; }
+  }
+  blockedColliders1(c, x, y, z) { const keep = this.col; this.col = [c]; try { return this.blockedColliders(x, y, z); } finally { this.col = keep; } }
+  tryMove0(nx, nz) {
     if (!this.blockedBody(nx, this.y, nz)) { this.x = nx; this.z = nz; return true; }
     // already scraping a wall: allow any move that does not push deeper into it
     const now = this.penetration(this.x, this.y, this.z);
