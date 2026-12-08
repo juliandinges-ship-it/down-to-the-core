@@ -10,6 +10,7 @@ export const LOGI = {
   beltRate: 15,     // kg/s a belt moves
   sieveRate: 18,    // kg/s a sieve processes
   crushRate: 12,    // kg/s a stone crusher processes
+  steilRate: 12,    // kg/s a steep (cleated) belt moves
   becherRate: 22,   // kg/s a bucket elevator lifts (needs power)
   liftCap: [400, 800, 2000, 5000], // platform load by lift drive level
 };
@@ -177,7 +178,7 @@ export class Logistics {
       const tgt = this.targetOf(p, nodes);
       p.out = tgt ? (tgt.node ? 'node' : 'lift') : null;
       if (sum(p.load) <= 0) continue;
-      let rate = (p.t === 'sieb' ? LOGI.sieveRate : p.t === 'becherwerk' ? LOGI.becherRate : LOGI.beltRate) * this.beltMul() * dt;
+      let rate = (p.t === 'sieb' ? LOGI.sieveRate : p.t === 'becherwerk' ? LOGI.becherRate : p.steil ? LOGI.steilRate : LOGI.beltRate) * this.beltMul() * dt;
       // machines need power (a little coal per tonne)
       let gen = null;
       if (MACHINES.has(p.t)) {

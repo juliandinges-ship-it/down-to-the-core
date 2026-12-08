@@ -18,6 +18,7 @@ export const EIMER_CAP = 200; // bucket hoist: kg per trip
 export const beltHeap = (p) => Math.max(60, LOGI.beltCap * (p.len || 2) / 2 * 3);
 export const stockOf = (t) => (t === 'gleis_kurve' ? 'gleis' : t);
 export function unitsOf(p) {
+  if (p.t === 'steilband' || (p.t === 'band' && p.steil)) return r1(Math.hypot(p.len || 2, p.h || 0)); // steep belt: paid by its real length
   if (p.t === 'band' || p.t === 'gleis') return r1(p.len || 2);
   if (p.t === 'becherwerk') return r1(p.len || 3); // bucket elevator: paid by the metre of height
   if (p.t === 'gleis_kurve') return r1((p.r || 2) * Math.abs(p.a === undefined ? Math.PI / 2 : p.a));
@@ -521,8 +522,9 @@ export class Game {
         if (!((s.items[key] || 0) >= units - 0.051)) return this.fail('noItem');
         if (!(this.world.canBuild ? this.world.canBuild(cmd.x, cmd.z) : this.world.insideProperty(cmd.x, cmd.z))) return this.fail('outside');
         s.items[key] = Math.max(0, r1((s.items[key] || 0) - units));
-        const p = { t: cmd.item, x: r3(cmd.x), y: r3(cmd.y), z: r3(cmd.z), yaw: r3(cmd.yaw), h: r3(cmd.h || 0) };
-        if ((p.t === 'band' || p.t === 'gleis') && cmd.len && Math.abs(cmd.len - 2) > 1e-3) p.len = r3(cmd.len);
+        const p = { t: cmd.item === 'steilband' ? 'band' : cmd.item, x: r3(cmd.x), y: r3(cmd.y), z: r3(cmd.z), yaw: r3(cmd.yaw), h: r3(cmd.h || 0) };
+        if (cmd.item === 'steilband') { p.steil = 1; p.len = r3(cmd.len || 0.5); }
+        if ((p.t === 'band' || p.t === 'gleis') && !p.steil && cmd.len && Math.abs(cmd.len - 2) > 1e-3) p.len = r3(cmd.len);
         if (p.t === 'gleis_kurve' && cmd.a !== undefined) { p.r = r3(cmd.r || 2); p.a = r3(cmd.a); }
         if (p.t === 'band' && cmd.lg > 0) p.lg = r3(cmd.lg);
         if (p.t === 'lore' || p.t === 'lok') { p.id = 1 + Math.floor(Math.random() * 1e9); p.cp = []; if (p.t === 'lore') p.load = {}; }
@@ -541,7 +543,8 @@ export class Game {
         if (p.t === 'eimerzug' && !cmd.auto && p.load && Object.values(p.load).some((v) => v > 0.01)) return this.fail('notEmpty');
         if (p.cp) for (const q of s.placed) if (q.cp) q.cp = q.cp.filter((id) => id !== p.id);
         s.placed.splice(cmd.index, 1);
-        s.items[stockOf(p.t)] = r1((s.items[stockOf(p.t)] || 0) + unitsOf(p));
+        const back = p.steil ? 'steilband' : stockOf(p.t);
+        s.items[back] = r1((s.items[back] || 0) + unitsOf(p));
         this.emit({ type: 'unplaced', p, index: cmd.index, auto: !!cmd.auto });
         return { ok: true };
       }

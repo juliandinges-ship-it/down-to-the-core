@@ -743,7 +743,7 @@ async function buildGame(state) {
     if (builder.active) {
       marker.isVisible = false; ui.target('', null);
       const it = builder.selected();
-      const routeItem = !!it && (it.id === 'gleis' || it.id === 'band');
+      const routeItem = !!it && (it.id === 'gleis' || it.id === 'band' || it.id === 'steilband');
       if (playing && input.mouseHit && builder.target) {
         if (routeItem) {
           const r = builder.valid ? builder.routeClick() : null;
@@ -953,7 +953,7 @@ async function buildGame(state) {
       if (near && near.id === 'buyer') wantTip('verkaufen');
       if (near && near.id === 'shop') wantTip('laden');
       if (game.pit && Math.hypot(ctrl.x - game.pit.x, ctrl.z - game.pit.z) < 5) wantTip('annahme');
-      if (builder.active) { wantTip('baumodus'); const bi = builder.selected(); if (bi && (bi.id === 'gleis' || bi.id === 'band')) wantTip('strecke'); }
+      if (builder.active) { wantTip('baumodus'); const bi = builder.selected(); if (bi && (bi.id === 'gleis' || bi.id === 'band' || bi.id === 'steilband')) wantTip('strecke'); if (bi && bi.id === 'steilband') wantTip('steilband'); }
       for (const tp of TIPS) if (tp.near && !seenTips.has(tp.id) && builder.nearPlaced(tp.near, ctrl.x, ctrl.y, ctrl.z, 3.5) >= 0) wantTip(tp.id);
       if ((s.stats.maxDepth || 0) >= 250) wantTip('gefahren');
       if ((s.stats.maxDepth || 0) >= 1000) wantTip('neustart');
