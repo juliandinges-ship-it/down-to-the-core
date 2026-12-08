@@ -123,6 +123,19 @@ export class Logistics {
       }
     }
     if (best) return best;
+    // a hopper's outlet may drop onto any point of a belt (not onto one that feeds the hopper itself)
+    if (p.t === 'trichter' && key === 'out') {
+      for (const q of nodes) {
+        if (q.t !== 'band') continue;
+        const Q = ports(q), A = Q.in, E = Q.out, vx = E.x - A.x, vz = E.z - A.z, l2 = vx * vx + vz * vz;
+        if (l2 < 0.01 || Math.abs(E.y - A.y) > 0.7 * Math.sqrt(l2)) continue;       // steep belts take no side feeding
+        if (Math.hypot(E.x - p.x, E.z - p.z) < HOPPER_REACH + 0.15) continue;      // that belt delivers into this hopper
+        const t = ((o.x - A.x) * vx + (o.z - A.z) * vz) / l2; if (t < 0 || t > 1) continue;
+        const d = Math.hypot(A.x + vx * t - o.x, A.z + vz * t - o.z), yAt = A.y + (E.y - A.y) * t;
+        if (d < 0.6 && Math.abs(yAt - o.y) < 0.6 && (!best || d < best.d)) best = { node: q, d, mid: true };
+      }
+      if (best) return best;
+    }
     // lift platform: output point over/at the platform at its current height
     for (const L of this.lifts()) {
       const d = Math.hypot(L.p.x - o.x, L.p.z - o.z);

@@ -526,13 +526,23 @@ export class Game {
         if (cmd.item === 'steilband') { p.steil = 1; p.len = r3(cmd.len || 0.5); }
         if ((p.t === 'band' || p.t === 'gleis') && !p.steil && cmd.len && Math.abs(cmd.len - 2) > 1e-3) p.len = r3(cmd.len);
         if (p.t === 'gleis_kurve' && cmd.a !== undefined) { p.r = r3(cmd.r || 2); p.a = r3(cmd.a); }
-        if (p.t === 'band' && cmd.lg > 0) p.lg = r3(cmd.lg);
+        if ((p.t === 'band' || p.t === 'trichter') && cmd.lg > 0) p.lg = r3(cmd.lg);
         if (p.t === 'lore' || p.t === 'lok') { p.id = 1 + Math.floor(Math.random() * 1e9); p.cp = []; if (p.t === 'lore') p.load = {}; }
         if (p.t === 'eimerzug') { p.by = 0; p.load = {}; }
         if (p.t === 'becherwerk') { p.len = r3(cmd.len || 3); p.load = {}; }
         if (p.t === 'tbm') { p.ox = p.x; p.oy = p.y; p.oz = p.z; p.on = false; p.acc = 0; p.load = {}; }
         s.placed.push(p);
         this.emit({ type: 'placed', p, index: s.placed.length - 1 });
+        return { ok: true, p };
+      }
+      case 'moveObj': {
+        // move a hopper (keeps its load): new place, heading and stand height
+        const p = s.placed[cmd.index];
+        if (!p || p.t !== 'trichter') return this.fail('invalid');
+        if (!(this.world.canBuild ? this.world.canBuild(cmd.x, cmd.z) : this.world.insideProperty(cmd.x, cmd.z))) return this.fail('outside');
+        p.x = r3(cmd.x); p.y = r3(cmd.y); p.z = r3(cmd.z); p.yaw = r3(cmd.yaw);
+        if (cmd.lg > 0) p.lg = r3(cmd.lg); else delete p.lg;
+        this.emit({ type: 'moved', p, index: cmd.index });
         return { ok: true, p };
       }
       case 'unplace': {

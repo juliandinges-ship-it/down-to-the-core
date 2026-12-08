@@ -179,11 +179,13 @@ export class Builder {
     }
     this.computeHover(aim);
     this.markHover();
+    if (this.moving) { this.hoverIndex = -1; if (!aim) { if (this.ghost) this.ghost.setEnabled(false); return; } return this.updateMove(aim, camYaw, px, py, pz); }
     const it = this.selected();
     if (!it) { if (this.ghost) this.ghost.setEnabled(false); this.hidePool(); return; }
     const count = this.game.s.items[it.id] || 0;
     if (!ROUTE.has(it.id)) { if (this.route) this.cancelRoute(); this.hidePool(); }
     if (it.id !== 'becherwerk') this.bechFoot = null;
+    if (it.id !== 'trichter') this.snapDock = null;
     if (!aim) { if (this.ghost) this.ghost.setEnabled(false); this.hidePool(); return; }
     if (ROUTE.has(it.id)) return this.updateRoute(it, aim, camYaw, px, py, pz);
     let h = 0;
@@ -191,7 +193,14 @@ export class Builder {
       const up = this.grid.raycast(aim.x, aim.y + 0.08, aim.z, 0, 1, 0, 3.2, 0.04);
       h = up ? Math.max(1.0, up.t + 0.08) : 2.4;
     }
-    const yaw = it.id === 'leiter' ? camYaw : camYaw + this.rot;
+    let yaw = it.id === 'leiter' ? camYaw : camYaw + this.rot;
+    // hopper: snaps to belt starts, free belt ends and (with a stand of the right height) to any point along a belt
+    let lgS = 0;
+    if (it.id === 'trichter') {
+      const sn = this.hopperSnap(aim, yaw, null);
+      if (sn) { aim = { ...aim, x: sn.x, y: sn.y + 0.02, z: sn.z, n: [0, 1, 0] }; yaw = sn.yaw; lgS = sn.lg; }
+      this.snapDock = sn ? sn.dock : null; h = lgS;
+    }
     // bucket elevator: reaches up to the original ground level above the aimed spot (3–60 m, paid by the metre)
     let bwLen = 0, bwFail = '';
     if (it.id === 'becherwerk' && this.bechFoot) return this.updateBecherTop(it, count, aim);
@@ -227,12 +236,13 @@ export class Builder {
     // depth rules: wind turbines only outside, geothermal plants only where the rock is hot
     const depthHere = this.grid.heightAt(aim.x, aim.z) - aim.y;
     const depthOk = it.id === 'windrad' ? depthHere < 2.5 : it.id === 'geothermie' ? depthHere >= 1000 : true;
+    const standOk = it.id !== 'trichter' || !lgS || this.grid.solid(aim.x, aim.y - 0.02 - lgS - 0.12, aim.z);
     const need = it.id === 'becherwerk' ? 3 : 1;
-    this.valid = floor && reach && own && free && count >= need - 0.051 && liftShaft && depthOk && legsOk && !bwFail;
-    this.reason = count <= 0 ? 'noItem' : count < need - 0.051 ? 'noMetres' : !own ? 'buildArea' : !liftShaft ? 'noShaft' : !depthOk ? (it.id === 'windrad' ? 'onlySurface' : 'tooShallow') : !floor ? 'notFloor' : !legsOk ? 'noLegs' : bwFail ? bwFail : !reach ? 'tooFar' : !free ? 'occupied' : '';
-    if (!this.ghost || this.ghostType !== it.id || ((it.id === 'stuetze' || it.id === 'becherwerk') && Math.abs(this.ghostH - h) > 0.05)) {
+    this.valid = floor && reach && own && free && count >= need - 0.051 && liftShaft && depthOk && legsOk && standOk && !bwFail;
+    this.reason = count <= 0 ? 'noItem' : count < need - 0.051 ? 'noMetres' : !own ? 'buildArea' : !liftShaft ? 'noShaft' : !depthOk ? (it.id === 'windrad' ? 'onlySurface' : 'tooShallow') : !floor ? 'notFloor' : !legsOk ? 'noLegs' : !standOk ? 'noStand' : bwFail ? bwFail : !reach ? 'tooFar' : !free ? 'occupied' : '';
+    if (!this.ghost || this.ghostType !== it.id || ((it.id === 'stuetze' || it.id === 'becherwerk' || it.id === 'trichter') && Math.abs(this.ghostH - h) > 0.05)) {
       this.clearGhost();
-      this.ghost = buildPlaceable(this.scene, it.id, { ghostMat: this.ghostOk, h, len: it.id === 'becherwerk' ? bwLen : undefined });
+      this.ghost = buildPlaceable(this.scene, it.id, { ghostMat: this.ghostOk, h, lg: it.id === 'trichter' ? lgS : undefined, len: it.id === 'becherwerk' ? bwLen : undefined });
       this.ghostType = it.id; this.ghostH = h;
     }
     this.ghost.setEnabled(true);
@@ -242,7 +252,7 @@ export class Builder {
     if (it.id === 'grubenlampe') { orientToNormal(this.ghost, aim.n); this.ghost.position.set(aim.x, aim.y, aim.z); }
     const gm = this.valid ? this.ghostOk : this.ghostBad;
     for (const m of this.ghost.getChildMeshes()) m.material = gm;
-    this.target = { item: it.id, x: aim.x, y: it.id === 'grubenlampe' ? aim.y : gy, z: aim.z, yaw, h: it.id === 'grubenlampe' ? encodeNormal(aim.n) : h, ...(it.id === 'becherwerk' ? { len: bwLen, h: 0 } : {}) };
+    this.target = { item: it.id, x: aim.x, y: it.id === 'grubenlampe' ? aim.y : gy, z: aim.z, yaw, h: it.id === 'grubenlampe' ? encodeNormal(aim.n) : h, ...(it.id === 'becherwerk' ? { len: bwLen, h: 0 } : {}), ...(it.id === 'trichter' && lgS > 0 ? { lg: lgS, h: 0 } : {}) };
   }
 
   // which placed object is aimed at (for picking up) → this.hoverIndex
@@ -300,7 +310,7 @@ export class Builder {
   groundY(x, z, yRef) { const h = this.grid.raycast(x, yRef + 1.3, z, 0, -1, 0, 2.8, 0.03); return h ? h.y : null; }
 
   // ---- routes (tracks, belts): 1st click = start, 2nd click = target; missing pieces are bought on the way ----
-  cancelRoute() { this.route = null; this.bechFoot = null; this.hidePool(); }
+  cancelRoute() { this.route = null; this.bechFoot = null; this.cancelMove(); this.hidePool(); }
   routeStart(it, aim, camYaw) {
     if (it.id === 'gleis') {
       if (this.rails) this.rails.sync();
@@ -746,6 +756,92 @@ export class Builder {
   // ---- bucket hoists (hand-cranked) ----
   eimerzugs() { return this.objs.filter((o) => o.eimer); }
   // bucket elevator: the shaft above the foot must be free (1 × 1 m) up to the top
+  // ---- hopper: snapping, moving ----
+  // Where would a hopper stand if you aimed at `aim`? Snaps (nearest wins):
+  //  1) outlet onto a free belt start / elevator foot / machine input   2) mouth under a free belt end / elevator head
+  //  3) beside a belt, outlet onto its centre line at any point (the stand grows to the belt's height, up to 8 m)
+  // → { x, y, z, yaw, lg, dock } (y = hopper outlet height) or null
+  hopperSnap(aim, yaw, skip) {
+    if (!this.logi || !aim) return null;
+    const nodes = this.logi.nodes().filter((q) => q.yaw !== undefined && q !== skip), fed = new Set();
+    for (const q of nodes) { const tg = this.logi.targetOf(q, nodes); if (tg && tg.node) fed.add(tg.node); }
+    const groundAt = (x, y, z) => { const r = this.grid.raycast(x, y + 1.0, z, 0, -1, 0, 16, 0.03); return r ? r.y : null; };
+    const make = (x, y, z, yw, d, dock) => {
+      const gy = groundAt(x, y, z); if (gy === null) return null;
+      let lg = Math.max(0, y - gy); if (lg < 0.12) lg = 0; if (lg > BELT_MAX_LEG) return null;
+      return { x, y, z, yaw: yw, lg: Math.round(lg * 100) / 100, d, dock };
+    };
+    let best = null;
+    const take = (c) => { if (c && (!best || c.d < best.d)) best = c; };
+    for (const q of nodes) {
+      if (q.t === 'trichter') continue;
+      const P = ports(q), dx = Math.sin(q.yaw), dz = Math.cos(q.yaw);
+      if (P.in && !P.in.r && !fed.has(q) && q.t !== 'generator' && q.t !== 'lore') {
+        const x = P.in.x - dx * 0.9, z = P.in.z - dz * 0.9, d = Math.hypot(aim.x - x, aim.z - z);
+        if (d < 1.8) take(make(x, P.in.y, z, q.yaw, d, q.t));
+      }
+      if (P.out && !this.logi.targetOf(q, nodes)) {
+        const x = P.out.x + dx * HOPPER_DOCK, z = P.out.z + dz * HOPPER_DOCK, d = Math.hypot(aim.x - x, aim.z - z);
+        if (d < 1.8) take(make(x, P.out.y - 0.5, z, q.yaw, d, q.t));
+      }
+    }
+    if (best) return best;
+    for (const q of nodes) {
+      if (q.t !== 'band') continue;
+      const P = ports(q), A = P.in, E = P.out, vx = E.x - A.x, vz = E.z - A.z, l2 = vx * vx + vz * vz;
+      if (l2 < 0.5 || Math.abs(E.y - A.y) > 0.7 * Math.sqrt(l2)) continue;
+      const t = Math.max(0.02, Math.min(0.98, ((aim.x - A.x) * vx + (aim.z - A.z) * vz) / l2));
+      const cx = A.x + vx * t, cz = A.z + vz * t, cy = A.y + (E.y - A.y) * t, perp = Math.hypot(aim.x - cx, aim.z - cz);
+      if (perp > 2.6) continue;
+      let ux = cx - aim.x, uz = cz - aim.z; const ul = Math.hypot(ux, uz);
+      if (ul < 0.3) { const bl = Math.sqrt(l2); ux = vz / bl; uz = -vx / bl; } else { ux /= ul; uz /= ul; }
+      take(make(cx - ux * 1.15, cy, cz - uz * 1.15, Math.atan2(ux, uz), perp, 'band'));
+    }
+    return best;
+  }
+  startMove(index) {
+    const p = this.game.s.placed[index]; if (!p || p.t !== 'trichter' || !this.active) return false;
+    this.cancelMove(); this.moving = { index, p };
+    const o = this.objs[index]; if (o && o.node) o.node.setEnabled(false);
+    this.clearGhost(); this.hidePool(); return true;
+  }
+  cancelMove() {
+    if (!this.moving) return;
+    const o = this.objs[this.moving.index]; if (o && o.node) o.node.setEnabled(true);
+    this.moving = null; this.clearGhost(); this.snapDock = null;
+  }
+  updateMove(aim, camYaw, px, py, pz) {
+    const M = this.moving, p = M.p;
+    let yaw = camYaw + this.rot, lg = 0, A = aim;
+    const sn = this.hopperSnap(aim, yaw, p);
+    if (sn) { A = { ...aim, x: sn.x, y: sn.y + 0.02, z: sn.z, n: [0, 1, 0] }; yaw = sn.yaw; lg = sn.lg; }
+    this.snapDock = sn ? sn.dock : null;
+    const floor = A.n[1] > 0.55, reach = Math.hypot(A.x - px, A.z - pz) < 6.5 && Math.abs(A.y - py) < 4, own = this.canBuild(A.x, A.z);
+    const free = this.game.s.placed.every((q) => q === p || Math.hypot(q.x - A.x, q.z - A.z) > 0.45 || Math.abs(q.y - A.y) > 1);
+    const stand = !lg || this.grid.solid(A.x, A.y - 0.02 - lg - 0.12, A.z);
+    this.valid = floor && reach && own && free && stand;
+    this.reason = !own ? 'buildArea' : !floor ? 'notFloor' : !stand ? 'noStand' : !reach ? 'tooFar' : !free ? 'occupied' : '';
+    if (!this.ghost || this.ghostType !== 'trichter' || Math.abs(this.ghostH - lg) > 0.05) {
+      this.clearGhost();
+      this.ghost = buildPlaceable(this.scene, 'trichter', { ghostMat: this.ghostOk, lg });
+      this.ghostType = 'trichter'; this.ghostH = lg;
+    }
+    this.ghost.setEnabled(true); this.ghost.position.set(A.x, A.y - 0.02, A.z); this.ghost.rotation.y = yaw;
+    const gm = this.valid ? this.ghostOk : this.ghostBad;
+    for (const m of this.ghost.getChildMeshes()) m.material = gm;
+    this.target = { move: true, item: 'trichter', x: A.x, y: A.y - 0.02, z: A.z, yaw, lg };
+  }
+  // click while moving: set the hopper down (it keeps its load) and rebuild its model
+  moveClick() {
+    const M = this.moving, T = this.target; if (!M || !T || !T.move) return { ok: false, reason: 'invalid' };
+    if (!this.valid) return { ok: false, reason: this.reason || 'invalid' };
+    const r = this.game.dispatch({ type: 'moveObj', index: M.index, x: T.x, y: T.y, z: T.z, yaw: T.yaw, lg: T.lg });
+    if (!r.ok) return r;
+    const o = this.objs[M.index]; if (o) this.despawn(o);
+    this.objs[M.index] = this.spawn(M.p);
+    this.moving = null; this.clearGhost(); this.snapDock = null;
+    return { ok: true };
+  }
   // bucket elevator, 2nd step: the foot is set, the aimed height is where the head goes (shaft wall, a side tunnel, or the surface)
   updateBecherTop(it, count, aim) {
     const F = this.bechFoot;
@@ -889,7 +985,8 @@ export class Builder {
     }
     if (p.t === 'eimerzug') return this.eimerLegsOk(p.x, p.y, p.z, p.yaw);
     if (p.t === 'grubenlampe') { const n = decodeNormal(p.h); return this.grid.solid(p.x - n[0] * 0.15, p.y - n[1] * 0.15, p.z - n[2] * 0.15); }
-    return this.grid.solid(p.x, p.y - 0.12, p.z) || this.grid.solid(p.x + 0.15, p.y - 0.12, p.z) || this.grid.solid(p.x - 0.15, p.y - 0.12, p.z);
+    const sd = p.t === 'trichter' ? (p.lg || 0) : 0; // a raised hopper stands on its legs
+    return this.grid.solid(p.x, p.y - sd - 0.12, p.z) || this.grid.solid(p.x + 0.15, p.y - sd - 0.12, p.z) || this.grid.solid(p.x - 0.15, p.y - sd - 0.12, p.z);
   }
   static checked(t) { return t !== 'band' && t !== 'aufzug' && t !== 'tbm' && !isVehicle(t); }
   // Built things never vanish by themselves: a dig that would take the ground from under one is refused.

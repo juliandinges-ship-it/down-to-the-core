@@ -51,4 +51,48 @@ check(ps.dock === 'trichter', 'Steilband dockt an den Trichter an');
 const bw = { t: 'becherwerk', x: X + 6, y: y0 - 8, z: Z, yaw: Math.PI / 2, len: 8, load: { erde: 100 } }; // out 1.15 m in front, 8 m up: at X+7.15
 const H2 = { t: 'trichter', x: X + 7.15, y: y0, z: Z, yaw: 0, load: {} };
 check(L.targetOf(bw, [bw, H2]) && L.targetOf(bw, [bw, H2]).node === H2, 'Becherwerk-Kopf liefert in einen Trichter');
+
+// ---- step 2/3: outlet onto the middle of a belt, snapping, moving ----
+const gnd = (x, z) => { const r = g.raycast(x, 80, z, 0, -1, 0, 200, 0.03); return r ? r.y : g.heightAt(x, z); };
+const X3 = 80, Z3 = 80, yg = gnd(X3, Z3);
+const belt = { t: 'band', x: X3, y: yg, z: Z3, yaw: Math.PI / 2, len: 10, h: 0, load: {} };      // runs east–west, centre line z = Z3
+const sink = { t: 'trichter', x: X3 + 5 + 0.5, y: yg, z: Z3, yaw: 0, load: {} };                    // belt end over its mouth
+s.placed.push(belt, sink);
+const hop = { t: 'trichter', x: X3 - 1.5, y: yg, z: Z3 - 1.15, yaw: 0, load: { erde: 200 } };       // beside the belt, outlet (0.9 m ahead, +z) on the centre line
+s.placed.push(hop);
+const tg = L.targetOf(hop, L.nodes());
+check(tg && tg.node === belt && tg.mid, 'Trichter neben dem Band: Ausgang liegt auf der Bandmitte → Ziel ist das Band (mitten, nicht am Anfang)');
+let moved = 0; for (let t = 0; t < 60; t += 0.25) L.tick(0.25);
+check(sum(hop.load) < 1 && sum(sink.load) > 150, 'Material wandert vom Trichter mitten aufs Band und zum Ende (' + sum(sink.load).toFixed(0) + ' kg am Ende)');
+// a belt that feeds the hopper is not fed back by it
+const hop2 = { t: 'trichter', x: X3 + 40, y: yg, z: Z3 + 40, yaw: 0, load: {} };
+const feed = { t: 'band', x: X3 + 40, y: yg, z: Z3 + 40 + 0.8 + 1, yaw: Math.PI, len: 2, h: 0, load: {} }; // ends 0.8 m from the hopper centre, on its outlet side
+s.placed.push(hop2, feed);
+const t2 = L.targetOf(hop2, L.nodes());
+check(!t2 || t2.node !== feed, 'ein Band, das in den Trichter liefert, wird nicht zurückgespeist');
+
+// snapping (aim near the belt start / a free end / the middle)
+const aimAt = (x, z) => ({ x, y: gnd(x, z), z, n: [0, 1, 0] });
+const sn1 = B.hopperSnap(aimAt(X3 + 1, Z3 - 2), 0, hop);
+check(sn1 && sn1.dock === 'band' && Math.abs(sn1.z - (Z3 - 1.15)) < 0.05 && Math.abs(sn1.x - (X3 + 1)) < 0.05, 'Magnet: neben dem Band rastet der Trichter mit dem Ausgang auf die Bandmitte ein');
+check(sn1 && Math.abs(Math.sin(sn1.yaw) * 0 + Math.cos(sn1.yaw) - 1) < 0.01, 'und dreht sich dabei zum Band (Ausgang zeigt auf die Mittellinie)');
+// raised belt: stand grows
+const yh = gnd(X3 + 20, Z3 - 1.15) + 3;
+const hi = { t: 'band', x: X3 + 20, y: yh, z: Z3, yaw: Math.PI / 2, len: 10, h: 0, load: {}, lg: 3 };
+s.placed.push(hi);
+const sn2 = B.hopperSnap(aimAt(X3 + 20, Z3 - 2), 0, hop);
+check(sn2 && Math.abs(sn2.y - yh) < 0.05 && sn2.lg > 2.5 && sn2.lg < 3.5, 'Band in 3 m Höhe: Trichter bekommt ein Gestell von ca. 3 m (' + (sn2 ? sn2.lg : '–') + ')');
+check(B.hopperSnap(aimAt(X3 + 90, Z3 + 90), 0, hop) === null, 'weit weg von allem: kein Magnet');
+// the raised hopper is supported by its stand, the stand follows the dug ground
+const raised = { t: 'trichter', x: sn2.x, y: sn2.y, z: sn2.z, yaw: sn2.yaw, lg: sn2.lg, load: {} };
+check(B.supported(raised), 'Trichter mit Gestell steht sicher (Boden unter dem Gestell)');
+raised.lg = 1; check(!B.supported(raised), 'endet das Gestell in der Luft (Boden weggegraben), gilt er als nicht gestützt – Graben darunter wird verweigert');
+
+// moving: command keeps the load, sets position/heading/stand
+const before = JSON.stringify(hop.load);
+const mv = game.dispatch({ type: 'moveObj', index: s.placed.indexOf(hop), x: X3 + 2, y: yg, z: Z3 + 6, yaw: 1.5, lg: 0 });
+check(mv.ok && hop.x === X3 + 2 && hop.yaw === 1.5 && JSON.stringify(hop.load) === before && hop.lg === undefined, 'Verschieben: neue Lage, Inhalt bleibt');
+check(!game.dispatch({ type: 'moveObj', index: s.placed.indexOf(belt), x: 0, y: 0, z: 0, yaw: 0 }).ok, 'nur Trichter lassen sich verschieben');
+s.items.trichter = 2; const pl2 = game.dispatch({ type: 'place', item: 'trichter', x: X3 + 3, y: yg + 3, z: Z3 + 30, yaw: 0, lg: 3 });
+check(pl2.ok && pl2.p.lg === 3, 'Aufstellen mit Gestellhöhe wird gespeichert');
 done();

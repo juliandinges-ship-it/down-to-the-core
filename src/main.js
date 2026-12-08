@@ -559,6 +559,12 @@ async function buildGame(state) {
         if (!builder.active && (game.held() || rig.digT >= 0 || wasClimbing || rig.barrowAnim)) ui.toast(t('buildBusy'), 'bad');
         else { builder.toggle(); ui.toast(builder.active ? t('buildMode') : t('buildMode') + ' ✕'); }
       }
+      if (playing && input.hitAction('move') && !builder.moving && builder.hoverIndex >= 0 && s.placed[builder.hoverIndex] && s.placed[builder.hoverIndex].t === 'trichter') {
+        // move a hopper: works from normal play too (switches into build mode) – only with free hands
+        const hi = builder.hoverIndex;
+        if (!builder.active && (game.held() || rig.digT >= 0 || wasClimbing || rig.barrowAnim)) ui.toast(t('buildBusy'), 'bad');
+        else { if (!builder.active) builder.toggle(true); if (builder.startMove(hi)) sfx.click(); }
+      }
       if (builder.active && game.held()) builder.toggle(false);
       if (builder.active) {
         for (let i = 0; i < 5; i++) if (input.hit('Digit' + (i + 1))) builder.selectGroup(i);
@@ -744,7 +750,10 @@ async function buildGame(state) {
       marker.isVisible = false; ui.target('', null);
       const it = builder.selected();
       const routeItem = !!it && (it.id === 'gleis' || it.id === 'band' || it.id === 'steilband');
-      if (playing && input.mouseHit && builder.target) {
+      if (playing && input.mouseHit && builder.moving) {
+        const r = builder.moveClick();
+        if (r.ok) sfx.click(); else { ui.toast(t('fail_' + r.reason) || '', 'bad'); sfx.error(); }
+      } else if (playing && input.mouseHit && builder.target) {
         if (routeItem) {
           const r = builder.valid ? builder.routeClick() : null;
           if (r === 'start') sfx.click();
@@ -758,7 +767,7 @@ async function buildGame(state) {
         } else if (builder.valid) game.dispatch({ type: 'place', ...builder.target });
         else { ui.toast(t('fail_' + builder.reason) || '', 'bad'); sfx.error(); }
       }
-      if (playing && (builder.route || builder.bechFoot) && (input.rightHit || input.hitAction('action2'))) { builder.cancelRoute(); sfx.click(); }
+      if (playing && (builder.route || builder.bechFoot || builder.moving) && (input.rightHit || input.hitAction('action2'))) { builder.cancelRoute(); sfx.click(); }
       if (playing && input.hitAction('pickup') && builder.hoverIndex >= 0) {
         // Shift+X: the whole line (all connected track pieces / belts)
         const idx = input.down('sprint') ? builder.lineOf(builder.hoverIndex) : [builder.hoverIndex];
@@ -777,7 +786,9 @@ async function buildGame(state) {
       const hov = hp ? `<span class="help"><b>${K('pickup')}</b> ${tn(PLACEABLES.find((x) => x.id === hp.t).name)} ${t('pickUpHint').replace(/^X: ?/, '')}${lineable ? ` · <b>${K('sprint')}+${K('pickup')}</b> ${t('removeLine')}` : ''}</span>` : '';
       const rt = routeItem ? `<span class="help">${builder.route ? `${t('routeTarget')} · ${(builder.routeLen || 0).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 1 })} m${builder.selId === 'band' && builder.routeSlope >= 1 ? ` · ${t('slope')} ${Math.round(builder.routeSlope)}°` : ''}${builder.routeCost > 0 ? ' · ' + t('routeBuy') + ' ' + eur(builder.routeCost) : ''}${builder.routeDock ? ` · <b class="dock">⚓ ${t('dockOn')} ${dockName(builder.routeDock)}</b>` : ''} · <b>${t('rightClick')}/${K('action2')}</b> ${t('routeEnd')}` : `${builder.routeDock ? `<b class="dock">⚓ ${t('dockFrom')} ${dockName(builder.routeDock)}</b> · ` : ''}${t('routeStartHint')}`}</span>` : '';
       const bt = it && it.id === 'becherwerk' ? `<span class="help">${builder.bechFoot ? `${t('bechTop')} · ${(builder.bechLen || 0).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 1 })} m · <b>${t('rightClick')}/${K('action2')}</b> ${t('routeEnd')}` : t('bechFootHint')}</span>` : '';
-      ui.buildbar(`${slots}<div class="binfo">${why}${rt}${bt}${hov}</div><div class="help">${t('buildHelp')}</div>`);
+      const dk = (it && it.id === 'trichter' || builder.moving) && builder.snapDock ? `<span class="help"><b class="dock">⚓ ${t('dockOn')} ${dockName(builder.snapDock)}</b></span>` : '';
+      const mv = builder.moving ? `<span class="help">${t('moveBar')}</span>` : (hp && hp.t === 'trichter' ? `<span class="help"><b>${K('move')}</b> ${t('moveHint')}</span>` : '');
+      ui.buildbar(`${slots}<div class="binfo">${why}${rt}${bt}${dk}${mv}${hov}</div><div class="help">${t('buildHelp')}</div>`);
     } else ui.buildbar(null);
     if (!builder.active && aim && aim.inReach) {
       const own = gen.insideProperty(aim.x, aim.z);
@@ -940,6 +951,7 @@ async function buildGame(state) {
     if (!builder.active && builder.hoverIndex >= 0) {
       const hp = s.placed[builder.hoverIndex], nm = tn(PLACEABLES.find((x) => x.id === hp.t).name);
       const lineable = hp.t === 'band' || hp.t === 'gleis' || hp.t === 'gleis_kurve';
+      if (hp.t === 'trichter') pr.push([K('move'), t('moveHint')]);
       pr.push([K('pickup'), `${nm} ${t('pickUpHint').replace(/^X: ?/, '')}${lineable ? ` · ${K('sprint')}+${K('pickup')} ${t('removeLine')}` : ''}`]);
       if (playing && input.hitAction('pickup')) {
         const idx = lineable && input.down('sprint') ? builder.lineOf(builder.hoverIndex) : [builder.hoverIndex];

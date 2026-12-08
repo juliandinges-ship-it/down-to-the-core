@@ -2,10 +2,10 @@
 export const DEFAULT_BINDINGS = {
   forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', sprint: 'ShiftLeft', jump: 'Space', crouch: 'KeyC',
   interact: 'KeyE', action2: 'KeyQ', container: 'KeyG', lamp: 'KeyF', build: 'KeyB', rotate: 'KeyR', pickup: 'KeyX',
-  inventory: 'Tab', map: 'KeyM', geologist: 'KeyV', handbook: 'KeyH', view: 'KeyP', fps: 'F3',
+  inventory: 'Tab', map: 'KeyM', geologist: 'KeyV', move: 'KeyT', handbook: 'KeyH', view: 'KeyP', fps: 'F3',
 };
 // order + groups for the settings menu (fps stays on F3)
-export const BINDING_ORDER = ['forward', 'back', 'left', 'right', 'sprint', 'jump', 'crouch', 'interact', 'action2', 'container', 'lamp', 'build', 'rotate', 'pickup', 'inventory', 'map', 'geologist', 'handbook', 'view'];
+export const BINDING_ORDER = ['forward', 'back', 'left', 'right', 'sprint', 'jump', 'crouch', 'interact', 'action2', 'container', 'lamp', 'build', 'rotate', 'pickup', 'move', 'inventory', 'map', 'geologist', 'handbook', 'view'];
 const KEYS_STORE = 'dttc_keys';
 // readable name of a key code: KeyE → E, ShiftLeft → Shift, Digit1 → 1 …
 export function keyLabel(code, lang = 'de') {
