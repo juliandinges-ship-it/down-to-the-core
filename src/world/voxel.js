@@ -141,6 +141,25 @@ export class VoxelGrid {
 
   solid(x, y, z) { return this.sample(x, y, z) > 0; }
 
+  // Dry run of dig(): fn() sees the field as it would be after the dig, then everything is as before.
+  previewDig(cx, cy, cz, R, amount, fn) {
+    const vs = this.vs, over = new Map(), W = this.nx + 1, H = this.ny + 1;
+    const i0 = Math.max(0, Math.floor((cx - R - this.x0) / vs)), i1 = Math.min(this.nx, Math.ceil((cx + R - this.x0) / vs));
+    const j0 = Math.max(this.coreJ + 1, Math.floor((cy - R - this.y0) / vs)), j1 = Math.min(this.ny, Math.ceil((cy + R - this.y0) / vs));
+    const k0 = Math.max(0, Math.floor((cz - R - this.z0) / vs)), k1 = Math.min(this.nz, Math.ceil((cz + R - this.z0) / vs));
+    for (let k = k0; k <= k1; k++) for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const f = 1 - Math.hypot(this.x0 + i * vs - cx, this.y0 + j * vs - cy, this.z0 + k * vs - cz) / R;
+      if (f <= 0) continue;
+      const s = f * f * (3 - 2 * f), old = this.pv(i, j, k);
+      const nv = amount > 0 ? Math.max(-1, old - amount * s) : Math.min(2, old - amount * s);
+      if (nv !== old) over.set((k * H + j) * W + i, nv);
+    }
+    if (!over.size) return fn();
+    const base = Object.getPrototypeOf(this).pv;
+    this.pv = (i, j, k) => { const v = over.get((k * H + j) * W + i); return v === undefined ? base.call(this, i, j, k) : v; };
+    try { return fn(); } finally { delete this.pv; }
+  }
+
   // Remove material with a smooth spherical falloff. Returns changed point bbox or null.
   dig(cx, cy, cz, R, amount) {
     const vs = this.vs;

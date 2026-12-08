@@ -397,6 +397,9 @@ export class Game {
         const sense = BULK.has(mat) || mat === 'erde' || mat === 'lehm' || mat === 'sand' || mat === 'kies' ? 1 : 1 + 0.03 * (s.skills.erzgespuer || 0);
         const kg = r3(Math.min(free, t.kg * hf * (1 + 0.12 * s.skills.kraft) * (1 + 0.05 * this.perk('bergmann')) * sense));
         const amount = t.depth * Math.min(1, kg / (t.kg * hf * (1 + 0.12 * s.skills.kraft) * (1 + 0.05 * this.perk('bergmann'))));
+        // built things never vanish: a dig that would take the ground from under one is refused
+        const under = this.world.undermines && this.world.undermines(x, y, z, t.radius, amount * (M.hardness === 3 ? 0.8 : 1));
+        if (under) return this.fail('undermine', { what: under });
         if (!this.world.dig(x, y, z, t.radius, amount * (M.hardness === 3 ? 0.8 : 1))) return this.fail('nothing');
         s.digs.push([r3(x), r3(y), r3(z), t.radius, r3(amount * (M.hardness === 3 ? 0.8 : 1))]);
         this.caveDug(x, y, z, t.radius, mat);

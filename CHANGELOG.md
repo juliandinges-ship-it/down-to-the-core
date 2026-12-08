@@ -26,6 +26,7 @@
 - **Ducken** (C halten): niedrige Haltung, langsamer, kein Sprinten/Springen, Kamera tiefer; passt durch Tunnel ab ca. 1,2 m Höhe, Aufstehen nur mit genug Kopffreiheit
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
+- **Gebautes verschwindet nicht mehr von selbst:** Gräbst du unter einem Förderband, bleibt es stehen und bekommt ein Gestell bis zum neuen Boden (bis 8 m) – vorher wanderte das ganze Bandstück zurück ins Lager, sobald unter seiner Mitte gegraben wurde (Lücken in der Strecke, „Ausgang staut sich“). Bei allem anderen (Trichter, Maschinen, Gleise, Leitern, Stempel, Lampen …) wird das Graben verweigert, wenn es den Boden darunter wegnehmen würde: „Darunter steht … – erst abbauen (X), dann hier graben.“
 - **Neu: Annahme am Rohstoffankauf** (ersetzt die Übergabestation): ein Abwurfschacht mit Gitterrost neben der Waage. Förderbänder docken **von jeder Seite** an (Ziel irgendwo auf den Rost setzen, das Band endet darüber), Loren kippen mit Q hinein, Behälter mit E. Alles wird sofort zum **vollen Preis** verkauft
 - **Aufzug gibt oben aufs Förderband ab:** Ein Band, das oben neben dem Schacht beginnt, nimmt die Ladung ab (der Bandstart rastet am Aufzug ein). So läuft es Grube → Aufzug → Band → Annahme
 - **Übergabestation gestrichen**, ebenso die **Verkaufsgebühr** (vorher 8 %). Alte Spielstände: gebaute und gelagerte Stationen werden entfernt und mit je 1.500 € erstattet (Hinweis beim Laden). Ziel „Übergabestation aufstellen“ → „Material in die Annahme liefern“

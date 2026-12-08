@@ -254,12 +254,13 @@ async function buildGame(state) {
     canBuild: (x, z) => Math.hypot(x, z) < 140, // building is allowed around the property too (digging only on it)
     depthAt: (x, y, z) => grid.heightAt(x, z) - y,
     ceilingAbove: (x, y, z, max) => !!grid.raycast(x, y, z, 0, 1, 0, max, 0.1),
+    undermines: (x, y, z, R, a) => builder.undermines(x, y, z, R, a),
     sellPit: { x: LAYOUT.sellPit.x, y: grid.heightAt(LAYOUT.sellPit.x, LAYOUT.sellPit.z), z: LAYOUT.sellPit.z },
   };
   const game = new Game(state, world);
   const piles = [];
   game.on((ev) => {
-    if (ev.type === 'fail' && ev.reason && t('fail_' + ev.reason)) { ui.toast(t('fail_' + ev.reason), 'bad'); if (ev.reason !== 'cooldown') sfx.error(); }
+    if (ev.type === 'fail' && ev.reason && t('fail_' + ev.reason)) { const it = ev.what && PLACEABLES.find((x) => x.id === ev.what); ui.toast(t('fail_' + ev.reason).replace('{what}', it ? tn(it.name) : ''), 'bad'); if (ev.reason !== 'cooldown') sfx.error(); }
     if (ev.type === 'sold') { ui.toast(`${t('sold')}: ${fmtKg(ev.kg)} → ${eur(ev.total)}`, 'good'); sfx.coins(); }
     if (ev.type === 'bought' || ev.type === 'skill') sfx.buy();
     if (ev.type === 'bought' && /^grund\d$/.test(ev.id)) {

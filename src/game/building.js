@@ -746,23 +746,44 @@ export class Builder {
     return floors;
   }
 
-  // Objects whose ground was dug away go back to storage.
+  // Does an object stand on solid ground? (belts, lifts, TBM and vehicles are not checked – see checkSupport)
+  supported(p) {
+    if (isTrack(p.t)) {
+      // a track needs ground under its middle and at least one end
+      const L = pieceLen(p), pts = [0.15, L / 2, L - 0.15].map((sv) => pointAt(p, sv));
+      const ok = pts.map((P) => this.grid.solid(P.x, P.y - 0.15, P.z) || this.grid.solid(P.x, P.y - 0.3, P.z));
+      return ok[1] && (ok[0] || ok[2]);
+    }
+    if (p.t === 'grubenlampe') { const n = decodeNormal(p.h); return this.grid.solid(p.x - n[0] * 0.15, p.y - n[1] * 0.15, p.z - n[2] * 0.15); }
+    return this.grid.solid(p.x, p.y - 0.12, p.z) || this.grid.solid(p.x + 0.15, p.y - 0.12, p.z) || this.grid.solid(p.x - 0.15, p.y - 0.12, p.z);
+  }
+  static checked(t) { return t !== 'band' && t !== 'aufzug' && t !== 'tbm' && !isVehicle(t); }
+  // Built things never vanish by themselves: a dig that would take the ground from under one is refused.
+  // Returns the type of the first object that would lose its footing, or null.
+  undermines(x, y, z, R, amount) {
+    if (!this.grid.previewDig) return null;
+    const near = this.game.s.placed.filter((p) => Builder.checked(p.t) && Math.hypot(p.x - x, p.z - z) < R + 6 && Math.abs(p.y - y) < R + 4 && this.supported(p));
+    if (!near.length) return null;
+    return this.grid.previewDig(x, y, z, R, amount, () => { const q = near.find((p) => !this.supported(p)); return q ? q.t : null; });
+  }
+  // After digging: belts are never removed – their trestle reaches down to the new ground (at most BELT_MAX_LEG).
+  // Other things whose ground is gone anyway (old saves, cave-ins) go back to storage as before.
   checkSupport(game) {
     for (let i = game.s.placed.length - 1; i >= 0; i--) {
       const p = game.s.placed[i];
-      if (p.t === 'aufzug' || p.t === 'tbm' || isVehicle(p.t)) continue; // shafts on purpose / carts sit on the track
-      if (isTrack(p.t)) {
-        // a track falls when the ground under its middle or both ends is dug away
-        const L = pieceLen(p), pts = [0.15, L / 2, L - 0.15].map((sv) => pointAt(p, sv));
-        const ok = pts.map((P) => this.grid.solid(P.x, P.y - 0.15, P.z) || this.grid.solid(P.x, P.y - 0.3, P.z));
-        if (!ok[1] || (!ok[0] && !ok[2])) game.dispatch({ type: 'unplace', index: i, auto: true });
-        continue;
-      }
-      if (p.t === 'grubenlampe') { const n = decodeNormal(p.h); if (!this.grid.solid(p.x - n[0] * 0.15, p.y - n[1] * 0.15, p.z - n[2] * 0.15)) game.dispatch({ type: 'unplace', index: i, auto: true }); continue; }
-      if (!this.grid.solid(p.x, p.y - 0.12, p.z) && !this.grid.solid(p.x + 0.15, p.y - 0.12, p.z) && !this.grid.solid(p.x - 0.15, p.y - 0.12, p.z)) {
-        game.dispatch({ type: 'unplace', index: i, auto: true });
-      }
+      if (p.t === 'band') { this.fitTrestle(p, i); continue; }
+      if (!Builder.checked(p.t)) continue; // shafts on purpose / carts sit on the track
+      if (!this.supported(p)) game.dispatch({ type: 'unplace', index: i, auto: true });
     }
+  }
+  // belt: leg length = distance from the belt centre down to the ground (ground belts keep their short legs while the ground holds)
+  fitTrestle(p, i) {
+    const hit = this.grid.raycast(p.x, p.y + 0.35, p.z, 0, -1, 0, BELT_MAX_LEG + 0.4, 0.03);
+    const gap = hit ? Math.max(0, p.y - hit.y) : BELT_MAX_LEG;
+    const lg = gap < 0.12 ? 0 : Math.min(BELT_MAX_LEG, gap);
+    if (Math.abs(lg - (p.lg || 0)) < 0.1) return;
+    p.lg = Math.round(lg * 100) / 100;
+    if (this.objs && this.objs[i] && this.scene) { this.despawn(this.objs[i]); this.objs[i] = this.spawn(p); }
   }
 
   // Ladder the player can climb right now (or null). Player stands in front of the ladder.
