@@ -49,8 +49,24 @@ export class Builder {
     for (const p of game.s.placed) this.objs.push(this.spawn(p));
   }
 
+  // belt joints: where two belts meet at a bend or a change of slope, the later-built one gets a joint drum
+  // over the seam (each joint exactly once, also after loading – the order in placed decides)
+  beltJoints(p) {
+    const placed = this.game.s.placed, me = placed.indexOf(p), P = ports(p), J = { hubIn: false, hubOut: false };
+    const dir = (q) => [Math.sin(q.yaw), Math.cos(q.yaw), (q.h || 0) / (q.len || 2)];
+    const bent = (a, b) => { const A = dir(a), B = dir(b); return A[0] * B[0] + A[1] * B[1] < 0.9994 || Math.abs(A[2] - B[2]) > 0.02; };
+    for (let i = 0; i < (me < 0 ? placed.length : me); i++) {
+      const q = placed[i]; if (q.t !== 'band' || q === p) continue;
+      const Q = ports(q), near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z) < 0.15 && Math.abs(a.y - b.y) < 0.15;
+      if (near(Q.out, P.in) && bent(q, p)) J.hubIn = true;
+      if (near(P.out, Q.in) && bent(p, q)) J.hubOut = true;
+    }
+    return J;
+  }
+
   spawn(p) {
-    const node = buildPlaceable(this.scene, p.t, { h: p.h, lg: p.lg, len: p.len, r: p.r, a: p.a });
+    const J = p.t === 'band' ? this.beltJoints(p) : {};
+    const node = buildPlaceable(this.scene, p.t, { h: p.h, lg: p.lg, len: p.len, r: p.r, a: p.a, ...J });
     // static objects: parts merged per material (fewer draw calls), world matrix frozen
     const isStatic = STATIC_TYPES.has(p.t);
     if (isStatic) mergeUnder(node, true);
@@ -67,7 +83,7 @@ export class Builder {
       // three little lumps that ride along when the belt carries something
       const lp = (node.metadata && node.metadata.tilt) || node;
       const bl = p.len || 2, nl = Math.max(3, Math.round(bl * 1.5)); o.halfL = bl / 2;
-      o.lumps = Array.from({ length: nl }, (_, i) => i).map((i) => { const b = BABYLON.MeshBuilder.CreateSphere('lump', { diameter: 0.22, segments: 4 }, this.scene); b.parent = lp; b.position.set(0, 0.6, -bl / 2 + i * bl / nl); b.scaling.y = 0.6; b.isVisible = false; b.isPickable = false; return b; });
+      o.lumps = Array.from({ length: nl }, (_, i) => i).map((i) => { const b = BABYLON.MeshBuilder.CreateSphere('lump', { diameter: 0.22, segments: 4 }, this.scene); b.parent = lp; b.position.set(0, lp === node ? 0.6 : 0.1, -bl / 2 + i * bl / nl); b.scaling.y = 0.6; b.isVisible = false; b.isPickable = false; return b; });
     }
     if (['generator', 'verteiler', 'windrad', 'akku', 'geothermie'].includes(p.t)) { o.collider = { x: p.x, z: p.z, r: { generator: 0.55, verteiler: 0.18, windrad: 0.5, akku: 0.5, geothermie: 1.6 }[p.t], prop: true }; this.col.push(o.collider); }
     if (p.t === 'aufzug') {

@@ -425,18 +425,23 @@ export function buildLogistics(scene, type, ghost, opts = {}) {
     box('hChute', 0.35, 0.12, 0.7, root, [0, 0.72, 0.45], g(m.steelDark), [-0.25, 0, 0], cast);
   } else if (type === 'band') {
     // belt of any length L: the body sits in a tilted child (rise h over L horizontal); trestles stay vertical down to the ground
-    const L = opts.len || 2, T = new BABYLON.TransformNode('bTilt', scene); T.parent = root;
+    // the tilt pivots at belt height (y 0.5), so the belt surface ends exactly at the ports – no seam on slopes
+    const L = opts.len || 2, T = new BABYLON.TransformNode('bTilt', scene); T.parent = root; T.position.y = 0.5;
     root.metadata = { ...(root.metadata || {}), tilt: T };
     setBeltSlope(root, opts.h || 0, L, L);
-    box('bFrameL', 0.06, 0.12, L, T, [-0.33, 0.45, 0], g(m.steelDark), null, cast);
-    box('bFrameR', 0.06, 0.12, L, T, [0.33, 0.45, 0], g(m.steelDark), null, cast);
-    box('bBelt', 0.6, 0.04, L, T, [0, 0.5, 0], g(beltMat), null, cast);
-    for (const z of [-L / 2 + 0.05, L / 2 - 0.05]) cyl('bRoll', 0.12, 0.12, 0.66, T, [0, 0.46, z], g(m.steel), [0, 0, Math.PI / 2], 10, cast);
+    box('bFrameL', 0.06, 0.12, L, T, [-0.33, -0.05, 0], g(m.steelDark), null, cast);
+    box('bFrameR', 0.06, 0.12, L, T, [0.33, -0.05, 0], g(m.steelDark), null, cast);
+    box('bBelt', 0.6, 0.04, L, T, [0, 0, 0], g(beltMat), null, cast);
+    for (const z of [-L / 2 + 0.05, L / 2 - 0.05]) cyl('bRoll', 0.12, 0.12, 0.66, T, [0, -0.04, z], g(m.steel), [0, 0, Math.PI / 2], 10, cast);
+    // joint drum over a bend / change of slope: covers the wedge between the two belts
+    const hub = (z, y) => { cyl('bHub', 0.78, 0.78, 0.14, root, [0, y - 0.045, z], g(m.steelDark), null, 20, cast); cyl('bHubTop', 0.62, 0.62, 0.02, root, [0, y + 0.03, z], g(beltMat), null, 20, cast); };
+    if (opts.hubIn) hub(-L / 2, 0.5 - (opts.h || 0) / 2);
+    if (opts.hubOut) hub(L / 2, 0.5 + (opts.h || 0) / 2);
     const lg = Math.max(0, opts.lg || 0);
     if (Math.abs(opts.h || 0) < 0.05 && lg < 0.05) {
       // on the ground: a pair of short legs about every 2 m
       const nLeg = Math.max(2, Math.round(L / 2) + 1);
-      for (let i = 0; i < nLeg; i++) { const z = -L / 2 + 0.2 + (L - 0.4) * i / (nLeg - 1); for (const x of [-0.3, 0.3]) box('bLeg', 0.05, 0.42, 0.05, T, [x, 0.21, z], g(m.steelDark), null, cast); }
+      for (let i = 0; i < nLeg; i++) { const z = -L / 2 + 0.2 + (L - 0.4) * i / (nLeg - 1); for (const x of [-0.3, 0.3]) box('bLeg', 0.05, 0.42, 0.05, T, [x, -0.29, z], g(m.steelDark), null, cast); }
     } else {
       // inclined / raised belt: a trestle in the middle, down to the ground
       const H = lg + 0.42;

@@ -26,6 +26,7 @@
 - **Ducken** (C halten): niedrige Haltung, langsamer, kein Sprinten/Springen, Kamera tiefer; passt durch Tunnel ab ca. 1,2 m Höhe, Aufstehen nur mit genug Kopffreiheit
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
+- **Bänder ohne Spalt:** Schräge Bänder kippen jetzt um die Bandoberfläche statt um den Boden – die Enden liegen genau aneinander (vorher um bis zu 0,5 · sin(Steigung) verschoben). An Knicken und Steigungswechseln sitzt eine Gelenktrommel über der Fuge (auch bei alten Bändern und beim Andocken, genau eine pro Fuge). Test erweitert
 - **Freie Strecken statt 2-m-Teile:** Bänder und Gleise haben jede Länge. Klick auf den Start, jeder weitere Klick baut bis dorthin und die Strecke geht am Ende weiter (Knick beim Band, automatische Kurve r = 3 m beim Gleis). Rechtsklick/Q beendet. Bis 60 m pro Klick
 - **Meterpreise:** Förderband 30 €/m, Gleis 20 €/m; im Laden in 10-m-Rollen, Lager in Metern; Abbauen gibt die Meter zurück. Alte Spielstände werden umgerechnet (Band = 2 m, Gleis = 2 m, Kurve ≈ 3,1 m), alte Teile funktionieren weiter. Die einzelne Gleiskurve entfällt im Menü
 - **Andocken:** Start rastet großzügig (2,2 m) an freien Bandenden und Ausgängen ein, das Ziel an Eingängen, Bandanfängen und Aufzugsplattformen; die Baubar zeigt ⚓ „setzt fort an …“ / „dockt an …“. Nach dem Andocken ist die Strecke fertig

@@ -32,6 +32,8 @@ aimAt(x0 + 6, z0 + 11, x0, z0 + 7); click();
 const nodes = logi.nodes();
 let chain = 0, cur = belts()[0]; while (cur && chain < 20) { const tg = logi.targetOf(cur, nodes); cur = tg && tg.node; chain++; }
 check(chain === belts().length, 'Knick: Bänder übergeben aneinander (' + belts().length + ' Stück verbunden)');
+const bs = belts();
+check(B.beltJoints(bs[1]).hubIn && !B.beltJoints(bs[0]).hubIn && !B.beltJoints(bs[0]).hubOut, 'Knick: genau eine Gelenktrommel über der Fuge (am später gebauten Band)');
 B.cancelRoute();
 // ---- docking: start right next to the free end of the existing line
 const last = belts().find((p) => !logi.targetOf(p, logi.nodes()));
@@ -51,6 +53,7 @@ const rr = B.routeClick(); game.dispatch({ type: 'placeMany', pieces: rr.many })
 check(!B.route, 'nach dem Andocken ist die Strecke fertig');
 const feeder = belts()[belts().length - 1];
 check(logi.targetOf(feeder, logi.nodes()) && logi.targetOf(feeder, logi.nodes()).node === first, 'zuführendes Band übergibt an den Bandanfang');
+check(B.beltJoints(feeder).hubOut, 'angedocktes Band bekommt die Gelenktrommel an seinem Ende');
 
 // ---- tracks: free start, then a bend → a curve appears by itself, all connected
 sel('gleis');
