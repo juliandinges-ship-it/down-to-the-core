@@ -456,6 +456,8 @@ export class UI {
       f.innerHTML = `
         <h3>${t('settings')}</h3>
         <label>${t('sensitivity')} <input type="range" min="0.3" max="3" step="0.05" value="${st.sens}" data-k="sens"></label>
+        <label>${t('viewSetting')} <select data-k="view"><option value="fp" ${st.view !== 'tp' ? 'selected' : ''}>${t('viewFp')}</option><option value="tp" ${st.view === 'tp' ? 'selected' : ''}>${t('viewTp')}</option></select></label>
+        <label>${t('fovSetting')} <span class="fovv">${Math.round(st.fov || 60)}°</span> <input type="range" min="45" max="85" step="1" value="${st.fov || 60}" data-k="fov"></label>
         <label class="chk"><input type="checkbox" ${st.invertY ? 'checked' : ''} data-k="invertY"> ${t('invertY')}</label>
         <label>${t('graphics')} <select data-k="quality">${['ultra', 'hoch', 'mittel', 'niedrig'].map((q) => `<option value="${q}" ${st.quality === q ? 'selected' : ''}>${t(q)}</option>`).join('')}</select></label>
         <label class="chk"><input type="checkbox" ${st.dynRes ? 'checked' : ''} data-k="dynRes"> ${t('dynRes')}</label>
@@ -488,6 +490,7 @@ export class UI {
           const k = inp.dataset.k;
           st[k] = inp.type === 'checkbox' ? inp.checked : inp.type === 'range' ? parseFloat(inp.value) : inp.value;
           st.save(); cb.settingsChanged(k);
+          if (k === 'fov') { const sp = inp.parentElement.querySelector('.fovv'); if (sp) sp.textContent = Math.round(st.fov) + '°'; }
           if (k === 'lang') { setLang(st.lang); this.refresh(); }
         };
       });

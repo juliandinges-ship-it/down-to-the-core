@@ -26,6 +26,10 @@
 - **Ducken** (C halten): niedrige Haltung, langsamer, kein Sprinten/Springen, Kamera tiefer; passt durch Tunnel ab ca. 1,2 m Höhe, Aufstehen nur mit genug Kopffreiheit
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
+- **Neu: Ich-Perspektive** (Standard): Kamera auf Augenhöhe, die Figur wird ausgeblendet, vorne sieht man Hände/Arme mit dem Werkzeug (zeichnen sich nie in Wände hinein). **Taste P** (frei belegbar) bzw. Menü → „Ansicht“ wechselt zur Schulterkamera
+  - Eigene Bewegungen je Werkzeug: Hände/Kelle schöpfen, Schaufel/Spaten stechen und heben, Spitzhacke holt aus und schlägt zu, Presslufthammer/Bohrer rütteln; Hände wippen beim Laufen, Kamera wippt leicht mit
+  - Zweihändig bei Schaufel, Spaten, Spitzhacke, Hammer und Bohrern; Eimer hängt in der linken Hand; auf der Leiter greifen beide Hände abwechselnd; mit der Schubkarre sieht man Unterarme und Hände an den Griffen
+  - Menü: **Sichtfeld**-Regler (45–85°, Standard 60°)
 - Material auf dem Band: Farbe korrigiert (war viel zu hell/beige, jetzt erdbraun usw.), Haufen dichter, unterschiedlich groß und unregelmäßig statt gleichmäßiger flacher Scheiben
 - **Größere Löcher pro Schlag:** Jeder Schlag nimmt sichtbar mehr Boden weg (Radius ×1,2, Tiefe ×2 – in einer Grube ca. 2–2,7× schneller in die Tiefe). Der Ertrag in kg pro Schlag bleibt gleich
 - **Förderbänder sind fest:** Man läuft nicht mehr hindurch – drumherum, drüberspringen oder geduckt (C) darunter durch, wo Platz ist (aufrecht ab ca. 1,3 m Gestell, geduckt ab ca. 0,65 m). Wer doch einmal im Band steckt, kommt wieder heraus

@@ -1,4 +1,5 @@
-// Over-the-shoulder camera. Direct mouse mapping (no smoothing on rotation) for instant response.
+// Camera: first person (mode 'fp', eyes of the figure) or over the shoulder ('tp').
+// Direct mouse mapping (no smoothing on rotation) for instant response.
 export class ShoulderCamera {
   constructor(scene, grid, colliders) {
     this.grid = grid; this.col = colliders;
@@ -7,6 +8,7 @@ export class ShoulderCamera {
     this.yaw = 0; this.pitch = 0.12;
     this.dist = 3.1; this.cur = 3.1; this.side = 0.62; this.curSide = 0.62;
     this.fwd = new BABYLON.Vector3(0, 0, 1);
+    this.mode = 'fp'; this.bob = 0;
   }
   rotate(dx, dy, sens, invertY) {
     this.yaw += dx * sens;
@@ -26,6 +28,14 @@ export class ShoulderCamera {
     this.eye = this.eye ?? 1.62;
     this.eye += ((this.eyeTarget ?? 1.62) - this.eye) * Math.min(1, dt * 10);
     const headY = py + this.eye;
+    if (this.mode === 'fp') {
+      // eyes slightly in front of the body centre; small walking bob (this.bob, set by the game loop)
+      const hl = Math.hypot(fx, fz) || 1;
+      this.cur = 0.12;
+      this.cam.position.set(px + fx / hl * 0.12, headY + this.bob, pz + fz / hl * 0.12);
+      this.cam.rotation.set(this.pitch, this.yaw, 0);
+      return;
+    }
     // shoulder offset shrinks against walls
     let side = this.side;
     for (let s = this.side; s >= 0; s -= 0.1) { side = s; if (!this.blocked(px + rx * (s + 0.2), headY, pz + rz * (s + 0.2))) break; }

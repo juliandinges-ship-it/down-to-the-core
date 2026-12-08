@@ -1,0 +1,47 @@
+import { check, done } from './_helpers.mjs';
+import { vmPose, toolKind } from '../../src/player/viewmodel.js';
+import { ShoulderCamera } from '../../src/player/camera.js';
+import { DEFAULT_BINDINGS, BINDING_ORDER } from '../../src/core/input.js';
+// 0.5.92: first-person view with hands and tool (switchable to the shoulder camera)
+check(toolKind('haende') === 'hands' && toolKind('schaufel') === 'shovel' && toolKind('spitzhacke_plus') === 'pick' && toolKind('presslufthammer') === 'hammer' && toolKind('thermobohrer') === 'drill' && toolKind('loeffel') === 'small', 'Werkzeuge werden den Haltungen zugeordnet');
+// visible on screen at FOV 60° (vertical) and 16:9
+const tanV = Math.tan(30 * Math.PI / 180), tanH = tanV * 16 / 9;
+const inView = (p) => p.z > 0.1 && Math.abs(p.y / p.z) < tanV && Math.abs(p.x / p.z) < tanH;
+const base = { dig: -1, phase: 0, walk: 0, sprint: false, time: 0, climbing: false };
+const hands = vmPose({ ...base, kind: 'hands' });
+check(inView(hands.R) && inView(hands.L), 'leere Hände sind im Bild');
+for (const k of ['shovel', 'pick', 'hammer', 'drill', 'small']) {
+  const P = vmPose({ ...base, kind: k });
+  check(P.showTool && Math.abs(P.R.x) < 0.35 && P.R.y < 0 && P.R.z > 0.3, `Werkzeug „${k}“: rechte Hand unten rechts vor der Kamera`);
+}
+check(vmPose({ ...base, kind: 'shovel' }).twoHand && vmPose({ ...base, kind: 'hammer' }).twoHand && !vmPose({ ...base, kind: 'small' }).twoHand, 'Schaufel/Hacke/Hammer mit beiden Händen, Kelle mit einer');
+// dig animations move and come back
+for (const k of ['hands', 'shovel', 'pick', 'hammer']) {
+  const rest = vmPose({ ...base, kind: k });
+  let maxD = 0; for (let t = 0; t <= 1; t += 0.05) { const P = vmPose({ ...base, kind: k, dig: t }); maxD = Math.max(maxD, Math.hypot(P.R.x - rest.R.x, P.R.y - rest.R.y, P.R.z - rest.R.z) + Math.abs(P.rx - rest.rx) * 0.2); }
+  const end = vmPose({ ...base, kind: k, dig: 1 });
+  const back = Math.hypot(end.R.x - rest.R.x, end.R.y - rest.R.y, end.R.z - rest.R.z) + Math.abs(end.rx - rest.rx) * 0.2;
+  check(maxD > 0.05 && back < 0.02, `Grabbewegung „${k}“: sichtbarer Ausschlag (${maxD.toFixed(2)}), endet in Ruhehaltung`);
+}
+// pick: wind-up raises the tool
+check(vmPose({ ...base, kind: 'pick', dig: 0.42 }).rx > vmPose({ ...base, kind: 'pick' }).rx + 1, 'Spitzhacke holt aus');
+// walking bob
+const a = vmPose({ ...base, kind: 'shovel', walk: 1, phase: 1.2 }), b = vmPose({ ...base, kind: 'shovel', walk: 1, phase: 2.6 });
+check(Math.hypot(a.R.x - b.R.x, a.R.y - b.R.y) > 0.005, 'Hände wippen beim Laufen');
+// ladder: tool away, hands alternate
+const c1 = vmPose({ ...base, kind: 'shovel', climbing: true, phase: 1.3 }), c2 = vmPose({ ...base, kind: 'shovel', climbing: true, phase: 3.9 });
+check(!c1.showTool && (c1.R.y - c1.L.y) * (c2.R.y - c2.L.y) < 0, 'Leiter: Werkzeug weg, Hände greifen abwechselnd');
+// bucket: shown in the left hand with free hands, not with a two-handed tool
+check(vmPose({ ...base, kind: 'small', bucket: true }).bucket && !vmPose({ ...base, kind: 'shovel', bucket: true }).bucket, 'Eimer in der linken Hand (nicht bei zweihändigem Werkzeug)');
+
+// camera: first person sits at eye level, over-the-shoulder behind
+const cam = new ShoulderCamera(null, { sample: () => -1 }, []);
+const pos = { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; } };
+cam.cam = { position: pos, rotation: { set() {} } };
+cam.yaw = 0; cam.pitch = 0; cam.mode = 'fp'; cam.eye = 1.62; cam.eyeTarget = 1.62;
+cam.update(0.016, 5, 10, 5);
+check(Math.abs(pos.y - 11.62) < 0.01 && Math.hypot(pos.x - 5, pos.z - 5) < 0.2, 'Ich-Perspektive: Kamera auf Augenhöhe der Figur');
+cam.mode = 'tp'; for (let i = 0; i < 120; i++) cam.update(0.016, 5, 10, 5);
+check(pos.z < 4, 'Schulterkamera: hinter der Figur');
+check(DEFAULT_BINDINGS.view === 'KeyP' && BINDING_ORDER.includes('view') && !Object.entries(DEFAULT_BINDINGS).some(([k, v]) => k !== 'view' && v === 'KeyP'), 'Taste P zum Umschalten, frei belegbar, keine Doppelbelegung');
+done();

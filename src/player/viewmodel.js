@@ -1,0 +1,174 @@
+// First-person view: arms, hands and the held tool / bucket in front of the camera.
+// Drawn in rendering group 1 with its own depth buffer, so it never sinks into walls.
+// Pure pose maths (vmPose) is separate from the meshes so it can be tested without a renderer.
+import { buildTool, buildBucket, setBucketFill } from '../render/models.js';
+import { M } from '../render/materials.js';
+import { removeCaster } from '../render/geo.js';
+
+export const VM_GROUP = 1;
+const LONG = ['schaufel', 'spaten'];
+const PICK = ['spitzhacke', 'spitzhacke_plus'];
+const POWER = ['presslufthammer', 'bohrmaschine', 'bohrer_profi', 'bohrer_industrie', 'thermobohrer'];
+const SMALL = ['loeffel', 'kinderschaufel', 'gartenschaufel'];
+export function toolKind(id) {
+  if (!id || id === 'haende') return 'hands';
+  if (LONG.includes(id)) return 'shovel';
+  if (PICK.includes(id)) return 'pick';
+  if (POWER.includes(id)) return id === 'presslufthammer' ? 'hammer' : 'drill';
+  return 'small';
+}
+const lerp = (a, b, t) => a + (b - a) * t;
+const ease = (k) => k * k * (3 - 2 * k);
+const seg = (t, a, b) => ease(Math.min(1, Math.max(0, (t - a) / (b - a))));
+
+// Pose of both hands and the tool in camera space (x right, y up, z forward), radians for the tool tilt.
+// st: { kind, dig (0..1 or -1), phase, walk (0..1), sprint, time, climbing, crouch, bucket, landing }
+export function vmPose(st) {
+  const k = st.kind;
+  // rest pose per kind
+  const P = {
+    R: { x: 0.25, y: -0.25, z: 0.46 }, L: { x: -0.25, y: -0.27, z: 0.46 },
+    rx: -1.2, rz: -0.25, ry: 0, twoHand: false, showTool: k !== 'hands', bucket: !!st.bucket,
+  };
+  if (k === 'shovel') { P.rx = -1.15; P.rz = -0.45; P.twoHand = true; }
+  if (k === 'pick') { P.rx = -0.75; P.rz = -0.35; P.R = { x: 0.24, y: -0.3, z: 0.42 }; P.twoHand = true; }
+  if (k === 'hammer') { P.R = { x: 0.08, y: -0.2, z: 0.42 }; P.rx = -1.05; P.rz = 0; P.twoHand = true; }
+  if (k === 'drill') { P.R = { x: 0.16, y: -0.22, z: 0.42 }; P.rx = -1.45; P.rz = 0; P.twoHand = true; }
+  if (k === 'small') { P.rx = -1.05; P.rz = -0.2; }
+  if (k === 'hands') { P.R = { x: 0.21, y: -0.21, z: 0.46 }; P.L = { x: -0.21, y: -0.22, z: 0.46 }; }
+  // walking bob (figure-eight), a bit stronger when sprinting; tiny breathing when standing
+  const w = Math.min(1, st.walk || 0) * (st.sprint ? 1.4 : 1);
+  const bx = Math.sin(st.phase) * 0.014 * w, by = -Math.abs(Math.cos(st.phase)) * 0.02 * w + Math.sin(st.time * 1.6) * 0.004;
+  for (const h of [P.R, P.L]) { h.x += bx; h.y += by; }
+  if (st.landing) { P.R.y -= st.landing * 0.06; P.L.y -= st.landing * 0.06; }
+  // digging
+  const t = st.dig;
+  if (t >= 0) {
+    if (k === 'hands' || k === 'small') {
+      // reach forward-down, scoop, bring it up
+      const down = seg(t, 0, 0.4) * (1 - seg(t, 0.55, 1)), up = seg(t, 0.4, 0.7) * (1 - seg(t, 0.7, 1));
+      P.R.y += -0.16 * down + 0.06 * up; P.R.z += 0.2 * down; P.rx += 0.5 * down - 0.4 * up;
+      if (k === 'hands') { P.L.y += -0.16 * down + 0.06 * up; P.L.z += 0.2 * down; }
+    } else if (k === 'shovel') {
+      // aim → thrust into the ground → lever and lift → back
+      const aim = seg(t, 0, 0.25), thrust = seg(t, 0.25, 0.45), lift = seg(t, 0.5, 0.78), back = seg(t, 0.8, 1);
+      let z = lerp(0, -0.05, aim); z = lerp(z, 0.28, thrust); z = lerp(z, 0.1, lift); z = lerp(z, 0, back);
+      let y = lerp(0, 0.04, aim); y = lerp(y, -0.14, thrust); y = lerp(y, 0.08, lift); y = lerp(y, 0, back);
+      let r = lerp(0, 0.1, aim); r = lerp(r, -0.15, thrust); r = lerp(r, 0.55, lift); r = lerp(r, 0, back);
+      P.R.z += z; P.R.y += y; P.rx += r;
+    } else if (k === 'pick') {
+      // wind up over the shoulder, strike down
+      const up = seg(t, 0, 0.42), hit = seg(t, 0.42, 0.55), back = seg(t, 0.7, 1);
+      let r = lerp(0, 1.5, up); r = lerp(r, -0.55, hit); r = lerp(r, 0, back);
+      let y = lerp(0, 0.2, up); y = lerp(y, -0.08, hit); y = lerp(y, 0, back);
+      let z = lerp(0, -0.12, up); z = lerp(z, 0.12, hit); z = lerp(z, 0, back);
+      P.rx += r; P.R.y += y; P.R.z += z;
+    } else {
+      // power tools: lean in, the tool rattles while it runs
+      const on = Math.min(1, t * 6) * Math.min(1, (1 - t) * 6);
+      const jit = Math.sin(t * 160) * 0.006 * on, jit2 = Math.cos(t * 210) * 0.005 * on;
+      P.R.z += 0.1 * on; P.R.y -= 0.04 * on; P.R.x += jit; P.R.y += jit2; P.rx += jit * 3;
+    }
+  }
+  // climbing a ladder: tool away, hands reach for the rungs alternately
+  if (st.climbing) {
+    const c = Math.sin(st.phase * 1.2);
+    P.showTool = false; P.twoHand = false; P.bucket = false;
+    P.R = { x: 0.22, y: -0.05 + c * 0.12, z: 0.42 }; P.L = { x: -0.22, y: -0.05 - c * 0.12, z: 0.42 };
+  }
+  // a bucket hangs in the left hand (unless that hand is on the tool)
+  if (P.bucket && P.twoHand) P.bucket = false;
+  if (P.bucket) { P.L = { x: -0.3 + bx, y: -0.14 + by, z: 0.52 }; } // raised a little so the bucket shows at the bottom left
+  return P;
+}
+
+// where the second hand grips a two-handed tool (in tool space: grip at 0, tool extends along -y)
+const SECOND = { shovel: [0, -0.42, 0], pick: [0, -0.32, 0], hammer: [-0.19, 0, 0], drill: [-0.16, 0.02, 0] };
+const TOOL_OFS = { hammer: [0.17, 0, 0], drill: [0.14, 0, 0] }; // right hand on one end of the T-handle
+
+export class ViewModel {
+  constructor(scene, cam) {
+    this.scene = scene; this.cam = cam;
+    scene.setRenderingAutoClearDepthStencil(VM_GROUP, true, true, false);
+    const m = M();
+    this.root = new BABYLON.TransformNode('vm', scene); this.root.parent = cam;
+    const node = (n, p) => { const x = new BABYLON.TransformNode(n, scene); x.parent = p; return x; };
+    this.hR = node('vmHandR', this.root); this.hL = node('vmHandL', this.root);
+    this.grip = node('vmGrip', this.hR); // tool holder (tilted)
+    this.palmR = this.prep(BABYLON.MeshBuilder.CreateSphere('vmPalmR', { diameter: 0.1, segments: 10 }, scene), m.skin, this.hR);
+    this.palmL = this.prep(BABYLON.MeshBuilder.CreateSphere('vmPalmL', { diameter: 0.1, segments: 10 }, scene), m.skin, this.hL);
+    this.palmR.scaling.set(0.8, 0.6, 1.1); this.palmL.scaling.set(0.8, 0.6, 1.1);
+    // arms: sleeve (shirt) from the shoulder, bare forearm to the hand – stretched between two points every frame
+    const limb = (n, d, mat) => this.prep(BABYLON.MeshBuilder.CreateCylinder(n, { height: 1, diameterTop: d * 0.85, diameterBottom: d, tessellation: 10 }, scene), mat, this.root);
+    this.armR = [limb('vmSleeveR', 0.12, m.shirt), limb('vmForeR', 0.085, m.skin)];
+    this.armL = [limb('vmSleeveL', 0.12, m.shirt), limb('vmForeL', 0.085, m.skin)];
+    this.toolId = null; this.tool = null; this.bucketId = null; this.bucket = null;
+    this.enabled = true;
+  }
+  prep(mesh, mat, parent) {
+    mesh.material = mat; mesh.parent = parent; this.flag(mesh); return mesh;
+  }
+  flag(mesh) {
+    mesh.renderingGroupId = VM_GROUP; mesh.isPickable = false; mesh.receiveShadows = false; mesh.alwaysSelectAsActiveMesh = true;
+    removeCaster(mesh);
+  }
+  setTool(id) {
+    if (this.toolId === id) return;
+    if (this.tool) this.tool.dispose();
+    this.tool = null; this.toolId = id;
+    if (!id || id === 'haende') return;
+    this.tool = buildTool(id, this.scene, 'vmTool');
+    this.tool.parent = this.grip;
+    const o = TOOL_OFS[toolKind(id)]; if (o) this.tool.position.set(o[0], o[1], o[2]);
+    for (const ms of this.tool.getChildMeshes(false)) this.flag(ms);
+  }
+  setBucket(id, isBarrow) {
+    const want = id && id !== 'haende' && !isBarrow ? id : null;
+    if (this.bucketId === want) return;
+    if (this.bucket) this.bucket.root.dispose();
+    this.bucket = null; this.bucketId = want;
+    if (!want) return;
+    this.bucket = buildBucket(this.scene, want === 'eimer_gross');
+    this.bucket.root.parent = this.hL; this.bucket.root.position.set(0, -0.02, 0); this.bucket.root.scaling.setAll(0.85);
+    for (const ms of this.bucket.root.getChildMeshes(false)) this.flag(ms);
+  }
+  updateBucket(fill, mat) { if (this.bucket) setBucketFill(this.bucket, fill, mat); for (const ms of this.bucket ? this.bucket.root.getChildMeshes(false) : []) if (ms.renderingGroupId !== VM_GROUP) this.flag(ms); }
+  setEnabled(on) { if (this.enabled === on) return; this.enabled = on; this.root.setEnabled(on); }
+  // stretch a cylinder (height 1 along y) between a and b
+  stretch(mesh, a, b) {
+    const d = b.subtract(a), len = Math.hypot(d.x, d.y, d.z);
+    mesh.position.copyFrom(a.add(b).scale(0.5));
+    mesh.scaling.y = Math.max(0.01, len);
+    // rotate +y onto the direction: axis = y × n = (n.z, 0, -n.x), angle from n.y
+    const nx = d.x / (len || 1), ny = d.y / (len || 1), nz = d.z / (len || 1), s = Math.hypot(nz, nx);
+    mesh.rotationQuaternion = s < 1e-5 ? BABYLON.Quaternion.Identity() : BABYLON.Quaternion.RotationAxis(new BABYLON.Vector3(nz / s, 0, -nx / s), Math.atan2(s, ny));
+  }
+  update(st) {
+    if (!this.enabled) return;
+    const P = vmPose({ ...st, kind: toolKind(this.toolId), bucket: !!this.bucket });
+    const k = Math.min(1, st.dt * 20);
+    const H = (n, p) => { n.position.x = lerp(n.position.x, p.x, k); n.position.y = lerp(n.position.y, p.y, k); n.position.z = lerp(n.position.z, p.z, k); };
+    H(this.hR, P.R);
+    this.grip.rotation.x = lerp(this.grip.rotation.x, P.rx, k); this.grip.rotation.z = lerp(this.grip.rotation.z, P.rz, k);
+    if (this.tool) {
+      this.tool.setEnabled(P.showTool);
+      for (const b of this.tool.getChildMeshes()) if (b.metadata && b.metadata.spin && st.dig >= 0) b.rotation.y += st.dt * 60;
+    }
+    // second hand: on the tool, else its own pose
+    const sec = SECOND[toolKind(this.toolId)];
+    if (P.twoHand && sec && this.tool) {
+      this.root.computeWorldMatrix(true); this.hR.computeWorldMatrix(true); this.grip.computeWorldMatrix(true); this.tool.computeWorldMatrix(true);
+      const w = BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(sec[0], sec[1], sec[2]), this.tool.getWorldMatrix());
+      const inv = this.root.getWorldMatrix().clone().invert();
+      this.hL.position.copyFrom(BABYLON.Vector3.TransformCoordinates(w, inv));
+    } else H(this.hL, P.L);
+    if (this.bucket) { this.bucket.root.setEnabled(P.bucket); this.bucket.root.rotation.x = Math.sin(st.phase) * 0.08 * Math.min(1, st.walk || 0); }
+    // arms from just below/beside the camera to the hands
+    for (const [arm, hand, sx] of [[this.armR, this.hR, 1], [this.armL, this.hL, -1]]) {
+      const S = new BABYLON.Vector3(0.3 * sx, -0.5, -0.05), Hh = hand.position.clone();
+      Hh.z -= 0.03;
+      const E = S.add(Hh.subtract(S).scale(0.5));
+      this.stretch(arm[0], S, E); this.stretch(arm[1], E, Hh);
+    }
+  }
+}

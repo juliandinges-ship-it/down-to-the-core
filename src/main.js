@@ -15,6 +15,7 @@ import { buildCharacter, animate, setTool, setBucket, updateBucket, startDig } f
 import { Controller } from './player/controller.js';
 import { loadSkinned, SkinnedRig } from './player/skinned.js';
 import { ShoulderCamera } from './player/camera.js';
+import { ViewModel } from './player/viewmodel.js';
 import { Input } from './core/input.js';
 import { initAudio, sfx, setVolume, setAmbience, setLiftHum, setGenHum } from './core/audio.js';
 import { Game, newState, normalizeState, prestigeState } from './game/game.js';
@@ -35,7 +36,7 @@ const smooth = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a
 
 // ---------- settings & saves ----------
 function loadSettings() {
-  const d = { v: 2, sens: 1, invertY: false, dynRes: true, quality: 'hoch', volume: 0.6, showFps: true, tutorial: true, lang: 'de', caveins: false, tips: true };
+  const d = { v: 2, sens: 1, invertY: false, dynRes: true, quality: 'hoch', volume: 0.6, showFps: true, tutorial: true, lang: 'de', caveins: false, tips: true, view: 'fp', fov: 60 };
   try {
     const o = JSON.parse(localStorage.getItem('dttc_settings') || '{}');
     if (!o.v) { delete o.quality; } // v0.1 defaulted to 'ultra' (too slow) -> new default 'hoch'
@@ -182,6 +183,8 @@ async function buildGame(state) {
   // player
   setLoading('Spieler …', 0.82); await nextFrame();
   const camera = new ShoulderCamera(scene, grid, B.colliders);
+  camera.mode = settings.view === 'tp' ? 'tp' : 'fp';
+  camera.cam.fov = Math.max(45, Math.min(85, settings.fov || 60)) * Math.PI / 180;
   scene.activeCamera = camera.cam;
   // Default: the procedural worker. The skinned Quaternius character is kept for later work and can be
   // tested with ?newchar in the address.
@@ -193,6 +196,28 @@ async function buildGame(state) {
     } catch (e) { console.warn('skinned character failed, using procedural figure', e); rig = buildCharacter(scene); }
   } else rig = buildCharacter(scene);
   const ctrl = new Controller(grid, colliders);
+  // first person: hands + tool in front of the camera; the figure itself is hidden (except arms on the wheelbarrow)
+  const vm = new ViewModel(scene, camera.cam);
+  let vmDig = -1, vmDigDur = 0.5, vmPhase = 0, rigHiddenFp = false;
+  const ARM_MESH = /^(fore|palm)[LR]$/; // on the wheelbarrow you see your forearms and hands at the grips
+  const isUnder = (m, root) => { for (let n = m; n; n = n.parent) if (n === root) return true; return false; };
+  const applyView = (barrow) => {
+    const fp = camera.mode === 'fp';
+    if (!fp && !rigHiddenFp) return;
+    const broot = rig.bucket && rig.bucket.root;
+    for (const m of rig.root.getChildMeshes(false)) {
+      if (broot && isUnder(m, broot)) continue; // bucket / barrow handle their own visibility
+      m.isVisible = !fp || (barrow && ARM_MESH.test(m.name));
+    }
+    if (broot && !barrow) broot.setEnabled(!fp);
+    rigHiddenFp = fp;
+  };
+  // once: tell existing players about the new view and the key
+  if (!settings.viewHint) { settings.viewHint = 1; settings.save(); setTimeout(() => ui.toast(t('viewHint').replace('{k}', K('view'))), 4000); }
+  const setView = (mode) => {
+    camera.mode = mode; settings.view = mode; settings.save();
+    ui.toast(t(mode === 'fp' ? 'viewFp' : 'viewTp'));
+  };
   const spawn = () => { const p = LAYOUT.spawn; ctrl.setPos(p.x, grid.heightAt(p.x, p.z) + 0.05, p.z); camera.yaw = 0; camera.pitch = 0.15; };
   if (state.pos) { ctrl.setPos(state.pos[0], state.pos[1] + 0.05, state.pos[2]); camera.yaw = state.yaw || 0; } else spawn();
   if (grid.solid(ctrl.x, ctrl.y + 0.5, ctrl.z)) spawn();
@@ -385,7 +410,7 @@ async function buildGame(state) {
     else game.dispatch(cmd);
     ui.refresh();
   };
-  window.__dttc = { game, ui, act, openShop: () => ui.openShop(game, act, relockAfterClose), openBuyer: () => ui.openBuyer(game, act, relockAfterClose, scaleNear), openMenu: () => openMenu(), state, rails, builder, grid, save: (q) => doSave(q), overview: () => openOverview(), map: () => openMap(), report: () => buildReport(), perfTest: () => startPerfTest(), perfResult: () => ({ lastPerf, perfRun }), camera, input, handbook: () => openHandbook(), tips: () => ({ seen: [...seenTips], queue: tipQueue.slice() }) };
+  window.__dttc = { game, ui, act, camera, vm, setView: (m) => setView(m), openShop: () => ui.openShop(game, act, relockAfterClose), openBuyer: () => ui.openBuyer(game, act, relockAfterClose, scaleNear), openMenu: () => openMenu(), state, rails, builder, grid, save: (q) => doSave(q), overview: () => openOverview(), map: () => openMap(), report: () => buildReport(), perfTest: () => startPerfTest(), perfResult: () => ({ lastPerf, perfRun }), camera, input, handbook: () => openHandbook(), tips: () => ({ seen: [...seenTips], queue: tipQueue.slice() }) };
 
   // interaction & menus
   let menuOpen = false;
@@ -481,6 +506,8 @@ async function buildGame(state) {
       save: doSave, input,
       settingsChanged: (k) => {
         if (k === 'volume') setVolume(settings.volume);
+        if (k === 'view') camera.mode = settings.view === 'tp' ? 'tp' : 'fp';
+        if (k === 'fov') camera.cam.fov = settings.fov * Math.PI / 180;
         if (k === 'lang') input.lang = settings.lang;
         if (k === 'quality') { const qq = QUALITY[settings.quality]; curScale = qq.scale(); engine.setHardwareScalingLevel(curScale); setSSAO(qq.ssao); ui.toast(settings.lang === 'en' ? 'Shadow/vegetation detail applies after restart.' : 'Schatten-/Vegetationsdetails greifen nach Neustart.'); }
       },
@@ -559,6 +586,7 @@ async function buildGame(state) {
         else ui.toast(t('noFlash'), 'bad');
       }
       if (input.hitAction('handbook')) openHandbook();
+      if (input.hitAction('view')) setView(camera.mode === 'fp' ? 'tp' : 'fp');
       if (input.hitAction('inventory') && !builder.active) openOverview();
       if (input.hitAction('map') && !builder.active) openMap();
       if (input.hitAction('geologist') && (s.skills.geologe || 0) > 0) {
@@ -674,7 +702,9 @@ async function buildGame(state) {
     // --- character & camera ---
     rig.root.position.set(ctrl.x, ctrl.y, ctrl.z);
     let dy = camera.yaw - rig.root.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-    if (!rig.barrowAnim) rig.root.rotation.y += dy * Math.min(1, dt * 22);
+    if (!rig.barrowAnim) rig.root.rotation.y += dy * (camera.mode === 'fp' ? 1 : Math.min(1, dt * 22));
+    // first person: slight head bob while walking
+    camera.bob = camera.mode === 'fp' && ctrl.grounded ? -Math.abs(Math.cos(vmPhase)) * 0.035 * Math.min(1, hs / 4.2) : 0;
     autoSoldT += dt; if (autoSoldT > 15) { autoSoldT = 0; if (autoSoldAcc > 0) { ui.toast(`${t('autoSold')}: +${eur(autoSoldAcc)}`, 'good'); sfx.coins(); autoSoldAcc = 0; } }
     cableT -= dt; if (cableT <= 0) {
       cableT = 1; builder.updateCables();
@@ -753,6 +783,7 @@ async function buildGame(state) {
         const res = game.dispatch({ type: 'dig', x: aim.x + fw.x * 0.1, y: aim.y + fw.y * 0.1, z: aim.z + fw.z * 0.1, px: ctrl.x, py: ctrl.y, pz: ctrl.z });
         if (res.ok) {
           startDig(rig, game.digInterval(tool) * 0.95);
+          vmDig = 0; vmDigDur = Math.max(0.3, game.digInterval(tool) * 0.95);
           clods.emitter = V3(aim.x, aim.y + 0.05, aim.z); dust.emitter = clods.emitter;
           clods.color1 = matColor(res.mat); clods.color2 = matColor(res.mat, 0.9).scale(0.75); clods.color2.a = 1; clods.colorDead = matColor(res.mat, 0);
           dust.color1 = matColor(res.mat, 0.22); dust.color2 = new BABYLON.Color4(0.6, 0.55, 0.48, 0.15); dust.colorDead = new BABYLON.Color4(0.6, 0.55, 0.5, 0);
@@ -938,6 +969,21 @@ async function buildGame(state) {
     const cont = { name: tg.blocked ? CONTAINERS.find((x) => x.id === heldC.id).name : tg.name };
     const carried = game.loadOf(tgLoad);
     animate(rig, { dt, speed: hs, sprint, grounded: ctrl.grounded, vy: ctrl.vy, pitch: camera.pitch, time, low: aim ? aim.y < ctrl.y + 0.9 : true, hands: s.tool === 'haende', climbing, crouch: ctrl.crouch });
+    // first person view: hands/tool/bucket, hide the figure
+    {
+      const barrow = game.holdingBarrow();
+      applyView(barrow);
+      const fp = camera.mode === 'fp';
+      vm.setEnabled(fp && !barrow);
+      if (fp && !barrow) {
+        vmPhase += dt * (climbing ? Math.abs(ctrl.vy) * 2.2 : hs > 0.15 ? 2.1 + hs * 1.35 : 0);
+        if (vmDig >= 0) { vmDig += dt / vmDigDur; if (vmDig >= 1) vmDig = -1; }
+        vm.setTool(s.tool);
+        vm.setBucket(heldC ? heldC.id : 'haende', false);
+        if (heldC) vm.updateBucket(game.loadOf(heldC.load) / game.capOf(heldC), loadMat(heldC.load));
+        vm.update({ dt, dig: vmDig, phase: vmPhase, walk: ctrl.grounded ? hs / 4.2 : 0, sprint, time, climbing, crouch: ctrl.crouch, landing: rig.land || 0 });
+      } else { vmPhase += dt * (hs > 0.15 ? 2.1 + hs * 1.35 : 0); vmDig = -1; }
+    }
 
     // --- environment, day/night ---
     const depth = Math.max(0, grid.heightAt(ctrl.x, ctrl.z) - ctrl.y);
