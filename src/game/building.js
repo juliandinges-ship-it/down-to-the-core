@@ -596,6 +596,19 @@ export class Builder {
       if (o.p.on && o.p.state === 'run' && o.node.metadata && o.node.metadata.head) o.node.metadata.head.rotation.y += dt * 2.5;
     }
   }
+  // the belt next to you (distance to the belt line, not its middle – belts can be long)
+  nearBelt(px, py, pz, r = 1.4) {
+    const s = this.game.s.placed;
+    let best = -1, bd = r;
+    for (let i = 0; i < s.length; i++) {
+      const p = s[i]; if (p.t !== 'band') continue;
+      const ux = Math.sin(p.yaw), uz = Math.cos(p.yaw), hl = (p.len || 2) / 2;
+      const t = Math.max(-hl, Math.min(hl, (px - p.x) * ux + (pz - p.z) * uz));
+      const d = Math.hypot(p.x + ux * t - px, p.z + uz * t - pz), by = p.y + (p.h || 0) * t / (2 * hl);
+      if (d < bd && py > by - 1.8 && py < by + 1.2) { bd = d; best = i; }
+    }
+    return best;
+  }
   nearPlaced(types, px, py, pz, r = 2.2) {
     const s = this.game.s.placed;
     let best = -1, bd = r;

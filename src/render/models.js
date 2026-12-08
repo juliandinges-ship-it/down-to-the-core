@@ -485,6 +485,12 @@ export function buildLogistics(scene, type, ghost, opts = {}) {
     box('stRim', 2.3, 0.08, 2.3, root, [0, 1.02, 0], g(pwrMat()), null, cast);
     box('stPanel', 0.5, 0.7, 0.1, root, [1.25, 1.1, 0], g(pwrMat()), [0, Math.PI / 2, 0], cast);
     box('stHopper', 1.6, 0.3, 1.6, root, [0, 1.15, 0], g(m.steel), null, cast);
+    // intake (Annahmestelle) at the back: low receiving bin where belts dock, inclined elevator into the bin
+    box('stInBin', 1.0, 0.42, 1.0, root, [0, 0.21, -1.75], g(m.steelDark), null, cast);
+    for (const [x, z, w, d] of [[-0.5, -1.75, 0.06, 1.1], [0.5, -1.75, 0.06, 1.1], [0, -2.27, 1.06, 0.06]]) box('stInRim', w, 0.16, d, root, [x, 0.5, z], g(pwrMat()), null, cast);
+    box('stInFill', 0.88, 0.02, 0.88, root, [0, 0.43, -1.75], g(beltMat), null, cast);
+    box('stElev', 0.42, 0.26, 1.15, root, [0, 0.82, -1.22], g(m.steel), [-Math.atan2(0.75, 0.75), 0, 0], cast);
+    box('stElevCap', 0.46, 0.06, 1.15, root, [0, 0.97, -1.22], g(pwrMat()), [-Math.atan2(0.75, 0.75), 0, 0], cast);
   }
   return root;
 }

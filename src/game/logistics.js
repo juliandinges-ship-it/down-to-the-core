@@ -35,13 +35,15 @@ export function ports(p) {
       return P;
     }
     case 'generator': return { in: { x: p.x, y: p.y, z: p.z, r: 1.0 } };
-    case 'station': return { in: { x: p.x, y: p.y, z: p.z, r: 1.6 } };
+    // intake (Annahmestelle) on the back side: belts dock there; old belts ending at the bin itself still deliver
+    case 'station': return { in: { x: p.x - dx * STATION_INTAKE, y: p.y, z: p.z - dz * STATION_INTAKE, r: 1.0, alt: { x: p.x, y: p.y, z: p.z, r: 1.6 } } };
     case 'lore': return { in: { x: p.x, y: p.y, z: p.z, r: 1.0 } };
     case 'tbm': return { out: { x: p.x + dx * 1.6, y: p.y, z: p.z + dz * 1.6 } };
     default: return {};
   }
 }
-const capOf = (p) => ({ trichter: LOGI.hopperCap, band: LOGI.beltCap * (p.len || 2) / 2, sieb: LOGI.sieveCap, station: LOGI.stationCap, tbm: LOGI.tbmCap, lore: 500, brecher: 150, sortierer2: 100, sortierer3: 100 }[p.t] || 0);
+export const STATION_INTAKE = 1.75; // metres from the station centre to its intake
+export const capOf = (p) => ({ trichter: LOGI.hopperCap, band: LOGI.beltCap * (p.len || 2) / 2, sieb: LOGI.sieveCap, station: LOGI.stationCap, tbm: LOGI.tbmCap, lore: 500, brecher: 150, sortierer2: 100, sortierer3: 100 }[p.t] || 0);
 export const MACHINES = new Set(['brecher', 'sortierer2', 'sortierer3']);
 // stone crusher: what it gets out of a host rock (share of the mass); loose soil becomes gravel
 export const CRUSH = {
@@ -75,9 +77,11 @@ export class Logistics {
     let best = null, bd = 0.95;
     for (const q of nodes) {
       if (q === p) continue;
-      const i = ports(q).in; if (!i) continue;
-      const d = Math.hypot(i.x - o.x, i.z - o.z), r = i.r || bd;
-      if (d < r && Math.abs(i.y - o.y) < 0.8 && d < (best ? best.d : 99)) best = { node: q, d };
+      const pi = ports(q).in; if (!pi) continue;
+      for (const i of pi.alt ? [pi, pi.alt] : [pi]) {
+        const d = Math.hypot(i.x - o.x, i.z - o.z), r = i.r || bd;
+        if (d < r && Math.abs(i.y - o.y) < 0.8 && d < (best ? best.d : 99)) best = { node: q, d };
+      }
     }
     if (best) return best;
     // lift platform: output point over/at the platform at its current height

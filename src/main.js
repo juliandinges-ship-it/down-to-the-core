@@ -7,7 +7,7 @@ import { buildNature, loadNatureModels } from './world/nature.js';
 import { initMaterials, M, canvasTexture } from './render/materials.js';
 import { loadBarrowModels } from './render/models.js';
 import { loadModelLibrary } from './render/library.js';
-import { Logistics, loadSum, LOGI } from './game/logistics.js';
+import { Logistics, loadSum, LOGI, ports } from './game/logistics.js';
 import { VERSION, BUILD_TIME } from './version.js';
 import { initGeo } from './render/geo.js';
 import * as TX from './render/textures.js';
@@ -282,7 +282,7 @@ async function buildGame(state) {
     const T = [];
     for (const p of game.s.placed) {
       if (p.t === 'trichter') { if (!p.load) p.load = {}; T.push({ x: p.x, y: p.y, z: p.z, r: 1.7, load: p.load, cap: LOGI.hopperCap }); }
-      else if (p.t === 'station') { if (!p.load) p.load = {}; T.push({ x: p.x, y: p.y, z: p.z, r: 2.2, load: p.load, cap: LOGI.stationCap }); }
+      else if (p.t === 'station') { if (!p.load) p.load = {}; const ip = ports(p).in; T.push({ x: p.x, y: p.y, z: p.z, r: 2.2, load: p.load, cap: LOGI.stationCap }, { x: ip.x, y: p.y, z: ip.z, r: 1.4, load: p.load, cap: LOGI.stationCap }); }
     }
     for (const o of builder.lifts()) {
       const L = o.lift; if (!L.p.load) L.p.load = {};
@@ -828,6 +828,11 @@ async function buildGame(state) {
         if ((lp.t === 'trichter' || lp.t === 'station') && carried > 0.001) { pr.push([K('interact'), `${t('dumpInto')} (${fmtKg(carried)})`]); dumpI = logiI; }
       }
       if (lp.t !== 'sortierer2' && lp.t !== 'sortierer3' && lp.t !== 'brecher') pr.push(['ℹ', lp.t === 'trichter' ? `${nm}: ${fmtKg(amt)} / ${LOGI.hopperCap} kg${lp.out ? '' : ' · ' + t('noOutput')}` : lp.t === 'sieb' ? `${nm}: ${t('sieved')} ${fmtKg(lp.sieved || 0)}${lp.out ? '' : ' · ' + t('noOutput')}` : `${nm}: ${t('autoSells')}`]);
+    }
+    // standing next to a belt with something to tip: shovel it straight onto the belt
+    if (dumpI < 0 && logiI < 0 && !onLift && !callLift && !railV && !builder.active) {
+      const src = game.held() ? game.held().load : s.carry; let carried = 0; for (const m in src) carried += src[m];
+      if (carried > 0.001) { const bi = builder.nearBelt(ctrl.x, ctrl.y, ctrl.z); if (bi >= 0) { pr.push([K('interact'), `${t('dumpOnBelt')} (${fmtKg(carried)})`]); dumpI = bi; } }
     }
     if (genI >= 0) {
       const gp = s.placed[genI], src = game.held() ? game.held().load : s.carry, gr = game.powerGridAt(gp.x, gp.y, gp.z);

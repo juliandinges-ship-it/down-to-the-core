@@ -509,14 +509,15 @@ export class Game {
         return { ok: true, kg: k };
       }
       case 'dumpInto': {
-        // empty what you carry (bucket, wheelbarrow, hands) into a hopper or transfer station
-        const p = s.placed[cmd.index]; if (!p || !['trichter', 'station'].includes(p.t)) return this.fail('invalid');
+        // empty what you carry (bucket, wheelbarrow, hands) into a hopper, transfer station or straight onto a belt
+        const p = s.placed[cmd.index]; if (!p || !['trichter', 'station', 'band'].includes(p.t)) return this.fail('invalid');
         const h = this.held(), src = h ? h.load : s.carry;
         let have = 0; for (const m in src) have += src[m];
         if (have <= 0.001) return this.fail('nothingCarried');
         if (!p.load) p.load = {};
         let inside = 0; for (const m in p.load) inside += p.load[m];
-        const room = (p.t === 'trichter' ? LOGI.hopperCap : LOGI.stationCap) - inside;
+        // a belt takes a heap of up to 3× its running load (at least 60 kg) and carries it off at its normal rate
+        const room = (p.t === 'trichter' ? LOGI.hopperCap : p.t === 'band' ? Math.max(60, LOGI.beltCap * (p.len || 2) / 2 * 3) : LOGI.stationCap) - inside;
         if (room <= 0.01) return this.fail('targetFull');
         const amt = Math.min(have, room);
         for (const m in src) {

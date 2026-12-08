@@ -55,6 +55,26 @@ const feeder = belts()[belts().length - 1];
 check(logi.targetOf(feeder, logi.nodes()) && logi.targetOf(feeder, logi.nodes()).node === first, 'zuführendes Band übergibt an den Bandanfang');
 check(B.beltJoints(feeder).hubOut, 'angedocktes Band bekommt die Gelenktrommel an seinem Ende');
 
+// ---- transfer station: belts dock at its intake (Annahmestelle) and deliver there
+const sx = 40, sz = 40, sy = g.heightAt(sx, sz);
+const stn = { t: 'station', x: sx, y: sy, z: sz, yaw: 0, load: {} }; s.placed.push(stn);
+const ip = ports(stn).in;
+check(Math.hypot(ip.x - sx, ip.z - (sz - 1.75)) < 0.01, 'Station hat eine Annahmestelle an der Rückseite');
+sel('band'); aimAt(sx + 3, sz - 9, sx + 3, sz - 10); click();
+aimAt(ip.x + 0.7, ip.z - 0.6, sx + 2, sz - 6);
+check(B.valid && B.routeDock === 'station', 'Bandziel rastet an der Annahmestelle ein');
+const rs = B.routeClick(); game.dispatch({ type: 'placeMany', pieces: rs.many }); B.routeContinue(rs);
+const toSt = belts()[belts().length - 1];
+check(logi.targetOf(toSt, logi.nodes()) && logi.targetOf(toSt, logi.nodes()).node === stn, 'Band liefert in die Station');
+// shovel straight onto a belt (no hopper)
+s.carry = { erde: 18 };
+const bi = B.nearBelt(toSt.x + 0.9 * Math.cos(toSt.yaw), toSt.y, toSt.z - 0.9 * Math.sin(toSt.yaw));
+check(bi === s.placed.indexOf(toSt), 'neben dem Band stehen: Band wird erkannt (auch neben der Bandmitte)');
+const rd = game.dispatch({ type: 'dumpInto', index: bi });
+check(rd.ok && rd.kg === 18 && (toSt.load.erde || 0) >= 17.9, 'aufs Band geschippt: 18 kg');
+const m1 = s.money; for (let i = 0; i < 100; i++) logi.tick(0.1);
+check(!toSt.load.erde && s.money > m1, 'Band bringt es zur Station, dort verkauft (+' + (s.money - m1).toFixed(2) + ' €)');
+B.cancelRoute();
 // ---- tracks: free start, then a bend → a curve appears by itself, all connected
 sel('gleis');
 const tx = -40, tz = -30;
