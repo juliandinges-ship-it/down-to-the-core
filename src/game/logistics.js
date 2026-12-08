@@ -36,6 +36,8 @@ export function ports(p) {
     case 'generator': return { in: { x: p.x, y: p.y, z: p.z, r: 1.0 } };
     // Annahme (drop pit at the buyer): takes material from every side over its whole grate
     case 'abwurf': return { in: { x: p.x, y: p.y, z: p.z, r: PIT_REACH } };
+    // the TBM's built-in vertical conveyor brings the yield up to where it started – a belt takes it from there
+    case 'tbm': { const ox = p.ox ?? p.x, oy = p.oy ?? p.y, oz = p.oz ?? p.z; return { out: { x: ox + dx * 1.6, y: oy, z: oz + dz * 1.6 } }; }
     case 'lore': return { in: { x: p.x, y: p.y, z: p.z, r: 1.0 } };
     default: return {};
   }
@@ -64,7 +66,7 @@ export function crush(load) {
   return out;
 }
 
-// sell a load at the full price (no fee) – the Annahme and the TBM's own conveyor; returns the sold kg
+// sell a load at the full price (no fee) – only the Annahme does this; returns the sold kg
 export function autoSell(game, load) {
   const s = game.s;
   let total = 0, kg = 0;

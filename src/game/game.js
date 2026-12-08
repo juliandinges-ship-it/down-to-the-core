@@ -4,7 +4,7 @@ import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, skillPri
 import { LAYOUT } from '../world/generator.js';
 import { PERKS, shardsFor } from '../data/catalog.js';
 import { Power, DEMAND, NODE_TYPES } from './power.js';
-import { BULK, LOGI, autoSell } from './logistics.js';
+import { BULK, LOGI } from './logistics.js';
 
 export const DAY_MINUTES = 1440;
 export const REAL_SECONDS_PER_DAY = 1200;      // 20 real minutes per in-game day
@@ -190,8 +190,7 @@ export class Game {
     for (const p of s.placed) {
       if (p.t !== 'tbm' || !p.on) continue;
       if (!p.load) p.load = {};
-      // built-in vertical conveyor: the yield goes up and is sold straight away at the full price (no belt needed)
-      if (Object.keys(p.load).length) autoSell(this, p.load);
+      // built-in vertical conveyor: the yield comes up at the start point – a belt there carries it off (logistics); nothing is sold without a belt
       const buf = Object.values(p.load).reduce((a, b) => a + b, 0);
       if (buf >= 600) { p.state = 'full'; continue; }
       // power comes down the machine's own supply line from where it started
