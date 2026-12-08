@@ -159,6 +159,9 @@ export class TerrainRenderer {
   buildAll() {
     const g = this.grid;
     for (let c = 0; c < g.chunksZ; c++) for (let a = 0; a < g.chunksX; a++) { const [b0, b1] = g.surfaceRows(a, c); for (let b = b0; b <= b1; b++) this.buildChunk(a, b, c, true); }
+    // dug-out parts of a loaded save lie below the original surface rows: mesh them too (otherwise the
+    // pit stays an empty grey hole until a strike rebuilds the chunks around it)
+    for (const [a, b, c] of g.dugChunks()) if (!this.chunkData || !this.chunkData.has(a + '_' + b + '_' + c)) this.buildChunk(a, b, c, true);
     this.flushGroups();
     this.buildFar();
   }

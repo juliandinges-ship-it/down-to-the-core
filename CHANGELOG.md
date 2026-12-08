@@ -26,6 +26,7 @@
 - **Ducken** (C halten): niedrige Haltung, langsamer, kein Sprinten/Springen, Kamera tiefer; passt durch Tunnel ab ca. 1,2 m Höhe, Aufstehen nur mit genug Kopffreiheit
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
+- **Fix: graue Löcher nach dem Laden.** Beim Laden eines Spielstands wurde das Gelände nur auf Höhe der ursprünglichen Oberfläche aufgebaut – tief gegrabene Bereiche (Grube, Schächte) blieben grau und leer, bis ein Schlag sie neu aufbaute. Jetzt werden beim Laden auch alle gegrabenen Bereiche aufgebaut (`dugChunks()` in `voxel.js`, Test `tests/sim/loadmesh.test.mjs`)
 - **Ich-Perspektive: Hände weiter vorne** – Hände, Werkzeug, Eimer und Leiter-Griffe sitzen jetzt 24 cm weiter vor der Kamera und sind damit besser im Bild (Wert `HAND_FWD` in `src/player/viewmodel.js`)
 - **Neu: Ich-Perspektive** (Standard): Kamera auf Augenhöhe, die Figur wird ausgeblendet, vorne sieht man Hände/Arme mit dem Werkzeug (zeichnen sich nie in Wände hinein). **Taste P** (frei belegbar) bzw. Menü → „Ansicht“ wechselt zur Schulterkamera
   - Eigene Bewegungen je Werkzeug: Hände/Kelle schöpfen, Schaufel/Spaten stechen und heben, Spitzhacke holt aus und schlägt zu, Presslufthammer/Bohrer rütteln; Hände wippen beim Laufen, Kamera wippt leicht mit

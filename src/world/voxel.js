@@ -99,6 +99,16 @@ export class VoxelGrid {
     }
     if (!this.dirty) this.dirty = new Set();
   }
+  // all chunks [a, b, c] that touch a stored (dug) page, including the neighbour ring (their meshes share the border)
+  dugChunks() {
+    const out = new Map(), r = (lo, hi, size, n) => [Math.max(0, Math.floor((lo - 1) / size)), Math.min(n - 1, Math.floor((hi + 1) / size))];
+    for (const key of this.pages.keys()) {
+      const pi = key % 64, pk = Math.floor(key / 64) % 64, pj = Math.floor(key / 4096);
+      const [a0, a1] = r(pi * P, pi * P + P - 1, CHUNK.x, this.chunksX), [b0, b1] = r(pj * P, pj * P + P - 1, CHUNK.y, this.chunksY), [c0, c1] = r(pk * P, pk * P + P - 1, CHUNK.z, this.chunksZ);
+      for (let c = c0; c <= c1; c++) for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) out.set(a + '_' + b + '_' + c, [a, b, c]);
+    }
+    return out.values();
+  }
   // y-range of chunk rows that contain the original surface in column (a, c)
   surfaceRows(a, c) {
     let lo = 1e9, hi = -1e9;
