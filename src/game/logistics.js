@@ -26,7 +26,8 @@ const dirOf = (p) => [Math.sin(p.yaw), Math.cos(p.yaw)];
 export function ports(p) {
   const [dx, dz] = dirOf(p);
   switch (p.t) {
-    case 'trichter': return { out: { x: p.x + dx * 0.9, y: p.y, z: p.z + dz * 0.9 } };
+    // hopper: round mouth on top takes from every side (belts, steep belts, elevator heads, TBM …), one outlet at the front
+    case 'trichter': return { in: { x: p.x, y: p.y + 0.5, z: p.z, r: HOPPER_REACH }, out: { x: p.x + dx * 0.9, y: p.y, z: p.z + dz * 0.9 } };
     case 'band': { const hh = (p.h || 0) / 2, hl = (p.len || 2) / 2; return { in: { x: p.x - dx * hl, y: p.y - hh, z: p.z - dz * hl }, out: { x: p.x + dx * hl, y: p.y + hh, z: p.z + dz * hl } }; }
     case 'sieb': return { in: { x: p.x - dx * 0.8, y: p.y, z: p.z - dz * 0.8 }, out: { x: p.x + dx * 0.8, y: p.y, z: p.z + dz * 0.8 }, R: { x: p.x + dz * 0.95, y: p.y, z: p.z - dx * 0.95 } };
     case 'brecher': return { in: { x: p.x - dx * 0.95, y: p.y, z: p.z - dz * 0.95 }, out: { x: p.x + dx * 0.95, y: p.y, z: p.z + dz * 0.95 } };
@@ -46,6 +47,7 @@ export function ports(p) {
     default: return {};
   }
 }
+export const HOPPER_REACH = 1.25, HOPPER_DOCK = 0.8; // an output ending within 1.25 m of the hopper centre drops into its mouth; belts built to it stop 0.8 m short
 export const PIT_REACH = 2.0;   // a belt/output ending within 2 m of the pit centre drops onto its grate
 export const PIT_DOCK = 0.8;    // docked belts end 0.8 m from the centre, over the grate
 export const capOf = (p) => ({ trichter: LOGI.hopperCap, band: LOGI.beltCap * (p.len || 2) / 2, sieb: LOGI.sieveCap, abwurf: LOGI.pitCap, tbm: LOGI.tbmCap, becherwerk: LOGI.becherCap, lore: 500, brecher: 150, sortierer2: 100, sortierer3: 100 }[p.t] || 0);
@@ -173,7 +175,10 @@ export class Logistics {
     this.flow.clear();
     for (const p of nodes) if (!p.load) p.load = {};
     for (const L of this.lifts()) if (!L.p.load) L.p.load = {};
-    for (const p of nodes) {
+    // the order rotates every tick, so several feeders share a hopper's room fairly (nobody starves)
+    const rot = nodes.length > 1 ? (this._rot = ((this._rot || 0) + 1) % nodes.length) : 0;
+    const order = rot ? nodes.slice(rot).concat(nodes.slice(0, rot)) : nodes;
+    for (const p of order) {
       if (p.t === 'abwurf' || p.t === 'lore' || p.t === 'generator') continue;
       const tgt = this.targetOf(p, nodes);
       p.out = tgt ? (tgt.node ? 'node' : 'lift') : null;

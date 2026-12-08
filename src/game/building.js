@@ -3,7 +3,7 @@ import { buildPlaceable, LADDER, LIFT, setLiftGeometry, setEimerGeometry, EIMER,
 import { addCaster, removeCaster } from '../render/geo.js';
 import { PLACEABLES } from '../data/catalog.js';
 import { RAIL, isTrack, isVehicle, openEnds, placeFrom, pieceLen, pointAt, nearest, connectedTrack, buildNet, railLeg } from './rails.js';
-import { ports, PIT_REACH, PIT_DOCK } from './logistics.js';
+import { ports, PIT_REACH, PIT_DOCK, HOPPER_REACH, HOPPER_DOCK } from './logistics.js';
 const LIFT_EDGE = 1.15; // a belt leaving a lift top starts this far from the shaft centre
 import { PLACEABLES as PL_ALL } from '../data/catalog.js';
 import { PortView, PORT_COL } from '../render/portview.js';
@@ -337,10 +337,11 @@ export class Builder {
       for (const q of nodes) {
         if (q.t === 'generator' || q.t === 'lore' || (q.t === 'band' && fed.has(q))) continue;
         const i = ports(q).in; if (!i) continue;
-        if (q.t === 'abwurf') {
-          // Annahme: aim anywhere on (or next to) the grate – the belt ends over it, coming from whichever side the start is
-          const d = Math.max(0, Math.hypot(i.x - E.x, i.z - E.z) - PIT_REACH) + Math.max(0, Math.abs(i.y - E.y) - 1.5);
-          if (d < bd) { const ax = S.x - i.x, az = S.z - i.z, al = Math.hypot(ax, az) || 1; bd = d; best = { x: i.x + ax / al * PIT_DOCK, y: i.y, z: i.z + az / al * PIT_DOCK, t: q.t }; }
+        if (q.t === 'abwurf' || q.t === 'trichter') {
+          // Annahme / hopper: aim anywhere on (or next to) the grate or mouth – the belt ends over it, coming from whichever side the start is
+          const R = q.t === 'abwurf' ? PIT_REACH : HOPPER_REACH, D = q.t === 'abwurf' ? PIT_DOCK : HOPPER_DOCK;
+          const d = Math.max(0, Math.hypot(i.x - E.x, i.z - E.z) - R) + Math.max(0, Math.abs(i.y - E.y) - 1.5);
+          if (d < bd) { const ax = S.x - i.x, az = S.z - i.z, al = Math.hypot(ax, az) || 1; bd = d; best = { x: i.x + ax / al * D, y: i.y, z: i.z + az / al * D, t: q.t }; }
           continue;
         }
         const d = Math.hypot(i.x - E.x, i.z - E.z) + Math.max(0, Math.abs(i.y - E.y) - 1.5);
