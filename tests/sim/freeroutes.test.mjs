@@ -74,6 +74,11 @@ const rd = game.dispatch({ type: 'dumpInto', index: bi });
 check(rd.ok && rd.kg === 18 && (toSt.load.erde || 0) >= 17.9, 'aufs Band geschippt: 18 kg');
 const m1 = s.money; for (let i = 0; i < 100; i++) logi.tick(0.1);
 check(!toSt.load.erde && s.money > m1, 'Band bringt es zur Station, dort verkauft (+' + (s.money - m1).toFixed(2) + ' €)');
+// digging next to a belt: the dirt lands on the belt
+const dpx = toSt.x + 1.5 * Math.cos(toSt.yaw), dpz = toSt.z - 1.5 * Math.sin(toSt.yaw);
+const dt0 = game.digTarget(dpx, toSt.y, dpz);
+check(dt0.belt === toSt, 'neben dem Band graben: Ziel ist das Band');
+check(game.digTarget(dpx + 3 * Math.cos(toSt.yaw), toSt.y, dpz - 3 * Math.sin(toSt.yaw)).belt === undefined, '4,5 m daneben: nicht mehr');
 B.cancelRoute();
 // ---- tracks: free start, then a bend → a curve appears by itself, all connected
 sel('gleis');

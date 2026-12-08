@@ -13,6 +13,8 @@ export const SAVE_KEY = 'dttc_save_v1';
 
 // belts and tracks are stocked and paid by the metre (curves come out of the track stock)
 const r1 = (v) => Math.round(v * 10) / 10;
+// a belt takes a heap of up to 3× its running load (at least 60 kg) when you shovel or dig onto it
+export const beltHeap = (p) => Math.max(60, LOGI.beltCap * (p.len || 2) / 2 * 3);
 export const stockOf = (t) => (t === 'gleis_kurve' ? 'gleis' : t);
 export function unitsOf(p) {
   if (p.t === 'band' || p.t === 'gleis') return r1(p.len || 2);
@@ -135,9 +137,9 @@ export class Game {
     for (const p of this.s.placed) {
       if (p.t !== 'trichter') continue;
       const d = Math.hypot(p.x - px, p.z - pz), ld = p.load ? Object.values(p.load).reduce((a, b) => a + b, 0) : 0;
-      if (d < hd && Math.abs(p.y - py) < 2.5 && ld < 119.9) { hd = d; hop = p; }
+      if (d < hd && Math.abs(p.y - py) < 2.5 && ld < LOGI.hopperCap - 0.1) { hd = d; hop = p; }
     }
-    if (hop) { if (!hop.load) hop.load = {}; return { c: null, hopper: hop, cap: 120, load: hop.load, name: { de: 'Trichter', en: 'Hopper' } }; }
+    if (hop) { if (!hop.load) hop.load = {}; return { c: null, hopper: hop, cap: LOGI.hopperCap, load: hop.load, name: { de: 'Trichter', en: 'Hopper' } }; }
     // a mine cart next to you as well
     let cart = null, cd = 2.6;
     for (const p of this.s.placed) {
@@ -146,6 +148,16 @@ export class Game {
       if (d < cd && Math.abs(p.y - py) < 2.2 && ld < 499.9) { cd = d; cart = p; }
     }
     if (cart) { if (!cart.load) cart.load = {}; return { c: null, cart, cap: 500, load: cart.load, name: { de: 'Lore', en: 'Mine cart' } }; }
+    // and a conveyor belt you dig next to (distance to the belt line, anywhere along it)
+    let belt = null, bld = 2.0;
+    for (const p of this.s.placed) {
+      if (p.t !== 'band') continue;
+      const ux = Math.sin(p.yaw), uz = Math.cos(p.yaw), hl = (p.len || 2) / 2;
+      const t = Math.max(-hl, Math.min(hl, (px - p.x) * ux + (pz - p.z) * uz));
+      const d = Math.hypot(p.x + ux * t - px, p.z + uz * t - pz), by = p.y + (p.h || 0) * t / (2 * hl);
+      if (d < bld && py > by - 2.2 && py < by + 1.5 && this.loadOf(p.load || {}) < beltHeap(p) - 0.1) { bld = d; belt = p; }
+    }
+    if (belt) { if (!belt.load) belt.load = {}; return { c: null, belt, cap: beltHeap(belt), load: belt.load, name: { de: 'Förderband', en: 'Conveyor belt' } }; }
     let best = null, bd = 3.2;
     for (const c of this.s.conts) {
       if (c.where !== 'world' || c.y === null) continue;
@@ -517,7 +529,7 @@ export class Game {
         if (!p.load) p.load = {};
         let inside = 0; for (const m in p.load) inside += p.load[m];
         // a belt takes a heap of up to 3× its running load (at least 60 kg) and carries it off at its normal rate
-        const room = (p.t === 'trichter' ? LOGI.hopperCap : p.t === 'band' ? Math.max(60, LOGI.beltCap * (p.len || 2) / 2 * 3) : LOGI.stationCap) - inside;
+        const room = (p.t === 'trichter' ? LOGI.hopperCap : p.t === 'band' ? beltHeap(p) : LOGI.stationCap) - inside;
         if (room <= 0.01) return this.fail('targetFull');
         const amt = Math.min(have, room);
         for (const m in src) {

@@ -26,6 +26,7 @@
 - **Ducken** (C halten): niedrige Haltung, langsamer, kein Sprinten/Springen, Kamera tiefer; passt durch Tunnel ab ca. 1,2 m Höhe, Aufstehen nur mit genug Kopffreiheit
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
+- **Neben dem Band graben:** Ohne Behälter in der Hand landet das Gegrabene direkt auf einem Förderband im Umkreis von 2 m (wie beim Trichter und der Lore); die Anzeige zeigt „Förderband“ als Ziel. Trichter nimmt beim Graben jetzt bis 400 kg (vorher fälschlich 120 kg)
 - **Direkt aufs Band schippen:** Neben einem Förderband (egal wo entlang) leert E deinen Behälter aufs Band – ganz ohne Trichter. Ein Band nimmt einen Haufen bis zum 3-Fachen seiner Laufmenge (mind. 60 kg) und trägt ihn im normalen Tempo ab
 - **Annahmestelle an der Übergabestation:** Niedriger Annahmebunker an der Rückseite mit Schrägaufzug in den Bunker. Förderbänder docken dort an (Ziel rastet ein, ⚓ „dockt an Übergabestation“), Loren können dort auch kippen. Bänder, die schon an der Station enden, liefern weiter. Test erweitert (27 Prüfungen)
 - **Bänder ohne Spalt:** Schräge Bänder kippen jetzt um die Bandoberfläche statt um den Boden – die Enden liegen genau aneinander (vorher um bis zu 0,5 · sin(Steigung) verschoben). An Knicken und Steigungswechseln sitzt eine Gelenktrommel über der Fuge (auch bei alten Bändern und beim Andocken, genau eine pro Fuge). Test erweitert
