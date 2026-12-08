@@ -181,6 +181,7 @@ export function buildPlaceable(scene, type, opts = {}) {
   const mat = (x) => ghost || x;
   const root = new BABYLON.TransformNode('pl_' + type, scene);
   if (type === 'aufzug') { root.dispose(); return buildLift(scene, { ghostMat: ghost }); }
+  if (type === 'eimerzug') { root.dispose(); return buildEimerzug(scene, { ghostMat: ghost }); }
   if (['generator', 'verteiler', 'windrad', 'akku', 'geothermie'].includes(type)) { root.dispose(); return buildPowerPlaceable(scene, type, ghost); }
   if (['trichter', 'band', 'sieb', 'pumpe', 'luefter', 'brecher', 'sortierer2', 'sortierer3'].includes(type)) { root.dispose(); return buildLogistics(scene, type, ghost, opts); }
   if (type === 'gleis' || type === 'gleis_kurve' || type === 'lore' || type === 'lok') { root.dispose(); return buildRail(scene, type, ghost, opts.h || 0, opts); }
@@ -411,6 +412,50 @@ export function setLiftGeometry(root, platY, bottomY) {
   for (const r of md.rails) { r.scaling.y = len; r.position.y = 0.3 - len / 2; }
   const top = md.H + 0.2, bot = platY + 2.1, cl = Math.max(0.05, top - bot);
   md.cable.scaling.y = cl; md.cable.position.y = bot + cl / 2;
+}
+
+
+// ---- Eimerzug (hand-cranked bucket hoist) ----
+// A wooden A-frame with a pulley, a crank wheel on the side and a 200 kg bucket on a rope. root origin = shaft top centre.
+export const EIMER = { maxDepth: 40, cap: 200, h: 0.5 };
+export function buildEimerzug(scene, opts = {}) {
+  const m = M(), ghost = opts.ghostMat, cast = !ghost;
+  const wood = ghost || m.woodDark, steel = ghost || m.steel, dark = ghost || m.steelDark, rope = ghost || m.rope;
+  const root = new BABYLON.TransformNode('eimerzug', scene);
+  const H = 2.3, W = 1.15, B = -0.35; // legs stand W to each side of the shaft centre, their feet reach 0.35 m below ground level
+  const Ll = Math.hypot(W, H - B), th = Math.atan2(W, H - B);
+  // two A-frames (legs lean together at the top) joined by a cross beam
+  for (const z of [-0.55, 0.55]) for (const sx of [-1, 1]) box('ezPost', 0.09, Ll + 0.1, 0.09, root, [sx * W / 2, (H + B) / 2, z], wood, [0, 0, sx * th], cast);
+  box('ezBeam', 0.14, 0.14, 1.3, root, [0, H, 0], wood, null, cast);
+  for (const z of [-0.55, 0.55]) box('ezBrace', W * 0.9, 0.06, 0.06, root, [0, 0.55, z], wood, null, cast);
+  // pulley over the shaft
+  cyl('ezPulley', 0.32, 0.32, 0.08, root, [0, H - 0.17, 0], dark, [Math.PI / 2, 0, 0], 16, cast);
+  // crank: drum with handle on the side (z = +0.62)
+  cyl('ezDrum', 0.3, 0.3, 0.36, root, [0.3, 1.3, 0], wood, [Math.PI / 2, 0, 0], 14, cast);
+  const crank = new BABYLON.TransformNode('ezCrank', scene); crank.parent = root; crank.position.set(0.3, 1.3, 0.6);
+  box('ezArm', 0.5, 0.05, 0.05, crank, [0.2, 0, 0], steel, null, cast);
+  cyl('ezGrip', 0.05, 0.05, 0.18, crank, [0.45, 0, 0.07], wood, [Math.PI / 2, 0, 0], 8, cast);
+  box('ezAxle', 0.05, 0.05, 0.3, root, [0.3, 1.3, 0.46], dark, null, cast);
+  // rope (unit length, scaled) and bucket
+  const cable = cyl('ezRope', 0.03, 0.03, 1, root, [0, 0, 0], rope, null, 6, false);
+  const bucket = new BABYLON.TransformNode('ezBucket', scene); bucket.parent = root;
+  cyl('ezBucketBody', 0.56, 0.42, EIMER.h, bucket, [0, EIMER.h / 2, 0], steel, null, 14, cast);
+  cyl('ezBucketRim', 0.6, 0.6, 0.05, bucket, [0, EIMER.h, 0], dark, null, 14, cast);
+  const fill = cyl('ezFill', 0.5, 0.5, 0.04, bucket, [0, EIMER.h - 0.05, 0], ghost || m.rope, null, 14, false); fill.isVisible = false;
+  box('ezBail', 0.62, 0.03, 0.03, bucket, [0, EIMER.h + 0.28, 0], dark, null, false);
+  for (const x of [-0.3, 0.3]) box('ezBailPost', 0.03, 0.3, 0.03, bucket, [x, EIMER.h + 0.14, 0], dark, null, false);
+  root.metadata = { eimer: true, bucket, cable, crank, fill, H };
+  setEimerGeometry(root, 0, 0);
+  return root;
+}
+// by = bucket bottom height relative to the shaft top (≤ 0), fill 0..1, ang = crank angle
+export function setEimerGeometry(root, by, fill, ang = 0) {
+  const md = root.metadata; if (!md || !md.eimer) return;
+  md.bucket.position.y = by;
+  const top = md.H - 0.17, bot = by + EIMER.h + 0.58, cl = Math.max(0.05, top - bot);
+  md.cable.scaling.y = cl; md.cable.position.y = bot + cl / 2;
+  md.crank.rotation.z = ang;
+  md.fill.isVisible = fill > 0.02; md.fill.position.y = EIMER.h - 0.1 + Math.min(1, fill) * 0.07;
 }
 
 // ---- automation: hopper, conveyor belt, sieve, machines (procedural; +z = flow direction) ----

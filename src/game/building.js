@@ -1,5 +1,5 @@
 // Build mode: placing ladders, timber props and work lights; ladder climbing helper.
-import { buildPlaceable, LADDER, LIFT, setLiftGeometry, mergeUnder, setBeltSlope } from '../render/models.js';
+import { buildPlaceable, LADDER, LIFT, setLiftGeometry, setEimerGeometry, EIMER, mergeUnder, setBeltSlope } from '../render/models.js';
 import { addCaster, removeCaster } from '../render/geo.js';
 import { PLACEABLES } from '../data/catalog.js';
 import { RAIL, isTrack, isVehicle, openEnds, placeFrom, pieceLen, pointAt, nearest, connectedTrack, buildNet, railLeg } from './rails.js';
@@ -12,7 +12,7 @@ const STATIC_TYPES = new Set(['band', 'trichter', 'sieb', 'brecher', 'sortierer2
 const NO_SHADOW = new Set(['band', 'gleis', 'gleis_kurve', 'grubenlampe', 'verteiler', 'leiter']);
 export const BUILD_GROUPS = [
   { id: 'ausbau', items: ['leiter', 'stuetze', 'baustrahler', 'grubenlampe'] },
-  { id: 'foerderung', items: ['aufzug', 'trichter', 'band', 'sieb', 'brecher', 'sortierer2', 'sortierer3'] },
+  { id: 'foerderung', items: ['eimerzug', 'aufzug', 'trichter', 'band', 'sieb', 'brecher', 'sortierer2', 'sortierer3'] },
   { id: 'bahn', items: ['gleis', 'lore', 'lok'] },
   { id: 'strom', items: ['generator', 'verteiler', 'windrad', 'akku', 'geothermie'] },
   { id: 'sonstiges', items: ['pumpe', 'luefter', 'tbm'] },
@@ -104,6 +104,11 @@ export class Builder {
       o.lift = { p, y: Math.min(0, p.py || 0), bottom: this.scanBottom(p.x, p.y, p.z, p.yaw), target: null };
       o.lift.y = Math.max(o.lift.bottom, o.lift.y);
       setLiftGeometry(node, o.lift.y, o.lift.bottom);
+    }
+    if (p.t === 'eimerzug') {
+      o.eimer = { p, bottom: this.scanBottom(p.x, p.y, p.z, p.yaw, { max: EIMER.maxDepth }, 0.3), spd: 0, scanT: 0 };
+      p.by = Math.max(o.eimer.bottom, Math.min(0, p.by || 0));
+      setEimerGeometry(node, p.by, 0, p.by * 4);
     }
     if (p.t === 'baustrahler') {
       // light source just in front of the lens, aimed forward and tilted down like the lamp head
@@ -201,14 +206,15 @@ export class Builder {
       this.shaftFree = -this.scanBottom(aim.x, top, aim.z, yaw);
       floor = true; reach = Math.hypot(aim.x - px, aim.z - pz) < 6;
     }
+    const legsOk = it.id !== 'eimerzug' || this.eimerLegsOk(aim.x, aim.y, aim.z, yaw);
     if (this.rails && (isTrack(it.id) || isVehicle(it.id))) return this.updateRail(it, count, aim, camYaw, px, py, pz);
     const own = this.canBuild(aim.x, aim.z);
     const free = this.game.s.placed.every((p) => Math.hypot(p.x - aim.x, p.z - aim.z) > 0.45 || Math.abs(p.y - aim.y) > 1);
     // depth rules: wind turbines only outside, geothermal plants only where the rock is hot
     const depthHere = this.grid.heightAt(aim.x, aim.z) - aim.y;
     const depthOk = it.id === 'windrad' ? depthHere < 2.5 : it.id === 'geothermie' ? depthHere >= 1000 : true;
-    this.valid = floor && reach && own && free && count > 0 && liftShaft && depthOk;
-    this.reason = count <= 0 ? 'noItem' : !own ? 'buildArea' : !liftShaft ? 'noShaft' : !depthOk ? (it.id === 'windrad' ? 'onlySurface' : 'tooShallow') : !floor ? 'notFloor' : !reach ? 'tooFar' : !free ? 'occupied' : '';
+    this.valid = floor && reach && own && free && count > 0 && liftShaft && depthOk && legsOk;
+    this.reason = count <= 0 ? 'noItem' : !own ? 'buildArea' : !liftShaft ? 'noShaft' : !depthOk ? (it.id === 'windrad' ? 'onlySurface' : 'tooShallow') : !floor ? 'notFloor' : !legsOk ? 'noLegs' : !reach ? 'tooFar' : !free ? 'occupied' : '';
     if (!this.ghost || this.ghostType !== it.id || (it.id === 'stuetze' && Math.abs(this.ghostH - h) > 0.05)) {
       this.clearGhost();
       this.ghost = buildPlaceable(this.scene, it.id, { ghostMat: this.ghostOk, h });
@@ -678,10 +684,10 @@ export class Builder {
 
   // ---- lifts ----
   // Free shaft depth below a lift footprint (negative, relative to the shaft top), limited by the cable length.
-  scanBottom(x, top, z, yaw, spec = this.game.liftSpec ? this.game.liftSpec() : { max: LIFT.maxDepth }) {
+  scanBottom(x, top, z, yaw, spec = this.game.liftSpec ? this.game.liftSpec() : { max: LIFT.maxDepth }, rad = 0.4) {
     // probe a circle of r = 0.4 m (the platform may touch the wall a little; works for round shafts)
     const pts = [[x, z]];
-    for (let a = 0; a < 8; a++) pts.push([x + Math.cos(a * Math.PI / 4) * 0.4, z + Math.sin(a * Math.PI / 4) * 0.4]);
+    for (let a = 0; a < 8; a++) pts.push([x + Math.cos(a * Math.PI / 4) * rad, z + Math.sin(a * Math.PI / 4) * rad]);
     let free = 0;
     this._tooDeep = false;
     for (let d = 0.1; d <= spec.max + 0.15; d += 0.1) {
@@ -693,6 +699,42 @@ export class Builder {
     return -free;
   }
   lifts() { return this.objs.filter((o) => o.lift); }
+
+  // ---- bucket hoists (hand-cranked) ----
+  eimerzugs() { return this.objs.filter((o) => o.eimer); }
+  // the four feet of the frame stand on solid ground (they reach 0.35 m below the placement height)
+  eimerLegsOk(x, y, z, yaw) {
+    const c = Math.cos(yaw), sn = Math.sin(yaw);
+    return [[-1.15, -0.55], [1.15, -0.55], [-1.15, 0.55], [1.15, 0.55]].every(([lx, lz]) => this.grid.solid(x + lx * c + lz * sn, y - 0.3, z - lx * sn + lz * c));
+  }
+  // the hoist the player can work: next to the frame at the top, or next to the bucket down in the shaft
+  eimerAt(px, py, pz) {
+    let best = null, bd = 1e9;
+    for (const o of this.eimerzugs()) {
+      const p = o.eimer.p, d = Math.hypot(px - p.x, pz - p.z), by = p.y + (p.by || 0);
+      const top = d < 2.6 && Math.abs(py - p.y) < 1.8, low = d < 2.3 && Math.abs(py - by) < 1.7;
+      if (!top && !low) continue;
+      const dd = d + (top ? 0 : 0.3);
+      if (dd < bd) { bd = dd; best = { o, atTop: top && (p.by || 0) > -0.3, p }; }
+    }
+    return best;
+  }
+  // dir +1 = crank up, -1 = lower, 0 = rest; stamina is paid by the caller. Returns the hoist that moved (or null)
+  tickEimer(dt, active, dir, stamina) {
+    for (const o of this.eimerzugs()) {
+      const E = o.eimer, p = E.p; let by = p.by || 0;
+      const load = Object.values(p.load || {}).reduce((a, b) => a + b, 0);
+      if (o === active && dir !== 0) {
+        E.scanT -= dt;
+        if (E.scanT <= 0 || E.lastDir !== dir) { E.bottom = this.scanBottom(p.x, p.y, p.z, p.yaw, { max: EIMER.maxDepth }, 0.3); E.tooDeep = this._tooDeep; E.scanT = 0.5; }
+        E.lastDir = dir;
+        const spd = dir > 0 ? 0.95 * (1 - 0.45 * Math.min(1, load / EIMER.cap)) * (stamina > 0.5 ? 1 : 0.4) : -2.2;
+        const nb = Math.max(E.bottom, Math.min(0, by + spd * dt));
+        if (Math.abs(nb - by) > 1e-5) { by = nb; p.by = Math.round(by * 1000) / 1000; E.moved = dir; E.moving = true; } else E.moving = false;
+      } else E.moving = false;
+      setEimerGeometry(o.node, by, load / EIMER.cap, by * 4);
+    }
+  }
   // light points of placed mine lamps (a little in front of the surface)
   lampPoints() {
     return this.game.s.placed.filter((p) => p.t === 'grubenlampe').map((p) => { const n = decodeNormal(p.h); return { x: p.x + n[0] * 0.25, y: p.y + n[1] * 0.25, z: p.z + n[2] * 0.25 }; });
@@ -771,6 +813,7 @@ export class Builder {
       const ok = pts.map((P) => this.grid.solid(P.x, P.y - 0.15, P.z) || this.grid.solid(P.x, P.y - 0.3, P.z));
       return ok[1] && (ok[0] || ok[2]);
     }
+    if (p.t === 'eimerzug') return this.eimerLegsOk(p.x, p.y, p.z, p.yaw);
     if (p.t === 'grubenlampe') { const n = decodeNormal(p.h); return this.grid.solid(p.x - n[0] * 0.15, p.y - n[1] * 0.15, p.z - n[2] * 0.15); }
     return this.grid.solid(p.x, p.y - 0.12, p.z) || this.grid.solid(p.x + 0.15, p.y - 0.12, p.z) || this.grid.solid(p.x - 0.15, p.y - 0.12, p.z);
   }

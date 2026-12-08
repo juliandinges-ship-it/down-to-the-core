@@ -14,6 +14,7 @@ export const SAVE_KEY = 'dttc_save_v1';
 // belts and tracks are stocked and paid by the metre (curves come out of the track stock)
 const r1 = (v) => Math.round(v * 10) / 10;
 // a belt takes a heap of up to 3× its running load (at least 60 kg) when you shovel or dig onto it
+export const EIMER_CAP = 200; // bucket hoist: kg per trip
 export const beltHeap = (p) => Math.max(60, LOGI.beltCap * (p.len || 2) / 2 * 3);
 export const stockOf = (t) => (t === 'gleis_kurve' ? 'gleis' : t);
 export function unitsOf(p) {
@@ -154,6 +155,14 @@ export class Game {
       if (d < hd && Math.abs(p.y - py) < 2.5 && ld < LOGI.hopperCap - 0.1) { hd = d; hop = p; }
     }
     if (hop) { if (!hop.load) hop.load = {}; return { c: null, hopper: hop, cap: LOGI.hopperCap, load: hop.load, name: { de: 'Trichter', en: 'Hopper' } }; }
+    // the bucket of a bucket hoist hanging next to you (e.g. at the bottom of its shaft)
+    let eb = null, ed = 2.6;
+    for (const p of this.s.placed) {
+      if (p.t !== 'eimerzug') continue;
+      const d = Math.hypot(p.x - px, p.z - pz);
+      if (d < ed && Math.abs(p.y + (p.by || 0) + 0.3 - py) < 2.0 && this.loadOf(p.load || {}) < EIMER_CAP - 0.1) { ed = d; eb = p; }
+    }
+    if (eb) { if (!eb.load) eb.load = {}; return { c: null, eimer: eb, cap: EIMER_CAP, load: eb.load, name: { de: 'Eimerzug', en: 'Bucket hoist' } }; }
     // a mine cart next to you as well
     let cart = null, cd = 2.6;
     for (const p of this.s.placed) {
@@ -508,6 +517,7 @@ export class Game {
         if (p.t === 'gleis_kurve' && cmd.a !== undefined) { p.r = r3(cmd.r || 2); p.a = r3(cmd.a); }
         if (p.t === 'band' && cmd.lg > 0) p.lg = r3(cmd.lg);
         if (p.t === 'lore' || p.t === 'lok') { p.id = 1 + Math.floor(Math.random() * 1e9); p.cp = []; if (p.t === 'lore') p.load = {}; }
+        if (p.t === 'eimerzug') { p.by = 0; p.load = {}; }
         if (p.t === 'tbm') { p.ox = p.x; p.oy = p.y; p.oz = p.z; p.on = false; p.acc = 0; p.load = {}; }
         s.placed.push(p);
         this.emit({ type: 'placed', p, index: s.placed.length - 1 });
@@ -518,6 +528,7 @@ export class Game {
         if (!p) return this.fail('invalid');
         if (p.t === 'lore' && p.load && Object.values(p.load).some((v) => v > 0.01) && !cmd.auto) return this.fail('notEmpty');
         if (p.t === 'lok' && p.on) return this.fail('notEmpty');
+        if (p.t === 'eimerzug' && !cmd.auto && p.load && Object.values(p.load).some((v) => v > 0.01)) return this.fail('notEmpty');
         if (p.cp) for (const q of s.placed) if (q.cp) q.cp = q.cp.filter((id) => id !== p.id);
         s.placed.splice(cmd.index, 1);
         s.items[stockOf(p.t)] = r1((s.items[stockOf(p.t)] || 0) + unitsOf(p));
@@ -556,6 +567,56 @@ export class Game {
         }
         this.emit({ type: 'dumped', kg: amt, into: p.t });
         return { ok: true, kg: amt };
+      }
+      case 'eimerFill': {
+        // pour what you carry (container or hands) into the bucket of a bucket hoist
+        const p = s.placed[cmd.index]; if (!p || p.t !== 'eimerzug') return this.fail('invalid');
+        const h = this.held(), src = h ? h.load : s.carry;
+        let have = 0; for (const m in src) have += src[m];
+        if (have <= 0.001) return this.fail('nothingCarried');
+        if (!p.load) p.load = {};
+        const room = EIMER_CAP - this.loadOf(p.load);
+        if (room <= 0.01) return this.fail('targetFull');
+        const amt = Math.min(have, room);
+        for (const m in src) { const part = src[m] * amt / have; p.load[m] = r3((p.load[m] || 0) + part); src[m] = r3(src[m] - part); if (src[m] <= 0.001) delete src[m]; }
+        this.emit({ type: 'dumped', kg: amt, into: 'eimerzug' });
+        return { ok: true, kg: amt };
+      }
+      case 'eimerTip': {
+        // tip the bucket at the top: into a hopper / belt / the drop pit next to the frame, otherwise into your container or hands
+        const p = s.placed[cmd.index]; if (!p || p.t !== 'eimerzug') return this.fail('invalid');
+        if (!p.load) p.load = {};
+        const have = this.loadOf(p.load); if (have <= 0.001) return this.fail('nothingCarried');
+        if ((p.by || 0) < -0.3) return this.fail('invalid');
+        let target = null, td = 3.6;
+        const inside = (q) => this.loadOf(q.load || {});
+        const cap = { trichter: LOGI.hopperCap, lore: 500 };
+        for (const q of s.placed) {
+          if (!['trichter', 'band', 'lore'].includes(q.t)) continue;
+          const d = Math.hypot(q.x - p.x, q.z - p.z);
+          const room = (q.t === 'band' ? beltHeap(q) : cap[q.t]) - inside(q);
+          if (d < td && Math.abs(q.y - p.y) < 2.5 && room > 0.01) { td = d; target = { load: q.load || (q.load = {}), room, into: q.t }; }
+        }
+        const pt = this.pit; if (pt && Math.hypot(pt.x - p.x, pt.z - p.z) < LAYOUT.sellPit.half + 2.4 && Math.abs(pt.y - p.y) < 2.5) { const room = LOGI.pitCap - inside(pt); if (room > 0.01 && (!target || Math.hypot(pt.x - p.x, pt.z - p.z) < td)) target = { load: pt.load || (pt.load = {}), room, into: 'abwurf' }; }
+        // otherwise a container: the one in your hands (also a wheelbarrow) or one standing next to the frame
+        if (!target) {
+          const h = this.held();
+          if (h) { const room = this.capOf(h) - this.loadOf(h.load); if (room > 0.01) target = { load: h.load, room, into: 'container' }; }
+        }
+        if (!target) {
+          let bd = 3.6;
+          for (const c of s.conts) {
+            if (c.where !== 'world' || c.y === null) continue;
+            const d = Math.hypot(c.x - p.x, c.z - p.z), room = this.capOf(c) - this.loadOf(c.load);
+            if (d < bd && Math.abs(c.y - p.y) < 2.5 && room > 0.01) { bd = d; target = { load: c.load, room, into: 'container' }; }
+          }
+        }
+        if (!target) return this.fail('noTarget');
+        const amt = Math.min(have, target.room);
+        for (const m in p.load) { const part = p.load[m] * amt / have; target.load[m] = r3((target.load[m] || 0) + part); p.load[m] = r3(p.load[m] - part); }
+        for (const m in p.load) if (p.load[m] <= 0.001) delete p.load[m];
+        this.emit({ type: 'tipped', kg: amt, into: target.into });
+        return { ok: true, kg: amt, into: target.into };
       }
       case 'tbmToggle': {
         const p = s.placed[cmd.index]; if (!p || p.t !== 'tbm') return this.fail('invalid');
