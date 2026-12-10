@@ -74,6 +74,11 @@ export function buildTool(id, scene, name = 'tool') {
 }
 let pwrMatC = null, thermMatC = null;
 const thermMat = () => thermMatC || (thermMatC = pbr('thermoPaint', { color: '#8a2a1c', metallic: 0.35, roughness: 0.45 }));
+// crusher paint (signal orange, like the concept art); the hopper gets its own material that is drawn on both sides
+let crushPaintC = null, crushPaintInC = null;
+const crushPaint = (inside) => inside
+  ? (crushPaintInC || (crushPaintInC = (() => { const x = pbr('crusherPaintIn', { color: '#d9581c', metallic: 0.25, roughness: 0.55 }); x.backFaceCulling = false; return x; })()))
+  : (crushPaintC || (crushPaintC = pbr('crusherPaint', { color: '#d9581c', metallic: 0.25, roughness: 0.55 })));
 const pwrMat = () => pwrMatC || (pwrMatC = pbr('powerToolPaint', { color: '#e0a21a', metallic: 0.2, roughness: 0.5 }));
 
 // Generator and power junction (procedural)
@@ -543,12 +548,38 @@ export function buildLogistics(scene, type, ghost, opts = {}) {
     for (const [x, z] of [[-0.45, -0.6], [0.45, -0.6], [-0.45, 0.6], [0.45, 0.6]]) box('sLeg', 0.07, 0.5, 0.07, root, [x, 0.25, z], g(m.steelDark), null, cast);
     box('sChute', 0.5, 0.06, 0.5, root, [0.75, 0.45, 0], g(m.steelDark), [0, 0, -0.5], cast);
   } else if (type === 'brecher') {
-    // jaw crusher: heavy frame, feed hopper at the back, flywheel at the side, chute in front
-    box('cFrame', 1.1, 0.9, 1.3, root, [0, 0.45, 0], g(m.steelDark), null, cast);
-    box('cBody', 0.9, 0.6, 1.0, root, [0, 1.15, 0], g(pwrMat()), null, cast);
-    const hop = cyl('cHopper', 1.1, 0.5, 0.5, root, [0, 1.65, -0.3], g(m.steelDark), null, 4, cast); hop.rotation.y = Math.PI / 4; hop.material.backFaceCulling = false;
-    cyl('cWheel', 0.9, 0.9, 0.12, root, [0.62, 1.0, 0], g(m.steel), [0, 0, Math.PI / 2], 18, cast);
-    box('cChute', 0.45, 0.08, 0.6, root, [0, 0.55, 0.75], g(m.steelDark), [0.35, 0, 0], cast);
+    // jaw crusher after the concept art (Julian, 11.12.): orange housing on a steel stand, square hopper at the back (input),
+    // motor on top, big spoked flywheel at the right side (+x), chute in front (output, +z). Footprint ~1.0 x 1.9 m, height ~2 m.
+    const O = crushPaint(false), D = m.steelDark, S = m.steel, PI = Math.PI;
+    // stand: four legs, top frame, lower stretchers
+    for (const sx of [-0.44, 0.44]) {
+      for (const z of [0.69, -0.75]) box('cLeg', 0.13, 0.5, 0.15, root, [sx, 0.25, z], g(D), null, cast);
+      box('cRailT', 0.12, 0.06, 1.65, root, [sx, 0.48, -0.03], g(D), null, cast);
+      box('cStrL', 0.07, 0.07, 1.36, root, [sx, 0.16, -0.03], g(D), null, cast);
+    }
+    for (const z of [0.69, -0.75]) box('cRailX', 0.9, 0.06, 0.12, root, [0, 0.48, z], g(D), null, cast);
+    box('cStrX', 0.8, 0.07, 0.07, root, [0, 0.16, -0.03], g(D), null, cast);
+    // housing: lower box, upper block, chamfered front (a square turned by 45 degrees gives the slope)
+    box('cLow', 0.9, 0.59, 1.64, root, [0, 0.805, -0.02], g(O), null, cast);
+    box('cUp', 0.9, 0.3, 1.34, root, [0, 1.25, -0.17], g(O), null, cast);
+    box('cSlope', 0.9, 0.424, 0.424, root, [0, 1.1, 0.5], g(O), [PI / 4, 0, 0], cast);
+    // hopper: square, widening upwards; dark inside
+    const hop = cyl('cHopper', 1.506, 1.06, 0.57, root, [0, 1.685, -0.425], g(crushPaint(true)), null, 4, cast); hop.rotation.y = PI / 4;
+    box('cHopIn', 0.98, 0.02, 0.98, root, [0, 1.955, -0.425], g(D), null, cast);
+    // motor on a base plate
+    box('cMBase', 0.64, 0.04, 0.38, root, [0.02, 1.42, 0.28], g(D), null, cast);
+    cyl('cMotor', 0.32, 0.32, 0.5, root, [0.02, 1.6, 0.28], g(S), [0, 0, PI / 2], 16, cast);
+    for (const dx of [-0.28, 0.28]) cyl('cMEnd', 0.34, 0.34, 0.1, root, [0.02 + dx, 1.6, 0.28], g(S), [0, 0, PI / 2], 16, cast);
+    box('cMBox', 0.3, 0.09, 0.17, root, [0.02, 1.8, 0.28], g(S), null, cast);
+    // flywheel: dark rim, orange disc behind three spokes, hub
+    const wy = 1.15, wz = -0.29;
+    cyl('cWheel', 1.0, 1.0, 0.12, root, [0.53, wy, wz], g(D), [0, 0, PI / 2], 28, cast);
+    cyl('cWheelIn', 0.74, 0.74, 0.135, root, [0.53, wy, wz], g(O), [0, 0, PI / 2], 24, cast);
+    for (const a of [PI / 2, PI * 7 / 6, PI * 11 / 6]) box('cSpoke', 0.15, 0.38, 0.1, root, [0.53, wy + 0.19 * Math.cos(a), wz + 0.19 * Math.sin(a)], g(D), [a, 0, 0], cast);
+    cyl('cHub', 0.28, 0.28, 0.2, root, [0.58, wy, wz], g(D), [0, 0, PI / 2], 14, cast);
+    // chute (output): floor with two side lips, sloping down to the belt
+    box('cChute', 0.6, 0.03, 0.46, root, [0, 0.56, 0.93], g(D), [0.33, 0, 0], cast);
+    for (const sx of [-0.3, 0.3]) box('cChuteW', 0.03, 0.09, 0.46, root, [sx, 0.6, 0.93], g(D), [0.33, 0, 0], cast);
   } else if (type === 'sortierer2' || type === 'sortierer3') {
     // short belt in a frame with a sensor bridge and side chutes
     box('sFrame', 1.0, 0.45, 1.6, root, [0, 0.25, 0], g(m.steelDark), null, cast);

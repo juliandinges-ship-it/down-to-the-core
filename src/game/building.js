@@ -93,7 +93,7 @@ export class Builder {
     if (p.t === 'stuetze') { o.collider = { x: p.x, z: p.z, r: 0.12, prop: true }; this.col.push(o.collider); }
     if (p.t === 'tbm') { o.collider = { x: p.x, z: p.z, r: 1.4, prop: true }; this.col.push(o.collider); }
     if (p.t === 'becherwerk') { o.collider = { x: p.x, z: p.z, r: 0.6, prop: true }; this.col.push(o.collider); }
-    if (['trichter', 'sieb', 'pumpe', 'luefter', 'brecher', 'sortierer2', 'sortierer3'].includes(p.t)) { o.collider = { x: p.x, z: p.z, r: 0.6, prop: true }; this.col.push(o.collider); }
+    if (['trichter', 'sieb', 'pumpe', 'luefter', 'brecher', 'sortierer2', 'sortierer3'].includes(p.t)) { o.collider = { x: p.x, z: p.z, r: p.t === 'brecher' ? 0.85 : 0.6, prop: true }; this.col.push(o.collider); }
     if (p.t === 'band') {
       // the belt is an obstacle: walk around it, jump over it or crouch underneath where there is room (pieces of ≤ 1.5 m follow its slope)
       o.colliders = p.steil ? [] : beltColliders(p); for (const c of o.colliders) this.col.push(c);

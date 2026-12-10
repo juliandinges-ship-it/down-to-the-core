@@ -27,6 +27,10 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.102 – Neuer Steinbrecher (Modell nach Konzeptbildern)
+- Der Steinbrecher sieht jetzt aus wie auf Julians Vorlagen: orangefarbenes Gehäuse mit abgeschrägter Front auf einem Stahlgestell, eckiger Einfülltrichter hinten (Eingang), Motor oben, großes Speichenschwungrad rechts, Rutsche vorne (Ausgang). Etwa 1,0 × 1,9 m Grundfläche, 2 m hoch. Ein- und Ausgang und alle Werte bleiben gleich.
+- Kollisionsradius des Brechers von 0,6 auf 0,85 m (er ist größer geworden).
+
 ### 0.5.101 – Schienen verschwinden nicht mehr, Trichter-Mund rund
 - Fehler behoben: Nach dem Graben wurden Schienen (und andere Dinge) ohne festen Boden still ins Lager zurückgelegt, z. B. am Grubenrand oder über einem Tunnelbohrer-Loch. Jetzt bleibt alles stehen, auch ohne Boden. Entfernen geht nur noch von Hand. Bänder bekommen weiter automatisch längere Beine.
 - Der Trichter-Mund ist jetzt wirklich rund (vorher war das Modell ein eckiger Kegel, nur die Annahme war rund).
