@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.105 – Arbeitshandschuhe statt nackter Hände (Look-Schritt D)
+- **Ich-Perspektive:** Die „Würstchen“-Hände (gestreckte Kugeln) sind ersetzt durch **Leder-Arbeitshandschuhe**: Handrücken mit Naht, abgerundete Knöchelreihe, vier eingerollte Finger mit je zwei Gliedern, Daumen innen, grauer **Strickbund mit orangem Streifen**. Neu: `src/render/glove.js` (Form als testbare Teileliste).
+- Der Handschuh **dreht sich mit dem Unterarm** (zeigt entlang des Arms statt starr nach vorne).
+- **Lange Ärmel bis zum Handgelenk** statt nackter Unterarme – auch an der Spielfigur (Schulterkamera, Schubkarre); die Hände der Figur tragen ebenfalls Handschuhe.
+- Neuer Test `glove` (Teile, Spiegelung, Größe, Daumen innen, keine nackte Haut mehr).
+
 ### 0.5.104 – Fix: Lampen beleuchten wieder den Boden (auch das Gras)
 - **Fehler aus 0.5.103:** Seit dort Gras auf dem Grundstück wächst, schienen Baustrahler und Grubenlampen am Boden kein Licht mehr zu machen (Julian). Ursache: Gras wurde nur von Sonne, Himmel und Stirnlampe beleuchtet – der Lichtkegel landete auf dem Boden unter einem dunklen Grasteppich.
 - Gras nimmt jetzt das Licht beider Baustrahler-Lichter an (5 statt 3 Lichter) und das Licht der Grubenlampen (neues `LampLightPlugin` in terrain.js, dieselben 8 Lampen wie der Boden).

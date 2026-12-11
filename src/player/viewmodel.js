@@ -2,7 +2,8 @@
 // Drawn in rendering group 1 with its own depth buffer, so it never sinks into walls.
 // Pure pose maths (vmPose) is separate from the meshes so it can be tested without a renderer.
 import { buildTool, buildBucket, setBucketFill } from '../render/models.js';
-import { M } from '../render/materials.js';
+import { M, pbr } from '../render/materials.js';
+import { buildGlove, gloveMaterials } from '../render/glove.js';
 import { removeCaster } from '../render/geo.js';
 
 export const VM_GROUP = 1;
@@ -17,6 +18,7 @@ export function toolKind(id) {
   if (POWER.includes(id)) return id === 'presslufthammer' ? 'hammer' : 'drill';
   return 'small';
 }
+export const GLOVE_SCALE = 1.25; // glove size in first person (the sleeve is 9 cm thick)
 export const HAND_FWD = 0.24; // extra forward distance of both hands (m)
 const lerp = (a, b, t) => a + (b - a) * t;
 const ease = (k) => k * k * (3 - 2 * k);
@@ -88,6 +90,12 @@ export function vmPose(st) {
 const SECOND = { shovel: [0, -0.42, 0], pick: [0, -0.32, 0], hammer: [-0.19, 0, 0], drill: [-0.16, 0.02, 0] };
 const TOOL_OFS = { hammer: [0.17, 0, 0], drill: [0.14, 0, 0] }; // right hand on one end of the T-handle
 
+// direction of the forearm (elbow → hand), normalised – the glove looks along it (testable without a renderer)
+export function gloveDir(E, H) {
+  const d = [H.x - E.x, H.y - E.y, H.z - E.z], l = Math.hypot(d[0], d[1], d[2]) || 1;
+  return d.map((v) => v / l);
+}
+
 export class ViewModel {
   constructor(scene, cam) {
     this.scene = scene; this.cam = cam;
@@ -97,13 +105,15 @@ export class ViewModel {
     const node = (n, p) => { const x = new BABYLON.TransformNode(n, scene); x.parent = p; return x; };
     this.hR = node('vmHandR', this.root); this.hL = node('vmHandL', this.root);
     this.grip = node('vmGrip', this.hR); // tool holder (tilted)
-    this.palmR = this.prep(BABYLON.MeshBuilder.CreateSphere('vmPalmR', { diameter: 0.1, segments: 10 }, scene), m.skin, this.hR);
-    this.palmL = this.prep(BABYLON.MeshBuilder.CreateSphere('vmPalmL', { diameter: 0.1, segments: 10 }, scene), m.skin, this.hL);
-    this.palmR.scaling.set(0.8, 0.6, 1.1); this.palmL.scaling.set(0.8, 0.6, 1.1);
-    // arms: sleeve (shirt) from the shoulder, bare forearm to the hand – stretched between two points every frame
-    const limb = (n, d, mat) => this.prep(BABYLON.MeshBuilder.CreateCylinder(n, { height: 1, diameterTop: d * 0.85, diameterBottom: d, tessellation: 10 }, scene), mat, this.root);
-    this.armR = [limb('vmSleeveR', 0.12, m.shirt), limb('vmForeR', 0.085, m.skin)];
-    this.armL = [limb('vmSleeveL', 0.12, m.shirt), limb('vmForeL', 0.085, m.skin)];
+    // leather work gloves (0.5.105, replace the bare sphere hands); they turn with the forearm every frame
+    const gm = gloveMaterials(pbr);
+    this.gloveR = buildGlove(scene, this.hR, 1, gm, (ms) => this.flag(ms));
+    this.gloveL = buildGlove(scene, this.hL, -1, gm, (ms) => this.flag(ms));
+    this.gloveR.scaling.setAll(GLOVE_SCALE); this.gloveL.scaling.setAll(GLOVE_SCALE);
+    // arms: long work-shirt sleeves from the shoulder to the wrist (the glove cuff covers the end) – stretched every frame
+    const limb = (n, d, mat) => this.prep(BABYLON.MeshBuilder.CreateCylinder(n, { height: 1, diameterTop: d * 0.85, diameterBottom: d, tessellation: 12 }, scene), mat, this.root);
+    this.armR = [limb('vmSleeveR', 0.12, m.shirt), limb('vmForeR', 0.092, m.shirt)];
+    this.armL = [limb('vmSleeveL', 0.12, m.shirt), limb('vmForeL', 0.092, m.shirt)];
     this.toolId = null; this.tool = null; this.bucketId = null; this.bucket = null;
     this.enabled = true;
   }
@@ -166,11 +176,15 @@ export class ViewModel {
     } else H(this.hL, P.L);
     if (this.bucket) { this.bucket.root.setEnabled(P.bucket); this.bucket.root.rotation.x = Math.sin(st.phase) * 0.08 * Math.min(1, st.walk || 0); }
     // arms from just below/beside the camera to the hands
-    for (const [arm, hand, sx] of [[this.armR, this.hR, 1], [this.armL, this.hL, -1]]) {
+    for (const [arm, hand, sx, glove] of [[this.armR, this.hR, 1, this.gloveR], [this.armL, this.hL, -1, this.gloveL]]) {
       const S = new BABYLON.Vector3(0.3 * sx, -0.5, -0.05), Hh = hand.position.clone();
       Hh.z -= 0.03;
       const E = S.add(Hh.subtract(S).scale(0.5));
-      this.stretch(arm[0], S, E); this.stretch(arm[1], E, Hh);
+      // the glove points along the forearm, back of the hand up and turned a little inwards;
+      // the sleeve ends inside the glove cuff
+      const dir = gloveDir(E, Hh), D = new BABYLON.Vector3(dir[0], dir[1], dir[2]);
+      this.stretch(arm[0], S, E); this.stretch(arm[1], E, Hh.subtract(D.scale(GLOVE_SCALE * 0.06)));
+      glove.rotationQuaternion = BABYLON.Quaternion.FromLookDirectionLH(D.negate(), new BABYLON.Vector3(-0.25 * sx, 1, 0)) // (Babylon's look rotation maps +z to the opposite side here);
     }
   }
 }

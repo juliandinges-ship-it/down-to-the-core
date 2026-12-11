@@ -1,7 +1,8 @@
 // Procedural human character (natural proportions, ~1.80 m) with code-driven animation.
 // Placeholder until a rigged model (e.g. Quaternius Universal Animation Library) is imported.
 import { capsule, sphere, box } from '../render/geo.js';
-import { M } from '../render/materials.js';
+import { M, pbr } from '../render/materials.js';
+import { gloveMaterials } from '../render/glove.js';
 import { buildTool, buildBucket, setBucketFill, attachPlayerBarrow, setBarrowFill, fitBarrowToHands } from '../render/models.js';
 import { CONTAINERS } from '../data/catalog.js';
 
@@ -34,9 +35,9 @@ export function buildCharacter(scene) {
     const sh = node('sh' + side, spine, 0.215 * s, 0.5, 0);
     capsule('upper' + side, 0.34, 0.058, sh, [0, -0.16, 0], m.shirt);
     const el = node('el' + side, sh, 0, -0.305, 0);
-    capsule('fore' + side, 0.3, 0.048, el, [0, -0.14, 0], m.skin);
+    capsule('fore' + side, 0.3, 0.05, el, [0, -0.14, 0], m.shirt); // long sleeves (work shirt)
     const hand = node('hand' + side, el, 0, -0.285, 0);
-    sphere('palm' + side, 0.095, hand, [0, 0, 0.01], m.skin, 10).scaling.set(0.75, 1.05, 0.55);
+    sphere('palm' + side, 0.095, hand, [0, 0, 0.01], gloveMaterials(pbr).leather, 10).scaling.set(0.8, 1.05, 0.6); // work glove
     return { sh, el, hand };
   };
   const leg = (side) => {
