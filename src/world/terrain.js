@@ -59,15 +59,36 @@ class TerrainPlugin extends BABYLON.MaterialPluginBase {
           vec4 dW = max(vColor, vec4(0.0));
           float dS = dW.r + dW.g + dW.b + dW.a + 0.0001;
           vec3 dC = vec3(0.0);
+          float dDist0 = length(vPositionW - vEyePosition.xyz);
+          float dNear = 1.0 - smoothstep(5.0, 24.0, dDist0);
+          float dPatch = dttcTri(dttcRock, vPositionW * 0.011 + vec3(0.3, 0.0, 0.7), dTw).r * 0.6 + dttcTri(dttcClay, vPositionW * 0.037, dTw).g * 0.4;
           if (dW.r > 0.001) {
             // grass: two scales blended to hide tiling, slightly greener
             vec3 g1 = dttcTri(dttcGrass, vPositionW * ${S.grass.toFixed(3)}, dTw);
             vec3 g2 = dttcTri(dttcGrass, vPositionW * ${(S.grass * 0.23).toFixed(3)}, dTw);
+            vec3 gc = mix(g1, g2, 0.35);
+            // close up: a finer copy of the photo adds blade-sized detail (the base scale alone looks smooth at your feet)
+            if (dNear > 0.001) {
+              vec3 g0 = dttcTri(dttcGrass, vPositionW * ${(S.grass * 3.1).toFixed(3)}, dTw);
+              float dl = dot(g0, vec3(0.333)) / (dot(gc, vec3(0.333)) + 0.002);
+              gc *= mix(1.0, clamp(dl * 0.7 + 0.3, 0.55, 1.6), dNear * 0.75);
+            }
             // meadows read greener with distance (the photo's dry patches average out to beige in the mips)
-            float dGF = smoothstep(18.0, 110.0, length(vPositionW - vEyePosition.xyz));
-            dC += mix(g1, g2, 0.35) * mix(vec3(0.76, 1.02, 0.56), vec3(0.68, 1.0, 0.48), dGF) * dW.r;
+            float dGF = smoothstep(18.0, 110.0, dDist0);
+            // large patches: lush darker green and dry yellowish areas, so the meadow is not one flat colour
+            float dDry = smoothstep(0.38, 0.68, dPatch);
+            vec3 dVar = mix(vec3(0.82, 0.96, 0.78), vec3(1.16, 1.06, 0.80), dDry);
+            dC += gc * mix(vec3(0.76, 1.02, 0.56), vec3(0.68, 1.0, 0.48), dGF) * dVar * dW.r;
           }
-          if (dW.g > 0.001) dC += dttcTri(dttcSoil, vPositionW * ${S.soil.toFixed(3)}, dTw) * dW.g;
+          if (dW.g > 0.001) {
+            vec3 sc = dttcTri(dttcSoil, vPositionW * ${S.soil.toFixed(3)}, dTw);
+            if (dNear > 0.001) {
+              vec3 s0 = dttcTri(dttcSoil, vPositionW * ${(S.soil * 2.7).toFixed(3)}, dTw);
+              float dl = dot(s0, vec3(0.333)) / (dot(sc, vec3(0.333)) + 0.002);
+              sc *= mix(1.0, clamp(dl * 0.7 + 0.3, 0.55, 1.6), dNear * 0.6);
+            }
+            dC += sc * dW.g;
+          }
           if (dW.b > 0.001) dC += dttcTri(dttcRock, vPositionW * ${S.rock.toFixed(3)}, dTw) * dW.b;
           if (dW.a > 0.001) dC += dttcTri(dttcClay, vPositionW * ${S.clay.toFixed(3)}, dTw) * vec3(1.0, 0.86, 0.74) * dW.a;
           dC /= dS;

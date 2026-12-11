@@ -5,6 +5,7 @@ import { TerrainRenderer } from './world/terrain.js';
 import { buildWorldBuildings } from './world/buildings.js';
 import { buildNature, loadNatureModels } from './world/nature.js';
 import { initMaterials, M, canvasTexture } from './render/materials.js';
+import { setWearQuality } from './render/wear.js';
 import { loadBarrowModels } from './render/models.js';
 import { loadModelLibrary } from './render/library.js';
 import { Logistics, loadSum, LOGI, ports } from './game/logistics.js';
@@ -136,7 +137,7 @@ async function buildGame(state) {
   }
 
   setLoading('Materialien …', 0.2); await nextFrame();
-  initMaterials(scene); initGeo(scene, shadow);
+  setWearQuality(settings.quality); initMaterials(scene); initGeo(scene, shadow);
   setLoading('Gelände …', 0.35); await nextFrame();
   setPropertyLevel(['grund3', 'grund2', 'grund1'].reduce((lv, g, i) => lv || ((state.gear || []).includes(g) ? 3 - i : 0), 0));
   const gen = makeGenerator(state.seed);

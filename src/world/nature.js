@@ -341,7 +341,17 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
   const gq = quality === 'niedrig' ? 0.4 : quality === 'mittel' ? 0.6 : quality === 'hoch' ? 0.8 : 1;
   // Grass follows the player: dense ring of clumps around them (cached per 0.5 m cell, deterministic),
   // rebuilt when they move a few metres or dig. Far meadows are carried by the terrain's grass texture.
-  const GR = quality === 'ultra' ? 34 : quality === 'hoch' ? 28 : quality === 'mittel' ? 22 : 16, CELL = 0.5;
+  // denser and wider on the higher settings (made for stronger PCs; 'mittel'/'niedrig' stay light)
+  const GR = quality === 'ultra' ? 40 : quality === 'hoch' ? 32 : quality === 'mittel' ? 22 : 16;
+  const CELL = quality === 'ultra' ? 0.38 : quality === 'hoch' ? 0.42 : 0.5, GDENS = quality === 'ultra' ? 1.6 : quality === 'hoch' ? 1.35 : 1;
+  // grass grows on the property too (that is where you stand most of the time) – just not where it was dug away
+  const grassBlocked = (x, z) => {
+    if (gen.pathDist(x, z) < 1.0) return true;
+    for (const c of buildingColliders) if (x > c.minX - 1.8 && x < c.maxX + 1.8 && z > c.minZ - 1.8 && z < c.maxZ + 1.8) return true;
+    const L = LAYOUT.lake; if (Math.hypot(x - L.x, z - L.z) < L.r + 0.8) return true;
+    if (gen.streamInfo(x, z).dx < 2.3) return true;
+    return false;
+  };
   const grassSets = [...grassVariants, flowers];
   const bufs = grassSets.map(() => new Float32Array(Math.ceil(Math.PI * GR * GR / (CELL * CELL)) * 16));
   const cells = new Map();
@@ -352,9 +362,9 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
     if (c !== undefined) return c;
     c = null;
     const x = (ix + hash(ix, iz, 1)) * CELL, z = (iz + hash(ix, iz, 2)) * CELL;
-    if (!(blocked(x, z, -1.2) || gen.insideProperty(x, z, -0.8))) {
+    if (!grassBlocked(x, z)) {
       const dense = N.fbm2(x * 0.08, z * 0.08, 2);
-      if (hash(ix, iz, 3) < 0.25 + dense * 0.95) {
+      if (hash(ix, iz, 3) < (0.25 + dense * 0.95) * (CELL / 0.5) * (CELL / 0.5) * GDENS) {
         const y = gen.height(x, z);
         if (slope(x, z) < 0.6 && y < 60) {
           const f = hash(ix, iz, 4);

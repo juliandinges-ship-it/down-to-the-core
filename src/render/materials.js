@@ -1,5 +1,6 @@
 // Shared PBR materials. All created once; meshes reference them (keeps draw state small).
 import * as T from './textures.js';
+import { wear } from './wear.js';
 
 let scene;
 const cache = {};
@@ -45,7 +46,7 @@ export function initMaterials(sc) {
     corrBlue: pbr('corrBlue', { tex: scaled(corrBlue, 2, 1), bump: scaled(corrN, 2, 1, L), metallic: 0.45, roughness: 0.5 }),
     concrete: pbr('concrete', { tex: scaled(concrete, 2), roughness: 0.95 }),
     steel: pbr('steel', { color: '#5b6066', metallic: 0.9, roughness: 0.38 }),
-    steelDark: pbr('steelDark', { color: '#2b2f33', metallic: 0.85, roughness: 0.45 }),
+    steelDark: pbr('steelDark', { color: '#3a3f44', metallic: 0.8, roughness: 0.5 }),
     anthracite: pbr('anthracite', { color: '#33373b', metallic: 0.3, roughness: 0.6 }),
     orange: pbr('orange', { color: '#e3802a', metallic: 0.1, roughness: 0.55 }),
     yellow: pbr('yellow', { color: '#e8b82a', metallic: 0.1, roughness: 0.5 }),
@@ -75,6 +76,11 @@ export function initMaterials(sc) {
     bucket: pbr('bucket', { color: '#8d969c', metallic: 0.85, roughness: 0.35 }),
   });
   cache.window.emissiveColor = new BABYLON.Color3(0, 0, 0);
+  // worn look for everything made of steel or painted metal (machines, frames, tools)
+  for (const k of ['steel', 'steelDark', 'anthracite']) wear(cache[k], 'steel');
+  for (const k of ['orange', 'yellow', 'red']) wear(cache[k], 'paint');
+  for (const k of ['corrugated', 'corrBlue']) wear(cache[k], 'paintLight');
+  for (const k of ['bucket', 'toolMetal']) wear(cache[k], 'steelLight');
   return cache;
 }
 

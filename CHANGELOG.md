@@ -27,6 +27,15 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.103 – Optik: Boden und abgenutztes Metall (Look-Schritt A + B)
+- **Gras auch auf dem Grundstück:** Bisher wuchs dort absichtlich gar kein Gras – genau da, wo man fast immer steht. Jetzt wächst es überall außer auf gegrabenen Stellen, Wegen und direkt an Gebäuden.
+- **Dichteres, weiteres Gras** auf „Hoch“ (Radius 32 statt 28 m, ca. 1,35× so dicht) und „Ultra“ (40 m, ca. 1,6×). „Mittel“ und „Niedrig“ bleiben so leicht wie bisher. Kostet auf „Hoch“ etwas Bildrate (bewusst – gebaut für stärkere PCs).
+- **Boden in der Nähe mit Feinstruktur:** Gras- und Erdtextur bekommen bis ca. 20 m eine zweite, feinere Lage – der Boden zu den Füßen wirkt nicht mehr glatt.
+- **Wiese mit großen Farbflecken:** sattgrüne und trockene, gelbliche Bereiche statt einer gleichmäßigen Fläche.
+- **Abgenutztes Metall an allen Maschinen** (neu: `src/render/wear.js`): Schmutz und Flecken, Regenschlieren an den Seiten, abgeplatzter Lack mit blankem Stahl darunter, Roststellen, Staub auf Oberseiten, feine Dellen, abgewetzte Kanten (nur aus der Nähe). Gilt für Brecher, Sieb, Sortierer, Generator & Co., Trichter, Aufzug, Becherwerk, Bänder (Gummi verstaubt), Gleise, Schwellen, Loren, Lok, Werkzeuge und Eimer. Die Texturen werden im Spiel berechnet (keine Dateien, keine Lizenzfragen). Auf „Niedrig“ abgeschaltet.
+- Dunkler Stahl (Rahmen, Gestelle) etwas heller – die Bänder sind nicht mehr ganz so schwarz.
+- Neuer Test `look` (Masken, Voreinstellungen, Shader-Code, Grafikstufe).
+
 ### 0.5.102 – Neuer Steinbrecher (Modell nach Konzeptbildern)
 - Der Steinbrecher sieht jetzt aus wie auf Julians Vorlagen: orangefarbenes Gehäuse mit abgeschrägter Front auf einem Stahlgestell, eckiger Einfülltrichter hinten (Eingang), Motor oben, großes Speichenschwungrad rechts, Rutsche vorne (Ausgang). Etwa 1,0 × 1,9 m Grundfläche, 2 m hoch. Ein- und Ausgang und alle Werte bleiben gleich.
 - Kollisionsradius des Brechers von 0,6 auf 0,85 m (er ist größer geworden).

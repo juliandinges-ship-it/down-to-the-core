@@ -1,6 +1,7 @@
 // Procedural props: hand tools and buckets (placeholders until real models are imported).
 import { box, cyl, sphere, addCaster } from './geo.js';
 import { M, pbr } from './materials.js';
+import { wear } from './wear.js';
 import { hasModel, place, localPoint } from './library.js';
 import { pieceLen, pointAt } from '../game/rails.js';
 
@@ -73,13 +74,13 @@ export function buildTool(id, scene, name = 'tool') {
   return root;
 }
 let pwrMatC = null, thermMatC = null;
-const thermMat = () => thermMatC || (thermMatC = pbr('thermoPaint', { color: '#8a2a1c', metallic: 0.35, roughness: 0.45 }));
+const thermMat = () => thermMatC || (thermMatC = wear(pbr('thermoPaint', { color: '#8a2a1c', metallic: 0.35, roughness: 0.45 }), 'paintLight'));
 // crusher paint (signal orange, like the concept art); the hopper gets its own material that is drawn on both sides
 let crushPaintC = null, crushPaintInC = null;
 const crushPaint = (inside) => inside
-  ? (crushPaintInC || (crushPaintInC = (() => { const x = pbr('crusherPaintIn', { color: '#d9581c', metallic: 0.25, roughness: 0.55 }); x.backFaceCulling = false; return x; })()))
-  : (crushPaintC || (crushPaintC = pbr('crusherPaint', { color: '#d9581c', metallic: 0.25, roughness: 0.55 })));
-const pwrMat = () => pwrMatC || (pwrMatC = pbr('powerToolPaint', { color: '#e0a21a', metallic: 0.2, roughness: 0.5 }));
+  ? (crushPaintInC || (crushPaintInC = (() => { const x = wear(pbr('crusherPaintIn', { color: '#d9581c', metallic: 0.25, roughness: 0.55 }), 'paint'); x.backFaceCulling = false; return x; })()))
+  : (crushPaintC || (crushPaintC = wear(pbr('crusherPaint', { color: '#d9581c', metallic: 0.25, roughness: 0.55 }), 'paint')));
+const pwrMat = () => pwrMatC || (pwrMatC = wear(pbr('powerToolPaint', { color: '#e0a21a', metallic: 0.2, roughness: 0.5 }), 'paint'));
 
 // Generator and power junction (procedural)
 export function buildPowerPlaceable(scene, type, ghost) {
@@ -374,7 +375,7 @@ export const LIFT = { half: 0.55, speed: 1.6, maxDepth: 120 };
 let paintMat = null, lampMat = null;
 export function buildLift(scene, opts = {}) {
   const m = M(), ghost = opts.ghostMat;
-  if (!paintMat) paintMat = pbr('liftPaint', { color: '#d9a31f', metallic: 0.3, roughness: 0.55 });
+  if (!paintMat) paintMat = wear(pbr('liftPaint', { color: '#d9a31f', metallic: 0.3, roughness: 0.55 }), 'paint');
   if (!lampMat) lampMat = pbr('liftLampMat', { color: '#fff3d0', emissive: '#ffe2a0', roughness: 0.3 });
   const steel = ghost || m.steel, dark = ghost || m.steelDark, paint = ghost || paintMat, rope = ghost || m.rope;
   const cast = !ghost;
@@ -470,7 +471,7 @@ export function setEimerGeometry(root, by, fill, ang = 0) {
 let bwPaint = null;
 export function buildBecherwerk(scene, opts = {}) {
   const m = M(), ghost = opts.ghostMat, cast = !ghost, L = Math.max(3, opts.len || 3);
-  if (!bwPaint) bwPaint = pbr('bwPaint', { color: '#d9a31f', metallic: 0.3, roughness: 0.55 });
+  if (!bwPaint) bwPaint = wear(pbr('bwPaint', { color: '#d9a31f', metallic: 0.3, roughness: 0.55 }), 'paint');
   const paint = ghost || bwPaint, dark = ghost || m.steelDark, steel = ghost || m.steel;
   const root = new BABYLON.TransformNode('becherwerk', scene);
   // duct
@@ -495,7 +496,7 @@ export function buildBecherwerk(scene, opts = {}) {
 let beltMat = null;
 export function buildLogistics(scene, type, ghost, opts = {}) {
   const m = M(), cast = !ghost, g = (x) => ghost || x;
-  if (!beltMat) beltMat = pbr('beltRubber', { color: '#1d1f21', roughness: 0.9 });
+  if (!beltMat) beltMat = wear(pbr('beltRubber', { color: '#26282a', roughness: 0.9 }), 'rubber');
   const root = new BABYLON.TransformNode('pl_' + type, scene);
   if (type === 'trichter') {
     const hlg = Math.max(0, opts.lg || 0); // stand height: the hopper hangs at a raised belt, the legs reach down to the ground
@@ -607,10 +608,10 @@ export function buildLogistics(scene, type, ghost, opts = {}) {
 let railMats = null;
 function railMat() {
   if (!railMats) railMats = {
-    sleeper: pbr('railSleeper', { color: '#5a4632', roughness: 0.95 }),
-    rail: pbr('railSteel', { color: '#6d6a66', metallic: 0.85, roughness: 0.38 }),
-    tub: pbr('loreTub', { color: '#4f5a52', metallic: 0.55, roughness: 0.6 }),
-    loco: pbr('locoPaint', { color: '#c8551d', metallic: 0.3, roughness: 0.5 }),
+    sleeper: wear(pbr('railSleeper', { color: '#5a4632', roughness: 0.95 }), 'wood'),
+    rail: wear(pbr('railSteel', { color: '#6d6a66', metallic: 0.85, roughness: 0.38 }), 'steel'),
+    tub: wear(pbr('loreTub', { color: '#4f5a52', metallic: 0.55, roughness: 0.6 }), 'paint'),
+    loco: wear(pbr('locoPaint', { color: '#c8551d', metallic: 0.3, roughness: 0.5 }), 'paint'),
     fill: pbr('loreFill', { color: '#6b5a48', roughness: 1 }),
   };
   return railMats;
