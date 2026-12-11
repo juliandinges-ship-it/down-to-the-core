@@ -27,6 +27,13 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.106 – Förderbänder besser erkennbar (Look-Schritt C)
+- **Gurt mittelgrau** statt fast schwarz (verstaubt durch die Abnutzung aus 0.5.103).
+- **Verzinkter Stahl** (hellgrau) für Rahmen, Beine, Gestelle, Wandhalter und Gelenktrommeln – das Band hebt sich vom Rahmen und vom Boden ab.
+- **Tragrollen etwa jeden Meter**: Die Seitenschienen sitzen jetzt tiefer (wie bei echten Förderbändern), dadurch sieht man die Rollen zwischen Schiene und Gurt. Darunter läuft das **Untertrum** (zurücklaufender Gurt) zurück. Endtrommeln runder.
+- Keine zusätzlichen Zeichenaufrufe (Bandteile werden weiter pro Material zusammengefasst; Testszene 415 → 415). Maße, Anschlüsse und Kollision unverändert.
+- Test `look` erweitert.
+
 ### 0.5.105 – Arbeitshandschuhe statt nackter Hände (Look-Schritt D)
 - **Ich-Perspektive:** Die „Würstchen“-Hände (gestreckte Kugeln) sind ersetzt durch **Leder-Arbeitshandschuhe**: Handrücken mit Naht, abgerundete Knöchelreihe, vier eingerollte Finger mit je zwei Gliedern, Daumen innen, grauer **Strickbund mit orangem Streifen**. Neu: `src/render/glove.js` (Form als testbare Teileliste).
 - Der Handschuh **dreht sich mit dem Unterarm** (zeigt entlang des Arms statt starr nach vorne).

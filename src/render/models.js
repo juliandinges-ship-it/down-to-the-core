@@ -499,10 +499,12 @@ export function buildBecherwerk(scene, opts = {}) {
 }
 
 // ---- automation: hopper, conveyor belt, sieve, machines (procedural; +z = flow direction) ----
-let beltMat = null;
+let beltMat = null, galvMat = null;
 export function buildLogistics(scene, type, ghost, opts = {}) {
   const m = M(), cast = !ghost, g = (x) => ghost || x;
-  if (!beltMat) beltMat = wear(pbr('beltRubber', { color: '#26282a', roughness: 0.9 }), 'rubber');
+  if (!beltMat) beltMat = wear(pbr('beltRubber', { color: '#3e4042', roughness: 0.88 }), 'rubber'); // mid-grey rubber (was almost black)
+  // galvanised steel for belt frames, legs and trestles: light grey, matt sheen – the belt reads against its frame
+  if (!galvMat) galvMat = wear(pbr('beltGalv', { color: '#9aa1a6', metallic: 0.7, roughness: 0.42 }), 'steelLight');
   const root = new BABYLON.TransformNode('pl_' + type, scene);
   if (type === 'trichter') {
     const hlg = Math.max(0, opts.lg || 0); // stand height: the hopper hangs at a raised belt, the legs reach down to the ground
@@ -517,20 +519,27 @@ export function buildLogistics(scene, type, ghost, opts = {}) {
     const L = steilReal ? Math.hypot(opts.len || 2, opts.h) : (opts.len || 2), T = new BABYLON.TransformNode('bTilt', scene); T.parent = root; T.position.y = 0.5;
     root.metadata = { ...(root.metadata || {}), tilt: T };
     if (steilReal) T.rotation.x = -Math.atan2(opts.h, opts.len || 2); else setBeltSlope(root, opts.h || 0, L, L);
-    box('bFrameL', 0.06, 0.12, L, T, [-0.33, -0.05, 0], g(m.steelDark), null, cast);
-    box('bFrameR', 0.06, 0.12, L, T, [0.33, -0.05, 0], g(m.steelDark), null, cast);
+    // side rails sit below the idlers (like real conveyors), so the rollers show between rail and belt
+    box('bFrameL', 0.06, 0.09, L, T, [-0.33, -0.135, 0], g(galvMat), null, cast);
+    box('bFrameR', 0.06, 0.09, L, T, [0.33, -0.135, 0], g(galvMat), null, cast);
     box('bBelt', 0.6, 0.04, L, T, [0, 0, 0], g(beltMat), null, cast);
-    for (const z of [-L / 2 + 0.05, L / 2 - 0.05]) cyl('bRoll', 0.12, 0.12, 0.66, T, [0, -0.04, z], g(m.steel), [0, 0, Math.PI / 2], 10, cast);
+    for (const z of [-L / 2 + 0.05, L / 2 - 0.05]) cyl('bRoll', 0.12, 0.12, 0.66, T, [0, -0.04, z], g(m.steel), [0, 0, Math.PI / 2], 14, cast);
+    // carrying idlers under the belt about every metre (seen from the side between the frame rails) and the return belt underneath
+    if (!opts.steil) {
+      const ni = Math.max(1, Math.round(L) - 1);
+      for (let i = 1; i <= ni; i++) cyl('bIdler', 0.07, 0.07, 0.7, T, [0, -0.055, -L / 2 + L * i / (ni + 1)], g(m.steel), [0, 0, Math.PI / 2], 10, cast);
+      box('bReturn', 0.56, 0.015, Math.max(0.1, L - 0.12), T, [0, -0.2, 0], g(beltMat), null, cast);
+    }
     // joint drum over a bend / change of slope: covers the wedge between the two belts
-    const hub = (z, y) => { cyl('bHub', 0.78, 0.78, 0.14, root, [0, y - 0.045, z], g(m.steelDark), null, 20, cast); cyl('bHubTop', 0.62, 0.62, 0.02, root, [0, y + 0.03, z], g(beltMat), null, 20, cast); };
+    const hub = (z, y) => { cyl('bHub', 0.78, 0.78, 0.14, root, [0, y - 0.045, z], g(galvMat), null, 20, cast); cyl('bHubTop', 0.62, 0.62, 0.02, root, [0, y + 0.03, z], g(beltMat), null, 20, cast); };
     if (opts.steil) {
       // steep belt: raised side walls and cleats every ~0.45 m, hung on wall brackets (no trestle)
-      box('bWallL', 0.04, 0.2, L, T, [-0.33, 0.08, 0], g(m.steelDark), null, cast);
-      box('bWallR', 0.04, 0.2, L, T, [0.33, 0.08, 0], g(m.steelDark), null, cast);
+      box('bWallL', 0.04, 0.2, L, T, [-0.33, 0.08, 0], g(galvMat), null, cast);
+      box('bWallR', 0.04, 0.2, L, T, [0.33, 0.08, 0], g(galvMat), null, cast);
       const nc = Math.max(2, Math.round(L / 0.45));
       for (let i = 0; i < nc; i++) box('bCleat', 0.58, 0.11, 0.04, T, [0, 0.07, -L / 2 + 0.2 + (L - 0.4) * i / (nc - 1)], g(m.steel), null, cast);
       const nb = Math.max(2, Math.round(L / 2.5) + 1);
-      for (let i = 0; i < nb; i++) box('bBrk', 0.7, 0.05, 0.05, T, [0, -0.12, -L / 2 + 0.3 + (L - 0.6) * i / (nb - 1)], g(m.steelDark), null, cast);
+      for (let i = 0; i < nb; i++) box('bBrk', 0.7, 0.05, 0.05, T, [0, -0.12, -L / 2 + 0.3 + (L - 0.6) * i / (nb - 1)], g(galvMat), null, cast);
     } else {
     if (opts.hubIn) hub(-L / 2, 0.5 - (opts.h || 0) / 2);
     if (opts.hubOut) hub(L / 2, 0.5 + (opts.h || 0) / 2);
@@ -541,13 +550,13 @@ export function buildLogistics(scene, type, ghost, opts = {}) {
     } else if (Math.abs(opts.h || 0) < 0.05 && lg < 0.05) {
       // on the ground: a pair of short legs about every 2 m
       const nLeg = Math.max(2, Math.round(L / 2) + 1);
-      for (let i = 0; i < nLeg; i++) { const z = -L / 2 + 0.2 + (L - 0.4) * i / (nLeg - 1); for (const x of [-0.3, 0.3]) box('bLeg', 0.05, 0.42, 0.05, T, [x, -0.29, z], g(m.steelDark), null, cast); }
+      for (let i = 0; i < nLeg; i++) { const z = -L / 2 + 0.2 + (L - 0.4) * i / (nLeg - 1); for (const x of [-0.3, 0.3]) box('bLeg', 0.05, 0.42, 0.05, T, [x, -0.29, z], g(galvMat), null, cast); }
     } else {
       // inclined / raised belt: a trestle in the middle, down to the ground
       const H = lg + 0.42;
-      for (const x of [-0.3, 0.3]) box('bPost', 0.07, H, 0.07, root, [x, 0.42 - H / 2, 0], g(m.steelDark), null, cast);
-      box('bCross', 0.66, 0.06, 0.06, root, [0, 0.3, 0], g(m.steelDark), null, cast);
-      if (H > 1.6) box('bCross', 0.66, 0.06, 0.06, root, [0, 0.42 - H * 0.6, 0], g(m.steelDark), null, cast);
+      for (const x of [-0.3, 0.3]) box('bPost', 0.07, H, 0.07, root, [x, 0.42 - H / 2, 0], g(galvMat), null, cast);
+      box('bCross', 0.66, 0.06, 0.06, root, [0, 0.3, 0], g(galvMat), null, cast);
+      if (H > 1.6) box('bCross', 0.66, 0.06, 0.06, root, [0, 0.42 - H * 0.6, 0], g(galvMat), null, cast);
     }
   } else if (type === 'sieb') {
     box('sBox', 1.0, 0.5, 1.3, root, [0, 0.75, 0], g(pwrMat()), null, cast);

@@ -60,4 +60,14 @@ TR.LampLightPlugin.prototype.bindForSubMesh.call({ source: { lamps: [{ x: 1, y: 
 check(got.length === 8 && got[0][4] === 7 && got[1][2] === -9999, 'erste Lampe übergeben, freie Plätze ausgeschaltet');
 const nat = (await import('fs')).readFileSync(new URL('../../src/world/nature.js', import.meta.url), 'utf8');
 check(/gm\.maxSimultaneousLights = 5/.test(nat), 'Gras: Sonne, Himmel, Stirnlampe und beide Baustrahler-Lichter (5 Lichter)');
+
+console.log('Förderband-Optik (0.5.106)');
+const mdl = (await import('fs')).readFileSync(new URL('../../src/render/models.js', import.meta.url), 'utf8');
+const bandSrc = mdl.slice(mdl.indexOf("type === 'band'"), mdl.indexOf("type === 'sieb'"));
+check(/beltRubber', \{ color: '#3e4042'/.test(mdl), 'Gurt mittelgrau statt fast schwarz');
+check(/beltGalv/.test(mdl) && !/m\.steelDark/.test(bandSrc), 'Rahmen, Beine und Gestelle verzinkt (hell)');
+check(/bIdler/.test(bandSrc) && /Math\.round\(L\) - 1/.test(bandSrc), 'Tragrollen etwa jeden Meter');
+const rail = bandSrc.match(/bFrameL', 0\.06, ([\d.]+), L, T, \[-0\.33, (-?[\d.]+)/), idl = bandSrc.match(/bIdler', 0\.07, 0\.07, [\d.]+, T, \[0, (-?[\d.]+)/);
+check(rail && idl && (+rail[2] + +rail[1] / 2) < (+idl[1] - 0.035 + 0.02), 'Rahmen liegt unter den Rollen – Rollen von der Seite sichtbar');
+check(/bReturn/.test(bandSrc), 'Untertrum (zurücklaufender Gurt) unter dem Band');
 done();
