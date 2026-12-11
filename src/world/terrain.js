@@ -133,6 +133,44 @@ class TerrainPlugin extends BABYLON.MaterialPluginBase {
   }
 }
 
+// Mine lamps (Grubenlampen) light the terrain directly in its shader. Grass standing on that ground needs the same
+// light, otherwise the lit spot is hidden under a dark grass carpet. This small plugin shares the lamp list of the terrain.
+const LAMP_GLSL = `
+          vec3 dLamp = vec3(0.0);
+          vec4 dLs[8]; dLs[0] = dttcL0; dLs[1] = dttcL1; dLs[2] = dttcL2; dLs[3] = dttcL3; dLs[4] = dttcL4; dLs[5] = dttcL5; dLs[6] = dttcL6; dLs[7] = dttcL7;
+          for (int i = 0; i < 8; i++) {
+            vec3 dl = dLs[i].xyz - vPositionW; float dd = length(dl);
+            float att = max(0.0, 1.0 - dd / dLs[i].w); att *= att;
+            dLamp += att * (0.25 + 0.75 * max(dot(normalW, dl / max(dd, 0.001)), 0.0));
+          }
+          finalColor.rgb += surfaceAlbedo.rgb * dLamp * vec3(2.4, 1.85, 1.25);`;
+export class LampLightPlugin extends BABYLON.MaterialPluginBase {
+  constructor(material, source) {
+    super(material, 'DttcLampLight', 210, { DTTC_LAMPLIGHT: false });
+    this.source = source; // object with .lamps (the terrain plugin)
+    this._enable(true);
+  }
+  prepareDefines(d) { d.DTTC_LAMPLIGHT = true; }
+  getClassName() { return 'DttcLampLightPlugin'; }
+  getUniforms() {
+    const ubo = [], decl = [];
+    for (let i = 0; i < 8; i++) { ubo.push({ name: 'dttcL' + i, size: 4, type: 'vec4' }); decl.push('uniform vec4 dttcL' + i + ';'); }
+    return { ubo, fragment: decl.join('\n') };
+  }
+  bindForSubMesh(ubo) {
+    const L = (this.source && this.source.lamps) || [];
+    for (let i = 0; i < 8; i++) { const l = L[i]; if (l) ubo.updateFloat4('dttcL' + i, l.x, l.y, l.z, l.r); else ubo.updateFloat4('dttcL' + i, 0, -9999, 0, 0.0001); }
+  }
+  getCustomCode(type) {
+    if (type !== 'fragment') return null;
+    return { CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR: `
+        #ifdef DTTC_LAMPLIGHT
+        {${LAMP_GLSL}
+        }
+        #endif` };
+  }
+}
+
 export class TerrainRenderer {
   constructor(scene, grid, gen, shadow) {
     this.scene = scene; this.grid = grid; this.gen = gen; this.shadow = shadow;

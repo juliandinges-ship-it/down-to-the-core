@@ -232,7 +232,13 @@ export function buildPlaceable(scene, type, opts = {}) {
       const c = place(lib, scene, { ...o, parent: root });
       const head = c.nodes.Head;
       if (head) { head.rotationQuaternion = null; head.rotation.x = 0.45; }
-      if (!ghost) for (const mm of c.meshes) if (mm.material && mm.material.name === 'Lens') { mm.material.emissiveColor = new BABYLON.Color3(1, 0.95, 0.82); }
+      if (!ghost) for (const mm of c.meshes) {
+        // the lens itself is almost fully transparent: the LEDs behind it have to glow so the lamp looks switched on
+        const n = mm.material && mm.material.name;
+        if (n === 'Lens') mm.material.emissiveColor = new BABYLON.Color3(1, 0.95, 0.82);
+        if (n === 'LED phosphor' || n === 'LED package') { mm.material.emissiveColor = new BABYLON.Color3(1, 0.9, 0.7); mm.material.emissiveIntensity = 2.5; }
+        if (n === 'Reflector') mm.material.emissiveColor = new BABYLON.Color3(0.35, 0.32, 0.27);
+      }
       root.metadata = { head: c.nodes.LightPoint || head || root };
     }
     return root;

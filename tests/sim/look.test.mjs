@@ -48,4 +48,16 @@ W.setWearQuality('hoch');
 check(W.wearEnabled(), 'Stufe „Hoch“ hat die Abnutzung');
 const ghost = { alpha: 0.4 };
 check(W.wear(ghost, 'paint') === ghost && !ghost.dttcWear, 'durchsichtige Materialien (Bau-Vorschau) bleiben unverändert');
+
+console.log('Lampenlicht auf dem Gras (0.5.104)');
+const TR = await import('../../src/world/terrain.js');
+const lampCode = TR.LampLightPlugin.prototype.getCustomCode.call({}, 'fragment');
+check(lampCode && /dttcL7/.test(lampCode.CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR) && /finalColor\.rgb \+= surfaceAlbedo/.test(lampCode.CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR), 'Gras bekommt das Licht der Grubenlampen (gleiche 8 Lampen wie der Boden)');
+const ub = TR.LampLightPlugin.prototype.getUniforms.call({});
+check(ub.ubo.length === 8 && /uniform vec4 dttcL0;/.test(ub.fragment), 'Lampen-Uniforms deklariert');
+const got = [];
+TR.LampLightPlugin.prototype.bindForSubMesh.call({ source: { lamps: [{ x: 1, y: 2, z: 3, r: 7 }] } }, { updateFloat4: (n, a, b, c, d) => got.push([n, a, b, c, d]) });
+check(got.length === 8 && got[0][4] === 7 && got[1][2] === -9999, 'erste Lampe übergeben, freie Plätze ausgeschaltet');
+const nat = (await import('fs')).readFileSync(new URL('../../src/world/nature.js', import.meta.url), 'utf8');
+check(/gm\.maxSimultaneousLights = 5/.test(nat), 'Gras: Sonne, Himmel, Stirnlampe und beide Baustrahler-Lichter (5 Lichter)');
 done();

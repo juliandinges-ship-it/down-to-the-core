@@ -412,7 +412,7 @@ async function buildGame(state) {
     else game.dispatch(cmd);
     ui.refresh();
   };
-  window.__dttc = { game, ui, act, ctrl, camera, vm, setView: (m) => setView(m), openShop: () => ui.openShop(game, act, relockAfterClose), openBuyer: () => ui.openBuyer(game, act, relockAfterClose, scaleNear), openMenu: () => openMenu(), state, rails, builder, grid, save: (q) => doSave(q), overview: () => openOverview(), map: () => openMap(), report: () => buildReport(), perfTest: () => startPerfTest(), perfResult: () => ({ lastPerf, perfRun }), camera, input, handbook: () => openHandbook(), tips: () => ({ seen: [...seenTips], queue: tipQueue.slice() }) };
+  window.__dttc = { game, ui, act, ctrl, camera, vm, terrain, setView: (m) => setView(m), openShop: () => ui.openShop(game, act, relockAfterClose), openBuyer: () => ui.openBuyer(game, act, relockAfterClose, scaleNear), openMenu: () => openMenu(), state, rails, builder, grid, save: (q) => doSave(q), overview: () => openOverview(), map: () => openMap(), report: () => buildReport(), perfTest: () => startPerfTest(), perfResult: () => ({ lastPerf, perfRun }), camera, input, handbook: () => openHandbook(), tips: () => ({ seen: [...seenTips], queue: tipQueue.slice() }) };
 
   // interaction & menus
   let menuOpen = false;

@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.104 – Fix: Lampen beleuchten wieder den Boden (auch das Gras)
+- **Fehler aus 0.5.103:** Seit dort Gras auf dem Grundstück wächst, schienen Baustrahler und Grubenlampen am Boden kein Licht mehr zu machen (Julian). Ursache: Gras wurde nur von Sonne, Himmel und Stirnlampe beleuchtet – der Lichtkegel landete auf dem Boden unter einem dunklen Grasteppich.
+- Gras nimmt jetzt das Licht beider Baustrahler-Lichter an (5 statt 3 Lichter) und das Licht der Grubenlampen (neues `LampLightPlugin` in terrain.js, dieselben 8 Lampen wie der Boden).
+- **Baustrahler sieht eingeschaltet aus:** Die LEDs hinter der Scheibe leuchten (vorher blieb die Scheibe dunkel – war schon vor 0.5.103 so).
+- Testmodus: `window.__dttc.terrain` für Prüfungen. Test `look` erweitert.
+
 ### 0.5.103 – Optik: Boden und abgenutztes Metall (Look-Schritt A + B)
 - **Gras auch auf dem Grundstück:** Bisher wuchs dort absichtlich gar kein Gras – genau da, wo man fast immer steht. Jetzt wächst es überall außer auf gegrabenen Stellen, Wegen und direkt an Gebäuden.
 - **Dichteres, weiteres Gras** auf „Hoch“ (Radius 32 statt 28 m, ca. 1,35× so dicht) und „Ultra“ (40 m, ca. 1,6×). „Mittel“ und „Niedrig“ bleiben so leicht wie bisher. Kostet auf „Hoch“ etwas Bildrate (bewusst – gebaut für stärkere PCs).

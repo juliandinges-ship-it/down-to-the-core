@@ -5,6 +5,7 @@ import * as T from '../render/textures.js';
 import { LAYOUT, REGION } from './generator.js';
 import { makeNoise } from '../core/noise.js';
 import { grade } from '../render/grade.js';
+import { LampLightPlugin } from './terrain.js';
 import { loadTreeMaterials, buildPhotoTree, buildPhotoBush } from './trees.js';
 
 const lin = (hex) => BABYLON.Color3.FromHexString(hex).toLinearSpace();
@@ -263,7 +264,12 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
   const winds = [];
   if (photo) for (const w of photo.mats.winds) winds.push(w);
   // cheap shading for the many small cards: sun + sky + head lamp only (building lights are excluded in main.js)
-  for (const gm of [grassMat, flowerMat]) gm.maxSimultaneousLights = 3;
+  // sun, sky, head lamp + the two work lights (Baustrahler). Building lights are excluded from grass (see main.js),
+  // so they take no slot. Mine lamps come in through LampLightPlugin (same lamp list as the terrain).
+  for (const gm of [grassMat, flowerMat]) {
+    gm.maxSimultaneousLights = 5;
+    if (terrainMat && terrainMat.dttc) { try { gm.dttcLamp = new LampLightPlugin(gm, terrainMat.dttc); } catch (e) { console.warn('grass lamp light failed', e); } }
+  }
   grade(grassMat, 0.85, [0.9, 0.95, 0.82]); grade(flowerMat, 0.75, [0.9, 0.92, 0.85]);
   for (const gm of [grassMat, flowerMat]) {
     try { winds.push(new WindPlugin(gm)); } catch (e) { console.warn('wind plugin failed', e); }
