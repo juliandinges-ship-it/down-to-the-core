@@ -2,8 +2,8 @@
 import { buildPlaceable, LADDER, LIFT, setLiftGeometry, setEimerGeometry, EIMER, mergeUnder, setBeltSlope } from '../render/models.js';
 import { addCaster, removeCaster } from '../render/geo.js';
 import { PLACEABLES } from '../data/catalog.js';
-import { RAIL, isTrack, isVehicle, openEnds, placeFrom, pieceLen, pointAt, nearest, connectedTrack, buildNet, railLeg } from './rails.js';
-import { ports, PIT_REACH, PIT_DOCK, HOPPER_REACH, HOPPER_DOCK } from './logistics.js';
+import { RAIL, isTrack, isVehicle, openEnds, placeFrom, pieceLen, pointAt, nearest, connectedTrack, buildNet, railLeg, railLegTo } from './rails.js';
+import { ports, capOf, PIT_REACH, PIT_DOCK, HOPPER_REACH, HOPPER_DOCK } from './logistics.js';
 const LIFT_EDGE = 1.15; // a belt leaving a lift top starts this far from the shaft centre
 import { PLACEABLES as PL_ALL } from '../data/catalog.js';
 import { PortView, PORT_COL } from '../render/portview.js';
@@ -12,7 +12,7 @@ const STATIC_TYPES = new Set(['band', 'becherwerk', 'trichter', 'sieb', 'brecher
 const NO_SHADOW = new Set(['band', 'gleis', 'gleis_kurve', 'grubenlampe', 'verteiler', 'leiter']);
 export const BUILD_GROUPS = [
   { id: 'ausbau', items: ['leiter', 'stuetze', 'baustrahler', 'grubenlampe'] },
-  { id: 'foerderung', items: ['eimerzug', 'aufzug', 'becherwerk', 'trichter', 'band', 'steilband', 'sieb', 'brecher', 'sortierer2', 'sortierer3'] },
+  { id: 'foerderung', items: ['eimerzug', 'aufzug', 'becherwerk', 'trichter', 'band', 'schwerband', 'steilband', 'sieb', 'brecher', 'sortierer2', 'sortierer3'] },
   { id: 'bahn', items: ['gleis', 'lore', 'lok'] },
   { id: 'strom', items: ['generator', 'verteiler', 'windrad', 'akku', 'geothermie'] },
   { id: 'sonstiges', items: ['pumpe', 'luefter', 'tbm'] },
@@ -20,7 +20,7 @@ export const BUILD_GROUPS = [
 export const BELT_MAX_DEG = 30, BELT_MAX_LEG = 8; // inclined belts: max angle, max trestle height
 export const ROUTE_MAX = 60; // metres per click
 export const STEIL_MIN_DEG = 30, STEIL_MAX_DEG = 80; // steep belt: angle range
-const ROUTE = new Set(['gleis', 'band', 'steilband']); // built as a route: click start, click target
+const ROUTE = new Set(['gleis', 'band', 'schwerband', 'steilband']); // built as a route: click start, click target
 const BECHER_MAX = 60;
 const FLOW_TYPES = new Set(['trichter', 'band', 'becherwerk', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'tbm']);
 
@@ -39,9 +39,29 @@ export function beltColliders(p) {
   for (let k = 0; k < n; k++) {
     const t0 = k / n, t1 = (k + 1) / n;
     const y0 = A.y + (E.y - A.y) * t0 + 0.5, y1 = A.y + (E.y - A.y) * t1 + 0.5;
-    out.push({ seg: [A.x + (E.x - A.x) * t0, A.z + (E.z - A.z) * t0, A.x + (E.x - A.x) * t1, A.z + (E.z - A.z) * t1], r: 0.34, maxY: Math.max(y0, y1) + 0.03, under: Math.min(y0, y1) - 0.16, belt: true });
+    out.push({ seg: [A.x + (E.x - A.x) * t0, A.z + (E.z - A.z) * t0, A.x + (E.x - A.x) * t1, A.z + (E.z - A.z) * t1], r: p.heavy ? 0.52 : 0.34, maxY: Math.max(y0, y1) + 0.03, under: Math.min(y0, y1) - 0.16, belt: true });
   }
   return out;
+}
+
+// continuous material bed on a belt (0.5.107): one mound along the whole piece (instead of many single heaps),
+// scaled by how full the belt is; a light irregular surface so it does not look like a bar
+function makeBed(scene, W, L, seed) {
+  const nz = Math.max(2, Math.round(L / 0.2)), prof = [-0.5, -0.36, -0.18, 0, 0.18, 0.36, 0.5], hp = [0, 0.55, 0.88, 1, 0.88, 0.55, 0], pos = [], uv = [], ind = [];
+  const rnd = (i, k) => { const v = Math.sin((i + 1) * 12.9898 + k * 78.233 + seed * 3.7) * 43758.5453; return v - Math.floor(v); };
+  for (let i = 0; i <= nz; i++) {
+    const z = -L / 2 + 0.06 + (L - 0.12) * i / nz;
+    for (let j = 0; j < prof.length; j++) {
+      const bump = j === 0 || j === prof.length - 1 ? 0 : (rnd(i, j) - 0.5) * 0.35;
+      pos.push(prof[j] * W * 0.86 * (1 + (j && j < 6 ? (rnd(i, j + 9) - 0.5) * 0.08 : 0)), Math.max(0, hp[j] + bump * hp[j]) * 0.13, z);
+      uv.push(j / (prof.length - 1) * W * 2, z * 2);
+    }
+  }
+  const nj = prof.length;
+  for (let i = 0; i < nz; i++) for (let j = 0; j < nj - 1; j++) { const a = i * nj + j, b = a + nj; ind.push(a, a + 1, b, a + 1, b + 1, b); }
+  const m = new BABYLON.Mesh('beltBed', scene), vd = new BABYLON.VertexData();
+  vd.positions = pos; vd.indices = ind; vd.uvs = uv; const nrm = []; BABYLON.VertexData.ComputeNormals(pos, ind, nrm); vd.normals = nrm; vd.applyToMesh(m);
+  return m;
 }
 
 export class Builder {
@@ -80,7 +100,8 @@ export class Builder {
 
   spawn(p) {
     const J = p.t === 'band' ? this.beltJoints(p) : {};
-    const node = buildPlaceable(this.scene, p.t, { h: p.h, lg: p.lg, len: p.len, r: p.r, a: p.a, steil: p.steil, ...J });
+    const legs = p.t === 'band' && !p.steil ? this.beltLegs(p) : undefined;
+    const node = buildPlaceable(this.scene, p.t, { h: p.h, lg: p.lg, len: p.len, r: p.r, a: p.a, steil: p.steil, heavy: p.heavy, legs, ...J });
     // static objects: parts merged per material (fewer draw calls), world matrix frozen
     const isStatic = STATIC_TYPES.has(p.t);
     if (isStatic) mergeUnder(node, true);
@@ -88,7 +109,7 @@ export class Builder {
     if (p.t === 'grubenlampe') orientToNormal(node, decodeNormal(p.h));
     if (isStatic) { node.computeWorldMatrix(true); for (const m of node.getChildMeshes(false)) { m.computeWorldMatrix(true); m.freezeWorldMatrix(); } }
     if (NO_SHADOW.has(p.t)) for (const m of node.getChildMeshes(false)) removeCaster(m);
-    const o = { node, light: null, collider: null, p };
+    const o = { node, light: null, collider: null, p, legSig: legs ? legs.map((l) => l.len).join(',') : '' };
     for (const m of node.getChildMeshes(false)) m.dttcObj = o; // for aiming at placed objects
     if (p.t === 'stuetze') { o.collider = { x: p.x, z: p.z, r: 0.12, prop: true }; this.col.push(o.collider); }
     if (p.t === 'tbm') { o.collider = { x: p.x, z: p.z, r: 1.4, prop: true }; this.col.push(o.collider); }
@@ -97,9 +118,10 @@ export class Builder {
     if (p.t === 'band') {
       // the belt is an obstacle: walk around it, jump over it or crouch underneath where there is room (pieces of ≤ 1.5 m follow its slope)
       o.colliders = p.steil ? [] : beltColliders(p); for (const c of o.colliders) this.col.push(c);
-      // three little lumps that ride along when the belt carries something
+      // material on the belt: one continuous bed (grows with the load) and two lumps riding along to show it moves
       const lp = (node.metadata && node.metadata.tilt) || node;
-      const bl = p.steil ? Math.hypot(p.len || 2, p.h || 0) : (p.len || 2), nl = Math.max(5, Math.round(bl * 2.6)); o.halfL = bl / 2;
+      const bl = p.steil ? Math.hypot(p.len || 2, p.h || 0) : (p.len || 2), nl = 2; o.halfL = bl / 2;
+      if (this.scene) { o.bed = makeBed(this.scene, p.heavy ? 0.95 : 0.6, bl, Math.round((p.x + p.z) * 10)); o.bed.parent = lp; o.bed.position.y = lp === node ? 0.52 : 0.02; o.bed.isVisible = false; o.bed.isPickable = false; o.bedW = p.heavy ? 0.95 : 0.6; }
       o.lumps = Array.from({ length: nl }, (_, i) => i).map((i) => { const b = BABYLON.MeshBuilder.CreateSphere('lump', { diameter: 0.24, segments: 5 }, this.scene); b.parent = lp; const rnd = (k) => { const v = Math.sin((i + 1) * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); }; const sz = 0.75 + rnd(1) * 0.6; b.position.set((rnd(2) - 0.5) * 0.16, (lp === node ? 0.55 : 0.03) + sz * 0.02, -bl / 2 + (i + rnd(3) * 0.6) * bl / nl); b.scaling.set(1.25 * sz, 0.55 * sz * (0.8 + rnd(4) * 0.5), 1.05 * sz); b.rotation.set(0, rnd(5) * 6.28, (rnd(6) - 0.5) * 0.4); b.isVisible = false; b.isPickable = false; return b; });
     }
     if (['generator', 'verteiler', 'windrad', 'akku', 'geothermie'].includes(p.t)) { o.collider = { x: p.x, z: p.z, r: { generator: 0.55, verteiler: 0.18, windrad: 0.5, akku: 0.5, geothermie: 1.6 }[p.t], prop: true }; this.col.push(o.collider); }
@@ -425,8 +447,19 @@ export class Builder {
   }
   // track leg: from S (open end with its heading, or free) through the target point; curve r = 3 m where needed,
   // straights split every ≤ 4 m to follow the ground (max slope like the old pieces), merged again where even
+  // the target snaps onto a free track end nearby (magnet): the route then arrives straight into it and ends there
+  railEndNear(S, E) {
+    if (!this.rails) return null;
+    let J = null, bd = 1.6;
+    for (const e of openEnds(this.rails.net)) {
+      if (Math.hypot(e.x - S.x, e.z - S.z) < 0.6) continue; // the end we start from
+      const d = Math.hypot(e.x - E.x, e.z - E.z) + Math.max(0, Math.abs(e.y - E.y) - 0.6); if (d < bd) { bd = d; J = e; }
+    }
+    return J;
+  }
   planRailLeg(S, E) {
-    const geo = railLeg(S, S.fixed ? S.out : null, E);
+    const J = this.railEndNear(S, E);
+    const geo = J ? railLegTo(S, S.fixed ? S.out : null, J) : railLeg(S, S.fixed ? S.out : null, E);
     if (geo.err) return geo;
     const total = geo.reduce((a, g) => a + pieceLen(g), 0);
     if (total > ROUTE_MAX) return { err: 'tooLong' };
@@ -450,8 +483,15 @@ export class Builder {
       if (q && q.t === 'gleis' && p.t === 'gleis' && !q.steep && !p.steep && Math.abs(q.yaw - p.yaw) < 1e-3 && Math.abs(q.h / q.len - p.h / p.len) < 0.003) { q.len += p.len; q.h = Math.round((q.h + p.h) * 100) / 100; }
       else pieces.push(p);
     }
-    const last = pieces[pieces.length - 1], fin = pointAt(last, pieceLen(last));
-    return { pieces, len: total, end: { x: fin.x, y: fin.y, z: fin.z, out: fin.yaw } };
+    const last = pieces[pieces.length - 1];
+    if (J) {
+      // meet the old track at its height: the last piece takes the difference (within the allowed slope)
+      const f0 = pointAt(last, pieceLen(last)), dh = J.y - f0.y, nh = (last.h || 0) + dh;
+      if (Math.abs(nh) > perM * pieceLen(last) + 0.05) last.steep = true;
+      last.h = Math.round(nh * 100) / 100;
+    }
+    const fin = pointAt(last, pieceLen(last));
+    return { pieces, len: total, end: { x: fin.x, y: fin.y, z: fin.z, out: fin.yaw }, ...(J ? { dock: 'gleis' } : {}) };
   }
   updateRoute(it, aim, camYaw, px, py, pz) {
     if (this.ghost) this.ghost.setEnabled(false);
@@ -461,7 +501,7 @@ export class Builder {
       const S = this.routeStart(it, aim, camYaw);
       const reach = Math.hypot(S.x - px, S.z - pz) < 6 && Math.abs(S.y - py) < 3.5;
       const own = this.canBuild(S.x, S.z);
-      const first = it.id === 'gleis' ? { t: 'gleis', x: S.x, y: S.y, z: S.z, yaw: S.fixed ? S.out : camYaw, h: 0, len: 1 } : { t: 'band', x: S.x + Math.sin(camYaw) * 0.5, y: S.y, z: S.z + Math.cos(camYaw) * 0.5, yaw: camYaw, h: 0, len: 1 };
+      const first = it.id === 'gleis' ? { t: 'gleis', x: S.x, y: S.y, z: S.z, yaw: S.fixed ? S.out : camYaw, h: 0, len: 1 } : { t: 'band', heavy: it.id === 'schwerband' ? 1 : 0, x: S.x + Math.sin(camYaw) * 0.5, y: S.y, z: S.z + Math.cos(camYaw) * 0.5, yaw: camYaw, h: 0, len: 1 };
       this.valid = reach && own; this.reason = !own ? 'buildArea' : !reach ? 'tooFar' : '';
       this.showPool([first], [this.valid]);
       this.routeInfo = ''; this.routeDock = S.fixed ? (S.dock || 'gleis') : null;
@@ -470,6 +510,7 @@ export class Builder {
     }
     const S = this.route.S;
     const plan = it.id === 'gleis' ? this.planRailLeg(S, aim) : it.id === 'steilband' ? this.planSteil(S, aim) : this.planBelt(S, aim);
+    if (it.id === 'schwerband' && plan.pieces) for (const p of plan.pieces) if (p.t === 'band') p.heavy = 1;
     if (plan.err) { this.valid = false; this.reason = plan.err; this.showPool([], []); this.routeInfo = ''; this.routeLen = 0; this.routeCost = 0; this.target = { route: [] }; return; }
     const placed = s.placed, ok = [];
     let why = '';
@@ -490,7 +531,7 @@ export class Builder {
     this.routeSlope = plan.slope || 0; this.routeDock = plan.dock || null;
     this.showPool(plan.pieces, ok);
     this.target = {
-      route: plan.pieces.map((p) => ({ item: p.t, x: p.x, y: p.y, z: p.z, yaw: p.yaw, h: p.h || 0, len: p.len, ...(p.t === 'gleis_kurve' ? { r: p.r, a: p.a } : {}), ...(p.t === 'band' && p.lg ? { lg: p.lg } : {}) })).map((q, i) => (plan.pieces[i].steil ? { ...q, item: 'steilband' } : q)),
+      route: plan.pieces.map((p) => ({ item: p.t, x: p.x, y: p.y, z: p.z, yaw: p.yaw, h: p.h || 0, len: p.len, ...(p.t === 'gleis_kurve' ? { r: p.r, a: p.a } : {}), ...(p.t === 'band' && p.lg ? { lg: p.lg } : {}) })).map((q, i) => (plan.pieces[i].steil ? { ...q, item: 'steilband' } : plan.pieces[i].heavy ? { ...q, item: 'schwerband' } : q)),
       end: plan.end, dock: plan.dock || null,
     };
   }
@@ -513,9 +554,9 @@ export class Builder {
     if (!this.ghostPool) this.ghostPool = {};
     const used = {};
     pieces.forEach((p, i) => {
-      const key = p.steil ? 'steil' : p.t === 'gleis_kurve' ? 'k' + (p.r || RAIL.R) + ':' + Math.round((p.a === undefined ? Math.PI / 2 : p.a) * 36 / Math.PI) : p.t;
+      const key = p.steil ? 'steil' : p.heavy ? 'heavy' : p.t === 'gleis_kurve' ? 'k' + (p.r || RAIL.R) + ':' + Math.round((p.a === undefined ? Math.PI / 2 : p.a) * 36 / Math.PI) : p.t;
       const arr = this.ghostPool[key] || (this.ghostPool[key] = []), k = used[key] = (used[key] || 0) + 1;
-      if (!arr[k - 1]) arr[k - 1] = buildPlaceable(this.scene, p.t, { ghostMat: this.ghostOk, h: 0, len: 2, steil: p.steil, r: p.r, a: p.a === undefined ? undefined : Math.round(p.a * 36 / Math.PI) * Math.PI / 36 });
+      if (!arr[k - 1]) arr[k - 1] = buildPlaceable(this.scene, p.t, { ghostMat: this.ghostOk, h: 0, len: 2, steil: p.steil, heavy: p.heavy, r: p.r, a: p.a === undefined ? undefined : Math.round(p.a * 36 / Math.PI) * Math.PI / 36 });
       const g = arr[k - 1];
       g.setEnabled(true); g.position.set(p.x, p.y, p.z); g.rotation.y = p.yaw;
       if (p.t === 'gleis') { const L = p.len || 2; g.rotation.x = -Math.atan2(p.h || 0, L); g.scaling.z = Math.hypot(L, p.h || 0) / 2; }
@@ -672,6 +713,16 @@ export class Builder {
       const has = !!main;
       const moving = flow && flow.get(p) > 0;
       const mat = has && matFor ? matFor(main) : null;
+      if (o.bed) {
+        o.bed.isVisible = has;
+        if (has) {
+          let kg = 0; for (const k in p.load) kg += p.load[k];
+          const f = Math.min(1.6, kg / Math.max(1, capOf(p))); // a heap shovelled on can be bigger than the running load
+          const sc = 0.25 + 0.75 * Math.min(1, f) + 0.25 * Math.max(0, f - 1);
+          o.bed.scaling.y = sc; o.bed.scaling.x = 0.55 + 0.45 * Math.min(1, sc);
+          if (mat && o.bed.material !== mat) o.bed.material = mat;
+        }
+      }
       for (const b of o.lumps) {
         b.isVisible = has;
         if (mat && b.material !== mat) b.material = mat;
@@ -966,10 +1017,21 @@ export class Builder {
           if (Math.abs(dx * cs - dz * sn) <= LIFT.half + 0.1 && Math.abs(dx * sn + dz * cs) <= LIFT.half + 0.1) c.y = Math.round((c.y + step) * 1000) / 1000;
         }
         this.moving = true; this.movingSpeed = spd;
-        if (Math.abs(L.target - L.y) < 1e-4) { L.y = L.target; L.target = null; this.game.emit({ type: 'liftArrived', top: L.y > -0.05 }); }
+        if (onIt && L.dual) L.dual = false; // somebody rides along: no swapping
+        if (Math.abs(L.target - L.y) < 1e-4) {
+          L.y = L.target; L.target = null;
+          if (L.dual && L.fedAt !== undefined && Math.abs(L.y - L.fedAt) < 0.05) {
+            // the two cages passed each other: the loaded one is at the top now, the empty one waits below
+            const a = p.load || {}; p.load = p.load2 || {}; p.load2 = a; L.y = 0; L.dual = false; L.lastFeed2 = 0;
+          }
+          this.game.emit({ type: 'liftArrived', top: L.y > -0.05 });
+        }
         p.py = Math.round(L.y * 1000) / 1000;
-        setLiftGeometry(o.node, L.y, L.bottom);
       }
+      const dual = this.game.liftDual && this.game.liftDual() && L.fedAt !== undefined && L.fedAt < -0.05;
+      // second cage mirrors the first: at the bottom while the first is at the top
+      const y2 = dual ? (L.dual ? L.fedAt - L.y : L.fedAt) : null;
+      if (o.node && (L.target !== null || o.y2 !== y2)) { setLiftGeometry(o.node, L.y, L.bottom, y2); o.y2 = y2; }
       floors.push({ x: p.x, z: p.z, yaw: p.yaw, half: LIFT.half + 0.05, y: p.y + L.y });
     }
     return floors;
@@ -1004,16 +1066,43 @@ export class Builder {
     for (let i = game.s.placed.length - 1; i >= 0; i--) {
       const p = game.s.placed[i];
       if (p.t === 'band' && !p.steil) this.fitTrestle(p, i);
+      else if (p.t === 'trichter') this.fitHopper(p, i);
     }
   }
-  // belt: leg length = distance from the belt centre down to the ground (ground belts keep their short legs while the ground holds)
+  // hopper: its legs always reach the ground below it (a hopper hanging at a belt end gets a stand with braces; old saves too)
+  fitHopper(p, i) {
+    const hit = this.grid.raycast(p.x, p.y + 0.3, p.z, 0, -1, 0, BELT_MAX_LEG + 0.6, 0.03);
+    if (!hit) return; // nothing within 8 m: leave it as it is (never removed)
+    const gap = Math.max(0, p.y - hit.y), lg = gap < 0.12 ? 0 : Math.min(BELT_MAX_LEG, gap);
+    if (Math.abs(lg - (p.lg || 0)) < 0.1) return;
+    p.lg = Math.round(lg * 100) / 100; if (!p.lg) delete p.lg;
+    if (this.objs && this.objs[i] && this.scene) { this.despawn(this.objs[i]); this.objs[i] = this.spawn(p); }
+  }
+  // belt: lg = distance from the belt centre down to the ground (used for walking underneath); the legs themselves
+  // stand wherever there is ground (beltLegs) – the belt is rebuilt when any of them changes
   fitTrestle(p, i) {
     const hit = this.grid.raycast(p.x, p.y + 0.35, p.z, 0, -1, 0, BELT_MAX_LEG + 0.4, 0.03);
     const gap = hit ? Math.max(0, p.y - hit.y) : BELT_MAX_LEG;
     const lg = gap < 0.12 ? 0 : Math.min(BELT_MAX_LEG, gap);
-    if (Math.abs(lg - (p.lg || 0)) < 0.1) return;
+    const o = this.objs && this.objs[i];
+    const sig = this.beltLegs(p).map((l) => l.len).join(',');
+    if (Math.abs(lg - (p.lg || 0)) < 0.1 && (!o || o.legSig === sig)) return;
     p.lg = Math.round(lg * 100) / 100;
-    if (this.objs && this.objs[i] && this.scene) { this.despawn(this.objs[i]); this.objs[i] = this.spawn(p); }
+    if (o && this.scene) { this.despawn(o); this.objs[i] = this.spawn(p); }
+  }
+  // support points along a belt (about every 2 m, at least both ends) with the leg length down to the ground there;
+  // no leg where the ground is more than ~8.5 m below (the belt spans that gap)
+  beltLegs(p) {
+    if (!this.grid || !this.grid.raycast) return [];
+    const L = p.len || 2, n = Math.max(2, Math.round(L / 2) + 1), dx = Math.sin(p.yaw || 0), dz = Math.cos(p.yaw || 0), out = [];
+    for (let i = 0; i < n; i++) {
+      const sv = -L / 2 + 0.25 + (L - 0.5) * i / (n - 1), top = p.y + 0.5 + (p.h || 0) * sv / L - 0.17;
+      const hit = this.grid.raycast(p.x + dx * sv, top - 0.02, p.z + dz * sv, 0, -1, 0, BELT_MAX_LEG + 0.6, 0.03);
+      if (!hit) continue;
+      const len = Math.round(Math.max(0.02, top - hit.y) * 20) / 20;
+      out.push({ s: Math.round(sv * 100) / 100, len });
+    }
+    return out;
   }
 
   // Ladder the player can climb right now (or null). Player stands in front of the ladder.

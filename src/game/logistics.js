@@ -11,6 +11,7 @@ export const LOGI = {
   sieveRate: 18,    // kg/s a sieve processes
   crushRate: 12,    // kg/s a stone crusher processes
   steilRate: 12,    // kg/s a steep (cleated) belt moves
+  heavyRate: 60,    // kg/s a heavy-duty belt moves (needs power: DEMAND.schwerband per 20 m)
   becherRate: 22,   // kg/s a bucket elevator lifts (needs power)
   liftCap: [400, 800, 2000, 5000], // platform load by lift drive level
 };
@@ -50,7 +51,7 @@ export function ports(p) {
 export const HOPPER_REACH = 1.25, HOPPER_DOCK = 0.8; // an output ending within 1.25 m of the hopper centre drops into its mouth; belts built to it stop 0.8 m short
 export const PIT_REACH = 2.0;   // a belt/output ending within 2 m of the pit centre drops onto its grate
 export const PIT_DOCK = 0.8;    // docked belts end 0.8 m from the centre, over the grate
-export const capOf = (p) => ({ trichter: LOGI.hopperCap, band: LOGI.beltCap * (p.len || 2) / 2, sieb: LOGI.sieveCap, abwurf: LOGI.pitCap, tbm: LOGI.tbmCap, becherwerk: LOGI.becherCap, lore: 500, brecher: 150, sortierer2: 100, sortierer3: 100 }[p.t] || 0);
+export const capOf = (p) => ({ trichter: LOGI.hopperCap, band: LOGI.beltCap * (p.len || 2) / 2 * (p.heavy ? 4 : 1), sieb: LOGI.sieveCap, abwurf: LOGI.pitCap, tbm: LOGI.tbmCap, becherwerk: LOGI.becherCap, lore: 500, brecher: 150, sortierer2: 100, sortierer3: 100 }[p.t] || 0);
 export const MACHINES = new Set(['brecher', 'sortierer2', 'sortierer3', 'becherwerk']);
 // stone crusher: what it gets out of a host rock (share of the mass); loose soil becomes gravel
 export const CRUSH = {
@@ -137,15 +138,24 @@ export class Logistics {
       if (best) return best;
     }
     // lift platform: output point over/at the platform at its current height
+    const dual = this.game.liftDual && this.game.liftDual();
     for (const L of this.lifts()) {
       const d = Math.hypot(L.p.x - o.x, L.p.z - o.z);
       if (d < 1.15 && Math.abs(L.p.y + L.y - o.y) < 0.7) return { lift: L };
+      // second cage: waits at the loading level while the first one is at the top
+      if (dual && d < 1.15 && L.fedAt !== undefined && L.fedAt < -0.05 && L.target === null && L.y > -0.05 && Math.abs(L.p.y + L.fedAt - o.y) < 0.7) return { lift: L, cage2: true };
     }
     return null;
   }
 
   // hand material from p to a target (node / lift / generator), optionally filtered and transformed on the way
   deliver(p, tgt, rate, filter, transform) {
+    if (tgt.lift && tgt.cage2) {
+      const L = tgt.lift; if (!L.p.load2) L.p.load2 = {};
+      const k = this.move(p.load, L.p.load2, this.liftCap(), rate, filter);
+      if (k > 0) L.lastFeed2 = 0;
+      return k;
+    }
     if (tgt.lift) {
       const k = this.move(p.load, tgt.lift.p.load, this.liftCap(), rate, filter);
       if (k > 0) { tgt.lift.fedAt = tgt.lift.y; tgt.lift.lastFeed = 0; }
@@ -196,7 +206,14 @@ export class Logistics {
       const tgt = this.targetOf(p, nodes);
       p.out = tgt ? (tgt.node ? 'node' : 'lift') : null;
       if (sum(p.load) <= 0) continue;
-      let rate = (p.t === 'sieb' ? LOGI.sieveRate : p.t === 'becherwerk' ? LOGI.becherRate : p.steil ? LOGI.steilRate : LOGI.beltRate) * this.beltMul() * dt;
+      if (p.t === 'trichter' && p.shut) continue; // gate closed: the hopper only collects
+      let rate = (p.t === 'sieb' ? LOGI.sieveRate : p.t === 'becherwerk' ? LOGI.becherRate : p.steil ? LOGI.steilRate : p.heavy ? LOGI.heavyRate : LOGI.beltRate) * this.beltMul() * dt;
+      // heavy-duty belts run on power (5 kW per 20 m); without power they stand still, the load stays on them
+      if (p.heavy) {
+        const ok = this.game.powerUse ? this.game.powerUse(p, p.x, p.y, p.z, DEMAND.schwerband * Math.max(0.25, (p.len || 2) / 20)) : {};
+        if (!ok) { p.st = this.game.power ? this.game.power.fail : 'noPower'; continue; }
+        p.st = 'run';
+      }
       // machines need power (a little coal per tonne)
       let gen = null;
       if (MACHINES.has(p.t)) {
@@ -227,9 +244,17 @@ export class Logistics {
       }
       if (moved > 0) this.flow.set(p, moved / dt);
     }
+    // a full hopper warns once (again only after it has emptied to 80 %)
+    if (!this.fullW) this.fullW = new WeakSet();
+    for (const p of nodes) {
+      if (p.t !== 'trichter') continue;
+      const f = sum(p.load) / LOGI.hopperCap;
+      if (f >= 0.995 && !this.fullW.has(p)) { this.fullW.add(p); this.game.emit({ type: 'hopperFull', x: p.x, y: p.y, z: p.z, shut: !!p.shut }); }
+      else if (f < 0.8) this.fullW.delete(p);
+    }
     // lifts: unload at the top onto a belt that starts next to the shaft
     for (const L of this.lifts()) {
-      L.lastFeed = (L.lastFeed ?? 99) + dt;
+      L.lastFeed = (L.lastFeed ?? 99) + dt; L.lastFeed2 = (L.lastFeed2 ?? 99) + dt;
       L.outBelt = false;
       if (L.y > -0.05) {
         const b = this.liftBelt(L, nodes);
@@ -275,6 +300,12 @@ export class Logistics {
       const f = this.feederLevel(L); if (f !== null) L.fedAt = f;
     }
     if (L.y > -0.05) { // at the top
+      // second cage: the empty cage goes down while the loaded one comes up (they swap at the end of the trip)
+      if (this.game.liftDual && this.game.liftDual() && L.fedAt !== undefined && L.fedAt < -0.05) {
+        const l2 = sum(L.p.load2 || {});
+        if (load <= 0.01 && (l2 >= this.liftCap() * 0.95 || (l2 > 0 && L.lastFeed2 > 6))) { L.dual = true; return L.fedAt; }
+        return null;
+      }
       if (load <= 0.01 && L.fedAt !== undefined && L.fedAt < -0.05) return L.fedAt; // empty → back down
       return null;
     }

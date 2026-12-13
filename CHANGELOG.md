@@ -27,6 +27,18 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.107 – 10-Punkte-Paket (Julians Entscheidungen vom 13.12.)
+- **Trichter-Schieber:** E am Trichter (mit leeren Händen) schließt/öffnet den Ausgang – geschlossen sammelt er nur. Neue Trichter starten offen. Füllstand und „offen/zu“ beim Anvisieren; **Meldung, wenn ein Trichter voll ist** (einmal, erst nach Leeren auf 80 % wieder). Die Betriebsübersicht meldet einen geschlossenen Trichter nicht als „kein Ausgang“.
+- **Trichter-Gestell bis zum Boden:** schwebende Trichter (z. B. am Bandende) bekommen Beine bis zum Boden – auch in alten Spielständen beim Laden; ab ca. 1 m mit Querstreben, Diagonalen und Fußplatten.
+- **Gleis-Ziel rastet an Gleisenden ein (Magnet):** Zielt man beim Bauen in die Nähe eines freien Gleisendes, endet die neue Strecke genau dort, auf gleicher Höhe und gerade einlaufend (Bogen – Gerade – Bogen), „⚓ dockt an Gleis“.
+- **Sieb und Sortieranlage neu** im Stil des Brechers: Sieb mit orangem Kasten auf Federn, schrägem Siebdeck, Rüttelmotor, Aufgabekasten und Rutschen; Sortierer mit Bandgestell, oranger Scanner-Haube mit Fenster und Lichtleiste, Düsenbalken, Schaltschrank und Seitenrutschen.
+- **Einstürze überarbeitet und wieder an** (abschaltbar im Menü): nur ab **35 m Tiefe** und nur in Stollen, **8 s Vorwarnung** (Knistern alle 1,6 s, rieselnder Staub, leichtes Wackeln), danach wird der Gang teilweise verschüttet. **Niemand wird verschüttet** (steht der Spieler drunter, hält die Decke, bis er weg ist), **Gebautes bleibt heil** (kein Geröll auf Bänder, Gleise, Maschinen). Kein Schaden mehr. Holzstützen sichern ca. 3 m, hartes Gestein hält länger. **Decke anschauen** zeigt stabil / brüchig / gefährlich / gesichert und die Gesteinshärte.
+- **Schwerlastband** (neu, 90 €/m, Gruppe Förderung): breiter, gelber Rahmen mit Seitenblechen, **60 kg/s** (×Bandmotor), braucht Strom (5 kW je 20 m) – ohne Strom steht es still, nichts geht verloren. Gebaut wie das Förderband.
+- **Aufzug: Zweiter Förderkorb** (4.000 €, Ausrüstung): zwei Körbe im Wechsel – einer entlädt oben, der andere wird unten beladen, sie tauschen bei jeder Fahrt (Dauerbetrieb). Nur im Automatikbetrieb, nicht beim Mitfahren. Im Test ca. 75 % mehr Förderung.
+- **Förderbänder neu gebaut:** Beine an jedem Stützpunkt (ca. alle 2 m) bis zum echten Boden, mit Streben ab 1,2 m – keine Beine ins Leere, und nach dem Graben wächst jedes Bein einzeln nach. Knicke mit einer runden Bandfläche genau in Bandbreite (keine überstehende Trommel mehr), Abschnitte überlappen leicht (keine Spalten/Stufen). **Durchgehendes Materialbett** statt vieler Einzelhaufen (wächst mit der Beladung, weniger Zeichenaufrufe), zwei mitlaufende Brocken zeigen die Bewegung.
+- **Licht (Look-Schritt E):** sichtbarer **Foto-Himmel mit echten Wolken** am Tag (dasselbe CC0-Foto wie das Umgebungslicht, Horizont in Dunst überblendet, so gedreht, dass seine Sonne bei unserer Sonne steht), in der Dämmerung blendet er in den bisherigen Himmel über. **Kräftigere Sonnenschatten** (etwas weniger Himmelslicht, Sonne heller). Auf „Hoch“ jetzt **Umgebungsverdeckung (SSAO)** und 3 Schattenstufen; „Mittel“/„Niedrig“ unverändert.
+- Neue Tests: paket1, einsturz, paket4, paket5 (cave angepasst auf 40 m Tiefe).
+
 ### 0.5.106 – Förderbänder besser erkennbar (Look-Schritt C)
 - **Gurt mittelgrau** statt fast schwarz (verstaubt durch die Abnutzung aus 0.5.103).
 - **Verzinkter Stahl** (hellgrau) für Rahmen, Beine, Gestelle, Wandhalter und Gelenktrommeln – das Band hebt sich vom Rahmen und vom Boden ab.

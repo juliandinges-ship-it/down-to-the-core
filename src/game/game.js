@@ -19,7 +19,7 @@ export const beltHeap = (p) => Math.max(60, LOGI.beltCap * (p.len || 2) / 2 * 3)
 export const stockOf = (t) => (t === 'gleis_kurve' ? 'gleis' : t);
 export function unitsOf(p) {
   if (p.t === 'steilband' || (p.t === 'band' && p.steil)) return r1(Math.hypot(p.len || 2, p.h || 0)); // steep belt: paid by its real length
-  if (p.t === 'band' || p.t === 'gleis') return r1(p.len || 2);
+  if (p.t === 'band' || p.t === 'gleis' || p.t === 'schwerband') return r1(p.len || 2);
   if (p.t === 'becherwerk') return r1(p.len || 3); // bucket elevator: paid by the metre of height
   if (p.t === 'gleis_kurve') return r1((p.r || 2) * Math.abs(p.a === undefined ? Math.PI / 2 : p.a));
   return 1;
@@ -119,6 +119,9 @@ export function normalizeState(s) {
 }
 
 const r3 = (v) => Math.round(v * 1000) / 1000;
+
+// cave-ins (0.5.107): only from 35 m depth and only in tunnels; 8 s warning; rubble fills part of the tunnel, built things and the player are never buried
+export const CAVE = { minDepth: 35, warn: 8 };
 
 export class Game {
   constructor(state, world) {
@@ -312,6 +315,7 @@ export class Game {
   // lift drive level 0..3 → speed (m/s) and cable length (m)
   liftLevel() { const lv = ['winde4', 'winde3', 'winde2'].find((g) => this.s.gear.includes(g)); return lv ? { winde2: 1, winde3: 2, winde4: 3 }[lv] : 0; }
   beltLevel() { const lv = ['band4', 'band3', 'band2'].find((g) => this.s.gear.includes(g)); return lv ? { band2: 1, band3: 2, band4: 3 }[lv] : 0; }
+  liftDual() { return this.s.gear.includes('korb2'); }
   liftSpec() { return [{ speed: 1.6, max: 120 }, { speed: 3, max: 400 }, { speed: 6, max: 1200 }, { speed: 12, max: 3000 }][this.liftLevel()]; }
   digInterval(t) { return t.interval * (1 - 0.04 * (this.s.skills.grabtempo || 0)); }
   toughMul() { return 1 - 0.1 * (this.s.skills.zaehigkeit || 0); }
@@ -522,8 +526,9 @@ export class Game {
         if (!((s.items[key] || 0) >= units - 0.051)) return this.fail('noItem');
         if (!(this.world.canBuild ? this.world.canBuild(cmd.x, cmd.z) : this.world.insideProperty(cmd.x, cmd.z))) return this.fail('outside');
         s.items[key] = Math.max(0, r1((s.items[key] || 0) - units));
-        const p = { t: cmd.item === 'steilband' ? 'band' : cmd.item, x: r3(cmd.x), y: r3(cmd.y), z: r3(cmd.z), yaw: r3(cmd.yaw), h: r3(cmd.h || 0) };
+        const p = { t: cmd.item === 'steilband' || cmd.item === 'schwerband' ? 'band' : cmd.item, x: r3(cmd.x), y: r3(cmd.y), z: r3(cmd.z), yaw: r3(cmd.yaw), h: r3(cmd.h || 0) };
         if (cmd.item === 'steilband') { p.steil = 1; p.len = r3(cmd.len || 0.5); }
+        if (cmd.item === 'schwerband') p.heavy = 1; // heavy-duty belt: 60 kg/s, needs power
         if ((p.t === 'band' || p.t === 'gleis') && !p.steil && cmd.len && Math.abs(cmd.len - 2) > 1e-3) p.len = r3(cmd.len);
         if (p.t === 'gleis_kurve' && cmd.a !== undefined) { p.r = r3(cmd.r || 2); p.a = r3(cmd.a); }
         if ((p.t === 'band' || p.t === 'trichter') && cmd.lg > 0) p.lg = r3(cmd.lg);
@@ -553,7 +558,7 @@ export class Game {
         if (p.t === 'eimerzug' && !cmd.auto && p.load && Object.values(p.load).some((v) => v > 0.01)) return this.fail('notEmpty');
         if (p.cp) for (const q of s.placed) if (q.cp) q.cp = q.cp.filter((id) => id !== p.id);
         s.placed.splice(cmd.index, 1);
-        const back = p.steil ? 'steilband' : stockOf(p.t);
+        const back = p.steil ? 'steilband' : p.heavy ? 'schwerband' : stockOf(p.t);
         s.items[back] = r1((s.items[back] || 0) + unitsOf(p));
         this.emit({ type: 'unplaced', p, index: cmd.index, auto: !!cmd.auto });
         return { ok: true };
@@ -641,6 +646,11 @@ export class Game {
         this.emit({ type: 'tipped', kg: amt, into: target.into });
         return { ok: true, kg: amt, into: target.into };
       }
+      case 'hopperGate': {
+        const p = s.placed[cmd.index]; if (!p || p.t !== 'trichter') return this.fail('invalid');
+        if (p.shut) delete p.shut; else p.shut = 1;
+        this.emit({ type: 'hopperGate', shut: !!p.shut }); return { ok: true, shut: !!p.shut };
+      }
       case 'tbmToggle': {
         const p = s.placed[cmd.index]; if (!p || p.t !== 'tbm') return this.fail('invalid');
         p.on = !p.on; this.emit({ type: 'tbm', on: p.on }); return { ok: true, on: p.on };
@@ -686,7 +696,7 @@ export class Game {
   caveDug(x, y, z, R, mat) {
     if (this.caveOn === false) return; // switched off in the settings
     const w = this.world;
-    if (!w.ceilingAbove || !w.depthAt || w.depthAt(x, y, z) < 2.5) return;
+    if (!w.ceilingAbove || !w.depthAt || w.depthAt(x, y, z) < CAVE.minDepth) return; // only from about 35 m down
     if (!w.ceilingAbove(x, y + R + 0.1, z, 6)) return; // open pit: nothing can fall on you
     const s = this.s; if (!s.cave) s.cave = {};
     const key = Math.floor(x / 2.5) + ',' + Math.floor(y / 2.5) + ',' + Math.floor(z / 2.5);
@@ -714,15 +724,21 @@ export class Game {
       if (this.caveSupported(c.x, c.y, c.z)) { c.t = 0; continue; }
       const lim = this.caveLimit(c.mat);
       if (c.v < lim) { c.t = 0; continue; }
+      if (this.world.depthAt && this.world.depthAt(c.x, c.y, c.z) < CAVE.minDepth) { delete cave[k]; continue; } // old cells near the surface
       if (c.t === 0) this.emit({ type: 'caveWarn', x: c.x, y: c.y, z: c.z });
       c.t += dt;
-      if (c.t >= 4) {
-        // collapse: the ceiling above the dug spot comes down and fills the space again
+      if (c.t >= CAVE.warn) {
+        // collapse: the ceiling above the dug spot comes down and fills part of the tunnel again (rubble to dig out)
         const R = (MATERIALS[c.mat] || {}).hardness <= 2 ? 1.5 : 1.15;
         const cy = c.y + 0.8;
-        if (this.world.dig(c.x, cy, c.z, R, -3)) this.s.digs.push([c.x, r3(cy), c.z, R, -3]);
+        // nobody gets buried: while the player stands under it, it only keeps creaking
+        const P = this.player;
+        if (P && Math.hypot(P.x - c.x, P.z - c.z) < R + 1.0 && P.y < cy + R + 0.5 && P.y + 1.9 > cy - R - 0.5) { c.t = CAVE.warn; if (!c.held) { c.held = 1; this.emit({ type: 'caveHold', x: c.x, y: c.y, z: c.z }); } continue; }
+        // built things stay intact: no rubble where something stands (the ceiling still comes down around it)
+        const blocked = this.s.placed.some((p) => p.t !== 'stuetze' && Math.hypot(p.x - c.x, p.z - c.z) < R + 1.2 && p.y < cy + R && p.y + 2.5 > cy - R);
+        if (!blocked && this.world.dig(c.x, cy, c.z, R, -3)) this.s.digs.push([c.x, r3(cy), c.z, R, -3]);
         delete cave[k];
-        this.emit({ type: 'cavein', x: c.x, y: cy, z: c.z, R });
+        this.emit({ type: 'cavein', x: c.x, y: cy, z: c.z, R, spared: blocked });
       }
     }
   }

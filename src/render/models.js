@@ -80,6 +80,9 @@ let crushPaintC = null, crushPaintInC = null;
 const crushPaint = (inside) => inside
   ? (crushPaintInC || (crushPaintInC = (() => { const x = wear(pbr('crusherPaintIn', { color: '#d9581c', metallic: 0.25, roughness: 0.55 }), 'paint'); x.backFaceCulling = false; return x; })()))
   : (crushPaintC || (crushPaintC = wear(pbr('crusherPaint', { color: '#d9581c', metallic: 0.25, roughness: 0.55 }), 'paint')));
+let glassMatC = null, sLampMatC = null;
+const glassMat = () => glassMatC || (glassMatC = pbr('sorterGlass', { color: '#20313a', metallic: 0.1, roughness: 0.08 }));
+const sortLampMat = () => sLampMatC || (sLampMatC = (() => { const x = pbr('sorterLamp', { color: '#bfe8ff', roughness: 0.5 }); x.emissiveColor = new BABYLON.Color3(0.55, 0.85, 1.0); return x; })());
 const pwrMat = () => pwrMatC || (pwrMatC = wear(pbr('powerToolPaint', { color: '#e0a21a', metallic: 0.2, roughness: 0.5 }), 'paint'));
 
 // Generator and power junction (procedural)
@@ -413,18 +416,26 @@ export function buildLift(scene, opts = {}) {
   box('liftLamp', 0.18, 0.06, 0.1, plat, [0, 2.05, 0.08], ghost || lampMat, null, false); // glowing cage lamp
   // cable from drum to the platform's hanger (unit length, scaled)
   const cable = cyl('liftCable', 0.025, 0.025, 1, root, [0, 0, 0], rope, null, 6, false);
-  root.metadata = { lift: true, plat, rails, cable, H };
+  // second cage (upgrade „Zweiter Förderkorb“): runs mirrored to the first one, hidden until bought
+  const plat2 = plat.clone('liftPlatform2', root); plat2.setEnabled(false);
+  const cable2 = cyl('liftCable2', 0.025, 0.025, 1, root, [0, 0, 0], rope, null, 6, false); cable2.setEnabled(false);
+  root.metadata = { lift: true, plat, plat2, rails, cable, cable2, H };
   setLiftGeometry(root, 0, 2.5);
   return root;
 }
 // platY / bottomY relative to the root (negative = below the shaft top)
-export function setLiftGeometry(root, platY, bottomY) {
+export function setLiftGeometry(root, platY, bottomY, plat2Y = null) {
   const md = root.metadata; if (!md || !md.lift) return;
   md.plat.position.y = platY;
   const len = Math.max(0.5, -bottomY + 0.3);
   for (const r of md.rails) { r.scaling.y = len; r.position.y = 0.3 - len / 2; }
   const top = md.H + 0.2, bot = platY + 2.1, cl = Math.max(0.05, top - bot);
   md.cable.scaling.y = cl; md.cable.position.y = bot + cl / 2;
+  if (md.plat2) {
+    const on = plat2Y !== null && plat2Y !== undefined;
+    md.plat2.setEnabled(on); md.cable2.setEnabled(on);
+    if (on) { md.plat2.position.y = plat2Y; const b2 = plat2Y + 2.1, c2 = Math.max(0.05, top - b2); md.cable2.scaling.y = c2; md.cable2.position.y = b2 + c2 / 2; md.cable2.position.x = 0.06; }
+  }
 }
 
 
@@ -509,29 +520,55 @@ export function buildLogistics(scene, type, ghost, opts = {}) {
   if (type === 'trichter') {
     const hlg = Math.max(0, opts.lg || 0); // stand height: the hopper hangs at a raised belt, the legs reach down to the ground
     for (const [x, z] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) box('hLeg', 0.08, 0.8 + hlg, 0.08, root, [x, 0.4 - hlg / 2, z], g(m.steelDark), null, cast);
-    if (hlg > 1.6) for (let k = 1; k * 1.5 < hlg; k++) { box('hBrace', 1.0, 0.05, 0.05, root, [0, 0.4 - k * 1.5, -0.5], g(m.steelDark), null, cast); box('hBrace', 1.0, 0.05, 0.05, root, [0, 0.4 - k * 1.5, 0.5], g(m.steelDark), null, cast); box('hBrace', 0.05, 0.05, 1.0, root, [-0.5, 0.4 - k * 1.5, 0], g(m.steelDark), null, cast); box('hBrace', 0.05, 0.05, 1.0, root, [0.5, 0.4 - k * 1.5, 0], g(m.steelDark), null, cast); }
+    // from about 1 m stand height the legs get braces down to the ground: rings every ~1.2 m and a diagonal on every side
+    if (hlg >= 1.0) {
+      const nSeg = Math.max(1, Math.round(hlg / 1.2)), seg = hlg / nSeg, top = 0.0;
+      for (let k = 0; k <= nSeg; k++) {
+        const y = top - k * seg + (k === nSeg ? 0.12 : 0);
+        box('hBrace', 1.0, 0.05, 0.05, root, [0, y, -0.5], g(m.steelDark), null, cast); box('hBrace', 1.0, 0.05, 0.05, root, [0, y, 0.5], g(m.steelDark), null, cast);
+        box('hBrace', 0.05, 0.05, 1.0, root, [-0.5, y, 0], g(m.steelDark), null, cast); box('hBrace', 0.05, 0.05, 1.0, root, [0.5, y, 0], g(m.steelDark), null, cast);
+      }
+      const dl = Math.hypot(1.0, seg), da = Math.atan2(seg, 1.0);
+      for (let k = 0; k < nSeg; k++) {
+        const y = top - (k + 0.5) * seg, f = k % 2 ? 1 : -1;
+        box('hDiag', dl, 0.04, 0.04, root, [0, y, -0.5], g(m.steelDark), [0, 0, f * da], cast); box('hDiag', dl, 0.04, 0.04, root, [0, y, 0.5], g(m.steelDark), [0, 0, -f * da], cast);
+        box('hDiag', 0.04, 0.04, dl, root, [-0.5, y, 0], g(m.steelDark), [f * da, 0, 0], cast); box('hDiag', 0.04, 0.04, dl, root, [0.5, y, 0], g(m.steelDark), [-f * da, 0, 0], cast);
+      }
+      for (const [x, z] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) box('hFoot', 0.2, 0.04, 0.2, root, [x, -hlg + 0.02, z], g(m.steelDark), null, cast);
+    }
     const funnel = cyl('hFunnel', 1.4, 0.45, 0.6, root, [0, 1.1, 0], g(pwrMat()), null, 24, cast); funnel.material.backFaceCulling = false; // round mouth like the intake radius
     box('hChute', 0.35, 0.12, 0.7, root, [0, 0.72, 0.45], g(m.steelDark), [-0.25, 0, 0], cast);
   } else if (type === 'band') {
-    // belt of any length L: the body sits in a tilted child (rise h over L horizontal); trestles stay vertical down to the ground
-    // the tilt pivots at belt height (y 0.5), so the belt surface ends exactly at the ports – no seam on slopes
+    // Belt rebuilt in 0.5.107: belt of any length L in a tilted child (rise h over L horizontal), pivot at belt height (y 0.5),
+    // so the belt surface ends exactly at the ports. Width W (heavy-duty belt wider). Ends overlap a little (no seams),
+    // joints get a flat round belt piece exactly as wide as the belt (covers the wedge at a bend, sticks out nowhere)
+    // plus a cross drum for slope changes. Placed belts get legs wherever there is ground below (opts.legs, computed
+    // by the builder from the real terrain); previews use a simple trestle.
+    const heavy = !!opts.heavy, W = heavy ? 0.95 : 0.6, FW = W / 2 + 0.03;
     const steilReal = !!opts.steil && Math.abs(opts.h || 0) > 0.01; // placed steep belt: built in its real length, no stretching
     const L = steilReal ? Math.hypot(opts.len || 2, opts.h) : (opts.len || 2), T = new BABYLON.TransformNode('bTilt', scene); T.parent = root; T.position.y = 0.5;
     root.metadata = { ...(root.metadata || {}), tilt: T };
     if (steilReal) T.rotation.x = -Math.atan2(opts.h, opts.len || 2); else setBeltSlope(root, opts.h || 0, L, L);
-    // side rails sit below the idlers (like real conveyors), so the rollers show between rail and belt
-    box('bFrameL', 0.06, 0.09, L, T, [-0.33, -0.135, 0], g(galvMat), null, cast);
-    box('bFrameR', 0.06, 0.09, L, T, [0.33, -0.135, 0], g(galvMat), null, cast);
-    box('bBelt', 0.6, 0.04, L, T, [0, 0, 0], g(beltMat), null, cast);
-    for (const z of [-L / 2 + 0.05, L / 2 - 0.05]) cyl('bRoll', 0.12, 0.12, 0.66, T, [0, -0.04, z], g(m.steel), [0, 0, Math.PI / 2], 14, cast);
-    // carrying idlers under the belt about every metre (seen from the side between the frame rails) and the return belt underneath
+    const frameM = heavy ? pwrMat() : galvMat, OV = 0.03; // ends overlap 3 cm into the next piece
+    box('bFrameL', heavy ? 0.08 : 0.06, heavy ? 0.11 : 0.09, L + OV, T, [-FW, -0.135, 0], g(frameM), null, cast);
+    box('bFrameR', heavy ? 0.08 : 0.06, heavy ? 0.11 : 0.09, L + OV, T, [FW, -0.135, 0], g(frameM), null, cast);
+    box('bBelt', W, 0.04, L + OV, T, [0, 0, 0], g(beltMat), null, cast);
+    if (heavy) for (const sx of [-1, 1]) box('bSkirt', 0.03, 0.12, L + OV, T, [sx * (W / 2 - 0.02), 0.07, 0], g(galvMat), null, cast); // skirt boards keep the heap on
+    const drum = (z, y, parent) => cyl('bRoll', 0.13, 0.13, W + 0.06, parent, [0, y, z], g(m.steel), [0, 0, Math.PI / 2], 14, cast);
+    if (!opts.hubIn) drum(-L / 2 + 0.05, -0.04, T);
+    if (!opts.hubOut) drum(L / 2 - 0.05, -0.04, T);
+    // carrying idlers about every metre and the return belt underneath
     if (!opts.steil) {
       const ni = Math.max(1, Math.round(L) - 1);
-      for (let i = 1; i <= ni; i++) cyl('bIdler', 0.07, 0.07, 0.7, T, [0, -0.055, -L / 2 + L * i / (ni + 1)], g(m.steel), [0, 0, Math.PI / 2], 10, cast);
-      box('bReturn', 0.56, 0.015, Math.max(0.1, L - 0.12), T, [0, -0.2, 0], g(beltMat), null, cast);
+      for (let i = 1; i <= ni; i++) cyl('bIdler', 0.07, 0.07, W + 0.1, T, [0, -0.055, -L / 2 + L * i / (ni + 1)], g(m.steel), [0, 0, Math.PI / 2], 10, cast);
+      box('bReturn', W - 0.04, 0.015, Math.max(0.1, L - 0.12), T, [0, -0.2, 0], g(beltMat), null, cast);
     }
-    // joint drum over a bend / change of slope: covers the wedge between the two belts
-    const hub = (z, y) => { cyl('bHub', 0.78, 0.78, 0.14, root, [0, y - 0.045, z], g(galvMat), null, 20, cast); cyl('bHubTop', 0.62, 0.62, 0.02, root, [0, y + 0.03, z], g(beltMat), null, 20, cast); };
+    // joint: round belt piece (diameter = belt width) over the seam + a drum below it for changes of slope
+    const joint = (z, y) => {
+      cyl('bJoint', W, W, 0.04, root, [0, y, z], g(beltMat), null, 24, cast);
+      cyl('bJointRing', W + 0.06, W + 0.06, 0.09, root, [0, y - 0.11, z], g(frameM), null, 24, cast);
+      cyl('bJointDrum', 0.16, 0.16, W, root, [0, y - 0.07, z], g(m.steel), [0, 0, Math.PI / 2], 12, cast);
+    };
     if (opts.steil) {
       // steep belt: raised side walls and cleats every ~0.45 m, hung on wall brackets (no trestle)
       box('bWallL', 0.04, 0.2, L, T, [-0.33, 0.08, 0], g(galvMat), null, cast);
@@ -541,28 +578,70 @@ export function buildLogistics(scene, type, ghost, opts = {}) {
       const nb = Math.max(2, Math.round(L / 2.5) + 1);
       for (let i = 0; i < nb; i++) box('bBrk', 0.7, 0.05, 0.05, T, [0, -0.12, -L / 2 + 0.3 + (L - 0.6) * i / (nb - 1)], g(galvMat), null, cast);
     } else {
-    if (opts.hubIn) hub(-L / 2, 0.5 - (opts.h || 0) / 2);
-    if (opts.hubOut) hub(L / 2, 0.5 + (opts.h || 0) / 2);
+      if (opts.hubIn) joint(-L / 2, 0.5 - (opts.h || 0) / 2);
+      if (opts.hubOut) joint(L / 2, 0.5 + (opts.h || 0) / 2);
     }
     const lg = Math.max(0, opts.lg || 0);
     if (opts.steil) {
       // nothing below: it hangs
+    } else if (opts.legs) {
+      // legs from the real ground: at every support point a pair of posts down to the ground, braced when they are long
+      for (const Lg of opts.legs) {
+        const top = 0.5 + (opts.h || 0) * Lg.s / (opts.len || 2) - 0.17, H = Lg.len;
+        if (H < 0.02) continue;
+        for (const x of [-FW + 0.02, FW - 0.02]) {
+          box('bLeg', heavy ? 0.08 : 0.06, H, heavy ? 0.08 : 0.06, root, [x, top - H / 2, Lg.s], g(frameM), null, cast);
+          box('bFoot', 0.16, 0.03, 0.16, root, [x, top - H + 0.015, Lg.s], g(galvMat), null, cast);
+        }
+        box('bCross', 2 * FW, 0.05, 0.05, root, [0, top - 0.04, Lg.s], g(frameM), null, cast);
+        if (H > 1.2) {
+          const n = Math.max(1, Math.round(H / 1.4)), seg = H / n, dl = Math.hypot(2 * FW - 0.04, seg), da = Math.atan2(seg, 2 * FW - 0.04);
+          for (let k = 0; k < n; k++) {
+            box('bCross', 2 * FW, 0.045, 0.045, root, [0, top - (k + 1) * seg + 0.1, Lg.s], g(frameM), null, cast);
+            box('bDiag', dl, 0.04, 0.04, root, [0, top - (k + 0.5) * seg, Lg.s], g(frameM), [0, 0, (k % 2 ? 1 : -1) * da], cast);
+          }
+        }
+      }
     } else if (Math.abs(opts.h || 0) < 0.05 && lg < 0.05) {
-      // on the ground: a pair of short legs about every 2 m
+      // preview on the ground: a pair of short legs about every 2 m
       const nLeg = Math.max(2, Math.round(L / 2) + 1);
-      for (let i = 0; i < nLeg; i++) { const z = -L / 2 + 0.2 + (L - 0.4) * i / (nLeg - 1); for (const x of [-0.3, 0.3]) box('bLeg', 0.05, 0.42, 0.05, T, [x, -0.29, z], g(galvMat), null, cast); }
+      for (let i = 0; i < nLeg; i++) { const z = -L / 2 + 0.2 + (L - 0.4) * i / (nLeg - 1); for (const x of [-FW + 0.03, FW - 0.03]) box('bLeg', 0.05, 0.42, 0.05, T, [x, -0.29, z], g(frameM), null, cast); }
     } else {
-      // inclined / raised belt: a trestle in the middle, down to the ground
+      // preview of an inclined / raised belt: a trestle in the middle, down to the ground
       const H = lg + 0.42;
-      for (const x of [-0.3, 0.3]) box('bPost', 0.07, H, 0.07, root, [x, 0.42 - H / 2, 0], g(galvMat), null, cast);
-      box('bCross', 0.66, 0.06, 0.06, root, [0, 0.3, 0], g(galvMat), null, cast);
-      if (H > 1.6) box('bCross', 0.66, 0.06, 0.06, root, [0, 0.42 - H * 0.6, 0], g(galvMat), null, cast);
+      for (const x of [-FW + 0.03, FW - 0.03]) box('bPost', 0.07, H, 0.07, root, [x, 0.42 - H / 2, 0], g(frameM), null, cast);
+      box('bCross', 2 * FW, 0.06, 0.06, root, [0, 0.3, 0], g(frameM), null, cast);
+      if (H > 1.6) box('bCross', 2 * FW, 0.06, 0.06, root, [0, 0.42 - H * 0.6, 0], g(frameM), null, cast);
     }
   } else if (type === 'sieb') {
-    box('sBox', 1.0, 0.5, 1.3, root, [0, 0.75, 0], g(pwrMat()), null, cast);
-    box('sMesh', 0.9, 0.03, 1.2, root, [0, 1.02, 0], g(m.steel), [0.08, 0, 0], cast);
-    for (const [x, z] of [[-0.45, -0.6], [0.45, -0.6], [-0.45, 0.6], [0.45, 0.6]]) box('sLeg', 0.07, 0.5, 0.07, root, [x, 0.25, z], g(m.steelDark), null, cast);
-    box('sChute', 0.5, 0.06, 0.5, root, [0.75, 0.45, 0], g(m.steelDark), [0, 0, -0.5], cast);
+    // vibrating screen in the crusher's style (0.5.107): orange box on four springs and a steel stand, screen deck sloping
+    // to the front (fines → output +z), feed box at the back (input −z), vibrator motor on the left, oversize chute right (+x).
+    const O = crushPaint(false), D = m.steelDark, S = m.steel, PI = Math.PI;
+    for (const sx of [-0.42, 0.42]) {
+      for (const z of [0.55, -0.55]) box('vLeg', 0.1, 0.42, 0.12, root, [sx, 0.21, z], g(D), null, cast);
+      box('vRail', 0.1, 0.06, 1.25, root, [sx, 0.42, 0], g(D), null, cast);
+      box('vStr', 0.06, 0.06, 1.1, root, [sx, 0.13, 0], g(D), null, cast);
+      for (const z of [0.5, -0.5]) cyl('vSpring', 0.11, 0.11, 0.14, root, [sx, 0.52, z], g(S), null, 8, cast);
+    }
+    for (const z of [0.55, -0.55]) box('vRailX', 0.84, 0.06, 0.1, root, [0, 0.42, z], g(D), null, cast);
+    // the screen box: two side walls (open top), tilted 8° down to the front
+    const T = new BABYLON.TransformNode('vTilt', scene); T.parent = root; T.position.y = 0.78; T.rotation.x = 0.14;
+    for (const sx of [-0.45, 0.45]) box('vWall', 0.05, 0.42, 1.35, T, [sx, 0, 0], g(O), null, cast);
+    box('vBack', 0.95, 0.42, 0.05, T, [0, 0, -0.66], g(O), null, cast);
+    box('vDeck', 0.86, 0.03, 1.3, T, [0, -0.02, 0], g(S), null, cast);                // screen mesh
+    for (let k = -2; k <= 2; k++) box('vBar', 0.86, 0.035, 0.03, T, [0, 0.0, k * 0.26], g(D), null, cast);
+    box('vDeck2', 0.86, 0.03, 1.2, T, [0, -0.18, 0.04], g(D), null, cast);            // lower deck / pan
+    for (const z of [-0.4, 0.1, 0.55]) box('vRib', 1.0, 0.07, 0.07, T, [0, 0.19, z], g(D), null, cast);
+    // vibrator motor on the left wall
+    cyl('vMotor', 0.26, 0.26, 0.36, root, [-0.62, 0.86, -0.05], g(S), [0, 0, PI / 2], 14, cast);
+    cyl('vMEnd', 0.28, 0.28, 0.07, root, [-0.8, 0.86, -0.05], g(D), [0, 0, PI / 2], 14, cast);
+    box('vMBase', 0.08, 0.3, 0.4, root, [-0.5, 0.86, -0.05], g(D), null, cast);
+    // feed box at the back
+    box('vFeed', 0.95, 0.22, 0.35, root, [0, 1.13, -0.55], g(O), [-0.35, 0, 0], cast);
+    // fines lip at the front (output), oversize chute on the right side (+x, port R)
+    box('vLip', 0.7, 0.03, 0.3, root, [0, 0.6, 0.78], g(D), [0.35, 0, 0], cast);
+    box('vChute', 0.5, 0.04, 0.5, root, [0.72, 0.55, 0.05], g(D), [0, 0, -0.45], cast);
+    for (const z of [-0.2, 0.3]) box('vChuteW', 0.5, 0.1, 0.03, root, [0.72, 0.6, z], g(D), [0, 0, -0.45], cast);
   } else if (type === 'brecher') {
     // jaw crusher after the concept art (Julian, 11.12.): orange housing on a steel stand, square hopper at the back (input),
     // motor on top, big spoked flywheel at the right side (+x), chute in front (output, +z). Footprint ~1.0 x 1.9 m, height ~2 m.
@@ -597,14 +676,34 @@ export function buildLogistics(scene, type, ghost, opts = {}) {
     box('cChute', 0.6, 0.03, 0.46, root, [0, 0.56, 0.93], g(D), [0.33, 0, 0], cast);
     for (const sx of [-0.3, 0.3]) box('cChuteW', 0.03, 0.09, 0.46, root, [sx, 0.6, 0.93], g(D), [0.33, 0, 0], cast);
   } else if (type === 'sortierer2' || type === 'sortierer3') {
-    // short belt in a frame with a sensor bridge and side chutes
-    box('sFrame', 1.0, 0.45, 1.6, root, [0, 0.25, 0], g(m.steelDark), null, cast);
-    box('sBelt', 0.7, 0.05, 1.6, root, [0, 0.5, 0], g(beltMat), null, cast);
-    box('sBridge', 1.1, 0.12, 0.25, root, [0, 1.25, 0], g(pwrMat()), null, cast);
-    for (const x of [-0.5, 0.5]) box('sPost', 0.08, 0.75, 0.08, root, [x, 0.85, 0], g(pwrMat()), null, cast);
-    box('sBox', 0.4, 0.25, 0.3, root, [0, 1.05, 0], g(m.steelDark), null, cast);
-    box('sChuteR', 0.45, 0.06, 0.4, root, [0.65, 0.4, 0.2], g(m.steel), [0, 0, -0.45], cast);
-    if (type === 'sortierer3') box('sChuteL', 0.45, 0.06, 0.4, root, [-0.65, 0.4, 0.2], g(m.steel), [0, 0, 0.45], cast);
+    // sorter in the crusher's style (0.5.107): short belt on a steel stand, orange scanner hood with a window strip over it,
+    // air-jet bar after the hood, control cabinet at the back, chutes to the side outputs (R = +x, L = −x).
+    const O = crushPaint(false), D = m.steelDark, S = m.steel;
+    for (const sx of [-0.42, 0.42]) {
+      for (const z of [0.7, -0.7]) box('oLeg', 0.1, 0.42, 0.12, root, [sx, 0.21, z], g(D), null, cast);
+      box('oRail', 0.08, 0.12, 1.6, root, [sx, 0.44, 0], g(galvMat), null, cast);
+    }
+    box('oStr', 0.78, 0.06, 0.06, root, [0, 0.15, 0], g(D), null, cast);
+    box('oBelt', 0.66, 0.04, 1.58, root, [0, 0.49, 0], g(beltMat), null, cast);
+    for (const z of [-0.79, 0.79]) cyl('oDrum', 0.14, 0.14, 0.7, root, [0, 0.44, z], g(S), [0, 0, Math.PI / 2], 12, cast);
+    // scanner hood over the first half
+    box('oHoodT', 0.92, 0.05, 0.62, root, [0, 1.0, -0.25], g(O), null, cast);
+    for (const sx of [-0.45, 0.45]) box('oHoodS', 0.04, 0.5, 0.62, root, [sx, 0.76, -0.25], g(O), null, cast);
+    box('oWin', 0.02, 0.14, 0.4, root, [0.47, 0.82, -0.25], g(glassMat()), null, cast);
+    box('oLamp', 0.6, 0.04, 0.08, root, [0, 0.96, -0.25], g(sortLampMat()), null, false);
+    // air-jet bar with nozzles
+    box('oJet', 0.86, 0.08, 0.08, root, [0, 0.66, 0.25], g(S), null, cast);
+    for (let k = -3; k <= 3; k++) cyl('oNoz', 0.03, 0.03, 0.08, root, [k * 0.1, 0.6, 0.25], g(D), null, 6, cast);
+    // control cabinet at the back
+    box('oCab', 0.5, 0.55, 0.22, root, [0, 0.98, -0.72], g(O), null, cast);
+    box('oCabD', 0.4, 0.4, 0.02, root, [0, 0.98, -0.84], g(D), null, cast);
+    // side chutes
+    box('oChuteR', 0.45, 0.04, 0.42, root, [0.66, 0.38, 0.3], g(D), [0, 0, -0.45], cast);
+    for (const z of [0.1, 0.5]) box('oChuteRW', 0.45, 0.08, 0.03, root, [0.66, 0.42, z], g(D), [0, 0, -0.45], cast);
+    if (type === 'sortierer3') {
+      box('oChuteL', 0.45, 0.04, 0.42, root, [-0.66, 0.38, 0.3], g(D), [0, 0, 0.45], cast);
+      for (const z of [0.1, 0.5]) box('oChuteLW', 0.45, 0.08, 0.03, root, [-0.66, 0.42, z], g(D), [0, 0, 0.45], cast);
+    }
   } else if (type === 'pumpe') {
     box('pBase', 0.8, 0.08, 0.5, root, [0, 0.04, 0], g(m.steelDark), null, cast);
     cyl('pMotor', 0.32, 0.32, 0.5, root, [-0.15, 0.3, 0], g(pwrMat()), [0, 0, Math.PI / 2], 14, cast);

@@ -12,7 +12,7 @@
 | Poly Haven – Brown Mud (Texture) | CC0 | ja | Gelände: Erde |
 | Poly Haven – Dirt Floor (Texture) | CC0 | ja | Gelände: Lehm, Feldwege |
 | Poly Haven – Rock Face 03 (Texture) | CC0 | ja | Gelände: Fels/Feldstein |
-| Poly Haven – Kloofendal 48d Partly Cloudy (HDRI, JPG-Version) | CC0 | ja | Umgebungslicht/Spiegelungen |
+| Poly Haven – Kloofendal 48d Partly Cloudy (HDRI, JPG-Version) | CC0 | ja | Umgebungslicht/Spiegelungen; obere Bildhälfte als sichtbarer Tageshimmel (assets/sky/sky_day.jpg, Horizont überblendet) |
 | ambientCG (Materialien) | CC0 | ja | geplant |
 | Quaternius – Stylized Nature MegaKit (20 Modelle: Bäume, Kiefern, Büsche, Felsen, Blumen, Farn, Pflanzen) | CC0 | ja | Natur |
 | Quaternius – Universal Base Characters (Superhero Male) | CC0 | ja | Spielfigur |

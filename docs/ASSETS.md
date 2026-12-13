@@ -14,3 +14,6 @@ Ein sonniger, leicht bewölkter Himmel ohne Gebäude, **2K**, Format **.hdr**.
 - **Stylized Nature MegaKit** – Bäume, Büsche, Gräser, Felsen, Format **glTF/.glb**
 
 Was danach noch fehlt (Maschinen, Fahrzeuge, Förderbänder), baue ich selbst oder schlage es dir vorher vor.
+
+## Himmel (0.5.107)
+- **assets/sky/sky_day.jpg** – obere Hälfte des Poly-Haven-Fotos „Kloofendal 48d Partly Cloudy“ (CC0), Horizontband in Dunst überblendet; sichtbarer Tageshimmel mit Wolken.

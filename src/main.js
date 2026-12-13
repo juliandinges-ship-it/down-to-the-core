@@ -19,7 +19,7 @@ import { ShoulderCamera } from './player/camera.js';
 import { ViewModel } from './player/viewmodel.js';
 import { Input } from './core/input.js';
 import { initAudio, sfx, setVolume, setAmbience, setLiftHum, setGenHum } from './core/audio.js';
-import { Game, newState, normalizeState, prestigeState } from './game/game.js';
+import { Game, newState, normalizeState, prestigeState, CAVE } from './game/game.js';
 import { migrateLocal, listSlots, loadSlot, saveSlot, deleteSlot, exportSlot, importFile, lastSlot, SLOTS } from './core/storage.js';
 import { TOOLS, MATERIALS, PLACEABLES, CONTAINERS, GOALS, regionAt, REGIONS } from './data/catalog.js';
 import { Builder } from './game/building.js';
@@ -37,11 +37,12 @@ const smooth = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a
 
 // ---------- settings & saves ----------
 function loadSettings() {
-  const d = { v: 2, sens: 1, invertY: false, dynRes: true, quality: 'hoch', volume: 0.6, showFps: true, tutorial: true, lang: 'de', caveins: false, tips: true, view: 'fp', fov: 60 };
+  const d = { v: 3, sens: 1, invertY: false, dynRes: true, quality: 'hoch', volume: 0.6, showFps: true, tutorial: true, lang: 'de', caveins: true, tips: true, view: 'fp', fov: 60 };
   try {
     const o = JSON.parse(localStorage.getItem('dttc_settings') || '{}');
     if (!o.v) { delete o.quality; } // v0.1 defaulted to 'ultra' (too slow) -> new default 'hoch'
-    Object.assign(d, o, { v: 2 });
+    if ((o.v || 0) < 3 && o.v) { o.caveins = true; o.caveNews = 1; } // 0.5.107: reworked cave-ins are on again (switchable in the menu)
+    Object.assign(d, o, { v: 3 });
   } catch (e) { /* ignore */ }
   d.save = () => { try { const { save, ...rest } = d; localStorage.setItem('dttc_settings', JSON.stringify(rest)); } catch (e) { /* ignore */ } };
   return d;
@@ -50,7 +51,7 @@ let slot = 1; // save slot of the running game
 const K = (action) => input.key(action); // label of the key bound to an action
 const QUALITY = {
   ultra: { scale: () => 1 / Math.min(devicePixelRatio || 1, 1.5), shadow: 4096, cascades: 4, ssao: true, pcf: 'HIGH', minScale: 0.67 },
-  hoch: { scale: () => 1, shadow: 2048, cascades: 2, ssao: false, pcf: 'MEDIUM', minScale: 1 },
+  hoch: { scale: () => 1, shadow: 2048, cascades: 3, ssao: true, pcf: 'MEDIUM', minScale: 1 }, // 0.5.107: SSAO + 3 cascades on „Hoch“ (Julian: down to ~30 FPS is fine)
   mittel: { scale: () => 1.25, shadow: 2048, cascades: 2, ssao: false, pcf: 'MEDIUM', minScale: 1.25 },
   niedrig: { scale: () => 1.6, shadow: 1024, cascades: 2, ssao: false, pcf: 'LOW', minScale: 1.6 },
 };
@@ -126,7 +127,7 @@ async function buildGame(state) {
   try {
     if (engine.webGLVersion >= 2) {
       shadow = new BABYLON.CascadedShadowGenerator(q.shadow, sun);
-      shadow.numCascades = q.cascades; shadow.lambda = 0.85; shadow.shadowMaxZ = 95; shadow.stabilizeCascades = true;
+      shadow.numCascades = q.cascades; shadow.lambda = 0.85; shadow.shadowMaxZ = q.cascades >= 3 ? 130 : 95; shadow.stabilizeCascades = true;
       shadow.cascadeBlendPercentage = 0.08; shadow.usePercentageCloserFiltering = true; shadow.filteringQuality = BABYLON.ShadowGenerator['QUALITY_' + q.pcf];
       shadow.bias = 0.004; shadow.normalBias = 0.02; shadow.depthClamp = true;
     }
@@ -180,6 +181,33 @@ async function buildGame(state) {
       () => { scene.environmentTexture = envTex; },
       () => console.warn('sky env failed, keeping procedural probe'));
   } catch (e) { console.warn('env texture failed', e); }
+
+  // visible photo sky during the day (0.5.107, look step E): the upper half of the same CC0 sky photo
+  // (kloofendal, Poly Haven) on a dome; turned so its sun stands where our sun is; fades out at dusk/night
+  // into the dynamic SkyMaterial. The horizon band is blended into haze so no foreign landscape shows.
+  let skyDome = null, skyDomeMat = null, skyDomeTex = null;
+  try {
+    const R = 2200, NA = 48, NE = 14, pos = [], uv = [], ind = [];
+    for (let j = 0; j <= NE + 2; j++) {
+      const e = j <= 1 ? (j - 1) * 0.12 : ((j - 1) / NE) * Math.PI / 2; // two rings go slightly below the horizon
+      for (let i = 0; i <= NA; i++) {
+        const a = i / NA * Math.PI * 2;
+        pos.push(Math.sin(a) * Math.cos(e) * R, Math.sin(e) * R, Math.cos(a) * Math.cos(e) * R);
+        uv.push(i / NA, Math.max(0.002, Math.min(0.998, e / (Math.PI / 2))));
+      }
+    }
+    for (let j = 0; j < NE + 2; j++) for (let i = 0; i < NA; i++) { const a = j * (NA + 1) + i, b = a + NA + 1; ind.push(a, a + 1, b, b, a + 1, b + 1); }
+    skyDome = new BABYLON.Mesh('skyDome', scene);
+    const vd = new BABYLON.VertexData(); vd.positions = pos; vd.indices = ind; vd.uvs = uv; vd.applyToMesh(skyDome);
+    skyDomeMat = new BABYLON.StandardMaterial('skyDomeMat', scene);
+    const tex = new BABYLON.Texture('assets/sky/sky_day.jpg', scene, false, true); skyDomeTex = tex;
+    tex.wrapU = BABYLON.Texture.WRAP_ADDRESSMODE; tex.wrapV = BABYLON.Texture.CLAMP_ADDRESSMODE;
+    skyDomeMat.emissiveTexture = tex; skyDomeMat.diffuseColor = new BABYLON.Color3(0, 0, 0); skyDomeMat.specularColor = new BABYLON.Color3(0, 0, 0);
+    skyDomeMat.disableLighting = true; skyDomeMat.backFaceCulling = false; skyDomeMat.fogEnabled = false; skyDomeMat.alpha = 1;
+    skyDome.material = skyDomeMat; skyDome.infiniteDistance = true; skyDome.applyFog = false; skyDome.isPickable = false;
+    skyDome.alphaIndex = -1; // behind the cloud plane and everything else that blends
+  } catch (e) { console.warn('sky dome failed', e); skyDome = null; }
+  const SKY_SUN_AZ = 0.5957 * Math.PI * 2; // where the sun sits in the photo (u = 0.596)
 
   // player
   setLoading('Spieler …', 0.82); await nextFrame();
@@ -246,8 +274,9 @@ async function buildGame(state) {
   const setSSAO = (on) => {
     try {
       if (on && !ssao && BABYLON.SSAO2RenderingPipeline.IsSupported) {
-        ssao = new BABYLON.SSAO2RenderingPipeline('ssao', scene, { ssaoRatio: 0.5, blurRatio: 1 }, [camera.cam]);
-        ssao.radius = 1.4; ssao.totalStrength = 1.0; ssao.samples = 12; ssao.maxZ = 80; ssao.expensiveBlur = false; ssao.base = 0.1;
+        const ul = settings.quality === 'ultra';
+        ssao = new BABYLON.SSAO2RenderingPipeline('ssao', scene, { ssaoRatio: ul ? 0.75 : 0.5, blurRatio: ul ? 1 : 0.5 }, [camera.cam]);
+        ssao.radius = 1.2; ssao.totalStrength = 1.25; ssao.samples = ul ? 16 : 8; ssao.maxZ = ul ? 100 : 60; ssao.expensiveBlur = ul; ssao.base = 0.08;
       } else if (!on && ssao) { scene.postProcessRenderPipelineManager.detachCamerasFromRenderPipeline('ssao', [camera.cam]); ssao.dispose(); ssao = null; }
     } catch (e) { console.warn('ssao failed', e); }
   };
@@ -305,6 +334,7 @@ async function buildGame(state) {
     if (ev.type === 'goal') { ui.toast(`✓ ${t('goalDone')}${ev.goal.reward ? ' · +' + eur(ev.goal.reward) : ''}`, 'good'); sfx.coins(); }
   });
   const builder = new Builder(scene, grid, game, colliders);
+  builder.checkSupport(game); // hoppers from older saves get their stand down to the ground
   const oreScan = new OreScan(scene);
   const contViews = new ContainerViews(scene, grid, game, colliders);
   const logi = new Logistics(game, () => builder.lifts().map((o) => o.lift));
@@ -385,20 +415,24 @@ async function buildGame(state) {
   const scaleNear = () => contViews.near(LAYOUT.buyerScale.x, LAYOUT.buyerScale.z, 7);
   let warnT = 0;
   let flashlight = false;
+  const caveWarns = []; // creaking ceilings (8 s warning): dust trickles down, it creaks every ~1.6 s
+  if (settings.caveNews) { delete settings.caveNews; settings.save(); setTimeout(() => ui.toast(t('caveNews'), 'good'), 5000); }
   game.on((ev) => {
     if (ev.type === 'placed') { builder.onPlaced(ev.p); sfx.click(); }
     if (ev.type === 'autoSold') { autoSoldAcc += ev.total; }
+    if (ev.type === 'hopperFull') { ui.toast(ev.shut ? t('hopperFullShut') : t('hopperFull'), 'bad'); }
     if (ev.type === 'refueled') { ui.toast(`${t('refuel')}: +${fmtKg(ev.kg)} → ${fmtKg(ev.fuel)}`, 'good'); sfx.click(); }
     if (ev.type === 'unplaced') { builder.onUnplaced(ev.index); const nm = tn(PLACEABLES.find((x) => x.id === ev.p.t).name); ui.toast(ev.auto ? `${nm} ${t('returned')}` : `${t('pickedUp')}: ${nm}`, ev.auto ? '' : 'good'); }
     if (ev.type === 'container') { const c = CONTAINERS.find((x) => x.id === ev.id); ui.toast(`${t('containerNow')}: ${tn(c.name)}`); }
     if (ev.type === 'caveWarn') {
+      caveWarns.push({ x: ev.x, y: ev.y, z: ev.z, t: 0, k: 0 });
       if (Math.hypot(ev.x - ctrl.x, ev.z - ctrl.z) < 14 && Math.abs(ev.y - ctrl.y) < 10) { ui.toast(t('caveWarn'), 'bad'); sfx.creak(); }
     }
+    if (ev.type === 'caveHold' && Math.hypot(ev.x - ctrl.x, ev.z - ctrl.z) < 6) ui.toast(t('caveHold'), 'bad');
     if (ev.type === 'cavein') {
+      for (let i = caveWarns.length - 1; i >= 0; i--) if (Math.hypot(caveWarns[i].x - ev.x, caveWarns[i].z - ev.z) < 0.5) caveWarns.splice(i, 1);
       const d = Math.hypot(ev.x - ctrl.x, ev.y - (ctrl.y + 0.9), ev.z - ctrl.z);
-      if (d < 20) { sfx.rumble(); camShake = 0.6; }
-      if (d < ev.R + 0.7) { state.health -= 40 * game.toughMul(); ui.toast(t('caveHit'), 'bad'); }
-      else if (d < 20) ui.toast(t('caveIn'), 'bad');
+      if (d < 20) { sfx.rumble(); camShake = 0.6; ui.toast(ev.spared ? t('caveInSpared') : t('caveIn'), 'bad'); }
     }
   });
   const act = (cmd) => {
@@ -695,6 +729,21 @@ async function buildGame(state) {
       if (waterPlane.isVisible) waterPlane.position.y = lastHz.waterY;
     }
     caveT -= dt; if (caveT <= 0) { caveT = 0.4; caveRiskNow = settings.caveins ? game.caveRisk(ctrl.x, ctrl.y + 1, ctrl.z) : 0; }
+    game.player = { x: ctrl.x, y: ctrl.y, z: ctrl.z };
+    for (let i = caveWarns.length - 1; i >= 0; i--) {
+      const w = caveWarns[i]; w.t += dt;
+      if (w.t > 30) { caveWarns.splice(i, 1); continue; }
+      if (w.t >= w.k * 1.6) {
+        w.k++;
+        const dd = Math.hypot(w.x - ctrl.x, w.z - ctrl.z);
+        if (dd < 14 && Math.abs(w.y - ctrl.y) < 10) {
+          if (w.k > 1) sfx.creak();
+          const top = grid.raycast(w.x, w.y + 0.5, w.z, 0, 1, 0, 6, 0.1);
+          dust.emitter = V3(w.x, top ? top.y - 0.1 : w.y + 2, w.z); dust.color1 = new BABYLON.Color4(0.55, 0.5, 0.44, 0.35); dust.color2 = new BABYLON.Color4(0.5, 0.46, 0.4, 0.2); dust.colorDead = new BABYLON.Color4(0.5, 0.46, 0.4, 0);
+          dust.manualEmitCount = 10; if (dd < 6) camShake = Math.max(camShake, 0.12);
+        }
+      }
+    }
     if (s.health <= 0 || ctrl.y < -3010) {
       const items = { ...s.carry };
       game.dispatch({ type: 'die', x: ctrl.x, y: ctrl.y, z: ctrl.z });
@@ -750,7 +799,7 @@ async function buildGame(state) {
     if (builder.active) {
       marker.isVisible = false; ui.target('', null);
       const it = builder.selected();
-      const routeItem = !!it && (it.id === 'gleis' || it.id === 'band' || it.id === 'steilband');
+      const routeItem = !!it && (it.id === 'gleis' || it.id === 'band' || it.id === 'schwerband' || it.id === 'steilband');
       if (playing && input.mouseHit && builder.moving) {
         const r = builder.moveClick();
         if (r.ok) sfx.click(); else { ui.toast(t('fail_' + r.reason) || '', 'bad'); sfx.error(); }
@@ -785,7 +834,7 @@ async function buildGame(state) {
       const hp = builder.hoverIndex >= 0 ? s.placed[builder.hoverIndex] : null;
       const lineable = hp && (hp.t === 'band' || hp.t === 'gleis' || hp.t === 'gleis_kurve');
       const hov = hp ? `<span class="help"><b>${K('pickup')}</b> ${tn(PLACEABLES.find((x) => x.id === hp.t).name)} ${t('pickUpHint').replace(/^X: ?/, '')}${lineable ? ` · <b>${K('sprint')}+${K('pickup')}</b> ${t('removeLine')}` : ''}</span>` : '';
-      const rt = routeItem ? `<span class="help">${builder.route ? `${t('routeTarget')} · ${(builder.routeLen || 0).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 1 })} m${builder.selId === 'band' && builder.routeSlope >= 1 ? ` · ${t('slope')} ${Math.round(builder.routeSlope)}°` : ''}${builder.routeCost > 0 ? ' · ' + t('routeBuy') + ' ' + eur(builder.routeCost) : ''}${builder.routeDock ? ` · <b class="dock">⚓ ${t('dockOn')} ${dockName(builder.routeDock)}</b>` : ''} · <b>${t('rightClick')}/${K('action2')}</b> ${t('routeEnd')}` : `${builder.routeDock ? `<b class="dock">⚓ ${t('dockFrom')} ${dockName(builder.routeDock)}</b> · ` : ''}${t('routeStartHint')}`}</span>` : '';
+      const rt = routeItem ? `<span class="help">${builder.route ? `${t('routeTarget')} · ${(builder.routeLen || 0).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 1 })} m${(builder.selId === 'band' || builder.selId === 'schwerband') && builder.routeSlope >= 1 ? ` · ${t('slope')} ${Math.round(builder.routeSlope)}°` : ''}${builder.routeCost > 0 ? ' · ' + t('routeBuy') + ' ' + eur(builder.routeCost) : ''}${builder.routeDock ? ` · <b class="dock">⚓ ${t('dockOn')} ${dockName(builder.routeDock)}</b>` : ''} · <b>${t('rightClick')}/${K('action2')}</b> ${t('routeEnd')}` : `${builder.routeDock ? `<b class="dock">⚓ ${t('dockFrom')} ${dockName(builder.routeDock)}</b> · ` : ''}${t('routeStartHint')}`}</span>` : '';
       const bt = it && it.id === 'becherwerk' ? `<span class="help">${builder.bechFoot ? `${t('bechTop')} · ${(builder.bechLen || 0).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 1 })} m · <b>${t('rightClick')}/${K('action2')}</b> ${t('routeEnd')}` : t('bechFootHint')}</span>` : '';
       const dk = (it && it.id === 'trichter' || builder.moving) && builder.snapDock ? `<span class="help"><b class="dock">⚓ ${t('dockOn')} ${dockName(builder.snapDock)}</b></span>` : '';
       const mv = builder.moving ? `<span class="help">${t('moveBar')}</span>` : (hp && hp.t === 'trichter' ? `<span class="help"><b>${K('move')}</b> ${t('moveHint')}</span>` : '');
@@ -904,7 +953,7 @@ async function buildGame(state) {
       pushPrev = [ctrl.x, ctrl.z];
       if (Math.hypot(ctrl.x - pushCart.x, ctrl.z - pushCart.z) > 2.8 || Math.abs(ctrl.y - pushCart.y) > 1.5 || !s.placed.includes(pushCart) || barrowHeld || builder.active) { pushCart = null; pushPrev = null; }
     }
-    let dumpI = -1;
+    let dumpI = -1, gateI = -1;
     const logiI = !lockE && !callLift && genI < 0 && tbmI < 0 && !railV && !builder.active ? builder.nearPlaced(['trichter', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'becherwerk'], ctrl.x, ctrl.y, ctrl.z) : -1;
     if (logiI >= 0) {
       const lp = s.placed[logiI], amt = loadSum(lp.load || {});
@@ -917,9 +966,10 @@ async function buildGame(state) {
         // carrying something? E empties it into the hopper
         const src = game.held() ? game.held().load : s.carry; let carried = 0; for (const m in src) carried += src[m];
         if ((lp.t === 'trichter' || lp.t === 'becherwerk') && carried > 0.001) { pr.push([K('interact'), `${t('dumpInto')} (${fmtKg(carried)})`]); dumpI = logiI; }
+        else if (lp.t === 'trichter') { pr.push([K('interact'), lp.shut ? t('gateOpen') : t('gateClose')]); gateI = logiI; }
       }
       if (lp.t === 'becherwerk') pr.push(['ℹ', `${t('bechState')}: ${fmtKg(amt)} / ${LOGI.becherCap} kg · ${Math.round(lp.len || 0)} m${lp.st === 'noPower' ? ' · ⚡ ' + t('noPowerShort') : lp.st === 'lowPower' ? ' · ⚡ ' + t('lowPower') : ''}${lp.out ? '' : ' · ' + t('bechOut')}`]);
-      else if (lp.t !== 'sortierer2' && lp.t !== 'sortierer3' && lp.t !== 'brecher') pr.push(['ℹ', lp.t === 'trichter' ? `${nm}: ${fmtKg(amt)} / ${LOGI.hopperCap} kg${lp.out ? '' : ' · ' + t('noOutput')}` : lp.t === 'sieb' ? `${nm}: ${t('sieved')} ${fmtKg(lp.sieved || 0)}${lp.out ? '' : ' · ' + t('noOutput')}` : nm]);
+      else if (lp.t !== 'sortierer2' && lp.t !== 'sortierer3' && lp.t !== 'brecher') pr.push(['ℹ', lp.t === 'trichter' ? `${nm}: ${fmtKg(amt)} / ${LOGI.hopperCap} kg · ${lp.shut ? t('gateShut') : t('gateOpenState')}${amt >= LOGI.hopperCap - 2 ? ' · ' + t('hopperFullShort') : ''}${lp.shut || lp.out ? '' : ' · ' + t('noOutput')}` : lp.t === 'sieb' ? `${nm}: ${t('sieved')} ${fmtKg(lp.sieved || 0)}${lp.out ? '' : ' · ' + t('noOutput')}` : nm]);
     }
     // standing at the Annahme next to the buyer's scale: tip what you carry in, it is sold at once
     if (dumpI < 0 && logiI < 0 && game.pit && !lockE && !railV && !builder.active && Math.hypot(ctrl.x - game.pit.x, ctrl.z - game.pit.z) < LAYOUT.sellPit.half + 1.2 && Math.abs(ctrl.y - game.pit.y) < 2) {
@@ -943,14 +993,14 @@ async function buildGame(state) {
     }
     if (callLift) pr.push([K('interact'), `${t('liftCall')} (${Math.round(-callLift.o.lift.y)} m)`]);
     const sortI = logiI >= 0 && /^sortierer/.test(s.placed[logiI].t) ? logiI : -1;
-    if (onLift || ez || callLift || genI >= 0 || tbmI >= 0 || railAct || sortI >= 0 || dumpI !== -1) { /* lift / generator / TBM / railway prompts only */ }
+    if (onLift || ez || callLift || genI >= 0 || tbmI >= 0 || railAct || sortI >= 0 || dumpI !== -1 || gateI >= 0) { /* lift / generator / TBM / railway prompts only */ }
     else if (nearPile) pr.push([K('interact'), settings.lang === 'en' ? 'Pick up load' : 'Ladung aufsammeln']);
     else if (near) pr.push([K('interact'), near.id === 'shop' ? t('shop') : near.id === 'buyer' ? t('buyer') : t('houseAction')]);
     const heldNow = game.held();
     if (heldNow) pr.push([K('container'), `${contName(heldNow)} ${t('putDownShort')}`]);
     else if (nearCont) pr.push([K('container'), `${contName(nearCont)} ${t('take').toLowerCase()} · ${game.loadOf(nearCont.load).toFixed(1)} / ${game.capOf(nearCont).toFixed(0)} kg`]);
     if (!builder.active && builder.hoverIndex >= 0) {
-      const hp = s.placed[builder.hoverIndex], nm = tn(PLACEABLES.find((x) => x.id === hp.t).name);
+      const hp = s.placed[builder.hoverIndex], nm = tn(PLACEABLES.find((x) => x.id === (hp.heavy ? 'schwerband' : hp.steil ? 'steilband' : hp.t)).name) + (hp.heavy && hp.st && hp.st !== 'run' ? ' · ⚡ ' + t('noPowerShort') : '');
       const lineable = hp.t === 'band' || hp.t === 'gleis' || hp.t === 'gleis_kurve';
       if (hp.t === 'trichter') pr.push([K('move'), t('moveHint')]);
       pr.push([K('pickup'), `${nm} ${t('pickUpHint').replace(/^X: ?/, '')}${lineable ? ` · ${K('sprint')}+${K('pickup')} ${t('removeLine')}` : ''}`]);
@@ -962,6 +1012,14 @@ async function buildGame(state) {
       }
     }
     if (darkNow && !flashlight && !builder.active) pr.push([K('lamp'), s.gear.includes('taschenlampe') ? t('lampHint') : t('lampBuy')]);
+    // looking up at a tunnel ceiling: how stable is it?
+    if (settings.caveins && aim && aim.n && aim.n[1] < -0.6 && aim.dist < 7 && !builder.active && game.world.ceilingAbove) {
+      const deep = game.world.depthAt(aim.x, aim.y, aim.z) >= CAVE.minDepth;
+      const sup = game.caveSupported(aim.x, aim.y - 1.5, aim.z), risk = deep ? game.caveRisk(aim.x, aim.y - 1.2, aim.z) : 0;
+      const hard = (MATERIALS[aim.mat] || {}).hardness || 1;
+      const txt = !deep ? t('ceilShallow') : sup ? t('ceilSafe') : risk >= 1 ? t('ceilBad') : risk > 0.55 ? t('ceilWeak') : t('ceilOk') + ` · ${Math.round(100 - risk * 100)} %`;
+      pr.push([risk >= 1 && !sup ? '⚠' : '⛰', `${t('ceilAim')}: ${txt}${deep && !sup ? ` · ${tn(MATERIALS[aim.mat] ? MATERIALS[aim.mat].name : { de: aim.mat, en: aim.mat })} (${hard <= 2 ? (settings.lang === 'en' ? 'soft' : 'weich') : hard <= 5 ? (settings.lang === 'en' ? 'medium' : 'mittel') : (settings.lang === 'en' ? 'hard' : 'hart')})` : ''}`]);
+    }
     ui.prompt(pr.length ? pr : null);
     // which tips are due (checked twice a second)
     tipStartT += dt; tipCheckT -= dt;
@@ -972,7 +1030,7 @@ async function buildGame(state) {
       if (near && near.id === 'buyer') wantTip('verkaufen');
       if (near && near.id === 'shop') wantTip('laden');
       if (game.pit && Math.hypot(ctrl.x - game.pit.x, ctrl.z - game.pit.z) < 5) wantTip('annahme');
-      if (builder.active) { wantTip('baumodus'); const bi = builder.selected(); if (bi && (bi.id === 'gleis' || bi.id === 'band' || bi.id === 'steilband')) wantTip('strecke'); if (bi && bi.id === 'steilband') wantTip('steilband'); }
+      if (builder.active) { wantTip('baumodus'); const bi = builder.selected(); if (bi && (bi.id === 'gleis' || bi.id === 'band' || bi.id === 'schwerband' || bi.id === 'steilband')) wantTip('strecke'); if (bi && bi.id === 'steilband') wantTip('steilband'); }
       for (const tp of TIPS) if (tp.near && !seenTips.has(tp.id) && builder.nearPlaced(tp.near, ctrl.x, ctrl.y, ctrl.z, 3.5) >= 0) wantTip(tp.id);
       if ((s.stats.maxDepth || 0) >= 250) wantTip('gefahren');
       if ((s.stats.maxDepth || 0) >= 1000) wantTip('neustart');
@@ -991,6 +1049,7 @@ async function buildGame(state) {
       else if (railAct === 'release') { pushCart = null; pushPrev = null; sfx.click(); }
       else if (railAct === 'push') { pushCart = railV; pushPrev = [ctrl.x, ctrl.z]; sfx.click(); }
     } else if (playing && dumpI !== -1 && input.hitAction('interact')) { const r = game.dispatch(dumpI === -2 ? { type: 'dumpInto', pit: true } : { type: 'dumpInto', index: dumpI }); if (r.ok) { ui.toast(`${t('dumped')}: ${fmtKg(r.kg)}`, 'good'); sfx.dig ? sfx.dig('kies') : sfx.click(); } else { ui.toast(t('fail_' + r.reason) || '', 'bad'); sfx.error(); } }
+    else if (playing && gateI >= 0 && input.hitAction('interact')) { const r = game.dispatch({ type: 'hopperGate', index: gateI }); if (r.ok) { ui.toast(r.shut ? t('gateClosed') : t('gateOpened'), 'good'); sfx.click(); } }
     else if (playing && sortI >= 0 && input.hitAction('interact')) { ui.openSorter(game, s.placed[sortI], relockAfterClose); input.unlock(); }
     else if (playing && tbmI >= 0 && input.hitAction('interact')) { game.dispatch({ type: 'tbmToggle', index: tbmI }); sfx.liftClunk(); }
     else if (playing && genI >= 0 && s.placed[genI].t === 'generator' && input.hitAction('interact')) game.dispatch({ type: 'refuel', index: genI });
@@ -1054,8 +1113,9 @@ async function buildGame(state) {
     // lamp sits just in front of the face, so it never lights the character's own head/neck from inside
     { const hl = Math.hypot(fw.x, fw.z) || 1; headLamp.position.set(ctrl.x + fw.x / hl * 0.35, ctrl.y + (ctrl.crouch ? 1.2 : 1.75), ctrl.z + fw.z / hl * 0.35); }
     headLamp.direction.set(fw.x, fw.y, fw.z);
-    scene.environmentIntensity = (0.15 + dayF * 0.85) * (1 - under * 0.75);
-    hemi.intensity = (0.08 + dayF * 0.24) * (1 - under * 0.7);
+    // 0.5.107: a bit less sky fill by day so sun shadows read stronger
+    scene.environmentIntensity = (0.15 + dayF * 0.7) * (1 - under * 0.75);
+    hemi.intensity = (0.08 + dayF * 0.18) * (1 - under * 0.7);
     setAmbience(dayF, under > 0.5);
 
     // --- periodic UI ---
@@ -1103,7 +1163,7 @@ async function buildGame(state) {
     const sunDir = V3(Math.cos(ang) * 0.8, el, 0.45).normalize();
     const day = smooth(-0.1, 0.25, el);
     const low = 1 - smooth(0.05, 0.45, el);
-    if (el > -0.04) { sun.direction = sunDir.scale(-1); sun.diffuse.set(1, 0.93 - low * 0.33, 0.82 - low * 0.5); sun.intensity = 3.0 * smooth(-0.04, 0.2, el); }
+    if (el > -0.04) { sun.direction = sunDir.scale(-1); sun.diffuse.set(1, 0.93 - low * 0.33, 0.82 - low * 0.5); sun.intensity = 3.3 * smooth(-0.04, 0.2, el); }
     else { sun.direction = V3(-sunDir.x, sunDir.y, -sunDir.z).normalize(); sun.diffuse.set(0.55, 0.65, 0.95); sun.intensity = 0.22 * smooth(0.04, 0.3, -el); }
     sun.position = sun.direction.scale(-250);
     const fogDay = [0.66, 0.74, 0.84], fogDusk = [0.85, 0.6, 0.45], fogNight = [0.025, 0.035, 0.06];
@@ -1111,7 +1171,15 @@ async function buildGame(state) {
     scene.fogColor.set(fc[0], fc[1], fc[2]); scene.clearColor.set(fc[0], fc[1], fc[2], 1);
     if (skyMat) { skyMat.sunPosition = sunDir.scale(1000); skyMat.luminance = 0.12 + day * 0.9; }
     nature.cloudMat.emissiveColor.set(0.08 + day * 0.9 + low * 0.05 * day, 0.08 + day * (0.88 - low * 0.2), 0.1 + day * (0.88 - low * 0.35));
-    nature.cloudMat.alpha = 0.35 + day * 0.65;
+    // photo sky: full by day, warm and fading at dusk, gone at night (the flat cloud layer takes over then)
+    const domeA = skyDome ? smooth(0.02, 0.3, el) : 0;
+    if (skyDome) {
+      skyDome.setEnabled(domeA > 0.01);
+      skyDomeMat.alpha = domeA;
+      skyDome.rotation.y = Math.atan2(sunDir.x, sunDir.z) - SKY_SUN_AZ;
+      skyDomeTex.level = (0.55 + 0.45 * day) * (1 - low * 0.25);
+    }
+    nature.cloudMat.alpha = (0.35 + day * 0.65) * (1 - domeA * 0.92);
     const night = 1 - day;
     for (const l of lights) {
       if (l.light) l.light.intensity = l.power * night;

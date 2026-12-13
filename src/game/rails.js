@@ -344,3 +344,43 @@ export function railLeg(J, out, T, R = RAIL.routeR) {
   if (rest > 0.05) out2.push({ t: 'gleis', x: E.x, z: E.z, yaw: E.yaw, len: rest });
   return out2;
 }
+
+// Route that ends exactly at an open track end E (arriving in its direction, so the joint is straight):
+// curve – straight – curve with radius R (a Dubins path). J/out = start and heading (out null = free start).
+// E.out = heading away from the old track there; we arrive heading E.out + π. Returns pieces like railLeg or { err }.
+export function railLegTo(J, out, E, R = RAIL.routeR) {
+  const h2 = E.out + Math.PI, TAU = 2 * Math.PI;
+  const norm = (a) => ((a % TAU) + TAU) % TAU;
+  if (Math.hypot(E.x - J.x, E.z - J.z) < 0.8) return { err: 'tooShort' };
+  const outs = out === null || out === undefined ? Array.from({ length: 24 }, (_, i) => i * TAU / 24) : [out];
+  let best = null;
+  for (const o of outs) for (const s1 of [1, -1]) for (const s2 of [1, -1]) {
+    const c2x = E.x + s2 * R * Math.cos(h2), c2z = E.z - s2 * R * Math.sin(h2);
+    const at = (phi) => (phi < 1e-6 ? { x: J.x, z: J.z, yaw: o } : pointAt({ t: 'gleis_kurve', x: J.x, y: 0, z: J.z, yaw: o, r: R, a: s1 * phi }, R * phi));
+    const g = (phi) => { const P = at(phi), hx = Math.sin(P.yaw), hz = Math.cos(P.yaw), tx = c2x - s2 * R * Math.cos(P.yaw), tz = c2z + s2 * R * Math.sin(P.yaw); return { v: hx * (tz - P.z) - hz * (tx - P.x), f: hx * (tx - P.x) + hz * (tz - P.z), P }; };
+    const roots = [];
+    let prev = g(0);
+    if (Math.abs(prev.v) < 1e-3) roots.push(0);
+    for (let phi = 0.02; phi <= Math.PI * 1.05; phi += 0.02) {
+      const c = g(phi);
+      if ((c.v > 0) !== (prev.v > 0)) { let lo = phi - 0.02, hi = phi; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if ((g(m).v > 0) === (g(lo).v > 0)) lo = m; else hi = m; } roots.push((lo + hi) / 2); }
+      prev = c;
+    }
+    for (const phi1 of roots) {
+      const r = g(phi1); if (r.f < -0.02) continue;
+      const phi2 = norm(s2 * (h2 - r.P.yaw)), p2 = phi2 > TAU - 0.01 ? 0 : phi2;
+      if (p2 > Math.PI * 1.05) continue;
+      const total = R * phi1 + Math.max(0, r.f) + R * p2;
+      if (!best || total < best.total) best = { total, o, s1, s2, phi1, f: Math.max(0, r.f), P: r.P, phi2: p2 };
+    }
+  }
+  if (!best) return { err: 'tooClose' };
+  const pcs = [];
+  if (best.phi1 > 0.01) pcs.push({ t: 'gleis_kurve', x: J.x, z: J.z, yaw: best.o, r: R, a: best.s1 * best.phi1 });
+  const A = best.phi1 > 0.01 ? best.P : { x: J.x, z: J.z, yaw: best.o };
+  if (best.f > 0.05) pcs.push({ t: 'gleis', x: A.x, z: A.z, yaw: A.yaw, len: best.f });
+  const B = { x: A.x + Math.sin(A.yaw) * best.f, z: A.z + Math.cos(A.yaw) * best.f };
+  if (best.phi2 > 0.01) pcs.push({ t: 'gleis_kurve', x: B.x, z: B.z, yaw: A.yaw, r: R, a: best.s2 * best.phi2 });
+  if (!pcs.length) return { err: 'tooShort' };
+  return pcs;
+}

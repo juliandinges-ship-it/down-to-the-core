@@ -67,7 +67,7 @@ const bandSrc = mdl.slice(mdl.indexOf("type === 'band'"), mdl.indexOf("type === 
 check(/beltRubber', \{ color: '#3e4042'/.test(mdl), 'Gurt mittelgrau statt fast schwarz');
 check(/beltGalv/.test(mdl) && !/m\.steelDark/.test(bandSrc), 'Rahmen, Beine und Gestelle verzinkt (hell)');
 check(/bIdler/.test(bandSrc) && /Math\.round\(L\) - 1/.test(bandSrc), 'Tragrollen etwa jeden Meter');
-const rail = bandSrc.match(/bFrameL', 0\.06, ([\d.]+), L, T, \[-0\.33, (-?[\d.]+)/), idl = bandSrc.match(/bIdler', 0\.07, 0\.07, [\d.]+, T, \[0, (-?[\d.]+)/);
+const rail = bandSrc.match(/bFrameL', heavy \? [\d.]+ : 0\.06, heavy \? ([\d.]+) : [\d.]+, L \+ OV, T, \[-FW, (-?[\d.]+)/), idl = bandSrc.match(/bIdler', 0\.07, 0\.07, [^,]+, T, \[0, (-?[\d.]+)/);
 check(rail && idl && (+rail[2] + +rail[1] / 2) < (+idl[1] - 0.035 + 0.02), 'Rahmen liegt unter den Rollen – Rollen von der Seite sichtbar');
 check(/bReturn/.test(bandSrc), 'Untertrum (zurücklaufender Gurt) unter dem Band');
 done();

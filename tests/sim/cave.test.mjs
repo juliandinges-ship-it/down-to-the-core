@@ -7,13 +7,13 @@ for (const withProp of [false, true]) {
   const s=newState(3); s.tools=['haende','spaten','spitzhacke']; s.tool='spaten'; s.minute=600;
   const world={ insideProperty:()=>true, materialAt:(x,y,z)=>gen.materialAt(x,y,z,g.heightAt(x,z)), dig:(x,y,z,R,a)=>!!g.dig(x,y,z,R,a), depthAt:(x,y,z)=>g.heightAt(x,z)-y, ceilingAbove:(x,y,z,m)=>!!g.raycast(x,y,z,0,1,0,m,0.1) };
   const game=new Game(s, world); const ev=[]; game.on(e=>{ if(['caveWarn','cavein'].includes(e.type)) ev.push(e.type); });
-  const top=g.heightAt(2,2), ty=top-8;
+  const top=g.heightAt(2,2), ty=top-40;
   if (withProp) s.placed.push({t:'stuetze',x:3,y:ty-0.6,z:2,yaw:0,h:2.2});
   // carve a horizontal tunnel at 8 m depth (world digs, then game digs to count instability)
   for (let x=1;x<6;x+=0.4) { g.dig(x,ty,2,0.9,3); }
   let n=0; for (let x=1;x<6;x+=0.4) { game.digCooldown=0; s.stamina=100; s.carry={}; const r=game.dispatch({type:'dig',x,y:ty+0.3,z:2.4}); if(r.ok) n++; }
   const before=g.sample(3,ty,2);
-  for (let i=0;i<60;i++) game.caveTick(0.1);
+  for (let i=0;i<100;i++) game.caveTick(0.1);
   check(withProp ? !ev.includes('cavein') : ev.includes('cavein'), withProp ? 'mit Stütze: kein Einsturz' : 'ohne Stütze: Stollen stürzt ein');
   if (!withProp) {
     // dig the rock above away (open pit) → old warnings vanish, nothing collapses any more
@@ -34,7 +34,7 @@ for (const withProp of [false, true]) {
   const s = newState(3); s.tools = ['haende', 'spaten']; s.tool = 'spaten'; s.minute = 600;
   const world = { insideProperty: () => true, materialAt: (x, y, z) => gen.materialAt(x, y, z, g.heightAt(x, z)), dig: (x, y, z, R, a) => !!g.dig(x, y, z, R, a), depthAt: (x, y, z) => g.heightAt(x, z) - y, ceilingAbove: (x, y, z, m) => !!g.raycast(x, y, z, 0, 1, 0, m, 0.1) };
   const game = new Game(s, world); game.caveOn = false; const ev = []; game.on((e) => { if (['caveWarn', 'cavein'].includes(e.type)) ev.push(e.type); });
-  const ty = g.heightAt(2, 2) - 8;
+  const ty = g.heightAt(2, 2) - 40;
   for (let x = 1; x < 6; x += 0.4) g.dig(x, ty, 2, 0.9, 3);
   for (let x = 1; x < 6; x += 0.4) { game.digCooldown = 0; s.stamina = 100; s.carry = {}; game.dispatch({ type: 'dig', x, y: ty + 0.3, z: 2.4 }); }
   for (let i = 0; i < 60; i++) game.caveTick(0.1);
