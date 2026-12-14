@@ -4,7 +4,7 @@ import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, skillPri
 import { LAYOUT } from '../world/generator.js';
 import { PERKS, shardsFor } from '../data/catalog.js';
 import { Power, DEMAND, NODE_TYPES, sunAt } from './power.js';
-import { BULK, LOGI } from './logistics.js';
+import { BULK, LOGI, BAGGER } from './logistics.js';
 
 export const DAY_MINUTES = 1440;
 export const REAL_SECONDS_PER_DAY = 1200;      // 20 real minutes per in-game day
@@ -237,6 +237,86 @@ export class Game {
         s.stats.minY = Math.min(s.stats.minY ?? 1e9, r3(p.y - 1.5));
       }
     }
+  }
+  // ---- tunnel excavator (0.5.111): digs a level / gently sloping tunnel, optionally lays belt + props behind itself ----
+  // u = metres driven (horizontal), slope = rise per metre (negative = down). The cutter sits 2 m ahead of the centre.
+  baggerTick(dt) {
+    const s = this.s;
+    for (const p of s.placed) {
+      if (p.t !== 'bagger' || !p.on) continue;
+      if (!p.load) p.load = {};
+      if ((p.u || 0) >= p.len - 1e-6) { p.on = false; p.state = 'done'; this.emit({ type: 'bagger', done: true }); continue; }
+      if (this.loadOf(p.load) > BAGGER.cap - BAGGER.kgStep - 0.01) { p.state = 'full'; continue; }
+      const g = this.powerUse(p, p.ox ?? p.x, p.oy ?? p.y, p.oz ?? p.z, DEMAND.bagger);
+      if (!g) { p.state = this.power.fail; continue; }
+      if (!p.state || ['off', 'noPower', 'lowPower', 'full'].includes(p.state)) p.state = 'run'; // (money / blocked stay shown until a step works again)
+      p.acc = (p.acc || 0) + BAGGER.speed * dt;
+      while (p.acc >= BAGGER.step && p.on) {
+        if (this.loadOf(p.load) > BAGGER.cap - BAGGER.kgStep - 0.01) { p.state = 'full'; p.acc = 0; break; }
+        const r = this.baggerStep(p);
+        if (r !== 'ok') { p.state = r; p.acc = 0; if (r === 'core' || r === 'outside') { p.on = false; } break; }
+        p.acc -= BAGGER.step; p.state = 'run';
+        if ((p.u || 0) >= p.len - 1e-6) break;
+      }
+    }
+  }
+  // one dig step; returns 'ok' or the reason it stopped: money | blocked | outside | core
+  baggerStep(p) {
+    const s = this.s, w = this.world;
+    const dx = Math.sin(p.yaw), dz = Math.cos(p.yaw), sl = p.slope || 0, ox = p.ox ?? p.x, oy = p.oy ?? p.y, oz = p.oz ?? p.z;
+    const u0 = p.u || 0, u1 = Math.min(p.len, u0 + BAGGER.step), du = u1 - u0;
+    if (!p.id) p.id = 1 + Math.floor(Math.random() * 1e9);
+    // cutter position
+    const hu = u1 + BAGGER.reach, cx = ox + dx * hu, cz = oz + dz * hu, cy = oy + sl * hu + BAGGER.R;
+    if (!w.insideProperty(cx, cz)) return 'outside';
+    const mat = w.materialAt(cx, cy, cz), M = MATERIALS[mat];
+    if (!M || M.hardness >= 99) return 'core';
+    // nothing built by the player may lose its footing
+    for (const q of s.placed) {
+      if (q === p || q.bg === p.id) continue;
+      if (Math.hypot(q.x - cx, q.z - cz) < BAGGER.R + 1.0 && q.y < cy + BAGGER.R && q.y + 2.5 > cy - BAGGER.R) return 'blocked';
+    }
+    // what has to be laid behind: belt pieces (2 m) up to the rear outlet, props every 5 m
+    const q1 = u1 - BAGGER.rear, lays = [];
+    let nb = p.nb || 0, np = p.np || 0, cost = 0;
+    const stockBand = s.items.band || 0, stockProp = s.items.stuetze || 0;
+    let useBand = 0, useProp = 0;
+    while (p.band && q1 >= 2 * nb) {
+      const c = 2 * nb + 1;
+      lays.push({ t: 'band', x: ox + dx * c, y: oy + sl * c, z: oz + dz * c, yaw: p.yaw + Math.PI, h: -2 * sl, len: 2 });
+      if (stockBand - useBand >= 2 - 0.001) useBand += 2; else cost += BAGGER.beltPer * 2;
+      nb++;
+    }
+    while (p.prop && u1 >= BAGGER.propAt + BAGGER.propEvery * np) {
+      const c = BAGGER.propAt + BAGGER.propEvery * np;
+      lays.push({ t: 'stuetze', x: ox + dx * c + Math.cos(p.yaw) * BAGGER.propSide, y: oy + sl * c, z: oz + dz * c - Math.sin(p.yaw) * BAGGER.propSide, yaw: 0, h: 0 });
+      if (stockProp - useProp >= 1 - 0.001) useProp += 1; else cost += BAGGER.propPrice;
+      np++;
+    }
+    if (cost > s.money + 1e-6) return 'money';
+    s.money = Math.round((s.money - cost) * 100) / 100;
+    if (useBand) s.items.band = r1(stockBand - useBand);
+    if (useProp) s.items.stuetze = r1(stockProp - useProp);
+    s.stats.baggerSpent = Math.round(((s.stats.baggerSpent || 0) + cost) * 100) / 100;
+    for (const L of lays) {
+      const o = { t: L.t, x: r3(L.x), y: r3(L.y), z: r3(L.z), yaw: r3(L.yaw), h: r3(L.h), bg: p.id };
+      if (L.t === 'band') { o.len = 2; o.load = {}; if (Math.abs(L.len - 2) > 1e-3) o.len = L.len; }
+      s.placed.push(o); this.emit({ type: 'placed', p: o, index: s.placed.length - 1 });
+    }
+    p.nb = nb; p.np = np;
+    // dig
+    w.dig(cx, cy, cz, BAGGER.R, 3); s.digs.push([r3(cx), r3(cy), r3(cz), BAGGER.R, 3]);
+    this.caveDug(cx, cy, cz, 1.0, mat);
+    const kg = r3(BAGGER.kgStep * du / BAGGER.step);
+    p.load[mat] = r3((p.load[mat] || 0) + kg);
+    if (!s.stats.found) s.stats.found = {};
+    if (!s.stats.found[mat]) { s.stats.found[mat] = 1; this.emit({ type: 'found', mat }); }
+    s.stats.dugKg = r3(s.stats.dugKg + kg);
+    // the machine follows
+    p.u = r3(u1); p.x = r3(ox + dx * u1); p.z = r3(oz + dz * u1); p.y = r3(oy + sl * u1);
+    if (w.depthAt) s.stats.maxDepth = Math.max(s.stats.maxDepth || 0, r3(w.depthAt(cx, cy, cz)));
+    s.stats.minY = Math.min(s.stats.minY ?? 1e9, r3(cy - BAGGER.R));
+    return 'ok';
   }
   // ---- hazards of the depth ----
   // water: seeps in below 250 m and rises above the deepest dug point; powered pumps remove it
@@ -550,6 +630,7 @@ export class Game {
         if (p.t === 'lore' || p.t === 'lok') { p.id = 1 + Math.floor(Math.random() * 1e9); p.cp = []; if (p.t === 'lore') p.load = {}; }
         if (p.t === 'eimerzug') { p.by = 0; p.load = {}; }
         if (p.t === 'becherwerk') { p.len = r3(cmd.len || 3); p.load = {}; }
+        if (p.t === 'bagger') { p.id = 1 + Math.floor(Math.random() * 1e9); p.ox = p.x; p.oy = p.y; p.oz = p.z; p.u = 0; p.len = 30; p.slope = 0; p.band = true; p.prop = true; p.on = false; p.acc = 0; p.nb = 0; p.np = 0; p.load = {}; }
         if (p.t === 'tbm') { p.ox = p.x; p.oy = p.y; p.oz = p.z; p.on = false; p.acc = 0; p.load = {}; }
         s.placed.push(p);
         this.emit({ type: 'placed', p, index: s.placed.length - 1 });
@@ -665,6 +746,23 @@ export class Game {
         const p = s.placed[cmd.index]; if (!p || p.t !== 'trichter') return this.fail('invalid');
         if (p.shut) delete p.shut; else p.shut = 1;
         this.emit({ type: 'hopperGate', shut: !!p.shut }); return { ok: true, shut: !!p.shut };
+      }
+      case 'baggerSet': {
+        // settings of the excavator: length (m), slope (rise per metre, only before it started), heading, belt / props on or off
+        const p = s.placed[cmd.index]; if (!p || p.t !== 'bagger') return this.fail('invalid');
+        const fresh = !(p.u > 0);
+        if (cmd.len !== undefined) p.len = Math.max(Math.ceil((p.u || 0) + 1), Math.min(BAGGER.maxLen, Math.round(cmd.len)));
+        if (cmd.slope !== undefined && fresh) p.slope = Math.max(-0.4, Math.min(0.4, cmd.slope));
+        if (cmd.yaw !== undefined && fresh) p.yaw = r3(cmd.yaw);
+        if (cmd.band !== undefined) p.band = !!cmd.band;
+        if (cmd.prop !== undefined) p.prop = !!cmd.prop;
+        if (p.on && (p.u || 0) < p.len) p.state = 'run';
+        return { ok: true, p };
+      }
+      case 'baggerToggle': {
+        const p = s.placed[cmd.index]; if (!p || p.t !== 'bagger') return this.fail('invalid');
+        if (!p.on && (p.u || 0) >= p.len - 1e-6) return this.fail('invalid');
+        p.on = !p.on; p.state = p.on ? 'run' : 'off'; this.emit({ type: 'bagger', on: p.on }); return { ok: true, on: p.on };
       }
       case 'tbmToggle': {
         const p = s.placed[cmd.index]; if (!p || p.t !== 'tbm') return this.fail('invalid');

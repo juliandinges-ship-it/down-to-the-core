@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.111 – Tunnelbagger
+- **Tunnelbagger** (Laden → Bauen → Sonstiges, 60.000 €): gräbt selbstständig einen waagerechten oder geneigten Stollen (0,2 m/s, bis 200 m). Aufstellen, mit E einstellen: **Länge** (5-/10-m-Schritte), **Neigung** (waagerecht, abwärts 10°/20°, aufwärts 10°), **Richtung** (15°-Schritte), **Förderband dahinter legen ja/nein** (30 €/m), **Holzstützen setzen ja/nein** (6 €, alle 5 m neben dem Stollen) – mit Kostenschätzung. Band/Stützen aus dem eigenen Lager werden zuerst genommen, sonst wird bezahlt
+- Braucht 30 kW am Startpunkt (Generator/Netz bis 30 m). Die Ausbeute läuft hinten auf sein Band (auch auf ein selbst gelegtes) oder bleibt im Puffer (600 kg) – ist der voll, wartet er. Stoppt bei fehlendem Strom, fehlendem Geld oder wenn Gebautes im Weg steht; meldet Probleme in der Übersicht
+- Die Grabung zählt wie normales Graben (Statistik, Fundliste, Speicherstand) und erhöht das Einsturzrisiko ab 35 m Tiefe – ohne Stützen kann die Decke kommen
+- Tests: neue `bagger.test.mjs` (21 Prüfungen)
+
 ### 0.5.110 – Schmelzöfen, Lager, Solarmodul, Überlauf-Teiler, Durchsatzanzeige
 - **Schmelzöfen (Klein/Mittel/Groß):** Erz kommt per Band hinein und wird in Ladungen geschmolzen (Klein: Speicher 1.000 kg, Ladung 100 kg, 2 Min, 4 kW, 3.000 €; Mittel: 2.500 kg / 250 kg / 2,5 Min / 10 kW, 20.000 €; Groß: 6.000 kg / 600 kg / 3 Min / 25 kW, 120.000 €). Aus 100 kg Erz werden 80 kg Barren – die sind pro kg doppelt so viel wert wie das Erz. Ohne Strom schmilzt nichts; der Ofen nimmt nur Erz an. Neue Barren-Materialien: Eisen, Kupfer, Zinn, Blei, Zink, Nickel, Silber, Gold, Platin
 - **Lager (Silo):** Puffer im Band (5.000 kg), nimmt Material an und gibt es gleichmäßig weiter

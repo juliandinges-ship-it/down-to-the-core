@@ -18,7 +18,7 @@ export const SHOP_SHORT = {
   trichter: ['Sammelpunkt · 400 kg', 'collection point · 400 kg'], gleis: ['für Loren und Lok', 'for carts and loco'], lore: ['fasst 500 kg', 'holds 500 kg'], lok: ['zieht Loren automatisch · ⚡ 8 kW', 'pulls carts automatically · ⚡ 8 kW'],
   band: ['15 kg/s', '15 kg/s'], steilband: ['12 kg/s · 30–80° steil', '12 kg/s · 30–80° steep'], schwerband: ['60 kg/s · ⚡ 5 kW je 20 m', '60 kg/s · ⚡ 5 kW per 20 m'],
   sieb: ['trennt Wertvolles vom Gestein', 'separates valuables from rock'], brecher: ['holt Resterz aus Gestein · ⚡ 10 kW', 'gets ore out of rock · ⚡ 10 kW'], lager: ['Puffer 5.000 kg · 60 kg/s', 'buffer 5,000 kg · 60 kg/s'], ofen1: ['100 kg Erz → 80 kg Barren · ⚡ 4 kW', '100 kg ore → 80 kg bars · ⚡ 4 kW'], ofen2: ['250 kg Erz → 200 kg Barren · ⚡ 10 kW', '250 kg ore → 200 kg bars · ⚡ 10 kW'], ofen3: ['600 kg Erz → 480 kg Barren · ⚡ 25 kW', '600 kg ore → 480 kg bars · ⚡ 25 kW'], zusammen: ['mehrere Bänder zu einem · 60 kg/s', 'merges belts into one · 60 kg/s'], teiler: ['ein Band zu zwei · 50/50, Filter, Überlauf', 'one belt into two · 50/50, filter, overflow'], sortierer2: ['2 Ausgänge · ⚡ 3 kW', '2 outputs · ⚡ 3 kW'], sortierer3: ['3 Ausgänge · ⚡ 4 kW', '3 outputs · ⚡ 4 kW'],
-  pumpe: ['pumpt Wasser ab (ab ~250 m) · ⚡ 6 kW', 'pumps water out (from ~250 m) · ⚡ 6 kW'], luefter: ['frische Luft 40 m (ab ~450 m) · ⚡ 4 kW', 'fresh air 40 m (from ~450 m) · ⚡ 4 kW'], tbm: ['bohrt bis 63 kg/s zum Kern · ⚡ 40 kW', 'drills up to 63 kg/s to the core · ⚡ 40 kW'],
+  pumpe: ['pumpt Wasser ab (ab ~250 m) · ⚡ 6 kW', 'pumps water out (from ~250 m) · ⚡ 6 kW'], luefter: ['frische Luft 40 m (ab ~450 m) · ⚡ 4 kW', 'fresh air 40 m (from ~450 m) · ⚡ 4 kW'], bagger: ['gräbt Stollen · Band + Stützen optional', 'digs tunnels · optional belt + props'], tbm: ['bohrt bis 63 kg/s zum Kern · ⚡ 40 kW', 'drills up to 63 kg/s to the core · ⚡ 40 kW'],
   generator: ['⚡ 15 kW aus Kohle', '⚡ 15 kW from coal'], windrad: ['⚡ bis 20 kW, je nach Wind', '⚡ up to 20 kW, depending on wind'], solar: ['⚡ bis 8 kW, nur am Tag', '⚡ up to 8 kW, by day only'], akku: ['1 kWh · gibt bis 25 kW ab', '1 kWh · delivers up to 25 kW'], geothermie: ['⚡ 120 kW, ab 1.000 m', '⚡ 120 kW, from 1,000 m'], verteiler: ['verbindet Strom bis 30 m', 'links power up to 30 m'],
   eimerzug: ['200-kg-Eimer · Seil bis 40 m', '200 kg bucket · rope to 40 m'], becherwerk: ['22 kg/s senkrecht · ⚡ 6 kW', '22 kg/s vertical · ⚡ 6 kW'], aufzug: ['Seilwinde · Schacht hoch und runter', 'winch · up and down the shaft'],
 };
@@ -459,6 +459,30 @@ export class UI {
       }
       const ok = h('button', 'buy big', 'OK'); ok.onclick = () => this.close();
       const btns = h('div', 'menubtns'); btns.appendChild(ok); b.appendChild(btns);
+    }, onClose);
+  }
+
+  // tunnel excavator (0.5.111): length, slope, heading, belt + props on/off, start / stop
+  openBagger(game, p, onClose) {
+    const de = getLang() === 'de', idx = game.s.placed.indexOf(p);
+    const SLOPES = [[0, de ? 'waagerecht' : 'level'], [-0.18, de ? 'abwärts 10°' : 'down 10°'], [-0.36, de ? 'abwärts 20°' : 'down 20°'], [0.18, de ? 'aufwärts 10°' : 'up 10°']];
+    this.openPanel('sorter', tn(PLACEABLES.find((x) => x.id === 'bagger').name), de ? 'Richtung, Länge und Neigung festlegen – dann starten.' : 'Set heading, length and slope – then start.', (b) => {
+      const started = (p.u || 0) > 0, set = (c) => { game.dispatch({ type: 'baggerSet', index: idx, ...c }); this.refresh(); };
+      const row = (label, btns) => { const r = h('div', 'menubtns'); r.appendChild(h('p', 'hint', label)); for (const [txt, fn, on] of btns) { const bt = h('button', 'buy' + (on ? '' : ' ghost'), txt); bt.onclick = fn; r.appendChild(bt); } b.appendChild(r); };
+      b.appendChild(h('p', 'hint', `${de ? 'Gegraben' : 'Dug'}: ${(p.u || 0).toFixed(1)} / ${p.len} m · ${de ? 'Zustand' : 'State'}: ${t('bg_' + (p.on ? (p.state || 'run') : (p.state === 'done' ? 'done' : 'off')))}`));
+      row(`${de ? 'Länge' : 'Length'}: ${p.len} m`, [[' −10 ', () => set({ len: p.len - 10 }), false], [' −5 ', () => set({ len: p.len - 5 }), false], [' +5 ', () => set({ len: p.len + 5 }), false], [' +10 ', () => set({ len: p.len + 10 }), false]]);
+      if (!started) {
+        row(de ? 'Neigung' : 'Slope', SLOPES.map(([v, n]) => [n, () => set({ slope: v }), Math.abs((p.slope || 0) - v) < 0.01]));
+        row(`${de ? 'Richtung drehen' : 'Turn heading'}: ${Math.round(((p.yaw * 180 / Math.PI) % 360 + 360) % 360)}°`, [['◀ 15°', () => set({ yaw: p.yaw - Math.PI / 12 }), false], ['15° ▶', () => set({ yaw: p.yaw + Math.PI / 12 }), false]]);
+      } else b.appendChild(h('p', 'hint', de ? 'Neigung und Richtung sind nach dem Start fest.' : 'Slope and heading are fixed once it has started.'));
+      row(de ? 'Förderband dahinter legen (30 €/m)' : 'Lay belt behind it (30 €/m)', [[de ? 'Ja' : 'Yes', () => set({ band: true }), !!p.band], [de ? 'Nein' : 'No', () => set({ band: false }), !p.band]]);
+      row(de ? 'Holzstützen setzen (6 €, alle 5 m)' : 'Set timber props (6 €, every 5 m)', [[de ? 'Ja' : 'Yes', () => set({ prop: true }), !!p.prop], [de ? 'Nein' : 'No', () => set({ prop: false }), !p.prop]]);
+      const left = Math.max(0, p.len - (p.u || 0)), belt = p.band ? Math.max(0, Math.ceil(left / 2) * 2 * 30 - (game.s.items.band || 0) * 30) : 0, props = p.prop ? Math.max(0, (Math.floor(Math.max(0, p.len - 2.5) / 5) + 1 - (p.np || 0)) * 6 - (game.s.items.stuetze || 0) * 6) : 0;
+      b.appendChild(h('p', 'hint', `${de ? 'Geschätzte Kosten bis zum Ende' : 'Estimated cost to the end'}: ${Math.round(belt + props).toLocaleString(de ? 'de-DE' : 'en-US')} € · ${de ? 'Strom: 30 kW am Startpunkt' : 'Power: 30 kW at the start point'}`));
+      const btns = h('div', 'menubtns');
+      const go = h('button', 'buy big', p.on ? t('bgStop') : t('bgStart')); go.onclick = () => { game.dispatch({ type: 'baggerToggle', index: idx }); this.refresh(); };
+      const ok = h('button', 'buy big ghost', 'OK'); ok.onclick = () => this.close();
+      btns.append(go, ok); b.appendChild(btns);
     }, onClose);
   }
 

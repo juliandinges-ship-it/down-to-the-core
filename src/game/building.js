@@ -15,14 +15,14 @@ export const BUILD_GROUPS = [
   { id: 'foerderung', items: ['eimerzug', 'aufzug', 'becherwerk', 'trichter', 'band', 'schwerband', 'steilband', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'] },
   { id: 'bahn', items: ['gleis', 'lore', 'lok'] },
   { id: 'strom', items: ['generator', 'verteiler', 'windrad', 'solar', 'akku', 'geothermie'] },
-  { id: 'sonstiges', items: ['pumpe', 'luefter', 'tbm'] },
+  { id: 'sonstiges', items: ['pumpe', 'luefter', 'bagger', 'tbm'] },
 ];
 export const BELT_MAX_DEG = 30, BELT_MAX_LEG = 8; // inclined belts: max angle, max trestle height
 export const ROUTE_MAX = 60; // metres per click
 export const STEIL_MIN_DEG = 30, STEIL_MAX_DEG = 80; // steep belt: angle range
 const ROUTE = new Set(['gleis', 'band', 'schwerband', 'steilband']); // built as a route: click start, click target
 const BECHER_MAX = 60;
-const FLOW_TYPES = new Set(['trichter', 'band', 'becherwerk', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3', 'tbm']);
+const FLOW_TYPES = new Set(['trichter', 'band', 'becherwerk', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3', 'tbm', 'bagger']);
 
 // lamp normal packed into the placed object's h field (keeps the save format unchanged)
 const encodeNormal = (n) => Math.round((n[0] + 1) * 50) * 10201 + Math.round((n[1] + 1) * 50) * 101 + Math.round((n[2] + 1) * 50);
@@ -730,6 +730,14 @@ export class Builder {
       }
     }
   }
+  // the tunnel excavator crawls along its tunnel (position + heading follow the game state), cutter wheel spins while it works
+  syncBagger(dt) {
+    for (const o of this.objs) {
+      if (!o.p || o.p.t !== 'bagger') continue;
+      o.node.position.set(o.p.x, o.p.y, o.p.z); o.node.rotation.y = o.p.yaw;
+      if (o.p.on && o.p.state === 'run' && o.node.metadata && o.node.metadata.head) o.node.metadata.head.rotation.z += dt * 3;
+    }
+  }
   // follow the boring machines down their holes, spin the cutter head while running
   syncTbm(dt) {
     for (const o of this.objs) {
@@ -1050,7 +1058,7 @@ export class Builder {
     const sd = p.t === 'trichter' ? (p.lg || 0) : 0; // a raised hopper stands on its legs
     return this.grid.solid(p.x, p.y - sd - 0.12, p.z) || this.grid.solid(p.x + 0.15, p.y - sd - 0.12, p.z) || this.grid.solid(p.x - 0.15, p.y - sd - 0.12, p.z);
   }
-  static checked(t) { return t !== 'band' && t !== 'aufzug' && t !== 'tbm' && !isVehicle(t); }
+  static checked(t) { return t !== 'band' && t !== 'aufzug' && t !== 'tbm' && t !== 'bagger' && !isVehicle(t); }
   // Built things never vanish by themselves: a dig that would take the ground from under one is refused.
   // Returns the type of the first object that would lose its footing, or null.
   undermines(x, y, z, R, amount) {

@@ -20,6 +20,9 @@ export const LOGI = {
 // host rock / bulk material that the sieve throws out
 export const BULK = new Set(['erde', 'lehm', 'feldstein', 'sand', 'kies', 'sandstein', 'schiefer', 'kalkstein', 'erzgestein', 'quarzgestein', 'granit', 'basalt', 'mantelgestein', 'kernschlacke']);
 
+// tunnel excavator (0.5.111): speed in m/s of tunnel, dig step in m, kg per step, cutter radius / reach, outlet 'rear' m behind the centre
+export const BAGGER = { speed: 0.2, step: 0.5, kgStep: 90, R: 1.45, reach: 2.0, rear: 1.6, cap: 600, maxLen: 200, beltPer: 30, propPrice: 6, propAt: 2.5, propEvery: 5, propSide: 1.15 };
+
 const sum = (L) => { let s = 0; for (const k in L) s += L[k]; return s; };
 const r3 = (v) => Math.round(v * 1000) / 1000;
 const dirOf = (p) => [Math.sin(p.yaw), Math.cos(p.yaw)];
@@ -49,6 +52,8 @@ export function ports(p) {
     case 'abwurf': return { in: { x: p.x, y: p.y, z: p.z, r: PIT_REACH } };
     // the TBM's built-in vertical conveyor brings the yield up to where it started – a belt takes it from there
     case 'tbm': { const ox = p.ox ?? p.x, oy = p.oy ?? p.y, oz = p.oz ?? p.z; return { out: { x: ox + dx * 1.6, y: oy, z: oz + dz * 1.6 } }; }
+    // the excavator drops its yield out of the rear onto whatever belt lies there (its own belt, or one you laid)
+    case 'bagger': return { out: { x: p.x - dx * BAGGER.rear, y: p.y, z: p.z - dz * BAGGER.rear } };
     case 'lore': return { in: { x: p.x, y: p.y, z: p.z, r: 1.0 } };
     // bucket elevator: fed at the foot from behind, unloads at the top 1.15 m in front of the shaft (p.len = height in m)
     case 'becherwerk': return { in: { x: p.x - dx * 1.1, y: p.y, z: p.z - dz * 1.1 }, out: { x: p.x + dx * 1.15, y: p.y + (p.len || 3), z: p.z + dz * 1.15 } };
@@ -71,7 +76,7 @@ export const MERGE_REACH = 1.1, MERGE_DOCK = 0.8; // merger mouth: belts end 0.8
 export const HOPPER_REACH = 1.25, HOPPER_DOCK = 0.8; // an output ending within 1.25 m of the hopper centre drops into its mouth; belts built to it stop 0.8 m short
 export const PIT_REACH = 2.0;   // a belt/output ending within 2 m of the pit centre drops onto its grate
 export const PIT_DOCK = 0.8;    // docked belts end 0.8 m from the centre, over the grate
-export const capOf = (p) => ({ trichter: LOGI.hopperCap, band: LOGI.beltCap * (p.len || 2) / 2 * (p.heavy ? 4 : 1), sieb: LOGI.sieveCap, abwurf: LOGI.pitCap, tbm: LOGI.tbmCap, becherwerk: LOGI.becherCap, lore: 500, brecher: 150, sortierer2: 100, sortierer3: 100, zusammen: 100, teiler: 100, lager: 5000, ofen1: OFEN.ofen1.cap, ofen2: OFEN.ofen2.cap, ofen3: OFEN.ofen3.cap }[p.t] || 0);
+export const capOf = (p) => ({ trichter: LOGI.hopperCap, band: LOGI.beltCap * (p.len || 2) / 2 * (p.heavy ? 4 : 1), sieb: LOGI.sieveCap, abwurf: LOGI.pitCap, tbm: LOGI.tbmCap, bagger: BAGGER.cap, becherwerk: LOGI.becherCap, lore: 500, brecher: 150, sortierer2: 100, sortierer3: 100, zusammen: 100, teiler: 100, lager: 5000, ofen1: OFEN.ofen1.cap, ofen2: OFEN.ofen2.cap, ofen3: OFEN.ofen3.cap }[p.t] || 0);
 export const MACHINES = new Set(['brecher', 'sortierer2', 'sortierer3', 'becherwerk']);
 // stone crusher: what it gets out of a host rock (share of the mass); loose soil becomes gravel
 export const CRUSH = {
@@ -116,7 +121,7 @@ export class Logistics {
   constructor(game, lifts) { this.game = game; this.lifts = lifts; this.sellT = 0; this.flow = new Map(); }
 
   nodes() {
-    const N = this.game.s.placed.filter((p) => ['trichter', 'band', 'sieb', 'abwurf', 'tbm', 'lore', 'brecher', 'sortierer2', 'sortierer3', 'generator', 'becherwerk', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'].includes(p.t));
+    const N = this.game.s.placed.filter((p) => ['trichter', 'band', 'sieb', 'abwurf', 'tbm', 'bagger', 'lore', 'brecher', 'sortierer2', 'sortierer3', 'generator', 'becherwerk', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'].includes(p.t));
     if (this.game.pit) N.push(this.game.pit); // the fixed drop pit at the buyer (not a placed object)
     return N;
   }
@@ -144,6 +149,18 @@ export class Logistics {
       }
     }
     if (best) return best;
+    // the excavator moves on: its outlet drops onto any point of a belt that lies under the rear of the machine
+    if (p.t === 'bagger' && key === 'out') {
+      for (const q of nodes) {
+        if (q.t !== 'band' || q.steil) continue;
+        const Q = ports(q), A = Q.in, E = Q.out, vx = E.x - A.x, vz = E.z - A.z, l2 = vx * vx + vz * vz;
+        if (l2 < 0.01) continue;
+        const t = ((o.x - A.x) * vx + (o.z - A.z) * vz) / l2; if (t < -0.05 || t > 1.05) continue;
+        const tt = Math.max(0, Math.min(1, t)), d = Math.hypot(A.x + vx * tt - o.x, A.z + vz * tt - o.z), yAt = A.y + (E.y - A.y) * tt;
+        if (d < 0.7 && Math.abs(yAt - o.y) < 0.8 && (!best || d < best.d)) best = { node: q, d, mid: true };
+      }
+      if (best) return best;
+    }
     // a hopper's outlet may drop onto any point of a belt (not onto one that feeds the hopper itself)
     if (p.t === 'trichter' && key === 'out') {
       for (const q of nodes) {
