@@ -197,3 +197,4 @@ kbd { display: inline-block; min-width: 22px; text-align: center; background: va
 .mmrow { display: flex; gap: 8px; } .mmrow .buy { flex: 1; }
 .startbox h3 { margin: 0 0 4px; } .startbox .achlist, .startbox .credits { max-height: 52vh; overflow: auto; font-size: 13px; }
 .startbox .settings { max-height: 56vh; overflow: auto; }
+#overlay:has(.start) { background: linear-gradient(90deg, #000a 0%, #0004 45%, #0007 100%); } /* 0.5.116: game world shines through behind the main menu */

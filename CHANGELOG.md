@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.116 – Spielwelt hinter dem Hauptmenü
+- Hinter dem Hauptmenü läuft die **echte Spielwelt** deines letzten Spielstands, die Kamera kreist langsam über dem Grundstück
+- Die Welt lädt im Hintergrund, das Menü ist sofort da; „Weiterspielen“ nutzt die schon geladene Welt (kein zweites Laden)
+- Neue Einstellung „Hauptmenü: Spielwelt im Hintergrund“ zum Abschalten (spart Leistung); ohne Spielstand bleibt es dunkel
+- Menü-Hintergrund leicht abgedunkelt, links heller
+
 ### 0.5.115 – Neues Hauptmenü
 - Startbildschirm mit **Weiterspielen, Neues Spiel (mit Minenname), Spielstände, Erfolge, Einstellungen, Credits & Lizenzen, Beenden**; Sprache wählbar
 - **Einstellungen und Erfolge schon vor dem Spielstart** (Erfolge vom zuletzt gespielten Platz); Einstellungsformular wird vom Pausenmenü mitbenutzt

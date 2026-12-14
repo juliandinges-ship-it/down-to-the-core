@@ -619,7 +619,8 @@ export class UI {
           <label>${t('graphics')} <select data-k="quality">${['ultra', 'hoch', 'mittel', 'niedrig'].map((q) => `<option value="${q}" ${st.quality === q ? 'selected' : ''}>${t(q)}</option>`).join('')}</select></label>
           <label class="chk"><input type="checkbox" ${st.dynRes ? 'checked' : ''} data-k="dynRes"> ${t('dynRes')}</label>
           <label>${t('volume')} <input type="range" min="0" max="1" step="0.05" value="${st.volume}" data-k="volume"></label>
-          <label class="chk"><input type="checkbox" ${st.showFps ? 'checked' : ''} data-k="showFps"> ${t('showFps')}</label>
+          <label class="chk"><input type="checkbox" ${st.menuWorld !== false ? 'checked' : ''} data-k="menuWorld"> ${t('menuWorld')}</label>
+        <label class="chk"><input type="checkbox" ${st.showFps ? 'checked' : ''} data-k="showFps"> ${t('showFps')}</label>
           <label class="chk"><input type="checkbox" ${st.caveins ? 'checked' : ''} data-k="caveins"> ${t('caveinsSetting')}</label>
           <label class="chk"><input type="checkbox" ${st.tips ? 'checked' : ''} data-k="tips"> ${t('tipsSetting')}</label>
           <label class="chk"><input type="checkbox" ${st.tutorial ? 'checked' : ''} data-k="tutorial"> ${t('tutorial')}</label>

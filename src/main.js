@@ -68,7 +68,8 @@ input.lang = settings.lang;
 setKeyResolver((a) => input.key(a));
 const loading = document.getElementById('loading');
 { const v = document.getElementById('version'); if (v) v.textContent = `v${VERSION} · ${BUILD_TIME}`; }
-const setLoading = (msg, p) => { loading.classList.remove('hidden'); loading.querySelector('.msg').textContent = msg; loading.querySelector('i').style.width = (p * 100) + '%'; };
+let quietLoad = false; // 0.5.116: the menu world loads in the background without the loading screen
+const setLoading = (msg, p) => { if (quietLoad) return; loading.classList.remove('hidden'); loading.querySelector('.msg').textContent = msg; loading.querySelector('i').style.width = (p * 100) + '%'; };
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 
 if (!window.BABYLON) throw new Error('Babylon.js nicht geladen');
@@ -78,30 +79,49 @@ if (engine.webGLVersion < 2) window.__dttcError && window.__dttcError(t('noWebGL
 loading.classList.add('hidden');
 
 let G = null; // running game context
+let menuMode = false, menuJob = null, menuAng = 0; // 0.5.116: the last save runs behind the main menu (camera circles the property)
+async function buildMenuWorld(n) {
+  if (settings.menuWorld === false || G || menuJob) return;
+  const sv = await loadSlot(n).catch(() => null); if (!sv || G || menuJob) return;
+  slot = n; quietLoad = true;
+  menuJob = (async () => {
+    try { const g = await buildGame(sv); g.menu = true; g.slot = n; G = g; menuMode = true; ui.showHUD(false); } catch (e) { console.warn('menu world failed', e); }
+    finally { quietLoad = false; menuJob = null; }
+  })();
+}
+async function waitMenuWorld() { if (menuJob) { quietLoad = false; setLoading(settings.lang === 'en' ? 'Loading world …' : 'Lade Welt …', 0.95); await menuJob; loading.classList.add('hidden'); } }
+function dropMenuWorld() { if (G && G.menu) { G.dispose(); G = null; menuMode = false; } }
 
 async function showStartMenu() {
   ui.showHUD(false);
   try { await migrateLocal(); } catch (e) { /* ignore */ }
   let slots = [];
   try { slots = await listSlots(); } catch (e) { console.warn('IndexedDB nicht verfügbar', e); slots = new Array(SLOTS).fill(null); }
-  const load = async (n) => { const s = await loadSlot(n); if (s) startGame(s, n); };
+  const load = async (n) => {
+    await waitMenuWorld();
+    if (G && G.menu && G.slot === n) { menuMode = false; G.menu = false; slot = n; loading.classList.add('hidden'); ui.showHUD(true); requestPlay(); return; }
+    const s = await loadSlot(n); if (s) startGame(s, n);
+  };
+  const lastOk0 = () => (slots[lastSlot() - 1] ? lastSlot() : slots.findIndex(Boolean) + 1);
   ui.showStart(slots, lastSlot(), {
     load,
     newGame: (n, name) => startGame(newState((Math.random() * 2 ** 31) >>> 0, name), n),
-    del: async (n) => { await deleteSlot(n); showStartMenu(); },
+    del: async (n) => { await waitMenuWorld(); dropMenuWorld(); await deleteSlot(n); showStartMenu(); },
     exp: (n) => exportSlot(n),
     input,
     achOf: async (n) => { const sv = await loadSlot(n); return (sv && sv.meta && sv.meta.ach) || {}; },
-    settingsChanged: (k) => { if (k === 'volume') { try { setVolume(settings.volume); } catch (e) { /* audio not started yet */ } } },
+    settingsChanged: (k) => { if (k === 'menuWorld') { if (settings.menuWorld === false) { if (!menuJob) dropMenuWorld(); } else if (lastOk0()) buildMenuWorld(lastOk0()); } if (k === 'volume') { try { setVolume(settings.volume); } catch (e) { /* audio not started yet */ } } },
     quit: () => { try { window.close(); } catch (e) { /* ignore */ } ui.toast(settings.lang === 'en' ? 'You can close this tab now.' : 'Du kannst diesen Tab jetzt schließen.'); },
-    imp: async (file, n) => { try { await importFile(file, n); ui.toast(t('imported'), 'good'); } catch (e) { ui.toast(t('importFailed'), 'bad'); } showStartMenu(); },
+    imp: async (file, n) => { await waitMenuWorld(); dropMenuWorld(); try { await importFile(file, n); ui.toast(t('imported'), 'good'); } catch (e) { ui.toast(t('importFailed'), 'bad'); } showStartMenu(); },
   });
+  if (lastOk0()) buildMenuWorld(lastOk0());
 }
 showStartMenu();
 
 async function startGame(state, n = slot) {
   slot = n;
-  if (G) { G.dispose(); G = null; }
+  await waitMenuWorld();
+  if (G) { G.dispose(); G = null; menuMode = false; }
   setLoading(t('newGame') === 'Neues Spiel' ? 'Erzeuge Welt …' : 'Generating world …', 0.1);
   await nextFrame();
   G = await buildGame(state);
@@ -1190,6 +1210,14 @@ async function buildGame(state) {
     if (saveT > 60 && playing) { saveT = 0; doSave(true); }
 
     input.endFrame();
+    if (menuMode && ctx.menu) {
+      // main-menu background: the camera circles the property slowly, hands hidden
+      vm.setEnabled(false);
+      menuAng += dt * 0.06;
+      const cx = ctrl.x, cz = ctrl.z, gy = grid.heightAt(cx, cz), R = 34, c = camera.cam;
+      c.position.set(cx + Math.sin(menuAng) * R, gy + 9, cz + Math.cos(menuAng) * R);
+      c.rotation.set(Math.atan2(7, R), Math.atan2(cx - c.position.x, cz - c.position.z), 0);
+    }
     scene.render();
   });
 
