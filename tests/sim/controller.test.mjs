@@ -42,4 +42,26 @@ step({ b: [9] }); check(!input.padMode && !input.locked, 'Start = Pause (Menü)'
 input.lastKbT = performance.now() + 5; check(!input.padRecent() && input.key('interact') === 'E', 'Hinweise zeigen wieder Tasten, wenn zuletzt die Tastatur benutzt wurde');
 input.lastPadT = performance.now() + 10; check(input.padRecent() && input.key('interact') === 'X', 'Hinweise zeigen Controller-Tasten, wenn der Controller zuletzt benutzt wurde');
 pads = []; input.poll(t + 16); check(!input.padMode, 'ohne Controller bleibt alles beim Alten');
+// 0.5.118: eigene Empfindlichkeit, Totzone und Tastenbelegung
+input.lastPadT = performance.now() + 10; input.lock(); step({}); input.endFrame();
+input.settings = { padSens: 1, padDead: 0.18 }; step({ axes: [0, 0, 1, 0] }); const d1 = input.dx; input.endFrame(); step({}); input.endFrame();
+input.settings = { padSens: 2, padDead: 0.18 }; step({ axes: [0, 0, 1, 0] }); const d2 = input.dx; input.endFrame(); step({}); input.endFrame();
+check(d2 > d1 * 1.8, 'Stick-Empfindlichkeit 2 dreht etwa doppelt so schnell');
+input.settings = { padSens: 1, padDead: 0.4 }; step({ axes: [0.3, 0, 0, 0] }); check(input.padMoveR === 0, 'größere Totzone: 0,3 am Stick zählt nicht');
+input.settings = { padSens: 1, padDead: 0.1 }; step({ axes: [0.3, 0, 0, 0] }); check(input.padMoveR > 0.1, 'kleinere Totzone: 0,3 zählt');
+input.settings = null; step({});
+// Belegung ändern: Springen auf X (Taste 2) -> Benutzen und Springen tauschen
+input.padRebind('jump', 2); check(input.padBind.jump === 2 && input.padBind.interact === 0, 'Belegung: Springen auf X, Benutzen tauscht auf A');
+step({ b: [2] }); check(input.hitAction('jump') && !input.hitAction('interact'), 'X springt jetzt'); input.endFrame(); step({});
+step({ b: [0] }); check(input.hitAction('interact') && !input.hitAction('jump'), 'A benutzt jetzt'); input.endFrame(); step({});
+input.lastPadT = performance.now() + 100; check(input.key('jump') === 'X', 'Hinweis zeigt die neue Taste');
+input.resetPad(); check(input.padBind.jump === 0 && input.padBind.interact === 2, 'Zurücksetzen stellt die Standardbelegung wieder her');
+// Aufnahme: nächste Taste wird gebunden, Back/Start brechen ab
+let got; input.padCapture = (i) => { got = i; }; step({ b: [3] }); check(got === 3 && !input.padCapture, 'Aufnahme: nächster Tastendruck wird gemeldet');
+step({}); input.padCapture = (i) => { got = i; }; step({ b: [9] }); check(got === null, 'Start bricht die Aufnahme ab');
+step({}); input.padCapture = (i) => { got = i; }; step({ v: { 7: 1 } }); check(got === 7, 'Trigger lassen sich auch belegen');
+step({});
+// D-Pad-Taste, die als Kürzel dient, löst nicht die normale Aktion aus
+input.padRebind('lamp', 12); step({ b: [8] }); step({ b: [8, 12] }); check(!input.hitAction('lamp') && input.hitAction('geologist'), 'Back + Steuerkreuz bleibt Kürzel, auch wenn dort etwas anderes liegt'); input.endFrame(); step({}); step({});
+input.resetPad();
 done();

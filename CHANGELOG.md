@@ -27,6 +27,13 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.118 – Controller einstellbar
+- Einstellungen → Controller: eigener Regler **Stick-Empfindlichkeit** und **Totzone** (gegen Stick-Drift)
+- **Eigene Tastenbelegung für den Controller:** Aktion anklicken, Taste am Controller drücken; belegte Tasten werden getauscht; Back/Start brechen ab; „Controller zurücksetzen“
+- Fest bleiben Sticks, Start (Pause), Back (Übersicht) und Back + Steuerkreuz
+- Hinweise im Spiel zeigen die neu belegte Taste
+- Tests erweitert (controller.test.mjs 42 Prüfungen, smoke_pad.py)
+
 ### 0.5.117 – Controller
 - **Controller-Unterstützung** (Xbox, PlayStation, Switch Pro; wird automatisch erkannt, Meldung beim Anstecken)
 - Spielen: linker Stick gehen (analog), rechter Stick umsehen, RT graben/benutzen, LT zweite Aktion, A springen, B ducken, X benutzen, Y Behälter, LB/RB Werkzeug, L3 Sprint, R3 Karte, Steuerkreuz Lampe/aufheben/Bauen/drehen, Back Übersicht, Back + Steuerkreuz Geologe/Handbuch/Verschieben/Ansicht, Start Pause

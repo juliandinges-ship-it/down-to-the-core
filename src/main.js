@@ -38,7 +38,7 @@ const smooth = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a
 
 // ---------- settings & saves ----------
 function loadSettings() {
-  const d = { v: 3, sens: 1, invertY: false, dynRes: true, quality: 'hoch', volume: 0.6, showFps: true, tutorial: true, lang: 'de', caveins: true, tips: true, view: 'fp', fov: 60 };
+  const d = { v: 3, sens: 1, invertY: false, dynRes: true, quality: 'hoch', volume: 0.6, showFps: true, tutorial: true, lang: 'de', caveins: true, tips: true, view: 'fp', fov: 60, padSens: 1, padDead: 0.18 };
   try {
     const o = JSON.parse(localStorage.getItem('dttc_settings') || '{}');
     if (!o.v) { delete o.quality; } // v0.1 defaulted to 'ultra' (too slow) -> new default 'hoch'
@@ -59,7 +59,7 @@ const QUALITY = {
 
 const settings = loadSettings();
 // controller (0.5.117): menus are driven by the D-pad/stick, toast when a pad is found
-setTimeout(() => { input.uiNav = (a) => ui.padNav(a); input.onPad = (id, on) => ui.toast(on ? (settings.lang === 'en' ? 'Controller connected – press A' : 'Controller verbunden – A drücken') : (settings.lang === 'en' ? 'Controller disconnected' : 'Controller getrennt'), on ? 'good' : 'bad'); }, 0);
+setTimeout(() => { input.settings = settings; input.uiNav = (a) => ui.padNav(a); input.onPad = (id, on) => ui.toast(on ? (settings.lang === 'en' ? 'Controller connected – press A' : 'Controller verbunden – A drücken') : (settings.lang === 'en' ? 'Controller disconnected' : 'Controller getrennt'), on ? 'good' : 'bad'); }, 0);
 const DEV = /[?&]dev\b/.test(location.search);
 let devStamina = false;
 setLang(settings.lang);

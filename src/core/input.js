@@ -6,8 +6,13 @@ export const DEFAULT_BINDINGS = {
 };
 // order + groups for the settings menu (fps stays on F3)
 export const BINDING_ORDER = ['forward', 'back', 'left', 'right', 'sprint', 'jump', 'crouch', 'interact', 'action2', 'container', 'lamp', 'build', 'rotate', 'pickup', 'move', 'inventory', 'map', 'geologist', 'handbook', 'view'];
+// controller bindings (0.5.118): action -> button index of the standard layout; Back (8) and Start (9) stay fixed (chord key / pause)
+export const PAD_DEFAULT = { jump: 0, crouch: 1, interact: 2, container: 3, toolPrev: 4, toolNext: 5, action2: 6, primary: 7, sprint: 10, map: 11, lamp: 12, pickup: 13, build: 14, rotate: 15 };
+export const PAD_ORDER = ['primary', 'action2', 'jump', 'crouch', 'interact', 'container', 'toolPrev', 'toolNext', 'sprint', 'map', 'lamp', 'pickup', 'build', 'rotate'];
+export const PAD_BUTTONS = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Back', 'Start', 'L3', 'R3', '⮝', '⮟', '⮜', '⮞'];
+const PAD_STORE = 'dttc_padkeys';
 // button names shown in hints while a controller is in use (Xbox names; PlayStation: ✕ ○ □ △)
-export const PAD_LABELS = { jump: 'A', crouch: 'B', interact: 'X', container: 'Y', action2: 'LT', sprint: 'L3', map: 'R3', inventory: 'Back', lamp: '⮝', pickup: '⮟', build: '⮜', rotate: '⮞', forward: 'L-Stick', back: 'L-Stick', left: 'L-Stick', right: 'L-Stick' };
+export const PAD_FIXED = { forward: 'L-Stick', back: 'L-Stick', left: 'L-Stick', right: 'L-Stick', inventory: 'Back' };
 const KEYS_STORE = 'dttc_keys';
 // readable name of a key code: KeyE → E, ShiftLeft → Shift, Digit1 → 1 …
 export function keyLabel(code, lang = 'de') {
@@ -29,6 +34,8 @@ export class Input {
     this.capture = null; // set by the settings menu while waiting for a key
     this.plocked = false; this.padMode = false; this.onLockChange = null; this.blockGame = false;
     this.padDown = new Set(); this.padHit = new Set(); this.lastPadT = 0; this.lastKbT = 0; this.padSprint = false;
+    this.padBind = { ...PAD_DEFAULT }; this.settings = null; this.padCapture = null;
+    try { Object.assign(this.padBind, JSON.parse(localStorage.getItem(PAD_STORE) || '{}')); } catch (e) { /* defaults */ }
     this.uiNav = null; this.onPad = null; this._pp = {}; this._pt = 0;
     addEventListener('keydown', (e) => {
       if (e.__pad) return; // synthetic key from the controller (only for the menus)
@@ -66,12 +73,16 @@ export class Input {
     let gp = null; for (const g of gps) if (g && g.connected) { gp = g; break; }
     if (!gp) { this.padDown.clear(); this.padPrimary = false; return; }
     const dt = Math.min(0.05, Math.max(0, ((t || 0) - (this._pt || t || 0)) / 1000)); this._pt = t;
-    const b = (i) => !!(gp.buttons[i] && gp.buttons[i].pressed), v = (i) => (gp.buttons[i] ? gp.buttons[i].value : 0);
+    const v = (i) => (gp.buttons[i] ? gp.buttons[i].value : 0), b = (i) => !!(gp.buttons[i] && gp.buttons[i].pressed) || v(i) > 0.4;
     const pp = this._pp, edge = (i) => { const on = b(i), was = !!pp[i]; pp[i] = on; return on && !was; };
-    const dz = (x) => (Math.abs(x) < 0.18 ? 0 : Math.sign(x) * (Math.abs(x) - 0.18) / 0.82);
+    const D = Math.min(0.5, Math.max(0.05, (this.settings && this.settings.padDead) || 0.18)), dz = (x) => (Math.abs(x) < D ? 0 : Math.sign(x) * (Math.abs(x) - D) / (1 - D));
     const lx = dz(gp.axes[0] || 0), ly = dz(gp.axes[1] || 0), rx = dz(gp.axes[2] || 0), ry = dz(gp.axes[3] || 0);
     const edges = {}; for (const i of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]) edges[i] = edge(i);
     if (Object.values(edges).some(Boolean) || b(6) || b(7) || lx || ly || rx || ry || [0, 1, 2, 3, 4, 5, 12, 13, 14, 15].some(b)) this.lastPadT = performance.now();
+    if (this.padCapture) { // settings: waiting for the button to bind
+      for (const i of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]) if (edges[i]) { const cb = this.padCapture; this.padCapture = null; cb(i === 8 || i === 9 ? null : i); break; }
+      return;
+    }
     if (!this.padMode) {
       // menus / click-to-play: drive the interface
       this.padDown.clear(); this.padPrimary = false; this.padSprint = false;
@@ -86,24 +97,27 @@ export class Input {
       return;
     }
     // --- playing ---
+    const PS = (this.settings && this.settings.padSens) || 1;
     this.padMoveF = -ly; this.padMoveR = lx; // analog walk
-    this.dx += rx * Math.abs(rx) * 1250 * dt; this.dy += ry * Math.abs(ry) * 1250 * dt;
+    this.dx += rx * Math.abs(rx) * 1250 * PS * dt; this.dy += ry * Math.abs(ry) * 1250 * PS * dt;
+    const bind = this.padBind, chord = b(8);
     const hold = (act, on) => { if (on) this.padDown.add(act); else this.padDown.delete(act); };
     const hit = (act) => this.padHit.add(act);
-    const chord = b(8);
-    hold('jump', b(0)); if (edges[0]) hit('jump');
-    hold('crouch', b(1)); hold('interact', b(2)); if (edges[2]) hit('interact');
-    hold('action2', v(6) > 0.4); if (v(6) > 0.4 && !pp.lt) { this.rightHit = true; hit('action2'); } pp.lt = v(6) > 0.4;
-    const rt = v(7) > 0.4; if (rt && !pp.rt) this.mouseHit = true; pp.rt = rt; this.padPrimary = rt;
-    if (edges[3]) hit('container');
-    if (edges[4]) this.wheel -= 1; if (edges[5]) this.wheel += 1;
-    if (edges[10]) this.padSprint = !this.padSprint; if (!lx && !ly) this.padSprint = false; hold('sprint', this.padSprint);
-    if (edges[11]) hit('map');
-    if (edges[12]) hit(chord ? 'geologist' : 'lamp'); if (edges[13]) hit(chord ? 'handbook' : 'pickup');
-    if (edges[14]) hit(chord ? 'move' : 'build'); if (edges[15]) hit(chord ? 'view' : 'rotate');
+    const CH = { 12: 'geologist', 13: 'handbook', 14: 'move', 15: 'view' }; // Back + D-pad
+    const live = (act) => { const i = bind[act]; return i !== undefined && !(chord && i >= 12); }; // a D-pad button used as a chord does not trigger its normal action
+    const bt = (act) => live(act) && b(bind[act]), ed = (act) => live(act) && edges[bind[act]];
+    hold('jump', bt('jump')); if (ed('jump')) hit('jump');
+    hold('crouch', bt('crouch')); hold('interact', bt('interact')); if (ed('interact')) hit('interact');
+    hold('action2', bt('action2')); if (ed('action2')) { this.rightHit = true; hit('action2'); }
+    this.padPrimary = bt('primary'); if (ed('primary')) this.mouseHit = true;
+    if (ed('container')) hit('container');
+    if (ed('toolPrev')) this.wheel -= 1; if (ed('toolNext')) this.wheel += 1;
+    if (ed('sprint')) this.padSprint = !this.padSprint; if (!lx && !ly) this.padSprint = false; hold('sprint', this.padSprint);
+    for (const act of ['map', 'lamp', 'pickup', 'build', 'rotate']) if (ed(act)) hit(act);
+    if (chord) for (const i of [12, 13, 14, 15]) if (edges[i]) { hit(CH[i]); this._chorded = true; }
     if (edges[8]) this._backT = performance.now(); // Back alone (without a D-pad chord) = overview
     if (!chord && pp.backWas && !this._chorded && performance.now() - (this._backT || 0) < 600) hit('inventory');
-    if (chord && (edges[12] || edges[13] || edges[14] || edges[15])) this._chorded = true; if (!chord) this._chorded = false; pp.backWas = chord;
+    if (!chord) this._chorded = false; pp.backWas = chord;
     if (edges[9]) this.unlock(); // Start = pause menu
   }
   lock() {
@@ -115,13 +129,20 @@ export class Input {
   }
   down(action) { return this.keys.has(this.bind[action]) || this.padDown.has(action) || (action === 'sprint' && this.keys.has('ShiftRight')); }
   hit(code) { return this.pressed.has(code); }
-  key(action) { if (this.padRecent() && PAD_LABELS[action]) return PAD_LABELS[action]; return keyLabel(this.bind[action], this.lang); }
+  key(action) { if (this.padRecent()) { if (PAD_FIXED[action]) return PAD_FIXED[action]; if (this.padBind[action] !== undefined) return PAD_BUTTONS[this.padBind[action]]; } return keyLabel(this.bind[action], this.lang); }
   // change a binding; a key that was used elsewhere is swapped over (no double bindings)
   rebind(action, code) {
     const old = this.bind[action];
     for (const a in this.bind) if (a !== action && this.bind[a] === code) this.bind[a] = old;
     this.bind[action] = code; this.saveBindings();
   }
+  // change a controller binding; a button used elsewhere is swapped over
+  padRebind(action, i) {
+    const old = this.padBind[action];
+    for (const a in this.padBind) if (a !== action && this.padBind[a] === i) this.padBind[a] = old;
+    this.padBind[action] = i; try { localStorage.setItem(PAD_STORE, JSON.stringify(this.padBind)); } catch (e) { /* ignore */ }
+  }
+  resetPad() { this.padBind = { ...PAD_DEFAULT }; try { localStorage.setItem(PAD_STORE, JSON.stringify(this.padBind)); } catch (e) { /* ignore */ } }
   resetBindings() { this.bind = { ...DEFAULT_BINDINGS }; this.saveBindings(); }
   saveBindings() { try { localStorage.setItem(KEYS_STORE, JSON.stringify(this.bind)); } catch (e) { /* ignore */ } }
   hitAction(action) { return this.pressed.has(this.bind[action]) || this.padHit.has(action); }

@@ -5,7 +5,7 @@ import { ACHIEVEMENTS } from '../data/achievements.js';
 import { VERSION } from '../version.js';
 import { TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, skillPrice, TOOL_UP, toolUpPrice, PERKS, PRESTIGE_DEPTH } from '../data/catalog.js';
 import { prestigeDraft, buyPerk } from '../game/game.js';
-import { BINDING_ORDER } from '../core/input.js';
+import { BINDING_ORDER, PAD_ORDER, PAD_BUTTONS } from '../core/input.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
@@ -646,9 +646,26 @@ export class UI {
         { // controller layout (0.5.117)
         const de = getLang() !== 'en';
         const cp = h('div', 'keybinds');
-        cp.innerHTML = `<h3>🎮 Controller</h3><div style="font-size:12px;opacity:.85;line-height:1.55">${de
-          ? 'Wird automatisch erkannt (Xbox, PlayStation, Switch Pro). PlayStation: ✕ ○ □ △ = A B X Y.<br><b>Linker Stick</b> gehen · <b>Rechter Stick</b> umsehen · <b>RT</b> graben/benutzen · <b>LT</b> zweite Aktion/abbrechen · <b>A</b> springen · <b>B</b> ducken · <b>X</b> benutzen (E) · <b>Y</b> Behälter nehmen/abstellen · <b>LB/RB</b> Werkzeug wechseln · <b>L3</b> Sprint · <b>R3</b> Karte · <b>Steuerkreuz</b> ⮝ Lampe, ⮟ aufheben, ⮜ Baumodus, ⮞ drehen · <b>Back</b> Übersicht · <b>Back + Steuerkreuz</b> ⮝ Geologe, ⮟ Handbuch, ⮜ Bauteil verschieben, ⮞ Ansicht · <b>Start</b> Pause.<br>Menüs: Steuerkreuz/linker Stick bewegen, A bestätigt, B geht zurück, im Laden wechseln LB/RB den Reiter.'
-          : 'Detected automatically (Xbox, PlayStation, Switch Pro). PlayStation: ✕ ○ □ △ = A B X Y.<br><b>Left stick</b> move · <b>Right stick</b> look · <b>RT</b> dig/use · <b>LT</b> secondary/cancel · <b>A</b> jump · <b>B</b> crouch · <b>X</b> interact (E) · <b>Y</b> pick up/put down container · <b>LB/RB</b> switch tool · <b>L3</b> sprint · <b>R3</b> map · <b>D-pad</b> ⮝ lamp, ⮟ pick up, ⮜ build mode, ⮞ rotate · <b>Back</b> overview · <b>Back + D-pad</b> ⮝ geologist, ⮟ handbook, ⮜ move part, ⮞ view · <b>Start</b> pause.<br>Menus: D-pad/left stick move, A confirms, B goes back, LB/RB change shop tabs.'}</div>`;
+        const PN = { primary: ['Graben / Hauptaktion', 'Dig / main action'], action2: ['Zweite Aktion / abbrechen', 'Secondary / cancel'], jump: ['Springen', 'Jump'], crouch: ['Ducken', 'Crouch'], interact: ['Benutzen', 'Interact'], container: ['Behälter nehmen/abstellen', 'Pick up / put down container'], toolPrev: ['Voriges Werkzeug', 'Previous tool'], toolNext: ['Nächstes Werkzeug', 'Next tool'], sprint: ['Sprint (an/aus)', 'Sprint (toggle)'], map: ['Karte', 'Map'], lamp: ['Lampe', 'Lamp'], pickup: ['Aufheben', 'Pick up'], build: ['Baumodus', 'Build mode'], rotate: ['Drehen', 'Rotate'] };
+        const sl = (k, lo, hi, st, v, name) => `<label>${name} <span class="${k}v">${(+v).toFixed(2)}</span> <input type="range" min="${lo}" max="${hi}" step="${st}" value="${v}" data-k="${k}"></label>`;
+        cp.innerHTML = `<h3>🎮 Controller</h3>
+          ${sl('padSens', 0.3, 3, 0.05, st.padSens || 1, de ? 'Stick-Empfindlichkeit' : 'Stick sensitivity')}
+          ${sl('padDead', 0.05, 0.4, 0.01, st.padDead || 0.18, de ? 'Totzone (Stick-Drift)' : 'Dead zone (stick drift)')}
+          <div style="font-size:12px;opacity:.8;line-height:1.5;margin:4px 0">${de ? 'Wird automatisch erkannt (Xbox, PlayStation, Switch Pro). PlayStation: ✕ ○ □ △ = A B X Y. Fest: linker Stick gehen, rechter Stick umsehen, Start Pause, Back Übersicht, Back + Steuerkreuz ⮝ Geologe / ⮟ Handbuch / ⮜ Verschieben / ⮞ Ansicht. Menüs: Steuerkreuz bewegt, A bestätigt, B zurück, LB/RB Reiter im Laden.' : 'Detected automatically (Xbox, PlayStation, Switch Pro). PlayStation: ✕ ○ □ △ = A B X Y. Fixed: left stick move, right stick look, Start pause, Back overview, Back + D-pad ⮝ geologist / ⮟ handbook / ⮜ move / ⮞ view. Menus: D-pad moves, A confirms, B back, LB/RB shop tabs.'}</div>`;
+        if (cb.input) {
+          const pg = h('div', 'kbgrid');
+          for (const a of PAD_ORDER) {
+            const row = h('div', 'kbrow'); row.innerHTML = `<span>${PN[a][de ? 0 : 1]}</span>`;
+            const bt = h('button', 'buy sm ghost', PAD_BUTTONS[cb.input.padBind[a]]);
+            bt.onclick = () => {
+              bt.textContent = de ? 'Taste drücken …' : 'press a button …'; bt.classList.add('wait');
+              cb.input.padCapture = (i) => { if (i !== null) cb.input.padRebind(a, i); this.refresh(); };
+            };
+            row.appendChild(bt); pg.appendChild(row);
+          }
+          cp.appendChild(pg);
+          const rs = h('button', 'buy sm ghost', de ? 'Controller zurücksetzen' : 'Reset controller'); rs.onclick = () => { cb.input.resetPad(); this.refresh(); }; cp.appendChild(rs);
+        }
         f.appendChild(cp);
       }
       f.querySelectorAll('[data-k]').forEach((inp) => {
@@ -657,6 +674,7 @@ export class UI {
             st[k] = inp.type === 'checkbox' ? inp.checked : inp.type === 'range' ? parseFloat(inp.value) : inp.value;
             st.save(); cb.settingsChanged(k);
             if (k === 'fov') { const sp = inp.parentElement.querySelector('.fovv'); if (sp) sp.textContent = Math.round(st.fov) + '°'; }
+          if (k === 'padSens' || k === 'padDead') { const sp = inp.parentElement.querySelector('.' + k + 'v'); if (sp) sp.textContent = (+st[k]).toFixed(2); }
             if (k === 'lang') { setLang(st.lang); this.refresh(); }
           };
         });
