@@ -81,6 +81,10 @@ const crushPaint = (inside) => inside
   ? (crushPaintInC || (crushPaintInC = (() => { const x = wear(pbr('crusherPaintIn', { color: '#d9581c', metallic: 0.25, roughness: 0.55 }), 'paint'); x.backFaceCulling = false; return x; })()))
   : (crushPaintC || (crushPaintC = wear(pbr('crusherPaint', { color: '#d9581c', metallic: 0.25, roughness: 0.55 }), 'paint')));
 let glassMatC = null, sLampMatC = null;
+let solarMatC = null;
+const solarMat = () => solarMatC || (solarMatC = pbr('solarCells', { color: '#1b2a5c', metallic: 0.5, roughness: 0.2 }));
+let furnMatC = null;
+const furnMat = () => furnMatC || (furnMatC = wear(pbr('furnaceBrick', { color: '#6b3a2b', metallic: 0.05, roughness: 0.9 }), 'paint'));
 const glassMat = () => glassMatC || (glassMatC = pbr('sorterGlass', { color: '#20313a', metallic: 0.1, roughness: 0.08 }));
 const sortLampMat = () => sLampMatC || (sLampMatC = (() => { const x = pbr('sorterLamp', { color: '#bfe8ff', roughness: 0.5 }); x.emissiveColor = new BABYLON.Color3(0.55, 0.85, 1.0); return x; })());
 const pwrMat = () => pwrMatC || (pwrMatC = wear(pbr('powerToolPaint', { color: '#e0a21a', metallic: 0.2, roughness: 0.5 }), 'paint'));
@@ -109,6 +113,17 @@ export function buildPowerPlaceable(scene, type, ghost) {
     if (!ghost) root.metadata = { rotor, cableY: 0.8 };
     else root.metadata = { cableY: 0.8 };
     return root;
+  } else if (type === 'solar') {
+    // solar module (0.5.110): tilted dark-blue panel with a silver frame and grid lines on a steel post, junction box at the foot
+    box('sPost', 0.12, 0.8, 0.12, root, [0, 0.4, 0], g(m.steelDark), null, cast);
+    box('sFoot', 0.9, 0.06, 0.6, root, [0, 0.03, 0], g(m.steelDark), null, cast);
+    const T = new BABYLON.TransformNode('sTilt', scene); T.parent = root; T.position.set(0, 1.0, 0); T.rotation.x = -0.6;
+    box('sFrame', 1.9, 0.06, 1.2, T, [0, 0, 0], g(m.steel), null, cast);
+    box('sCells', 1.8, 0.03, 1.1, T, [0, 0.03, 0], g(solarMat()), null, cast);
+    for (const x of [-0.45, 0, 0.45]) box('sLine', 0.015, 0.035, 1.1, T, [x, 0.04, 0], g(m.steel), null, false);
+    box('sLineH', 1.8, 0.035, 0.015, T, [0, 0.04, 0], g(m.steel), null, false);
+    box('sBox', 0.3, 0.3, 0.2, root, [0.45, 0.2, 0.2], g(pwrMat()), null, cast);
+    root.metadata = { cableY: 0.4 };
   } else if (type === 'akku') {
     // battery cabinet with status lights
     box('aCab', 1.0, 1.5, 0.6, root, [0, 0.75, 0], g(m.steelDark), null, cast);
@@ -192,8 +207,8 @@ export function buildPlaceable(scene, type, opts = {}) {
   if (type === 'aufzug') { root.dispose(); return buildLift(scene, { ghostMat: ghost }); }
   if (type === 'eimerzug') { root.dispose(); return buildEimerzug(scene, { ghostMat: ghost }); }
   if (type === 'becherwerk') { root.dispose(); return buildBecherwerk(scene, { ghostMat: ghost, len: opts.len }); }
-  if (['generator', 'verteiler', 'windrad', 'akku', 'geothermie'].includes(type)) { root.dispose(); return buildPowerPlaceable(scene, type, ghost); }
-  if (['trichter', 'band', 'sieb', 'pumpe', 'luefter', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler'].includes(type)) { root.dispose(); return buildLogistics(scene, type, ghost, opts); }
+  if (['generator', 'verteiler', 'windrad', 'solar', 'akku', 'geothermie'].includes(type)) { root.dispose(); return buildPowerPlaceable(scene, type, ghost); }
+  if (['trichter', 'band', 'sieb', 'pumpe', 'luefter', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'].includes(type)) { root.dispose(); return buildLogistics(scene, type, ghost, opts); }
   if (type === 'gleis' || type === 'gleis_kurve' || type === 'lore' || type === 'lok') { root.dispose(); return buildRail(scene, type, ghost, opts.h || 0, opts); }
   if (type === 'tbm') {
     // vertical boring machine: drive unit on top, shield body, rotating cutter head below (origin = ground)
@@ -713,6 +728,34 @@ export function buildLogistics(scene, type, ghost, opts = {}) {
     cyl('zRim', 1.95, 1.95, 0.06, root, [0, 1.1, 0], g(S), null, 24, cast);
     box('zChute', 0.4, 0.08, 0.7, root, [0, 0.52, 0.6], g(D), [0.2, 0, 0], cast);
     for (const sx of [-0.2, 0.2]) box('zChuteW', 0.03, 0.1, 0.7, root, [sx, 0.58, 0.6], g(D), [0.2, 0, 0], cast);
+  } else if (type === 'lager') {
+    // storage silo (0.5.110): round steel tank on four legs, conical mouth on top, outlet chute at the front (+z)
+    const O = crushPaint(false), D = m.steelDark, S = m.steel;
+    for (const [x, z] of [[-0.9, -0.9], [0.9, -0.9], [-0.9, 0.9], [0.9, 0.9]]) box('lLeg', 0.14, 1.0, 0.14, root, [x, 0.5, z], g(D), null, cast);
+    for (const y of [0.35, 0.8]) for (const s2 of [-1, 1]) { box('lBr', 1.8, 0.07, 0.07, root, [0, y, s2 * 0.9], g(D), null, cast); box('lBr', 0.07, 0.07, 1.8, root, [s2 * 0.9, y, 0], g(D), null, cast); }
+    cyl('lBody', 2.1, 2.1, 1.6, root, [0, 1.8, 0], g(O), null, 28, cast);
+    for (const y of [1.3, 1.8, 2.3]) cyl('lBand', 2.16, 2.16, 0.07, root, [0, y, 0], g(S), null, 28, cast);
+    const cone = cyl('lCone', 3.0, 2.1, 0.7, root, [0, 2.95, 0], g(O), null, 28, cast); cone.material.backFaceCulling = false;
+    cyl('lRim', 3.05, 3.05, 0.06, root, [0, 3.3, 0], g(S), null, 28, cast);
+    cyl('lFun', 1.0, 1.0, 0.5, root, [0, 0.82, 0], g(D), null, 12, cast);
+    box('lChute', 0.5, 0.1, 0.9, root, [0, 0.55, 1.0], g(D), [0.25, 0, 0], cast);
+    for (const sx of [-0.25, 0.25]) box('lChuteW', 0.04, 0.14, 0.9, root, [sx, 0.62, 1.0], g(D), [0.25, 0, 0], cast);
+    box('lGauge', 0.12, 0.9, 0.05, root, [0, 1.8, 1.07], g(glassMat()), null, false);
+  } else if (type === 'ofen1' || type === 'ofen2' || type === 'ofen3') {
+    // smelting furnace (0.5.110), three sizes: dark brick body, glowing mouth at the front, chimney, feed chute at the back (−z)
+    const k = type === 'ofen1' ? 1 : type === 'ofen2' ? 1.35 : 1.8, D = m.steelDark, S = m.steel;
+    box('fBase', 1.5 * k, 0.2, 1.5 * k, root, [0, 0.1, 0], g(D), null, cast);
+    box('fBody', 1.3 * k, 1.1 * k, 1.3 * k, root, [0, 0.2 + 0.55 * k, 0], g(furnMat()), null, cast);
+    box('fTop', 1.4 * k, 0.1, 1.4 * k, root, [0, 0.25 + 1.1 * k, 0], g(S), null, cast);
+    box('fMouth', 0.55 * k, 0.4 * k, 0.05, root, [0, 0.55 * k, 0.66 * k], g(sortLampMat()), null, false);
+    box('fDoor', 0.7 * k, 0.55 * k, 0.04, root, [0, 0.55 * k, 0.69 * k], g(D), null, cast);
+    cyl('fChim', 0.4 * k, 0.32 * k, 1.1 * k, root, [0.35 * k, 0.8 + 1.1 * k, -0.3 * k], g(S), null, 12, cast);
+    cyl('fChimTop', 0.5 * k, 0.5 * k, 0.08, root, [0.35 * k, 1.38 + 1.1 * k, -0.3 * k], g(D), null, 12, cast);
+    for (const x of [-0.5, 0.5]) cyl('fPipe', 0.06, 0.06, 1.0 * k, root, [x * k, 0.6 * k + 0.25, 0.7 * k], g(S), null, 8, cast);
+    box('fIn', 0.55, 0.06, 0.7, root, [0, 0.55 * k, -0.95 * k], g(D), [-0.25, 0, 0], cast);
+    for (const sx of [-0.27, 0.27]) box('fInW', 0.03, 0.12, 0.7, root, [sx, 0.6 * k, -0.95 * k], g(D), [-0.25, 0, 0], cast);
+    box('fOut', 0.5, 0.06, 0.6, root, [0, 0.3, 0.95 * k], g(D), [0.25, 0, 0], cast);
+    box('fCab', 0.35, 0.5, 0.2, root, [-0.55 * k, 0.5, 0.68 * k], g(crushPaint(false)), null, cast);
   } else if (type === 'teiler') {
     // splitter (0.5.109): orange box on four legs, input chute at the back (−z), outlets straight on (+z) and right (+x), sorting flap on top
     const O = crushPaint(false), D = m.steelDark, S = m.steel;

@@ -27,6 +27,14 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.110 – Schmelzöfen, Lager, Solarmodul, Überlauf-Teiler, Durchsatzanzeige
+- **Schmelzöfen (Klein/Mittel/Groß):** Erz kommt per Band hinein und wird in Ladungen geschmolzen (Klein: Speicher 1.000 kg, Ladung 100 kg, 2 Min, 4 kW, 3.000 €; Mittel: 2.500 kg / 250 kg / 2,5 Min / 10 kW, 20.000 €; Groß: 6.000 kg / 600 kg / 3 Min / 25 kW, 120.000 €). Aus 100 kg Erz werden 80 kg Barren – die sind pro kg doppelt so viel wert wie das Erz. Ohne Strom schmilzt nichts; der Ofen nimmt nur Erz an. Neue Barren-Materialien: Eisen, Kupfer, Zinn, Blei, Zink, Nickel, Silber, Gold, Platin
+- **Lager (Silo):** Puffer im Band (5.000 kg), nimmt Material an und gibt es gleichmäßig weiter
+- **Solarmodul:** 8 kW, nur tagsüber (Sonnenstand), nur an der Oberfläche
+- **Teiler: neuer Modus „Überlauf“** – geradeaus, und nur wenn es dort staut, geht es zur Seite
+- **Durchsatzanzeige:** Beim Anvisieren von Band, Zusammenführer, Teiler, Lager und Ofen steht dort kg/s und Füllstand
+- Tests: neue `paket110.test.mjs` (20 Prüfungen)
+
 ### 0.5.109 – Werkzeug-Upgrades, Zusammenführer + Teiler, Elektro-Antrieb für Aufzüge
 - **Werkzeug-Upgrades:** Im Laden (Reiter Werkzeuge → „Zu kaufen“) kann jedes besessene Werkzeug in 3 Stufen verbessert werden: je Stufe **+10 % Abbaumenge** und **−5 % Pause** zwischen den Schlägen. Preis: 40 % des Werkzeugpreises, jede Stufe ×1,6 (Spaten z. B. 96 / 154 / 246 €). Befehl `buyToolUp`, Stand `toolUp` (alte Spielstände laufen unverändert). Fähigkeiten hatten schon 3–10 Stufen und bleiben so
 - **Zusammenführer (150 €, Gruppe Förderung):** mehrere Förderbänder enden von jeder Seite über dem runden Mund, vorne geht ein Band ab. Kein Strom, bis 60 kg/s (bremst das Schwerlastband nicht), 100 kg Puffer

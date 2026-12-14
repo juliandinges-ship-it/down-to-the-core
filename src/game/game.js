@@ -3,7 +3,7 @@
 import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, skillPrice, TOOL_UP, toolUpPrice } from '../data/catalog.js';
 import { LAYOUT } from '../world/generator.js';
 import { PERKS, shardsFor } from '../data/catalog.js';
-import { Power, DEMAND, NODE_TYPES } from './power.js';
+import { Power, DEMAND, NODE_TYPES, sunAt } from './power.js';
 import { BULK, LOGI } from './logistics.js';
 
 export const DAY_MINUTES = 1440;
@@ -271,7 +271,7 @@ export class Game {
   // Returns the connected nodes that carry power.
   powerNodes() {
     const nodes = this.s.placed.filter((p) => NODE_TYPES.has(p.t));
-    const on = new Set(nodes.filter((p) => (p.t === 'generator' && p.fuel > 0) || p.t === 'windrad' || p.t === 'geothermie' || (p.t === 'akku' && (p.e || 0) > 1)));
+    const on = new Set(nodes.filter((p) => (p.t === 'generator' && p.fuel > 0) || p.t === 'windrad' || (p.t === 'solar' && sunAt(this.s.minute) > 0.02) || p.t === 'geothermie' || (p.t === 'akku' && (p.e || 0) > 1)));
     let grew = true;
     while (grew) {
       grew = false;

@@ -8,7 +8,8 @@ import { initMaterials, M, canvasTexture } from './render/materials.js';
 import { setWearQuality } from './render/wear.js';
 import { loadBarrowModels } from './render/models.js';
 import { loadModelLibrary } from './render/library.js';
-import { Logistics, loadSum, LOGI, ports } from './game/logistics.js';
+import { Logistics, loadSum, LOGI, ports, capOf } from './game/logistics.js';
+import { POWER, sunAt } from './game/power.js';
 import { VERSION, BUILD_TIME } from './version.js';
 import { initGeo } from './render/geo.js';
 import * as TX from './render/textures.js';
@@ -522,7 +523,7 @@ async function buildGame(state) {
       const a = mapAxis === 'x' ? p.x : p.z, d = grid.heightAt(p.x, p.z) - p.y;
       if (p.t === 'aufzug') objs.push({ t: 'aufzug', a, d, d2: d - (o.lift ? o.lift.bottom : 0) });
       else if (p.t === 'gleis' || p.t === 'gleis_kurve') objs.push({ t: 'gleis', a, d });
-      else if (!['leiter', 'stuetze', 'grubenlampe', 'baustrahler', 'verteiler'].includes(p.t)) objs.push({ t: p.t, a, d, c: ['generator', 'windrad', 'akku', 'geothermie'].includes(p.t) ? '#7be07b' : '#e0a21a' });
+      else if (!['leiter', 'stuetze', 'grubenlampe', 'baustrahler', 'verteiler'].includes(p.t)) objs.push({ t: p.t, a, d, c: ['generator', 'windrad', 'solar', 'akku', 'geothermie'].includes(p.t) ? '#7be07b' : '#e0a21a' });
     }
     input.unlock();
     ui.openMap({ dug, objs, regions: REGIONS, axis: mapAxis, player: { a: mapAxis === 'x' ? ctrl.x : ctrl.z, d: grid.heightAt(ctrl.x, ctrl.z) - ctrl.y }, swap: () => { mapAxis = mapAxis === 'x' ? 'z' : 'x'; openMap(); } }, relockAfterClose);
@@ -959,7 +960,7 @@ async function buildGame(state) {
       const lp = s.placed[logiI], amt = loadSum(lp.load || {});
       const nm = tn(PLACEABLES.find((x) => x.id === lp.t).name);
       if (lp.t === 'teiler') {
-        const MODES = settings.lang === 'en' ? ['50/50', 'straight only', 'side only', 'by material'] : ['50/50', 'nur geradeaus', 'nur zur Seite', 'nach Material'];
+        const MODES = settings.lang === 'en' ? ['50/50', 'straight only', 'side only', 'by material', 'overflow'] : ['50/50', 'nur geradeaus', 'nur zur Seite', 'nach Material', 'Überlauf'];
         pr.push([K('interact'), `${nm} ${settings.lang === 'en' ? 'set up' : 'einstellen'} · ${MODES[lp.mode || 0]}${lp.out || (lp.sides && lp.sides[1]) ? '' : ' · ' + t('noOutput')}`]);
       } else if (lp.t === 'sortierer2' || lp.t === 'sortierer3') {
         const n = ((lp.sel || {}).L || []).length + ((lp.sel || {}).R || []).length;
@@ -990,6 +991,7 @@ async function buildGame(state) {
       const nm = tn(PLACEABLES.find((x) => x.id === gp.t).name);
       if (gp.t === 'generator') pr.push([(src.kohle || 0) > 0 ? K('interact') : '⚡', `${nm}: ${fmtKg(gp.fuel || 0)} / 50 kg${(src.kohle || 0) > 0 ? ' · ' + t('refuel') : ''}`]);
       else if (gp.t === 'windrad') pr.push(['⚡', `${nm}: ${Math.round(game.power.wind * 20)} kW · ${t('windNow')} ${Math.round(game.power.wind * 100)} %`]);
+      else if (gp.t === 'solar') pr.push(['⚡', `${nm}: ${(POWER.solar * sunAt(s.minute)).toFixed(1)} kW · ${settings.lang === 'en' ? 'sun' : 'Sonne'} ${Math.round(sunAt(s.minute) * 100)} %`]);
       else if (gp.t === 'akku') pr.push(['⚡', `${nm}: ${Math.round((gp.e || 0) / 36)} %`]);
       else pr.push(['⚡', nm]);
       if (gr) pr.push(['ℹ', `${t('grid')}: ${Math.round(gr.last)} / ${Math.round(gr.cap)} kW${gr.batt !== null && gr.batt !== undefined ? ' · ' + t('battery') + ' ' + Math.round(gr.batt * 100) + ' %' : ''}`]);
@@ -1022,6 +1024,17 @@ async function buildGame(state) {
       const hard = (MATERIALS[aim.mat] || {}).hardness || 1;
       const txt = !deep ? t('ceilShallow') : sup ? t('ceilSafe') : risk >= 1 ? t('ceilBad') : risk > 0.55 ? t('ceilWeak') : t('ceilOk') + ` · ${Math.round(100 - risk * 100)} %`;
       pr.push([risk >= 1 && !sup ? '⚠' : '⛰', `${t('ceilAim')}: ${txt}${deep && !sup ? ` · ${tn(MATERIALS[aim.mat] ? MATERIALS[aim.mat].name : { de: aim.mat, en: aim.mat })} (${hard <= 2 ? (settings.lang === 'en' ? 'soft' : 'weich') : hard <= 5 ? (settings.lang === 'en' ? 'medium' : 'mittel') : (settings.lang === 'en' ? 'hard' : 'hart')})` : ''}`]);
+    }
+    // aiming at a belt / merger / splitter / storage / furnace: throughput, fill level and what is wrong (0.5.110)
+    if (!builder.active && builder.hoverIndex >= 0 && s.placed[builder.hoverIndex]) {
+      const hp = s.placed[builder.hoverIndex];
+      if (['band', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'].includes(hp.t)) {
+        const nmid = hp.heavy ? 'schwerband' : hp.steil ? 'steilband' : hp.t, def = PLACEABLES.find((x) => x.id === nmid);
+        const cap = capOf(hp), fill = cap > 0 ? Math.min(100, Math.round(loadSum(hp.load || {}) / cap * 100)) : 0, fl = logi.flow.get(hp) || 0;
+        const en = settings.lang === 'en';
+        const why = hp.st === 'noPower' ? ` · ⚡ ${t('noPowerShort')}` : hp.st === 'lowPower' ? ` · ⚡ ${t('lowPower')}` : (ports(hp).out && !logi.targetOf(hp, logi.nodes()) && loadSum(hp.load || {}) > 0) ? ` · ${t('noOutput')}` : fill >= 90 ? ` · ${en ? 'backed up' : 'staut sich'}` : '';
+        pr.push(['⇄', `${def ? tn(def.name) : hp.t}: ${fl.toFixed(1)} kg/s · ${en ? 'filled' : 'gefüllt'} ${fill} %${why}`]);
+      }
     }
     ui.prompt(pr.length ? pr : null);
     // which tips are due (checked twice a second)

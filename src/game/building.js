@@ -3,18 +3,18 @@ import { buildPlaceable, LADDER, LIFT, setLiftGeometry, setEimerGeometry, EIMER,
 import { addCaster, removeCaster } from '../render/geo.js';
 import { PLACEABLES } from '../data/catalog.js';
 import { RAIL, isTrack, isVehicle, openEnds, placeFrom, pieceLen, pointAt, nearest, connectedTrack, buildNet, railLeg, railLegTo } from './rails.js';
-import { ports, capOf, PIT_REACH, PIT_DOCK, HOPPER_REACH, HOPPER_DOCK, MERGE_REACH, MERGE_DOCK } from './logistics.js';
+import { ports, capOf, PIT_REACH, PIT_DOCK, HOPPER_REACH, HOPPER_DOCK, MERGE_REACH, MERGE_DOCK, LAGER_REACH, LAGER_DOCK } from './logistics.js';
 const LIFT_EDGE = 1.15; // a belt leaving a lift top starts this far from the shaft centre
 import { PLACEABLES as PL_ALL } from '../data/catalog.js';
 import { PortView, PORT_COL } from '../render/portview.js';
-const STATIC_TYPES = new Set(['band', 'becherwerk', 'trichter', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'pumpe', 'luefter', 'generator', 'verteiler', 'akku', 'geothermie', 'stuetze', 'leiter', 'grubenlampe']); // (baustrahler not: its light hangs on the lamp head part)
+const STATIC_TYPES = new Set(['band', 'becherwerk', 'trichter', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3', 'pumpe', 'luefter', 'generator', 'verteiler', 'akku', 'geothermie', 'stuetze', 'leiter', 'grubenlampe']); // (baustrahler not: its light hangs on the lamp head part)
 // flat or small pieces: no shadow (each caster is drawn once more per shadow cascade)
 const NO_SHADOW = new Set(['band', 'gleis', 'gleis_kurve', 'grubenlampe', 'verteiler', 'leiter']);
 export const BUILD_GROUPS = [
   { id: 'ausbau', items: ['leiter', 'stuetze', 'baustrahler', 'grubenlampe'] },
-  { id: 'foerderung', items: ['eimerzug', 'aufzug', 'becherwerk', 'trichter', 'band', 'schwerband', 'steilband', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler'] },
+  { id: 'foerderung', items: ['eimerzug', 'aufzug', 'becherwerk', 'trichter', 'band', 'schwerband', 'steilband', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'] },
   { id: 'bahn', items: ['gleis', 'lore', 'lok'] },
-  { id: 'strom', items: ['generator', 'verteiler', 'windrad', 'akku', 'geothermie'] },
+  { id: 'strom', items: ['generator', 'verteiler', 'windrad', 'solar', 'akku', 'geothermie'] },
   { id: 'sonstiges', items: ['pumpe', 'luefter', 'tbm'] },
 ];
 export const BELT_MAX_DEG = 30, BELT_MAX_LEG = 8; // inclined belts: max angle, max trestle height
@@ -22,7 +22,7 @@ export const ROUTE_MAX = 60; // metres per click
 export const STEIL_MIN_DEG = 30, STEIL_MAX_DEG = 80; // steep belt: angle range
 const ROUTE = new Set(['gleis', 'band', 'schwerband', 'steilband']); // built as a route: click start, click target
 const BECHER_MAX = 60;
-const FLOW_TYPES = new Set(['trichter', 'band', 'becherwerk', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'tbm']);
+const FLOW_TYPES = new Set(['trichter', 'band', 'becherwerk', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3', 'tbm']);
 
 // lamp normal packed into the placed object's h field (keeps the save format unchanged)
 const encodeNormal = (n) => Math.round((n[0] + 1) * 50) * 10201 + Math.round((n[1] + 1) * 50) * 101 + Math.round((n[2] + 1) * 50);
@@ -114,7 +114,7 @@ export class Builder {
     if (p.t === 'stuetze') { o.collider = { x: p.x, z: p.z, r: 0.12, prop: true }; this.col.push(o.collider); }
     if (p.t === 'tbm') { o.collider = { x: p.x, z: p.z, r: 1.4, prop: true }; this.col.push(o.collider); }
     if (p.t === 'becherwerk') { o.collider = { x: p.x, z: p.z, r: 0.6, prop: true }; this.col.push(o.collider); }
-    if (['trichter', 'sieb', 'pumpe', 'luefter', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler'].includes(p.t)) { o.collider = { x: p.x, z: p.z, r: p.t === 'brecher' ? 0.85 : 0.6, prop: true }; this.col.push(o.collider); }
+    if (['trichter', 'sieb', 'pumpe', 'luefter', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'].includes(p.t)) { o.collider = { x: p.x, z: p.z, r: p.t === 'brecher' ? 0.85 : p.t === 'lager' ? 1.5 : p.t === 'ofen1' ? 0.9 : p.t === 'ofen2' ? 1.2 : p.t === 'ofen3' ? 1.6 : 0.6, prop: true }; this.col.push(o.collider); }
     if (p.t === 'band') {
       // the belt is an obstacle: walk around it, jump over it or crouch underneath where there is room (pieces of ≤ 1.5 m follow its slope)
       o.colliders = p.steil ? [] : beltColliders(p); for (const c of o.colliders) this.col.push(c);
@@ -124,7 +124,7 @@ export class Builder {
       if (this.scene) { o.bed = makeBed(this.scene, p.heavy ? 0.95 : 0.6, bl, Math.round((p.x + p.z) * 10)); o.bed.parent = lp; o.bed.position.y = lp === node ? 0.52 : 0.02; o.bed.isVisible = false; o.bed.isPickable = false; o.bedW = p.heavy ? 0.95 : 0.6; }
       o.lumps = Array.from({ length: nl }, (_, i) => i).map((i) => { const b = BABYLON.MeshBuilder.CreateSphere('lump', { diameter: 0.24, segments: 5 }, this.scene); b.parent = lp; const rnd = (k) => { const v = Math.sin((i + 1) * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); }; const sz = 0.75 + rnd(1) * 0.6; b.position.set((rnd(2) - 0.5) * 0.16, (lp === node ? 0.55 : 0.03) + sz * 0.02, -bl / 2 + (i + rnd(3) * 0.6) * bl / nl); b.scaling.set(1.25 * sz, 0.55 * sz * (0.8 + rnd(4) * 0.5), 1.05 * sz); b.rotation.set(0, rnd(5) * 6.28, (rnd(6) - 0.5) * 0.4); b.isVisible = false; b.isPickable = false; return b; });
     }
-    if (['generator', 'verteiler', 'windrad', 'akku', 'geothermie'].includes(p.t)) { o.collider = { x: p.x, z: p.z, r: { generator: 0.55, verteiler: 0.18, windrad: 0.5, akku: 0.5, geothermie: 1.6 }[p.t], prop: true }; this.col.push(o.collider); }
+    if (['generator', 'verteiler', 'windrad', 'solar', 'akku', 'geothermie'].includes(p.t)) { o.collider = { x: p.x, z: p.z, r: { generator: 0.55, verteiler: 0.18, windrad: 0.5, solar: 0.7, akku: 0.5, geothermie: 1.6 }[p.t], prop: true }; this.col.push(o.collider); }
     if (p.t === 'aufzug') {
       o.lift = { p, y: Math.min(0, p.py || 0), bottom: this.scanBottom(p.x, p.y, p.z, p.yaw), target: null };
       o.lift.y = Math.max(o.lift.bottom, o.lift.y);
@@ -257,11 +257,11 @@ export class Builder {
     const free = this.game.s.placed.every((p) => Math.hypot(p.x - aim.x, p.z - aim.z) > 0.45 || Math.abs(p.y - aim.y) > 1);
     // depth rules: wind turbines only outside, geothermal plants only where the rock is hot
     const depthHere = this.grid.heightAt(aim.x, aim.z) - aim.y;
-    const depthOk = it.id === 'windrad' ? depthHere < 2.5 : it.id === 'geothermie' ? depthHere >= 1000 : true;
+    const depthOk = (it.id === 'windrad' || it.id === 'solar') ? depthHere < 2.5 : it.id === 'geothermie' ? depthHere >= 1000 : true;
     const standOk = it.id !== 'trichter' || !lgS || this.grid.solid(aim.x, aim.y - 0.02 - lgS - 0.12, aim.z);
     const need = it.id === 'becherwerk' ? 3 : 1;
     this.valid = floor && reach && own && free && count >= need - 0.051 && liftShaft && depthOk && legsOk && standOk && !bwFail;
-    this.reason = count <= 0 ? 'noItem' : count < need - 0.051 ? 'noMetres' : !own ? 'buildArea' : !liftShaft ? 'noShaft' : !depthOk ? (it.id === 'windrad' ? 'onlySurface' : 'tooShallow') : !floor ? 'notFloor' : !legsOk ? 'noLegs' : !standOk ? 'noStand' : bwFail ? bwFail : !reach ? 'tooFar' : !free ? 'occupied' : '';
+    this.reason = count <= 0 ? 'noItem' : count < need - 0.051 ? 'noMetres' : !own ? 'buildArea' : !liftShaft ? 'noShaft' : !depthOk ? ((it.id === 'windrad' || it.id === 'solar') ? 'onlySurface' : 'tooShallow') : !floor ? 'notFloor' : !legsOk ? 'noLegs' : !standOk ? 'noStand' : bwFail ? bwFail : !reach ? 'tooFar' : !free ? 'occupied' : '';
     if (!this.ghost || this.ghostType !== it.id || ((it.id === 'stuetze' || it.id === 'becherwerk' || it.id === 'trichter') && Math.abs(this.ghostH - h) > 0.05)) {
       this.clearGhost();
       this.ghost = buildPlaceable(this.scene, it.id, { ghostMat: this.ghostOk, h, lg: it.id === 'trichter' ? lgS : undefined, len: it.id === 'becherwerk' ? bwLen : undefined });
@@ -369,9 +369,9 @@ export class Builder {
       for (const q of nodes) {
         if (q.t === 'generator' || q.t === 'lore' || (q.t === 'band' && fed.has(q))) continue;
         const i = ports(q).in; if (!i) continue;
-        if (q.t === 'abwurf' || q.t === 'trichter' || q.t === 'zusammen') {
+        if (q.t === 'abwurf' || q.t === 'trichter' || q.t === 'zusammen' || q.t === 'lager') {
           // Annahme / hopper / merger: aim anywhere on (or next to) the grate or mouth – the belt ends over it, coming from whichever side the start is
-          const R = q.t === 'abwurf' ? PIT_REACH : q.t === 'zusammen' ? MERGE_REACH : HOPPER_REACH, D = q.t === 'abwurf' ? PIT_DOCK : q.t === 'zusammen' ? MERGE_DOCK : HOPPER_DOCK;
+          const R = q.t === 'abwurf' ? PIT_REACH : q.t === 'zusammen' ? MERGE_REACH : q.t === 'lager' ? LAGER_REACH : HOPPER_REACH, D = q.t === 'abwurf' ? PIT_DOCK : q.t === 'zusammen' ? MERGE_DOCK : q.t === 'lager' ? LAGER_DOCK : HOPPER_DOCK;
           const d = Math.max(0, Math.hypot(i.x - E.x, i.z - E.z) - R) + Math.max(0, Math.abs(i.y - E.y) - 1.5);
           if (d < bd) { const ax = S.x - i.x, az = S.z - i.z, al = Math.hypot(ax, az) || 1; bd = d; best = { x: i.x + ax / al * D, y: i.y, z: i.z + az / al * D, t: q.t }; }
           continue;
@@ -770,7 +770,7 @@ export class Builder {
       this.cableMat = new BABYLON.PBRMaterial('cable', this.scene); this.cableMat.albedoColor = new BABYLON.Color3(0.05, 0.05, 0.05); this.cableMat.roughness = 0.6; this.cableMat.metallic = 0;
       this.cableOff = new BABYLON.PBRMaterial('cableOff', this.scene); this.cableOff.albedoColor = new BABYLON.Color3(0.35, 0.12, 0.1); this.cableOff.roughness = 0.6; this.cableOff.metallic = 0;
     }
-    const h = (p) => ({ generator: 0.6, windrad: 0.8, akku: 1.4, geothermie: 1.6 }[p.t] || 1.2);
+    const h = (p) => ({ generator: 0.6, windrad: 0.8, solar: 0.9, akku: 1.4, geothermie: 1.6 }[p.t] || 1.2);
     for (const [a, b, on] of links) {
       const A = new BABYLON.Vector3(a.x, a.y + h(a), a.z), B = new BABYLON.Vector3(b.x, b.y + h(b), b.z);
       const len = BABYLON.Vector3.Distance(A, B), path = [];
@@ -782,7 +782,7 @@ export class Builder {
   }
   generatorNear(px, py, pz) {
     const s = this.game.s.placed;
-    for (let i = 0; i < s.length; i++) if (['generator', 'windrad', 'akku', 'geothermie', 'verteiler'].includes(s[i].t) && Math.hypot(s[i].x - px, s[i].z - pz) < (s[i].t === 'geothermie' ? 3 : 1.9) && Math.abs(s[i].y - py) < 1.5) return i;
+    for (let i = 0; i < s.length; i++) if (['generator', 'windrad', 'solar', 'akku', 'geothermie', 'verteiler'].includes(s[i].t) && Math.hypot(s[i].x - px, s[i].z - pz) < (s[i].t === 'geothermie' ? 3 : 1.9) && Math.abs(s[i].y - py) < 1.5) return i;
     return -1;
   }
 

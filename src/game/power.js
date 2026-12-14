@@ -8,6 +8,7 @@ export const POWER = {
   range: 30,
   gen: 15,            // kW per coal generator (with fuel)
   wind: 20,           // kW per wind turbine at full wind
+  solar: 8,           // kW per solar module at noon (only by day, surface)
   geo: 120,           // kW per geothermal plant
   battCap: 3600,      // kWs per battery (= 1 kWh)
   battRate: 25,       // kW a battery can give or take
@@ -15,8 +16,10 @@ export const POWER = {
   geoDepth: 1000,     // geothermal plant only works this deep
 };
 // demand of the consumers (kW)
-export const DEMAND = { aufzug: 8, schwerband: 5, lok: 8, tbm: 40, becherwerk: 6, brecher: 10, sortierer2: 3, sortierer3: 4, pumpe: 6, luefter: 4 };
-export const NODE_TYPES = new Set(['generator', 'verteiler', 'windrad', 'akku', 'geothermie']);
+export const DEMAND = { ofen1: 4, ofen2: 10, ofen3: 25, aufzug: 8, schwerband: 5, lok: 8, tbm: 40, becherwerk: 6, brecher: 10, sortierer2: 3, sortierer3: 4, pumpe: 6, luefter: 4 };
+export const NODE_TYPES = new Set(['generator', 'verteiler', 'windrad', 'solar', 'akku', 'geothermie']);
+// sun strength 0..1 by the time of day (minute 0..1440): daylight 6:00–18:00, peak at noon
+export const sunAt = (minute) => Math.max(0, Math.sin(Math.PI * ((minute % 1440) - 360) / 720));
 
 const r3 = (v) => Math.round(v * 1000) / 1000;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
@@ -53,6 +56,7 @@ export class Power {
     let f = 0;
     for (const n of g.nodes) {
       if (n.t === 'windrad') f += POWER.wind * this.wind;
+      else if (n.t === 'solar') f += POWER.solar * sunAt(this.game.s.minute);
       else if (n.t === 'geothermie' && (n.deep ?? true)) f += POWER.geo;
     }
     return f * this.tech();
