@@ -300,7 +300,8 @@ export class UI {
 
   // ---------- menus ----------
   // start screen: 3 save slots (load / new / export / delete), import from file
-  showStart(slots, last, cb) {
+  // main menu (0.5.115): main view + sub views (saves, achievements, settings, credits); view = 'main' | 'slots' | 'ach' | 'settings' | 'credits'
+  showStart(slots, last, cb, view = 'main') {
     const de = getLang() === 'de';
     this.overlay.innerHTML = '';
     const p = h('div', 'start');
@@ -313,37 +314,69 @@ export class UI {
         <div class="si">${t('day')} ${sl.day} · ${eur(sl.money)} · ${nf(sl.depth)} m${sl.runs > 1 ? ` · ${de ? 'Durchgang' : 'Run'} ${sl.runs}` : ''}</div>
         <div class="sb"><button class="buy sm sload" data-n="${n}">${de ? 'Laden' : 'Load'}</button><button class="buy sm ghost sexp" data-n="${n}">${de ? 'Exportieren' : 'Export'}</button><button class="buy sm ghost simp" data-n="${n}">${de ? 'Importieren' : 'Import'}</button><button class="buy sm ghost sdel" data-n="${n}">${de ? 'Löschen' : 'Delete'}</button></div></div>`;
     };
-    p.innerHTML = `
-      <div class="logo"><div class="l1">DOWN TO THE</div><div class="l2">CORE</div><div class="ver">${t('version')} ${VERSION}</div></div>
-      <div class="startbox">
-        ${lastOk ? `<button class="buy big cont">${t('continue')}</button><div class="saveinfo">${slots[lastOk - 1].name} · ${t('day')} ${slots[lastOk - 1].day} · ${eur(slots[lastOk - 1].money)}</div>` : ''}
+    const again = (v) => this.showStart(slots, last, cb, v);
+    const back = `<button class="buy big ghost sback">${t('back')}</button>`;
+    const credits = [
+      ['Babylon.js (Apache-2.0)', de ? 'Grafik-Engine' : 'Graphics engine'],
+      ['Poly Haven (CC0)', de ? 'Bodentexturen, Gras, Baum-Texturen, Himmel' : 'Ground textures, grass, tree textures, sky'],
+      ['Quaternius (CC0)', de ? 'Natur-Modelle, Spielfigur, Animationen' : 'Nature models, player character, animations'],
+      [de ? 'Eigene Erstellung' : 'Original work', de ? 'Code, Modelle, Icons, Sounds – Schubkarren, Werkzeuge und Bauteile mit KI-Hilfe (ChatGPT/Blender) erstellt' : 'Code, models, icons, sounds – wheelbarrows, tools and parts made with AI assistance (ChatGPT/Blender)'],
+    ];
+    let inner = '';
+    if (view === 'main') {
+      inner = `${lastOk ? `<button class="buy big cont">${t('continue')}</button><div class="saveinfo">${slots[lastOk - 1].name} · ${t('day')} ${slots[lastOk - 1].day} · ${eur(slots[lastOk - 1].money)}</div>` : ''}
         <label>${t('mineName')}<input class="mn" maxlength="28" value="" placeholder="${de ? 'Meine Mine' : 'My Mine'}"></label>
         <button class="buy big newg">${t('newGame')}</button>
-        <div class="slots">${slots.map(row).join('')}</div>
-        <input type="file" class="impfile" accept=".json,application/json" hidden>
+        <div class="mmrow"><button class="buy ghost go-slots">${t('mmSlots')}</button><button class="buy ghost go-ach"${lastOk ? '' : ' disabled'}>🏆 ${t('achTitle')}</button></div>
+        <div class="mmrow"><button class="buy ghost go-settings">${t('settings')}</button><button class="buy ghost go-credits">${t('mmCredits')}</button></div>
+        <button class="buy ghost quit">${t('mmQuit')}</button>
         <div class="langs"><button data-l="de">Deutsch</button><button data-l="en">English</button></div>
-        <p class="controls">${t('controls')}</p>
-        <p class="note">${t('note')}</p>
-      </div>`;
+        <p class="note">${t('note')}</p>`;
+    } else if (view === 'slots') {
+      inner = `<h3>${t('mmSlots')}</h3><div class="slots">${slots.map(row).join('')}</div><input type="file" class="impfile" accept=".json,application/json" hidden>${back}`;
+    } else if (view === 'ach') {
+      inner = `<h3>🏆 ${t('achTitle')}</h3><div class="achlist ach-host"></div>${back}`;
+    } else if (view === 'settings') {
+      inner = `<div class="set-host"></div><p class="controls">${t('controls')}</p>${back}`;
+    } else {
+      inner = `<h3>${t('mmCredits')}</h3><div class="credits">${credits.map((c) => `<p><b>${c[0]}</b><br><span style="opacity:.75">${c[1]}</span></p>`).join('')}<p style="opacity:.7;font-size:12px">${de ? 'Alle Quellen und Lizenzen: docs/LIZENZEN.md im Projekt.' : 'All sources and licences: docs/LIZENZEN.md in the project.'}</p></div>${back}`;
+    }
+    p.innerHTML = `
+      <div class="logo"><div class="l1">DOWN TO THE</div><div class="l2">CORE</div><div class="ver">${t('version')} ${VERSION}</div></div>
+      <div class="startbox">${inner}</div>`;
     this.overlay.appendChild(p); this.overlay.classList.remove('hidden');
-    this.panel = { kind: 'start', el: p, rebuild() {} };
+    this.panel = { kind: 'start', el: p, rebuild() { again(view); } };
     const leave = () => { this.panel = null; this.overlay.classList.add('hidden'); };
-    const name = () => $('.mn', p).value.trim() || (de ? 'Meine Mine' : 'My Mine');
-    if (lastOk) $('.cont', p).onclick = () => { leave(); cb.load(lastOk); };
-    // "new game": first free slot, otherwise overwrite the last used one after asking
-    $('.newg', p).onclick = () => {
-      let n = slots.findIndex((x) => !x) + 1;
-      if (!n) { n = lastOk || 1; if (!confirm(t('overwrite'))) return; }
-      leave(); cb.newGame(n, name());
-    };
-    p.querySelectorAll('.snew').forEach((b) => { b.onclick = () => { leave(); cb.newGame(+b.dataset.n, name()); }; });
-    p.querySelectorAll('.sload').forEach((b) => { b.onclick = () => { leave(); cb.load(+b.dataset.n); }; });
-    p.querySelectorAll('.sexp').forEach((b) => { b.onclick = () => cb.exp(+b.dataset.n); });
-    p.querySelectorAll('.sdel').forEach((b) => { b.onclick = () => { if (confirm(de ? `Spielstand in Platz ${b.dataset.n} wirklich löschen?` : `Really delete the save in slot ${b.dataset.n}?`)) cb.del(+b.dataset.n); }; });
-    const fi = $('.impfile', p); let impN = 1;
-    p.querySelectorAll('.simp').forEach((b) => { b.onclick = () => { impN = +b.dataset.n; if (slots[impN - 1] && !confirm(t('overwrite'))) return; fi.value = ''; fi.click(); }; });
-    fi.onchange = () => { if (fi.files[0]) cb.imp(fi.files[0], impN); };
-    p.querySelectorAll('.langs button').forEach((b) => { b.classList.toggle('on', b.dataset.l === getLang()); b.onclick = () => { setLang(b.dataset.l); this.settings.lang = b.dataset.l; this.settings.save(); this.showStart(slots, last, cb); }; });
+    const name = () => ($('.mn', p) && $('.mn', p).value.trim()) || (de ? 'Meine Mine' : 'My Mine');
+    const bk = $('.sback', p); if (bk) bk.onclick = () => again('main');
+    if (view === 'main') {
+      if (lastOk) $('.cont', p).onclick = () => { leave(); cb.load(lastOk); };
+      // "new game": first free slot, otherwise overwrite the last used one after asking
+      $('.newg', p).onclick = () => {
+        let n = slots.findIndex((x) => !x) + 1;
+        if (!n) { n = lastOk || 1; if (!confirm(t('overwrite'))) return; }
+        leave(); cb.newGame(n, name());
+      };
+      $('.go-slots', p).onclick = () => again('slots');
+      $('.go-ach', p).onclick = () => again('ach');
+      $('.go-settings', p).onclick = () => again('settings');
+      $('.go-credits', p).onclick = () => again('credits');
+      $('.quit', p).onclick = () => { if (cb.quit) cb.quit(); };
+      p.querySelectorAll('.langs button').forEach((b) => { b.classList.toggle('on', b.dataset.l === getLang()); b.onclick = () => { setLang(b.dataset.l); this.settings.lang = b.dataset.l; this.settings.save(); again('main'); }; });
+    } else if (view === 'slots') {
+      p.querySelectorAll('.snew').forEach((b) => { b.onclick = () => { leave(); cb.newGame(+b.dataset.n, de ? 'Meine Mine' : 'My Mine'); }; });
+      p.querySelectorAll('.sload').forEach((b) => { b.onclick = () => { leave(); cb.load(+b.dataset.n); }; });
+      p.querySelectorAll('.sexp').forEach((b) => { b.onclick = () => cb.exp(+b.dataset.n); });
+      p.querySelectorAll('.sdel').forEach((b) => { b.onclick = () => { if (confirm(de ? `Spielstand in Platz ${b.dataset.n} wirklich löschen?` : `Really delete the save in slot ${b.dataset.n}?`)) cb.del(+b.dataset.n); }; });
+      const fi = $('.impfile', p); let impN = 1;
+      p.querySelectorAll('.simp').forEach((b) => { b.onclick = () => { impN = +b.dataset.n; if (slots[impN - 1] && !confirm(t('overwrite'))) return; fi.value = ''; fi.click(); }; });
+      fi.onchange = () => { if (fi.files[0]) cb.imp(fi.files[0], impN); };
+    } else if (view === 'ach') {
+      const host = $('.ach-host', p); host.textContent = '…';
+      Promise.resolve(cb.achOf ? cb.achOf(lastOk) : {}).then((A) => { host.textContent = ''; host.appendChild(this.achList(A || {})); });
+    } else if (view === 'settings') {
+      $('.set-host', p).appendChild(this.settingsEl({ input: cb.input, settingsChanged: (k) => { if (cb.settingsChanged) cb.settingsChanged(k); if (k === 'lang') again('settings'); } }));
+    }
   }
 
   showClickToPlay(onClick) {
@@ -573,21 +606,72 @@ export class UI {
     }, onClose);
   }
 
+  // settings form (pause menu and main menu): cb.settingsChanged(key), optional cb.input for key bindings, optional cb.refresh()
+  settingsEl(cb) {
+    const st = this.settings;
+        const f = h('div', 'settings');
+        f.innerHTML = `
+          <h3>${t('settings')}</h3>
+          <label>${t('sensitivity')} <input type="range" min="0.3" max="3" step="0.05" value="${st.sens}" data-k="sens"></label>
+          <label>${t('viewSetting')} <select data-k="view"><option value="fp" ${st.view !== 'tp' ? 'selected' : ''}>${t('viewFp')}</option><option value="tp" ${st.view === 'tp' ? 'selected' : ''}>${t('viewTp')}</option></select></label>
+          <label>${t('fovSetting')} <span class="fovv">${Math.round(st.fov || 60)}°</span> <input type="range" min="45" max="85" step="1" value="${st.fov || 60}" data-k="fov"></label>
+          <label class="chk"><input type="checkbox" ${st.invertY ? 'checked' : ''} data-k="invertY"> ${t('invertY')}</label>
+          <label>${t('graphics')} <select data-k="quality">${['ultra', 'hoch', 'mittel', 'niedrig'].map((q) => `<option value="${q}" ${st.quality === q ? 'selected' : ''}>${t(q)}</option>`).join('')}</select></label>
+          <label class="chk"><input type="checkbox" ${st.dynRes ? 'checked' : ''} data-k="dynRes"> ${t('dynRes')}</label>
+          <label>${t('volume')} <input type="range" min="0" max="1" step="0.05" value="${st.volume}" data-k="volume"></label>
+          <label class="chk"><input type="checkbox" ${st.showFps ? 'checked' : ''} data-k="showFps"> ${t('showFps')}</label>
+          <label class="chk"><input type="checkbox" ${st.caveins ? 'checked' : ''} data-k="caveins"> ${t('caveinsSetting')}</label>
+          <label class="chk"><input type="checkbox" ${st.tips ? 'checked' : ''} data-k="tips"> ${t('tipsSetting')}</label>
+          <label class="chk"><input type="checkbox" ${st.tutorial ? 'checked' : ''} data-k="tutorial"> ${t('tutorial')}</label>
+          <label>${t('language')} <select data-k="lang"><option value="de" ${getLang() === 'de' ? 'selected' : ''}>Deutsch</option><option value="en" ${getLang() === 'en' ? 'selected' : ''}>English</option></select></label>
+          <p class="controls">${t('controls')}</p>`;
+        // key bindings: click a key, press the new one (a key used elsewhere is swapped)
+        if (cb.input) {
+          const kb = h('div', 'keybinds'); kb.innerHTML = `<h3>${t('keysTitle')}</h3>`;
+          const grid = h('div', 'kbgrid');
+          for (const a of BINDING_ORDER) {
+            const row = h('div', 'kbrow'); row.innerHTML = `<span>${t('act_' + a)}</span>`;
+            const b = h('button', 'buy sm ghost', cb.input.key(a));
+            b.onclick = () => {
+              b.textContent = t('pressKey'); b.classList.add('wait');
+              cb.input.capture = (code) => { if (code !== 'Escape' && !/^F([1-9]|1[0-2])$/.test(code)) cb.input.rebind(a, code); this.refresh(); };
+            };
+            row.appendChild(b); grid.appendChild(row);
+          }
+          kb.appendChild(grid);
+          const rs = h('button', 'buy sm ghost', t('keysReset')); rs.onclick = () => { cb.input.resetBindings(); this.refresh(); }; kb.appendChild(rs);
+          f.appendChild(kb);
+        }
+        f.querySelectorAll('[data-k]').forEach((inp) => {
+          inp.onchange = inp.oninput = () => {
+            const k = inp.dataset.k;
+            st[k] = inp.type === 'checkbox' ? inp.checked : inp.type === 'range' ? parseFloat(inp.value) : inp.value;
+            st.save(); cb.settingsChanged(k);
+            if (k === 'fov') { const sp = inp.parentElement.querySelector('.fovv'); if (sp) sp.textContent = Math.round(st.fov) + '°'; }
+            if (k === 'lang') { setLang(st.lang); this.refresh(); }
+          };
+        });
+    return f;
+  }
+  achList(A) {
+    const de = getLang() !== 'en';
+    const wrap = h('div', '');
+    const n = ACHIEVEMENTS.filter((a) => A[a.id]).length;
+    wrap.appendChild(h('p', 'controls', `${n} / ${ACHIEVEMENTS.length}`));
+    const list = h('div', 'achlist');
+    for (const a of ACHIEVEMENTS) {
+      const got = !!A[a.id], hid = a.hidden && !got;
+      const row = h('div', 'achrow' + (got ? ' got' : ''));
+      const rw = (a.money ? '+' + a.money.toLocaleString('de-DE') + ' €' : '') + (a.shards ? ' +' + a.shards + ' ' + t('shards') : '');
+      row.innerHTML = `<b>${got ? '🏆' : '🔒'} ${hid ? '???' : a.name[de ? 'de' : 'en']}</b> <span style="opacity:.75">${hid ? t('achHidden') : a.desc[de ? 'de' : 'en']}</span> <i style="opacity:.6">${hid ? '' : rw}</i>`;
+      row.style.cssText = 'padding:4px 0;border-bottom:1px solid #fff2;' + (got ? '' : 'opacity:.7;');
+      list.appendChild(row);
+    }
+    wrap.appendChild(list); return wrap;
+  }
   openAchievements(game, back) {
-    const de = getLang() !== 'en', A = game.s.meta.ach || {};
     this.openPanel('menu', '🏆 ' + t('achTitle'), '', (b) => {
-      const n = ACHIEVEMENTS.filter((a) => A[a.id]).length;
-      b.appendChild(h('p', 'controls', `${n} / ${ACHIEVEMENTS.length}`));
-      const list = h('div', 'achlist');
-      for (const a of ACHIEVEMENTS) {
-        const got = !!A[a.id], hid = a.hidden && !got;
-        const row = h('div', 'achrow' + (got ? ' got' : ''));
-        const rw = (a.money ? '+' + a.money.toLocaleString('de-DE') + ' €' : '') + (a.shards ? ' +' + a.shards + ' ' + t('shards') : '');
-        row.innerHTML = `<b>${got ? '🏆' : '🔒'} ${hid ? '???' : a.name[de ? 'de' : 'en']}</b> <span style="opacity:.75">${hid ? t('achHidden') : a.desc[de ? 'de' : 'en']}</span> <i style="opacity:.6">${hid ? '' : rw}</i>`;
-        row.style.cssText = 'padding:4px 0;border-bottom:1px solid #fff2;' + (got ? '' : 'opacity:.7;');
-        list.appendChild(row);
-      }
-      b.appendChild(list);
+      b.appendChild(this.achList(game.s.meta.ach || {}));
       const x = h('button', 'buy big ghost', t('back') || 'Zurück'); x.onclick = () => back(); b.appendChild(x);
     }, () => {});
   }
@@ -600,49 +684,7 @@ export class UI {
       mk(t('save'), () => cb.save());
       if (cb.game) mk('🏆 ' + t('achTitle'), () => this.openAchievements(cb.game, () => this.openMenu(cb)), 'ghost');
       b.appendChild(btns);
-      const f = h('div', 'settings');
-      f.innerHTML = `
-        <h3>${t('settings')}</h3>
-        <label>${t('sensitivity')} <input type="range" min="0.3" max="3" step="0.05" value="${st.sens}" data-k="sens"></label>
-        <label>${t('viewSetting')} <select data-k="view"><option value="fp" ${st.view !== 'tp' ? 'selected' : ''}>${t('viewFp')}</option><option value="tp" ${st.view === 'tp' ? 'selected' : ''}>${t('viewTp')}</option></select></label>
-        <label>${t('fovSetting')} <span class="fovv">${Math.round(st.fov || 60)}°</span> <input type="range" min="45" max="85" step="1" value="${st.fov || 60}" data-k="fov"></label>
-        <label class="chk"><input type="checkbox" ${st.invertY ? 'checked' : ''} data-k="invertY"> ${t('invertY')}</label>
-        <label>${t('graphics')} <select data-k="quality">${['ultra', 'hoch', 'mittel', 'niedrig'].map((q) => `<option value="${q}" ${st.quality === q ? 'selected' : ''}>${t(q)}</option>`).join('')}</select></label>
-        <label class="chk"><input type="checkbox" ${st.dynRes ? 'checked' : ''} data-k="dynRes"> ${t('dynRes')}</label>
-        <label>${t('volume')} <input type="range" min="0" max="1" step="0.05" value="${st.volume}" data-k="volume"></label>
-        <label class="chk"><input type="checkbox" ${st.showFps ? 'checked' : ''} data-k="showFps"> ${t('showFps')}</label>
-        <label class="chk"><input type="checkbox" ${st.caveins ? 'checked' : ''} data-k="caveins"> ${t('caveinsSetting')}</label>
-        <label class="chk"><input type="checkbox" ${st.tips ? 'checked' : ''} data-k="tips"> ${t('tipsSetting')}</label>
-        <label class="chk"><input type="checkbox" ${st.tutorial ? 'checked' : ''} data-k="tutorial"> ${t('tutorial')}</label>
-        <label>${t('language')} <select data-k="lang"><option value="de" ${getLang() === 'de' ? 'selected' : ''}>Deutsch</option><option value="en" ${getLang() === 'en' ? 'selected' : ''}>English</option></select></label>
-        <p class="controls">${t('controls')}</p>`;
-      // key bindings: click a key, press the new one (a key used elsewhere is swapped)
-      if (cb.input) {
-        const kb = h('div', 'keybinds'); kb.innerHTML = `<h3>${t('keysTitle')}</h3>`;
-        const grid = h('div', 'kbgrid');
-        for (const a of BINDING_ORDER) {
-          const row = h('div', 'kbrow'); row.innerHTML = `<span>${t('act_' + a)}</span>`;
-          const b = h('button', 'buy sm ghost', cb.input.key(a));
-          b.onclick = () => {
-            b.textContent = t('pressKey'); b.classList.add('wait');
-            cb.input.capture = (code) => { if (code !== 'Escape' && !/^F([1-9]|1[0-2])$/.test(code)) cb.input.rebind(a, code); this.refresh(); };
-          };
-          row.appendChild(b); grid.appendChild(row);
-        }
-        kb.appendChild(grid);
-        const rs = h('button', 'buy sm ghost', t('keysReset')); rs.onclick = () => { cb.input.resetBindings(); this.refresh(); }; kb.appendChild(rs);
-        f.appendChild(kb);
-      }
-      f.querySelectorAll('[data-k]').forEach((inp) => {
-        inp.onchange = inp.oninput = () => {
-          const k = inp.dataset.k;
-          st[k] = inp.type === 'checkbox' ? inp.checked : inp.type === 'range' ? parseFloat(inp.value) : inp.value;
-          st.save(); cb.settingsChanged(k);
-          if (k === 'fov') { const sp = inp.parentElement.querySelector('.fovv'); if (sp) sp.textContent = Math.round(st.fov) + '°'; }
-          if (k === 'lang') { setLang(st.lang); this.refresh(); }
-        };
-      });
-      b.appendChild(f);
+      b.appendChild(this.settingsEl(cb));
       const mm = h('div', 'menubtns'); const x = h('button', 'buy ghost', t('mainMenu')); x.onclick = () => cb.mainMenu(); mm.appendChild(x); b.appendChild(mm);
     }, cb.onClose);
   }

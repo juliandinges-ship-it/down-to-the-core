@@ -27,6 +27,13 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.115 – Neues Hauptmenü
+- Startbildschirm mit **Weiterspielen, Neues Spiel (mit Minenname), Spielstände, Erfolge, Einstellungen, Credits & Lizenzen, Beenden**; Sprache wählbar
+- **Einstellungen und Erfolge schon vor dem Spielstart** (Erfolge vom zuletzt gespielten Platz); Einstellungsformular wird vom Pausenmenü mitbenutzt
+- Spielstände (Laden/Export/Import/Löschen) auf eigener Unterseite
+- „Beenden“ schließt den Tab, soweit der Browser es erlaubt (für die spätere Desktop-Version vorbereitet)
+- Neuer Browser-Test smoke_mainmenu.py
+
 ### 0.5.114 – Erfolge
 - **27 Erfolge** (7 davon versteckt, zeigen erst nach dem Erreichen Name und Text): Graben, Tiefe, Geld, Förderband, Strom, Barren, Bagger, Neustart u. a.
 - Belohnung: kleiner Geldbetrag, bei wenigen großen Erfolgen zusätzlich 1–2 Kernsplitter

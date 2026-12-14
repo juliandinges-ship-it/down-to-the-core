@@ -193,3 +193,7 @@ kbd { display: inline-block; min-width: 22px; text-align: center; background: va
   .shoptabs { gap: 6px; } .shoptabs button { height: 50px; font-size: 13px; gap: 6px; padding: 0 4px; } .shoptabs .kn { display: none; }
   .shopgrid { grid-template-columns: minmax(0, 1fr); } .shopkeys { display: none; }
 }
+
+.mmrow { display: flex; gap: 8px; } .mmrow .buy { flex: 1; }
+.startbox h3 { margin: 0 0 4px; } .startbox .achlist, .startbox .credits { max-height: 52vh; overflow: auto; font-size: 13px; }
+.startbox .settings { max-height: 56vh; overflow: auto; }

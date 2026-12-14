@@ -90,6 +90,10 @@ async function showStartMenu() {
     newGame: (n, name) => startGame(newState((Math.random() * 2 ** 31) >>> 0, name), n),
     del: async (n) => { await deleteSlot(n); showStartMenu(); },
     exp: (n) => exportSlot(n),
+    input,
+    achOf: async (n) => { const sv = await loadSlot(n); return (sv && sv.meta && sv.meta.ach) || {}; },
+    settingsChanged: (k) => { if (k === 'volume') { try { setVolume(settings.volume); } catch (e) { /* audio not started yet */ } } },
+    quit: () => { try { window.close(); } catch (e) { /* ignore */ } ui.toast(settings.lang === 'en' ? 'You can close this tab now.' : 'Du kannst diesen Tab jetzt schließen.'); },
     imp: async (file, n) => { try { await importFile(file, n); ui.toast(t('imported'), 'good'); } catch (e) { ui.toast(t('importFailed'), 'bad'); } showStartMenu(); },
   });
 }
