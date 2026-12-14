@@ -152,3 +152,44 @@ kbd { display: inline-block; min-width: 22px; text-align: center; background: va
 .hitem summary { cursor: pointer; font-weight: 700; } .hitem p { margin: 6px 0 2px; font-size: 13px; line-height: 1.45; } .hitem.new { opacity: .7; }
 
 #buildbar .dock { color: #7fe08a; }
+
+/* ---------- shop (0.5.108, after Julian's design) ---------- */
+.panel.shop { width: min(1040px, 96vw); max-height: 92vh; }
+.panel.shop header { border-top: 0; position: relative; padding-top: 22px; }
+.panel.shop header::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 6px; background: repeating-linear-gradient(-45deg, var(--acc) 0 14px, #1b1b1b 14px 28px); }
+.panel.shop h2 { font-size: 24px; text-transform: uppercase; }
+.panel.shop .body { padding: 14px 24px 0; overflow: auto; }
+.shophead { display: flex; justify-content: space-between; align-items: flex-end; margin: -4px 0 12px; }
+.shopopen { font-size: 13px; } .shopopen.ok { color: var(--ok); } .shopopen.bad { color: var(--bad); }
+.shopwallet { text-align: right; } .shopwallet span { display: block; font-size: 12px; color: var(--mut); }
+.shopwallet b { font-size: 26px; font-weight: 800; color: var(--acc2); font-variant-numeric: tabular-nums; }
+.shoptabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
+.shoptabs button { display: flex; align-items: center; justify-content: center; gap: 10px; height: 56px; padding: 0 10px; border-radius: 10px; font-size: 16px; cursor: pointer; background: #ffffff0a; color: #c3cbd3; border: 1px solid var(--line); font-family: var(--font); }
+.shoptabs button:hover { background: #ffffff14; color: #fff; }
+.shoptabs button.on { background: var(--acc); color: #1b1b1b; border-color: var(--acc); font-weight: 700; }
+.shoptabs .kn { font-size: 12px; font-weight: 800; border-radius: 5px; padding: 2px 7px; background: #ffffff1a; }
+.shoptabs button.on .kn { background: #0000002e; }
+.shopsec { display: flex; align-items: center; gap: 10px; margin: 4px 0 12px; } .shopsec span { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--mut); } .shopsec i { flex: 1; height: 1px; background: var(--line); }
+.shopgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.shopnone { color: var(--mut); font-size: 14px; padding: 6px 0; }
+.scard { background: #ffffff09; border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 12px; cursor: pointer; }
+.scard:hover { background: #ffffff10; }
+.scard.sel { border: 2px solid var(--acc); padding: 13px; background: #f2a54112; }
+.scard .top { display: flex; gap: 12px; align-items: center; }
+.scard .ico { width: 52px; height: 52px; flex: none; border-radius: 10px; background: #0000004d; padding: 5px; box-sizing: border-box; }
+.scard .tx { min-width: 0; flex: 1; } .scard .nm { font-weight: 700; font-size: 15px; } .scard .ef { font-size: 13px; color: #b8c1ca; margin-top: 3px; line-height: 1.35; } .scard .stk { font-size: 12px; color: var(--mut); margin-top: 2px; }
+.scard .bot { display: flex; justify-content: space-between; align-items: center; margin-top: auto; }
+.scard .pr { font-weight: 700; font-size: 16px; color: var(--acc2); font-variant-numeric: tabular-nums; } .scard .pr.no { color: #ff8a7d; }
+.scard .buy { min-height: 44px; padding: 0 18px; }
+.scard.lock { background: #ffffff05; border: 1px dashed #ffffff24; cursor: default; } .scard.lock .ico { opacity: .55; } .scard.lock .nm { color: #a3acb5; } .scard.lock .ef { color: var(--mut); }
+.scard .lk { width: 20px; height: 20px; flex: none; fill: none; stroke: var(--mut); stroke-width: 2; stroke-linecap: round; }
+.sdetail { background: #f2a5410d; border: 1px solid #f2a54159; border-radius: 12px; padding: 12px 14px; font-size: 13px; line-height: 1.45; color: #d7dde3; margin: -2px 0 16px; } .sdetail b { display: block; color: var(--acc2); margin-bottom: 3px; }
+.shopowned { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.schip { display: flex; align-items: center; gap: 8px; background: #6fd08c14; border: 1px solid #6fd08c38; border-radius: 999px; padding: 4px 8px 4px 6px; font-size: 13px; font-weight: 600; color: #cfe9d7; }
+.schip .ico { width: 24px; height: 24px; display: inline-block; } .schip .ico svg { width: 24px; height: 24px; }
+.shopkeys { position: sticky; bottom: 0; display: flex; justify-content: center; flex-wrap: wrap; gap: 8px 22px; padding: 12px 0 14px; margin: 6px -24px 0; border-top: 1px solid var(--line); background: #1c2127; font-size: 13px; color: #b8c1ca; }
+.shopkeys kbd { margin-right: 6px; } .shopkeys kbd + kbd { margin-left: -2px; }
+@media (max-width: 720px) {
+  .shoptabs { gap: 6px; } .shoptabs button { height: 50px; font-size: 13px; gap: 6px; padding: 0 4px; } .shoptabs .kn { display: none; }
+  .shopgrid { grid-template-columns: minmax(0, 1fr); } .shopkeys { display: none; }
+}

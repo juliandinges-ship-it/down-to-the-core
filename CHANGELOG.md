@@ -27,6 +27,13 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.108 – Neuer Laden (nach Julians Entwurf)
+- **5 Reiter über die volle Breite** (56 px hoch): Werkzeuge, Behälter, Bauteile, **Ausrüstung** (neu – Aufzug-Antriebe, Bandmotoren, zweiter Förderkorb, Grundstück, Kühlweste, Stirnlampe; vorher alles unter „Werkzeuge“), Fähigkeiten. Tasten **1–5** springen direkt hin.
+- Abschnitte **„Zu kaufen“** (Kartenraster mit kurzer Effekt-Zeile wie „60 kg/s · ⚡ 5 kW je 20 m“, Preis rot und „Zu wenig Geld“, wenn es nicht reicht), **„Noch gesperrt“** (Schloss + „Benötigt: …“ – zeigt jetzt alle späteren Stufen) und **„Im Besitz“** (kompakte Schildchen; Werkzeuge dort ausrüsten).
+- Ausgewählte Karte orange umrandet, darunter der ausführliche Text. **Maus wie bisher**; zusätzlich **Pfeiltasten wählen, Enter kauft**, E/Esc schließen; Tastenleiste unten. Gelb-schwarzer Warnstreifen, großer Kontostand. Am Handy eine Spalte.
+- Veralteter Satz „Fahrzeuge und Förderbänder folgen später“ entfernt.
+- Neue Tests: shop (tests/sim), smoke_shop (Browser: Reiter, Maus, Tasten, Pfeile + Enter); smoke/smoke2 auf den neuen Laden umgestellt.
+
 ### 0.5.107 – 10-Punkte-Paket (Julians Entscheidungen vom 13.12.)
 - **Trichter-Schieber:** E am Trichter (mit leeren Händen) schließt/öffnet den Ausgang – geschlossen sammelt er nur. Neue Trichter starten offen. Füllstand und „offen/zu“ beim Anvisieren; **Meldung, wenn ein Trichter voll ist** (einmal, erst nach Leeren auf 80 % wieder). Die Betriebsübersicht meldet einen geschlossenen Trichter nicht als „kein Ausgang“.
 - **Trichter-Gestell bis zum Boden:** schwebende Trichter (z. B. am Bandende) bekommen Beine bis zum Boden – auch in alten Spielständen beim Laden; ab ca. 1 m mit Querstreben, Diagonalen und Fußplatten.
