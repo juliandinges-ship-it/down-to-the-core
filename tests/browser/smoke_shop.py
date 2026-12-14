@@ -33,16 +33,19 @@ async def main():
         await pg.keyboard.press('Enter'); await pg.wait_for_timeout(100)
         after = await pg.evaluate("() => JSON.stringify(window.__dttc.state.tools)")
         res['keys'] = [before, sel, after]
+        # 0.5.109: upgrade cards for owned tools (tab 1) – buy one with the mouse
+        res['up'] = await pg.evaluate("() => { const d=window.__dttc; d.state.money=5000; d.ui.refresh(); const c=[...document.querySelectorAll('.scard')].find(e=>e.textContent.includes('Verbesserung')); if(!c) return null; const nm=c.querySelector('.nm').textContent; c.querySelector('.buy').click(); return [nm, JSON.stringify(d.state.toolUp)]; }")
         res['red'] = await pg.evaluate("() => document.querySelectorAll('.scard .pr.no').length")
         await pg.keyboard.press('Digit3'); await pg.wait_for_timeout(100)
         res['build'] = await pg.evaluate("() => [document.querySelectorAll('.shopgrid .scard').length, document.querySelector('.scard .stk') ? document.querySelector('.scard .stk').textContent : '']")
+        res['newparts'] = await pg.evaluate("() => ['Zusammenführer','Teiler'].map(n => [...document.querySelectorAll('.scard .nm')].some(e=>e.textContent.includes(n)))")
         await pg.screenshot(path=D + 'out_shop.png')
         await pg.keyboard.press('Escape'); await pg.wait_for_timeout(500)
         res['closed'] = await pg.evaluate("() => !window.__dttc.ui.isOpen()")
         print(json.dumps(res, ensure_ascii=False, indent=1))
         ok = (len(res['tabs']) == 5 and 'Ausrüstung' in res['gear']['on'] and res['gear']['buy'] > 0 and any('Benötigt' in x for x in res['gear']['locked'])
               and res['mouse'] and any('Stirnlampe' in x for x in res['owned']) and before[0] != sel and json.loads(after) != json.loads(before[1])
-              and res['red'] > 0 and res['build'][0] > 10 and 'Lager' in res['build'][1] and res['closed'])
+              and res['up'] and 'Verbesserung' in res['up'][0] and json.loads(res['up'][1]) and all(res['newparts']) and res['red'] > 0 and res['build'][0] > 10 and 'Lager' in res['build'][1] and res['closed'])
         errs = [l for l in logs if 'PAGEERROR' in l or l.startswith('error')]
         for e in errs[:5]: print('ERR', e[:400])
         print('RESULT', 'OK' if ok and not errs else 'FAIL')

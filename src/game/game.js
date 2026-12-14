@@ -1,6 +1,6 @@
 // Authoritative game state. Every change goes through dispatch(cmd) so that a host
 // can later validate and broadcast the same commands in co-op (host-authoritative).
-import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, skillPrice } from '../data/catalog.js';
+import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, skillPrice, TOOL_UP, toolUpPrice } from '../data/catalog.js';
 import { LAYOUT } from '../world/generator.js';
 import { PERKS, shardsFor } from '../data/catalog.js';
 import { Power, DEMAND, NODE_TYPES } from './power.js';
@@ -30,7 +30,7 @@ export function newState(seed, name) {
     money: 0, day: 1, minute: 8 * 60,
     tools: ['haende'], tool: 'haende', containers: ['haende'], container: null, gear: [],
     items: { leiter: 0, stuetze: 0, baustrahler: 0 }, placed: [], metres: 1, // belts and tracks are counted in metres
-    conts: [], held: null, nextUid: 1,   // container instances: { uid, id, where: 'hand'|'world', x,y,z,yaw, load }
+    conts: [], held: null, nextUid: 1, toolUp: {},   // container instances: { uid, id, where: 'hand'|'world', x,y,z,yaw, load }
     skills: { kraft: 0, ausdauer: 0, tragkraft: 0, laufen: 0, handel: 0, grabtempo: 0, zaehigkeit: 0, erzgespuer: 0, technik: 0, geologe: 0 },
     carry: {}, stamina: 100, health: 100,
     digs: [], stats: { dugKg: 0, soldKg: 0, earned: 0, maxDepth: 0 },
@@ -99,6 +99,7 @@ export function normalizeState(s) {
   delete s.items.station; if (s.known) delete s.known.station;
   for (const k in d.items) if (s.items[k] === undefined) s.items[k] = 0;
   for (const k in d.skills) if (s.skills[k] === undefined) s.skills[k] = 0;
+  if (!s.toolUp) s.toolUp = {};
   if (s.stats.maxDepth === undefined) s.stats.maxDepth = 0;
   if (!s.meta.perks) s.meta.perks = {};
   // pieces you own or have built count as known (stay in the build bar)
@@ -315,9 +316,11 @@ export class Game {
   // lift drive level 0..3 → speed (m/s) and cable length (m)
   liftLevel() { const lv = ['winde4', 'winde3', 'winde2'].find((g) => this.s.gear.includes(g)); return lv ? { winde2: 1, winde3: 2, winde4: 3 }[lv] : 0; }
   beltLevel() { const lv = ['band4', 'band3', 'band2'].find((g) => this.s.gear.includes(g)); return lv ? { band2: 1, band3: 2, band4: 3 }[lv] : 0; }
+  liftElectric() { return this.s.gear.includes('winde_e'); }
   liftDual() { return this.s.gear.includes('korb2'); }
   liftSpec() { return [{ speed: 1.6, max: 120 }, { speed: 3, max: 400 }, { speed: 6, max: 1200 }, { speed: 12, max: 3000 }][this.liftLevel()]; }
-  digInterval(t) { return t.interval * (1 - 0.04 * (this.s.skills.grabtempo || 0)); }
+  toolLvl(id) { return (this.s.toolUp && this.s.toolUp[id]) || 0; }
+  digInterval(t) { return t.interval * (1 - 0.04 * (this.s.skills.grabtempo || 0)) * (1 - TOOL_UP.speedPer * this.toolLvl(t.id)); }
   toughMul() { return 1 - 0.1 * (this.s.skills.zaehigkeit || 0); }
   techMul() { return 1 + 0.05 * (this.s.skills.technik || 0); }
   speedMul() { return 1 + 0.05 * this.s.skills.laufen; }
@@ -420,8 +423,8 @@ export class Game {
         if (free <= 0.0005) return this.fail('full');
         const hf = M.hardness === 1 ? 1 : M.hardness === 2 ? 0.7 : 0.5;
         const sense = BULK.has(mat) || mat === 'erde' || mat === 'lehm' || mat === 'sand' || mat === 'kies' ? 1 : 1 + 0.03 * (s.skills.erzgespuer || 0);
-        const kg = r3(Math.min(free, t.kg * hf * (1 + 0.12 * s.skills.kraft) * (1 + 0.05 * this.perk('bergmann')) * sense));
-        const amount = t.depth * Math.min(1, kg / (t.kg * hf * (1 + 0.12 * s.skills.kraft) * (1 + 0.05 * this.perk('bergmann'))));
+        const kg = r3(Math.min(free, t.kg * hf * (1 + 0.12 * s.skills.kraft) * (1 + 0.05 * this.perk('bergmann')) * (1 + TOOL_UP.kgPer * this.toolLvl(t.id)) * sense));
+        const amount = t.depth * Math.min(1, kg / (t.kg * hf * (1 + 0.12 * s.skills.kraft) * (1 + 0.05 * this.perk('bergmann')) * (1 + TOOL_UP.kgPer * this.toolLvl(t.id))));
         // hole per strike (0.5.90: bigger – the yield in kg stays the same, you just get down faster)
         const R = r3(t.radius * DIG_SIZE.radius), A = amount * DIG_SIZE.depth * (M.hardness === 3 ? 0.8 : 1);
         // built things never vanish: a dig that would take the ground from under one is refused
@@ -473,6 +476,18 @@ export class Game {
         }
         this.tutorialCheck();
         this.emit({ type: 'bought', id: it.id });
+        return { ok: true };
+      }
+      case 'buyToolUp': {
+        if (!this.isOpen()) return this.fail('closed');
+        const tl = TOOLS.find((x) => x.id === cmd.id);
+        const lvl = this.toolLvl(cmd.id);
+        if (!tl || !s.tools.includes(tl.id) || lvl >= TOOL_UP.max) return this.fail('invalid');
+        const p = toolUpPrice(tl, lvl);
+        if (s.money < p) return this.fail('money');
+        s.money = Math.round((s.money - p) * 100) / 100;
+        s.toolUp[tl.id] = lvl + 1;
+        this.emit({ type: 'toolUp', id: tl.id, level: lvl + 1 });
         return { ok: true };
       }
       case 'buySkill': {

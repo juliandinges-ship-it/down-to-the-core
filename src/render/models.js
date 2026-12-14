@@ -193,7 +193,7 @@ export function buildPlaceable(scene, type, opts = {}) {
   if (type === 'eimerzug') { root.dispose(); return buildEimerzug(scene, { ghostMat: ghost }); }
   if (type === 'becherwerk') { root.dispose(); return buildBecherwerk(scene, { ghostMat: ghost, len: opts.len }); }
   if (['generator', 'verteiler', 'windrad', 'akku', 'geothermie'].includes(type)) { root.dispose(); return buildPowerPlaceable(scene, type, ghost); }
-  if (['trichter', 'band', 'sieb', 'pumpe', 'luefter', 'brecher', 'sortierer2', 'sortierer3'].includes(type)) { root.dispose(); return buildLogistics(scene, type, ghost, opts); }
+  if (['trichter', 'band', 'sieb', 'pumpe', 'luefter', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler'].includes(type)) { root.dispose(); return buildLogistics(scene, type, ghost, opts); }
   if (type === 'gleis' || type === 'gleis_kurve' || type === 'lore' || type === 'lok') { root.dispose(); return buildRail(scene, type, ghost, opts.h || 0, opts); }
   if (type === 'tbm') {
     // vertical boring machine: drive unit on top, shield body, rotating cutter head below (origin = ground)
@@ -704,6 +704,29 @@ export function buildLogistics(scene, type, ghost, opts = {}) {
       box('oChuteL', 0.45, 0.04, 0.42, root, [-0.66, 0.38, 0.3], g(D), [0, 0, 0.45], cast);
       for (const z of [0.1, 0.5]) box('oChuteLW', 0.45, 0.08, 0.03, root, [-0.66, 0.42, z], g(D), [0, 0, 0.45], cast);
     }
+  } else if (type === 'zusammen') {
+    // merger (0.5.109): round collecting funnel on a short stand, outlet chute at the front (+z) – belts end over the mouth from any side
+    const O = crushPaint(false), D = m.steelDark, S = m.steel;
+    for (const [x, z] of [[-0.4, -0.4], [0.4, -0.4], [-0.4, 0.4], [0.4, 0.4]]) box('zLeg', 0.07, 0.6, 0.07, root, [x, 0.3, z], g(D), null, cast);
+    box('zRing', 0.9, 0.05, 0.05, root, [0, 0.35, -0.4], g(D), null, cast); box('zRing', 0.9, 0.05, 0.05, root, [0, 0.35, 0.4], g(D), null, cast);
+    const fun = cyl('zFun', 1.9, 0.5, 0.5, root, [0, 0.85, 0], g(O), null, 24, cast); fun.material.backFaceCulling = false;
+    cyl('zRim', 1.95, 1.95, 0.06, root, [0, 1.1, 0], g(S), null, 24, cast);
+    box('zChute', 0.4, 0.08, 0.7, root, [0, 0.52, 0.6], g(D), [0.2, 0, 0], cast);
+    for (const sx of [-0.2, 0.2]) box('zChuteW', 0.03, 0.1, 0.7, root, [sx, 0.58, 0.6], g(D), [0.2, 0, 0], cast);
+  } else if (type === 'teiler') {
+    // splitter (0.5.109): orange box on four legs, input chute at the back (−z), outlets straight on (+z) and right (+x), sorting flap on top
+    const O = crushPaint(false), D = m.steelDark, S = m.steel;
+    for (const sx of [-0.4, 0.4]) for (const z of [-0.4, 0.4]) box('tLeg', 0.08, 0.5, 0.08, root, [sx, 0.25, z], g(D), null, cast);
+    box('tBody', 0.9, 0.5, 0.9, root, [0, 0.72, 0], g(O), null, cast);
+    box('tTop', 0.96, 0.05, 0.96, root, [0, 1.0, 0], g(S), null, cast);
+    box('tFlap', 0.06, 0.05, 0.6, root, [0.12, 1.06, 0], g(D), [0, 0.5, 0], cast);
+    cyl('tKnob', 0.16, 0.16, 0.1, root, [-0.25, 1.08, 0.2], g(D), null, 10, cast);
+    box('tIn', 0.4, 0.06, 0.55, root, [0, 0.72, -0.7], g(D), [-0.25, 0, 0], cast);
+    for (const sx of [-0.2, 0.2]) box('tInW', 0.03, 0.12, 0.55, root, [sx, 0.76, -0.7], g(D), [-0.25, 0, 0], cast);
+    box('tOut', 0.36, 0.05, 0.5, root, [0, 0.5, 0.68], g(D), [0.25, 0, 0], cast);
+    box('tOutR', 0.5, 0.05, 0.36, root, [0.68, 0.5, 0], g(D), [0, 0, -0.25], cast);
+    for (const sx of [-0.18, 0.18]) box('tOutW', 0.03, 0.1, 0.5, root, [sx, 0.54, 0.68], g(D), [0.25, 0, 0], cast);
+    for (const z of [-0.18, 0.18]) box('tOutRW', 0.5, 0.1, 0.03, root, [0.68, 0.54, z], g(D), [0, 0, -0.25], cast);
   } else if (type === 'pumpe') {
     box('pBase', 0.8, 0.08, 0.5, root, [0, 0.04, 0], g(m.steelDark), null, cast);
     cyl('pMotor', 0.32, 0.32, 0.5, root, [-0.15, 0.3, 0], g(pwrMat()), [0, 0, Math.PI / 2], 14, cast);

@@ -2,7 +2,7 @@
 import { t, tn, setLang, getLang } from './i18n.js';
 import { icon } from './icons.js';
 import { VERSION } from '../version.js';
-import { TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, skillPrice, PERKS, PRESTIGE_DEPTH } from '../data/catalog.js';
+import { TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, skillPrice, TOOL_UP, toolUpPrice, PERKS, PRESTIGE_DEPTH } from '../data/catalog.js';
 import { prestigeDraft, buyPerk } from '../game/game.js';
 import { BINDING_ORDER } from '../core/input.js';
 
@@ -13,11 +13,11 @@ export const SHOP_SHORT = {
   taschenlampe: ['Licht für Nacht und Stollen', 'Light for night and tunnels'], grund1: ['Fläche 33 × 31 m (bisher 25 × 25)', 'Area 33 × 31 m (was 25 × 25)'], grund2: ['Fläche 41 × 37 m', 'Area 41 × 37 m'], grund3: ['Fläche 48 × 37 m (größte Stufe)', 'Area 48 × 37 m (largest)'],
   kuehl1: ['Hitzeschutz bis 75 °C (ca. 1.700 m)', 'Heat protection to 75 °C (about 1,700 m)'], kuehl2: ['Hitzeschutz bis zum Erdkern', 'Heat protection down to the core'],
   band2: ['Bänder & Siebe 30 kg/s (×2)', 'Belts & sieves 30 kg/s (×2)'], band3: ['Bänder & Siebe 60 kg/s (×4)', 'Belts & sieves 60 kg/s (×4)'], band4: ['Bänder & Siebe 120 kg/s (×8)', 'Belts & sieves 120 kg/s (×8)'],
-  winde2: ['Aufzug 3 m/s · 800 kg · 400 m', 'Lift 3 m/s · 800 kg · 400 m'], winde3: ['Aufzug 6 m/s · 2.000 kg · 1.200 m', 'Lift 6 m/s · 2,000 kg · 1,200 m'], winde4: ['Aufzug 12 m/s · 5.000 kg · bis zum Kern', 'Lift 12 m/s · 5,000 kg · to the core'], korb2: ['+1 Korb · Dauerbetrieb', '+1 cage · continuous'],
+  winde2: ['Aufzug 3 m/s · 800 kg · 400 m', 'Lift 3 m/s · 800 kg · 400 m'], winde3: ['Aufzug 6 m/s · 2.000 kg · 1.200 m', 'Lift 6 m/s · 2,000 kg · 1,200 m'], winde4: ['Aufzug 12 m/s · 5.000 kg · bis zum Kern', 'Lift 12 m/s · 5,000 kg · to the core'], winde_e: ['Strom: +50 % Tempo & Ladung, 2 s Pause', 'Power: +50 % speed & load, 2 s pause'], korb2: ['+1 Korb · Dauerbetrieb', '+1 cage · continuous'],
   leiter: ['3 m zum Klettern', '3 m to climb'], stuetze: ['sichert die Decke ca. 3 m', 'secures the ceiling about 3 m'], baustrahler: ['leuchtet Gruben aus', 'lights up pits'], grubenlampe: ['Licht im Stollen, ca. 7 m', 'tunnel light, about 7 m'],
   trichter: ['Sammelpunkt · 400 kg', 'collection point · 400 kg'], gleis: ['für Loren und Lok', 'for carts and loco'], lore: ['fasst 500 kg', 'holds 500 kg'], lok: ['zieht Loren automatisch · ⚡ 8 kW', 'pulls carts automatically · ⚡ 8 kW'],
   band: ['15 kg/s', '15 kg/s'], steilband: ['12 kg/s · 30–80° steil', '12 kg/s · 30–80° steep'], schwerband: ['60 kg/s · ⚡ 5 kW je 20 m', '60 kg/s · ⚡ 5 kW per 20 m'],
-  sieb: ['trennt Wertvolles vom Gestein', 'separates valuables from rock'], brecher: ['holt Resterz aus Gestein · ⚡ 10 kW', 'gets ore out of rock · ⚡ 10 kW'], sortierer2: ['2 Ausgänge · ⚡ 3 kW', '2 outputs · ⚡ 3 kW'], sortierer3: ['3 Ausgänge · ⚡ 4 kW', '3 outputs · ⚡ 4 kW'],
+  sieb: ['trennt Wertvolles vom Gestein', 'separates valuables from rock'], brecher: ['holt Resterz aus Gestein · ⚡ 10 kW', 'gets ore out of rock · ⚡ 10 kW'], zusammen: ['mehrere Bänder zu einem · 60 kg/s', 'merges belts into one · 60 kg/s'], teiler: ['aus einem Band zwei · 50/50, Seite, Filter', 'one belt into two · 50/50, side, filter'], sortierer2: ['2 Ausgänge · ⚡ 3 kW', '2 outputs · ⚡ 3 kW'], sortierer3: ['3 Ausgänge · ⚡ 4 kW', '3 outputs · ⚡ 4 kW'],
   pumpe: ['pumpt Wasser ab (ab ~250 m) · ⚡ 6 kW', 'pumps water out (from ~250 m) · ⚡ 6 kW'], luefter: ['frische Luft 40 m (ab ~450 m) · ⚡ 4 kW', 'fresh air 40 m (from ~450 m) · ⚡ 4 kW'], tbm: ['bohrt bis 63 kg/s zum Kern · ⚡ 40 kW', 'drills up to 63 kg/s to the core · ⚡ 40 kW'],
   generator: ['⚡ 15 kW aus Kohle', '⚡ 15 kW from coal'], windrad: ['⚡ bis 20 kW, je nach Wind', '⚡ up to 20 kW, depending on wind'], akku: ['1 kWh · gibt bis 25 kW ab', '1 kWh · delivers up to 25 kW'], geothermie: ['⚡ 120 kW, ab 1.000 m', '⚡ 120 kW, from 1,000 m'], verteiler: ['verbindet Strom bis 30 m', 'links power up to 30 m'],
   eimerzug: ['200-kg-Eimer · Seil bis 40 m', '200 kg bucket · rope to 40 m'], becherwerk: ['22 kg/s senkrecht · ⚡ 6 kW', '22 kg/s vertical · ⚡ 6 kW'], aufzug: ['Seilwinde · Schacht hoch und runter', 'winch · up and down the shaft'],
@@ -184,6 +184,15 @@ export class UI {
           if (s.tools.includes(it.id)) owned.push({ id: it.id, name: tn(it.name), act: s.tool === it.id ? null : () => act({ type: 'equip', id: it.id }), actTxt: s.tool === it.id ? t('equipped') : t('equip') });
           else buy.push({ id: it.id, name: tn(it.name), eff, desc: eff, price: it.price, onBuy: () => act({ type: 'buyTool', id: it.id }) });
         }
+        // upgrades of owned tools (0.5.109): +10 % yield and −5 % pause per level, 3 levels
+        const solo = s.tools.length <= 1;
+        for (const it of TOOLS) {
+          if (!s.tools.includes(it.id) || (it.id === 'haende' && !solo)) continue;
+          const lv = (s.toolUp && s.toolUp[it.id]) || 0;
+          if (lv >= TOOL_UP.max) continue;
+          const uef = L(`+${Math.round(TOOL_UP.kgPer * 100)} % Abbaumenge · −${Math.round(TOOL_UP.speedPer * 100)} % Pause`, `+${Math.round(TOOL_UP.kgPer * 100)} % yield · −${Math.round(TOOL_UP.speedPer * 100)} % pause`);
+          buy.push({ id: 'up_' + it.id, ico: it.id, name: `${tn(it.name)}: ${L('Verbesserung', 'Upgrade')}`, lvl: `${lv} / ${TOOL_UP.max}`, eff: uef, desc: uef, price: toolUpPrice(it, lv), onBuy: () => act({ type: 'buyToolUp', id: it.id }) });
+        }
       } else if (tab === 'transport') {
         for (const it of CONTAINERS) {
           if (s.containers.includes(it.id)) owned.push({ id: it.id, name: tn(it.name) });
@@ -221,7 +230,7 @@ export class UI {
       for (const c of buy) {
         const sel = c.id === this._shopSel;
         const el = h('div', 'scard' + (sel ? ' sel' : ''));
-        el.innerHTML = `<div class="top"><div class="ico">${icon(c.id)}</div><div class="tx"><div class="nm">${c.name}${c.lvl ? ` <span class="lvl">${t('level')} ${c.lvl}</span>` : ''}</div><div class="ef">${c.eff || ''}</div>${c.stock ? `<div class="stk">${c.stock}</div>` : ''}</div></div><div class="bot"><span class="pr ${s.money >= c.price ? '' : 'no'}">${c.price > 0 ? eur(c.price) : L('kostenlos', 'free')}</span></div>`;
+        el.innerHTML = `<div class="top"><div class="ico">${icon(c.ico || c.id)}</div><div class="tx"><div class="nm">${c.name}${c.lvl ? ` <span class="lvl">${t('level')} ${c.lvl}</span>` : ''}</div><div class="ef">${c.eff || ''}</div>${c.stock ? `<div class="stk">${c.stock}</div>` : ''}</div></div><div class="bot"><span class="pr ${s.money >= c.price ? '' : 'no'}">${c.price > 0 ? eur(c.price) : L('kostenlos', 'free')}</span></div>`;
         el.title = c.desc ? c.desc.replace(/\{k:[a-z0-9]+\}/gi, '') : '';
         const bt = h('button', 'buy', open ? (s.money >= c.price ? t('buy') : L('Zu wenig Geld', 'Not enough money')) : L('Geschlossen', 'Closed'));
         bt.disabled = !c.can; bt.onclick = (e) => { e.stopPropagation(); this._shopSel = c.id; c.onBuy(); };
@@ -422,6 +431,34 @@ export class UI {
       const sw = h('button', 'buy big ghost', de ? 'Blickrichtung wechseln' : 'Switch view'); sw.onclick = () => { if (data.swap) { this.close(); data.swap(); } };
       const ok = h('button', 'buy big', 'OK'); ok.onclick = () => this.close();
       btns.append(sw, ok); b.appendChild(btns);
+    }, onClose);
+  }
+
+  // splitter (0.5.109): mode buttons + (by material) the tick list for the side outlet
+  openSplitter(game, p, onClose) {
+    const de = getLang() === 'de';
+    if (!p.sel) p.sel = { L: [], R: [] };
+    const found = game.s.stats.found || {};
+    const mats = Object.keys(MATERIALS).filter((m) => MATERIALS[m].price > 0 && (found[m] || ['erde', 'lehm', 'kohle', 'schotter'].includes(m)));
+    const MODES = [[de ? '50 / 50' : '50 / 50', de ? 'Abwechselnd geradeaus und zur Seite' : 'Alternating straight and to the side'], [de ? 'Nur geradeaus' : 'Straight only', de ? 'Seitlicher Ausgang zu' : 'Side outlet closed'], [de ? 'Nur zur Seite' : 'Side only', de ? 'Geradeaus-Ausgang zu' : 'Straight outlet closed'], [de ? 'Nach Material' : 'By material', de ? 'Abgehakte Materialien gehen zur Seite, alles andere geradeaus' : 'Ticked materials go to the side, everything else straight on']];
+    this.openPanel('sorter', tn(PLACEABLES.find((x) => x.id === 'teiler').name), de ? 'Wie soll das Band geteilt werden?' : 'How should the belt be split?', (b) => {
+      const cur = p.mode || 0, row = h('div', 'menubtns');
+      MODES.forEach(([nm], i) => { const bt = h('button', 'buy' + (i === cur ? '' : ' ghost'), nm); bt.onclick = () => { p.mode = i; this.refresh(); }; row.appendChild(bt); });
+      b.appendChild(row);
+      b.appendChild(h('p', 'hint', MODES[cur][1]));
+      if (cur === 3) {
+        const tbl = h('table', 'sorttbl');
+        tbl.innerHTML = `<tr><th></th><th>Material</th><th>${de ? 'Seite ▶' : 'Side ▶'}</th></tr>`;
+        for (const m of mats) {
+          const tr = h('tr'); tr.innerHTML = `<td class="ico">${icon(m)}</td><td>${tn(MATERIALS[m].name)}</td>`;
+          const td = h('td'), cb = h('input'); cb.type = 'checkbox'; cb.checked = p.sel.R.includes(m);
+          cb.onchange = () => { p.sel.R = p.sel.R.filter((x) => x !== m); if (cb.checked) p.sel.R.push(m); this.refresh(); };
+          td.appendChild(cb); tr.appendChild(td); tbl.appendChild(tr);
+        }
+        b.appendChild(tbl);
+      }
+      const ok = h('button', 'buy big', 'OK'); ok.onclick = () => this.close();
+      const btns = h('div', 'menubtns'); btns.appendChild(ok); b.appendChild(btns);
     }, onClose);
   }
 

@@ -11,6 +11,7 @@ export const LOGI = {
   sieveRate: 18,    // kg/s a sieve processes
   crushRate: 12,    // kg/s a stone crusher processes
   steilRate: 12,    // kg/s a steep (cleated) belt moves
+  junctionRate: 60, // kg/s a merger / splitter passes (so it never limits a heavy-duty belt)
   heavyRate: 60,    // kg/s a heavy-duty belt moves (needs power: DEMAND.schwerband per 20 m)
   becherRate: 22,   // kg/s a bucket elevator lifts (needs power)
   liftCap: [400, 800, 2000, 5000], // platform load by lift drive level
@@ -30,6 +31,10 @@ export function ports(p) {
     // hopper: round mouth on top takes from every side (belts, steep belts, elevator heads, TBM …), one outlet at the front
     case 'trichter': return { in: { x: p.x, y: p.y + 0.5, z: p.z, r: HOPPER_REACH }, out: { x: p.x + dx * 0.9, y: p.y, z: p.z + dz * 0.9 } };
     case 'band': { const hh = (p.h || 0) / 2, hl = (p.len || 2) / 2; return { in: { x: p.x - dx * hl, y: p.y - hh, z: p.z - dz * hl }, out: { x: p.x + dx * hl, y: p.y + hh, z: p.z + dz * hl } }; }
+    // merger (0.5.109): round mouth takes belts from every side, one outlet at the front
+    case 'zusammen': return { in: { x: p.x, y: p.y + 0.3, z: p.z, r: MERGE_REACH }, out: { x: p.x + dx * 0.9, y: p.y, z: p.z + dz * 0.9 } };
+    // splitter (0.5.109): input at the back, outlets straight on and to the right
+    case 'teiler': return { in: { x: p.x - dx * 0.9, y: p.y, z: p.z - dz * 0.9 }, out: { x: p.x + dx * 0.9, y: p.y, z: p.z + dz * 0.9 }, R: { x: p.x + dz * 0.9, y: p.y, z: p.z - dx * 0.9 } };
     case 'sieb': return { in: { x: p.x - dx * 0.8, y: p.y, z: p.z - dz * 0.8 }, out: { x: p.x + dx * 0.8, y: p.y, z: p.z + dz * 0.8 }, R: { x: p.x + dz * 0.95, y: p.y, z: p.z - dx * 0.95 } };
     case 'brecher': return { in: { x: p.x - dx * 0.95, y: p.y, z: p.z - dz * 0.95 }, out: { x: p.x + dx * 0.95, y: p.y, z: p.z + dz * 0.95 } };
     case 'sortierer2': case 'sortierer3': {
@@ -48,10 +53,11 @@ export function ports(p) {
     default: return {};
   }
 }
+export const MERGE_REACH = 1.1, MERGE_DOCK = 0.8; // merger mouth: belts end 0.8 m from its centre
 export const HOPPER_REACH = 1.25, HOPPER_DOCK = 0.8; // an output ending within 1.25 m of the hopper centre drops into its mouth; belts built to it stop 0.8 m short
 export const PIT_REACH = 2.0;   // a belt/output ending within 2 m of the pit centre drops onto its grate
 export const PIT_DOCK = 0.8;    // docked belts end 0.8 m from the centre, over the grate
-export const capOf = (p) => ({ trichter: LOGI.hopperCap, band: LOGI.beltCap * (p.len || 2) / 2 * (p.heavy ? 4 : 1), sieb: LOGI.sieveCap, abwurf: LOGI.pitCap, tbm: LOGI.tbmCap, becherwerk: LOGI.becherCap, lore: 500, brecher: 150, sortierer2: 100, sortierer3: 100 }[p.t] || 0);
+export const capOf = (p) => ({ trichter: LOGI.hopperCap, band: LOGI.beltCap * (p.len || 2) / 2 * (p.heavy ? 4 : 1), sieb: LOGI.sieveCap, abwurf: LOGI.pitCap, tbm: LOGI.tbmCap, becherwerk: LOGI.becherCap, lore: 500, brecher: 150, sortierer2: 100, sortierer3: 100, zusammen: 100, teiler: 100 }[p.t] || 0);
 export const MACHINES = new Set(['brecher', 'sortierer2', 'sortierer3', 'becherwerk']);
 // stone crusher: what it gets out of a host rock (share of the mass); loose soil becomes gravel
 export const CRUSH = {
@@ -96,7 +102,7 @@ export class Logistics {
   constructor(game, lifts) { this.game = game; this.lifts = lifts; this.sellT = 0; this.flow = new Map(); }
 
   nodes() {
-    const N = this.game.s.placed.filter((p) => ['trichter', 'band', 'sieb', 'abwurf', 'tbm', 'lore', 'brecher', 'sortierer2', 'sortierer3', 'generator', 'becherwerk'].includes(p.t));
+    const N = this.game.s.placed.filter((p) => ['trichter', 'band', 'sieb', 'abwurf', 'tbm', 'lore', 'brecher', 'sortierer2', 'sortierer3', 'generator', 'becherwerk', 'zusammen', 'teiler'].includes(p.t));
     if (this.game.pit) N.push(this.game.pit); // the fixed drop pit at the buyer (not a placed object)
     return N;
   }
@@ -152,12 +158,12 @@ export class Logistics {
   deliver(p, tgt, rate, filter, transform) {
     if (tgt.lift && tgt.cage2) {
       const L = tgt.lift; if (!L.p.load2) L.p.load2 = {};
-      const k = this.move(p.load, L.p.load2, this.liftCap(), rate, filter);
+      const k = this.move(p.load, L.p.load2, this.liftCap(L), rate, filter);
       if (k > 0) L.lastFeed2 = 0;
       return k;
     }
     if (tgt.lift) {
-      const k = this.move(p.load, tgt.lift.p.load, this.liftCap(), rate, filter);
+      const k = this.move(p.load, tgt.lift.p.load, this.liftCap(tgt.lift), rate, filter);
       if (k > 0) { tgt.lift.fedAt = tgt.lift.y; tgt.lift.lastFeed = 0; }
       return k;
     }
@@ -174,7 +180,9 @@ export class Logistics {
     return k;
   }
   beltMul() { return [1, 2, 4, 8][this.game.beltLevel ? this.game.beltLevel() : 0]; }
-  liftCap() { return LOGI.liftCap[this.game.liftLevel ? this.game.liftLevel() : 0]; }
+  // electric continuous drive (0.5.109): +50 % load while the lift has power
+  liftCap(L) { return LOGI.liftCap[this.game.liftLevel ? this.game.liftLevel() : 0] * (L && this.game.liftElectric && this.game.liftElectric() && L.epow !== false ? 1.5 : 1); }
+  liftWait(L) { return this.game.liftElectric && this.game.liftElectric() && L.epow !== false ? 2 : 6; }
 
   // move a share of `from` into `to` (up to `kg`, respecting capacity); returns moved kg
   move(from, to, cap, kg, filter) {
@@ -197,7 +205,14 @@ export class Logistics {
     const s = this.game.s, nodes = this.nodes();
     this.flow.clear();
     for (const p of nodes) if (!p.load) p.load = {};
-    for (const L of this.lifts()) if (!L.p.load) L.p.load = {};
+    for (const L of this.lifts()) {
+      if (!L.p.load) L.p.load = {};
+      // electric drive: draws power only while moving or carrying a load; optimistic while idle
+      if (this.game.liftElectric && this.game.liftElectric() && this.game.powerUse) {
+        const busy = L.target !== null || sum(L.p.load) > 0 || sum(L.p.load2 || {}) > 0;
+        L.epow = busy ? !!this.game.powerUse(L.p, L.p.x, L.p.y, L.p.z, DEMAND.aufzug) : (L.epow !== false);
+      } else L.epow = false;
+    }
     // the order rotates every tick, so several feeders share a hopper's room fairly (nobody starves)
     const rot = nodes.length > 1 ? (this._rot = ((this._rot || 0) + 1) % nodes.length) : 0;
     const order = rot ? nodes.slice(rot).concat(nodes.slice(0, rot)) : nodes;
@@ -207,7 +222,7 @@ export class Logistics {
       p.out = tgt ? (tgt.node ? 'node' : 'lift') : null;
       if (sum(p.load) <= 0) continue;
       if (p.t === 'trichter' && p.shut) continue; // gate closed: the hopper only collects
-      let rate = (p.t === 'sieb' ? LOGI.sieveRate : p.t === 'becherwerk' ? LOGI.becherRate : p.steil ? LOGI.steilRate : p.heavy ? LOGI.heavyRate : LOGI.beltRate) * this.beltMul() * dt;
+      let rate = (p.t === 'zusammen' || p.t === 'teiler' ? LOGI.junctionRate : p.t === 'sieb' ? LOGI.sieveRate : p.t === 'becherwerk' ? LOGI.becherRate : p.steil ? LOGI.steilRate : p.heavy ? LOGI.heavyRate : LOGI.beltRate) * this.beltMul() * dt;
       // heavy-duty belts run on power (5 kW per 20 m); without power they stand still, the load stays on them
       if (p.heavy) {
         const ok = this.game.powerUse ? this.game.powerUse(p, p.x, p.y, p.z, DEMAND.schwerband * Math.max(0.25, (p.len || 2) / 20)) : {};
@@ -231,6 +246,23 @@ export class Logistics {
         if (side) moved += this.deliver(p, side, rate, (m) => BULK.has(m));
         else { let bulk = 0; for (const m in p.load) if (BULK.has(m)) { bulk += p.load[m]; delete p.load[m]; } if (bulk) p.sieved = r3((p.sieved || 0) + bulk); }
         if (tgt) moved += this.deliver(p, tgt, rate, (m) => !BULK.has(m));
+      } else if (p.t === 'teiler') {
+        // splitter: mode 0 = alternate 50/50, 1 = straight on only, 2 = side only, 3 = ticked materials to the side, rest straight
+        const tr = this.targetOf(p, nodes, 'R'), mode = p.mode || 0;
+        p.sides = [false, !!tr];
+        if (mode === 1) { if (tgt) moved += this.deliver(p, tgt, rate); }
+        else if (mode === 2) { if (tr) moved += this.deliver(p, tr, rate); }
+        else if (mode === 3) {
+          const R = new Set((p.sel || {}).R || []);
+          if (tr) moved += this.deliver(p, tr, rate, (m) => R.has(m));
+          if (tgt) moved += this.deliver(p, tgt, rate, (m) => !R.has(m));
+        } else {
+          // 50/50: each outlet gets half; what one cannot take (full or missing) goes to the other
+          p.flip = !p.flip;
+          const first = p.flip ? tr : tgt, second = p.flip ? tgt : tr;
+          if (first && second) { const k = first ? this.deliver(p, first, rate / 2) : 0; moved += k + this.deliver(p, second, rate - k); }
+          else if (first || second) moved += this.deliver(p, first || second, rate);
+        }
       } else if (p.t === 'sortierer2' || p.t === 'sortierer3') {
         // ticked materials leave at the side(s), everything else goes straight on
         const sel = p.sel || {}, L = new Set(sel.L || []), R = new Set(sel.R || []);
@@ -303,7 +335,7 @@ export class Logistics {
       // second cage: the empty cage goes down while the loaded one comes up (they swap at the end of the trip)
       if (this.game.liftDual && this.game.liftDual() && L.fedAt !== undefined && L.fedAt < -0.05) {
         const l2 = sum(L.p.load2 || {});
-        if (load <= 0.01 && (l2 >= this.liftCap() * 0.95 || (l2 > 0 && L.lastFeed2 > 6))) { L.dual = true; return L.fedAt; }
+        if (load <= 0.01 && (l2 >= this.liftCap(L) * 0.95 || (l2 > 0 && L.lastFeed2 > this.liftWait(L)))) { L.dual = true; return L.fedAt; }
         return null;
       }
       if (load <= 0.01 && L.fedAt !== undefined && L.fedAt < -0.05) return L.fedAt; // empty → back down
@@ -311,7 +343,7 @@ export class Logistics {
     }
     // standing empty somewhere else than at the feeder → go there
     if (load <= 0.01 && L.fedAt !== undefined && Math.abs(L.y - L.fedAt) > 0.3 && !(L.lastFeed < 3) && L.idle > 20) return L.fedAt; // after 20 s, so a player who called it can still board
-    if (load >= this.liftCap() * 0.95 || (load > 0 && L.lastFeed > 6)) return 0;
+    if (load >= this.liftCap(L) * 0.95 || (load > 0 && L.lastFeed > this.liftWait(L))) return 0;
     return null;
   }
 }

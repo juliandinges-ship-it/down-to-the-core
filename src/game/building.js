@@ -3,16 +3,16 @@ import { buildPlaceable, LADDER, LIFT, setLiftGeometry, setEimerGeometry, EIMER,
 import { addCaster, removeCaster } from '../render/geo.js';
 import { PLACEABLES } from '../data/catalog.js';
 import { RAIL, isTrack, isVehicle, openEnds, placeFrom, pieceLen, pointAt, nearest, connectedTrack, buildNet, railLeg, railLegTo } from './rails.js';
-import { ports, capOf, PIT_REACH, PIT_DOCK, HOPPER_REACH, HOPPER_DOCK } from './logistics.js';
+import { ports, capOf, PIT_REACH, PIT_DOCK, HOPPER_REACH, HOPPER_DOCK, MERGE_REACH, MERGE_DOCK } from './logistics.js';
 const LIFT_EDGE = 1.15; // a belt leaving a lift top starts this far from the shaft centre
 import { PLACEABLES as PL_ALL } from '../data/catalog.js';
 import { PortView, PORT_COL } from '../render/portview.js';
-const STATIC_TYPES = new Set(['band', 'becherwerk', 'trichter', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'pumpe', 'luefter', 'generator', 'verteiler', 'akku', 'geothermie', 'stuetze', 'leiter', 'grubenlampe']); // (baustrahler not: its light hangs on the lamp head part)
+const STATIC_TYPES = new Set(['band', 'becherwerk', 'trichter', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'pumpe', 'luefter', 'generator', 'verteiler', 'akku', 'geothermie', 'stuetze', 'leiter', 'grubenlampe']); // (baustrahler not: its light hangs on the lamp head part)
 // flat or small pieces: no shadow (each caster is drawn once more per shadow cascade)
 const NO_SHADOW = new Set(['band', 'gleis', 'gleis_kurve', 'grubenlampe', 'verteiler', 'leiter']);
 export const BUILD_GROUPS = [
   { id: 'ausbau', items: ['leiter', 'stuetze', 'baustrahler', 'grubenlampe'] },
-  { id: 'foerderung', items: ['eimerzug', 'aufzug', 'becherwerk', 'trichter', 'band', 'schwerband', 'steilband', 'sieb', 'brecher', 'sortierer2', 'sortierer3'] },
+  { id: 'foerderung', items: ['eimerzug', 'aufzug', 'becherwerk', 'trichter', 'band', 'schwerband', 'steilband', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler'] },
   { id: 'bahn', items: ['gleis', 'lore', 'lok'] },
   { id: 'strom', items: ['generator', 'verteiler', 'windrad', 'akku', 'geothermie'] },
   { id: 'sonstiges', items: ['pumpe', 'luefter', 'tbm'] },
@@ -22,7 +22,7 @@ export const ROUTE_MAX = 60; // metres per click
 export const STEIL_MIN_DEG = 30, STEIL_MAX_DEG = 80; // steep belt: angle range
 const ROUTE = new Set(['gleis', 'band', 'schwerband', 'steilband']); // built as a route: click start, click target
 const BECHER_MAX = 60;
-const FLOW_TYPES = new Set(['trichter', 'band', 'becherwerk', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'tbm']);
+const FLOW_TYPES = new Set(['trichter', 'band', 'becherwerk', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'tbm']);
 
 // lamp normal packed into the placed object's h field (keeps the save format unchanged)
 const encodeNormal = (n) => Math.round((n[0] + 1) * 50) * 10201 + Math.round((n[1] + 1) * 50) * 101 + Math.round((n[2] + 1) * 50);
@@ -114,7 +114,7 @@ export class Builder {
     if (p.t === 'stuetze') { o.collider = { x: p.x, z: p.z, r: 0.12, prop: true }; this.col.push(o.collider); }
     if (p.t === 'tbm') { o.collider = { x: p.x, z: p.z, r: 1.4, prop: true }; this.col.push(o.collider); }
     if (p.t === 'becherwerk') { o.collider = { x: p.x, z: p.z, r: 0.6, prop: true }; this.col.push(o.collider); }
-    if (['trichter', 'sieb', 'pumpe', 'luefter', 'brecher', 'sortierer2', 'sortierer3'].includes(p.t)) { o.collider = { x: p.x, z: p.z, r: p.t === 'brecher' ? 0.85 : 0.6, prop: true }; this.col.push(o.collider); }
+    if (['trichter', 'sieb', 'pumpe', 'luefter', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler'].includes(p.t)) { o.collider = { x: p.x, z: p.z, r: p.t === 'brecher' ? 0.85 : 0.6, prop: true }; this.col.push(o.collider); }
     if (p.t === 'band') {
       // the belt is an obstacle: walk around it, jump over it or crouch underneath where there is room (pieces of ≤ 1.5 m follow its slope)
       o.colliders = p.steil ? [] : beltColliders(p); for (const c of o.colliders) this.col.push(c);
@@ -369,9 +369,9 @@ export class Builder {
       for (const q of nodes) {
         if (q.t === 'generator' || q.t === 'lore' || (q.t === 'band' && fed.has(q))) continue;
         const i = ports(q).in; if (!i) continue;
-        if (q.t === 'abwurf' || q.t === 'trichter') {
-          // Annahme / hopper: aim anywhere on (or next to) the grate or mouth – the belt ends over it, coming from whichever side the start is
-          const R = q.t === 'abwurf' ? PIT_REACH : HOPPER_REACH, D = q.t === 'abwurf' ? PIT_DOCK : HOPPER_DOCK;
+        if (q.t === 'abwurf' || q.t === 'trichter' || q.t === 'zusammen') {
+          // Annahme / hopper / merger: aim anywhere on (or next to) the grate or mouth – the belt ends over it, coming from whichever side the start is
+          const R = q.t === 'abwurf' ? PIT_REACH : q.t === 'zusammen' ? MERGE_REACH : HOPPER_REACH, D = q.t === 'abwurf' ? PIT_DOCK : q.t === 'zusammen' ? MERGE_DOCK : HOPPER_DOCK;
           const d = Math.max(0, Math.hypot(i.x - E.x, i.z - E.z) - R) + Math.max(0, Math.abs(i.y - E.y) - 1.5);
           if (d < bd) { const ax = S.x - i.x, az = S.z - i.z, al = Math.hypot(ax, az) || 1; bd = d; best = { x: i.x + ax / al * D, y: i.y, z: i.z + az / al * D, t: q.t }; }
           continue;
@@ -1003,7 +1003,7 @@ export class Builder {
       const L = o.lift, p = L.p;
       if (L.target !== null) {
         const onIt = this.liftAt(ctrl.x, ctrl.y, ctrl.z) === o;
-        const spd = this.game.liftSpec ? this.game.liftSpec().speed : LIFT.speed;
+        const spd = (this.game.liftSpec ? this.game.liftSpec().speed : LIFT.speed) * (this.game.liftElectric && this.game.liftElectric() && L.epow !== false ? 1.5 : 1);
         // ease in/out over the last metre so starts and stops are not abrupt
         const left = Math.abs(L.target - L.y);
         const step = Math.sign(L.target - L.y) * Math.min(left, spd * dt * Math.max(0.25, Math.min(1, left / 1.2)));

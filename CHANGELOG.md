@@ -27,6 +27,14 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.109 – Werkzeug-Upgrades, Zusammenführer + Teiler, Elektro-Antrieb für Aufzüge
+- **Werkzeug-Upgrades:** Im Laden (Reiter Werkzeuge → „Zu kaufen“) kann jedes besessene Werkzeug in 3 Stufen verbessert werden: je Stufe **+10 % Abbaumenge** und **−5 % Pause** zwischen den Schlägen. Preis: 40 % des Werkzeugpreises, jede Stufe ×1,6 (Spaten z. B. 96 / 154 / 246 €). Befehl `buyToolUp`, Stand `toolUp` (alte Spielstände laufen unverändert). Fähigkeiten hatten schon 3–10 Stufen und bleiben so
+- **Zusammenführer (150 €, Gruppe Förderung):** mehrere Förderbänder enden von jeder Seite über dem runden Mund, vorne geht ein Band ab. Kein Strom, bis 60 kg/s (bremst das Schwerlastband nicht), 100 kg Puffer
+- **Teiler (150 €, Gruppe Förderung):** aus einem Band zwei – Eingang hinten, Ausgänge geradeaus und rechts. Mit E einstellbar: **50/50** abwechselnd (ist ein Ausgang voll oder fehlt er, geht alles auf den anderen), **nur geradeaus**, **nur zur Seite**, **nach Material** (abgehakte Materialien gehen zur Seite). Kein Strom, bis 60 kg/s
+- **Aufzug: Elektro-Dauerantrieb** (Ausrüstung, 40.000 €, braucht die Elektrowinde): mit Strom (8 kW, nur beim Fahren/Beladen) **+50 % Tempo, +50 % Ladung pro Fahrt**, Start schon nach 2 s Pause statt 6 s. Ohne Strom fahren die Aufzüge wie vorher
+- Tests: `werkzeugup` (8), `teiler` (8), `aufzugstrom` (7); `smoke_shop` prüft Upgrade-Karte und neue Bauteile
+- Nicht gemacht: niedrigeres Bandgestell (die Bandhöhe hängt an allen Maschinen – erst Bild zeigen)
+
 ### 0.5.108 – Neuer Laden (nach Julians Entwurf)
 - **5 Reiter über die volle Breite** (56 px hoch): Werkzeuge, Behälter, Bauteile, **Ausrüstung** (neu – Aufzug-Antriebe, Bandmotoren, zweiter Förderkorb, Grundstück, Kühlweste, Stirnlampe; vorher alles unter „Werkzeuge“), Fähigkeiten. Tasten **1–5** springen direkt hin.
 - Abschnitte **„Zu kaufen“** (Kartenraster mit kurzer Effekt-Zeile wie „60 kg/s · ⚡ 5 kW je 20 m“, Preis rot und „Zu wenig Geld“, wenn es nicht reicht), **„Noch gesperrt“** (Schloss + „Benötigt: …“ – zeigt jetzt alle späteren Stufen) und **„Im Besitz“** (kompakte Schildchen; Werkzeuge dort ausrüsten).
