@@ -337,6 +337,7 @@ async function buildGame(state) {
     if (ev.type === 'coupled') { ui.toast(t('coupled'), 'good'); sfx.liftClunk(); }
     if (ev.type === 'bagger' && ev.done) ui.toast(t('bgDone'), 'good');
     if (ev.type === 'tbm' && ev.core) ui.toast(t('tbmCore'), 'good');
+    if (ev.type === 'ach') { ui.toast(`🏆 ${t('achDone')}: ${ev.ach.name[settings.lang === 'en' ? 'en' : 'de']}${ev.ach.money ? ' · +' + eur(ev.ach.money) : ''}${ev.ach.shards ? ' · +' + ev.ach.shards + ' ' + t('shards') : ''}`, 'good'); sfx.coins(); }
     if (ev.type === 'goal') { ui.toast(`✓ ${t('goalDone')}${ev.goal.reward ? ' · +' + eur(ev.goal.reward) : ''}`, 'good'); sfx.coins(); }
   });
   const builder = new Builder(scene, grid, game, colliders);
@@ -542,10 +543,11 @@ async function buildGame(state) {
     }, relockAfterClose);
   };
   ui.onPrestige = openPrestige;
+  let achT = 0;
   const openMenu = () => {
     menuOpen = true;
     ui.openMenu({
-      save: doSave, input,
+      save: doSave, input, game,
       settingsChanged: (k) => {
         if (k === 'volume') setVolume(settings.volume);
         if (k === 'view') camera.mode = settings.view === 'tp' ? 'tp' : 'fp';
@@ -693,7 +695,7 @@ async function buildGame(state) {
       const onP = builder.liftAt(ctrl.x, ctrl.y, ctrl.z);
       for (const o of builder.lifts()) { if (o === onP) continue; const tgt = logi.autoTarget(o.lift, dt); if (tgt !== null) builder.callLift(o, tgt); }
     }
-    if (playing || !ui.isOpen()) { game.tbmTick(dt); game.baggerTick(dt); rails.tick(dt); }
+    if (playing || !ui.isOpen()) { game.tbmTick(dt); game.baggerTick(dt); rails.tick(dt); achT += dt; if (achT >= 1) { achT = 0; game.achCheck(); } }
     builder.syncRail();
     builder.syncTbm(dt); builder.syncBagger(dt);
     builder.animateBelts(dt, logi.flow, lumpMat);

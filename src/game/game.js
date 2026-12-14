@@ -3,6 +3,7 @@
 import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, skillPrice, TOOL_UP, toolUpPrice } from '../data/catalog.js';
 import { LAYOUT } from '../world/generator.js';
 import { PERKS, shardsFor } from '../data/catalog.js';
+import { ACHIEVEMENTS } from '../data/achievements.js';
 import { Power, DEMAND, NODE_TYPES, sunAt } from './power.js';
 import { BULK, LOGI, BAGGER } from './logistics.js';
 
@@ -36,7 +37,7 @@ export function newState(seed, name) {
     digs: [], stats: { dugKg: 0, soldKg: 0, earned: 0, maxDepth: 0 },
     tutorial: { enabled: true, step: 0 }, goal: 0,
     pos: null, yaw: 0, created: Date.now(),
-    meta: { shards: 0, runs: 1, perks: {}, best: { depth: 0, earned: 0 } },   // survives a restart with bonus
+    meta: { shards: 0, runs: 1, perks: {}, best: { depth: 0, earned: 0 }, ach: {} },   // survives a restart with bonus
     orders: [], orderDay: 0, nextOrder: 1, known: {},   // known: building pieces ever owned
   };
 }
@@ -46,7 +47,7 @@ export function newState(seed, name) {
 export function prestigeDraft(old) {
   const m = old.meta || {};
   return {
-    shards: (m.shards || 0) + shardsFor(old), gained: shardsFor(old), runs: (m.runs || 1) + 1, perks: { ...(m.perks || {}) },
+    shards: (m.shards || 0) + shardsFor(old), gained: shardsFor(old), runs: (m.runs || 1) + 1, perks: { ...(m.perks || {}) }, ach: { ...(m.ach || {}) },
     best: { depth: Math.max(m.best?.depth || 0, old.stats.maxDepth || 0), earned: Math.max(m.best?.earned || 0, old.stats.earned || 0) },
   };
 }
@@ -58,7 +59,7 @@ export function buyPerk(draft, id) {
 }
 export function prestigeState(old, draft = prestigeDraft(old)) {
   const n = newState((Math.random() * 2 ** 31) >>> 0, old.name);
-  n.meta = { shards: draft.shards, runs: draft.runs, perks: { ...draft.perks }, best: draft.best };
+  n.meta = { shards: draft.shards, runs: draft.runs, perks: { ...draft.perks }, best: draft.best, ach: { ...(draft.ach || old.meta?.ach || {}) } };
   applyPerks(n);
   n.tutorial.enabled = false;
   return n;
@@ -102,6 +103,7 @@ export function normalizeState(s) {
   if (!s.toolUp) s.toolUp = {};
   if (s.stats.maxDepth === undefined) s.stats.maxDepth = 0;
   if (!s.meta.perks) s.meta.perks = {};
+  if (!s.meta.ach) s.meta.ach = {};
   // pieces you own or have built count as known (stay in the build bar)
   for (const k in s.items) if (s.items[k] > 0) s.known[k] = 1;
   for (const p of s.placed) s.known[p.t] = 1;
@@ -856,6 +858,21 @@ export class Game {
     }
   }
 
+  // achievements (0.5.114): checked about once a second; permanent (meta.ach survives a restart); reward = small money (+ a few shards)
+  achCheck() {
+    const s = this.s, A = s.meta.ach || (s.meta.ach = {});
+    let n = 0;
+    for (const a of ACHIEVEMENTS) {
+      if (A[a.id]) continue;
+      const ok = a.check ? a.check(s, s.meta) : ACHIEVEMENTS.every((b) => b === a || A[b.id]);
+      if (!ok) continue;
+      A[a.id] = Date.now(); n++;
+      if (a.money) s.money = Math.round((s.money + a.money) * 100) / 100;
+      if (a.shards) s.meta.shards = (s.meta.shards || 0) + a.shards;
+      this.emit({ type: 'ach', ach: a });
+    }
+    return n;
+  }
   // current goal (or null when all are done)
   goal() { return GOALS[this.s.goal] || null; }
   goalCheck() {

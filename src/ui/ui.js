@@ -1,6 +1,7 @@
 // DOM user interface: HUD, panels (shop, buyer), menus, toasts.
 import { t, tn, setLang, getLang } from './i18n.js';
 import { icon } from './icons.js';
+import { ACHIEVEMENTS } from '../data/achievements.js';
 import { VERSION } from '../version.js';
 import { TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, skillPrice, TOOL_UP, toolUpPrice, PERKS, PRESTIGE_DEPTH } from '../data/catalog.js';
 import { prestigeDraft, buyPerk } from '../game/game.js';
@@ -572,6 +573,24 @@ export class UI {
     }, onClose);
   }
 
+  openAchievements(game, back) {
+    const de = getLang() !== 'en', A = game.s.meta.ach || {};
+    this.openPanel('menu', '🏆 ' + t('achTitle'), '', (b) => {
+      const n = ACHIEVEMENTS.filter((a) => A[a.id]).length;
+      b.appendChild(h('p', 'controls', `${n} / ${ACHIEVEMENTS.length}`));
+      const list = h('div', 'achlist');
+      for (const a of ACHIEVEMENTS) {
+        const got = !!A[a.id], hid = a.hidden && !got;
+        const row = h('div', 'achrow' + (got ? ' got' : ''));
+        const rw = (a.money ? '+' + a.money.toLocaleString('de-DE') + ' €' : '') + (a.shards ? ' +' + a.shards + ' ' + t('shards') : '');
+        row.innerHTML = `<b>${got ? '🏆' : '🔒'} ${hid ? '???' : a.name[de ? 'de' : 'en']}</b> <span style="opacity:.75">${hid ? t('achHidden') : a.desc[de ? 'de' : 'en']}</span> <i style="opacity:.6">${hid ? '' : rw}</i>`;
+        row.style.cssText = 'padding:4px 0;border-bottom:1px solid #fff2;' + (got ? '' : 'opacity:.7;');
+        list.appendChild(row);
+      }
+      b.appendChild(list);
+      const x = h('button', 'buy big ghost', t('back') || 'Zurück'); x.onclick = () => back(); b.appendChild(x);
+    }, () => {});
+  }
   openMenu(cb) {
     const st = this.settings;
     this.openPanel('menu', t('paused'), '', (b) => {
@@ -579,6 +598,7 @@ export class UI {
       const mk = (txt, fn, cls = '') => { const x = h('button', 'buy big ' + cls, txt); x.onclick = fn; btns.appendChild(x); };
       mk(t('resume'), () => this.close());
       mk(t('save'), () => cb.save());
+      if (cb.game) mk('🏆 ' + t('achTitle'), () => this.openAchievements(cb.game, () => this.openMenu(cb)), 'ghost');
       b.appendChild(btns);
       const f = h('div', 'settings');
       f.innerHTML = `

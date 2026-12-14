@@ -1,0 +1,46 @@
+// Erfolge (0.5.114): dauerhafte Abzeichen, bleiben auch nach einem Neustart (Prestige) erhalten (state.meta.ach).
+// reward: kleiner Geldbetrag (money) und bei wenigen großen Erfolgen Kernsplitter (shards). hidden: Name/Text erst nach dem Erreichen sichtbar.
+const placed = (s, ...types) => s.placed.some((p) => types.includes(p.t));
+const found = (s, id) => !!(s.stats.found && s.stats.found[id]);
+const beltM = (s) => s.placed.reduce((a, p) => a + (p.t === 'band' && !p.steil ? (p.len || 2) : 0), 0);
+const baggerM = (s) => s.placed.reduce((a, p) => a + (p.t === 'bagger' ? (p.u || 0) : 0), 0);
+const D = (s) => s.stats.maxDepth || 0;
+
+export const ACHIEVEMENTS = [
+  // Graben und Tiefe
+  { id: 'kg1t',      money: 25,   check: (s) => s.stats.dugKg >= 1000,   name: { de: 'Die erste Tonne', en: 'The first ton' },            desc: { de: 'Grabe insgesamt 1 Tonne Material.', en: 'Dig 1 ton of material in total.' } },
+  { id: 'kg100t',    money: 250,  check: (s) => s.stats.dugKg >= 100000, name: { de: 'Erdbewegung', en: 'Earthmover' },                  desc: { de: 'Grabe insgesamt 100 Tonnen.', en: 'Dig 100 tons in total.' } },
+  { id: 'tief50',    money: 40,   check: (s) => D(s) >= 50,   name: { de: 'Fünfzig Meter', en: 'Fifty metres' },        desc: { de: 'Erreiche 50 m Tiefe.', en: 'Reach 50 m depth.' } },
+  { id: 'tief200',   money: 150,  check: (s) => D(s) >= 200,  name: { de: 'Maulwurf', en: 'Mole' },                     desc: { de: 'Erreiche 200 m Tiefe.', en: 'Reach 200 m depth.' } },
+  { id: 'tief1000',  money: 800,  check: (s) => D(s) >= 1000, name: { de: 'Ein Kilometer unter Tage', en: 'A kilometre down' }, desc: { de: 'Erreiche 1.000 m Tiefe.', en: 'Reach 1,000 m depth.' } },
+  { id: 'tief2500',  money: 3000, shards: 1, hidden: true, check: (s) => D(s) >= 2500, name: { de: 'Fast am Kern', en: 'Almost at the core' }, desc: { de: 'Erreiche 2.500 m Tiefe.', en: 'Reach 2,500 m depth.' } },
+  // Geld und Verkauf
+  { id: 'geld10k',   money: 50,   check: (s) => s.stats.earned >= 1e4, name: { de: 'Kleines Geschäft', en: 'Small business' },        desc: { de: 'Verdiene insgesamt 10.000 €.', en: 'Earn 10,000 € in total.' } },
+  { id: 'geld1m',    money: 500,  check: (s) => s.stats.earned >= 1e6, name: { de: 'Millionär', en: 'Millionaire' },                 desc: { de: 'Verdiene insgesamt 1.000.000 €.', en: 'Earn 1,000,000 € in total.' } },
+  { id: 'geld100m',  money: 5000, shards: 1, check: (s) => s.stats.earned >= 1e8, name: { de: 'Bergbaumagnat', en: 'Mining tycoon' },    desc: { de: 'Verdiene insgesamt 100.000.000 €.', en: 'Earn 100,000,000 € in total.' } },
+  { id: 'verkauf10t', money: 50,  check: (s) => s.stats.soldKg >= 10000, name: { de: 'Guter Lieferant', en: 'Reliable supplier' },   desc: { de: 'Verkaufe insgesamt 10 Tonnen.', en: 'Sell 10 tons in total.' } },
+  // Werkzeuge und Fähigkeiten
+  { id: 'werkzeug5', money: 30,   check: (s) => s.tools.length >= 5, name: { de: 'Werkzeugkasten', en: 'Toolbox' },                  desc: { de: 'Besitze 5 Werkzeuge.', en: 'Own 5 tools.' } },
+  { id: 'upgrade3',  money: 100,  check: (s) => Object.values(s.toolUp || {}).some((v) => v >= 3), name: { de: 'Feinschliff', en: 'Fine tuning' }, desc: { de: 'Bringe ein Werkzeug auf Stufe 3.', en: 'Upgrade a tool to level 3.' } },
+  { id: 'skill20',   money: 120,  check: (s) => Object.values(s.skills || {}).reduce((a, v) => a + v, 0) >= 20, name: { de: 'Erfahrener Gräber', en: 'Seasoned digger' }, desc: { de: 'Habe insgesamt 20 Fähigkeitsstufen.', en: 'Have 20 skill levels in total.' } },
+  // Förderung
+  { id: 'band',      money: 20,   check: (s) => placed(s, 'band'), name: { de: 'Es läuft', en: 'It runs' },                         desc: { de: 'Baue dein erstes Förderband.', en: 'Build your first conveyor belt.' } },
+  { id: 'band200',   money: 150,  check: (s) => beltM(s) >= 200, name: { de: 'Fließbandarbeit', en: 'Assembly line' },            desc: { de: 'Habe 200 m Förderband gebaut.', en: 'Have 200 m of conveyor belt built.' } },
+  { id: 'verteiler', money: 40,   check: (s) => placed(s, 'teiler', 'zusammen'), name: { de: 'Weichensteller', en: 'Switchman' },   desc: { de: 'Baue einen Teiler oder Zusammenführer.', en: 'Build a splitter or merger.' } },
+  { id: 'aufzug',    money: 60,   check: (s) => placed(s, 'aufzug'), name: { de: 'Höhenflug', en: 'Going up' },                   desc: { de: 'Baue einen Aufzug.', en: 'Build a lift.' } },
+  // Strom
+  { id: 'strom',     money: 30,   check: (s) => placed(s, 'generator', 'windrad', 'geothermie', 'solar'), name: { de: 'Es werde Licht', en: 'Let there be light' }, desc: { de: 'Baue deine erste Stromquelle.', en: 'Build your first power source.' } },
+  { id: 'solar',     money: 60,   check: (s) => placed(s, 'solar'), name: { de: 'Sonnenernte', en: 'Sun harvest' },               desc: { de: 'Baue ein Solarmodul.', en: 'Build a solar module.' } },
+  // Verarbeitung
+  { id: 'barren',    money: 100,  check: (s) => ['eisenbarren', 'kupferbarren', 'zinnbarren', 'bleibarren', 'zinkbarren', 'nickelbarren', 'silberbarren', 'goldbarren', 'platinbarren'].some((m) => found(s, m)), name: { de: 'Erster Barren', en: 'First bar' }, desc: { de: 'Schmelze deinen ersten Barren.', en: 'Smelt your first bar.' } },
+  { id: 'goldbarren', money: 400, check: (s) => found(s, 'goldbarren'), name: { de: 'Goldschmied', en: 'Goldsmith' },               desc: { de: 'Schmelze einen Goldbarren.', en: 'Smelt a gold bar.' } },
+  { id: 'platin',    money: 1500, shards: 1, hidden: true, check: (s) => found(s, 'platinbarren'), name: { de: 'Edelmetall', en: 'Precious metal' }, desc: { de: 'Schmelze einen Platinbarren.', en: 'Smelt a platinum bar.' } },
+  // Maschinen
+  { id: 'bagger',    money: 200,  check: (s) => baggerM(s) >= 20, name: { de: 'Stollenbauer', en: 'Tunnel builder' },            desc: { de: 'Lass den Bagger 20 m Stollen graben.', en: 'Let the excavator dig 20 m of tunnel.' } },
+  { id: 'bagger100', money: 1000, hidden: true, check: (s) => baggerM(s) >= 100, name: { de: 'Tunnelbauer', en: 'Tunnel boss' }, desc: { de: 'Lass den Bagger 100 m Stollen graben.', en: 'Let the excavator dig 100 m of tunnel.' } },
+  { id: 'tbm',       money: 300,  check: (s) => placed(s, 'tbm'), name: { de: 'Tiefbohrer', en: 'Deep driller' },                  desc: { de: 'Stelle eine Tunnelbohrmaschine auf.', en: 'Set up a boring machine.' } },
+  // Neustart
+  { id: 'neustart',  money: 500, shards: 1, check: (s, meta) => (meta.runs || 1) >= 2, name: { de: 'Neuer Anfang', en: 'A fresh start' }, desc: { de: 'Starte mit dem Neustart-Bonus eine neue Mine.', en: 'Start a new mine with the restart bonus.' } },
+  // Sammler: alle anderen
+  { id: 'sammler',   money: 2000, shards: 2, hidden: true, check: null, name: { de: 'Sammler', en: 'Collector' }, desc: { de: 'Erreiche alle anderen Erfolge.', en: 'Earn all the other achievements.' } },
+];

@@ -27,6 +27,13 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.114 – Erfolge
+- **27 Erfolge** (7 davon versteckt, zeigen erst nach dem Erreichen Name und Text): Graben, Tiefe, Geld, Förderband, Strom, Barren, Bagger, Neustart u. a.
+- Belohnung: kleiner Geldbetrag, bei wenigen großen Erfolgen zusätzlich 1–2 Kernsplitter
+- Meldung beim Freischalten; Liste im Pausenmenü („🏆 Erfolge“)
+- Erfolge bleiben nach dem Neustart-Bonus erhalten, alte Spielstände funktionieren (bereits Erreichtes wird beim ersten Prüfen gutgeschrieben)
+- Neuer Test tests/sim/erfolge.test.mjs
+
 ### 0.5.113 – Erde auch auf Löffel, Kinderschaufel und in den Händen
 - **Löffel, Kinderschaufel, bloße Hände:** Auch hier liegt nach dem Schöpfen Erde in der Farbe des Bodens auf dem Werkzeug bzw. in der rechten Hand. Die Hand wird mit der Ladung ins Bild gehoben und kippt sie dann aus; Krümel rieseln dabei wie bei den Schaufeln in den Behälter
 - Spitzhacke, Presslufthammer und Bohrer schaufeln nichts auf und zeigen weiter nur die Krümel beim Schlag
