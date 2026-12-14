@@ -6,6 +6,8 @@ export const DEFAULT_BINDINGS = {
 };
 // order + groups for the settings menu (fps stays on F3)
 export const BINDING_ORDER = ['forward', 'back', 'left', 'right', 'sprint', 'jump', 'crouch', 'interact', 'action2', 'container', 'lamp', 'build', 'rotate', 'pickup', 'move', 'inventory', 'map', 'geologist', 'handbook', 'view'];
+// button names shown in hints while a controller is in use (Xbox names; PlayStation: ✕ ○ □ △)
+export const PAD_LABELS = { jump: 'A', crouch: 'B', interact: 'X', container: 'Y', action2: 'LT', sprint: 'L3', map: 'R3', inventory: 'Back', lamp: '⮝', pickup: '⮟', build: '⮜', rotate: '⮞', forward: 'L-Stick', back: 'L-Stick', left: 'L-Stick', right: 'L-Stick' };
 const KEYS_STORE = 'dttc_keys';
 // readable name of a key code: KeyE → E, ShiftLeft → Shift, Digit1 → 1 …
 export function keyLabel(code, lang = 'de') {
@@ -21,12 +23,16 @@ export function keyLabel(code, lang = 'de') {
 export class Input {
   constructor(canvas) {
     this.canvas = canvas; this.keys = new Set(); this.pressed = new Set();
-    this.mouseDown = false; this.dx = 0; this.dy = 0; this.wheel = 0;
+    this._md = false; this.padPrimary = false; this.dx = 0; this.dy = 0; this.wheel = 0;
     this.bind = { ...DEFAULT_BINDINGS };
     try { Object.assign(this.bind, JSON.parse(localStorage.getItem(KEYS_STORE) || '{}')); } catch (e) { /* defaults */ }
     this.capture = null; // set by the settings menu while waiting for a key
-    this.locked = false; this.onLockChange = null; this.blockGame = false;
+    this.plocked = false; this.padMode = false; this.onLockChange = null; this.blockGame = false;
+    this.padDown = new Set(); this.padHit = new Set(); this.lastPadT = 0; this.lastKbT = 0; this.padSprint = false;
+    this.uiNav = null; this.onPad = null; this._pp = {}; this._pt = 0;
     addEventListener('keydown', (e) => {
+      if (e.__pad) return; // synthetic key from the controller (only for the menus)
+      this.lastKbT = performance.now();
       if (this.capture) { e.preventDefault(); e.stopImmediatePropagation(); const cb = this.capture; this.capture = null; cb(e.code); return; }
       if (e.code === 'Tab' || e.code === 'Space' || (this.locked && Object.values(this.bind).includes(e.code)) || /^F[3-9]$/.test(e.code)) e.preventDefault();
       if (!e.repeat) this.pressed.add(e.code);
@@ -34,22 +40,82 @@ export class Input {
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => { this.keys.clear(); this.mouseDown = false; });
-    canvas.addEventListener('mousedown', (e) => { if (e.button === 0) { this.mouseDown = true; this.mouseHit = true; } if (e.button === 2) this.rightHit = true; });
+    canvas.addEventListener('mousedown', (e) => { this.lastKbT = performance.now(); if (e.button === 0) { this.mouseDown = true; this.mouseHit = true; } if (e.button === 2) this.rightHit = true; });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('mouseup', (e) => { if (e.button === 0) this.mouseDown = false; });
     addEventListener('mousemove', (e) => { if (this.locked) { this.dx += e.movementX; this.dy += e.movementY; } });
     addEventListener('wheel', (e) => { if (this.locked) this.wheel += Math.sign(e.deltaY); }, { passive: true });
     document.addEventListener('pointerlockchange', () => {
-      this.locked = document.pointerLockElement === canvas;
-      if (!this.locked) { this.mouseDown = false; this.keys.clear(); }
-      this.onLockChange && this.onLockChange(this.locked);
+      this.plocked = document.pointerLockElement === canvas;
+      if (!this.plocked) { this._md = false; this.keys.clear(); }
+      if (this.plocked || !this.padMode) this.onLockChange && this.onLockChange(this.locked);
     });
+    addEventListener('gamepadconnected', (e) => { this.onPad && this.onPad(e.gamepad.id, true); });
+    addEventListener('gamepaddisconnected', () => { this.onPad && this.onPad('', false); if (this.padMode) this.unlock(); });
+    const loop = (t) => { try { this.poll(t); } catch (e) { /* ignore */ } requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
   }
-  lock() { try { const p = this.canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* ignore */ } }
-  unlock() { if (document.pointerLockElement) document.exitPointerLock(); }
-  down(action) { return this.keys.has(this.bind[action]) || (action === 'sprint' && this.keys.has('ShiftRight')); }
+  get locked() { return this.plocked || this.padMode; }
+  get mouseDown() { return this._md || this.padPrimary; }
+  set mouseDown(v) { this._md = v; }
+  // true when the controller was used more recently than keyboard/mouse
+  padRecent() { return this.lastPadT > this.lastKbT && performance.now() - this.lastPadT < 8000; }
+  // Controller (Gamepad API, "standard" layout: Xbox, PlayStation, Switch Pro …). Playing: sticks + buttons are turned into actions; menus: D-pad/stick move the focus.
+  poll(t) {
+    const gps = (navigator.getGamepads && navigator.getGamepads()) || [];
+    let gp = null; for (const g of gps) if (g && g.connected) { gp = g; break; }
+    if (!gp) { this.padDown.clear(); this.padPrimary = false; return; }
+    const dt = Math.min(0.05, Math.max(0, ((t || 0) - (this._pt || t || 0)) / 1000)); this._pt = t;
+    const b = (i) => !!(gp.buttons[i] && gp.buttons[i].pressed), v = (i) => (gp.buttons[i] ? gp.buttons[i].value : 0);
+    const pp = this._pp, edge = (i) => { const on = b(i), was = !!pp[i]; pp[i] = on; return on && !was; };
+    const dz = (x) => (Math.abs(x) < 0.18 ? 0 : Math.sign(x) * (Math.abs(x) - 0.18) / 0.82);
+    const lx = dz(gp.axes[0] || 0), ly = dz(gp.axes[1] || 0), rx = dz(gp.axes[2] || 0), ry = dz(gp.axes[3] || 0);
+    const edges = {}; for (const i of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]) edges[i] = edge(i);
+    if (Object.values(edges).some(Boolean) || b(6) || b(7) || lx || ly || rx || ry || [0, 1, 2, 3, 4, 5, 12, 13, 14, 15].some(b)) this.lastPadT = performance.now();
+    if (!this.padMode) {
+      // menus / click-to-play: drive the interface
+      this.padDown.clear(); this.padPrimary = false; this.padSprint = false;
+      if (!this.uiNav) return;
+      const dir = (edges[12] ? 'up' : edges[13] ? 'down' : edges[14] ? 'left' : edges[15] ? 'right' : null);
+      this._navT = (this._navT || 0) - dt; let sd = null;
+      if (Math.abs(lx) > 0.5 || Math.abs(ly) > 0.5) { sd = Math.abs(lx) > Math.abs(ly) ? (lx > 0 ? 'right' : 'left') : (ly > 0 ? 'down' : 'up'); } else this._navT = 0;
+      let d = dir; if (!d && sd && this._navT <= 0) { d = sd; this._navT = this._navFirst ? 0.14 : 0.35; this._navFirst = true; } if (!sd) this._navFirst = false;
+      if (d) this.uiNav(d);
+      if (edges[0]) this.uiNav('ok'); if (edges[1]) this.uiNav('back'); if (edges[9]) this.uiNav('start');
+      if (edges[4]) this.uiNav('lb'); if (edges[5]) this.uiNav('rb');
+      return;
+    }
+    // --- playing ---
+    this.padMoveF = -ly; this.padMoveR = lx; // analog walk
+    this.dx += rx * Math.abs(rx) * 1250 * dt; this.dy += ry * Math.abs(ry) * 1250 * dt;
+    const hold = (act, on) => { if (on) this.padDown.add(act); else this.padDown.delete(act); };
+    const hit = (act) => this.padHit.add(act);
+    const chord = b(8);
+    hold('jump', b(0)); if (edges[0]) hit('jump');
+    hold('crouch', b(1)); hold('interact', b(2)); if (edges[2]) hit('interact');
+    hold('action2', v(6) > 0.4); if (v(6) > 0.4 && !pp.lt) { this.rightHit = true; hit('action2'); } pp.lt = v(6) > 0.4;
+    const rt = v(7) > 0.4; if (rt && !pp.rt) this.mouseHit = true; pp.rt = rt; this.padPrimary = rt;
+    if (edges[3]) hit('container');
+    if (edges[4]) this.wheel -= 1; if (edges[5]) this.wheel += 1;
+    if (edges[10]) this.padSprint = !this.padSprint; if (!lx && !ly) this.padSprint = false; hold('sprint', this.padSprint);
+    if (edges[11]) hit('map');
+    if (edges[12]) hit(chord ? 'geologist' : 'lamp'); if (edges[13]) hit(chord ? 'handbook' : 'pickup');
+    if (edges[14]) hit(chord ? 'move' : 'build'); if (edges[15]) hit(chord ? 'view' : 'rotate');
+    if (edges[8]) this._backT = performance.now(); // Back alone (without a D-pad chord) = overview
+    if (!chord && pp.backWas && !this._chorded && performance.now() - (this._backT || 0) < 600) hit('inventory');
+    if (chord && (edges[12] || edges[13] || edges[14] || edges[15])) this._chorded = true; if (!chord) this._chorded = false; pp.backWas = chord;
+    if (edges[9]) this.unlock(); // Start = pause menu
+  }
+  lock() {
+    if (this.padRecent()) { this.padMode = true; this.padDown.clear(); this.onLockChange && this.onLockChange(true); return; }
+    try { const p = this.canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* ignore */ } }
+  unlock() {
+    if (this.padMode) { this.padMode = false; this.padDown.clear(); this.padPrimary = false; this.padSprint = false; if (!this.plocked) this.onLockChange && this.onLockChange(false); }
+    if (document.pointerLockElement) document.exitPointerLock();
+  }
+  down(action) { return this.keys.has(this.bind[action]) || this.padDown.has(action) || (action === 'sprint' && this.keys.has('ShiftRight')); }
   hit(code) { return this.pressed.has(code); }
-  key(action) { return keyLabel(this.bind[action], this.lang); }
+  key(action) { if (this.padRecent() && PAD_LABELS[action]) return PAD_LABELS[action]; return keyLabel(this.bind[action], this.lang); }
   // change a binding; a key that was used elsewhere is swapped over (no double bindings)
   rebind(action, code) {
     const old = this.bind[action];
@@ -58,6 +124,6 @@ export class Input {
   }
   resetBindings() { this.bind = { ...DEFAULT_BINDINGS }; this.saveBindings(); }
   saveBindings() { try { localStorage.setItem(KEYS_STORE, JSON.stringify(this.bind)); } catch (e) { /* ignore */ } }
-  hitAction(action) { return this.pressed.has(this.bind[action]); }
-  endFrame() { this.mouseHit = false; this.rightHit = false; this.pressed.clear(); this.dx = 0; this.dy = 0; this.wheel = 0; }
+  hitAction(action) { return this.pressed.has(this.bind[action]) || this.padHit.has(action); }
+  endFrame() { this.mouseHit = false; this.rightHit = false; this.pressed.clear(); this.padHit.clear(); this.dx = 0; this.dy = 0; this.wheel = 0; }
 }

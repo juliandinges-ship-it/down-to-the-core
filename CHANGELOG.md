@@ -27,6 +27,13 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.117 – Controller
+- **Controller-Unterstützung** (Xbox, PlayStation, Switch Pro; wird automatisch erkannt, Meldung beim Anstecken)
+- Spielen: linker Stick gehen (analog), rechter Stick umsehen, RT graben/benutzen, LT zweite Aktion, A springen, B ducken, X benutzen, Y Behälter, LB/RB Werkzeug, L3 Sprint, R3 Karte, Steuerkreuz Lampe/aufheben/Bauen/drehen, Back Übersicht, Back + Steuerkreuz Geologe/Handbuch/Verschieben/Ansicht, Start Pause
+- Menüs: Steuerkreuz/Stick bewegen den Fokus, A bestätigt, B zurück, im Laden wechseln LB/RB den Reiter; Spiel startet auch ohne Mausklick
+- Hinweise im Spiel zeigen Controller-Tasten, solange der Controller zuletzt benutzt wurde; Tastatur und Maus funktionieren weiter parallel
+- Belegung steht in den Einstellungen; neue Tests controller.test.mjs und smoke_pad.py (gefälschtes Gamepad)
+
 ### 0.5.116 – Spielwelt hinter dem Hauptmenü
 - Hinter dem Hauptmenü läuft die **echte Spielwelt** deines letzten Spielstands, die Kamera kreist langsam über dem Grundstück
 - Die Welt lädt im Hintergrund, das Menü ist sofort da; „Weiterspielen“ nutzt die schon geladene Welt (kein zweites Laden)

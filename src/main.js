@@ -58,6 +58,8 @@ const QUALITY = {
 };
 
 const settings = loadSettings();
+// controller (0.5.117): menus are driven by the D-pad/stick, toast when a pad is found
+setTimeout(() => { input.uiNav = (a) => ui.padNav(a); input.onPad = (id, on) => ui.toast(on ? (settings.lang === 'en' ? 'Controller connected – press A' : 'Controller verbunden – A drücken') : (settings.lang === 'en' ? 'Controller disconnected' : 'Controller getrennt'), on ? 'good' : 'bad'); }, 0);
 const DEV = /[?&]dev\b/.test(location.search);
 let devStamina = false;
 setLang(settings.lang);
@@ -682,8 +684,8 @@ async function buildGame(state) {
     }
 
     // --- movement ---
-    const f = playing ? (input.down('forward') ? 1 : 0) - (input.down('back') ? 1 : 0) : 0;
-    const r = playing ? (input.down('right') ? 1 : 0) - (input.down('left') ? 1 : 0) : 0;
+    const f = playing ? Math.max(-1, Math.min(1, (input.down('forward') ? 1 : 0) - (input.down('back') ? 1 : 0) + (input.padMode ? input.padMoveF || 0 : 0))) : 0;
+    const r = playing ? Math.max(-1, Math.min(1, (input.down('right') ? 1 : 0) - (input.down('left') ? 1 : 0) + (input.padMode ? input.padMoveR || 0 : 0))) : 0;
     const sy = Math.sin(camera.yaw), cy = Math.cos(camera.yaw);
     let mx = sy * f + cy * r, mz = cy * f - sy * r; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
     if (rig.barrowAnim) { mx = 0; mz = 0; } // standing still while picking up / setting down the barrow

@@ -643,7 +643,15 @@ export class UI {
           const rs = h('button', 'buy sm ghost', t('keysReset')); rs.onclick = () => { cb.input.resetBindings(); this.refresh(); }; kb.appendChild(rs);
           f.appendChild(kb);
         }
-        f.querySelectorAll('[data-k]').forEach((inp) => {
+        { // controller layout (0.5.117)
+        const de = getLang() !== 'en';
+        const cp = h('div', 'keybinds');
+        cp.innerHTML = `<h3>🎮 Controller</h3><div style="font-size:12px;opacity:.85;line-height:1.55">${de
+          ? 'Wird automatisch erkannt (Xbox, PlayStation, Switch Pro). PlayStation: ✕ ○ □ △ = A B X Y.<br><b>Linker Stick</b> gehen · <b>Rechter Stick</b> umsehen · <b>RT</b> graben/benutzen · <b>LT</b> zweite Aktion/abbrechen · <b>A</b> springen · <b>B</b> ducken · <b>X</b> benutzen (E) · <b>Y</b> Behälter nehmen/abstellen · <b>LB/RB</b> Werkzeug wechseln · <b>L3</b> Sprint · <b>R3</b> Karte · <b>Steuerkreuz</b> ⮝ Lampe, ⮟ aufheben, ⮜ Baumodus, ⮞ drehen · <b>Back</b> Übersicht · <b>Back + Steuerkreuz</b> ⮝ Geologe, ⮟ Handbuch, ⮜ Bauteil verschieben, ⮞ Ansicht · <b>Start</b> Pause.<br>Menüs: Steuerkreuz/linker Stick bewegen, A bestätigt, B geht zurück, im Laden wechseln LB/RB den Reiter.'
+          : 'Detected automatically (Xbox, PlayStation, Switch Pro). PlayStation: ✕ ○ □ △ = A B X Y.<br><b>Left stick</b> move · <b>Right stick</b> look · <b>RT</b> dig/use · <b>LT</b> secondary/cancel · <b>A</b> jump · <b>B</b> crouch · <b>X</b> interact (E) · <b>Y</b> pick up/put down container · <b>LB/RB</b> switch tool · <b>L3</b> sprint · <b>R3</b> map · <b>D-pad</b> ⮝ lamp, ⮟ pick up, ⮜ build mode, ⮞ rotate · <b>Back</b> overview · <b>Back + D-pad</b> ⮝ geologist, ⮟ handbook, ⮜ move part, ⮞ view · <b>Start</b> pause.<br>Menus: D-pad/left stick move, A confirms, B goes back, LB/RB change shop tabs.'}</div>`;
+        f.appendChild(cp);
+      }
+      f.querySelectorAll('[data-k]').forEach((inp) => {
           inp.onchange = inp.oninput = () => {
             const k = inp.dataset.k;
             st[k] = inp.type === 'checkbox' ? inp.checked : inp.type === 'range' ? parseFloat(inp.value) : inp.value;
@@ -653,6 +661,48 @@ export class UI {
           };
         });
     return f;
+  }
+  // controller navigation of the interface (0.5.117): a = up/down/left/right/ok/back/start/lb/rb
+  padNav(a) {
+    const pn = this.panel; if (!pn) return;
+    if (pn.kind === 'click') { if (a === 'ok' || a === 'start') pn.el.click(); return; }
+    const key = (code) => { const ev = new KeyboardEvent('keydown', { code, key: code, bubbles: true, cancelable: true }); ev.__pad = true; window.dispatchEvent(ev); };
+    if (pn.kind === 'shop') {
+      if (a === 'back' || a === 'start') { this.close(); return; }
+      if (a === 'ok') return key('Enter');
+      if (a === 'lb' || a === 'rb') {
+        const order = TABS.map((x) => x[0]), i = Math.max(0, order.indexOf(this._shopTab || order[0]));
+        return key('Digit' + (((i + (a === 'rb' ? 1 : order.length - 1)) % order.length) + 1));
+      }
+      return key({ up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' }[a]);
+    }
+    if (a === 'back' || a === 'start') {
+      const bk = pn.el.querySelector('.sback'); if (bk) { bk.click(); return; }
+      if (pn.kind !== 'start') this.close();
+      return;
+    }
+    if (a === 'lb' || a === 'rb') return;
+    const els = [...pn.el.querySelectorAll('button, input, select')].filter((e) => !e.disabled && e.type !== 'hidden' && e.type !== 'file' && e.getClientRects().length);
+    if (!els.length) return;
+    const cur = els.includes(document.activeElement) ? document.activeElement : null;
+    if (!cur) { if (a !== 'ok') (els.find((e) => e.classList.contains('cont') || e.classList.contains('newg')) || els[0]).focus(); return; }
+    if (a === 'ok') { if (cur.tagName === 'BUTTON' || cur.type === 'checkbox') cur.click(); return; }
+    if ((a === 'left' || a === 'right') && (cur.type === 'range' || cur.tagName === 'SELECT')) {
+      const d = a === 'right' ? 1 : -1;
+      if (cur.type === 'range') { const st = parseFloat(cur.step) || 1; cur.value = Math.max(+cur.min, Math.min(+cur.max, +cur.value + d * st * Math.max(1, Math.round((cur.max - cur.min) / st / 20)))); }
+      else cur.selectedIndex = Math.max(0, Math.min(cur.options.length - 1, cur.selectedIndex + d));
+      cur.dispatchEvent(new Event('input', { bubbles: true })); cur.dispatchEvent(new Event('change', { bubbles: true })); return;
+    }
+    const r0 = cur.getBoundingClientRect(), cx = r0.left + r0.width / 2, cy = r0.top + r0.height / 2;
+    let best = null, bs = Infinity;
+    for (const e of els) {
+      if (e === cur) continue;
+      const r = e.getBoundingClientRect(), dx = r.left + r.width / 2 - cx, dy = r.top + r.height / 2 - cy;
+      const along = a === 'up' ? -dy : a === 'down' ? dy : a === 'left' ? -dx : dx, perp = (a === 'up' || a === 'down') ? Math.abs(dx) : Math.abs(dy);
+      if (along < 4) continue;
+      const sc = along + perp * 2.2; if (sc < bs) { bs = sc; best = e; }
+    }
+    if (best) { best.focus(); best.scrollIntoView && best.scrollIntoView({ block: 'nearest' }); }
   }
   achList(A) {
     const de = getLang() !== 'en';
