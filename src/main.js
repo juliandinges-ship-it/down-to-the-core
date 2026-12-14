@@ -17,7 +17,7 @@ import { buildCharacter, animate, setTool, setBucket, updateBucket, startDig } f
 import { Controller } from './player/controller.js';
 import { loadSkinned, SkinnedRig } from './player/skinned.js';
 import { ShoulderCamera } from './player/camera.js';
-import { ViewModel } from './player/viewmodel.js';
+import { ViewModel, toolKind } from './player/viewmodel.js';
 import { Input } from './core/input.js';
 import { initAudio, sfx, setVolume, setAmbience, setLiftHum, setGenHum } from './core/audio.js';
 import { Game, newState, normalizeState, prestigeState, CAVE } from './game/game.js';
@@ -294,6 +294,10 @@ async function buildGame(state) {
   };
   const clods = mkPS('clods', 600, { minSize: 0.03, maxSize: 0.09, minLifeTime: 0.45, maxLifeTime: 1.0, gravity: V3(0, -9.8, 0), direction1: V3(-1, 2.2, -1), direction2: V3(1, 3.8, 1), minEmitPower: 0.5, maxEmitPower: 1.3 });
   const dust = mkPS('dust', 200, { minSize: 0.25, maxSize: 0.7, minLifeTime: 0.8, maxLifeTime: 1.7, gravity: V3(0, 0.25, 0), direction1: V3(-0.4, 0.4, -0.4), direction2: V3(0.4, 1, 0.4), minEmitPower: 0.15, maxEmitPower: 0.45 });
+  // 0.5.112: crumbs that fall off the tipped shovel into the barrow / bucket, and sand that trickles down the walls of the hole
+  const spill = mkPS('spill', 120, { minSize: 0.025, maxSize: 0.06, minLifeTime: 0.3, maxLifeTime: 0.6, gravity: V3(0, -9.8, 0), direction1: V3(-0.25, -0.2, -0.25), direction2: V3(0.25, 0.1, 0.25), minEmitPower: 0.2, maxEmitPower: 0.6, minEmitBox: V3(-0.1, 0, -0.1), maxEmitBox: V3(0.1, 0, 0.1) });
+  const trickle = mkPS('trickle', 100, { minSize: 0.02, maxSize: 0.05, minLifeTime: 0.5, maxLifeTime: 1.1, gravity: V3(0, -2.2, 0), direction1: V3(-0.15, -0.5, -0.15), direction2: V3(0.15, -0.1, 0.15), minEmitPower: 0.05, maxEmitPower: 0.2, minEmitBox: V3(-0.3, 0, -0.3), maxEmitBox: V3(0.3, 0.05, 0.3) });
+  let trickleT = 0, spillAt = null, spillT = -1, spillMat = 'erde';
   // heaps on the belts in the colour of what they carry (one shared material per raw material)
   const lumpMats = {};
   const lumpMat = (m) => lumpMats[m] || (lumpMats[m] = (() => { const x = M().dirtHeap.clone('lump_' + m); x.albedoColor = BABYLON.Color3.FromHexString(MATERIALS[m]?.color || '#6b4a2f').toLinearSpace().scale(0.85); x.roughness = 1; return x; })());
@@ -860,6 +864,12 @@ async function buildGame(state) {
           clods.color1 = matColor(res.mat); clods.color2 = matColor(res.mat, 0.9).scale(0.75); clods.color2.a = 1; clods.colorDead = matColor(res.mat, 0);
           dust.color1 = matColor(res.mat, 0.22); dust.color2 = new BABYLON.Color4(0.6, 0.55, 0.48, 0.15); dust.colorDead = new BABYLON.Color4(0.6, 0.55, 0.5, 0);
           clods.manualEmitCount = 14 + Math.round(tool.kg * 4); dust.manualEmitCount = 4;
+          // shovel: the blade carries a heap in the colour of the soil and tips it out over the container a moment later
+          vm.setLoad(MATERIALS[res.mat]?.color, res.kg / Math.max(0.01, tool.kg * 1.8));
+          const into = res.into ? game.s.conts.find((c) => c.uid === res.into) : null;
+          spillAt = into && into.where === 'world' ? V3(into.x, (into.y ?? aim.y) + 0.45, into.z) : V3(ctrl.x + fw.x * 1.1, ctrl.y + 0.55, ctrl.z + fw.z * 1.1);
+          spillT = toolKind(tool.id) === 'shovel' ? 0.72 * vmDigDur : -1; spillMat = res.mat;
+          trickleT = 1.4; trickle.emitter = V3(aim.x, aim.y + 0.04, aim.z); trickle.color1 = matColor(res.mat, 0.8); trickle.color2 = matColor(res.mat, 0.6); trickle.colorDead = matColor(res.mat, 0);
           if (game.tool().power) sfx.drill(); else sfx.dig(res.mat); regenDelay = 0.8;
           builder.checkSupport(game);
         } else if (res.reason !== 'cooldown') game.digCooldown = 0.6;
@@ -1106,11 +1116,13 @@ async function buildGame(state) {
     {
       const barrow = game.holdingBarrow();
       applyView(barrow);
+      if (trickleT > 0) { trickleT -= dt; trickle.emitRate = 28 * Math.min(1, trickleT); } else trickle.emitRate = 0;
       const fp = camera.mode === 'fp';
       vm.setEnabled(fp && !barrow);
       if (fp && !barrow) {
         vmPhase += dt * (climbing ? Math.abs(ctrl.vy) * 2.2 : hs > 0.15 ? 2.1 + hs * 1.35 : 0);
         if (vmDig >= 0) { vmDig += dt / vmDigDur; if (vmDig >= 1) vmDig = -1; }
+        if (spillT >= 0) { spillT -= dt; if (spillT < 0 && spillAt) { spill.emitter = spillAt; spill.color1 = matColor(spillMat, 1); spill.color2 = matColor(spillMat, 0.9); spill.colorDead = matColor(spillMat, 0); spill.manualEmitCount = 12; spillAt = null; } }
         vm.setTool(s.tool);
         vm.setBucket(heldC ? heldC.id : 'haende', false);
         if (heldC) vm.updateBucket(game.loadOf(heldC.load) / game.capOf(heldC), loadMat(heldC.load));

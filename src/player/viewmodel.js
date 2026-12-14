@@ -18,6 +18,13 @@ export function toolKind(id) {
   if (POWER.includes(id)) return id === 'presslufthammer' ? 'hammer' : 'drill';
   return 'small';
 }
+// load on the blade during a shovel stroke: 0 = empty … 1 = full heap (fills at the end of the thrust, is tipped out at the end of the lift)
+export function shovelLoad(t) {
+  if (t < 0) return 0;
+  return seg(t, 0.3, 0.46) * (1 - seg(t, 0.66, 0.8));
+}
+// blade centre and size (x, y, z, width, height) in tool space for the tools that carry a visible load
+const BLADE = { schaufel: [0, -0.93, 0.04, 0.27, 0.32], spaten: [0, -0.9, 0.0, 0.2, 0.3], gartenschaufel: [0, -0.25, 0.015, 0.1, 0.18] };
 export const GLOVE_SCALE = 1.25; // glove size in first person (the sleeve is 9 cm thick)
 export const HAND_FWD = 0.24; // extra forward distance of both hands (m)
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -54,11 +61,11 @@ export function vmPose(st) {
       P.R.y += -0.16 * down + 0.06 * up; P.R.z += 0.2 * down; P.rx += 0.5 * down - 0.4 * up;
       if (k === 'hands') { P.L.y += -0.16 * down + 0.06 * up; P.L.z += 0.2 * down; }
     } else if (k === 'shovel') {
-      // aim → thrust into the ground → lever and lift → back
-      const aim = seg(t, 0, 0.25), thrust = seg(t, 0.25, 0.45), lift = seg(t, 0.5, 0.78), back = seg(t, 0.8, 1);
-      let z = lerp(0, -0.05, aim); z = lerp(z, 0.28, thrust); z = lerp(z, 0.1, lift); z = lerp(z, 0, back);
-      let y = lerp(0, 0.04, aim); y = lerp(y, -0.14, thrust); y = lerp(y, 0.08, lift); y = lerp(y, 0, back);
-      let r = lerp(0, 0.1, aim); r = lerp(r, -0.15, thrust); r = lerp(r, 0.55, lift); r = lerp(r, 0, back);
+      // aim → thrust into the ground → lever and raise the blade level so the load shows → tip it forward (into the barrow) → back
+      const aim = seg(t, 0, 0.2), thrust = seg(t, 0.2, 0.4), lift = seg(t, 0.42, 0.64), tip = seg(t, 0.66, 0.8), back = seg(t, 0.82, 1);
+      let z = lerp(0, -0.05, aim); z = lerp(z, 0.28, thrust); z = lerp(z, 0.12, lift); z = lerp(z, 0.2, tip); z = lerp(z, 0, back);
+      let y = lerp(0, 0.04, aim); y = lerp(y, -0.14, thrust); y = lerp(y, 0.26, lift); y = lerp(y, 0.2, tip); y = lerp(y, 0, back);
+      let r = lerp(0, 0.1, aim); r = lerp(r, -0.15, thrust); r = lerp(r, -0.3, lift); r = lerp(r, 0.35, tip); r = lerp(r, 0, back);
       P.R.z += z; P.R.y += y; P.rx += r;
     } else if (k === 'pick') {
       // wind up over the shoulder, strike down
@@ -133,7 +140,17 @@ export class ViewModel {
     this.tool.parent = this.grip;
     const o = TOOL_OFS[toolKind(id)]; if (o) this.tool.position.set(o[0], o[1], o[2]);
     for (const ms of this.tool.getChildMeshes(false)) this.flag(ms);
+    // heap of dirt on the blade (flattened sphere, tinted by what was dug)
+    this.load = null;
+    const B = BLADE[id];
+    if (B) {
+      const m = BABYLON.MeshBuilder.CreateSphere('vmLoad', { diameter: 1, segments: 8 }, this.scene);
+      const mt = M().dirtHeap.clone('vmLoadMat'); mt.roughness = 1; m.material = mt;
+      m.parent = this.tool; m.isVisible = false; this.flag(m); this.load = { mesh: m, blade: B };
+    }
   }
+  // colour (hex) and size (0..1) of what the next stroke carries
+  setLoad(hex, frac) { this.loadHex = hex; this.loadFrac = Math.max(0.2, Math.min(1, frac)); }
   setBucket(id, isBarrow) {
     const want = id && id !== 'haende' && !isBarrow ? id : null;
     if (this.bucketId === want) return;
@@ -162,6 +179,16 @@ export class ViewModel {
     const H = (n, p) => { n.position.x = lerp(n.position.x, p.x, k); n.position.y = lerp(n.position.y, p.y, k); n.position.z = lerp(n.position.z, p.z, k); };
     H(this.hR, P.R);
     this.grip.rotation.x = lerp(this.grip.rotation.x, P.rx, k); this.grip.rotation.z = lerp(this.grip.rotation.z, P.rz, k);
+    if (this.load) {
+      const a = shovelLoad(st.dig), m = this.load.mesh, B = this.load.blade;
+      m.isVisible = a > 0.02;
+      if (m.isVisible) {
+        const f = (this.loadFrac || 0.6) * a, h = 0.03 + 0.09 * f;
+        m.scaling.set(B[3] * 0.8, B[4] * 0.75, h); // z is the heap height (on the +z face of the blade)
+        m.position.set(B[0], B[1] + 0.01, B[2] + 0.012 + h * 0.3);
+        if (this.loadHex && m.material && m.material.albedoColor && this.loadHexApplied !== this.loadHex) { m.material.albedoColor = BABYLON.Color3.FromHexString(this.loadHex).toLinearSpace().scale(0.85); this.loadHexApplied = this.loadHex; }
+      }
+    }
     if (this.tool) {
       this.tool.setEnabled(P.showTool);
       for (const b of this.tool.getChildMeshes()) if (b.metadata && b.metadata.spin && st.dig >= 0) b.rotation.y += st.dt * 60;

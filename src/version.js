@@ -1,3 +1,3 @@
 // Updated before every commit with: node tools/bump-version.mjs
-export const VERSION = '0.5.111';
-export const BUILD_TIME = '14.12.2026 14:13';
+export const VERSION = '0.5.112';
+export const BUILD_TIME = '14.12.2026 16:16';

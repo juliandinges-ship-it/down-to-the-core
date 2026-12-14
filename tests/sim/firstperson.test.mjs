@@ -1,5 +1,5 @@
 import { check, done } from './_helpers.mjs';
-import { vmPose, toolKind } from '../../src/player/viewmodel.js';
+import { vmPose, toolKind, shovelLoad } from '../../src/player/viewmodel.js';
 import { ShoulderCamera } from '../../src/player/camera.js';
 import { DEFAULT_BINDINGS, BINDING_ORDER } from '../../src/core/input.js';
 // 0.5.92: first-person view with hands and tool (switchable to the shoulder camera)
@@ -44,4 +44,14 @@ check(Math.abs(pos.y - 11.62) < 0.01 && Math.hypot(pos.x - 5, pos.z - 5) < 0.2, 
 cam.mode = 'tp'; for (let i = 0; i < 120; i++) cam.update(0.016, 5, 10, 5);
 check(pos.z < 4, 'Schulterkamera: hinter der Figur');
 check(DEFAULT_BINDINGS.view === 'KeyP' && BINDING_ORDER.includes('view') && !Object.entries(DEFAULT_BINDINGS).some(([k, v]) => k !== 'view' && v === 'KeyP'), 'Taste P zum Umschalten, frei belegbar, keine Doppelbelegung');
+// 0.5.112: Erde auf dem Spatenblatt
+check(shovelLoad(-1) === 0 && shovelLoad(0.1) === 0, 'Spaten ist vor dem Stich leer');
+check(shovelLoad(0.5) > 0.99 && shovelLoad(0.6) > 0.99, 'nach dem Stich liegt Erde auf dem Blatt');
+check(shovelLoad(0.7) > 0 && shovelLoad(0.7) < 1 && shovelLoad(0.85) === 0 && shovelLoad(1) === 0, 'Erde wird beim Auskippen weniger, danach leer');
+{ // die Haltung kippt nach vorn und kommt zurück
+  const base = { dig: -1, phase: 0, walk: 0, sprint: false, time: 0, climbing: false };
+  const lift = vmPose({ ...base, kind: 'shovel', dig: 0.62 }), tip = vmPose({ ...base, kind: 'shovel', dig: 0.8 }), end = vmPose({ ...base, kind: 'shovel', dig: 1 }), rest = vmPose({ ...base, kind: 'shovel' });
+  check(tip.rx > lift.rx + 0.3 && tip.R.z > lift.R.z, 'Spaten wird erst waagerecht angehoben, dann zum Auskippen gekippt');
+  check(Math.abs(end.rx - rest.rx) < 1e-6 && Math.abs(end.R.z - rest.R.z) < 1e-6, 'Spaten kommt in die Ruhehaltung zurück');
+}
 done();

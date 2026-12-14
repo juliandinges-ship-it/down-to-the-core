@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.112 – Graben mit Gefühl: Erde auf dem Spaten, Auskippen, Rieseln
+- **Spaten/Schaufel/Gartenschaufel:** Nach dem Stich liegt ein Haufen Erde in der Farbe des Bodens auf dem Blatt (Größe nach gegrabener Menge). Der Spaten wird waagerecht angehoben, sodass man die Ladung sieht, und dann nach vorn gekippt
+- **Auskippen:** Beim Kippen rieseln Krümel in den Behälter bzw. die Schubkarre (Position des Behälters; sonst vor dir). Die Menge wird weiter sofort beim Stich gutgeschrieben – Bedienung und Spielablauf bleiben gleich
+- **Rieseln:** Am Rand des frisch gegrabenen Lochs rieselt etwa 1,4 s lang Erde nach (kleine, leichte Partikel, wenige Hundert Stück insgesamt)
+- Tests: `firstperson.test.mjs` um 5 Prüfungen erweitert (Ladung auf dem Blatt, Kippbewegung, Rückkehr in die Ruhehaltung)
+
 ### 0.5.111 – Tunnelbagger
 - **Tunnelbagger** (Laden → Bauen → Sonstiges, 60.000 €): gräbt selbstständig einen waagerechten oder geneigten Stollen (0,2 m/s, bis 200 m). Aufstellen, mit E einstellen: **Länge** (5-/10-m-Schritte), **Neigung** (waagerecht, abwärts 10°/20°, aufwärts 10°), **Richtung** (15°-Schritte), **Förderband dahinter legen ja/nein** (30 €/m), **Holzstützen setzen ja/nein** (6 €, alle 5 m neben dem Stollen) – mit Kostenschätzung. Band/Stützen aus dem eigenen Lager werden zuerst genommen, sonst wird bezahlt
 - Braucht 30 kW am Startpunkt (Generator/Netz bis 30 m). Die Ausbeute läuft hinten auf sein Band (auch auf ein selbst gelegtes) oder bleibt im Puffer (600 kg) – ist der voll, wartet er. Stoppt bei fehlendem Strom, fehlendem Geld oder wenn Gebautes im Weg steht; meldet Probleme in der Übersicht
