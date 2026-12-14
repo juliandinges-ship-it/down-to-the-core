@@ -1,4 +1,5 @@
 // Down to the Core – entry point (Babylon.js, browser). Wires world, player, UI and game state.
+import { RARITY } from './data/fundstuecke.js';
 import { makeGenerator, LAYOUT, setPropertyLevel } from './world/generator.js';
 import { VoxelGrid } from './world/voxel.js';
 import { TerrainRenderer } from './world/terrain.js';
@@ -363,6 +364,8 @@ async function buildGame(state) {
     if (ev.type === 'coupled') { ui.toast(t('coupled'), 'good'); sfx.liftClunk(); }
     if (ev.type === 'bagger' && ev.done) ui.toast(t('bgDone'), 'good');
     if (ev.type === 'tbm' && ev.core) ui.toast(t('tbmCore'), 'good');
+    if (ev.type === 'fund') { const R = RARITY[ev.find.r], L = settings.lang === 'en' ? 'en' : 'de'; ui.toast(`${ev.find.ic} ${t('fundDone')}: ${ev.find.name[L]} (${R.name[L]}${ev.isNew ? ' · ' + t('fundNew') : ''}) · ${eur(ev.find.v)}${ev.by !== 'hand' ? ' · ' + (ev.by === 'bagger' ? t('bagger') : 'TBM') : ''}`, 'good'); sfx.fund(ev.find.r === 'rare' || ev.find.r === 'legend'); }
+    if (ev.type === 'fundSold') { ui.toast(`${t('fundSold')}: ${ev.n} → ${eur(ev.sum)}`, 'good'); sfx.coins(); }
     if (ev.type === 'ach') { ui.toast(`🏆 ${t('achDone')}: ${ev.ach.name[settings.lang === 'en' ? 'en' : 'de']}${ev.ach.money ? ' · +' + eur(ev.ach.money) : ''}${ev.ach.shards ? ' · +' + ev.ach.shards + ' ' + t('shards') : ''}`, 'good'); sfx.coins(); }
     if (ev.type === 'goal') { ui.toast(`✓ ${t('goalDone')}${ev.goal.reward ? ' · +' + eur(ev.goal.reward) : ''}`, 'good'); sfx.coins(); }
   });

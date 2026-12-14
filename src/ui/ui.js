@@ -1,6 +1,7 @@
 // DOM user interface: HUD, panels (shop, buyer), menus, toasts.
 import { t, tn, setLang, getLang } from './i18n.js';
 import { icon } from './icons.js';
+import { FINDS, RARITY } from '../data/fundstuecke.js';
 import { ACHIEVEMENTS } from '../data/achievements.js';
 import { VERSION } from '../version.js';
 import { TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, skillPrice, TOOL_UP, toolUpPrice, PERKS, PRESTIGE_DEPTH } from '../data/catalog.js';
@@ -738,6 +739,35 @@ export class UI {
     }
     wrap.appendChild(list); return wrap;
   }
+  openFinds(game, back) {
+    const de = getLang() !== 'en';
+    this.openPanel('menu', '🏺 ' + t('fundTitle'), '', (b) => {
+      const F = game.s.meta.finds || {};
+      const render = () => {
+        b.textContent = '';
+        const seen = FINDS.filter((f) => F[f.id] && F[f.id].ever).length;
+        b.appendChild(h('p', 'controls', `${seen} / ${FINDS.length} · ${t('fundHint')}`));
+        const top = h('div', 'mmrow');
+        const bd = h('button', 'buy ghost', t('fundDupes')); bd.onclick = () => { game.sellFinds('dupes'); render(); };
+        const ba = h('button', 'buy ghost', t('fundAll')); ba.onclick = () => { game.sellFinds('all'); render(); };
+        top.appendChild(bd); top.appendChild(ba); b.appendChild(top);
+        const list = h('div', 'achlist');
+        for (const f of [...FINDS].sort((a, c) => a.from - c.from)) {
+          const e = F[f.id], got = !!(e && e.ever), R = RARITY[f.r];
+          const row = h('div', 'achrow' + (got ? ' got' : ''));
+          row.style.cssText = 'padding:5px 0;border-bottom:1px solid #fff2;' + (got ? '' : 'opacity:.55;');
+          row.innerHTML = got
+            ? `<b style="color:${R.color}">${f.ic} ${f.name[de ? 'de' : 'en']}</b> <span style="opacity:.7">· ${R.name[de ? 'de' : 'en']} · ${t('fundDepth')} ${f.from}–${f.to} m · ${e.n > 0 ? e.n + '× ' + t('fundOwned') : t('fundSoldOut')} · ${f.v.toLocaleString('de-DE')} €</span><br><span style="opacity:.8;font-size:12px">${f.text[de ? 'de' : 'en']}</span>`
+            : `<b>❔ ???</b> <span style="opacity:.7">· ${R.name[de ? 'de' : 'en']} · ${t('fundDepth')} ${f.from}–${f.to} m · ${t('fundNone')}</span>`;
+          if (got && e.n > 0) { const sb = h('button', 'buy sm ghost', `${t('fundSell')} (${f.v.toLocaleString('de-DE')} €)`); sb.style.marginLeft = '6px'; sb.onclick = () => { game.sellFinds(f.id); render(); }; row.appendChild(sb); }
+          list.appendChild(row);
+        }
+        b.appendChild(list);
+        const x = h('button', 'buy big ghost', t('back') || 'Zurück'); x.onclick = () => back(); b.appendChild(x);
+      };
+      render();
+    }, () => {});
+  }
   openAchievements(game, back) {
     this.openPanel('menu', '🏆 ' + t('achTitle'), '', (b) => {
       b.appendChild(this.achList(game.s.meta.ach || {}));
@@ -751,6 +781,7 @@ export class UI {
       const mk = (txt, fn, cls = '') => { const x = h('button', 'buy big ' + cls, txt); x.onclick = fn; btns.appendChild(x); };
       mk(t('resume'), () => this.close());
       mk(t('save'), () => cb.save());
+      if (cb.game) mk('🏺 ' + t('fundTitle'), () => this.openFinds(cb.game, () => this.openMenu(cb)), 'ghost');
       if (cb.game) mk('🏆 ' + t('achTitle'), () => this.openAchievements(cb.game, () => this.openMenu(cb)), 'ghost');
       b.appendChild(btns);
       b.appendChild(this.settingsEl(cb));

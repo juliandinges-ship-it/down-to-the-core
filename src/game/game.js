@@ -4,6 +4,7 @@ import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, skillPri
 import { LAYOUT } from '../world/generator.js';
 import { PERKS, shardsFor } from '../data/catalog.js';
 import { ACHIEVEMENTS } from '../data/achievements.js';
+import { FINDS, FIND_RATE, RARITY, findById } from '../data/fundstuecke.js';
 import { Power, DEMAND, NODE_TYPES, sunAt } from './power.js';
 import { BULK, LOGI, BAGGER } from './logistics.js';
 
@@ -37,7 +38,7 @@ export function newState(seed, name) {
     digs: [], stats: { dugKg: 0, soldKg: 0, earned: 0, maxDepth: 0 },
     tutorial: { enabled: true, step: 0 }, goal: 0,
     pos: null, yaw: 0, created: Date.now(),
-    meta: { shards: 0, runs: 1, perks: {}, best: { depth: 0, earned: 0 }, ach: {} },   // survives a restart with bonus
+    meta: { shards: 0, runs: 1, perks: {}, best: { depth: 0, earned: 0 }, ach: {}, finds: {} },   // survives a restart with bonus
     orders: [], orderDay: 0, nextOrder: 1, known: {},   // known: building pieces ever owned
   };
 }
@@ -47,7 +48,7 @@ export function newState(seed, name) {
 export function prestigeDraft(old) {
   const m = old.meta || {};
   return {
-    shards: (m.shards || 0) + shardsFor(old), gained: shardsFor(old), runs: (m.runs || 1) + 1, perks: { ...(m.perks || {}) }, ach: { ...(m.ach || {}) },
+    shards: (m.shards || 0) + shardsFor(old), gained: shardsFor(old), runs: (m.runs || 1) + 1, perks: { ...(m.perks || {}) }, ach: { ...(m.ach || {}) }, finds: JSON.parse(JSON.stringify(m.finds || {})),
     best: { depth: Math.max(m.best?.depth || 0, old.stats.maxDepth || 0), earned: Math.max(m.best?.earned || 0, old.stats.earned || 0) },
   };
 }
@@ -59,7 +60,7 @@ export function buyPerk(draft, id) {
 }
 export function prestigeState(old, draft = prestigeDraft(old)) {
   const n = newState((Math.random() * 2 ** 31) >>> 0, old.name);
-  n.meta = { shards: draft.shards, runs: draft.runs, perks: { ...draft.perks }, best: draft.best, ach: { ...(draft.ach || old.meta?.ach || {}) } };
+  n.meta = { shards: draft.shards, runs: draft.runs, perks: { ...draft.perks }, best: draft.best, ach: { ...(draft.ach || old.meta?.ach || {}) }, finds: JSON.parse(JSON.stringify(draft.finds || old.meta?.finds || {})) };
   applyPerks(n);
   n.tutorial.enabled = false;
   return n;
@@ -104,6 +105,7 @@ export function normalizeState(s) {
   if (s.stats.maxDepth === undefined) s.stats.maxDepth = 0;
   if (!s.meta.perks) s.meta.perks = {};
   if (!s.meta.ach) s.meta.ach = {};
+  if (!s.meta.finds) s.meta.finds = {};
   // pieces you own or have built count as known (stay in the build bar)
   for (const k in s.items) if (s.items[k] > 0) s.known[k] = 1;
   for (const p of s.placed) s.known[p.t] = 1;
@@ -232,6 +234,7 @@ export class Game {
         if ((MATERIALS[mat] || {}).hardness >= 99) { p.on = false; p.state = 'core'; this.emit({ type: 'tbm', on: false, core: true }); break; }
         this.world.dig(p.x, by, p.z, 1.45, 3); s.digs.push([p.x, r3(by), p.z, 1.45, 3]);
         p.load[mat] = r3((p.load[mat] || 0) + 54);
+        if (this.world.depthAt) this.findRoll(54, this.world.depthAt(p.x, by, p.z), 'tbm');
         if (!s.stats.found) s.stats.found = {};
         if (!s.stats.found[mat]) { s.stats.found[mat] = 1; this.emit({ type: 'found', mat }); }
         p.y = r3(p.y - 0.3);
@@ -314,6 +317,7 @@ export class Game {
     if (!s.stats.found) s.stats.found = {};
     if (!s.stats.found[mat]) { s.stats.found[mat] = 1; this.emit({ type: 'found', mat }); }
     s.stats.dugKg = r3(s.stats.dugKg + kg);
+    if (w.depthAt) this.findRoll(kg, w.depthAt(cx, cy, cz), 'bagger');
     // the machine follows
     p.u = r3(u1); p.x = r3(ox + dx * u1); p.z = r3(oz + dz * u1); p.y = r3(oy + sl * u1);
     if (w.depthAt) s.stats.maxDepth = Math.max(s.stats.maxDepth || 0, r3(w.depthAt(cx, cy, cz)));
@@ -520,6 +524,7 @@ export class Game {
         if (!s.stats.found[mat]) { s.stats.found[mat] = 1; this.emit({ type: 'found', mat }); }
         s.stamina = Math.max(0, s.stamina - t.stamina);
         s.stats.dugKg = r3(s.stats.dugKg + kg);
+        if (this.world.depthAt) this.findRoll(kg, this.world.depthAt(x, y, z), 'hand');
         if (this.world.depthAt) s.stats.maxDepth = Math.max(s.stats.maxDepth || 0, r3(this.world.depthAt(x, y, z)));
         s.stats.minY = Math.min(s.stats.minY ?? 1e9, r3(y - R * 0.6));
         this.digCooldown = this.digInterval(t);
@@ -858,6 +863,37 @@ export class Game {
     }
   }
 
+  // find pieces (0.5.119): chance per kg of dug material (not per strike) -> a spoon finds rarely, a drill / excavator / TBM often
+  findRoll(kg, depth, by = 'hand') {
+    const F = this.s.meta.finds || (this.s.meta.finds = {});
+    if (!(kg > 0) || !(depth >= 0)) return null;
+    const pool = FINDS.filter((f) => depth >= f.from && depth <= f.to && !(f.once && F[f.id]));
+    if (!pool.length) return null;
+    const open = pool.some((f) => !F[f.id]); // still something new to find here?
+    if (Math.random() >= 1 - Math.exp(-kg * FIND_RATE * (open ? 1 : 0.25))) return null;
+    const wt = (f) => RARITY[f.r].w * (F[f.id] ? 1 : 3) * (f.egg ? 3 : 1);
+    let x = Math.random() * pool.reduce((a, f) => a + wt(f), 0), pick = pool[pool.length - 1];
+    for (const f of pool) { x -= wt(f); if (x <= 0) { pick = f; break; } }
+    return this.addFind(pick.id, by);
+  }
+  addFind(id, by = 'hand') {
+    const f = findById(id); if (!f) return null;
+    const F = this.s.meta.finds || (this.s.meta.finds = {}), e = F[id] || (F[id] = { n: 0, ever: 0 });
+    const isNew = !e.ever; e.n++; e.ever++;
+    this.emit({ type: 'fund', find: f, isNew, by });
+    return f;
+  }
+  // sell owned pieces: 'dupes' (all but one of each), 'all', or one id
+  sellFinds(what) {
+    const F = this.s.meta.finds || {}; let sum = 0, n = 0;
+    for (const f of FINDS) {
+      const e = F[f.id]; if (!e || !e.n) continue;
+      const k = what === 'all' ? e.n : what === 'dupes' ? Math.max(0, e.n - 1) : what === f.id ? 1 : 0;
+      if (!k) continue; e.n -= k; sum += k * f.v; n += k;
+    }
+    if (sum) { this.s.money = Math.round((this.s.money + sum) * 100) / 100; this.s.stats.earned = Math.round((this.s.stats.earned + sum) * 100) / 100; this.emit({ type: 'fundSold', sum, n }); }
+    return { sum, n };
+  }
   // achievements (0.5.114): checked about once a second; permanent (meta.ach survives a restart); reward = small money (+ a few shards)
   achCheck() {
     const s = this.s, A = s.meta.ach || (s.meta.ach = {});

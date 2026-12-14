@@ -27,6 +27,14 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.119 – Fundstücke
+- **25 Fundstücke** in allen Tiefenregionen (Tonscherbe, Ammonit, Trilobit, Grubenlampe, Kristalldruse, Meteorit …) mit Seltenheit (gewöhnlich bis legendär), Text und Verkaufswert; dazu ein paar Überraschungen (alter Lederfußball, Quietsche-Ente, Stein mit der 42, vergrabener Knochen)
+- **Chance hängt an der abgebauten Masse**, nicht am einzelnen Stich: Löffel finden selten, Schaufel/Spaten öfter, Bagger und Tunnelbohrer am häufigsten (Grundrate 1 Fund pro ca. 2 t im passenden Tiefenbereich; neue Stücke werden bevorzugt; sind alle gefunden, sinkt die Rate)
+- Meldung mit Seltenheit und Klang; Maschinen-Funde werden mit „Bagger“ bzw. „TBM“ markiert
+- Menü → 🏺 Fundstücke: Sammlung mit Silhouetten (Tiefe und Seltenheit sind schon sichtbar), Texte, **Verkaufen** einzeln, „Doppelte verkaufen“ (behält je eines), „Alle verkaufen“; die Sammlung merkt sich auch verkaufte Stücke
+- Sammlung bleibt nach dem Neustart-Bonus erhalten; neue Erfolge „Etwas gefunden!“, „Hobbyarchäologe“, „Museumsreif“
+- Neuer Test tests/sim/fundstuecke.test.mjs (20 Prüfungen)
+
 ### 0.5.118 – Controller einstellbar
 - Einstellungen → Controller: eigener Regler **Stick-Empfindlichkeit** und **Totzone** (gegen Stick-Drift)
 - **Eigene Tastenbelegung für den Controller:** Aktion anklicken, Taste am Controller drücken; belegte Tasten werden getauscht; Back/Start brechen ab; „Controller zurücksetzen“

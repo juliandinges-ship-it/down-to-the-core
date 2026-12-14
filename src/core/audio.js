@@ -77,6 +77,7 @@ export const sfx = {
   },
   step(surface) { burst({ dur: 0.09, freq: surface === 'path' ? 1600 : 900, q: 0.6, gain: 0.07 }); },
   land() { burst({ dur: 0.2, freq: 500, gain: 0.35, pitchDrop: 0.5 }); },
+  fund(rare) { [880, 1175, 1568, 2093].slice(0, rare ? 4 : 2).forEach((f, i) => tone(f, 0.22, 0.1, 'sine', i * 0.09)); },
   coins() { [1320, 1760, 2093].forEach((f, i) => tone(f, 0.18, 0.09, 'triangle', i * 0.07)); },
   buy() { tone(880, 0.12, 0.1, 'triangle'); tone(1320, 0.2, 0.1, 'triangle', 0.09); },
   error() { tone(220, 0.15, 0.1, 'square'); },

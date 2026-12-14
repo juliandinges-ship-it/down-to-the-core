@@ -4,6 +4,8 @@ const placed = (s, ...types) => s.placed.some((p) => types.includes(p.t));
 const found = (s, id) => !!(s.stats.found && s.stats.found[id]);
 const beltM = (s) => s.placed.reduce((a, p) => a + (p.t === 'band' && !p.steil ? (p.len || 2) : 0), 0);
 const baggerM = (s) => s.placed.reduce((a, p) => a + (p.t === 'bagger' ? (p.u || 0) : 0), 0);
+import { FINDS } from './fundstuecke.js';
+const nFinds = (s) => Object.values((s.meta && s.meta.finds) || {}).filter((e) => e && e.ever).length;
 const D = (s) => s.stats.maxDepth || 0;
 
 export const ACHIEVEMENTS = [
@@ -41,6 +43,10 @@ export const ACHIEVEMENTS = [
   { id: 'tbm',       money: 300,  check: (s) => placed(s, 'tbm'), name: { de: 'Tiefbohrer', en: 'Deep driller' },                  desc: { de: 'Stelle eine Tunnelbohrmaschine auf.', en: 'Set up a boring machine.' } },
   // Neustart
   { id: 'neustart',  money: 500, shards: 1, check: (s, meta) => (meta.runs || 1) >= 2, name: { de: 'Neuer Anfang', en: 'A fresh start' }, desc: { de: 'Starte mit dem Neustart-Bonus eine neue Mine.', en: 'Start a new mine with the restart bonus.' } },
+  // Fundstücke
+  { id: 'fund1',     money: 40,   check: (s) => nFinds(s) >= 1,  name: { de: 'Etwas gefunden!', en: 'Found something!' },          desc: { de: 'Finde dein erstes Fundstück.', en: 'Find your first find.' } },
+  { id: 'fund10',    money: 300,  check: (s) => nFinds(s) >= 10, name: { de: 'Hobbyarchäologe', en: 'Amateur archaeologist' },    desc: { de: 'Sammle 10 verschiedene Fundstücke.', en: 'Collect 10 different finds.' } },
+  { id: 'fundAlle',  money: 3000, shards: 2, hidden: true, check: (s) => nFinds(s) >= FINDS.length, name: { de: 'Museumsreif', en: 'Museum quality' }, desc: { de: 'Sammle alle Fundstücke.', en: 'Collect every find.' } },
   // Sammler: alle anderen
   { id: 'sammler',   money: 2000, shards: 2, hidden: true, check: null, name: { de: 'Sammler', en: 'Collector' }, desc: { de: 'Erreiche alle anderen Erfolge.', en: 'Earn all the other achievements.' } },
 ];
