@@ -868,7 +868,7 @@ async function buildGame(state) {
           vm.setLoad(MATERIALS[res.mat]?.color, res.kg / Math.max(0.01, tool.kg * 1.8));
           const into = res.into ? game.s.conts.find((c) => c.uid === res.into) : null;
           spillAt = into && into.where === 'world' ? V3(into.x, (into.y ?? aim.y) + 0.45, into.z) : V3(ctrl.x + fw.x * 1.1, ctrl.y + 0.55, ctrl.z + fw.z * 1.1);
-          spillT = toolKind(tool.id) === 'shovel' ? 0.72 * vmDigDur : -1; spillMat = res.mat;
+          spillT = ['shovel', 'small', 'hands'].includes(toolKind(tool.id)) ? (toolKind(tool.id) === 'shovel' ? 0.72 : 0.66) * vmDigDur : -1; spillMat = res.mat;
           trickleT = 1.4; trickle.emitter = V3(aim.x, aim.y + 0.04, aim.z); trickle.color1 = matColor(res.mat, 0.8); trickle.color2 = matColor(res.mat, 0.6); trickle.colorDead = matColor(res.mat, 0);
           if (game.tool().power) sfx.drill(); else sfx.dig(res.mat); regenDelay = 0.8;
           builder.checkSupport(game);

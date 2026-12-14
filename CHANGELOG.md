@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.113 – Erde auch auf Löffel, Kinderschaufel und in den Händen
+- **Löffel, Kinderschaufel, bloße Hände:** Auch hier liegt nach dem Schöpfen Erde in der Farbe des Bodens auf dem Werkzeug bzw. in der rechten Hand. Die Hand wird mit der Ladung ins Bild gehoben und kippt sie dann aus; Krümel rieseln dabei wie bei den Schaufeln in den Behälter
+- Spitzhacke, Presslufthammer und Bohrer schaufeln nichts auf und zeigen weiter nur die Krümel beim Schlag
+- Kleinigkeit behoben: Beim Wechsel von einer Schaufel auf die bloßen Hände wurde noch kurz die alte Ladung angesprochen
+- Tests: 2 Prüfungen mehr in `firstperson.test.mjs`
+
 ### 0.5.112 – Graben mit Gefühl: Erde auf dem Spaten, Auskippen, Rieseln
 - **Spaten/Schaufel/Gartenschaufel:** Nach dem Stich liegt ein Haufen Erde in der Farbe des Bodens auf dem Blatt (Größe nach gegrabener Menge). Der Spaten wird waagerecht angehoben, sodass man die Ladung sieht, und dann nach vorn gekippt
 - **Auskippen:** Beim Kippen rieseln Krümel in den Behälter bzw. die Schubkarre (Position des Behälters; sonst vor dir). Die Menge wird weiter sofort beim Stich gutgeschrieben – Bedienung und Spielablauf bleiben gleich

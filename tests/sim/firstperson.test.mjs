@@ -48,6 +48,11 @@ check(DEFAULT_BINDINGS.view === 'KeyP' && BINDING_ORDER.includes('view') && !Obj
 check(shovelLoad(-1) === 0 && shovelLoad(0.1) === 0, 'Spaten ist vor dem Stich leer');
 check(shovelLoad(0.5) > 0.99 && shovelLoad(0.6) > 0.99, 'nach dem Stich liegt Erde auf dem Blatt');
 check(shovelLoad(0.7) > 0 && shovelLoad(0.7) < 1 && shovelLoad(0.85) === 0 && shovelLoad(1) === 0, 'Erde wird beim Auskippen weniger, danach leer');
+for (const k of ['small', 'hands']) {
+  check(shovelLoad(-1, k) === 0 && shovelLoad(0.1, k) === 0 && shovelLoad(0.5, k) > 0.99 && shovelLoad(0.7, k) > 0 && shovelLoad(0.7, k) < 1 && shovelLoad(0.9, k) === 0, k + ': Erde wird geschöpft, hochgetragen und ausgekippt');
+  const base = { dig: -1, phase: 0, walk: 0, sprint: false, time: 0, climbing: false }, rest = vmPose({ ...base, kind: k }), end = vmPose({ ...base, kind: k, dig: 1 });
+  check(vmPose({ ...base, kind: k, dig: 0.76 }).rx > vmPose({ ...base, kind: k, dig: 0.66 }).rx + 0.1 && Math.abs(end.rx - rest.rx) < 1e-6, k + ': kippt aus und kommt in die Ruhehaltung zurück');
+}
 { // die Haltung kippt nach vorn und kommt zurück
   const base = { dig: -1, phase: 0, walk: 0, sprint: false, time: 0, climbing: false };
   const lift = vmPose({ ...base, kind: 'shovel', dig: 0.62 }), tip = vmPose({ ...base, kind: 'shovel', dig: 0.8 }), end = vmPose({ ...base, kind: 'shovel', dig: 1 }), rest = vmPose({ ...base, kind: 'shovel' });

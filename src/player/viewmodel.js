@@ -19,12 +19,13 @@ export function toolKind(id) {
   return 'small';
 }
 // load on the blade during a shovel stroke: 0 = empty … 1 = full heap (fills at the end of the thrust, is tipped out at the end of the lift)
-export function shovelLoad(t) {
+export function shovelLoad(t, kind = 'shovel') {
   if (t < 0) return 0;
+  if (kind === 'small' || kind === 'hands') return seg(t, 0.3, 0.42) * (1 - seg(t, 0.62, 0.78)); // scooped, carried up, tipped out
   return seg(t, 0.3, 0.46) * (1 - seg(t, 0.66, 0.8));
 }
 // blade centre and size (x, y, z, width, height) in tool space for the tools that carry a visible load
-const BLADE = { schaufel: [0, -0.93, 0.04, 0.27, 0.32], spaten: [0, -0.9, 0.0, 0.2, 0.3], gartenschaufel: [0, -0.25, 0.015, 0.1, 0.18] };
+const BLADE = { loeffel: [0, -0.2, 0.01, 0.06, 0.08], kinderschaufel: [0, -0.35, 0.02, 0.15, 0.17], schaufel: [0, -0.93, 0.04, 0.27, 0.32], spaten: [0, -0.9, 0.0, 0.2, 0.3], gartenschaufel: [0, -0.25, 0.015, 0.1, 0.18] };
 export const GLOVE_SCALE = 1.25; // glove size in first person (the sleeve is 9 cm thick)
 export const HAND_FWD = 0.24; // extra forward distance of both hands (m)
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -58,8 +59,10 @@ export function vmPose(st) {
     if (k === 'hands' || k === 'small') {
       // reach forward-down, scoop, bring it up
       const down = seg(t, 0, 0.4) * (1 - seg(t, 0.55, 1)), up = seg(t, 0.4, 0.7) * (1 - seg(t, 0.7, 1));
-      P.R.y += -0.16 * down + 0.06 * up; P.R.z += 0.2 * down; P.rx += 0.5 * down - 0.4 * up;
-      if (k === 'hands') { P.L.y += -0.16 * down + 0.06 * up; P.L.z += 0.2 * down; }
+      const tipS = seg(t, 0.62, 0.76) * (1 - seg(t, 0.8, 1)); // tip it out over the container
+      const carry = seg(t, 0.42, 0.6) * (1 - seg(t, 0.8, 0.95)); // the full hand/spoon is lifted into view
+      P.R.y += -0.16 * down + 0.06 * up + 0.14 * carry; P.R.z += 0.2 * down + 0.08 * tipS; P.rx += 0.5 * down - 0.4 * up + 0.55 * tipS;
+      if (k === 'hands') { P.L.y += -0.16 * down + 0.06 * up + 0.14 * carry; P.L.z += 0.2 * down + 0.08 * tipS; }
     } else if (k === 'shovel') {
       // aim → thrust into the ground → lever and raise the blade level so the load shows → tip it forward (into the barrow) → back
       const aim = seg(t, 0, 0.2), thrust = seg(t, 0.2, 0.4), lift = seg(t, 0.42, 0.64), tip = seg(t, 0.66, 0.8), back = seg(t, 0.82, 1);
@@ -116,6 +119,9 @@ export class ViewModel {
     const gm = gloveMaterials(pbr);
     this.gloveR = buildGlove(scene, this.hR, 1, gm, (ms) => this.flag(ms));
     this.gloveL = buildGlove(scene, this.hL, -1, gm, (ms) => this.flag(ms));
+    // heap of dirt cupped in the bare hands (only shown while digging with them)
+    this.handLoad = BABYLON.MeshBuilder.CreateSphere('vmHandLoad', { diameter: 1, segments: 8 }, scene);
+    this.handLoad.material = M().dirtHeap.clone('vmHandLoadMat'); this.handLoad.material.roughness = 1; this.handLoad.parent = this.hR; this.handLoad.isVisible = false; this.flag(this.handLoad);
     this.gloveR.scaling.setAll(GLOVE_SCALE); this.gloveL.scaling.setAll(GLOVE_SCALE);
     // arms: long work-shirt sleeves from the shoulder to the wrist (the glove cuff covers the end) – stretched every frame
     const limb = (n, d, mat) => this.prep(BABYLON.MeshBuilder.CreateCylinder(n, { height: 1, diameterTop: d * 0.85, diameterBottom: d, tessellation: 12 }, scene), mat, this.root);
@@ -134,7 +140,7 @@ export class ViewModel {
   setTool(id) {
     if (this.toolId === id) return;
     if (this.tool) this.tool.dispose();
-    this.tool = null; this.toolId = id;
+    this.tool = null; this.toolId = id; this.load = null;
     if (!id || id === 'haende') return;
     this.tool = buildTool(id, this.scene, 'vmTool');
     this.tool.parent = this.grip;
@@ -179,8 +185,18 @@ export class ViewModel {
     const H = (n, p) => { n.position.x = lerp(n.position.x, p.x, k); n.position.y = lerp(n.position.y, p.y, k); n.position.z = lerp(n.position.z, p.z, k); };
     H(this.hR, P.R);
     this.grip.rotation.x = lerp(this.grip.rotation.x, P.rx, k); this.grip.rotation.z = lerp(this.grip.rotation.z, P.rz, k);
+    const kd = toolKind(this.toolId), hl = this.handLoad;
+    if (hl) {
+      const a = (!this.toolId || this.toolId === 'haende') ? shovelLoad(st.dig, 'hands') : 0;
+      hl.isVisible = a > 0.02;
+      if (hl.isVisible) {
+        const f = (this.loadFrac || 0.6) * a;
+        hl.scaling.set(0.11, 0.025 + 0.045 * f, 0.11); hl.position.set(0, 0.035, 0.06);
+        if (this.loadHex && this.handHexApplied !== this.loadHex) { hl.material.albedoColor = BABYLON.Color3.FromHexString(this.loadHex).toLinearSpace().scale(0.85); this.handHexApplied = this.loadHex; }
+      }
+    }
     if (this.load) {
-      const a = shovelLoad(st.dig), m = this.load.mesh, B = this.load.blade;
+      const a = shovelLoad(st.dig, kd), m = this.load.mesh, B = this.load.blade;
       m.isVisible = a > 0.02;
       if (m.isVisible) {
         const f = (this.loadFrac || 0.6) * a, h = 0.03 + 0.09 * f;
