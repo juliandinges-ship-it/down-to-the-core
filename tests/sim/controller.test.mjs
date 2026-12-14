@@ -64,4 +64,8 @@ step({});
 // D-Pad-Taste, die als Kürzel dient, löst nicht die normale Aktion aus
 input.padRebind('lamp', 12); step({ b: [8] }); step({ b: [8, 12] }); check(!input.hitAction('lamp') && input.hitAction('geologist'), 'Back + Steuerkreuz bleibt Kürzel, auch wenn dort etwas anderes liegt'); input.endFrame(); step({}); step({});
 input.resetPad();
+// Stick-Drift darf Tastaturspieler nicht in den Controller-Modus schalten
+{ const i2 = new Input(canvas); i2.lastKbT = performance.now(); let tt = 5000; for (let k = 0; k < 30; k++) { pads = [pad({ axes: [0.3, -0.25, 0.2, 0.1] })]; tt += 16; i2.poll(tt); }
+  check(!i2.padRecent() && !i2.padMode, 'leichter Stick-Drift schaltet nicht auf Controller-Modus');
+  pads = [pad({ axes: [0.9, 0, 0, 0] })]; i2.poll(tt + 16); check(i2.padRecent() || i2.lastPadT > i2.lastKbT, 'ein deutlicher Stickausschlag zählt als Benutzung'); }
 done();

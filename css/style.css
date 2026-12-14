@@ -196,7 +196,15 @@ kbd { display: inline-block; min-width: 22px; text-align: center; background: va
 
 .mmrow { display: flex; gap: 8px; } .mmrow .buy { flex: 1; }
 .startbox h3 { margin: 0 0 4px; } .startbox .achlist, .startbox .credits { max-height: 52vh; overflow: auto; font-size: 13px; }
-.startbox .settings { max-height: 56vh; overflow: auto; }
 #overlay:has(.start) { background: linear-gradient(90deg, #000a 0%, #0004 45%, #0007 100%); } /* 0.5.116: game world shines through behind the main menu */
 
 #overlay button:focus, #overlay select:focus, #overlay input:focus { outline: 2px solid #ffcf7a; outline-offset: 2px; } /* 0.5.117: controller focus */
+.startbox label, .settings label { white-space: normal; overflow-wrap: anywhere; } /* 0.5.120: long labels wrap on phones */
+#overlay:has(.start) { overflow-y: auto; align-items: flex-start; } .start { margin: auto; } /* 0.5.120: the main menu scrolls on small screens (nothing cut off) */
+.startbox .settings label { flex-direction: row; flex-wrap: wrap; justify-content: space-between; align-items: center; font-size: 14px; color: var(--txt); text-align: left; }
+.startbox .settings label.chk { justify-content: flex-start; }
+.startbox .settings input[type=checkbox], .startbox .settings input[type=range] { padding: 0; border: 0; background: none; }
+.startbox .settings input[type=range] { width: 50%; }
+.startbox { box-sizing: border-box; width: min(360px, 94vw); } .startbox .settings label.chk { flex-wrap: nowrap; gap: 8px; } .startbox .settings label.chk input { flex: none; }
+@media (max-width: 520px) { .start { padding: 14px; } }
+.settings { grid-template-columns: minmax(0, 1fr); } .settings .controls, .startbox .controls { overflow-wrap: anywhere; min-width: 0; } .startbox .settings select { max-width: 55%; }

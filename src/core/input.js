@@ -78,7 +78,8 @@ export class Input {
     const D = Math.min(0.5, Math.max(0.05, (this.settings && this.settings.padDead) || 0.18)), dz = (x) => (Math.abs(x) < D ? 0 : Math.sign(x) * (Math.abs(x) - D) / (1 - D));
     const lx = dz(gp.axes[0] || 0), ly = dz(gp.axes[1] || 0), rx = dz(gp.axes[2] || 0), ry = dz(gp.axes[3] || 0);
     const edges = {}; for (const i of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]) edges[i] = edge(i);
-    if (Object.values(edges).some(Boolean) || b(6) || b(7) || lx || ly || rx || ry || [0, 1, 2, 3, 4, 5, 12, 13, 14, 15].some(b)) this.lastPadT = performance.now();
+    // 'controller in use' only for real input: a button, or a stick pushed far (a slightly drifting stick must not switch keyboard players to controller mode)
+    if (Object.values(edges).some(Boolean) || [0, 1, 2, 3, 4, 5, 6, 7, 10, 11, 12, 13, 14, 15].some(b) || Math.hypot(gp.axes[0] || 0, gp.axes[1] || 0) > 0.55 || Math.hypot(gp.axes[2] || 0, gp.axes[3] || 0) > 0.55) this.lastPadT = performance.now();
     if (this.padCapture) { // settings: waiting for the button to bind
       for (const i of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]) if (edges[i]) { const cb = this.padCapture; this.padCapture = null; cb(i === 8 || i === 9 ? null : i); break; }
       return;

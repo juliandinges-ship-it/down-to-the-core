@@ -27,6 +27,11 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.120 – Testrunde, Controller- und Handy-Fixes
+- **Fix Controller:** Ein leicht driftender Stick (Controller liegt still, Stick meldet minimal Ausschlag) hat Tastatur-Spieler ungewollt in den Controller-Modus geschaltet (Pad-Beschriftungen, Maus-Sperre). Jetzt zählen nur echte Tastendrücke oder deutlicher Stick-Ausschlag.
+- **Fix Handy:** Hauptmenü und Einstellungen scrollen auf kleinen Bildschirmen, nichts wird mehr abgeschnitten (lange Beschriftungen umbrechen, Regler/Auswahlfelder passen in die Box).
+- **Tests:** Zufalls-Spieltest (`affentest`, 6.000 zufällige Aktionen, mehrere Seeds), Menü-Ablauf-Smoketest (`smoke_flow`), Stick-Drift-Tests im Controller-Test.
+
 ### 0.5.119 – Fundstücke
 - **25 Fundstücke** in allen Tiefenregionen (Tonscherbe, Ammonit, Trilobit, Grubenlampe, Kristalldruse, Meteorit …) mit Seltenheit (gewöhnlich bis legendär), Text und Verkaufswert; dazu ein paar Überraschungen (alter Lederfußball, Quietsche-Ente, Stein mit der 42, vergrabener Knochen)
 - **Chance hängt an der abgebauten Masse**, nicht am einzelnen Stich: Löffel finden selten, Schaufel/Spaten öfter, Bagger und Tunnelbohrer am häufigsten (Grundrate 1 Fund pro ca. 2 t im passenden Tiefenbereich; neue Stücke werden bevorzugt; sind alle gefunden, sinkt die Rate)
