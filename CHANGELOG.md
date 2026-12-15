@@ -27,6 +27,9 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.131 – Testmodus
+- Testmodus (`?dev`): F8 gibt jetzt 1.000.000 € statt 1.000 €
+
 ### 0.5.130 – Schaufelradbagger SR 45 und SR 100
 - **Zwei Schaufelradbagger** wie im Kohletagebau (Laden → Bauteile): **SR 45** (90.000 €, Feld 14 × 18 m, 45 kg/s, 35 kW) und **SR 100** mit Seilmast (250.000 €, Feld 20 × 26 m, 100 kg/s, 60 kW, ab der ersten Grundstückserweiterung)
 - Sie tragen ihr Feld Scheibe für Scheibe ab (1,6 bzw. 2,2 m), fahren über eine Rampe immer tiefer und hören am Kalkstein (ca. 150 m) auf. Rad, Ausleger, Raupen und Bänder bewegen sich passend zum Graben, das Material ist auf allen Bändern zu sehen

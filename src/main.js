@@ -701,7 +701,7 @@ async function buildGame(state) {
       if (input.hit('F9')) openReport();
       // ---- test mode (only with ?dev in the address) ----
       if (DEV) {
-        if (input.hit('F8')) { s.money = Math.round((s.money + 1000) * 100) / 100; ui.toast('DEV: +1.000 €', 'good'); }
+        if (input.hit('F8')) { s.money = Math.round((s.money + 1e6) * 100) / 100; ui.toast('DEV: +1.000.000 €', 'good'); }
         if (input.hit('F6')) { game.tick(3600 * 1200 / 86400 * 1); ui.toast('DEV: +1 Stunde', 'good'); }
         if (input.hit('F7')) { devStamina = !devStamina; ui.toast('DEV: Unendliche Ausdauer ' + (devStamina ? 'an' : 'aus'), 'good'); }
         if (devStamina) s.stamina = game.maxStamina();

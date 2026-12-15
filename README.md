@@ -47,7 +47,7 @@ Adresse mit `?dev` öffnen: https://juliandinges-ship-it.github.io/down-to-the-c
 
 | Taste | Wirkung |
 |---|---|
-| F8 | +1.000 € |
+| F8 | +1.000.000 € |
 | F6 | Uhrzeit +1 Stunde |
 | F7 | Unendliche Ausdauer an/aus |
 
