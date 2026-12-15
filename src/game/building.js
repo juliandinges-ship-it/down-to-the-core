@@ -2,6 +2,7 @@
 import { buildPlaceable, LADDER, LIFT, setLiftGeometry, setEimerGeometry, EIMER, mergeUnder, setBeltSlope } from '../render/models.js';
 import { addCaster, removeCaster } from '../render/geo.js';
 import { PLACEABLES } from '../data/catalog.js';
+import { isSrad, SRAD, fieldCheck, oldPit, fieldLoop, toWorld, sradOut } from './srad.js';
 import { RAIL, isTrack, isVehicle, openEnds, placeFrom, pieceLen, pointAt, nearest, connectedTrack, buildNet, railLeg, railLegTo } from './rails.js';
 import { ports, capOf, PIT_REACH, PIT_DOCK, HOPPER_REACH, HOPPER_DOCK, MERGE_REACH, MERGE_DOCK, LAGER_REACH, LAGER_DOCK } from './logistics.js';
 const LIFT_EDGE = 1.15; // a belt leaving a lift top starts this far from the shaft centre
@@ -15,14 +16,14 @@ export const BUILD_GROUPS = [
   { id: 'foerderung', items: ['eimerzug', 'aufzug', 'becherwerk', 'trichter', 'band', 'schwerband', 'steilband', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'] },
   { id: 'bahn', items: ['gleis', 'lore', 'lok'] },
   { id: 'strom', items: ['generator', 'verteiler', 'windrad', 'solar', 'akku', 'geothermie'] },
-  { id: 'sonstiges', items: ['pumpe', 'luefter', 'bagger', 'tbm'] },
+  { id: 'sonstiges', items: ['pumpe', 'luefter', 'bagger', 'srad_a', 'srad_b', 'tbm'] },
 ];
 export const BELT_MAX_DEG = 30, BELT_MAX_LEG = 8; // inclined belts: max angle, max trestle height
 export const ROUTE_MAX = 60; // metres per click
 export const STEIL_MIN_DEG = 30, STEIL_MAX_DEG = 80; // steep belt: angle range
 const ROUTE = new Set(['gleis', 'band', 'schwerband', 'steilband']); // built as a route: click start, click target
 const BECHER_MAX = 60;
-const FLOW_TYPES = new Set(['trichter', 'band', 'becherwerk', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3', 'tbm', 'bagger']);
+const FLOW_TYPES = new Set(['trichter', 'band', 'becherwerk', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3', 'tbm', 'bagger', 'srad_a', 'srad_b']);
 
 // lamp normal packed into the placed object's h field (keeps the save format unchanged)
 const encodeNormal = (n) => Math.round((n[0] + 1) * 50) * 10201 + Math.round((n[1] + 1) * 50) * 101 + Math.round((n[2] + 1) * 50);
@@ -106,11 +107,11 @@ export class Builder {
   spawn(p) {
     const J = p.t === 'band' ? this.beltJoints(p) : {};
     const legs = p.t === 'band' && !p.steil ? this.beltLegs(p) : undefined;
-    const node = buildPlaceable(this.scene, p.t, { h: p.h, lg: p.lg, len: p.len, r: p.r, a: p.a, steil: p.steil, heavy: p.heavy, legs, ...J });
+    const node = buildPlaceable(this.scene, p.t, { h: p.h, lg: p.lg, len: p.len, r: p.r, a: p.a, steil: p.steil, heavy: p.heavy, legs, p, ...J });
     // static objects: parts merged per material (fewer draw calls), world matrix frozen
     const isStatic = STATIC_TYPES.has(p.t);
     if (isStatic) mergeUnder(node, true);
-    node.position.set(p.x, p.y, p.z); node.rotation.y = p.yaw;
+    if (!isSrad(p.t)) { node.position.set(p.x, p.y, p.z); node.rotation.y = p.yaw; } // (an excavator's node stays in the middle of its field)
     if (p.t === 'grubenlampe') orientToNormal(node, decodeNormal(p.h));
     if (isStatic) { node.computeWorldMatrix(true); for (const m of node.getChildMeshes(false)) { m.computeWorldMatrix(true); m.freezeWorldMatrix(); } }
     if (NO_SHADOW.has(p.t)) for (const m of node.getChildMeshes(false)) removeCaster(m);
@@ -118,6 +119,7 @@ export class Builder {
     for (const m of node.getChildMeshes(false)) m.dttcObj = o; // for aiming at placed objects
     if (p.t === 'stuetze') { o.collider = { x: p.x, z: p.z, r: 0.12, prop: true }; this.col.push(o.collider); }
     if (p.t === 'tbm') { o.collider = { x: p.x, z: p.z, r: 1.4, prop: true }; this.col.push(o.collider); }
+    if (isSrad(p.t)) { o.collider = { seg: [p.x, p.z, p.x, p.z + 0.1], r: SRAD[p.t].half, maxY: 0, minY: 0, prop: true }; const u = sradOut(p), T = toWorld(p, SRAD[p.t].beltV - 0.2, SRAD[p.t].zT); o.colliders = [{ seg: [T[0], T[1], u.x, u.z], r: 0.6, maxY: p.ry + 1, minY: -1e6, prop: true }]; this.col.push(o.collider, ...o.colliders); }
     if (p.t === 'becherwerk') { o.collider = { x: p.x, z: p.z, r: 0.6, prop: true }; this.col.push(o.collider); }
     if (['trichter', 'sieb', 'pumpe', 'luefter', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'].includes(p.t)) { o.collider = { x: p.x, z: p.z, r: p.t === 'brecher' ? 0.85 : p.t === 'lager' ? 1.5 : p.t === 'ofen1' ? 0.9 : p.t === 'ofen2' ? 1.2 : p.t === 'ofen3' ? 1.6 : 0.6, prop: true }; this.col.push(o.collider); }
     if (p.t === 'band') {
@@ -230,6 +232,7 @@ export class Builder {
     if (!ROUTE.has(it.id)) { if (this.route) this.cancelRoute(); this.hidePool(); }
     if (it.id !== 'becherwerk') this.bechFoot = null;
     if (it.id !== 'trichter') this.snapDock = null;
+    if (isSrad(it.id)) return this.updateSrad(it, count, camYaw, px, pz); // (shows its field in front of you, wherever you look)
     if (!aim) { if (this.ghost) this.ghost.setEnabled(false); this.hidePool(); return; }
     if (ROUTE.has(it.id)) return this.updateRoute(it, aim, camYaw, px, py, pz);
     let h = 0;
@@ -699,7 +702,7 @@ export class Builder {
   // hide objects far away from the player (underground they are never visible from afar anyway)
   cull(px, py, pz) {
     for (const o of this.objs) {
-      const far = o.p && o.p.t === 'windrad' ? 260 : 110;
+      const far = o.p && o.p.t === 'windrad' ? 260 : o.p && isSrad(o.p.t) ? 400 : 110;
       const vis = Math.hypot(o.node.position.x - px, o.node.position.y - py, o.node.position.z - pz) < far;
       if (o.node.isEnabled() !== vis) o.node.setEnabled(vis);
     }
@@ -751,6 +754,34 @@ export class Builder {
         if (moving) { const hl = o.halfL || 1; b.position.z += dt * 1.6; if (b.position.z > hl) b.position.z -= 2 * hl; }
       }
     }
+  }
+  // bucket-wheel excavator: the whole field is shown in front of the player (turns in 90° steps, slides back inside the property)
+  updateSrad(it, count, camYaw, px, pz) {
+    const S = SRAD[it.id], W = this.game.world, HP = Math.PI / 2, yaw = Math.round(camYaw / HP) * HP + Math.round(this.rot / HP) * HP;
+    const loop = fieldLoop(it.id, 32), f = { t: it.id, ox: 0, oz: 0, yaw }, pts = loop.map(([v, z]) => toWorld(f, v, z)), xs = pts.map((q) => q[0]), zs = pts.map((q) => q[1]);
+    const hx = Math.max(...xs), hz = Math.max(...zs), fx = Math.round(Math.sin(camYaw)), fz = Math.abs(Math.sin(camYaw)) > 0.707 ? 0 : Math.sign(Math.cos(camYaw)), dx = fz ? 0 : fx || 1;
+    f.ox = px + dx * (hx + 1.5); f.oz = pz + fz * (hz + 1.5);
+    const P = W.property; if (P) { const cl = (v, a, b) => (a > b ? (a + b) / 2 : Math.max(a, Math.min(b, v))); f.ox = cl(f.ox, P.x0 + hx + 0.1, P.x1 - hx - 0.1); f.oz = cl(f.oz, P.z0 + hz + 0.1, P.z1 - hz - 0.1); }
+    const old = oldPit(this.game.s, it.id, f.ox, f.oz, 8); if (old) { f.ox = old.ox; f.oz = old.oz; f.yaw = old.yaw; }
+    const key = [it.id, f.ox.toFixed(1), f.oz.toFixed(1), f.yaw.toFixed(2), this.game.s.placed.length, this.game.s.digs.length].join();
+    if (this.srKey !== key || performance.now() - (this.srT || 0) > 3000) { this.srKey = key; this.srT = performance.now(); this.srChk = old ? { ok: true, reason: '', oy: old.oy, ry: old.ry } : fieldCheck(f, W, this.game.s.placed); }
+    const c = this.srChk; this.valid = c.ok && count >= 1; this.reason = count < 1 ? 'noItem' : c.reason;
+    if (!this.ghost || this.ghostType !== it.id) { this.clearGhost(); this.ghost = buildPlaceable(this.scene, it.id, { ghostMat: this.ghostOk }); this.ghostType = it.id; }
+    this.ghost.setEnabled(true); this.ghost.position.set(f.ox, old ? old.ry : c.oy, f.oz); this.ghost.rotation.y = f.yaw; this.paintGhost(this.ghost, this.valid ? this.ghostOk : this.ghostBad);
+    this.target = { item: it.id, x: f.ox, y: c.oy, z: f.oz, yaw: f.yaw, h: 0 }; void S;
+  }
+  // machines follow their timetable; the body is solid (unless it rolls over the spot you stand on – then it lets you out)
+  syncSrad(dt, cam, matOf, pl) {
+    for (const o of this.objs) {
+      if (!o.p || !isSrad(o.p.t)) continue;
+      const p = o.p, S = SRAD[p.t]; o.node.metadata.sync(dt, cam, matOf);
+      const l = S.tl / 2 - S.half * 0.6, sx = Math.sin(p.yaw) * l, sz = Math.cos(p.yaw) * l, c = o.collider; c.seg = [p.x - sx, p.z - sz, p.x + sx, p.z + sz]; c.maxY = p.y + 4; c.minY = p.y - 1.9;
+      if (pl) { const vx = 2 * sx, vz = 2 * sz, t = Math.max(0, Math.min(1, ((pl.x - c.seg[0]) * vx + (pl.z - c.seg[1]) * vz) / (vx * vx + vz * vz))), d = Math.hypot(pl.x - c.seg[0] - vx * t, pl.z - c.seg[1] - vz * t); c.off = d < c.r + 0.31 && (c.off || d < c.r + 0.2); }
+    }
+  }
+  // excavator you can operate from here: next to the machine or at the switch box on the rim
+  nearSrad(px, py, pz) {
+    return this.game.s.placed.findIndex((p) => { if (!isSrad(p.t)) return false; const u = sradOut(p); return (Math.hypot(u.x - px, u.z - pz) < 3.2 && Math.abs(u.y - py) < 2.5) || (Math.hypot(p.x - px, p.z - pz) < SRAD[p.t].half + 2.4 && Math.abs(p.y - py) < 2.5); });
   }
   // the tunnel excavator crawls along its tunnel (position + heading follow the game state), cutter wheel spins while it works
   syncBagger(dt) {
@@ -1080,7 +1111,7 @@ export class Builder {
     const sd = p.t === 'trichter' ? (p.lg || 0) : 0; // a raised hopper stands on its legs
     return this.grid.solid(p.x, p.y - sd - 0.12, p.z) || this.grid.solid(p.x + 0.15, p.y - sd - 0.12, p.z) || this.grid.solid(p.x - 0.15, p.y - sd - 0.12, p.z);
   }
-  static checked(t) { return t !== 'band' && t !== 'aufzug' && t !== 'tbm' && t !== 'bagger' && !isVehicle(t); }
+  static checked(t) { return t !== 'band' && t !== 'aufzug' && t !== 'tbm' && t !== 'bagger' && !isSrad(t) && !isVehicle(t); }
   // Built things never vanish by themselves: a dig that would take the ground from under one is refused.
   // Returns the type of the first object that would lose its footing, or null.
   undermines(x, y, z, R, amount) {

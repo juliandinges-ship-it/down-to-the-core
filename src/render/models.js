@@ -1,4 +1,5 @@
 // Procedural props: hand tools and buckets (placeholders until real models are imported).
+import { buildSrad, buildSradGhost } from './srad.js';
 import { box, cyl, sphere, addCaster } from './geo.js';
 import { M, pbr } from './materials.js';
 import { wear } from './wear.js';
@@ -210,6 +211,7 @@ export function buildPlaceable(scene, type, opts = {}) {
   if (['generator', 'verteiler', 'windrad', 'solar', 'akku', 'geothermie'].includes(type)) { root.dispose(); return buildPowerPlaceable(scene, type, ghost); }
   if (['trichter', 'band', 'sieb', 'pumpe', 'luefter', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'].includes(type)) { root.dispose(); return buildLogistics(scene, type, ghost, opts); }
   if (type === 'gleis' || type === 'gleis_kurve' || type === 'lore' || type === 'lok') { root.dispose(); return buildRail(scene, type, ghost, opts.h || 0, opts); }
+  if (type === 'srad_a' || type === 'srad_b') { root.dispose(); return ghost ? buildSradGhost(scene, type) : buildSrad(scene, opts.p); }
   if (type === 'bagger') {
     // tunnel excavator: crawler tracks, yellow body with cab, rotating cutter wheel at the front (+z), rear outlet chute (origin = ground, centre)
     const p = mat(pwrMat()), d = mat(m.steelDark), st = mat(m.steel);

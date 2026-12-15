@@ -4,6 +4,7 @@
 // point must be close to the next node's input point.
 import { pointAt as railPoint } from './rails.js';
 import { DEMAND } from './power.js';
+import { isSrad, SRAD, sradOut } from './srad.js';
 
 export const LOGI = {
   hopperCap: 400, beltCap: 30, sieveCap: 100, pitCap: 5000, tbmCap: 600, becherCap: 200,
@@ -54,6 +55,8 @@ export function ports(p) {
     case 'tbm': { const ox = p.ox ?? p.x, oy = p.oy ?? p.y, oz = p.oz ?? p.z; return { out: { x: ox + dx * 1.6, y: oy, z: oz + dz * 1.6 } }; }
     // the excavator drops its yield out of the rear onto whatever belt lies there (its own belt, or one you laid)
     case 'bagger': return { out: { x: p.x - dx * BAGGER.rear, y: p.y, z: p.z - dz * BAGGER.rear } };
+    // bucket-wheel excavator: its own conveyor brings the yield up to the rim of the field
+    case 'srad_a': case 'srad_b': return { out: sradOut(p) };
     case 'lore': return { in: { x: p.x, y: p.y, z: p.z, r: 1.0 } };
     // bucket elevator: fed at the foot from behind, unloads at the top 1.15 m in front of the shaft (p.len = height in m)
     case 'becherwerk': return { in: { x: p.x - dx * 1.1, y: p.y, z: p.z - dz * 1.1 }, out: { x: p.x + dx * 1.15, y: p.y + (p.len || 3), z: p.z + dz * 1.15 } };
@@ -76,7 +79,7 @@ export const MERGE_REACH = 1.1, MERGE_DOCK = 0.8; // merger mouth: belts end 0.8
 export const HOPPER_REACH = 1.25, HOPPER_DOCK = 0.8; // an output ending within 1.25 m of the hopper centre drops into its mouth; belts built to it stop 0.8 m short
 export const PIT_REACH = 2.0;   // a belt/output ending within 2 m of the pit centre drops onto its grate
 export const PIT_DOCK = 0.8;    // docked belts end 0.8 m from the centre, over the grate
-export const capOf = (p) => ({ trichter: LOGI.hopperCap, band: LOGI.beltCap * (p.len || 2) / 2 * (p.heavy ? 4 : 1), sieb: LOGI.sieveCap, abwurf: LOGI.pitCap, tbm: LOGI.tbmCap, bagger: BAGGER.cap, becherwerk: LOGI.becherCap, lore: 500, brecher: 150, sortierer2: 100, sortierer3: 100, zusammen: 100, teiler: 100, lager: 5000, ofen1: OFEN.ofen1.cap, ofen2: OFEN.ofen2.cap, ofen3: OFEN.ofen3.cap }[p.t] || 0);
+export const capOf = (p) => ({ trichter: LOGI.hopperCap, band: LOGI.beltCap * (p.len || 2) / 2 * (p.heavy ? 4 : 1), sieb: LOGI.sieveCap, abwurf: LOGI.pitCap, tbm: LOGI.tbmCap, bagger: BAGGER.cap, srad_a: SRAD.srad_a.cap, srad_b: SRAD.srad_b.cap, becherwerk: LOGI.becherCap, lore: 500, brecher: 150, sortierer2: 100, sortierer3: 100, zusammen: 100, teiler: 100, lager: 5000, ofen1: OFEN.ofen1.cap, ofen2: OFEN.ofen2.cap, ofen3: OFEN.ofen3.cap }[p.t] || 0);
 export const MACHINES = new Set(['brecher', 'sortierer2', 'sortierer3', 'becherwerk']);
 // stone crusher: what it gets out of a host rock (share of the mass); loose soil becomes gravel
 export const CRUSH = {
@@ -121,7 +124,7 @@ export class Logistics {
   constructor(game, lifts) { this.game = game; this.lifts = lifts; this.sellT = 0; this.flow = new Map(); }
 
   nodes() {
-    const N = this.game.s.placed.filter((p) => ['trichter', 'band', 'sieb', 'abwurf', 'tbm', 'bagger', 'lore', 'brecher', 'sortierer2', 'sortierer3', 'generator', 'becherwerk', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'].includes(p.t));
+    const N = this.game.s.placed.filter((p) => ['trichter', 'band', 'sieb', 'abwurf', 'tbm', 'bagger', 'srad_a', 'srad_b', 'lore', 'brecher', 'sortierer2', 'sortierer3', 'generator', 'becherwerk', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'].includes(p.t));
     if (this.game.pit) N.push(this.game.pit); // the fixed drop pit at the buyer (not a placed object)
     return N;
   }
@@ -281,6 +284,7 @@ export class Logistics {
       if (sum(p.load) <= 0) continue;
       if (p.t === 'trichter' && p.shut) continue; // gate closed: the hopper only collects
       let rate = (p.t === 'zusammen' || p.t === 'teiler' || p.t === 'lager' ? LOGI.junctionRate : p.t === 'sieb' ? LOGI.sieveRate : p.t === 'becherwerk' ? LOGI.becherRate : p.steil ? LOGI.steilRate : p.heavy ? LOGI.heavyRate : LOGI.beltRate) * this.beltMul() * dt;
+      if (isSrad(p.t)) rate = SRAD[p.t].rate * 1.3 * dt; // its own wide conveyor, independent of the belt motors
       // heavy-duty belts run on power (5 kW per 20 m); without power they stand still, the load stays on them
       if (p.heavy) {
         const ok = this.game.powerUse ? this.game.powerUse(p, p.x, p.y, p.z, DEMAND.schwerband * Math.max(0.25, (p.len || 2) / 20)) : {};

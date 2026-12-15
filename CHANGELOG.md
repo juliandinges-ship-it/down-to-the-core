@@ -27,6 +27,15 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.130 – Schaufelradbagger SR 45 und SR 100
+- **Zwei Schaufelradbagger** wie im Kohletagebau (Laden → Bauteile): **SR 45** (90.000 €, Feld 14 × 18 m, 45 kg/s, 35 kW) und **SR 100** mit Seilmast (250.000 €, Feld 20 × 26 m, 100 kg/s, 60 kW, ab der ersten Grundstückserweiterung)
+- Sie tragen ihr Feld Scheibe für Scheibe ab (1,6 bzw. 2,2 m), fahren über eine Rampe immer tiefer und hören am Kalkstein (ca. 150 m) auf. Rad, Ausleger, Raupen und Bänder bewegen sich passend zum Graben, das Material ist auf allen Bändern zu sehen
+- **Grubenband:** wächst mit in die Tiefe (80 € je Meter), schafft immer die volle Menge des Baggers und gibt am Grubenrand ab – dort ein eigenes Band anschließen
+- Aufstellen: Das ganze Feld wird als Rahmen gezeigt (R dreht), gesperrt bei breiten alten Gruben, Gebautem im Feld oder Grundstücksgrenze. Bedienen mit E an der Maschine oder am Schaltkasten oben. Abgebaut merkt sich das Spiel die Grube: neu aufgestellt macht der Bagger dort weiter
+- Laden: Bauteile können jetzt eine Voraussetzung haben („Noch gesperrt“)
+- Leistung: Boden hinter dem Bagger wird auf mehrere Bilder verteilt neu aufgebaut; Feinteile (Schrauben, Geländer) ab 42 m ausgeblendet
+- Tests: `schaufelrad.test.mjs`, `smoke_srad.py`
+
 ### 0.5.129 – Bauen: Baumodus-Fadenkreuz, sichtbare Vorschau, Andock-Ring
 - **Fadenkreuz im Baumodus:** statt des Punkts ein Rahmen. 🟩 grün = hier kannst du bauen, 🟥 rot = geht nicht (Grund steht unten in der Leiste), grau gestrichelt = kein Ziel anvisiert, 🟦 cyan (größer) = dockt an.
 - **Vorschau immer sichtbar:** das Bauteil wird über der Welt gezeichnet (auch wenn es halb im Boden steckt oder hinter etwas liegt), leuchtet heller und pulsiert leicht. Zusätzlich ein Ring auf dem Boden am Zielpunkt (grün/rot/grau).

@@ -280,14 +280,12 @@ export class TerrainRenderer {
   markDirty(keys) { for (const k of keys) this.dirty.add(k); }
 
   update(maxPerFrame = 6) {
-    let n = 0;
-    for (const k of this.dirty) {
-      const [a, b, c] = k.split('_').map(Number);
-      this.buildChunk(a, b, c, true);
-      this.dirty.delete(k);
-      if (++n >= maxPerFrame) break;
-    }
-    if (n) this.flushGroups();
+    if (!this.dirty.size) return;
+    let n = 0; const build = (k) => { const [a, b, c] = k.split('_').map(Number); this.buildChunk(a, b, c, true); this.dirty.delete(k); };
+    // pieces that had no surface so far come first: otherwise the old floor would vanish before the new one below it exists (a hole for a moment)
+    if (this.chunkData && maxPerFrame < 6) { let q = 0; for (const k of this.dirty) if (!this.chunkData.has(k)) { build(k); if (++q >= 6) break; } if (q >= 6) { this.flushGroups(); return; } }
+    for (const k of this.dirty) { build(k); if (++n >= maxPerFrame) break; }
+    this.flushGroups();
   }
 
   // positions of the mine lamps that light the rock (nearest 8 to the player)

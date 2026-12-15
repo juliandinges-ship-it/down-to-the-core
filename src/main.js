@@ -22,6 +22,7 @@ import { ViewModel, toolKind } from './player/viewmodel.js';
 import { Input } from './core/input.js';
 import { initAudio, sfx, setVolume, setSfx, setMusic, setAmbience, setLiftHum, setGenHum } from './core/audio.js';
 import { Game, newState, normalizeState, prestigeState, CAVE } from './game/game.js';
+import { carve, SRAD } from './game/srad.js';
 import { migrateLocal, listSlots, loadSlot, saveSlot, deleteSlot, exportSlot, importFile, lastSlot, SLOTS } from './core/storage.js';
 import { TOOLS, MATERIALS, PLACEABLES, CONTAINERS, GOALS, regionAt, REGIONS } from './data/catalog.js';
 import { Builder } from './game/building.js';
@@ -173,7 +174,7 @@ async function buildGame(state) {
   const grid = new VoxelGrid(gen);
   // dug world: compact pages (new saves) plus any single strikes recorded since (old saves: all of them)
   if (state.vox) { grid.importPages(state.vox); delete state.vox; }
-  for (const d of state.digs) grid.dig(d[0], d[1], d[2], d[3], d[4]);
+  for (const d of state.digs) { if (d.c) carve(grid, d); else grid.dig(d[0], d[1], d[2], d[3], d[4]); }
   const terrain = new TerrainRenderer(scene, grid, gen, shadow);
   terrain.buildAll();
   setLoading('Gebäude …', 0.55); await nextFrame();
@@ -337,8 +338,14 @@ async function buildGame(state) {
   marker.material = markerMat; marker.isPickable = false; marker.rotationQuaternion = new BABYLON.Quaternion();
 
   // game state & commands
+  let carveT = -1e9, carveG = -1e9, digT = -1e9;
   const world = {
-    dig: (x, y, z, R, a) => { const b = grid.dig(x, y, z, R, a); if (!b) return false; terrain.markDirty(grid.chunksForBox(b)); nature && nature.grassDirty && nature.grassDirty(); return true; },
+    dig: (x, y, z, R, a) => { const b = grid.dig(x, y, z, R, a); if (!b) return false; digT = performance.now(); terrain.markDirty(grid.chunksForBox(b)); nature && nature.grassDirty && nature.grassDirty(); return true; },
+    // bucket-wheel excavator: one finished piece of its slice. Its chunks are rebuilt a few per frame (see terrain.update in the loop)
+    carve: (d) => { const b = carve(grid, d); if (!b) return false; terrain.markDirty(grid.chunksForBox(b)); carveT = performance.now(); if (d.lay === 0 && nature && nature.grassDirty && carveT - carveG > 2500) { carveG = carveT; nature.grassDirty(); } return true; },
+    solidAt: (x, y, z) => grid.solid(x, y, z),
+    groundAt: (x, z) => { const r = grid.raycast(x, 4.9, z, 0, -1, 0, 400, 0.25); return r ? r.y : grid.heightAt(x, z); },
+    property: LAYOUT.property,
     materialAt: (x, y, z) => gen.materialAt(x, y, z, grid.heightAt(x, z)),
     insideProperty: (x, z) => gen.insideProperty(x, z),
     canBuild: (x, z) => Math.hypot(x, z) < 140, // building is allowed around the property too (digging only on it)
@@ -363,6 +370,8 @@ async function buildGame(state) {
     if (ev.type === 'orderDone') { ui.toast(`${t('orderDone')}: ${tn(MATERIALS[ev.order.mat].name)} · +${eur(ev.order.reward)}`, 'good'); sfx.coins(); }
     if (ev.type === 'coupled') { ui.toast(t('coupled'), 'good'); sfx.liftClunk(); }
     if (ev.type === 'bagger' && ev.done) ui.toast(t('bgDone'), 'good');
+    if (ev.type === 'srad' && ev.done) ui.toast(t('srDone'), 'good');
+    if (ev.type === 'srad' && ev.hard) ui.toast(t('srHard'), 'good');
     if (ev.type === 'tbm' && ev.core) ui.toast(t('tbmCore'), 'good');
     if (ev.type === 'fund') { const R = RARITY[ev.find.r], L = settings.lang === 'en' ? 'en' : 'de'; ui.toast(`${ev.find.ic} ${t('fundDone')}: ${ev.find.name[L]} (${R.name[L]}${ev.isNew ? ' · ' + t('fundNew') : ''}) · ${eur(ev.find.v)}${ev.by !== 'hand' ? ' · ' + (ev.by === 'bagger' ? t('bagger') : 'TBM') : ''}`, 'good'); sfx.fund(ev.find.r === 'rare' || ev.find.r === 'legend'); }
     if (ev.type === 'wert') { const R = RARITY[ev.w.r], L = settings.lang === 'en' ? 'en' : 'de'; ui.toast(`${ev.w.ic} ${ev.w.name[L]} (${R.name[L]}) · +${eur(ev.w.v)}${ev.by !== 'hand' ? ' · ' + (ev.by === 'bagger' ? t('bagger') : 'TBM') : ''}`, 'good'); sfx.coins(); }
@@ -737,9 +746,9 @@ async function buildGame(state) {
       const onP = builder.liftAt(ctrl.x, ctrl.y, ctrl.z);
       for (const o of builder.lifts()) { if (o === onP) continue; const tgt = logi.autoTarget(o.lift, dt); if (tgt !== null) builder.callLift(o, tgt); }
     }
-    if (playing || !ui.isOpen()) { game.tbmTick(dt); game.baggerTick(dt); rails.tick(dt); achT += dt; if (achT >= 1) { achT = 0; game.achCheck(); } }
+    if (playing || !ui.isOpen()) { game.tbmTick(dt); game.baggerTick(dt); game.sradTick(dt); rails.tick(dt); achT += dt; if (achT >= 1) { achT = 0; game.achCheck(); } }
     builder.syncRail();
-    builder.syncTbm(dt); builder.syncBagger(dt);
+    builder.syncTbm(dt); builder.syncBagger(dt); builder.syncSrad(dt, camera.cam ? camera.cam.position : ctrl, lumpMat, ctrl);
     builder.animateBelts(dt, logi.flow, lumpMat);
     builder.tickEimer(dt, eimerCmd.o, eimerCmd.dir, s.stamina);
     if (eimerCmd.dir > 0 && eimerCmd.o && eimerCmd.o.eimer.moving) { s.stamina = Math.max(0, s.stamina - 3 * dt); regenDelay = 0.6; }
@@ -924,7 +933,7 @@ async function buildGame(state) {
       ui.target(aim && !aim.inReach && aim.dist < 6 ? '' : '', null);
     }
     if (lad && facingLadder && !builder.active && !(aim && aim.inReach)) ui.target(t('ladderHint'), null);
-    terrain.update(6);
+    terrain.update(performance.now() - carveT < 4000 && performance.now() - digT > 600 ? 2 : 6); // (an excavator at work: fewer pieces per frame, so nothing stutters)
 
     // --- interaction ---
     let near = null;
@@ -1012,6 +1021,8 @@ async function buildGame(state) {
     }
     let dumpI = -1, gateI = -1;
     const logiI = !lockE && !callLift && genI < 0 && tbmI < 0 && !railV && !builder.active ? builder.nearPlaced(['trichter', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'teiler', 'zusammen', 'becherwerk', 'bagger'], ctrl.x, ctrl.y, ctrl.z) : -1;
+    const sradI = logiI < 0 && !lockE && !callLift && genI < 0 && tbmI < 0 && !railV && !builder.active ? builder.nearSrad(ctrl.x, ctrl.y, ctrl.z) : -1;
+    if (sradI >= 0) { const sp = s.placed[sradI]; pr.push([K('interact'), `${t('srSet')} · ${(sp.lay * SRAD[sp.t].h).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 1 })} / ${sp.goal} m · ${t('sr_' + (sp.on || sp.state === 'done' || sp.state === 'hard' ? sp.state : 'off'))}`]); }
     if (logiI >= 0) {
       const lp = s.placed[logiI], amt = loadSum(lp.load || {});
       const nm = tn(PLACEABLES.find((x) => x.id === lp.t).name);
@@ -1056,7 +1067,7 @@ async function buildGame(state) {
     }
     if (callLift) pr.push([K('interact'), `${t('liftCall')} (${Math.round(-callLift.o.lift.y)} m)`]);
     const sortI = logiI >= 0 && (/^sortierer/.test(s.placed[logiI].t) || s.placed[logiI].t === 'teiler' || s.placed[logiI].t === 'bagger') ? logiI : -1;
-    if (onLift || ez || callLift || genI >= 0 || tbmI >= 0 || railAct || sortI >= 0 || dumpI !== -1 || gateI >= 0) { /* lift / generator / TBM / railway prompts only */ }
+    if (onLift || ez || callLift || genI >= 0 || tbmI >= 0 || railAct || sortI >= 0 || sradI >= 0 || dumpI !== -1 || gateI >= 0) { /* lift / generator / TBM / railway prompts only */ }
     else if (nearPile) pr.push([K('interact'), settings.lang === 'en' ? 'Pick up load' : 'Ladung aufsammeln']);
     else if (near) pr.push([K('interact'), near.id === 'shop' ? t('shop') : near.id === 'buyer' ? t('buyer') : t('houseAction')]);
     const heldNow = game.held();
@@ -1125,6 +1136,7 @@ async function buildGame(state) {
     } else if (playing && dumpI !== -1 && input.hitAction('interact')) { const r = game.dispatch(dumpI === -2 ? { type: 'dumpInto', pit: true } : { type: 'dumpInto', index: dumpI }); if (r.ok) { ui.toast(`${t('dumped')}: ${fmtKg(r.kg)}`, 'good'); sfx.dig ? sfx.dig('kies') : sfx.click(); } else { ui.toast(t('fail_' + r.reason) || '', 'bad'); sfx.error(); } }
     else if (playing && gateI >= 0 && input.hitAction('interact')) { const r = game.dispatch({ type: 'hopperGate', index: gateI }); if (r.ok) { ui.toast(r.shut ? t('gateClosed') : t('gateOpened'), 'good'); sfx.click(); } }
     else if (playing && sortI >= 0 && input.hitAction('interact')) { (s.placed[sortI].t === 'teiler' ? ui.openSplitter : s.placed[sortI].t === 'bagger' ? ui.openBagger : ui.openSorter).call(ui, game, s.placed[sortI], relockAfterClose); input.unlock(); }
+    else if (playing && sradI >= 0 && input.hitAction('interact')) { ui.openSrad(game, s.placed[sradI], relockAfterClose); input.unlock(); }
     else if (playing && tbmI >= 0 && input.hitAction('interact')) { game.dispatch({ type: 'tbmToggle', index: tbmI }); sfx.liftClunk(); }
     else if (playing && genI >= 0 && s.placed[genI].t === 'generator' && input.hitAction('interact')) game.dispatch({ type: 'refuel', index: genI });
     else if (playing && callLift && input.hitAction('interact')) { builder.callLift(callLift.o, callLift.rel); sfx.click(); }

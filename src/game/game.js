@@ -7,6 +7,7 @@ import { ACHIEVEMENTS } from '../data/achievements.js';
 import { WERT, WERT_RATE, FINDS, FIND_RATE, RARITY, findById } from '../data/fundstuecke.js';
 import { Power, DEMAND, NODE_TYPES, sunAt } from './power.js';
 import { BULK, LOGI, BAGGER } from './logistics.js';
+import { isSrad, SRAD, SR, sradTick, sradInit, fieldCheck, oldPit } from './srad.js';
 
 export const DAY_MINUTES = 1440;
 export const REAL_SECONDS_PER_DAY = 1200;      // 20 real minutes per in-game day
@@ -266,6 +267,8 @@ export class Game {
       }
     }
   }
+  // ---- bucket-wheel excavators (0.5.130, see srad.js) ----
+  sradTick(dt) { sradTick(this, dt); }
   // one dig step; returns 'ok' or the reason it stopped: money | blocked | outside | core
   baggerStep(p) {
     const s = this.s, w = this.world;
@@ -628,6 +631,11 @@ export class Game {
         const key = stockOf(cmd.item), units = unitsOf({ t: cmd.item, ...cmd });
         if (!((s.items[key] || 0) >= units - 0.051)) return this.fail('noItem');
         if (!(this.world.canBuild ? this.world.canBuild(cmd.x, cmd.z) : this.world.insideProperty(cmd.x, cmd.z))) return this.fail('outside');
+        let srOld = null, srChk = null;
+        if (isSrad(cmd.item)) { // needs its whole field free; an own pit nearby is continued
+          srOld = oldPit(s, cmd.item, cmd.x, cmd.z); srChk = srOld ? { ok: true, oy: srOld.oy, ry: srOld.ry } : fieldCheck({ t: cmd.item, ox: cmd.x, oz: cmd.z, yaw: cmd.yaw }, this.world, s.placed);
+          if (!srChk.ok) return this.fail(srChk.reason);
+        }
         s.items[key] = Math.max(0, r1((s.items[key] || 0) - units));
         const p = { t: cmd.item === 'steilband' || cmd.item === 'schwerband' ? 'band' : cmd.item, x: r3(cmd.x), y: r3(cmd.y), z: r3(cmd.z), yaw: r3(cmd.yaw), h: r3(cmd.h || 0) };
         if (cmd.item === 'steilband') { p.steil = 1; p.len = r3(cmd.len || 0.5); }
@@ -639,6 +647,7 @@ export class Game {
         if (p.t === 'eimerzug') { p.by = 0; p.load = {}; }
         if (p.t === 'becherwerk') { p.len = r3(cmd.len || 3); p.load = {}; }
         if (p.t === 'bagger') { p.id = 1 + Math.floor(Math.random() * 1e9); p.ox = p.x; p.oy = p.y; p.oz = p.z; p.u = 0; p.len = 30; p.slope = 0; p.band = true; p.prop = true; p.on = false; p.acc = 0; p.nb = 0; p.np = 0; p.load = {}; }
+        if (isSrad(p.t)) { sradInit(p, srChk, srOld); if (srOld) s.srPits = s.srPits.filter((o) => o !== srOld); }
         if (p.t === 'tbm') { p.ox = p.x; p.oy = p.y; p.oz = p.z; p.on = false; p.acc = 0; p.load = {}; }
         s.placed.push(p);
         this.emit({ type: 'placed', p, index: s.placed.length - 1 });
@@ -661,6 +670,7 @@ export class Game {
         if (p.t === 'lok' && p.on) return this.fail('notEmpty');
         if (p.t === 'eimerzug' && !cmd.auto && p.load && Object.values(p.load).some((v) => v > 0.01)) return this.fail('notEmpty');
         if (p.cp) for (const q of s.placed) if (q.cp) q.cp = q.cp.filter((id) => id !== p.id);
+        if (isSrad(p.t) && (p.lay > 0 || p.si > 0)) { if (!s.srPits) s.srPits = []; s.srPits.push({ t: p.t, ox: p.ox, oz: p.oz, oy: p.oy, ry: p.ry, yaw: p.yaw, lay: p.lay, q: p.q, si: p.si, goal: p.goal }); }
         s.placed.splice(cmd.index, 1);
         const back = p.steil ? 'steilband' : p.heavy ? 'schwerband' : stockOf(p.t);
         s.items[back] = r1((s.items[back] || 0) + unitsOf(p));
@@ -771,6 +781,15 @@ export class Game {
         const p = s.placed[cmd.index]; if (!p || p.t !== 'bagger') return this.fail('invalid');
         if (!p.on && (p.u || 0) >= p.len - 1e-6) return this.fail('invalid');
         p.on = !p.on; p.state = p.on ? 'run' : 'off'; this.emit({ type: 'bagger', on: p.on }); return { ok: true, on: p.on };
+      }
+      case 'sradSet': {
+        const p = s.placed[cmd.index]; if (!p || !isSrad(p.t)) return this.fail('invalid');
+        if (cmd.goal !== undefined) { p.goal = Math.max(Math.ceil((p.lay + 1) * SRAD[p.t].h), Math.min(SR.maxDepth, Math.round(cmd.goal))); if (p.state === 'done') p.state = 'off'; }
+        return { ok: true, p };
+      }
+      case 'sradToggle': {
+        const p = s.placed[cmd.index]; if (!p || !isSrad(p.t) || p.state === 'hard') return this.fail('invalid');
+        p.on = !p.on; p.state = p.on ? 'run' : 'off'; this.emit({ type: 'srad', on: p.on, p }); return { ok: true, on: p.on };
       }
       case 'tbmToggle': {
         const p = s.placed[cmd.index]; if (!p || p.t !== 'tbm') return this.fail('invalid');
