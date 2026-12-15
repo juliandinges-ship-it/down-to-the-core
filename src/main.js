@@ -832,7 +832,7 @@ async function buildGame(state) {
 
     // --- aiming & digging ---
     const cp = camera.cam.position, fw = camera.fwd;
-    const hit = grid.raycast(cp.x, cp.y, cp.z, fw.x, fw.y, fw.z, camera.cur + (builder.active ? 5 : tool.reach + 1.5), 0.05);
+    const hit = grid.raycast(cp.x, cp.y, cp.z, fw.x, fw.y, fw.z, camera.cur + (builder.active ? 12 : tool.reach + 1.5), 0.05);
     aim = null;
     if (hit) {
       const chest = [ctrl.x, ctrl.y + 1.15, ctrl.z];
@@ -844,6 +844,7 @@ async function buildGame(state) {
     }
     builder.pickRay = { o: cp, d: fw, len: camera.cur + 6 };
     builder.update(aim, camera.yaw, ctrl.x, ctrl.y, ctrl.z);
+    builder.updateRing(aim); ui.crossBuild(builder.active ? (builder.cross || 'idle') : null);
     // outside build mode too: aim at something you built and pick it up with X
     if (!builder.active) { if (playing && !game.held() && !pushCart) builder.hoverOnly(aim, ctrl.x, ctrl.y, ctrl.z); else builder.clearHover(); }
     if (builder.active) {

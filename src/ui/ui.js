@@ -73,6 +73,11 @@ export class UI {
     $('.bar.carry', this.hud).classList.toggle('full', d.carried >= d.capacity - 0.001);
   }
 
+  // build mode crosshair (0.5.129): a square frame with corners instead of the dot; 'ok' green, 'bad' red, 'idle' grey, 'dock' cyan
+  crossBuild(mode) {
+    const c = $('.crosshair', this.hud); if (!c || c.dataset.bm === String(mode)) return; c.dataset.bm = String(mode);
+    c.classList.toggle('build', !!mode); for (const k of ['ok', 'bad', 'idle', 'dock']) c.classList.toggle('bm-' + k, mode === k);
+  }
   target(text, ok) { const e = $('#target', this.hud); e.textContent = text || ''; e.className = ok === false ? 'bad' : ''; $('.crosshair', this.hud).classList.toggle('active', ok === true); }
   // prompt(text) or prompt([[key, text], ...])
   prompt(p) {

@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.129 – Bauen: Baumodus-Fadenkreuz, sichtbare Vorschau, Andock-Ring
+- **Fadenkreuz im Baumodus:** statt des Punkts ein Rahmen. 🟩 grün = hier kannst du bauen, 🟥 rot = geht nicht (Grund steht unten in der Leiste), grau gestrichelt = kein Ziel anvisiert, 🟦 cyan (größer) = dockt an.
+- **Vorschau immer sichtbar:** das Bauteil wird über der Welt gezeichnet (auch wenn es halb im Boden steckt oder hinter etwas liegt), leuchtet heller und pulsiert leicht. Zusätzlich ein Ring auf dem Boden am Zielpunkt (grün/rot/grau).
+- **Reichweite der Vorschau:** im Baumodus wird bis 12 m weit gezielt statt 5 m, die Vorschau verschwindet nicht mehr so schnell (zu weit weg = rot).
+- **Andockpunkte:** rastet ein Trichter, ein Förderband oder ein Gleis an einem Anschluss ein, pulsiert ein cyanfarbener Ring genau dort.
+
 ### 0.5.128 – Wertfunde und Fundstücke-Anzeige
 - **Fix:** Die Fundstücke-Liste war verrutscht (Text Zeichen für Zeichen umgebrochen). Jetzt Karten wie bei den Erfolgen: Symbol links, Name und Beschreibung, Seltenheit/Tiefe/Anzahl, rechts Wert und „Verkaufen“.
 - **Neu: Wertfunde** – Silber-/Goldmünzen, Silber-/Goldnuggets, großes Goldnugget, Platinnugget, Rohdiamant. Selten (eigener Wurf je abgebautem kg, ca. 1 pro 7.000 kg im passenden Tiefenbereich), aber das Geld kommt sofort (80 € bis 15.000 €). Sie landen nicht in der Sammlung, nur in einem Zähler in der Fundstücke-Seite („💰 Wertfunde“). Meldung mit 🪙-Klang. Wie bei den Fundstücken: Löffel selten, Bohrer/Bagger/TBM öfter.

@@ -229,3 +229,12 @@ select, select option { background-color: #1b2128; color: #e6edf3; } select { co
 /* 0.5.128: Fundstücke-Karten (nutzen das Erfolge-Raster) */
 .achrow.fnd { opacity: .6; } .achrow.fnd.got { opacity: 1; } .achrow.fnd .fmeta { opacity: .55; font-size: 11.5px; }
 .achrw .buy.sm { margin-top: 3px; padding: 3px 8px; font-size: 12px; }
+
+/* 0.5.129: Baumodus-Fadenkreuz: Rahmen mit Ecken statt Punkt, Farbe zeigt, ob gebaut werden kann */
+.crosshair.build { width: 34px; height: 34px; border: 2px solid #c8d0d8; border-radius: 4px; box-shadow: 0 0 6px #000a, inset 0 0 6px #0008; transition: border-color .12s, transform .12s; }
+.crosshair.build::before, .crosshair.build::after { display: none; }
+.crosshair.build span { width: 6px; height: 6px; border-radius: 1px; background: #c8d0d8; transform: translate(-50%, -50%) rotate(45deg); }
+.crosshair.build.bm-ok { border-color: #4dff7a; } .crosshair.build.bm-ok span { background: #4dff7a; }
+.crosshair.build.bm-bad { border-color: #ff4d42; } .crosshair.build.bm-bad span { background: #ff4d42; }
+.crosshair.build.bm-dock { border-color: #3fe6ff; transform: translate(-50%, -50%) scale(1.25); } .crosshair.build.bm-dock span { background: #3fe6ff; }
+.crosshair.build.bm-idle { border-style: dashed; opacity: .8; }

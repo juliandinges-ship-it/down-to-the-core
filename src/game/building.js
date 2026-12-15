@@ -70,9 +70,14 @@ export class Builder {
     this.objs = [];           // parallel to state.placed: { node, light, collider }
     this.active = false; this.selId = null; this.rot = 0;
     this.ghost = null; this.ghostType = null; this.ghostH = 0; this.valid = false; this.target = null; this.hoverIndex = -1;
-    const gm = (name, c) => { const m = new BABYLON.StandardMaterial(name, scene); m.diffuseColor = c; m.emissiveColor = c.scale(0.6); m.alpha = 0.45; m.disableLighting = false; return m; };
+    const gm = (name, c) => { const m = new BABYLON.StandardMaterial(name, scene); m.diffuseColor = c; m.emissiveColor = c.scale(0.85); m.alpha = 0.55; m.disableLighting = false; return m; };
     this.ghostOk = gm('ghostOk', new BABYLON.Color3(0.3, 1, 0.45));
     this.ghostBad = gm('ghostBad', new BABYLON.Color3(1, 0.3, 0.25));
+    // 0.5.129: aim ring on the ground (always on top, green = can build, red = cannot, grey = no target) + dock ring (cyan, pulsing)
+    const ringMat = (n) => { const q = new BABYLON.StandardMaterial(n, scene); q.disableLighting = true; q.emissiveColor = new BABYLON.Color3(1, 1, 1); q.alpha = 0.9; return q; };
+    const mkRing = (name, d, th, mat) => { const r = BABYLON.MeshBuilder.CreateTorus(name, { diameter: d, thickness: th, tessellation: 28 }, scene); r.material = mat; r.isPickable = false; r.renderingGroupId = 1; r.setEnabled(false); return r; };
+    this.ringMat = ringMat('buildRingMat'); this.ring = mkRing('buildRing', 1.0, 0.07, this.ringMat);
+    this.dockMat = ringMat('buildDockMat'); this.dockMat.emissiveColor = new BABYLON.Color3(0.2, 0.9, 1); this.dockRing = mkRing('buildDockRing', 0.9, 0.09, this.dockMat);
     // Two work lights exist from the start and are moved to the nearest lamps. Adding/removing lights
     // would force every material to recompile its shaders (long freeze, can even crash weak GPUs).
     this.workLights = [0, 1].map((i) => {
@@ -185,13 +190,30 @@ export class Builder {
     this.select(all[((i < 0 ? 0 : i + d) % all.length + all.length) % all.length]);
   }
   rotate() { this.rot += Math.PI / 2; }
+  // ghost look: drawn on top of the scene (so it is still seen when sunk in the ground or behind a wall), tinted green/red
+  paintGhost(root, mat) { for (const m of root.getChildMeshes()) { m.material = mat; m.renderingGroupId = 1; m.isPickable = false; m.receiveShadows = false; } }
+  // ring on the ground at the aimed spot + pulsing dock ring; 'idle' when nothing can be aimed at
+  updateRing(aim) {
+    const on = this.active && !!this.selected();
+    const T = this.target && typeof this.target.x === 'number' ? this.target : null;
+    const pt = on ? (T || aim) : null;
+    const now = performance.now() * 0.001, pul = 0.5 + 0.5 * Math.sin(now * 7);
+    this.ghostOk.alpha = this.ghostBad.alpha = 0.45 + 0.15 * pul;
+    if (!pt) { this.ring.setEnabled(false); this.dockRing.setEnabled(false); this.cross = 'idle'; return; }
+    const has = !!this.target, ok = has && this.valid;
+    this.cross = has ? (ok ? 'ok' : 'bad') : 'idle';
+    this.ringMat.emissiveColor.set(ok ? 0.3 : has ? 1 : 0.7, ok ? 1 : has ? 0.3 : 0.7, ok ? 0.45 : has ? 0.25 : 0.7);
+    this.ring.position.set(pt.x, pt.y + 0.04, pt.z); this.ring.scaling.setAll(1 + 0.06 * pul); this.ring.setEnabled(true);
+    if (this.dockPt && ok) { this.dockRing.position.set(this.dockPt.x, this.dockPt.y + 0.06, this.dockPt.z); this.dockRing.scaling.setAll(0.8 + 0.5 * pul); this.dockRing.setEnabled(true); this.cross = 'dock'; }
+    else this.dockRing.setEnabled(false);
+  }
   clearGhost() { if (this.ghost) this.ghost.dispose(false, false); this.ghost = null; this.ghostType = null; }
 
   // aim: { x,y,z,n,dist } from main; camYaw; player pos
   update(aim, camYaw, px, py, pz) {
     const prevTarget = this.target;
-    this.target = null; this.hoverIndex = -1;
-    if (!this.active) return;
+    this.target = null; this.hoverIndex = -1; this.dockPt = null;
+    if (!this.active) { this.ring.setEnabled(false); this.dockRing.setEnabled(false); this.cross = null; return; }
     // arrows at inputs/outputs (refreshed 5× per second)
     const now = performance.now();
     if (this.logi && (!this.portT || now - this.portT > 200)) {
@@ -221,7 +243,7 @@ export class Builder {
     if (it.id === 'trichter') {
       const sn = this.hopperSnap(aim, yaw, null);
       if (sn) { aim = { ...aim, x: sn.x, y: sn.y + 0.02, z: sn.z, n: [0, 1, 0] }; yaw = sn.yaw; lgS = sn.lg; }
-      this.snapDock = sn ? sn.dock : null; h = lgS;
+      this.snapDock = sn ? sn.dock : null; h = lgS; this.dockPt = sn ? { x: sn.x, y: sn.y, z: sn.z } : null;
     }
     // bucket elevator: reaches up to the original ground level above the aimed spot (3–60 m, paid by the metre)
     let bwLen = 0, bwFail = '';
@@ -273,7 +295,7 @@ export class Builder {
     this.ghost.rotation.y = yaw;
     if (it.id === 'grubenlampe') { orientToNormal(this.ghost, aim.n); this.ghost.position.set(aim.x, aim.y, aim.z); }
     const gm = this.valid ? this.ghostOk : this.ghostBad;
-    for (const m of this.ghost.getChildMeshes()) m.material = gm;
+    this.paintGhost(this.ghost, gm);
     this.target = { item: it.id, x: aim.x, y: it.id === 'grubenlampe' ? aim.y : gy, z: aim.z, yaw, h: it.id === 'grubenlampe' ? encodeNormal(aim.n) : h, ...(it.id === 'becherwerk' ? { len: bwLen, h: 0 } : {}), ...(it.id === 'trichter' && lgS > 0 ? { lg: lgS, h: 0 } : {}) };
   }
 
@@ -504,7 +526,7 @@ export class Builder {
       const first = it.id === 'gleis' ? { t: 'gleis', x: S.x, y: S.y, z: S.z, yaw: S.fixed ? S.out : camYaw, h: 0, len: 1 } : { t: 'band', heavy: it.id === 'schwerband' ? 1 : 0, x: S.x + Math.sin(camYaw) * 0.5, y: S.y, z: S.z + Math.cos(camYaw) * 0.5, yaw: camYaw, h: 0, len: 1 };
       this.valid = reach && own; this.reason = !own ? 'buildArea' : !reach ? 'tooFar' : '';
       this.showPool([first], [this.valid]);
-      this.routeInfo = ''; this.routeDock = S.fixed ? (S.dock || 'gleis') : null;
+      this.routeInfo = ''; this.routeDock = S.fixed ? (S.dock || 'gleis') : null; this.dockPt = S.fixed ? { x: S.x, y: S.y, z: S.z } : null;
       this.target = { routeStart: S };
       return;
     }
@@ -563,7 +585,7 @@ export class Builder {
       else g.rotation.x = 0;
       if (p.t === 'band') setBeltSlope(g, p.h || 0, p.len || 2, 2);
       const gm = ok[i] ? this.ghostOk : this.ghostBad;
-      for (const m of g.getChildMeshes()) m.material = gm;
+      this.paintGhost(g, gm);
     });
     for (const t in this.ghostPool) this.ghostPool[t].forEach((g, i) => { if (i >= (used[t] || 0)) g.setEnabled(false); });
   }
@@ -671,7 +693,7 @@ export class Builder {
     this.ghost.setEnabled(true);
     this.ghost.position.set(target.x, target.y + (isVehicle(it.id) ? 0.05 : 0), target.z); this.ghost.rotation.y = target.yaw;
     const gm = this.valid ? this.ghostOk : this.ghostBad;
-    for (const m of this.ghost.getChildMeshes()) m.material = gm;
+    this.paintGhost(this.ghost, gm);
     this.target = target;
   }
   // hide objects far away from the player (underground they are never visible from afar anyway)
@@ -887,7 +909,7 @@ export class Builder {
     }
     this.ghost.setEnabled(true); this.ghost.position.set(A.x, A.y - 0.02, A.z); this.ghost.rotation.y = yaw;
     const gm = this.valid ? this.ghostOk : this.ghostBad;
-    for (const m of this.ghost.getChildMeshes()) m.material = gm;
+    this.paintGhost(this.ghost, gm);
     this.target = { move: true, item: 'trichter', x: A.x, y: A.y - 0.02, z: A.z, yaw, lg };
   }
   // click while moving: set the hopper down (it keeps its load) and rebuild its model
@@ -916,7 +938,7 @@ export class Builder {
     }
     this.ghost.setEnabled(true); this.ghost.position.set(F.x, F.y, F.z); this.ghost.rotation.y = F.yaw;
     const gm = this.valid ? this.ghostOk : this.ghostBad;
-    for (const m of this.ghost.getChildMeshes()) m.material = gm;
+    this.paintGhost(this.ghost, gm);
     this.bechLen = len;
     this.target = { item: it.id, x: F.x, y: F.y, z: F.z, yaw: F.yaw, h: 0, len };
   }
