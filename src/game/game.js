@@ -4,7 +4,7 @@ import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, skillPri
 import { LAYOUT } from '../world/generator.js';
 import { PERKS, shardsFor } from '../data/catalog.js';
 import { ACHIEVEMENTS } from '../data/achievements.js';
-import { FINDS, FIND_RATE, RARITY, findById } from '../data/fundstuecke.js';
+import { WERT, WERT_RATE, FINDS, FIND_RATE, RARITY, findById } from '../data/fundstuecke.js';
 import { Power, DEMAND, NODE_TYPES, sunAt } from './power.js';
 import { BULK, LOGI, BAGGER } from './logistics.js';
 
@@ -38,7 +38,7 @@ export function newState(seed, name) {
     digs: [], stats: { dugKg: 0, soldKg: 0, earned: 0, maxDepth: 0 },
     tutorial: { enabled: true, step: 0 }, goal: 0,
     pos: null, yaw: 0, created: Date.now(),
-    meta: { shards: 0, runs: 1, perks: {}, best: { depth: 0, earned: 0 }, ach: {}, finds: {} },   // survives a restart with bonus
+    meta: { shards: 0, runs: 1, perks: {}, best: { depth: 0, earned: 0 }, ach: {}, finds: {}, wert: {} },   // survives a restart with bonus
     orders: [], orderDay: 0, nextOrder: 1, known: {},   // known: building pieces ever owned
   };
 }
@@ -48,7 +48,7 @@ export function newState(seed, name) {
 export function prestigeDraft(old) {
   const m = old.meta || {};
   return {
-    shards: (m.shards || 0) + shardsFor(old), gained: shardsFor(old), runs: (m.runs || 1) + 1, perks: { ...(m.perks || {}) }, ach: { ...(m.ach || {}) }, finds: JSON.parse(JSON.stringify(m.finds || {})),
+    shards: (m.shards || 0) + shardsFor(old), gained: shardsFor(old), runs: (m.runs || 1) + 1, perks: { ...(m.perks || {}) }, ach: { ...(m.ach || {}) }, finds: JSON.parse(JSON.stringify(m.finds || {})), wert: { ...(m.wert || {}) },
     best: { depth: Math.max(m.best?.depth || 0, old.stats.maxDepth || 0), earned: Math.max(m.best?.earned || 0, old.stats.earned || 0) },
   };
 }
@@ -60,7 +60,7 @@ export function buyPerk(draft, id) {
 }
 export function prestigeState(old, draft = prestigeDraft(old)) {
   const n = newState((Math.random() * 2 ** 31) >>> 0, old.name);
-  n.meta = { shards: draft.shards, runs: draft.runs, perks: { ...draft.perks }, best: draft.best, ach: { ...(draft.ach || old.meta?.ach || {}) }, finds: JSON.parse(JSON.stringify(draft.finds || old.meta?.finds || {})) };
+  n.meta = { shards: draft.shards, runs: draft.runs, perks: { ...draft.perks }, best: draft.best, ach: { ...(draft.ach || old.meta?.ach || {}) }, finds: JSON.parse(JSON.stringify(draft.finds || old.meta?.finds || {})), wert: { ...(draft.wert || old.meta?.wert || {}) } };
   applyPerks(n);
   n.tutorial.enabled = false;
   return n;
@@ -106,6 +106,7 @@ export function normalizeState(s) {
   if (!s.meta.perks) s.meta.perks = {};
   if (!s.meta.ach) s.meta.ach = {};
   if (!s.meta.finds) s.meta.finds = {};
+  if (!s.meta.wert) s.meta.wert = {};
   // pieces you own or have built count as known (stay in the build bar)
   for (const k in s.items) if (s.items[k] > 0) s.known[k] = 1;
   for (const p of s.placed) s.known[p.t] = 1;
@@ -867,6 +868,7 @@ export class Game {
   findRoll(kg, depth, by = 'hand') {
     const F = this.s.meta.finds || (this.s.meta.finds = {});
     if (!(kg > 0) || !(depth >= 0)) return null;
+    this.wertRoll(kg, depth, by); // independent second roll: valuables that are paid out at once
     const pool = FINDS.filter((f) => depth >= f.from && depth <= f.to && !(f.once && F[f.id]));
     if (!pool.length) return null;
     const open = pool.some((f) => !F[f.id]); // still something new to find here?
@@ -875,6 +877,19 @@ export class Game {
     let x = Math.random() * pool.reduce((a, f) => a + wt(f), 0), pick = pool[pool.length - 1];
     for (const f of pool) { x -= wt(f); if (x <= 0) { pick = f; break; } }
     return this.addFind(pick.id, by);
+  }
+  // valuables (0.5.128): coins, nuggets, gems – rare, paid out immediately (never stored), only counted in meta.wert
+  wertRoll(kg, depth, by = 'hand') {
+    const pool = WERT.filter((w) => depth >= w.from && depth <= w.to);
+    if (!pool.length || Math.random() >= 1 - Math.exp(-kg * WERT_RATE)) return null;
+    let x = Math.random() * pool.reduce((a, w) => a + RARITY[w.r].w, 0), pick = pool[pool.length - 1];
+    for (const w of pool) { x -= RARITY[w.r].w; if (x <= 0) { pick = w; break; } }
+    const W = this.s.meta.wert || (this.s.meta.wert = {});
+    W[pick.id] = (W[pick.id] || 0) + 1;
+    const s = this.s;
+    s.money = Math.round((s.money + pick.v) * 100) / 100; s.stats.earned = Math.round((s.stats.earned + pick.v) * 100) / 100;
+    this.emit({ type: 'wert', w: pick, by });
+    return pick;
   }
   addFind(id, by = 'hand') {
     const f = findById(id); if (!f) return null;

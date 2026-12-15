@@ -365,6 +365,7 @@ async function buildGame(state) {
     if (ev.type === 'bagger' && ev.done) ui.toast(t('bgDone'), 'good');
     if (ev.type === 'tbm' && ev.core) ui.toast(t('tbmCore'), 'good');
     if (ev.type === 'fund') { const R = RARITY[ev.find.r], L = settings.lang === 'en' ? 'en' : 'de'; ui.toast(`${ev.find.ic} ${t('fundDone')}: ${ev.find.name[L]} (${R.name[L]}${ev.isNew ? ' · ' + t('fundNew') : ''}) · ${eur(ev.find.v)}${ev.by !== 'hand' ? ' · ' + (ev.by === 'bagger' ? t('bagger') : 'TBM') : ''}`, 'good'); sfx.fund(ev.find.r === 'rare' || ev.find.r === 'legend'); }
+    if (ev.type === 'wert') { const R = RARITY[ev.w.r], L = settings.lang === 'en' ? 'en' : 'de'; ui.toast(`${ev.w.ic} ${ev.w.name[L]} (${R.name[L]}) · +${eur(ev.w.v)}${ev.by !== 'hand' ? ' · ' + (ev.by === 'bagger' ? t('bagger') : 'TBM') : ''}`, 'good'); sfx.coins(); }
     if (ev.type === 'fundSold') { ui.toast(`${t('fundSold')}: ${ev.n} → ${eur(ev.sum)}`, 'good'); sfx.coins(); }
     if (ev.type === 'ach') { ui.toast(`🏆 ${t('achDone')}: ${ev.ach.name[settings.lang === 'en' ? 'en' : 'de']}${ev.ach.money ? ' · +' + eur(ev.ach.money) : ''}${ev.ach.shards ? ' · +' + ev.ach.shards + ' ' + t('shards') : ''}`, 'good'); sfx.coins(); }
     if (ev.type === 'goal') { ui.toast(`✓ ${t('goalDone')}${ev.goal.reward ? ' · +' + eur(ev.goal.reward) : ''}`, 'good'); sfx.coins(); }

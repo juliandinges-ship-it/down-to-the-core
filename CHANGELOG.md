@@ -27,6 +27,11 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.128 – Wertfunde und Fundstücke-Anzeige
+- **Fix:** Die Fundstücke-Liste war verrutscht (Text Zeichen für Zeichen umgebrochen). Jetzt Karten wie bei den Erfolgen: Symbol links, Name und Beschreibung, Seltenheit/Tiefe/Anzahl, rechts Wert und „Verkaufen“.
+- **Neu: Wertfunde** – Silber-/Goldmünzen, Silber-/Goldnuggets, großes Goldnugget, Platinnugget, Rohdiamant. Selten (eigener Wurf je abgebautem kg, ca. 1 pro 7.000 kg im passenden Tiefenbereich), aber das Geld kommt sofort (80 € bis 15.000 €). Sie landen nicht in der Sammlung, nur in einem Zähler in der Fundstücke-Seite („💰 Wertfunde“). Meldung mit 🪙-Klang. Wie bei den Fundstücken: Löffel selten, Bohrer/Bagger/TBM öfter.
+- Test: `wertfunde.test.mjs` (13 Prüfungen).
+
 ### 0.5.127 – Menü aufgeräumt, Erfolge nach Stufen, Ton-Schalter
 - **Pause-Menü:** Fortsetzen/Speichern groß oben, darunter ein Raster (Fundstücke, Erfolge, Zurück zum Haus, Neustart-Bonus), Fehlerbericht und Leistungstest klein darunter. Alles bricht bei schmalen Fenstern um statt nebeneinander zu scrollen.
 - **Erfolge:** nach Stufen sortiert (🥉 Einsteiger, 🥈 Fortgeschritten, 🥇 Profi, 💎 Legende), leicht oben, schwer unten. Fortschrittsbalken, Kategorie-Symbole, erreichte Erfolge leuchten, Belohnung rechts.

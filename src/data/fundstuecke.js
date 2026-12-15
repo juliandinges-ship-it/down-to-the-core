@@ -44,3 +44,16 @@ export const FINDS = [
   { id: 'knochen', from: 3, to: 20, r: 'uncommon', v: 12, ic: '🦴', egg: true, name: { de: 'Vergrabener Knochen', en: 'Buried bone' }, text: { de: 'Ein Kauknochen. Hier hat jemand wohl etwas für schlechte Zeiten versteckt – und es vergessen.', en: 'A chew bone. Somebody hid it for hard times – and forgot.' } },
 ];
 export const findById = (id) => FINDS.find((f) => f.id === id);
+
+// Wertfunde (0.5.128): Münzen, Nuggets, Edelsteine. Selten, aber sofort Geld – sie landen nicht in der Sammlung, nur in einem Zähler.
+// Eigener Wurf je abgebautem kg (WERT_RATE), unabhängig von den Fundstücken; gleiche Tiefen-/Seltenheitslogik.
+export const WERT_RATE = 1 / 7000;
+export const WERT = [
+  { id: 'silbermuenze', from: 3, to: 120, r: 'common', v: 80, ic: '🪙', name: { de: 'Silbermünze', en: 'Silver coin' } },
+  { id: 'goldmuenze', from: 8, to: 250, r: 'uncommon', v: 350, ic: '🥇', name: { de: 'Goldmünze', en: 'Gold coin' } },
+  { id: 'silbernugget', from: 80, to: 700, r: 'common', v: 220, ic: '⚪', name: { de: 'Silbernugget', en: 'Silver nugget' } },
+  { id: 'goldnugget', from: 120, to: 1000, r: 'uncommon', v: 700, ic: '🟡', name: { de: 'Goldnugget', en: 'Gold nugget' } },
+  { id: 'goldnuggetgross', from: 300, to: 1500, r: 'rare', v: 2500, ic: '🌕', name: { de: 'Großes Goldnugget', en: 'Large gold nugget' } },
+  { id: 'platinnugget', from: 600, to: 2000, r: 'rare', v: 6000, ic: '⬜', name: { de: 'Platinnugget', en: 'Platinum nugget' } },
+  { id: 'rohdiamant', from: 800, to: 2600, r: 'legend', v: 15000, ic: '💠', name: { de: 'Rohdiamant', en: 'Rough diamond' } },
+];

@@ -1,7 +1,7 @@
 // DOM user interface: HUD, panels (shop, buyer), menus, toasts.
 import { t, tn, setLang, getLang } from './i18n.js';
 import { icon } from './icons.js';
-import { FINDS, RARITY } from '../data/fundstuecke.js';
+import { WERT, FINDS, RARITY } from '../data/fundstuecke.js';
 import { ACHIEVEMENTS, ACH_SORTED, CATS, TIERS } from '../data/achievements.js';
 import { VERSION } from '../version.js';
 import { TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, skillPrice, TOOL_UP, toolUpPrice, PERKS, PRESTIGE_DEPTH } from '../data/catalog.js';
@@ -763,14 +763,25 @@ export class UI {
         const ba = h('button', 'buy ghost', t('fundAll')); ba.onclick = () => { game.sellFinds('all'); render(); };
         top.appendChild(bd); top.appendChild(ba); b.appendChild(top);
         const list = h('div', 'achlist');
+        const eurs = (v) => v.toLocaleString('de-DE') + ' €';
         for (const f of [...FINDS].sort((a, c) => a.from - c.from)) {
-          const e = F[f.id], got = !!(e && e.ever), R = RARITY[f.r];
-          const row = h('div', 'achrow' + (got ? ' got' : ''));
-          row.style.cssText = 'padding:5px 0;border-bottom:1px solid #fff2;' + (got ? '' : 'opacity:.55;');
+          const e = F[f.id], got = !!(e && e.ever), R = RARITY[f.r], L = de ? 'de' : 'en';
+          const row = h('div', 'achrow fnd' + (got ? ' got' : ''));
+          const meta = `${R.name[L]} · ${t('fundDepth')} ${f.from}–${f.to} m`;
           row.innerHTML = got
-            ? `<b style="color:${R.color}">${f.ic} ${f.name[de ? 'de' : 'en']}</b> <span style="opacity:.7">· ${R.name[de ? 'de' : 'en']} · ${t('fundDepth')} ${f.from}–${f.to} m · ${e.n > 0 ? e.n + '× ' + t('fundOwned') : t('fundSoldOut')} · ${f.v.toLocaleString('de-DE')} €</span><br><span style="opacity:.8;font-size:12px">${f.text[de ? 'de' : 'en']}</span>`
-            : `<b>❔ ???</b> <span style="opacity:.7">· ${R.name[de ? 'de' : 'en']} · ${t('fundDepth')} ${f.from}–${f.to} m · ${t('fundNone')}</span>`;
-          if (got && e.n > 0) { const sb = h('button', 'buy sm ghost', `${t('fundSell')} (${f.v.toLocaleString('de-DE')} €)`); sb.style.marginLeft = '6px'; sb.onclick = () => { game.sellFinds(f.id); render(); }; row.appendChild(sb); }
+            ? `<span class="achic">${f.ic}</span><span class="achtx"><b style="color:${R.color}">${f.name[L]}</b><small>${f.text[L]}</small><small class="fmeta">${meta} · ${e.n > 0 ? e.n + '× ' + t('fundOwned') : t('fundSoldOut')}</small></span><span class="achrw"><i>${eurs(f.v)}</i></span>`
+            : `<span class="achic">❔</span><span class="achtx"><b>???</b><small class="fmeta">${meta} · ${t('fundNone')}</small></span><span class="achrw"></span>`;
+          if (got && e.n > 0) { const sb = h('button', 'buy sm ghost', t('fundSell')); sb.onclick = () => { game.sellFinds(f.id); render(); }; row.querySelector('.achrw').appendChild(sb); }
+          list.appendChild(row);
+        }
+        // valuables: paid out at once, only a counter
+        const W = game.s.meta.wert || {}, wn = WERT.reduce((a, w) => a + (W[w.id] || 0), 0);
+        list.appendChild(h('div', 'achhead t2', `💰 ${t('wertTitle')} <em>${wn}×</em>`));
+        list.appendChild(h('p', 'controls', t('wertHint')));
+        for (const w of [...WERT].sort((a, c) => a.v - c.v)) {
+          const n = W[w.id] || 0, R = RARITY[w.r], L = de ? 'de' : 'en';
+          const row = h('div', 'achrow fnd' + (n ? ' got' : ''));
+          row.innerHTML = `<span class="achic">${n ? w.ic : '❔'}</span><span class="achtx"><b style="color:${n ? R.color : 'inherit'}">${n ? w.name[L] : '???'}</b><small class="fmeta">${R.name[L]} · ${t('fundDepth')} ${w.from}–${w.to} m${n ? ' · ' + n + '× ' + t('wertFound') : ''}</small></span><span class="achrw"><i>${n ? eurs(w.v) : ''}</i></span>`;
           list.appendChild(row);
         }
         b.appendChild(list);
