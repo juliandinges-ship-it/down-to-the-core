@@ -51,7 +51,7 @@ export class Controller {
         const [ax, az, bx, bz] = c.seg, vx = bx - ax, vz = bz - az;
         const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz)));
         if (Math.hypot(x - ax - vx * t, z - az - vz * t) < c.r + r) return true;
-      } else if (c.r !== undefined) { if (Math.hypot(x - c.x, z - c.z) < c.r + r) return true; }
+      } else if (c.r !== undefined) { if (this.ignoreCol && this.ignoreCol.has(c)) continue; if (Math.hypot(x - c.x, z - c.z) < c.r + r) return true; }
       else if (x > c.minX - r && x < c.maxX + r && z > c.minZ - r && z < c.maxZ + r && y < c.maxY) return true;
     }
     return false;
@@ -60,7 +60,7 @@ export class Controller {
   tryMove(nx, nz) {
     // already inside an obstacle (landed on a belt, it was built around us …): it must not trap us – only the others count
     this.ignoreCol = null;
-    if (this.blockedColliders(this.x, this.y, this.z)) { this.ignoreCol = new Set(this.col.filter((c) => c.seg && this.blockedColliders1(c, this.x, this.y, this.z))); }
+    if (this.blockedColliders(this.x, this.y, this.z)) { this.ignoreCol = new Set(this.col.filter((c) => (c.seg || c.r !== undefined) && this.blockedColliders1(c, this.x, this.y, this.z))); }
     try { return this.tryMove0(nx, nz); } finally { this.ignoreCol = null; }
   }
   blockedColliders1(c, x, y, z) { const keep = this.col; this.col = [c]; try { return this.blockedColliders(x, y, z); } finally { this.col = keep; } }

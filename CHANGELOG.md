@@ -27,6 +27,11 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.132 – Weg aus der Baggergrube
+- **Aufzug am Grubenband:** unten in der Grube neben dem Band E drücken, und du fährst nach oben; im Menü des Baggers (Schaltkasten) geht es auch wieder hinunter
+- **Startpunkt:** liegt der Platz vor dem Haus in einer Baggergrube, setzt dich das Spiel (Neustart, „Zurück zum Haus“, Ohnmacht) auf den nächsten festen Boden statt in die Grube
+- Wer schon in einem Hindernis steht (Pfosten, Generator …), kann immer wieder herauslaufen
+
 ### 0.5.131 – Testmodus
 - Testmodus (`?dev`): F8 gibt jetzt 1.000.000 € statt 1.000 €
 

@@ -218,3 +218,27 @@ function finishStep(game, w, s, p, S, P) {
 export function sradInit(p, chk, old) { Object.assign(p, { ox: p.x, oz: p.z, oy: chk.oy, ry: chk.ry, lay: 0, q: 0, si: 0, goal: SR.maxDepth, on: false, state: 'off', load: {}, id: 1 + Math.floor(Math.random() * 1e9) }); if (old) Object.assign(p, { ox: old.ox, oz: old.oz, yaw: old.yaw, oy: old.oy, ry: old.ry, lay: old.lay, q: old.q, si: old.si, goal: old.goal }); const A = poseOf(p), [x, z] = toWorld(p, 0, A.z); p.x = r3(x); p.y = r3(A.y); p.z = r3(z); }
 // an own pit left behind by a machine of the same kind near this spot (it can be continued)
 export const oldPit = (s, t, x, z, r = 4) => (s.srPits || []).find((o) => o.t === t && Math.hypot(o.ox - x, o.oz - z) < r) || null;
+
+// ---- people lift on the conveyor tower (0.5.132): the way out of the pit ----
+// may you call it from here? anywhere along the pit conveyor (it passes both halves of the field, whatever step is dug right now)
+export function liftSpot(p, x, y, z, r = 3.2) { const S = derive(SRAD[p.t]), [v, l] = toLocal(p, x, z); return y < (p.ry ?? p.oy) - 1.2 && y > floorY(p) - S.h - 2 && v < S.beltV + r && v > S.beltV - 2 && Math.abs(l) < S.zT + 2; }
+// where you get off: up = solid ground next to the switch box, outside the field; down = floor of the pit at the foot of the tower
+export function liftEnds(p, world) {
+  const S = derive(SRAD[p.t]), G = (x, z) => (world.groundAt ? world.groundAt(x, z) : p.ry), ry = p.ry ?? p.oy; let up = null, best = 1e9;
+  for (const dv of [0.9, 1.4, 2, 2.8, 4]) for (const dz of [-1.6, 1.6, -2.4, 2.4, -3.5, 3.5, -5, 5]) { const [x, z] = toWorld(p, -(S.Wc + dv), S.zT + dz), y = G(x, z); if (Math.abs(y - ry) > 0.8) continue;
+    const c = dv + Math.abs(dz) * 0.3 + (world.insideProperty && !world.insideProperty(x, z) ? 20 : 0); if (c < best) { best = c; up = [x, y + 0.06, z]; } }
+  if (!up) { const [x, z] = toWorld(p, S.outV - 0.8, S.zT - 1.6); up = [x, Math.max(ry, G(x, z)) + 0.06, z]; }
+  const [dx, dz] = toWorld(p, S.beltV + 1.5, S.zT - 1.2); return { up, down: [dx, G(dx, dz) + 0.06, dz], shaft: toWorld(p, S.beltV + 1.0, S.zT) };
+}
+// position on the way (t in seconds): over to the tower, up or down along it, off to the side
+export function liftPath(a, b, shaft) {
+  const top = Math.max(a[1], b[1]) + 0.9, ts = 1, tv = Math.max(1.2, Math.abs(b[1] - a[1]) / 9), y0 = b[1] > a[1] ? a[1] + 0.2 : top, y1 = b[1] > a[1] ? top : b[1] + 0.2, e = (f) => f * f * (3 - 2 * f), L = (u, v, f) => u + (v - u) * e(Math.max(0, Math.min(1, f)));
+  return { T: ts * 2 + tv, at: (t) => (t < ts ? [L(a[0], shaft[0], t / ts), L(a[1], y0, t / ts), L(a[2], shaft[1], t / ts)] : t < ts + tv ? [shaft[0], L(y0, y1, (t - ts) / tv), shaft[1]] : [L(shaft[0], b[0], (t - ts - tv) / ts), L(y1, b[1], (t - ts - tv) / ts), L(shaft[1], b[2], (t - ts - tv) / ts)]) };
+}
+// safe place to appear at: the usual spot in front of the house, or the nearest firm ground if that spot has been dug away
+export function safeSpot(spot, heightAt, groundAt, placed, blocked = () => false) {
+  const ok = (x, z) => { const h = heightAt(x, z); for (const [a, b] of [[0, 0], [0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]]) if (Math.abs(groundAt(x + a, z + b) - heightAt(x + a, z + b)) > 0.5) return false; return !placed.some((p) => isSrad(p.t) && inField(p.t, ...toLocal(p, x, z)) > -0.8) && !blocked(x, h + 0.05, z); };
+  if (ok(spot.x, spot.z)) return [spot.x, spot.z];
+  for (let r = 1; r < 40; r += 1) { const n = Math.ceil(r * 6); for (let i = 0; i < n; i++) { const a = i / n * 2 * Math.PI, x = spot.x + Math.sin(a) * r, z = spot.z - Math.cos(a) * r; if (ok(x, z)) return [x, z]; } }
+  return [spot.x, spot.z];
+}

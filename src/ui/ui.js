@@ -529,7 +529,7 @@ export class UI {
   }
 
   // bucket-wheel excavator (0.5.130): target depth, progress, costs, start / stop
-  openSrad(game, p, onClose) {
+  openSrad(game, p, onClose, ride = null) {
     const de = getLang() === 'de', idx = game.s.placed.indexOf(p), S = SRAD[p.t], n1 = (v) => v.toLocaleString(de ? 'de-DE' : 'en-US', { maximumFractionDigits: 1 }), n0 = (v) => Math.round(v).toLocaleString(de ? 'de-DE' : 'en-US');
     this.openPanel('sorter', tn(PLACEABLES.find((x) => x.id === p.t).name), de ? 'Er gräbt sein Feld Scheibe für Scheibe ab. Abgabe oben am Grubenrand: dort ein Band anschließen.' : 'It strips its field slice by slice. It unloads at the rim of the pit: connect a belt there.', (b) => {
       const P = planOf(p.t), state = p.on || p.state === 'done' || p.state === 'hard' ? p.state : 'off', dep = p.lay * S.h, set = (c) => { game.dispatch({ type: 'sradSet', index: idx, ...c }); this.refresh(); };
@@ -541,7 +541,7 @@ export class UI {
       b.appendChild(h('p', 'hint', de ? `Eine Scheibe ist ${n1(S.h)} m dick und dauert etwa ${n0(P.T / 60)} Minuten. Das Grubenband kostet dabei ${n0(S.h * SR.beltPer)} €. Strom: ${S.kw} kW am Grubenrand (Generator oder Verteiler bis 30 m entfernt).` : `One slice is ${n1(S.h)} m thick and takes about ${n0(P.T / 60)} minutes. The pit conveyor costs ${n0(S.h * SR.beltPer)} € for it. Power: ${S.kw} kW at the rim (generator or junction within 30 m).`));
       b.appendChild(h('p', 'hint', de ? `Band am Rand: er liefert ${S.rate} kg/s. ${p.t === 'srad_a' ? 'Ein Schwerlastband (60 kg/s) reicht.' : 'Ein Schwerlastband mit stärkerem Motor (120 kg/s) reicht.'}` : `Belt at the rim: it delivers ${S.rate} kg/s. ${p.t === 'srad_a' ? 'A heavy-duty belt (60 kg/s) is enough.' : 'A heavy-duty belt with the stronger motor (120 kg/s) is enough.'}`));
       const btns = h('div', 'menubtns'), go = h('button', 'buy big', p.on ? t('bgStop') : t('bgStart')); go.disabled = p.state === 'hard'; go.onclick = () => { game.dispatch({ type: 'sradToggle', index: idx }); this.refresh(); };
-      const ok = h('button', 'buy big ghost', 'OK'); ok.onclick = () => this.close(); btns.append(go, ok); b.appendChild(btns);
+      const ok = h('button', 'buy big ghost', 'OK'); ok.onclick = () => this.close(); btns.append(go); if (ride && (ride.up || p.lay > 0 || p.si > 0)) { const r2 = h('button', 'buy big ghost', t(ride.up ? 'srUp' : 'srDown')); r2.onclick = () => { this.close(); ride.go(); }; btns.append(r2); } btns.append(ok); b.appendChild(btns);
     }, onClose);
   }
 

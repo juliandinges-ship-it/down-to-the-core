@@ -4,7 +4,7 @@ import { makeGenerator } from '../../src/world/generator.js';
 import { VoxelGrid } from '../../src/world/voxel.js';
 import { Game, newState } from '../../src/game/game.js';
 import { Logistics, ports } from '../../src/game/logistics.js';
-import { SRAD, planOf, carve, inField, poseOf, floorY, builtInField, sradOut } from '../../src/game/srad.js';
+import { SRAD, planOf, carve, inField, poseOf, floorY, liftSpot, liftEnds, liftPath, safeSpot, toWorld, builtInField, sradOut } from '../../src/game/srad.js';
 const gen = makeGenerator(3);
 const mk = (prop = 24) => {
   const g = new VoxelGrid(gen), s = newState(3); s.money = 100000;
@@ -67,6 +67,15 @@ for (const t of ['srad_a', 'srad_b']) {
   check(out / 120 > 40 && p.q > q0 + 100, `mit Schwerlastband läuft er durch (${(out / 120).toFixed(1)} kg/s im Schnitt)`);
   o.s.placed.push({ t: 'pumpe', x: 0, y: floorY(p) - 1, z: 5, yaw: 0 }); run(o, planOf('srad_a').T * 1.2); check(p.state === 'blocked', 'Gebautes im Feld: er hält vor der nächsten Scheibe an');
   check(builtInField(p, [{ t: 'generator', x: 0, y: -60, z: 0 }], -10) === null, 'Stollen tief darunter stören noch nicht');
+}
+for (const kind of ['srad_a', 'srad_b']) for (const yaw of [0, Math.PI / 2]) { // Weg aus der Grube (0.5.132)
+  const o = mk(), S = SRAD[kind]; o.s.items[kind] = 1; const p = o.game.dispatch({ type: 'place', item: kind, x: 0, y: 0, z: 0, yaw }).p; for (let l = 0; l < 3; l++) carve(o.g, { t: kind, ox: p.ox, oy: p.oy, oz: p.oz, yaw, lay: l, si: -1 }); p.lay = 3;
+  const E = liftEnds(p, o.game.world); let ok = true;
+  for (const l of [-S.zE, 0, S.zE]) { const [x, z] = toWorld(p, S.beltV + 1.5, l), y = o.ground(x, z); if (!liftSpot(p, x, y, z)) ok = false; }
+  check(ok && !liftSpot(p, E.up[0], E.up[1], E.up[2]), `${kind}: Aufzug überall am Grubenband erreichbar, aber nicht von oben`);
+  const P = liftPath([0, p.oy - 3 * S.h, 0], E.up, E.shaft), e = P.at(P.T); check(Math.hypot(e[0] - E.up[0], e[1] - E.up[1], e[2] - E.up[2]) < 0.01 && Math.abs(o.ground(E.up[0], E.up[2]) - p.ry) < 0.8 && inField(kind, ...[E.up].map((u) => { const c = Math.cos(yaw), q = Math.sin(yaw), dx = u[0] - p.ox, dz = u[2] - p.oz; return [dx * c - dz * q, dx * q + dz * c]; })[0]) < -0.5, `${kind}: oben steigt man auf festem Boden neben der Grube aus`);
+  check(Math.abs(E.down[1] - (p.oy - 3 * S.h)) < 0.5, `${kind}: unten steigt man auf der Sohle aus`);
+  const [sx, sz] = safeSpot({ x: 0, z: 0 }, (x, z) => o.g.heightAt(x, z), o.ground, o.s.placed); check(Math.abs(o.ground(sx, sz) - o.g.heightAt(sx, sz)) < 0.5 && Math.hypot(sx, sz) > 5, `${kind}: Startpunkt in der Grube → nächster fester Boden (${Math.hypot(sx, sz).toFixed(0)} m daneben)`);
 }
 { // harter Fels und Zieltiefe
   const o = mk(), p = put(o); power(o.game); o.s.money = 1e6; o.game.dispatch({ type: 'sradSet', index: 0, goal: 3 }); o.game.dispatch({ type: 'sradToggle', index: 0 }); run(o, planOf('srad_a').T * 3);
