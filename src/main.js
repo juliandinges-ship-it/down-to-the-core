@@ -395,12 +395,20 @@ async function buildGame(state) {
   const natureMeshes = scene.meshes.filter((m) => !meshesBeforeNature.has(m));
   // ---- performance test (menu): switches parts off for a few seconds each and measures ----
   let perfRun = null, lastPerf = null;
+  // 0.5.124: shadows are switched off by emptying the shadow map's caster list – NOT sun.shadowEnabled, which recompiles every
+  // shader (on „Hoch“ that froze the test at 1 FPS). The shadow pass then costs nothing, the receivers keep their shaders.
+  let savedCasters = null;
+  const shadowsOff = (off) => {
+    const sm = shadow && shadow.getShadowMap && shadow.getShadowMap(); if (!sm) return;
+    if (off && !savedCasters) { savedCasters = sm.renderList.slice(); sm.renderList.length = 0; }
+    else if (!off && savedCasters) { for (const m of savedCasters) sm.renderList.push(m); savedCasters = null; }
+  };
   const perfPhases = [
     { id: 'normal', de: 'Normal', en: 'Normal', on() {}, off() {} },
-    { id: 'shadows', skip: 2.5, de: 'ohne Schatten', en: 'no shadows', on() { sun.shadowEnabled = false; }, off() { sun.shadowEnabled = true; } },
+    { id: 'shadows', de: 'ohne Schatten', en: 'no shadows', on() { shadowsOff(true); }, off() { shadowsOff(false); } },
     { id: 'nature', de: 'ohne Gras/Bäume', en: 'no grass/trees', on() { for (const m of natureMeshes) m.setEnabled(false); }, off() { for (const m of natureMeshes) m.setEnabled(true); } },
     { id: 'built', de: 'ohne deine Bauten', en: 'without your buildings', on() { for (const o of builder.objs) o.node.setEnabled(false); }, off() { for (const o of builder.objs) o.node.setEnabled(true); builder.cull(ctrl.x, ctrl.y, ctrl.z); } },
-    { id: 'bare', skip: 2.5, de: 'nur Gelände', en: 'terrain only', on() { sun.shadowEnabled = false; for (const m of natureMeshes) m.setEnabled(false); for (const o of builder.objs) o.node.setEnabled(false); }, off() { sun.shadowEnabled = true; for (const m of natureMeshes) m.setEnabled(true); for (const o of builder.objs) o.node.setEnabled(true); builder.cull(ctrl.x, ctrl.y, ctrl.z); } },
+    { id: 'bare', de: 'nur Gelände', en: 'terrain only', on() { shadowsOff(true); for (const m of natureMeshes) m.setEnabled(false); for (const o of builder.objs) o.node.setEnabled(false); }, off() { shadowsOff(false); for (const m of natureMeshes) m.setEnabled(true); for (const o of builder.objs) o.node.setEnabled(true); builder.cull(ctrl.x, ctrl.y, ctrl.z); } },
   ];
   let perfInst = null;
   const startPerfTest = () => {

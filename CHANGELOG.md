@@ -27,6 +27,9 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.124 – Leistungstest: Schatten-Messung ohne Shader-Neubau
+- **Fix:** „ohne Schatten“ stand auf „Hoch“ bei 1 FPS, weil das Abschalten der Sonnenschatten alle Shader neu kompiliert. Jetzt wird nur die Schattenwerfer-Liste geleert; die Messung zeigt die echten Schattenkosten.
+
 ### 0.5.123 – Leistung: Gras und Bäume günstiger
 - **Gras:** kleinerer Ring um den Spieler und etwas weniger dicht (Hoch: ca. 46 % weniger Grasbüschel, Mittel: ca. 27 % weniger). Weiter weg trägt weiterhin die Gras-Textur des Bodens.
 - **Bäume:** werden früher ausgeblendet (380 m statt 480 m), die einfache Krone ab 90 m statt 110 m.
