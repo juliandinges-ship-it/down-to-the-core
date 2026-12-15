@@ -2,7 +2,7 @@
 import { t, tn, setLang, getLang } from './i18n.js';
 import { icon } from './icons.js';
 import { FINDS, RARITY } from '../data/fundstuecke.js';
-import { ACHIEVEMENTS } from '../data/achievements.js';
+import { ACHIEVEMENTS, ACH_SORTED, CATS, TIERS } from '../data/achievements.js';
 import { VERSION } from '../version.js';
 import { TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, skillPrice, TOOL_UP, toolUpPrice, PERKS, PRESTIGE_DEPTH } from '../data/catalog.js';
 import { prestigeDraft, buyPerk } from '../game/game.js';
@@ -620,6 +620,8 @@ export class UI {
           <label>${t('graphics')} <select data-k="quality">${['ultra', 'hoch', 'mittel', 'niedrig'].map((q) => `<option value="${q}" ${st.quality === q ? 'selected' : ''}>${t(q)}</option>`).join('')}</select></label>
           <label class="chk"><input type="checkbox" ${st.dynRes ? 'checked' : ''} data-k="dynRes"> ${t('dynRes')}</label>
           <label>${t('volume')} <input type="range" min="0" max="1" step="0.05" value="${st.volume}" data-k="volume"></label>
+          <label class="chk"><input type="checkbox" ${st.sfx !== false ? 'checked' : ''} data-k="sfx"> ${t('sfxSetting')}</label>
+          <label class="chk"><input type="checkbox" ${st.music !== false ? 'checked' : ''} data-k="music"> ${t('musicSetting')}</label>
           <label class="chk"><input type="checkbox" ${st.menuWorld !== false ? 'checked' : ''} data-k="menuWorld"> ${t('menuWorld')}</label>
         <label class="chk"><input type="checkbox" ${st.showFps ? 'checked' : ''} data-k="showFps"> ${t('showFps')}</label>
           <label class="chk"><input type="checkbox" ${st.caveins ? 'checked' : ''} data-k="caveins"> ${t('caveinsSetting')}</label>
@@ -724,18 +726,27 @@ export class UI {
     if (best) { best.focus(); best.scrollIntoView && best.scrollIntoView({ block: 'nearest' }); }
   }
   achList(A) {
-    const de = getLang() !== 'en';
-    const wrap = h('div', '');
-    const n = ACHIEVEMENTS.filter((a) => A[a.id]).length;
-    wrap.appendChild(h('p', 'controls', `${n} / ${ACHIEVEMENTS.length}`));
+    const de = getLang() !== 'en', L = de ? 'de' : 'en';
+    const wrap = h('div', 'achwrap');
+    const n = ACHIEVEMENTS.filter((a) => A[a.id]).length, pct = Math.round(100 * n / ACHIEVEMENTS.length);
+    const top = h('div', 'achtop');
+    top.innerHTML = `<div class="achsum"><b>${n} / ${ACHIEVEMENTS.length}</b> <span>${pct} %</span></div><div class="achbar"><i style="width:${pct}%"></i></div>`;
+    wrap.appendChild(top);
     const list = h('div', 'achlist');
-    for (const a of ACHIEVEMENTS) {
-      const got = !!A[a.id], hid = a.hidden && !got;
-      const row = h('div', 'achrow' + (got ? ' got' : ''));
-      const rw = (a.money ? '+' + a.money.toLocaleString('de-DE') + ' €' : '') + (a.shards ? ' +' + a.shards + ' ' + t('shards') : '');
-      row.innerHTML = `<b>${got ? '🏆' : '🔒'} ${hid ? '???' : a.name[de ? 'de' : 'en']}</b> <span style="opacity:.75">${hid ? t('achHidden') : a.desc[de ? 'de' : 'en']}</span> <i style="opacity:.6">${hid ? '' : rw}</i>`;
-      row.style.cssText = 'padding:4px 0;border-bottom:1px solid #fff2;' + (got ? '' : 'opacity:.7;');
-      list.appendChild(row);
+    for (const tier of TIERS) {
+      const items = ACH_SORTED.filter((a) => a.tier === tier.id); if (!items.length) continue;
+      const got = items.filter((a) => A[a.id]).length;
+      list.appendChild(h('div', 'achhead t' + tier.id, `${tier.icon} ${tier[L]} <em>${got} / ${items.length}</em>`));
+      for (const a of items) {
+        const done = !!A[a.id], hid = a.hidden && !done;
+        const row = h('div', 'achrow t' + a.tier + (done ? ' got' : ''));
+        const rw = (a.money ? '+' + a.money.toLocaleString('de-DE') + ' €' : '') + (a.shards ? ' +' + a.shards + ' ' + t('shards') : '');
+        const cat = CATS[a.cat];
+        row.innerHTML = `<span class="achic" title="${cat ? cat[L] : ''}">${hid ? '❔' : cat ? cat.icon : '🏆'}</span>
+          <span class="achtx"><b>${hid ? '???' : a.name[L]}</b><small>${hid ? t('achHidden') : a.desc[L]}</small></span>
+          <span class="achrw">${done ? '✔' : '🔒'}<i>${hid ? '' : rw}</i></span>`;
+        list.appendChild(row);
+      }
     }
     wrap.appendChild(list); return wrap;
   }
@@ -781,9 +792,14 @@ export class UI {
       const mk = (txt, fn, cls = '') => { const x = h('button', 'buy big ' + cls, txt); x.onclick = fn; btns.appendChild(x); };
       mk(t('resume'), () => this.close());
       mk(t('save'), () => cb.save());
-      if (cb.game) mk('🏺 ' + t('fundTitle'), () => this.openFinds(cb.game, () => this.openMenu(cb)), 'ghost');
-      if (cb.game) mk('🏆 ' + t('achTitle'), () => this.openAchievements(cb.game, () => this.openMenu(cb)), 'ghost');
       b.appendChild(btns);
+      // 0.5.126: secondary buttons in a tidy grid instead of one long row (main.js adds house / restart bonus here)
+      const grid = h('div', 'menugrid');
+      const mg = (txt, fn) => { const x = h('button', 'buy big ghost', txt); x.onclick = fn; grid.appendChild(x); };
+      if (cb.game) mg('🏺 ' + t('fundTitle'), () => this.openFinds(cb.game, () => this.openMenu(cb)));
+      if (cb.game) mg('🏆 ' + t('achTitle'), () => this.openAchievements(cb.game, () => this.openMenu(cb)));
+      b.appendChild(grid);
+      b.appendChild(h('div', 'menugrid tools'));
       b.appendChild(this.settingsEl(cb));
       const mm = h('div', 'menubtns'); const x = h('button', 'buy ghost', t('mainMenu')); x.onclick = () => cb.mainMenu(); mm.appendChild(x); b.appendChild(mm);
     }, cb.onClose);

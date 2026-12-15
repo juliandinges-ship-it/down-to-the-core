@@ -1,14 +1,20 @@
 // Procedural Web Audio sound effects (no audio files needed yet).
-let ctx = null, master = null, ambience = null;
+let ctx = null, master = null, ambience = null, sfxBus = null, musicBus = null;
+let sfxOn = true, musicOn = true; // 0.5.126: switchable in the settings (music bus is ready, no music tracks yet)
 export function initAudio() {
   if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
   try {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
     master = ctx.createGain(); master.gain.value = 0.6; master.connect(ctx.destination);
+    sfxBus = ctx.createGain(); sfxBus.gain.value = sfxOn ? 1 : 0; sfxBus.connect(master);
+    musicBus = ctx.createGain(); musicBus.gain.value = musicOn ? 1 : 0; musicBus.connect(master);
     startAmbience();
   } catch (e) { ctx = null; }
 }
 export function setVolume(v) { if (master) master.gain.value = v; }
+export function setSfx(on) { sfxOn = !!on; if (sfxBus) sfxBus.gain.value = sfxOn ? 1 : 0; }
+export function setMusic(on) { musicOn = !!on; if (musicBus) musicBus.gain.value = musicOn ? 1 : 0; }
+export function musicOut() { return musicBus; } // future: music tracks connect here
 
 function noiseBuffer(sec) {
   const b = ctx.createBuffer(1, ctx.sampleRate * sec, ctx.sampleRate), d = b.getChannelData(0);
@@ -22,14 +28,14 @@ function burst({ dur = 0.25, freq = 800, q = 0.8, gain = 0.5, type = 'lowpass', 
   if (pitchDrop) f.frequency.exponentialRampToValueAtTime(Math.max(60, freq * pitchDrop), ctx.currentTime + dur);
   const g = ctx.createGain(); const t = ctx.currentTime;
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + attack); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  src.connect(f); f.connect(g); g.connect(master); src.start(t); src.stop(t + dur + 0.05);
+  src.connect(f); f.connect(g); g.connect(sfxBus); src.start(t); src.stop(t + dur + 0.05);
 }
 function tone(freq, dur, gain = 0.2, type = 'sine', delay = 0) {
   if (!ctx) return;
   const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + delay;
   o.type = type; o.frequency.value = freq;
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.02);
+  o.connect(g); g.connect(sfxBus); o.start(t); o.stop(t + dur + 0.02);
 }
 
 // Lift motor: continuous hum while a platform moves (pitch follows speed), clunk on start/stop.
@@ -42,7 +48,7 @@ export function setLiftHum(on, speed = 1, vol = 1) {
     const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 420;
     const g = ctx.createGain(); g.gain.value = 0;
     const g2 = ctx.createGain(); g2.gain.value = 0.25;
-    o.connect(f); o2.connect(g2); g2.connect(f); f.connect(g); g.connect(master); o.start(); o2.start();
+    o.connect(f); o2.connect(g2); g2.connect(f); f.connect(g); g.connect(sfxBus); o.start(); o2.start();
     liftHum = { o, o2, g };
   }
   const t = ctx.currentTime;
@@ -58,7 +64,7 @@ export function setGenHum(vol) {
     const lfo = ctx.createOscillator(); lfo.frequency.value = 9; const lg = ctx.createGain(); lg.gain.value = 6; lfo.connect(lg); lg.connect(o.frequency);
     const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 300;
     const g = ctx.createGain(); g.gain.value = 0;
-    o.connect(f); f.connect(g); g.connect(master); o.start(); lfo.start();
+    o.connect(f); f.connect(g); g.connect(sfxBus); o.start(); lfo.start();
     genHum = { g };
   }
   genHum.g.gain.setTargetAtTime(Math.max(0, Math.min(1, vol)) * 0.07, ctx.currentTime, 0.3);
@@ -89,7 +95,7 @@ function startAmbience() {
   const src = ctx.createBufferSource(); src.buffer = noiseBuffer(4); src.loop = true;
   const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 380;
   const g = ctx.createGain(); g.gain.value = 0.05;
-  src.connect(f); f.connect(g); g.connect(master); src.start();
+  src.connect(f); f.connect(g); g.connect(sfxBus); src.start();
   ambience = { g, f, day: 1 };
   setInterval(() => {
     if (!ctx || ambience.day < 0.5 || Math.random() > 0.35) return;

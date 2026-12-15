@@ -50,3 +50,38 @@ export const ACHIEVEMENTS = [
   // Sammler: alle anderen
   { id: 'sammler',   money: 2000, shards: 2, hidden: true, check: null, name: { de: 'Sammler', en: 'Collector' }, desc: { de: 'Erreiche alle anderen Erfolge.', en: 'Earn all the other achievements.' } },
 ];
+
+// 0.5.126: Ordnung für die Anzeige. Kategorie (Symbol) und Stufe aus der Belohnung: je schwerer, desto höher die Stufe.
+export const CATS = {
+  dig: { icon: '⛏️', de: 'Graben & Tiefe', en: 'Digging & depth' },
+  money: { icon: '💰', de: 'Geld & Verkauf', en: 'Money & sales' },
+  tools: { icon: '🔧', de: 'Werkzeuge', en: 'Tools' },
+  belt: { icon: '🛤️', de: 'Förderung', en: 'Transport' },
+  power: { icon: '⚡', de: 'Strom', en: 'Power' },
+  smelt: { icon: '🔥', de: 'Verarbeitung', en: 'Processing' },
+  machine: { icon: '🚜', de: 'Maschinen', en: 'Machines' },
+  restart: { icon: '🔄', de: 'Neustart', en: 'Restart' },
+  finds: { icon: '🏺', de: 'Fundstücke', en: 'Finds' },
+};
+const CAT_OF = {
+  kg1t: 'dig', kg100t: 'dig', tief50: 'dig', tief200: 'dig', tief1000: 'dig', tief2500: 'dig',
+  geld10k: 'money', geld1m: 'money', geld100m: 'money', verkauf10t: 'money',
+  werkzeug5: 'tools', upgrade3: 'tools', skill20: 'tools',
+  band: 'belt', band200: 'belt', verteiler: 'belt', aufzug: 'belt',
+  strom: 'power', solar: 'power',
+  barren: 'smelt', goldbarren: 'smelt', platin: 'smelt',
+  bagger: 'machine', bagger100: 'machine', tbm: 'machine',
+  neustart: 'restart',
+  fund1: 'finds', fund10: 'finds', fundAlle: 'finds',
+};
+export const TIERS = [
+  { id: 0, icon: '🥉', de: 'Einsteiger', en: 'Beginner' },
+  { id: 1, icon: '🥈', de: 'Fortgeschritten', en: 'Advanced' },
+  { id: 2, icon: '🥇', de: 'Profi', en: 'Expert' },
+  { id: 3, icon: '💎', de: 'Legende', en: 'Legend' },
+];
+export const achScore = (a) => (a.money || 0) + (a.shards || 0) * 1000;
+export const achTier = (a) => { const v = achScore(a); return v < 100 ? 0 : v < 500 ? 1 : v < 2500 ? 2 : 3; };
+for (const a of ACHIEVEMENTS) { a.cat = CAT_OF[a.id] || 'dig'; a.tier = achTier(a); }
+// Anzeigereihenfolge: Stufe (leicht → schwer), darin nach Belohnung
+export const ACH_SORTED = ACHIEVEMENTS.slice().sort((x, y) => x.tier - y.tier || achScore(x) - achScore(y));

@@ -20,7 +20,7 @@ import { loadSkinned, SkinnedRig } from './player/skinned.js';
 import { ShoulderCamera } from './player/camera.js';
 import { ViewModel, toolKind } from './player/viewmodel.js';
 import { Input } from './core/input.js';
-import { initAudio, sfx, setVolume, setAmbience, setLiftHum, setGenHum } from './core/audio.js';
+import { initAudio, sfx, setVolume, setSfx, setMusic, setAmbience, setLiftHum, setGenHum } from './core/audio.js';
 import { Game, newState, normalizeState, prestigeState, CAVE } from './game/game.js';
 import { migrateLocal, listSlots, loadSlot, saveSlot, deleteSlot, exportSlot, importFile, lastSlot, SLOTS } from './core/storage.js';
 import { TOOLS, MATERIALS, PLACEABLES, CONTAINERS, GOALS, regionAt, REGIONS } from './data/catalog.js';
@@ -39,7 +39,7 @@ const smooth = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a
 
 // ---------- settings & saves ----------
 function loadSettings() {
-  const d = { v: 3, sens: 1, invertY: false, dynRes: true, quality: 'hoch', volume: 0.6, showFps: true, tutorial: true, lang: 'de', caveins: true, tips: true, view: 'fp', fov: 60, padSens: 1, padDead: 0.18 };
+  const d = { v: 3, sens: 1, invertY: false, dynRes: true, quality: 'hoch', volume: 0.6, showFps: true, tutorial: true, lang: 'de', caveins: true, tips: true, view: 'fp', fov: 60, padSens: 1, padDead: 0.18, sfx: true, music: true };
   try {
     const o = JSON.parse(localStorage.getItem('dttc_settings') || '{}');
     if (!o.v) { delete o.quality; } // v0.1 defaulted to 'ultra' (too slow) -> new default 'hoch'
@@ -113,7 +113,7 @@ async function showStartMenu() {
     exp: (n) => exportSlot(n),
     input,
     achOf: async (n) => { const sv = await loadSlot(n); return (sv && sv.meta && sv.meta.ach) || {}; },
-    settingsChanged: (k) => { if (k === 'menuWorld') { if (settings.menuWorld === false) { if (!menuJob) dropMenuWorld(); } else if (lastOk0()) buildMenuWorld(lastOk0()); } if (k === 'volume') { try { setVolume(settings.volume); } catch (e) { /* audio not started yet */ } } },
+    settingsChanged: (k) => { if (k === 'menuWorld') { if (settings.menuWorld === false) { if (!menuJob) dropMenuWorld(); } else if (lastOk0()) buildMenuWorld(lastOk0()); } if (k === 'volume') { try { setVolume(settings.volume); } catch (e) { /* audio not started yet */ } } if (k === 'sfx') setSfx(settings.sfx !== false); if (k === 'music') setMusic(settings.music !== false); },
     quit: () => { try { window.close(); } catch (e) { /* ignore */ } ui.toast(settings.lang === 'en' ? 'You can close this tab now.' : 'Du kannst diesen Tab jetzt schließen.'); },
     imp: async (file, n) => { await waitMenuWorld(); dropMenuWorld(); try { await importFile(file, n); ui.toast(t('imported'), 'good'); } catch (e) { ui.toast(t('importFailed'), 'bad'); } showStartMenu(); },
   });
@@ -134,7 +134,7 @@ async function startGame(state, n = slot) {
 }
 
 function requestPlay() {
-  ui.showClickToPlay(() => { ui.close(); initAudio(); setVolume(settings.volume); input.lock(); });
+  ui.showClickToPlay(() => { ui.close(); setSfx(settings.sfx !== false); setMusic(settings.music !== false); initAudio(); setVolume(settings.volume); input.lock(); });
 }
 
 async function buildGame(state) {
@@ -587,6 +587,8 @@ async function buildGame(state) {
       save: doSave, input, game,
       settingsChanged: (k) => {
         if (k === 'volume') setVolume(settings.volume);
+        if (k === 'sfx') setSfx(settings.sfx !== false);
+        if (k === 'music') setMusic(settings.music !== false);
         if (k === 'view') camera.mode = settings.view === 'tp' ? 'tp' : 'fp';
         if (k === 'fov') camera.cam.fov = settings.fov * Math.PI / 180;
         if (k === 'lang') input.lang = settings.lang;
@@ -596,11 +598,13 @@ async function buildGame(state) {
       onClose: () => { menuOpen = false; if (G) relockAfterClose(); },
     });
     // extra: rescue button
-    const mb = document.querySelector('.panel.menu .menubtns');
-    if (mb) { const b = document.createElement('button'); b.className = 'buy big ghost'; b.textContent = settings.lang === 'en' ? 'Back to house' : 'Zurück zum Haus'; b.onclick = () => { spawn(); ui.close(); }; mb.appendChild(b);
-      const rb = document.createElement('button'); rb.className = 'buy big ghost'; rb.textContent = settings.lang === 'en' ? 'Bug report (F9)' : 'Fehlerbericht (F9)'; rb.onclick = () => openReport(); mb.appendChild(rb);
-      const pfb = document.createElement('button'); pfb.className = 'buy big ghost'; pfb.textContent = settings.lang === 'en' ? 'Performance test' : 'Leistungstest'; pfb.onclick = () => { ui.close(); menuOpen = false; relockAfterClose(); startPerfTest(); }; mb.appendChild(pfb);
-      const pb = document.createElement('button'); pb.className = 'buy big ghost'; pb.textContent = settings.lang === 'en' ? 'Restart with bonus …' : 'Neustart-Bonus …'; pb.onclick = () => openPrestige(); mb.appendChild(pb); }
+    const mb = document.querySelector('.panel.menu .menugrid'), tb = document.querySelector('.panel.menu .menugrid.tools');
+    const en = settings.lang === 'en';
+    const add = (host, txt, fn) => { if (!host) return; const x = document.createElement('button'); x.className = 'buy big ghost'; x.textContent = txt; x.onclick = fn; host.appendChild(x); };
+    add(mb, en ? '🏠 Back to house' : '🏠 Zurück zum Haus', () => { spawn(); ui.close(); });
+    add(mb, en ? '🔄 Restart with bonus …' : '🔄 Neustart-Bonus …', () => openPrestige());
+    add(tb, en ? 'Bug report (F9)' : 'Fehlerbericht (F9)', () => openReport());
+    add(tb, en ? 'Performance test' : 'Leistungstest', () => { ui.close(); menuOpen = false; relockAfterClose(); startPerfTest(); });
   };
   input.onLockChange = (locked) => { if (!locked && G && !ui.isOpen()) openMenu(); };
   const escHandler = (e) => { if (e.code === 'Escape' && ui.isOpen() && ui.panel.kind !== 'start' && ui.panel.kind !== 'click' && performance.now() - (ui.openedAt || 0) > 400) ui.close(); };

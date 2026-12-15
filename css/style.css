@@ -208,3 +208,20 @@ kbd { display: inline-block; min-width: 22px; text-align: center; background: va
 .startbox { box-sizing: border-box; width: min(360px, 94vw); } .startbox .settings label.chk { flex-wrap: nowrap; gap: 8px; } .startbox .settings label.chk input { flex: none; }
 @media (max-width: 520px) { .start { padding: 14px; } }
 .settings { grid-template-columns: minmax(0, 1fr); } .settings .controls, .startbox .controls { overflow-wrap: anywhere; min-width: 0; } .startbox .settings select { max-width: 55%; }
+
+/* 0.5.126: Pause-Menü als Raster, dunkle Dropdowns, Erfolge nach Stufen */
+.menugrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 0 0 12px; } .menugrid:empty { display: none; }
+.menugrid .buy { width: 100%; white-space: normal; }
+.menugrid.tools .buy { font-size: 13px; padding: 8px 10px; }
+select, select option { background-color: #1b2128; color: #e6edf3; } select { color-scheme: dark; }
+.achwrap { display: grid; gap: 10px; }
+.achtop { display: grid; gap: 6px; } .achsum { display: flex; justify-content: space-between; align-items: baseline; font-size: 15px; } .achsum span { opacity: .7; }
+.achbar { height: 10px; border-radius: 6px; background: #ffffff14; overflow: hidden; } .achbar i { display: block; height: 100%; background: linear-gradient(90deg, #f4a340, #ffd27a); }
+.achlist { display: grid; gap: 6px; }
+.panel .achlist { max-height: 56vh; overflow-y: auto; padding-right: 4px; }
+.achhead { margin-top: 8px; font-weight: 700; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--mut); display: flex; justify-content: space-between; border-bottom: 1px solid var(--line); padding-bottom: 3px; } .achhead em { font-style: normal; opacity: .8; }
+.achrow { display: grid; grid-template-columns: 38px 1fr auto; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 10px; background: #ffffff08; border: 1px solid #ffffff10; opacity: .62; }
+.achrow.got { opacity: 1; background: linear-gradient(90deg, #f4a34026, #ffffff08); border-color: #f4a34066; }
+.achrow.t2.got { border-color: #ffd27a99; } .achrow.t3.got { background: linear-gradient(90deg, #7fd6ff2e, #ffffff08); border-color: #7fd6ffaa; }
+.achic { font-size: 22px; text-align: center; } .achtx { display: grid; gap: 1px; min-width: 0; } .achtx b { font-size: 14px; } .achtx small { opacity: .75; font-size: 12.5px; }
+.achrw { text-align: right; display: grid; gap: 1px; font-size: 13px; } .achrw i { font-style: normal; opacity: .75; font-size: 12px; white-space: nowrap; }

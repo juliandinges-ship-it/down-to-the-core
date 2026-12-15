@@ -27,6 +27,13 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.127 – Menü aufgeräumt, Erfolge nach Stufen, Ton-Schalter
+- **Pause-Menü:** Fortsetzen/Speichern groß oben, darunter ein Raster (Fundstücke, Erfolge, Zurück zum Haus, Neustart-Bonus), Fehlerbericht und Leistungstest klein darunter. Alles bricht bei schmalen Fenstern um statt nebeneinander zu scrollen.
+- **Erfolge:** nach Stufen sortiert (🥉 Einsteiger, 🥈 Fortgeschritten, 🥇 Profi, 💎 Legende), leicht oben, schwer unten. Fortschrittsbalken, Kategorie-Symbole, erreichte Erfolge leuchten, Belohnung rechts.
+- **Dropdowns:** dunkler Hintergrund, Schrift gut lesbar.
+- **Einstellungen:** Soundeffekte und Musik einzeln ein-/ausschaltbar (Musik-Kanal ist vorbereitet, Musikstücke fehlen noch).
+- Test: Reihenfolge/Stufen der Erfolge.
+
 ### 0.5.125 – Leistungstest: Schatten-Messung ohne Shader-Neubau
 - **Fix:** „ohne Schatten“ stand auf „Hoch“ bei 1 FPS, weil das Abschalten der Sonnenschatten alle Shader neu kompiliert. Jetzt wird nur die Schattenwerfer-Liste geleert; die Messung zeigt die echten Schattenkosten.
 

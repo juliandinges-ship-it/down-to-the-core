@@ -1,12 +1,19 @@
 import { check, done } from './_helpers.mjs';
 import { Game, newState, prestigeDraft, prestigeState, normalizeState } from '../../src/game/game.js';
-import { ACHIEVEMENTS } from '../../src/data/achievements.js';
+import { ACHIEVEMENTS, ACH_SORTED, CATS, TIERS, achScore } from '../../src/data/achievements.js';
 // 0.5.114: Erfolge
 const mk = () => { const s = newState(5); const game = new Game(s, { insideProperty: () => true, materialAt: () => 'erde', dig: () => false }); const ev = []; game.on ? game.on((e) => ev.push(e)) : (game.emit = ((o) => (e) => { ev.push(e); o.call(game, e); })(game.emit)); return { s, game, ev }; };
 check(ACHIEVEMENTS.length >= 25 && new Set(ACHIEVEMENTS.map((a) => a.id)).size === ACHIEVEMENTS.length, 'etwa 25 Erfolge mit eindeutigen Namen');
 check(ACHIEVEMENTS.every((a) => a.name.de && a.name.en && a.desc.de && a.desc.en), 'alle Erfolge haben DE/EN-Texte');
 check(ACHIEVEMENTS.some((a) => a.hidden) && ACHIEVEMENTS.every((a) => (a.money || 0) <= 5000), 'teils versteckt, nur geringe Geldbeträge');
 check(ACHIEVEMENTS.filter((a) => a.shards).length <= 6, 'Kernsplitter nur bei wenigen großen Erfolgen');
+{ // 0.5.126: Ordnung der Anzeige (leicht oben, schwer unten, jede Kategorie bekannt)
+  check(ACHIEVEMENTS.every((a) => CATS[a.cat] && a.tier >= 0 && a.tier < TIERS.length), 'jeder Erfolg hat Kategorie und Stufe');
+  check(ACH_SORTED.length === ACHIEVEMENTS.length && ACH_SORTED.every((a, i) => i === 0 || ACH_SORTED[i - 1].tier <= a.tier), 'Anzeige nach Stufe aufsteigend sortiert');
+  check(ACH_SORTED.every((a, i) => i === 0 || ACH_SORTED[i - 1].tier < a.tier || achScore(ACH_SORTED[i - 1]) <= achScore(a)), 'innerhalb der Stufe nach Belohnung');
+  check(TIERS.every((t) => ACHIEVEMENTS.some((a) => a.tier === t.id)), 'jede Stufe ist besetzt');
+  check(ACHIEVEMENTS.find((a) => a.id === 'band').tier === 0 && ACHIEVEMENTS.find((a) => a.id === 'geld100m').tier === 3, 'Einstieg unten in Stufe 0, Geld-Magnat in der höchsten');
+}
 {
   const { s, game, ev } = mk();
   check(game.achCheck() === 0 && !Object.keys(s.meta.ach).length, 'frisches Spiel: kein Erfolg');
