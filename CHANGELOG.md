@@ -27,6 +27,9 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.122 – Leistungstest genauer
+- **Fix:** Beim Umschalten der Schatten kompiliert der Rechner Shader neu; der Test hat das mitgemessen („ohne Schatten“ war dadurch zu langsam). Die Phasen mit Schatten-Wechsel haben jetzt 2,5 s Aufwärmzeit.
+
 ### 0.5.121 – Boden-Shader nicht mehr voreilig abschalten
 - **Fix:** Der Boden fiel nach 10–12 s auf einfache Vertexfarben zurück, wenn der Shader auf schwachen Grafikkarten nur langsam kompilierte (Fehlerbericht: „Triplanar terrain shader not ready“). Jetzt wird 4× im Abstand von 15 s nachgeprüft, bevor aufgegeben wird.
 

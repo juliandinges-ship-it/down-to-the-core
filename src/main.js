@@ -397,10 +397,10 @@ async function buildGame(state) {
   let perfRun = null, lastPerf = null;
   const perfPhases = [
     { id: 'normal', de: 'Normal', en: 'Normal', on() {}, off() {} },
-    { id: 'shadows', de: 'ohne Schatten', en: 'no shadows', on() { sun.shadowEnabled = false; }, off() { sun.shadowEnabled = true; } },
+    { id: 'shadows', skip: 2.5, de: 'ohne Schatten', en: 'no shadows', on() { sun.shadowEnabled = false; }, off() { sun.shadowEnabled = true; } },
     { id: 'nature', de: 'ohne Gras/Bäume', en: 'no grass/trees', on() { for (const m of natureMeshes) m.setEnabled(false); }, off() { for (const m of natureMeshes) m.setEnabled(true); } },
     { id: 'built', de: 'ohne deine Bauten', en: 'without your buildings', on() { for (const o of builder.objs) o.node.setEnabled(false); }, off() { for (const o of builder.objs) o.node.setEnabled(true); builder.cull(ctrl.x, ctrl.y, ctrl.z); } },
-    { id: 'bare', de: 'nur Gelände', en: 'terrain only', on() { sun.shadowEnabled = false; for (const m of natureMeshes) m.setEnabled(false); for (const o of builder.objs) o.node.setEnabled(false); }, off() { sun.shadowEnabled = true; for (const m of natureMeshes) m.setEnabled(true); for (const o of builder.objs) o.node.setEnabled(true); builder.cull(ctrl.x, ctrl.y, ctrl.z); } },
+    { id: 'bare', skip: 2.5, de: 'nur Gelände', en: 'terrain only', on() { sun.shadowEnabled = false; for (const m of natureMeshes) m.setEnabled(false); for (const o of builder.objs) o.node.setEnabled(false); }, off() { sun.shadowEnabled = true; for (const m of natureMeshes) m.setEnabled(true); for (const o of builder.objs) o.node.setEnabled(true); builder.cull(ctrl.x, ctrl.y, ctrl.z); } },
   ];
   let perfInst = null;
   const startPerfTest = () => {
@@ -412,9 +412,9 @@ async function buildGame(state) {
   const perfTick = () => {
     if (!perfRun) return;
     const now = performance.now(), ph = perfRun.phase || (perfRun.phase = { t0: now, n: 0, dc: [] });
-    const el = (now - ph.t0) / 1000;
-    if (el > 0.7) { if (!ph.m0) ph.m0 = now; ph.n++; if (perfInst && perfInst.drawCallsCounter) ph.dc.push(perfInst.drawCallsCounter.current); }
-    if (el >= 3.2) {
+    const el = (now - ph.t0) / 1000, skip = perfPhases[perfRun.i].skip || 0.7; // 0.5.122: switching shadows recompiles shaders -> longer warm-up, else the result is too low
+    if (el > skip) { if (!ph.m0) ph.m0 = now; ph.n++; if (perfInst && perfInst.drawCallsCounter) ph.dc.push(perfInst.drawCallsCounter.current); }
+    if (el >= skip + 2.5) {
       const P = perfPhases[perfRun.i], secs = (now - ph.m0) / 1000;
       perfRun.res.push({ id: P.id, name: P[settings.lang === 'en' ? 'en' : 'de'], fps: secs > 0 ? ph.n / secs : 0, dc: ph.dc.length ? ph.dc.reduce((a, b) => a + b, 0) / ph.dc.length : null });
       P.off(); perfRun.i++; perfRun.phase = null;
