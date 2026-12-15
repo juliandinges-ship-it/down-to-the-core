@@ -278,7 +278,7 @@ async function buildGame(state) {
   };
   // (the spot in front of the house may lie in the field of a big excavator: then the nearest firm ground is used)
   const groundAt0 = (x, z) => { const r = grid.raycast(x, 4.9, z, 0, -1, 0, 400, 0.25); return r ? r.y : grid.heightAt(x, z); };
-  let srRide = null;
+  let srRide = null, stuckT = 0;
   const spawn = () => { srRide = null; const [sx, sz] = safeSpot(LAYOUT.spawn, (x, z) => grid.heightAt(x, z), groundAt0, state.placed, (x, y, z) => ctrl.blockedBody(x, y, z)); ctrl.setPos(sx, grid.heightAt(sx, sz) + 0.05, sz); camera.yaw = 0; camera.pitch = 0.15; };
   if (state.pos) { ctrl.setPos(state.pos[0], state.pos[1] + 0.05, state.pos[2]); camera.yaw = state.yaw || 0; } else spawn();
   if (grid.solid(ctrl.x, ctrl.y + 0.5, ctrl.z)) spawn();
@@ -544,6 +544,7 @@ async function buildGame(state) {
       ``,
       `Spielstand: Platz ${slot} · „${state.name}“ · Tag ${state.day} ${String(Math.floor(state.minute / 60)).padStart(2, '0')}:${String(Math.floor(state.minute % 60)).padStart(2, '0')} · ${nf(state.money, 2)} € · Durchgang ${(state.meta && state.meta.runs) || 1}`,
       `Position: ${nf(ctrl.x, 2)} / ${nf(ctrl.y, 2)} / ${nf(ctrl.z, 2)} · Tiefe ${nf(grid.heightAt(ctrl.x, ctrl.z) - ctrl.y, 1)} m · max. ${nf(state.stats.maxDepth)} m · Gesundheit ${nf(state.health)} · Ausdauer ${nf(state.stamina)}`,
+      `Bewegung: ${ctrl.freeDirs()} von 8 Richtungen frei · Wandkontakt ${ctrl.penetration(ctrl.x, ctrl.y, ctrl.z)} · ${ctrl.grounded ? 'steht' : 'in der Luft'}${ctrl.crouch ? ' · geduckt' : ''} · Hindernis ${ctrl.blockedColliders(ctrl.x, ctrl.y, ctrl.z) ? 'ja' : 'nein'} · Leiter in der Nähe: ${(() => { const L = state.placed.filter((p) => p.t === 'leiter').map((p) => [Math.hypot(p.x - ctrl.x, p.z - ctrl.z), p.y - ctrl.y]).sort((a, b) => a[0] - b[0])[0]; return L ? `${nf(L[0], 1)} m entfernt, Fuß ${nf(L[1], 1)} m höher` : 'keine'; })()} · Höhe bis oben ${nf(grid.heightAt(ctrl.x, ctrl.z) - ctrl.y, 1)} m`,
       `Werkzeug ${state.tool} · Behälter ${game.held() ? game.held().id : '-'} · Baumodus ${builder.active ? 'an' : 'aus'} · Weltseiten ${grid.pages.size}`,
       `Gebaut: ${Object.entries(cnt).map(([k, v]) => `${k} ${v}`).join(', ') || '-'}`,
       `Stromnetze:\n${grids}`,
@@ -714,6 +715,7 @@ async function buildGame(state) {
     }
 
     // --- movement ---
+    const px0 = ctrl.x, pz0 = ctrl.z;
     const f = playing ? Math.max(-1, Math.min(1, (input.down('forward') ? 1 : 0) - (input.down('back') ? 1 : 0) + (input.padMode ? input.padMoveF || 0 : 0))) : 0;
     const r = playing ? Math.max(-1, Math.min(1, (input.down('right') ? 1 : 0) - (input.down('left') ? 1 : 0) + (input.padMode ? input.padMoveR || 0 : 0))) : 0;
     const sy = Math.sin(camera.yaw), cy = Math.cos(camera.yaw);
@@ -762,6 +764,8 @@ async function buildGame(state) {
     setLiftHum(builder.moving, builder.movingSpeed || 1);
     if (srRide) { srRide.t += dt; mx = 0; mz = 0; }
     const ev = ctrl.update(dt, { mx, mz, jump: playing && !climbing && !barrowHeld && !ctrl.crouch && input.hitAction('jump') && s.stamina > 5, jumpSpeed: 6.2, ladder: climbing ? lad : null, climb: f }, climbing ? 1.5 : speed);
+    // trying to walk but nothing moves in any direction: set the player free after a moment
+    if (moving && !climbing && !srRide && !rig.barrowAnim && Math.hypot(ctrl.x - px0, ctrl.z - pz0) < 0.25 * speed * dt) { stuckT += dt; if (stuckT > 0.8) { stuckT = 0; if (ctrl.wedged() && ctrl.freeSelf()) ui.toast(t('freed'), 'good'); } } else stuckT = 0;
     if (srRide) { const q = srRide.path.at(srRide.t); ctrl.setPos(q[0], q[1], q[2]); ctrl.vx = ctrl.vz = ctrl.vy = 0; ctrl.grounded = true; delete ev.land; if (srRide.t >= srRide.path.T) srRide = null; }
     if (ev.jump) s.stamina = Math.max(0, s.stamina - 5);
     if (sprint) { s.stamina = Math.max(0, s.stamina - 11 * dt); regenDelay = 0.6; }

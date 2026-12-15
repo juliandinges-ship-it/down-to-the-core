@@ -27,6 +27,11 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.133 – Feststecken behoben
+- In engen, selbst gegrabenen Löchern konnte die Spielfigur so in der Wand klemmen, dass sich nichts mehr bewegte (auch nach dem Neuladen). Jetzt befreit dich das Spiel nach knapp einer Sekunde Laufen automatisch an die nächste freie Stelle
+- Fehlerbericht (F9): neue Zeile „Bewegung“ (freie Richtungen, Wandkontakt, nächste Leiter)
+- Test `feststecken.test.mjs` (400 zufällige Löcher)
+
 ### 0.5.132 – Weg aus der Baggergrube
 - **Aufzug am Grubenband:** unten in der Grube neben dem Band E drücken, und du fährst nach oben; im Menü des Baggers (Schaltkasten) geht es auch wieder hinunter
 - **Startpunkt:** liegt der Platz vor dem Haus in einer Baggergrube, setzt dich das Spiel (Neustart, „Zurück zum Haus“, Ohnmacht) auf den nächsten festen Boden statt in die Grube

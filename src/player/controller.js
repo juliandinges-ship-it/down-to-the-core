@@ -68,7 +68,7 @@ export class Controller {
     if (!this.blockedBody(nx, this.y, nz)) { this.x = nx; this.z = nz; return true; }
     // already scraping a wall: allow any move that does not push deeper into it
     const now = this.penetration(this.x, this.y, this.z);
-    if (now > 0 && now <= 8 && !this.blockedColliders(nx, this.y, nz)) {
+    if (now > 0 && !this.blockedColliders(nx, this.y, nz)) {
       const pn = this.penetration(nx, this.y, nz);
       const coreFree = !this.solidAt(nx, this.y + 0.55, nz) && !this.solidAt(nx, this.y + (this.crouch ? 0.8 : 1.1), nz) && !this.solidAt(nx, this.y + this.top(), nz);
       if (coreFree && (pn < now || (pn === now && pn <= 4))) { this.x = nx; this.z = nz; return true; }
@@ -81,6 +81,29 @@ export class Controller {
       if (this.solidAt(this.x, this.y + this.top() + 0.04 + step, this.z)) break; // head room above us
       if (!this.blockedBody(nx, this.y + step, nz, 0.3)) { this.x = nx; this.z = nz; this.y += step; this.stepped = true; return true; }
     }
+    return false;
+  }
+
+  // in how many of 8 directions can the body get at least 25 cm away? (0 = stuck)
+  freeDirs(d = 0.1, n = 3) {
+    const s = [this.x, this.y, this.z, this.stepped]; let ok = 0;
+    for (let a = 0; a < 8; a++) {
+      const t = a / 8 * Math.PI * 2, dx = Math.sin(t) * d, dz = Math.cos(t) * d;
+      for (let i = 0; i < n; i++) if (!this.tryMove(this.x + dx, this.z + dz) && !this.tryMove(this.x + dx, this.z) && !this.tryMove(this.x, this.z + dz)) break;
+      if (Math.hypot(this.x - s[0], this.z - s[2]) > 0.2) ok++;
+      [this.x, this.y, this.z, this.stepped] = s;
+    }
+    return ok;
+  }
+  // wedged into the rock (asked only after the player has been pushing for a moment without moving)
+  wedged() { return this.penetration(this.x, this.y, this.z) > 4 || this.freeDirs() === 0; }
+  // last resort when nothing moves any more: the nearest place close by where the body fits and has ground under its feet
+  freeSelf(max = 3) {
+    for (let r = 0; r <= max; r += 0.15) for (const dy of [0, 0.2, 0.4, 0.7, 1, 1.4, 1.8, -0.3, -0.6]) { const n = r ? Math.ceil(r * 10) + 6 : 1;
+      for (let a = 0; a < n; a++) { const t = a / n * Math.PI * 2, x = this.x + Math.sin(t) * r, y = this.y + dy, z = this.z + Math.cos(t) * r;
+        if (this.blockedBody(x, y, z, 0.3) || this.solidAt(x, y + 0.05, z) || this.solidAt(x, y + 0.55, z) || this.solidAt(x, y + 0.8, z) || this.solidAt(x, y + 1.4, z) || this.solidAt(x, y + this.top() + 0.15, z)) continue;
+        let g = 0; while (g < 1.2 && !this.solidAt(x, y - g, z)) g += 0.05; if (g >= 1.2) continue;
+        const keep = [this.x, this.y, this.z]; this.setPos(x, y, z); if (this.freeDirs() >= 3) return true; this.setPos(...keep); } }
     return false;
   }
 
