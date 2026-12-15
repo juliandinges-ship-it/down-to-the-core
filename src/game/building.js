@@ -2,6 +2,7 @@
 import { buildPlaceable, LADDER, LIFT, setLiftGeometry, setEimerGeometry, EIMER, mergeUnder, setBeltSlope } from '../render/models.js';
 import { addCaster, removeCaster } from '../render/geo.js';
 import { PLACEABLES } from '../data/catalog.js';
+import { makeBed, makeRocks } from '../render/belt.js';
 import { isSrad, SRAD, fieldCheck, oldPit, fieldLoop, toWorld, sradOut } from './srad.js';
 import { RAIL, isTrack, isVehicle, openEnds, placeFrom, pieceLen, pointAt, nearest, connectedTrack, buildNet, railLeg, railLegTo } from './rails.js';
 import { ports, capOf, PIT_REACH, PIT_DOCK, HOPPER_REACH, HOPPER_DOCK, MERGE_REACH, MERGE_DOCK, LAGER_REACH, LAGER_DOCK } from './logistics.js';
@@ -45,33 +46,13 @@ export function beltColliders(p) {
   return out;
 }
 
-// continuous material bed on a belt (0.5.107): one mound along the whole piece (instead of many single heaps),
-// scaled by how full the belt is; a light irregular surface so it does not look like a bar
-function makeBed(scene, W, L, seed) {
-  const nz = Math.max(2, Math.round(L / 0.2)), prof = [-0.5, -0.36, -0.18, 0, 0.18, 0.36, 0.5], hp = [0, 0.55, 0.88, 1, 0.88, 0.55, 0], pos = [], uv = [], ind = [];
-  const rnd = (i, k) => { const v = Math.sin((i + 1) * 12.9898 + k * 78.233 + seed * 3.7) * 43758.5453; return v - Math.floor(v); };
-  for (let i = 0; i <= nz; i++) {
-    const z = -L / 2 + 0.06 + (L - 0.12) * i / nz;
-    for (let j = 0; j < prof.length; j++) {
-      const bump = j === 0 || j === prof.length - 1 ? 0 : (rnd(i, j) - 0.5) * 0.35;
-      pos.push(prof[j] * W * 0.86 * (1 + (j && j < 6 ? (rnd(i, j + 9) - 0.5) * 0.08 : 0)), Math.max(0, hp[j] + bump * hp[j]) * 0.13, z);
-      uv.push(j / (prof.length - 1) * W * 2, z * 2);
-    }
-  }
-  const nj = prof.length;
-  for (let i = 0; i < nz; i++) for (let j = 0; j < nj - 1; j++) { const a = i * nj + j, b = a + nj; ind.push(a, a + 1, b, a + 1, b + 1, b); }
-  const m = new BABYLON.Mesh('beltBed', scene), vd = new BABYLON.VertexData();
-  vd.positions = pos; vd.indices = ind; vd.uvs = uv; const nrm = []; BABYLON.VertexData.ComputeNormals(pos, ind, nrm); vd.normals = nrm; vd.applyToMesh(m);
-  return m;
-}
-
 export class Builder {
   constructor(scene, grid, game, colliders) {
     this.scene = scene; this.grid = grid; this.game = game; this.col = colliders;
     this.objs = [];           // parallel to state.placed: { node, light, collider }
     this.active = false; this.selId = null; this.rot = 0;
     this.ghost = null; this.ghostType = null; this.ghostH = 0; this.valid = false; this.target = null; this.hoverIndex = -1;
-    const gm = (name, c) => { const m = new BABYLON.StandardMaterial(name, scene); m.diffuseColor = c; m.emissiveColor = c.scale(0.85); m.alpha = 0.55; m.disableLighting = false; return m; };
+    const gm = (name, c) => { const m = new BABYLON.StandardMaterial(name, scene); m.diffuseColor = c.scale(0.25); m.emissiveColor = c.scale(0.45); m.specularColor = BABYLON.Color3.Black(); m.alpha = 0.55; m.disableLighting = false; return m; };
     this.ghostOk = gm('ghostOk', new BABYLON.Color3(0.3, 1, 0.45));
     this.ghostBad = gm('ghostBad', new BABYLON.Color3(1, 0.3, 0.25));
     // 0.5.129: aim ring on the ground (always on top, green = can build, red = cannot, grey = no target) + dock ring (cyan, pulsing)
@@ -91,17 +72,26 @@ export class Builder {
 
   // belt joints: where two belts meet at a bend or a change of slope, the later-built one gets a joint drum
   // over the seam (each joint exactly once, also after loading – the order in placed decides)
+  // bendIn / bendOut: turn at that end (+ = right), nIn / nOut: a belt is connected there – both belts of a joint need these for their mitred ends
   beltJoints(p) {
-    const placed = this.game.s.placed, me = placed.indexOf(p), P = ports(p), J = { hubIn: false, hubOut: false };
-    const dir = (q) => [Math.sin(q.yaw), Math.cos(q.yaw), (q.h || 0) / (q.len || 2)];
+    const placed = this.game.s.placed, me = placed.indexOf(p), P = ports(p), J = { hubIn: false, hubOut: false, bendIn: 0, bendOut: 0, nIn: false, nOut: false };
+    const dir = (q) => [Math.sin(q.yaw), Math.cos(q.yaw), (q.h || 0) / (q.len || 2)], wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
     const bent = (a, b) => { const A = dir(a), B = dir(b); return A[0] * B[0] + A[1] * B[1] < 0.9994 || Math.abs(A[2] - B[2]) > 0.02; };
-    for (let i = 0; i < (me < 0 ? placed.length : me); i++) {
-      const q = placed[i]; if (q.t !== 'band' || q === p) continue;
-      const Q = ports(q), near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z) < 0.15 && Math.abs(a.y - b.y) < 0.15;
-      if (near(Q.out, P.in) && bent(q, p)) J.hubIn = true;
-      if (near(P.out, Q.in) && bent(p, q)) J.hubOut = true;
+    const near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z) < 0.15 && Math.abs(a.y - b.y) < 0.15;
+    for (let i = 0; i < placed.length; i++) {
+      const q = placed[i]; if (q.t !== 'band' || q === p || Math.hypot(q.x - p.x, q.z - p.z) > ((q.len || 2) + (p.len || 2)) / 2 + 0.5) continue;
+      const Q = ports(q), older = me < 0 || i < me;
+      if (near(Q.out, P.in)) { if (!J.nIn) { J.nIn = true; const d = wrap(p.yaw - q.yaw); J.bendIn = Math.abs(d) > 0.035 ? d : 0; } if (older && bent(q, p)) J.hubIn = true; }
+      if (near(P.out, Q.in)) { if (!J.nOut) { J.nOut = true; const d = wrap(q.yaw - p.yaw); J.bendOut = Math.abs(d) > 0.035 ? d : 0; } if (older && bent(p, q)) J.hubOut = true; }
     }
     return J;
+  }
+  // a belt was added or removed: rebuild the belts whose ends look different now
+  refreshBelts(at) {
+    if (!this.scene || at.t !== 'band') return;
+    const s = this.game.s.placed;
+    for (let i = 0; i < s.length; i++) { const q = s[i], o = this.objs[i]; if (q.t !== 'band' || q === at || !o || o.p !== q || Math.hypot(q.x - at.x, q.z - at.z) > ((q.len || 2) + (at.len || 2)) / 2 + 0.5) continue;
+      if (JSON.stringify(this.beltJoints(q)) !== o.jSig) { this.despawn(o); this.objs[i] = this.spawn(q); } }
   }
 
   spawn(p) {
@@ -115,7 +105,7 @@ export class Builder {
     if (p.t === 'grubenlampe') orientToNormal(node, decodeNormal(p.h));
     if (isStatic) { node.computeWorldMatrix(true); for (const m of node.getChildMeshes(false)) { m.computeWorldMatrix(true); m.freezeWorldMatrix(); } }
     if (NO_SHADOW.has(p.t)) for (const m of node.getChildMeshes(false)) removeCaster(m);
-    const o = { node, light: null, collider: null, p, legSig: legs ? legs.map((l) => l.len).join(',') : '' };
+    const o = { node, light: null, collider: null, p, jSig: p.t === 'band' ? JSON.stringify(J) : '', legSig: legs ? legs.map((l) => l.len).join(',') : '' };
     for (const m of node.getChildMeshes(false)) m.dttcObj = o; // for aiming at placed objects
     if (p.t === 'stuetze') { o.collider = { x: p.x, z: p.z, r: 0.12, prop: true }; this.col.push(o.collider); }
     if (p.t === 'tbm') { o.collider = { x: p.x, z: p.z, r: 1.4, prop: true }; this.col.push(o.collider); }
@@ -125,11 +115,10 @@ export class Builder {
     if (p.t === 'band') {
       // the belt is an obstacle: walk around it, jump over it or crouch underneath where there is room (pieces of ≤ 1.5 m follow its slope)
       o.colliders = p.steil ? [] : beltColliders(p); for (const c of o.colliders) this.col.push(c);
-      // material on the belt: one continuous bed (grows with the load) and two lumps riding along to show it moves
+      // material on the belt: one continuous bed (grows with the load) and many lumps riding along
       const lp = (node.metadata && node.metadata.tilt) || node;
-      const bl = p.steil ? Math.hypot(p.len || 2, p.h || 0) : (p.len || 2), nl = 2; o.halfL = bl / 2;
-      if (this.scene) { o.bed = makeBed(this.scene, p.heavy ? 0.95 : 0.6, bl, Math.round((p.x + p.z) * 10)); o.bed.parent = lp; o.bed.position.y = lp === node ? 0.52 : 0.02; o.bed.isVisible = false; o.bed.isPickable = false; o.bedW = p.heavy ? 0.95 : 0.6; }
-      o.lumps = Array.from({ length: nl }, (_, i) => i).map((i) => { const b = BABYLON.MeshBuilder.CreateSphere('lump', { diameter: 0.24, segments: 5 }, this.scene); b.parent = lp; const rnd = (k) => { const v = Math.sin((i + 1) * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); }; const sz = 0.75 + rnd(1) * 0.6; b.position.set((rnd(2) - 0.5) * 0.16, (lp === node ? 0.55 : 0.03) + sz * 0.02, -bl / 2 + (i + rnd(3) * 0.6) * bl / nl); b.scaling.set(1.25 * sz, 0.55 * sz * (0.8 + rnd(4) * 0.5), 1.05 * sz); b.rotation.set(0, rnd(5) * 6.28, (rnd(6) - 0.5) * 0.4); b.isVisible = false; b.isPickable = false; return b; });
+      const bl = Math.hypot(p.len || 2, p.h || 0), seed = Math.round((p.x + p.z) * 10);
+      if (this.scene) { o.bed = makeBed(this.scene, !!p.heavy, bl, seed, J); o.bed.parent = lp; o.bed.position.y = 0.005; o.bed.isVisible = false; o.rocks = makeRocks(this.scene, !!p.heavy, bl, seed); o.rocks.mesh.parent = lp; }
     }
     if (['generator', 'verteiler', 'windrad', 'solar', 'akku', 'geothermie'].includes(p.t)) { o.collider = { x: p.x, z: p.z, r: { generator: 0.55, verteiler: 0.18, windrad: 0.5, solar: 0.7, akku: 0.5, geothermie: 1.6 }[p.t], prop: true }; this.col.push(o.collider); }
     if (p.t === 'aufzug') {
@@ -158,8 +147,8 @@ export class Builder {
     for (const c of o.colliders || []) { const i = this.col.indexOf(c); if (i >= 0) this.col.splice(i, 1); }
     o.node.dispose(false, false);
   }
-  onPlaced(p) { this.objs.push(this.spawn(p)); }
-  onUnplaced(index) { const o = this.objs[index]; if (o) { this.despawn(o); this.objs.splice(index, 1); } }
+  onPlaced(p) { this.objs.push(this.spawn(p)); this.refreshBelts(p); }
+  onUnplaced(index) { const o = this.objs[index]; if (o) { this.despawn(o); this.objs.splice(index, 1); if (o.p) this.refreshBelts(o.p); } }
 
   available() { return PLACEABLES.filter((it) => (this.game.s.items[it.id] || 0) > 0); }
   // what the build bar shows: only what you own (plus the piece in hand, so it does not vanish when used up)
@@ -731,28 +720,21 @@ export class Builder {
   }
   // animate material on belts (flow map from Logistics: node → kg/s); matFor(material id) → render material in that colour
   animateBelts(dt, flow, matFor) {
+    const cam = this.scene && this.scene.activeCamera, e = cam && cam.globalPosition;
     for (const o of this.objs) {
-      if (!o.lumps) continue;
-      const p = o.p;
-      let main = null, best = 0; for (const k in (p && p.load) || {}) if (p.load[k] > best) { best = p.load[k]; main = k; }
-      const has = !!main;
-      const moving = flow && flow.get(p) > 0;
-      const mat = has && matFor ? matFor(main) : null;
-      if (o.bed) {
-        o.bed.isVisible = has;
-        if (has) {
-          let kg = 0; for (const k in p.load) kg += p.load[k];
-          const f = Math.min(1.6, kg / Math.max(1, capOf(p))); // a heap shovelled on can be bigger than the running load
-          const sc = 0.25 + 0.75 * Math.min(1, f) + 0.25 * Math.max(0, f - 1);
-          o.bed.scaling.y = sc; o.bed.scaling.x = 0.55 + 0.45 * Math.min(1, sc);
-          if (mat && o.bed.material !== mat) o.bed.material = mat;
-        }
-      }
-      for (const b of o.lumps) {
-        b.isVisible = has;
-        if (mat && b.material !== mat) b.material = mat;
-        if (moving) { const hl = o.halfL || 1; b.position.z += dt * 1.6; if (b.position.z > hl) b.position.z -= 2 * hl; }
-      }
+      if (!o.rocks) continue;
+      const p = o.p, rk = o.rocks.mesh;
+      let main = null, best = 0, kg = 0; for (const k in (p && p.load) || {}) { kg += p.load[k]; if (p.load[k] > best) { best = p.load[k]; main = k; } }
+      const has = !!main, mat = has && matFor ? matFor(main) : null;
+      o.bed.isVisible = has;
+      // the lumps only near you: further away the heap alone is enough
+      const near = !e || !(Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z) > 34 + (p.len || 2) / 2);
+      rk.isVisible = has && near;
+      if (!has) continue;
+      const f = Math.min(1.6, kg / Math.max(1, capOf(p))); // a heap shovelled on can be bigger than the running load
+      const sc = 0.3 + 0.7 * Math.min(1, f) + 0.25 * Math.max(0, f - 1);
+      o.bed.scaling.y = sc; if (mat && o.bed.material !== mat) { o.bed.material = mat; rk.material = mat; }
+      if (near && ((flow && flow.get(p) > 0) || Math.abs((o.rkSc || 0) - sc) > 0.03)) { o.rkSc = sc; o.rocks.step(flow && flow.get(p) > 0 ? dt * 1.6 : 0, sc); }
     }
   }
   // bucket-wheel excavator: the whole field is shown in front of the player (turns in 90° steps, slides back inside the property)

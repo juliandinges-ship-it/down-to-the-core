@@ -27,6 +27,14 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.134 – Neue Förderbänder im Bagger-Look
+- **Band, Schwerlastband und Steilband** komplett neu gestaltet wie das Band des Schaufelradbaggers: dunkle Mulde, kräftige gelbe Träger, Tragrollen-Sätze, Endtrommeln mit Lagern, verschraubte dunkle Stützen. Schwerlastband mit schwarz-gelben Warnstreifen, Steilband mit hohen Wänden und Mitnehmern
+- **Kurven:** innen auf Gehrung, außen ein rundes Eckstück; das Material läuft mit um die Ecke
+- **Motor** mit Getriebe sitzt automatisch am freien Ende jeder Bandstrecke
+- **Material:** Haufen in der Mulde, viele Brocken fahren mit (nur in deiner Nähe)
+- **Bauvorschau:** durchgehend klar grün oder rot statt weiß überstrahlt (gilt für alle Bauteile)
+- Maße, Anschlüsse, Preise und kg/s sind unverändert; schon gebaute Bänder bekommen den neuen Look automatisch
+
 ### 0.5.133 – Feststecken behoben
 - In engen, selbst gegrabenen Löchern konnte die Spielfigur so in der Wand klemmen, dass sich nichts mehr bewegte (auch nach dem Neuladen). Jetzt befreit dich das Spiel nach knapp einer Sekunde Laufen automatisch an die nächste freie Stelle
 - Fehlerbericht (F9): neue Zeile „Bewegung“ (freie Richtungen, Wandkontakt, nächste Leiter)

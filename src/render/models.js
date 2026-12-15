@@ -1,4 +1,5 @@
 // Procedural props: hand tools and buckets (placeholders until real models are imported).
+import { buildBelt } from './belt.js';
 import { buildSrad, buildSradGhost } from './srad.js';
 import { box, cyl, sphere, addCaster } from './geo.js';
 import { M, pbr } from './materials.js';
@@ -549,6 +550,7 @@ export function buildLogistics(scene, type, ghost, opts = {}) {
   if (!beltMat) beltMat = wear(pbr('beltRubber', { color: '#3e4042', roughness: 0.88 }), 'rubber'); // mid-grey rubber (was almost black)
   // galvanised steel for belt frames, legs and trestles: light grey, matt sheen – the belt reads against its frame
   if (!galvMat) galvMat = wear(pbr('beltGalv', { color: '#9aa1a6', metallic: 0.7, roughness: 0.42 }), 'steelLight');
+  if (type === 'band') return buildBelt(scene, ghost, opts); // 0.5.134: belts in the excavator's look, see belt.js
   const root = new BABYLON.TransformNode('pl_' + type, scene);
   if (type === 'trichter') {
     const hlg = Math.max(0, opts.lg || 0); // stand height: the hopper hangs at a raised belt, the legs reach down to the ground
@@ -571,81 +573,6 @@ export function buildLogistics(scene, type, ghost, opts = {}) {
     }
     const funnel = cyl('hFunnel', 1.4, 0.45, 0.6, root, [0, 1.1, 0], g(pwrMat()), null, 24, cast); funnel.material.backFaceCulling = false; // round mouth like the intake radius
     box('hChute', 0.35, 0.12, 0.7, root, [0, 0.72, 0.45], g(m.steelDark), [-0.25, 0, 0], cast);
-  } else if (type === 'band') {
-    // Belt rebuilt in 0.5.107: belt of any length L in a tilted child (rise h over L horizontal), pivot at belt height (y 0.5),
-    // so the belt surface ends exactly at the ports. Width W (heavy-duty belt wider). Ends overlap a little (no seams),
-    // joints get a flat round belt piece exactly as wide as the belt (covers the wedge at a bend, sticks out nowhere)
-    // plus a cross drum for slope changes. Placed belts get legs wherever there is ground below (opts.legs, computed
-    // by the builder from the real terrain); previews use a simple trestle.
-    const heavy = !!opts.heavy, W = heavy ? 0.95 : 0.6, FW = W / 2 + 0.03;
-    const steilReal = !!opts.steil && Math.abs(opts.h || 0) > 0.01; // placed steep belt: built in its real length, no stretching
-    const L = steilReal ? Math.hypot(opts.len || 2, opts.h) : (opts.len || 2), T = new BABYLON.TransformNode('bTilt', scene); T.parent = root; T.position.y = 0.5;
-    root.metadata = { ...(root.metadata || {}), tilt: T };
-    if (steilReal) T.rotation.x = -Math.atan2(opts.h, opts.len || 2); else setBeltSlope(root, opts.h || 0, L, L);
-    const frameM = heavy ? pwrMat() : galvMat, OV = 0.03; // ends overlap 3 cm into the next piece
-    box('bFrameL', heavy ? 0.08 : 0.06, heavy ? 0.11 : 0.09, L + OV, T, [-FW, -0.135, 0], g(frameM), null, cast);
-    box('bFrameR', heavy ? 0.08 : 0.06, heavy ? 0.11 : 0.09, L + OV, T, [FW, -0.135, 0], g(frameM), null, cast);
-    box('bBelt', W, 0.04, L + OV, T, [0, 0, 0], g(beltMat), null, cast);
-    if (heavy) for (const sx of [-1, 1]) box('bSkirt', 0.03, 0.12, L + OV, T, [sx * (W / 2 - 0.02), 0.07, 0], g(galvMat), null, cast); // skirt boards keep the heap on
-    const drum = (z, y, parent) => cyl('bRoll', 0.13, 0.13, W + 0.06, parent, [0, y, z], g(m.steel), [0, 0, Math.PI / 2], 14, cast);
-    if (!opts.hubIn) drum(-L / 2 + 0.05, -0.04, T);
-    if (!opts.hubOut) drum(L / 2 - 0.05, -0.04, T);
-    // carrying idlers about every metre and the return belt underneath
-    if (!opts.steil) {
-      const ni = Math.max(1, Math.round(L) - 1);
-      for (let i = 1; i <= ni; i++) cyl('bIdler', 0.07, 0.07, W + 0.1, T, [0, -0.055, -L / 2 + L * i / (ni + 1)], g(m.steel), [0, 0, Math.PI / 2], 10, cast);
-      box('bReturn', W - 0.04, 0.015, Math.max(0.1, L - 0.12), T, [0, -0.2, 0], g(beltMat), null, cast);
-    }
-    // joint: round belt piece (diameter = belt width) over the seam + a drum below it for changes of slope
-    const joint = (z, y) => {
-      cyl('bJoint', W, W, 0.04, root, [0, y, z], g(beltMat), null, 24, cast);
-      cyl('bJointRing', W + 0.06, W + 0.06, 0.09, root, [0, y - 0.11, z], g(frameM), null, 24, cast);
-      cyl('bJointDrum', 0.16, 0.16, W, root, [0, y - 0.07, z], g(m.steel), [0, 0, Math.PI / 2], 12, cast);
-    };
-    if (opts.steil) {
-      // steep belt: raised side walls and cleats every ~0.45 m, hung on wall brackets (no trestle)
-      box('bWallL', 0.04, 0.2, L, T, [-0.33, 0.08, 0], g(galvMat), null, cast);
-      box('bWallR', 0.04, 0.2, L, T, [0.33, 0.08, 0], g(galvMat), null, cast);
-      const nc = Math.max(2, Math.round(L / 0.45));
-      for (let i = 0; i < nc; i++) box('bCleat', 0.58, 0.11, 0.04, T, [0, 0.07, -L / 2 + 0.2 + (L - 0.4) * i / (nc - 1)], g(m.steel), null, cast);
-      const nb = Math.max(2, Math.round(L / 2.5) + 1);
-      for (let i = 0; i < nb; i++) box('bBrk', 0.7, 0.05, 0.05, T, [0, -0.12, -L / 2 + 0.3 + (L - 0.6) * i / (nb - 1)], g(galvMat), null, cast);
-    } else {
-      if (opts.hubIn) joint(-L / 2, 0.5 - (opts.h || 0) / 2);
-      if (opts.hubOut) joint(L / 2, 0.5 + (opts.h || 0) / 2);
-    }
-    const lg = Math.max(0, opts.lg || 0);
-    if (opts.steil) {
-      // nothing below: it hangs
-    } else if (opts.legs) {
-      // legs from the real ground: at every support point a pair of posts down to the ground, braced when they are long
-      for (const Lg of opts.legs) {
-        const top = 0.5 + (opts.h || 0) * Lg.s / (opts.len || 2) - 0.17, H = Lg.len;
-        if (H < 0.02) continue;
-        for (const x of [-FW + 0.02, FW - 0.02]) {
-          box('bLeg', heavy ? 0.08 : 0.06, H, heavy ? 0.08 : 0.06, root, [x, top - H / 2, Lg.s], g(frameM), null, cast);
-          box('bFoot', 0.16, 0.03, 0.16, root, [x, top - H + 0.015, Lg.s], g(galvMat), null, cast);
-        }
-        box('bCross', 2 * FW, 0.05, 0.05, root, [0, top - 0.04, Lg.s], g(frameM), null, cast);
-        if (H > 1.2) {
-          const n = Math.max(1, Math.round(H / 1.4)), seg = H / n, dl = Math.hypot(2 * FW - 0.04, seg), da = Math.atan2(seg, 2 * FW - 0.04);
-          for (let k = 0; k < n; k++) {
-            box('bCross', 2 * FW, 0.045, 0.045, root, [0, top - (k + 1) * seg + 0.1, Lg.s], g(frameM), null, cast);
-            box('bDiag', dl, 0.04, 0.04, root, [0, top - (k + 0.5) * seg, Lg.s], g(frameM), [0, 0, (k % 2 ? 1 : -1) * da], cast);
-          }
-        }
-      }
-    } else if (Math.abs(opts.h || 0) < 0.05 && lg < 0.05) {
-      // preview on the ground: a pair of short legs about every 2 m
-      const nLeg = Math.max(2, Math.round(L / 2) + 1);
-      for (let i = 0; i < nLeg; i++) { const z = -L / 2 + 0.2 + (L - 0.4) * i / (nLeg - 1); for (const x of [-FW + 0.03, FW - 0.03]) box('bLeg', 0.05, 0.42, 0.05, T, [x, -0.29, z], g(frameM), null, cast); }
-    } else {
-      // preview of an inclined / raised belt: a trestle in the middle, down to the ground
-      const H = lg + 0.42;
-      for (const x of [-FW + 0.03, FW - 0.03]) box('bPost', 0.07, H, 0.07, root, [x, 0.42 - H / 2, 0], g(frameM), null, cast);
-      box('bCross', 2 * FW, 0.06, 0.06, root, [0, 0.3, 0], g(frameM), null, cast);
-      if (H > 1.6) box('bCross', 2 * FW, 0.06, 0.06, root, [0, 0.42 - H * 0.6, 0], g(frameM), null, cast);
-    }
   } else if (type === 'sieb') {
     // vibrating screen in the crusher's style (0.5.107): orange box on four springs and a steel stand, screen deck sloping
     // to the front (fines → output +z), feed box at the back (input −z), vibrator motor on the left, oversize chute right (+x).

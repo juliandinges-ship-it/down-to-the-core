@@ -11,7 +11,7 @@ const SPECS = {
 };
 const PED = 0.45; // Drehsockel: darunter läuft der Abwurfausleger durch
 // Farben liegen als Vertexfarben im Netz: wenige gemeinsame Materialien (lack, eisen, blank, glow) statt vieler -> wenig Zeichenaufrufe
-const FAM = { paint: ['lack', '#e0a21a'], wheelPaint: ['lack', '#9c2f1f'], grey: ['lack', '#b9bcb8'], motor: ['lack', '#3d6073'], rail: ['lack', '#e3c12c'], concrete: ['lack', '#a09c93'],
+export const FAM = { paint: ['lack', '#e0a21a'], wheelPaint: ['lack', '#9c2f1f'], grey: ['lack', '#b9bcb8'], motor: ['lack', '#3d6073'], rail: ['lack', '#e3c12c'], concrete: ['lack', '#a09c93'],
   frame: ['eisen', '#34383b'], dark: ['eisen', '#2c2f32'], track: ['eisen', '#5a544d'], black: ['eisen', '#141516'], bucket: ['eisen', '#8b7c69'], rust: ['eisen', '#6a4632'], belt: ['eisen', '#2b2c2d'], cable: ['eisen', '#17181a'], glass: ['eisen', '#20313a'],
   steel: ['blank', '#8d9297'], bucketEdge: ['blank', '#a39c92'], rope: ['blank', '#4a4d50'], chrome: ['blank', '#e4e8ea'], lamp: ['glow', '#fff6dc'], lampRed: ['glow', '#ff3a26'], amber: ['glow', '#ff9a20'], screen: ['glow', '#2c8a96'] };
 function buildSRB(scene, t0, M) {
@@ -252,6 +252,7 @@ function buildSRB(scene, t0, M) {
 
 // ---- Materialien (einmal je Szene) ----
 let MC = null;
+export const sradMats = (scene) => mats(scene); // (also used by the conveyor belts, see belt.js)
 function mats(scene) {
   if (MC && MC.scene === scene) return MC;
   const P = (n, c, m, r, w) => wear(pbr(n, { color: c, metallic: m, roughness: r }), w);

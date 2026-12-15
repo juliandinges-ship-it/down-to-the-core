@@ -82,7 +82,7 @@ let pending = null;
 export class WearPlugin extends BABYLON.MaterialPluginBase {
   constructor(material, o) {
     pending = o;
-    super(material, 'DttcWear', 220, { DTTC_WEAR: false });
+    super(material, 'DttcWear', 220, { DTTC_WEAR: false, DTTC_WEARID: 0 });
     this.o = o;
     this.tex = textures(material.getScene());
     this._enable(true);
@@ -91,7 +91,9 @@ export class WearPlugin extends BABYLON.MaterialPluginBase {
   prepareDefinesBeforeAttributes(d, scene, mesh) {
     if (mesh && mesh.isVerticesDataPresent && mesh.isVerticesDataPresent(BABYLON.VertexBuffer.UVKind)) { d._needUVs = true; d.MAINUV1 = true; }
   }
-  prepareDefines(d) { d.DTTC_WEAR = true; }
+  // compiled shaders are shared between materials with equal defines, whatever their preset says. A preset that must really
+  // keep its own values (the belt rubber) gets an id of its own.
+  prepareDefines(d) { d.DTTC_WEAR = true; d.DTTC_WEARID = (this.o && this.o.id) || 0; }
   getClassName() { return 'DttcWearPlugin'; }
   getSamplers(s) { s.push('dttcWearT', 'dttcWearN'); }
   bindForSubMesh(ubo) { ubo.setTexture('dttcWearT', this.tex.mask); ubo.setTexture('dttcWearN', this.tex.nrm); }

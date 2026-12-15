@@ -47,3 +47,7 @@ LOD für Bäume · Grafikstufen (Maximal/Hoch/Mittel/Niedrig) · FPS-Anzeige.
 
 ## Schaufelradbagger (0.5.130)
 `src/game/srad.js` (reine Logik): `planOf(typ)` baut einmal je Modell einen festen Zeitplan für eine Scheibe (Schwenk-, Fahr- und Rampenschritte, jeder mit Zellen und kg). Der Spielstand speichert nur `lay` (Scheibe), `q` (Uhr), `si` (erledigte Schritte), `goal`, Feldmitte `ox/oy/oz`, Randhöhe `ry`. `poseOf(p)` liefert daraus Stellung von Raupe, Oberwagen und Ausleger; jede zweite Scheibe ist gespiegelt. `carve(grid, d)` trägt einen Schritt im Voxelgitter ab; Einträge `{c:1,…}` in `state.digs` werden beim Laden genauso nachgespielt. `s.srPits` = verlassene Gruben. Modell und Grubenband: `src/render/srad.js` (`sync` je Bild).
+
+## Förderbänder (0.5.134)
+`src/render/belt.js`: `buildBelt` schreibt ein ganzes Bandstück direkt in wenige Netze (ein Netz je Materialfamilie, Farben als Vertexfarben). `Builder.beltJoints(p)` liefert `hubIn/hubOut` (dieses Stück trägt das Eckstück), `bendIn/bendOut` (Knickwinkel, + = rechts) und `nIn/nOut` (dort schließt ein Band an; ohne `nOut` sitzt der Motor). Wird ein Band gebaut oder entfernt, baut `refreshBelts` die Nachbarn neu. `makeBed` = Haufen, `makeRocks` = mitfahrende Brocken (Thin Instances, bis 34 m).
+**Achtung Abnutzungs-Shader:** Materialien mit gleichen Defines teilen sich den kompilierten Shader samt Werten des zuerst gebauten Presets. Wer eigene Werte braucht, gibt dem Preset eine eigene `id` (siehe `wear.js`).
