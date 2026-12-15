@@ -150,11 +150,11 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
     const detail = quality === 'ultra' ? 1.3 : quality === 'hoch' ? 1 : 0.7;
     const list = [1, 2, 3, 4].map((i) => buildPhotoTree(scene, tm, i, detail));
     for (const t of list) { addCaster(t.trunk); addCaster(t.crown); }
-    const bushes = [1, 2, 3].map((i) => { const b = buildPhotoBush(scene, tm, i, detail); addCaster(b); return b; });
+    const bushes = [1, 2, 3].map((i) => { const b = buildPhotoBush(scene, tm, i, detail); if (quality === 'ultra') addCaster(b); return b; });
     photo = { list, bushes, mats: tm };
   } catch (e) { console.warn('photo trees failed, using fallback', e); photo = null; }
   if (models) {
-    const tpl = (n, r) => { const mm = models[n]; mm.addLODLevel(480, null); addCaster(mm); return { trunk: mm, crown: null, r }; };
+    const tpl = (n, r) => { const mm = models[n]; mm.addLODLevel(380, null); addCaster(mm); return { trunk: mm, crown: null, r }; };
     decid = photo ? photo.list : [1, 2, 3, 4, 5].map((i) => tpl('CommonTree_' + i, 0.35));
     conif = [1, 2, 3, 4, 5].map((i) => tpl('Pine_' + i, 0.3));
   } else {
@@ -196,8 +196,8 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
   // ---------- rocks & bushes ----------
   let rockSrc, bushSrc, rockK = 1, bushK = 1, bushLift = 0.15;
   if (models) {
-    if (!terrainMat) rockSrc = [1, 2, 3].map((i) => { const r = models['Rock_Medium_' + i]; addCaster(r); r.addLODLevel(400, null); return r; });
-    if (!photo) bushSrc = ['Bush_Common', 'Bush_Common_Flowers'].map((n) => { const b = models[n]; addCaster(b); b.addLODLevel(180, null); return b; });
+    if (!terrainMat) rockSrc = [1, 2, 3].map((i) => { const r = models['Rock_Medium_' + i]; if (quality === 'ultra') if (quality === 'ultra') addCaster(r); r.addLODLevel(400, null); return r; });
+    if (!photo) bushSrc = ['Bush_Common', 'Bush_Common_Flowers'].map((n) => { const b = models[n]; if (quality === 'ultra') addCaster(b); b.addLODLevel(180, null); return b; });
     rockK = 0.62; bushK = 0.75; bushLift = 0;
   }
   if (photo) { bushSrc = [...photo.bushes, photo.bushes[0]]; bushK = 1; bushLift = 0; }
@@ -348,8 +348,8 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
   // Grass follows the player: dense ring of clumps around them (cached per 0.5 m cell, deterministic),
   // rebuilt when they move a few metres or dig. Far meadows are carried by the terrain's grass texture.
   // denser and wider on the higher settings (made for stronger PCs; 'mittel'/'niedrig' stay light)
-  const GR = quality === 'ultra' ? 40 : quality === 'hoch' ? 32 : quality === 'mittel' ? 22 : 16;
-  const CELL = quality === 'ultra' ? 0.38 : quality === 'hoch' ? 0.42 : 0.5, GDENS = quality === 'ultra' ? 1.6 : quality === 'hoch' ? 1.35 : 1;
+  const GR = quality === 'ultra' ? 40 : quality === 'hoch' ? 26 : quality === 'mittel' ? 20 : 16; // 0.5.123: smaller ring on hoch/mittel (grass+trees were ~300 draw calls / -37 % FPS)
+  const CELL = quality === 'ultra' ? 0.38 : quality === 'hoch' ? 0.42 : 0.5, GDENS = quality === 'ultra' ? 1.6 : quality === 'hoch' ? 1.1 : 0.9;
   // grass grows on the property too (that is where you stand most of the time) – just not where it was dug away
   const grassBlocked = (x, z) => {
     if (gen.pathDist(x, z) < 1.0) return true;

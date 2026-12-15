@@ -230,8 +230,8 @@ export function buildPhotoTree(scene, mats, seed, detail = 1) {
   const crown = BABYLON.Mesh.MergeMeshes([branches, leaves], true, true, undefined, false, true);
   crown.name = 'ptCrown' + seed;
   const far = toMesh('ptFar' + seed, scene, lgFar, true); far.material = mats.leaves;
-  crown.addLODLevel(110, far); crown.addLODLevel(480, null);
-  trunk.addLODLevel(480, null);
+  crown.addLODLevel(90, far); crown.addLODLevel(380, null);
+  trunk.addLODLevel(380, null);
   far.isPickable = false; far.receiveShadows = true;
   for (const m of [trunk, crown]) { m.isVisible = false; m.isPickable = false; m.receiveShadows = true; }
   far.isVisible = false;
