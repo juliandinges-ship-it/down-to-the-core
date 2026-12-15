@@ -27,7 +27,7 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
-### 0.5.124 – Leistungstest: Schatten-Messung ohne Shader-Neubau
+### 0.5.125 – Leistungstest: Schatten-Messung ohne Shader-Neubau
 - **Fix:** „ohne Schatten“ stand auf „Hoch“ bei 1 FPS, weil das Abschalten der Sonnenschatten alle Shader neu kompiliert. Jetzt wird nur die Schattenwerfer-Liste geleert; die Messung zeigt die echten Schattenkosten.
 
 ### 0.5.123 – Leistung: Gras und Bäume günstiger

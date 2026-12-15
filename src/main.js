@@ -395,7 +395,7 @@ async function buildGame(state) {
   const natureMeshes = scene.meshes.filter((m) => !meshesBeforeNature.has(m));
   // ---- performance test (menu): switches parts off for a few seconds each and measures ----
   let perfRun = null, lastPerf = null;
-  // 0.5.124: shadows are switched off by emptying the shadow map's caster list – NOT sun.shadowEnabled, which recompiles every
+  // 0.5.125: shadows are switched off by emptying the shadow map's caster list – NOT sun.shadowEnabled, which recompiles every
   // shader (on „Hoch“ that froze the test at 1 FPS). The shadow pass then costs nothing, the receivers keep their shaders.
   let savedCasters = null;
   const shadowsOff = (off) => {
