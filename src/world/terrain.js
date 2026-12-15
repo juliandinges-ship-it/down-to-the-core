@@ -335,10 +335,13 @@ export class TerrainRenderer {
   }
 
   // If the injected shader failed to compile, fall back to plain vertex colours.
-  checkFallback() {
+  // 0.5.120: a slow shader compile (weak GPU, many lights/cascades) or a light-count change is not a failure:
+  // look again several times before giving up (Julian's report showed a premature fallback to vertex colours).
+  checkFallback(retries = 3, delayMs = 15000) {
     if (!this.useTriplanar) return;
     const any = this.meshes.values().next().value;
     if (!any || any.isReady(true)) return;
+    if (retries > 0) { setTimeout(() => this.checkFallback(retries - 1, delayMs), delayMs); return; }
     console.warn('Triplanar terrain shader not ready -> fallback to vertex colours');
     this.useTriplanar = false;
     this.mat = this.makeMaterial(false);

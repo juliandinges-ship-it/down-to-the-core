@@ -27,6 +27,9 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.121 – Boden-Shader nicht mehr voreilig abschalten
+- **Fix:** Der Boden fiel nach 10–12 s auf einfache Vertexfarben zurück, wenn der Shader auf schwachen Grafikkarten nur langsam kompilierte (Fehlerbericht: „Triplanar terrain shader not ready“). Jetzt wird 4× im Abstand von 15 s nachgeprüft, bevor aufgegeben wird.
+
 ### 0.5.120 – Testrunde, Controller- und Handy-Fixes
 - **Fix Controller:** Ein leicht driftender Stick (Controller liegt still, Stick meldet minimal Ausschlag) hat Tastatur-Spieler ungewollt in den Controller-Modus geschaltet (Pad-Beschriftungen, Maus-Sperre). Jetzt zählen nur echte Tastendrücke oder deutlicher Stick-Ausschlag.
 - **Fix Handy:** Hauptmenü und Einstellungen scrollen auf kleinen Bildschirmen, nichts wird mehr abgeschnitten (lange Beschriftungen umbrechen, Regler/Auswahlfelder passen in die Box).
