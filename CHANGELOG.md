@@ -27,6 +27,14 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.143 – Deutlich weniger Arbeit für den Grafikchip
+- Julians Messung: 33 ms je Bild auf dem Grafikchip, davon rund 25 ms schon für das Gelände. Das Bild bleibt gleich, gerechnet wird weniger:
+- **Boden und Maschinen:** Texturen werden nur noch dort gelesen, wo sie zu sehen sind (Boden vorher bis zu 42 Proben je Bildpunkt, auf flacher Wiese jetzt rund 7)
+- **Lampen:** Ausgeschaltete Lampen werden übersprungen, tagsüber waren das sechs für jeden Bildpunkt
+- **Himmel:** Der berechnete Himmel wird nicht mehr gezeichnet, solange das Himmelsfoto ihn ganz verdeckt
+- **Reihenfolge:** Boden wird nach den Bauten gezeichnet, verdeckter Boden kostet nichts mehr
+- **Leistungstest:** neue Messung „ohne Bildeffekte“
+
 ### 0.5.142 – Runde Kurven, Silo mit Schieber und Leiter, Springen auf dem Bagger
 - **Förderbänder:** Kurven sind echte Bögen statt Ecken – Gurt, Träger, Material und Steine laufen rund, auch bei Steigung und beim Schwerlastband. Sehr kurze oder sehr spitze Ecken und Steilbänder behalten die bisherige Ecke
 - **Silo:** Füllstand in kg mit Inhalt; Schieber auf/zu mit E (zu = nur sammeln), geht auch, wenn Loren darunter stehen

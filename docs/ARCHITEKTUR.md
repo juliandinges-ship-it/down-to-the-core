@@ -76,3 +76,8 @@ Neue `trichter` und `lager` bekommen beim Aufstellen `p.top = 1`; `ports()` lief
 ## Runde Bandkurven (0.5.142)
 `Builder.beltJoints` liefert `cIn`/`cOut` (Abstand vom Knick, ab dem der gerade Teil endet, bei beiden Bändern gleich) und `mIn`/`mOut` (Steigung des Nachbarn). Das später gebaute Band trägt den Bogen: `arcOf(J, end, len, h)` in `belt.js` ist die einzige Quelle für Modell, Materialbett, Steine und Kollision. Kein Bogen bei Steilband, mehr als zwei Bändern an einem Punkt, über 149° oder zu wenig Länge (`arcCut` = 0) – dann gilt die alte Ecke (`corner`). Die Logik (`ports`) kennt weiter nur den Knickpunkt.
 Silo: `siloLadder`/`siloFloors` in `building.js`, Schieber `p.shut` wie beim Trichter (`hopperGate`).
+
+## Grafikchip entlasten (0.5.143, `src/render/spar.js`)
+- `skipDarkLights` ergänzt Babylons Baustein `lightFragment` um eine Abfrage: Punkt- und Spotlichter mit Intensität 0 werden übersprungen. Muss vor dem ersten Material laufen. Passt der Baustein nicht (andere Babylon-Version), bleibt er unverändert und es gibt eine Warnung.
+- `TRI_GLSL(pre, gl2)`: triplanare Texturzugriffe mit festen Ableitungen (`textureGrad`). In `if`-Zweigen NIE `texture2D` ohne feste Ableitungen verwenden: Unter Windows (ANGLE/Direct3D) wird der Zweig sonst aufgelöst und immer ausgeführt.
+- `drawOrder`: Bauten, Boden (`tgroup_`), Ferne (`farTerrain`), Himmel.

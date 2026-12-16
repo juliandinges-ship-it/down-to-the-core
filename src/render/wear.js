@@ -2,6 +2,7 @@
 // Works in world space (triplanar), so it needs no UVs and does not stretch on long parts (belts, rails, frames).
 // Layers: grime/stains, paint chips with bare steel, rust spots, vertical dirt streaks, dust on upward faces, fine dents.
 // The textures are painted procedurally at start-up (own work, no external files).
+import { TRI_GLSL, isGL2 } from './spar.js';
 import { makeTileNoise } from '../core/noise.js';
 
 let tex = null, enabled = true;
@@ -104,14 +105,13 @@ export class WearPlugin extends BABYLON.MaterialPluginBase {
       CUSTOM_FRAGMENT_DEFINITIONS: `
         uniform sampler2D dttcWearT; uniform sampler2D dttcWearN;
         float dwChip = 0.0; float dwRust = 0.0; float dwDust = 0.0; float dwStain = 0.0;
-        vec3 dwTw(vec3 n) { vec3 w = pow(abs(n), vec3(4.0)); return w / (w.x + w.y + w.z); }
-        vec3 dwTri(vec3 p, vec3 w) { return texture2D(dttcWearT, p.zy).rgb * w.x + texture2D(dttcWearT, p.xz).rgb * w.y + texture2D(dttcWearT, p.xy).rgb * w.z; }`,
+        ${TRI_GLSL('dw', isGL2())}`,
       CUSTOM_FRAGMENT_UPDATE_ALBEDO: `
         #ifdef DTTC_WEAR
         {
-          vec3 wn = normalize(vNormalW); vec3 ww = dwTw(wn);
+          dwGx = dFdx(vPositionW); dwGy = dFdy(vPositionW); vec3 wn = normalize(vNormalW); vec3 ww = dwW(wn);
           vec3 wp = vPositionW * ${f3(o.scale)};
-          vec3 wa = dwTri(wp, ww), wb = dwTri(wp * 0.31 + vec3(0.37, 0.11, 0.73), ww);
+          vec3 wa = dwTri(dttcWearT, wp, ww, ${f3(o.scale)}), wb = dwTri(dttcWearT, wp * 0.31 + vec3(0.37, 0.11, 0.73), ww, ${f3(o.scale * 0.31)});
           dwStain = wa.r * 0.55 + wb.r * 0.45;
           float dwEdge = 0.0;
           #ifdef MAINUV1
@@ -124,7 +124,9 @@ export class WearPlugin extends BABYLON.MaterialPluginBase {
           }
           #endif
           // vertical streaks on the side faces (dirt washed down by rain)
-          float wst = texture2D(dttcWearT, vec2(wp.x * 2.3, wp.y * 0.18)).r * ww.z + texture2D(dttcWearT, vec2(wp.z * 2.3, wp.y * 0.18)).r * ww.x;
+          float wst = 0.0; vec2 wk = vec2(2.3, 0.18) * ${f3(o.scale)};
+          if (ww.z > 0.0) wst += dwTx(dttcWearT, vPositionW.xy * wk, dwGx.xy * wk, dwGy.xy * wk).r * ww.z;
+          if (ww.x > 0.0) wst += dwTx(dttcWearT, vPositionW.zy * wk, dwGx.zy * wk, dwGy.zy * wk).r * ww.x;
           float dirt = ${f3(o.dirt)};
           surfaceAlbedo *= mix(vec3(1.0), vec3(0.62, 0.58, 0.52), dirt * smoothstep(0.32, 0.78, dwStain));
           surfaceAlbedo *= 1.0 - dirt * 0.38 * smoothstep(0.45, 0.75, wst) * (1.0 - ww.y);
@@ -151,11 +153,9 @@ export class WearPlugin extends BABYLON.MaterialPluginBase {
         {
           float wd = length(vPositionW - vEyePosition.xyz);
           if (wd < 40.0) {
-            vec3 n0 = normalize(vNormalW); vec3 ww = dwTw(n0);
+            vec3 n0 = normalize(vNormalW); vec3 ww = dwW(n0);
             vec3 wp = vPositionW * ${f3(o.scale * 2.2)};
-            vec3 tx = texture2D(dttcWearN, wp.zy).xyz * 2.0 - 1.0, ty = texture2D(dttcWearN, wp.xz).xyz * 2.0 - 1.0, tz = texture2D(dttcWearN, wp.xy).xyz * 2.0 - 1.0;
-            tx = vec3(tx.xy + n0.zy, abs(tx.z) * n0.x); ty = vec3(ty.xy + n0.xz, abs(ty.z) * n0.y); tz = vec3(tz.xy + n0.xy, abs(tz.z) * n0.z);
-            vec3 nb = normalize(tx.zyx * ww.x + ty.xzy * ww.y + tz.xyz * ww.z);
+            vec3 nb = normalize(dwTriN(dttcWearN, wp, ww, n0, ${f3(o.scale * 2.2)}));
             float k = ${f3(o.dent)} * (1.0 + dwRust * 1.5) * (1.0 - smoothstep(20.0, 40.0, wd));
             normalW = normalize(mix(normalW, nb, k));
           }

@@ -24,6 +24,7 @@ import { initAudio, sfx, setVolume, setSfx, setMusic, setAmbience, setLiftHum, s
 import { makeSradFx, nightOf } from './render/sradfx.js';
 import { loadDriver } from './render/fahrer.js';
 import { makeShadowFilter } from './render/schatten.js';
+import { skipDarkLights, drawOrder } from './render/spar.js';
 import { boardDeck, nearLadder } from './render/sraddeck.js';
 import { Game, newState, normalizeState, prestigeState, CAVE } from './game/game.js';
 import { carve, SRAD, isSrad, liftSpot, liftEnds, liftPath, safeSpot } from './game/srad.js';
@@ -150,6 +151,7 @@ async function buildGame(state) {
   scene.clearColor = new BABYLON.Color4(0.62, 0.74, 0.88, 1);
   scene.fogMode = BABYLON.Scene.FOGMODE_EXP2; scene.fogDensity = 0.0024; scene.fogColor = new BABYLON.Color3(0.68, 0.77, 0.86);
   scene.skipPointerMovePicking = true;
+  skipDarkLights(BABYLON.ShaderStore || (BABYLON.Effect && { IncludesShadersStore: BABYLON.Effect.IncludesShadersStore })); try { scene.setRenderingOrder(0, drawOrder); } catch (e) { /* only a saving */ }
 
   // lights & shadows
   const sun = new BABYLON.DirectionalLight('sun', V3(-0.5, -1, 0.3), scene);
@@ -196,13 +198,13 @@ async function buildGame(state) {
   for (const l of lights) if (l.light && nature.lightLimited) l.light.excludedMeshes.push(...nature.lightLimited);
 
   // sky + environment
-  let skyMat = null, probe = null;
+  let skyMat = null, skyBox = null, probe = null;
   if (BABYLON.SkyMaterial) {
     skyMat = new BABYLON.SkyMaterial('skyMat', scene);
     skyMat.backFaceCulling = false; skyMat.useSunPosition = true; skyMat.turbidity = 5; skyMat.rayleigh = 1.5;
     skyMat.mieCoefficient = 0.004; skyMat.mieDirectionalG = 0.82; skyMat.luminance = 1;
     const box = BABYLON.MeshBuilder.CreateBox('skyBox', { size: 5000 }, scene);
-    box.material = skyMat; box.infiniteDistance = true; box.applyFog = false; box.isPickable = false;
+    skyBox = box; box.material = skyMat; box.infiniteDistance = true; box.applyFog = false; box.isPickable = false;
     probe = new BABYLON.ReflectionProbe('envProbe', 128, scene);
     probe.renderList.push(box); probe.refreshRate = BABYLON.RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
     scene.environmentTexture = probe.cubeTexture;
@@ -296,7 +298,7 @@ async function buildGame(state) {
   try {
     pipeline = new BABYLON.DefaultRenderingPipeline('dp', true, scene, [camera.cam]);
     pipeline.samples = settings.quality === 'ultra' ? 4 : 1; pipeline.fxaaEnabled = true;
-    pipeline.bloomEnabled = true; pipeline.bloomThreshold = 0.9; pipeline.bloomWeight = 0.15; pipeline.bloomKernel = 64; pipeline.bloomScale = 0.5;
+    pipeline.bloomEnabled = true; pipeline.bloomThreshold = 0.9; pipeline.bloomWeight = 0.15; pipeline.bloomKernel = 64; pipeline.bloomScale = q.ssao ? 0.5 : 0.25;
     pipeline.imageProcessingEnabled = true;
     const ip = pipeline.imageProcessing;
     ip.toneMappingEnabled = true; ip.toneMappingType = BABYLON.ImageProcessingConfiguration.TONEMAPPING_ACES;
@@ -422,6 +424,7 @@ async function buildGame(state) {
     { id: 'shadows', de: 'ohne Schatten', en: 'no shadows', on() { shadowsOff(true); }, off() { shadowsOff(false); } },
     { id: 'nature', de: 'ohne Gras/Bäume', en: 'no grass/trees', on() { for (const m of natureMeshes) m.setEnabled(false); }, off() { for (const m of natureMeshes) m.setEnabled(true); } },
     { id: 'built', de: 'ohne deine Bauten', en: 'without your buildings', on() { for (const o of builder.objs) o.node.setEnabled(false); }, off() { for (const o of builder.objs) o.node.setEnabled(true); builder.cull(ctrl.x, ctrl.y, ctrl.z); } },
+    { id: 'post', de: 'ohne Bildeffekte', en: 'no picture effects', on() { scene.postProcessesEnabled = false; }, off() { scene.postProcessesEnabled = true; } },
     { id: 'bare', de: 'nur Gelände', en: 'terrain only', on() { shadowsOff(true); for (const m of natureMeshes) m.setEnabled(false); for (const o of builder.objs) o.node.setEnabled(false); }, off() { shadowsOff(false); for (const m of natureMeshes) m.setEnabled(true); for (const o of builder.objs) o.node.setEnabled(true); builder.cull(ctrl.x, ctrl.y, ctrl.z); } },
   ];
   let perfInst = null, gpuInst = null, cpuMs = 0; // (how long the processor and the graphics chip need per frame – shows which of the two is the brake)
@@ -1307,6 +1310,9 @@ async function buildGame(state) {
     nature.cloudMat.emissiveColor.set(0.08 + day * 0.9 + low * 0.05 * day, 0.08 + day * (0.88 - low * 0.2), 0.1 + day * (0.88 - low * 0.35));
     // photo sky: full by day, warm and fading at dusk, gone at night (the flat cloud layer takes over then)
     const domeA = skyDome ? smooth(0.02, 0.3, el) : 0;
+    // the computed sky is an expensive shader: not drawn while the photo hides it completely (its probe is only needed when the photo light failed to load)
+    const probeOn = probe && scene.environmentTexture === probe.cubeTexture;
+    if (skyBox) skyBox.isVisible = domeA < 0.999 || !!probeOn;
     if (skyDome) {
       skyDome.setEnabled(domeA > 0.01);
       skyDomeMat.alpha = domeA;
@@ -1322,7 +1328,7 @@ async function buildGame(state) {
     M().window.emissiveColor.set(night * 0.75, night * 0.55, night * 0.3);
     envT -= 1;
     const bucket = Math.round(minute / 12);
-    if (probe && bucket !== lastDay) { lastDay = bucket; probe.cubeTexture.resetRefreshCounter(); }
+    if (probeOn && bucket !== lastDay) { lastDay = bucket; probe.cubeTexture.resetRefreshCounter(); }
     return day;
   }
 

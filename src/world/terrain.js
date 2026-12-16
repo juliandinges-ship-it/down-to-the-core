@@ -3,26 +3,13 @@ import { meshChunk } from './voxel.js';
 import { REGION, weightsToColor } from './generator.js';
 import * as T from '../render/textures.js';
 import { canvasTexture } from '../render/materials.js';
+import { TRI_GLSL, isGL2 } from '../render/spar.js';
 
 // Triplanar 4-layer splat (albedo + normal maps) injected into Babylon's PBR shader (material plugin).
 // Layers: R = grass, G = soil (Erde), B = rock (Fels/Feldstein), A = clay (Lehm). Weights come from vertex colours.
 const TRI_COMMON = `
   uniform sampler2D dttcGrass; uniform sampler2D dttcSoil; uniform sampler2D dttcRock; uniform sampler2D dttcClay;
   uniform sampler2D dttcGrassN; uniform sampler2D dttcSoilN; uniform sampler2D dttcRockN; uniform sampler2D dttcClayN;
-  vec3 dttcW(vec3 n) { vec3 w = pow(abs(n), vec3(4.0)); return w / (w.x + w.y + w.z); }
-  vec3 dttcTri(sampler2D t, vec3 p, vec3 w) {
-    return texture2D(t, p.zy).rgb * w.x + texture2D(t, p.xz).rgb * w.y + texture2D(t, p.xy).rgb * w.z;
-  }
-  // whiteout-blended triplanar normal mapping in world space
-  vec3 dttcTriN(sampler2D t, vec3 p, vec3 w, vec3 n) {
-    vec3 tx = texture2D(t, p.zy).xyz * 2.0 - 1.0;
-    vec3 ty = texture2D(t, p.xz).xyz * 2.0 - 1.0;
-    vec3 tz = texture2D(t, p.xy).xyz * 2.0 - 1.0;
-    tx = vec3(tx.xy + n.zy, abs(tx.z) * n.x);
-    ty = vec3(ty.xy + n.xz, abs(ty.z) * n.y);
-    tz = vec3(tz.xy + n.xy, abs(tz.z) * n.z);
-    return tx.zyx * w.x + ty.xzy * w.y + tz.xyz * w.z;
-  }
 `;
 export const LAYER_SCALE = { grass: 0.36, soil: 0.45, rock: 0.32, clay: 0.42 };
 class TerrainPlugin extends BABYLON.MaterialPluginBase {
@@ -51,25 +38,26 @@ class TerrainPlugin extends BABYLON.MaterialPluginBase {
     if (shaderType !== 'fragment') return null;
     const S = LAYER_SCALE;
     return {
-      CUSTOM_FRAGMENT_DEFINITIONS: TRI_COMMON,
+      CUSTOM_FRAGMENT_DEFINITIONS: TRI_COMMON + TRI_GLSL('dttc', isGL2()),
       CUSTOM_FRAGMENT_UPDATE_ALBEDO: `
         #if defined(DTTC_TERRAIN) && defined(VERTEXCOLOR)
         {
+          dttcGx = dFdx(vPositionW); dttcGy = dFdy(vPositionW);
           vec3 dN = normalize(vNormalW); vec3 dTw = dttcW(dN);
           vec4 dW = max(vColor, vec4(0.0));
           float dS = dW.r + dW.g + dW.b + dW.a + 0.0001;
           vec3 dC = vec3(0.0);
           float dDist0 = length(vPositionW - vEyePosition.xyz);
           float dNear = 1.0 - smoothstep(5.0, 24.0, dDist0);
-          float dPatch = dttcTri(dttcRock, vPositionW * 0.011 + vec3(0.3, 0.0, 0.7), dTw).r * 0.6 + dttcTri(dttcClay, vPositionW * 0.037, dTw).g * 0.4;
+          float dPatch = dttcTri(dttcRock, vPositionW * 0.011 + vec3(0.3, 0.0, 0.7), dTw, 0.011).r * 0.6 + dttcTri(dttcClay, vPositionW * 0.037, dTw, 0.037).g * 0.4;
           if (dW.r > 0.001) {
             // grass: two scales blended to hide tiling, slightly greener
-            vec3 g1 = dttcTri(dttcGrass, vPositionW * ${S.grass.toFixed(3)}, dTw);
-            vec3 g2 = dttcTri(dttcGrass, vPositionW * ${(S.grass * 0.23).toFixed(3)}, dTw);
+            vec3 g1 = dttcTri(dttcGrass, vPositionW * ${S.grass.toFixed(3)}, dTw, ${S.grass.toFixed(3)});
+            vec3 g2 = dttcTri(dttcGrass, vPositionW * ${(S.grass * 0.23).toFixed(3)}, dTw, ${(S.grass * 0.23).toFixed(3)});
             vec3 gc = mix(g1, g2, 0.35);
             // close up: a finer copy of the photo adds blade-sized detail (the base scale alone looks smooth at your feet)
             if (dNear > 0.001) {
-              vec3 g0 = dttcTri(dttcGrass, vPositionW * ${(S.grass * 3.1).toFixed(3)}, dTw);
+              vec3 g0 = dttcTri(dttcGrass, vPositionW * ${(S.grass * 3.1).toFixed(3)}, dTw, ${(S.grass * 3.1).toFixed(3)});
               float dl = dot(g0, vec3(0.333)) / (dot(gc, vec3(0.333)) + 0.002);
               gc *= mix(1.0, clamp(dl * 0.7 + 0.3, 0.55, 1.6), dNear * 0.75);
             }
@@ -81,18 +69,18 @@ class TerrainPlugin extends BABYLON.MaterialPluginBase {
             dC += gc * mix(vec3(0.76, 1.02, 0.56), vec3(0.68, 1.0, 0.48), dGF) * dVar * dW.r;
           }
           if (dW.g > 0.001) {
-            vec3 sc = dttcTri(dttcSoil, vPositionW * ${S.soil.toFixed(3)}, dTw);
+            vec3 sc = dttcTri(dttcSoil, vPositionW * ${S.soil.toFixed(3)}, dTw, ${S.soil.toFixed(3)});
             if (dNear > 0.001) {
-              vec3 s0 = dttcTri(dttcSoil, vPositionW * ${(S.soil * 2.7).toFixed(3)}, dTw);
+              vec3 s0 = dttcTri(dttcSoil, vPositionW * ${(S.soil * 2.7).toFixed(3)}, dTw, ${(S.soil * 2.7).toFixed(3)});
               float dl = dot(s0, vec3(0.333)) / (dot(sc, vec3(0.333)) + 0.002);
               sc *= mix(1.0, clamp(dl * 0.7 + 0.3, 0.55, 1.6), dNear * 0.6);
             }
             dC += sc * dW.g;
           }
-          if (dW.b > 0.001) dC += dttcTri(dttcRock, vPositionW * ${S.rock.toFixed(3)}, dTw) * dW.b;
-          if (dW.a > 0.001) dC += dttcTri(dttcClay, vPositionW * ${S.clay.toFixed(3)}, dTw) * vec3(1.0, 0.86, 0.74) * dW.a;
+          if (dW.b > 0.001) dC += dttcTri(dttcRock, vPositionW * ${S.rock.toFixed(3)}, dTw, ${S.rock.toFixed(3)}) * dW.b;
+          if (dW.a > 0.001) dC += dttcTri(dttcClay, vPositionW * ${S.clay.toFixed(3)}, dTw, ${S.clay.toFixed(3)}) * vec3(1.0, 0.86, 0.74) * dW.a;
           dC /= dS;
-          float dMacro = dttcTri(dttcSoil, vPositionW * 0.017, dTw).g;
+          float dMacro = dttcTri(dttcSoil, vPositionW * 0.017, dTw, 0.017).g;
           dC *= 0.82 + dMacro * 0.5;
           surfaceAlbedo = toLinearSpace(dC);
         }
@@ -106,10 +94,10 @@ class TerrainPlugin extends BABYLON.MaterialPluginBase {
             vec4 dW = max(vColor, vec4(0.0));
             float dS = dW.r + dW.g + dW.b + dW.a + 0.0001;
             vec3 dB = vec3(0.0);
-            if (dW.r > 0.001) dB += dttcTriN(dttcGrassN, vPositionW * ${S.grass.toFixed(3)}, dTw, dN) * dW.r;
-            if (dW.g > 0.001) dB += dttcTriN(dttcSoilN, vPositionW * ${S.soil.toFixed(3)}, dTw, dN) * dW.g;
-            if (dW.b > 0.001) dB += dttcTriN(dttcRockN, vPositionW * ${S.rock.toFixed(3)}, dTw, dN) * dW.b;
-            if (dW.a > 0.001) dB += dttcTriN(dttcClayN, vPositionW * ${S.clay.toFixed(3)}, dTw, dN) * dW.a;
+            if (dW.r > 0.001) dB += dttcTriN(dttcGrassN, vPositionW * ${S.grass.toFixed(3)}, dTw, dN, ${S.grass.toFixed(3)}) * dW.r;
+            if (dW.g > 0.001) dB += dttcTriN(dttcSoilN, vPositionW * ${S.soil.toFixed(3)}, dTw, dN, ${S.soil.toFixed(3)}) * dW.g;
+            if (dW.b > 0.001) dB += dttcTriN(dttcRockN, vPositionW * ${S.rock.toFixed(3)}, dTw, dN, ${S.rock.toFixed(3)}) * dW.b;
+            if (dW.a > 0.001) dB += dttcTriN(dttcClayN, vPositionW * ${S.clay.toFixed(3)}, dTw, dN, ${S.clay.toFixed(3)}) * dW.a;
             vec3 dNb = normalize(dB / dS);
             float dFade = 1.0 - smoothstep(35.0, 60.0, dDist);
             normalW = normalize(mix(normalW, dNb, 0.85 * dFade));
@@ -118,7 +106,7 @@ class TerrainPlugin extends BABYLON.MaterialPluginBase {
         #endif`,
       CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR: `
         #ifdef DTTC_TERRAIN
-        {
+        if (dttcL0.y > -9000.0) {
           vec3 dLamp = vec3(0.0);
           vec4 dLs[8]; dLs[0] = dttcL0; dLs[1] = dttcL1; dLs[2] = dttcL2; dLs[3] = dttcL3; dLs[4] = dttcL4; dLs[5] = dttcL5; dLs[6] = dttcL6; dLs[7] = dttcL7;
           for (int i = 0; i < 8; i++) {
@@ -165,7 +153,7 @@ export class LampLightPlugin extends BABYLON.MaterialPluginBase {
     if (type !== 'fragment') return null;
     return { CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR: `
         #ifdef DTTC_LAMPLIGHT
-        {${LAMP_GLSL}
+        if (dttcL0.y > -9000.0) {${LAMP_GLSL}
         }
         #endif` };
   }
