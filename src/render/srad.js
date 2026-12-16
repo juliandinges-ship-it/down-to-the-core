@@ -5,7 +5,7 @@ import { shadowGen } from './geo.js';
 import { SRAD, planOf, poseOf, floorY, fieldLoop, toWorld } from '../game/srad.js';
 // Knoten: base (Raupen) · sup (Oberwagen, dreht) · boom (Radausleger) · wheel · disc/arm (Abwurfausleger)
 // Feinteile (Geländer, Schrauben, Rollen …) liegen in eigenen Meshes und können ab einer Entfernung ausgeblendet werden (fine).
-const SPECS = {
+export const SPECS = {
   srad_a: { key: 'A', no: '45', L: 5.6, D: 2.8, n: 9, bw: 0.62, th: 1.0, tl: 4.4, tw: 0.8, gap: 1.35, deckW: 3.1, deckL: 4.8, mast: 0, cb: 1.5, dl: 4.55, hs: 0.62, mh: 1.2 },
   srad_b: { key: 'B', no: '100', L: 8.6, D: 3.8, n: 11, bw: 0.8, th: 1.25, tl: 5.8, tw: 1.0, gap: 1.75, deckW: 3.8, deckL: 5.8, mast: 4.6, cb: 3.1, dl: 7.2, hs: 0.8, mh: 1.85 },
 };
@@ -128,7 +128,15 @@ function buildSRB(scene, t0, M) {
   for (const z of [zf - 0.2, 0, zr + 0.2]) rb(sup, 'paint', dW * 0.7, hs * 0.46, 0.3, 0, hs * 0.24, z);
   box(sup, 'frame', dW, 0.05, dL, 0, yD - 0.035, dz);
   for (const s of [-1, 1]) { grate(sup, 0.52, dL + 0.1, s * (dW / 2 + 0.26), yD, dz); F(() => { for (let i = 0; i < 5; i++) bar(sup, 'frame', [s * dW * 0.44, hs * 0.08, zr + 0.3 + i * (dL - 0.6) / 4], [s * (dW / 2 + 0.48), yD - 0.06, zr + 0.3 + i * (dL - 0.6) / 4], 0.06); }); haz(sup, dL, 0.12, s * (hx + 0.035), yD - 0.02, dz, 0, -s * PI / 2); }
-  rail(sup, [[hx, yD, zf], [hx, yD, zr]]); rail(sup, [[-hx, yD, zf - (big ? 0 : 1.5)], [-hx, yD, zr]]);
+  // Aufstieg: Öffnung hinten rechts im Geländer, Schiebeleiter mit Rückenschutz (sitzt weiter außen als die Raupen)
+  { const z0 = zr + 0.12, z1 = zr + 0.78, zc = (z0 + z1) / 2, x = hx + 0.1, y0 = -(yT + 0.18 + PED) + 0.35, y1 = yD + 1.15, w = 0.26;
+    rail(sup, [[hx, yD, zf], [hx, yD, z1]]); rail(sup, [[hx, yD, zr], [hx - 0.52, yD, zr]]); rail(sup, [[hx, yD, zr], [hx, yD, z0]]);
+    for (const e of [-1, 1]) { rb(sup, 'rail', 0.07, y1 - y0, 0.05, x, (y0 + y1) / 2, zc + e * w, 0, 0, 0, 0.01); bar(sup, 'rail', [x, y1 - 0.02, zc + e * w], [hx - 0.06, y1 - 0.02, zc + e * w], 0.045, 0.045, 1); for (const y of [yD - 0.06, yD - 0.42]) rb(sup, 'frame', 0.16, 0.07, 0.07, hx + 0.04, y, zc + e * w, 0, 0, 0, 0.01); }
+    const n = Math.round((yD - y0) / 0.28); for (let i = 0; i <= n; i++) bar(sup, 'steel', [x, y0 + 0.1 + i * (yD - y0 - 0.1) / n, zc - w], [x, y0 + 0.1 + i * (yD - y0 - 0.1) / n, zc + w], 0.032, 0.032, 1);
+    haz(sup, 2 * w + 0.06, 0.1, x + 0.042, y0 + 0.2, zc, 0, -PI / 2);
+    const yc = y0 + 1.5, m = Math.max(2, Math.round((y1 - yc) / 0.6)); for (let i = 0; i <= m; i++) { const y = yc + (y1 - yc) * i / m, P = []; for (let k = 0; k <= 8; k++) { const a = k / 8 * PI; P.push([x + Math.sin(a) * 0.6, y, zc - Math.cos(a) * 0.34]); } for (let k = 0; k < 8; k++) bar(sup, 'rail', P[k], P[k + 1], 0.012, 0.05); }
+    for (const k of [2, 4, 6]) { const a = k / 8 * PI; bar(sup, 'rail', [x + Math.sin(a) * 0.6, yc, zc - Math.cos(a) * 0.34], [x + Math.sin(a) * 0.6, y1, zc - Math.cos(a) * 0.34], 0.035, 0.012); }
+    box(sup, 'dark', 0.2, 0.05, z1 - z0, hx + 0.03, yD - 0.02, zc); } rail(sup, [[-hx, yD, zf - (big ? 0 : 1.5)], [-hx, yD, zr]]);
   // Maschinenhäuser
   const mw = dW * 0.32, ml = dL * 0.52, mz = -dL * 0.29;
   for (const sx of [-1, 1]) { const x = sx * (dW / 2 - mw / 2), f = x + sx * mw / 2, yb = yD + 0.06;
@@ -160,6 +168,12 @@ function buildSRB(scene, t0, M) {
     if (big) ladder(sup, [x + w * 0.2, yD, z - d / 2 - 0.35], [x + w * 0.2, y + 0.1, z - d / 2 - 0.06], 0.45); }
   // Schaltschrank vorne rechts
   rb(sup, 'grey', 0.5, 0.95, 0.75, dW / 2 - 0.3, yD + 0.5, zf - 0.5); F(() => { box(sup, 'hazard', 0.01, 0.16, 0.16, dW / 2 - 0.044, yD + 0.72, zf - 0.5); box(sup, 'dark', 0.02, 0.86, 0.015, dW / 2 - 0.045, yD + 0.5, zf - 0.3); tube(sup, 'cable', [[dW / 2 - 0.3, yD + 0.1, zf - 0.9], [dW / 2 - 0.35, yD + 0.06, zf - 1.5], [dW * 0.3, yD + 0.06, zf - 2.2]], 0.035); });
+  // SR 100: Treppe vom Seitensteg über den Schaltschrank hinauf zum Steg auf dem Ausleger (Laufflächen: sraddeck.js)
+  if (big) { const H = 1.18, xa = 1.36, xb = 1.88, xm = (xa + xb) / 2, n = 6, yt = yD + H;
+    for (let i = 1; i < n; i++) { const z = 0.3 + (i - 0.5) * 1.2 / n + 0.06, y = yD + H * i / n; rb(sup, 'dark', xb - xa, 0.035, 0.22, xm, y - 0.02, z, 0, 0, 0, 0.01); haz(sup, xb - xa, 0.035, xm, y - 0.02, z - 0.112, 0, 0); }
+    for (const x of [xa, xb]) { bar(sup, 'paint', [x, yD, 0.28], [x, yt - 0.04, 1.5], 0.05, 0.16, 2); }
+    rail(sup, [[xb + 0.02, yD + 0.12, 0.36], [xb + 0.02, yt, 1.5], [xb + 0.02, yt, 2.42], [1.34, yt, 2.42]], 1.0); rail(sup, [[xa - 0.02, yD + 0.12, 0.36], [xa - 0.02, yt, 1.48], [0.98, yt, 1.48]], 1.0);
+    grate(sup, 0.54, 0.96, xm, yt - 0.01, 1.96); grate(sup, 0.66, 0.96, 1.02, yt - 0.01, 1.96); for (const z of [1.52, 2.4]) { rb(sup, 'frame', 1.2, 0.07, 0.06, 1.28, yt - 0.07, z, 0, 0, 0, 0.01); rb(sup, 'frame', 0.07, H - 0.1, 0.07, xb, yD + (H - 0.1) / 2, z, 0, 0, 0, 0.01); } }
   // Auslegerlager
   const yP = yD + (big ? 1.2 : 0.8), zP = zf - 0.5, bw0 = dW * 0.3;
   for (const s of [-1, 1]) { const x = s * (bw0 / 2 + 0.2); for (const z of [-1.0, 0.5]) bar(sup, 'paint', [x, yD, zP + z], [x, yP, zP], 0.14, 0.34, 2); cyl(sup, 'paint', 0.52, 0.52, 0.2, x, yP, zP, 0, 0, PI / 2, 24); bolts(sup, 8, 0.19, x + s * 0.11, yP, zP); F(() => rb(sup, 'paint', 0.05, 0.4, 0.8, x, yD + 0.35, zP - 0.2)); }
@@ -185,7 +199,7 @@ function buildSRB(scene, t0, M) {
   belt(boom, beltW, -0.3, ze + 0.1, bY);
   // Übergabeschurre
   { const y = bY + D * 0.15, z = ze + D * 0.06; for (const s of [-1, 1]) box(boom, 'frame', 0.05, D * 0.16, D * 0.3, s * (beltW / 2 + 0.05), y - 0.02, z - 0.06); box(boom, 'frame', beltW + 0.1, 0.05, D * 0.3, 0, y + 0.02, z + 0.04, 0.75); haz(boom, beltW + 0.1, 0.1, 0, y + D * 0.08, z - D * 0.15 - 0.065); }
-  if (big) { const wx = -(bw0 / 2 + 0.42), l = ze - 0.4; grate(boom, 0.6, l, wx, -0.02, l / 2 + 0.1); rail(boom, [[wx - 0.3, 0, 0.1], [wx - 0.3, 0, l + 0.1], [wx + 0.3, 0, l + 0.1]]); F(() => { for (let i = 0; i < 6; i++) bar(boom, 'frame', [-bw0 / 2, -0.12, 0.3 + i * l / 6], [wx - 0.3, -0.06, 0.3 + i * l / 6], 0.06); });
+  if (big) { const wx = bw0 / 2 + 0.42, l = ze - 0.4; grate(boom, 0.6, l, wx, -0.02, l / 2 + 0.1); rail(boom, [[wx + 0.3, 0, 0.45], [wx + 0.3, 0, l + 0.1], [wx - 0.3, 0, l + 0.1]]); F(() => { for (let i = 0; i < 6; i++) bar(boom, 'frame', [bw0 / 2, -0.12, 0.3 + i * l / 6], [wx + 0.3, -0.06, 0.3 + i * l / 6], 0.06); });
     const y = h1 + hs * 0.55; for (const s of [-1, 1]) { bar(boom, 'paint', [s * w1 / 2, h1 - 0.1, ze - 0.15], [s * w1 / 2, y, ze - 0.5], t, t, 2); bar(boom, 'paint', [s * w1 / 2, h1 - 0.05, ze - hs * 1.7], [s * w1 / 2, y, ze - 0.5], t * 0.8, t * 0.8, 2); cyl(boom, 'steel', 0.3, 0.3, 0.07, s * w1 / 2, y + 0.04, ze - 0.5, 0, 0, PI / 2, 20); } cx(boom, 'paint', 0.14, w1, 0, y, ze - 0.5, 14); }
   for (const s of [-1, 1]) lampBox(boom, s * (w1 / 2 + 0.14), h1 + 0.22, ze - 0.55, 0.45, 0.9);
 
@@ -389,7 +403,8 @@ export function buildSrad(scene, p) {
   const lights = () => { const W = m.boom.getWorldMatrix(), U = m.sup.getWorldMatrix(), TC = BABYLON.Vector3.TransformCoordinates, TN = BABYLON.Vector3.TransformNormal, b = m.beams.find((q) => q.nd === m.boom), c = m.beams.find((q) => q.nd === m.sup);
     return [{ pos: TC(V(0, b.y + 0.3, b.z), W), dir: TN(V(0, -Math.sin(0.42), Math.cos(0.42)), W).normalize() }, { pos: TC(V(c.x, c.y, c.z + 0.3), U), dir: TN(V(0, -0.5, 0.87), U).normalize() }]; };
   const glows = () => { const [x1, z1] = toWorld(p, S.beltV + 0.4, S.zT), [x2, z2] = toWorld(p, S.outV + 0.8, S.zT), [x3, z3] = toWorld(p, S.beltV + 0.3, 0); return [{ x: x1, y: st.by + 1.4, z: z1 }, { x: x2, y: p.ry + 1.9, z: z2 }, { x: x3, y: st.by + 1.6, z: z3 }]; };
-  root.metadata = { sync, machine: m, seat: m.seat, pose: () => ({ yaw: m.sup.rotation.y, luff: -m.boom.rotation.x }), wheelAt: () => m.wheel.getAbsolutePosition(), st, night, spots, lights, glows };
+  const frames = () => { for (const n of [root, m.root, m.sup, m.boom]) n.computeWorldMatrix(true); return { sup: m.sup.getWorldMatrix().m, boom: m.boom.getWorldMatrix().m }; };
+  root.metadata = { sync, frames, machine: m, seat: m.seat, pose: () => ({ yaw: m.sup.rotation.y, luff: -m.boom.rotation.x }), wheelAt: () => m.wheel.getAbsolutePosition(), st, night, spots, lights, glows };
   sync(0, null, null);
   return root;
 }

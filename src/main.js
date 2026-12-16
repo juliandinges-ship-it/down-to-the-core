@@ -23,6 +23,7 @@ import { Input } from './core/input.js';
 import { initAudio, sfx, setVolume, setSfx, setMusic, setAmbience, setLiftHum, setGenHum, sfxOut } from './core/audio.js';
 import { makeSradFx, nightOf } from './render/sradfx.js';
 import { loadDriver } from './render/fahrer.js';
+import { boardDeck, nearLadder } from './render/sraddeck.js';
 import { Game, newState, normalizeState, prestigeState, CAVE } from './game/game.js';
 import { carve, SRAD, isSrad, liftSpot, liftEnds, liftPath, safeSpot } from './game/srad.js';
 import { migrateLocal, listSlots, loadSlot, saveSlot, deleteSlot, exportSlot, importFile, lastSlot, SLOTS } from './core/storage.js';
@@ -280,8 +281,10 @@ async function buildGame(state) {
   };
   // (the spot in front of the house may lie in the field of a big excavator: then the nearest firm ground is used)
   const groundAt0 = (x, z) => { const r = grid.raycast(x, 4.9, z, 0, -1, 0, 400, 0.25); return r ? r.y : grid.heightAt(x, z); };
-  let srRide = null, stuckT = 0, dayNow = 1;
-  const spawn = () => { srRide = null; const [sx, sz] = safeSpot(LAYOUT.spawn, (x, z) => grid.heightAt(x, z), groundAt0, state.placed, (x, y, z) => ctrl.blockedBody(x, y, z)); ctrl.setPos(sx, grid.heightAt(sx, sz) + 0.05, sz); camera.yaw = 0; camera.pitch = 0.15; };
+  let srRide = null, srDeck = null, stuckT = 0, dayNow = 1;
+  // firm ground to stand on at this spot (stepping off the excavator), or null
+  const standAt = (x, y, z) => { const r = grid.raycast(x, y + 2.2, z, 0, -1, 0, 5, 0.1); return r && !ctrl.blockedBody(x, r.y + 0.05, z) && !grid.solid(x, r.y + 1.7, z) ? r.y + 0.05 : null; };
+  const spawn = () => { srRide = null; srDeck = null; const [sx, sz] = safeSpot(LAYOUT.spawn, (x, z) => grid.heightAt(x, z), groundAt0, state.placed, (x, y, z) => ctrl.blockedBody(x, y, z)); ctrl.setPos(sx, grid.heightAt(sx, sz) + 0.05, sz); camera.yaw = 0; camera.pitch = 0.15; };
   if (state.pos) { ctrl.setPos(state.pos[0], state.pos[1] + 0.05, state.pos[2]); camera.yaw = state.yaw || 0; } else spawn();
   if (grid.solid(ctrl.x, ctrl.y + 0.5, ctrl.z)) spawn();
   const headLamp = new BABYLON.SpotLight('headLamp', V3(0, 0, 0), V3(0, 0, 1), 0.9, 6, scene);
@@ -517,7 +520,7 @@ async function buildGame(state) {
     setTimeout(() => { if (!input.locked && !ui.isOpen() && G) requestPlay(); }, 250);
   };
   const doSave = (quiet = false, fast = false) => {
-    state.pos = [ctrl.x, ctrl.y, ctrl.z]; state.yaw = camera.yaw;
+    state.pos = (srDeck && srDeck.b.exit(standAt)) || [ctrl.x, ctrl.y, ctrl.z]; state.yaw = camera.yaw; // (saved on the excavator: you wake up beside it)
     const vox = grid.exportPages();
     state.digs = []; // they are part of the pages now
     return saveSlot(slot, state, vox, fast).then(() => { if (!quiet) ui.toast(t('saved'), 'good'); return true; })
@@ -659,13 +662,13 @@ async function buildGame(state) {
       const owned = TOOLS.filter((x) => s.tools.includes(x.id));
       if (input.hitAction('build')) {
         // building only with free hands and when not doing anything else
-        if (!builder.active && (game.held() || rig.digT >= 0 || wasClimbing || rig.barrowAnim)) ui.toast(t('buildBusy'), 'bad');
+        if (!builder.active && (srDeck || game.held() || rig.digT >= 0 || wasClimbing || rig.barrowAnim)) ui.toast(t('buildBusy'), 'bad');
         else { builder.toggle(); ui.toast(builder.active ? t('buildMode') : t('buildMode') + ' ✕'); }
       }
       if (playing && input.hitAction('move') && !builder.moving && builder.hoverIndex >= 0 && s.placed[builder.hoverIndex] && s.placed[builder.hoverIndex].t === 'trichter') {
         // move a hopper: works from normal play too (switches into build mode) – only with free hands
         const hi = builder.hoverIndex;
-        if (!builder.active && (game.held() || rig.digT >= 0 || wasClimbing || rig.barrowAnim)) ui.toast(t('buildBusy'), 'bad');
+        if (!builder.active && (srDeck || game.held() || rig.digT >= 0 || wasClimbing || rig.barrowAnim)) ui.toast(t('buildBusy'), 'bad');
         else { if (!builder.active) builder.toggle(true); if (builder.startMove(hi)) sfx.click(); }
       }
       if (builder.active && game.held()) builder.toggle(false);
@@ -678,7 +681,7 @@ async function buildGame(state) {
         if (input.wheel && owned.length > 1) { const i = owned.findIndex((x) => x.id === s.tool); game.dispatch({ type: 'equip', id: owned[(i + input.wheel + owned.length) % owned.length].id }); }
       }
       // G = pick up / put down containers (same key both ways)
-      if (input.hitAction('container')) {
+      if (!srDeck && input.hitAction('container')) {
         if (game.held()) {
           // barrow: crouch and set it down first (drop happens when the animation ends)
           if (game.holdingBarrow() && rig.bucket && rig.bucket.barrow && !rig.skinned) { if (!rig.barrowAnim) { rig.barrowAnim = { mode: 'down', t: 0 }; sfx.click(); } }
@@ -765,11 +768,14 @@ async function buildGame(state) {
     ctrl.floors = builder.tickLifts(dt, ctrl); contViews.floors = ctrl.floors;
     if (builder.moving !== liftWasMoving) { sfx.liftClunk(); liftWasMoving = builder.moving; }
     setLiftHum(builder.moving, builder.movingSpeed || 1);
-    if (srRide) { srRide.t += dt; mx = 0; mz = 0; }
-    const ev = ctrl.update(dt, { mx, mz, jump: playing && !climbing && !barrowHeld && !ctrl.crouch && input.hitAction('jump') && s.stamina > 5, jumpSpeed: 6.2, ladder: climbing ? lad : null, climb: f }, climbing ? 1.5 : speed);
+    if (srDeck && !builder.objs.includes(srDeck.o)) srDeck = null; // it was taken down: you drop to the ground
+    const wish = [mx, mz]; if (srRide) srRide.t += dt; if (srRide || srDeck) { mx = 0; mz = 0; }
+    const ev = ctrl.update(dt, { mx, mz, jump: playing && !srDeck && !climbing && !barrowHeld && !ctrl.crouch && input.hitAction('jump') && s.stamina > 5, jumpSpeed: 6.2, ladder: climbing ? lad : null, climb: f }, climbing ? 1.5 : speed);
     // trying to walk but nothing moves in any direction: set the player free after a moment
-    if (moving && !climbing && !srRide && !rig.barrowAnim && Math.hypot(ctrl.x - px0, ctrl.z - pz0) < 0.25 * speed * dt) { stuckT += dt; if (stuckT > 0.8) { stuckT = 0; if (ctrl.wedged() && ctrl.freeSelf()) ui.toast(t('freed'), 'good'); } } else stuckT = 0;
+    if (moving && !climbing && !srRide && !srDeck && !rig.barrowAnim && Math.hypot(ctrl.x - px0, ctrl.z - pz0) < 0.25 * speed * dt) { stuckT += dt; if (stuckT > 0.8) { stuckT = 0; if (ctrl.wedged() && ctrl.freeSelf()) ui.toast(t('freed'), 'good'); } } else stuckT = 0;
     if (srRide) { const q = srRide.path.at(srRide.t); ctrl.setPos(q[0], q[1], q[2]); ctrl.vx = ctrl.vz = ctrl.vy = 0; ctrl.grounded = true; delete ev.land; if (srRide.t >= srRide.path.T) srRide = null; }
+    if (srDeck) { const q = srDeck.b.step(dt, wish[0], wish[1], speed); ctrl.setPos(q.x, q.y, q.z); ctrl.grounded = true; delete ev.land; camera.yaw += q.dyaw; // it carries you along and turns you with it
+      if (moving && !srDeck.b.climbing) { ctrl.vx = wish[0] * q.v; ctrl.vz = wish[1] * q.v; } if (srDeck.b.climbing) { srDeck.snd = (srDeck.snd || 0) - dt; if (srDeck.snd <= 0) { srDeck.snd = 0.42; sfx.step('path'); } } if (q.off) srDeck = null; }
     if (ev.jump) s.stamina = Math.max(0, s.stamina - 5);
     if (sprint) { s.stamina = Math.max(0, s.stamina - 11 * dt); regenDelay = 0.6; }
     regenDelay -= dt;
@@ -855,7 +861,7 @@ async function buildGame(state) {
 
     // --- aiming & digging ---
     const cp = camera.cam.position, fw = camera.fwd;
-    const hit = grid.raycast(cp.x, cp.y, cp.z, fw.x, fw.y, fw.z, camera.cur + (builder.active ? 12 : tool.reach + 1.5), 0.05);
+    const hit = srDeck ? null : grid.raycast(cp.x, cp.y, cp.z, fw.x, fw.y, fw.z, camera.cur + (builder.active ? 12 : tool.reach + 1.5), 0.05);
     aim = null;
     if (hit) {
       const chest = [ctrl.x, ctrl.y + 1.15, ctrl.z];
@@ -996,7 +1002,7 @@ async function buildGame(state) {
         eimerSnd -= dt; if (dir !== 0 && ez.o.eimer.moving && eimerSnd <= 0) { eimerSnd = dir > 0 ? 0.42 : 0.2; sfx.click(); }
       }
     }
-    const lockE = onLift || ez;
+    const lockE = onLift || ez || srDeck;
     const callLift = !lockE && !builder.active ? builder.liftNear(ctrl.x, ctrl.y, ctrl.z) : null;
     const genI = !lockE && !callLift && !builder.active ? builder.generatorNear(ctrl.x, ctrl.y, ctrl.z) : -1;
     const tbmI = !lockE && !callLift && genI < 0 && !builder.active ? builder.nearPlaced(['tbm'], ctrl.x, ctrl.y, ctrl.z, 3.2) : -1;
@@ -1035,10 +1041,16 @@ async function buildGame(state) {
     }
     let dumpI = -1, gateI = -1;
     const logiI = !lockE && !callLift && genI < 0 && tbmI < 0 && !railV && !builder.active ? builder.nearPlaced(['trichter', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'teiler', 'zusammen', 'becherwerk', 'bagger'], ctrl.x, ctrl.y, ctrl.z) : -1;
-    const liftI = playing && !srRide && !builder.active && !lockE ? s.placed.findIndex((p) => isSrad(p.t) && liftSpot(p, ctrl.x, ctrl.y, ctrl.z)) : -1;
+    // the excavator's ladder: up, down; its menu from anywhere on board
+    const ladO = playing && !srRide && !srDeck && !builder.active && !lockE ? builder.objs.find((o) => o.p && isSrad(o.p.t) && o.node.metadata && o.node.metadata.frames && Math.hypot(o.p.x - ctrl.x, o.p.z - ctrl.z) < 7 && nearLadder(o.p.t, o.node.metadata.frames().sup, ctrl.x, ctrl.y, ctrl.z)) : null;
+    if (ladO) { pr.push([K('interact'), t('srClimb')]); if (input.hitAction('interact')) { if (game.held()) ui.toast(t('srHands'), 'bad'); else { srDeck = { o: ladO, b: boardDeck(ladO.p.t, ladO.node.metadata.frames, [ctrl.x, ctrl.y, ctrl.z]) }; sfx.liftClunk(); } } }
+    else if (srDeck && playing && !srDeck.b.climbing) { const down = srDeck.b.atLadder(), dp = srDeck.o.p; pr.push([K('interact'), down ? t('srDownLad') : `${t('srSet')} · ${t('sr_' + (dp.on || dp.state === 'done' || dp.state === 'hard' ? dp.state : 'off'))}`]);
+      if (input.hitAction('interact')) { if (!down) { ui.openSrad(game, dp, relockAfterClose); input.unlock(); } else if (srDeck.b.leave(standAt)) sfx.liftClunk(); else ui.toast(t('srNoExit'), 'bad'); } }
+    if ((ladO || srDeck) && input.hitAction('interact')) { input.pressed.delete(input.bind.interact); input.padHit.delete('interact'); } // (one key press, one action)
+    const liftI = playing && !srRide && !ladO && !builder.active && !lockE ? s.placed.findIndex((p) => isSrad(p.t) && liftSpot(p, ctrl.x, ctrl.y, ctrl.z)) : -1;
     const ridePrio = liftI >= 0 && (liftSpot(s.placed[liftI], ctrl.x, ctrl.y, ctrl.z, 2) || builder.nearSrad(ctrl.x, ctrl.y, ctrl.z) < 0);
     if (ridePrio) pr.push([K('interact'), t('srUp')]);
-    const sradI = !ridePrio && !srRide && logiI < 0 && !lockE && !callLift && genI < 0 && tbmI < 0 && !railV && !builder.active ? builder.nearSrad(ctrl.x, ctrl.y, ctrl.z) : -1;
+    const sradI = !ridePrio && !srRide && !ladO && logiI < 0 && !lockE && !callLift && genI < 0 && tbmI < 0 && !railV && !builder.active ? builder.nearSrad(ctrl.x, ctrl.y, ctrl.z) : -1;
     if (sradI >= 0) { const sp = s.placed[sradI]; pr.push([K('interact'), `${t('srSet')} · ${(sp.lay * SRAD[sp.t].h).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 1 })} / ${sp.goal} m · ${t('sr_' + (sp.on || sp.state === 'done' || sp.state === 'hard' ? sp.state : 'off'))}`]); }
     if (logiI >= 0) {
       const lp = s.placed[logiI], amt = loadSum(lp.load || {});
@@ -1090,7 +1102,7 @@ async function buildGame(state) {
     const heldNow = game.held();
     if (heldNow) pr.push([K('container'), `${contName(heldNow)} ${t('putDownShort')}`]);
     else if (nearCont) pr.push([K('container'), `${contName(nearCont)} ${t('take').toLowerCase()} · ${game.loadOf(nearCont.load).toFixed(1)} / ${game.capOf(nearCont).toFixed(0)} kg`]);
-    if (!builder.active && builder.hoverIndex >= 0) {
+    if (!builder.active && !srDeck && builder.hoverIndex >= 0) {
       const hp = s.placed[builder.hoverIndex], nm = tn(PLACEABLES.find((x) => x.id === (hp.heavy ? 'schwerband' : hp.steil ? 'steilband' : hp.t)).name) + (hp.heavy && hp.st && hp.st !== 'run' ? ' · ⚡ ' + t('noPowerShort') : '');
       const lineable = hp.t === 'band' || hp.t === 'gleis' || hp.t === 'gleis_kurve';
       if (hp.t === 'trichter') pr.push([K('move'), t('moveHint')]);
@@ -1112,7 +1124,7 @@ async function buildGame(state) {
       pr.push([risk >= 1 && !sup ? '⚠' : '⛰', `${t('ceilAim')}: ${txt}${deep && !sup ? ` · ${tn(MATERIALS[aim.mat] ? MATERIALS[aim.mat].name : { de: aim.mat, en: aim.mat })} (${hard <= 2 ? (settings.lang === 'en' ? 'soft' : 'weich') : hard <= 5 ? (settings.lang === 'en' ? 'medium' : 'mittel') : (settings.lang === 'en' ? 'hard' : 'hart')})` : ''}`]);
     }
     // aiming at a belt / merger / splitter / storage / furnace: throughput, fill level and what is wrong (0.5.110)
-    if (!builder.active && builder.hoverIndex >= 0 && s.placed[builder.hoverIndex]) {
+    if (!builder.active && !srDeck && builder.hoverIndex >= 0 && s.placed[builder.hoverIndex]) {
       const hp = s.placed[builder.hoverIndex];
       if (['band', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'].includes(hp.t)) {
         const nmid = hp.heavy ? 'schwerband' : hp.steil ? 'steilband' : hp.t, def = PLACEABLES.find((x) => x.id === nmid);

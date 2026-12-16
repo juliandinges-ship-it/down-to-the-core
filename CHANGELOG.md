@@ -27,6 +27,13 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.139 – Auf den Schaufelradbagger steigen und mitfahren
+- **Leiter** mit Rückenschutz hinten rechts an beiden Baggern: mit E hoch und wieder runter, auch während er gräbt
+- **Mitfahren:** oben läufst du frei über die Stege, der Bagger nimmt dich beim Fahren und Drehen mit; die Geländer halten dich fest
+- **SR 100:** neue Treppe und Plattform; von dort geht es über den Ausleger bis kurz vors Schaufelrad. Der Steg liegt jetzt rechts, vorher führte er durch die Kabine
+- E oben öffnet überall das Bagger-Menü, an der Leiter steigst du ab. Bauen, Graben und Eimer gehen an Bord nicht
+- Speicherst du an Bord, wachst du neben dem Bagger auf
+
 ### 0.5.138 – Schaufelradbagger: Ketten laufen, Fahrer in der Kabine
 - **Ketten, Antriebsräder und Laufrollen drehen sich** beim Fahren passend zum Weg, vorwärts wie rückwärts
 - **Baggerfahrer** mit Helm, Warnkleidung und Stiefeln sitzt in der Kabine, bedient die Steuerhebel und schaut ab und zu zur Seite

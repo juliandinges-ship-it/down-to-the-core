@@ -63,3 +63,6 @@ LOD für Bäume · Grafikstufen (Maximal/Hoch/Mittel/Niedrig) · FPS-Anzeige.
 
 ## Schaufelradbagger: Ketten und Fahrer (0.5.138)
 Kettenglieder, Räder und Laufrollen sind Thin Instances je einer Vorlage (`drive(d)` in `srad.js`, d = gefahrene Meter; nur bis 90 m und nur wenn er sich bewegt). Der Fahrer (`src/render/fahrer.js`) ist das Spielermodell (CC0), per Vorwärtskinematik hingesetzt; er wird erst unter 60 m Entfernung geladen, ab 55 m ausgeblendet, einer je Bagger (`sradfx.js`).
+
+## Mitfahren auf dem Schaufelradbagger (0.5.139)
+`src/render/sraddeck.js`: Die Position des Spielers liegt in den Koordinaten des Oberwagens (`sup`) oder des Auslegers (`boom`); begehbar sind nur die Streifen aus `deckPlan(t)` (Maße aus `SPECS`). `boardDeck().step()` liefert je Bild Weltposition und Drehung. In `main.js` hält `srDeck` den Zustand: `ctrl.setPos` überschreibt dann die normale Bewegung, `lockE` sperrt die übrigen E-Aktionen. Absteigen sucht mit `standAt` festen Boden rund um die Maschine.
