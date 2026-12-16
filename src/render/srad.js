@@ -62,12 +62,15 @@ function buildSRB(scene, t0, M) {
   // Gitterrost-Laufsteg (Rost + Randprofil)
   const grate = (nd, w, l, x, y, z, rx = 0) => { quad(nd, 'grate', w, l, x, y, z, PI / 2 + rx, 0, 0, w / 0.3, l / 0.3); for (const s of [-1, 1]) box(nd, 'dark', 0.05, 0.11, l, x + s * w / 2, y - 0.02, z, rx); };
   const bolts = (nd, n, r, x, y, z, s = 0.05, d = 0.04) => F(() => { for (let i = 0; i < n; i++) { const a = i / n * 2 * PI; cx(nd, 'steel', s, d, x, y + Math.sin(a) * r, z + Math.cos(a) * r, 6); } });
+  // gusset plate: trapezoid with cut corners instead of a plain square sheet, a visible thickness of 22 mm
+  const gusset = (x, y, z, t, q) => { const P = [[-1.25, -0.5], [1.25, -0.5], [1.25, 0.35], [0.62, 1.3], [-0.62, 1.3], [-1.25, 0.35]].map(([u, v]) => [z + u * t, y + q * v * t]), h = 0.011, f = []; for (const s of [-1, 1]) f.push([P.map(([a, b]) => [x + s * h, b, a]), [s, 0, 0]]);
+    P.forEach(([a, b], i) => { const [c, d] = P[(i + 1) % 6], l = Math.hypot(c - a, d - b) || 1, n = [(d - b) / l, -(c - a) / l], o = ((a + c) / 2 - z) * n[0] + ((b + d) / 2 - (y + q * 0.4 * t)) * n[1] > 0 ? 1 : -1; f.push([[[x - h, b, a], [x + h, b, a], [x + h, d, c], [x - h, d, c]], [0, o * n[1], o * n[0]], 1]); }); return poly(f); };
   const truss = (nd, mat, z0, z1, w0, h0, w1, h1, t, n, y0 = 0, round = true) => {
     const at = (f, sx, sy) => [sx * (w0 + (w1 - w0) * f) / 2, y0 + sy * (h0 + (h1 - h0) * f), z0 + (z1 - z0) * f];
     for (const sx of [-1, 1]) for (const sy of [0, 1]) bar(nd, mat, at(0, sx, sy), at(1, sx, sy), t, t, 2);
     for (let i = 0; i <= n; i++) { const f = i / n;
       for (const sx of [-1, 1]) { bar(nd, mat, at(f, sx, 0), at(f, sx, 1), t * 0.6, t * 0.6, round ? 1 : 0); if (i < n) bar(nd, mat, at(f, sx, i % 2), at((i + 1) / n, sx, 1 - i % 2), t * 0.58, t * 0.58, round ? 1 : 0);
-        F(() => { for (const sy of [0, 1]) { const p = at(f, sx, sy); box(nd, mat, 0.022, t * 2, t * 2.8, p[0] + sx * t * 0.5, p[1] + (sy ? -0.5 : 0.5) * t, p[2]); for (const k of [-1, 0, 1]) cx(nd, 'steel', 0.035, 0.03, p[0] + sx * (t * 0.5 + 0.02), p[1] + (sy ? -0.7 : 0.7) * t, p[2] + k * t * 0.8, 6); } }); }
+        F(() => { for (const sy of [0, 1]) { const p = at(f, sx, sy), q = sy ? -1 : 1, X = p[0] + sx * t * 0.5; add(nd, mat, gusset(X + sx * 0.012, p[1], p[2], t, q)); box(nd, 'steel', 0.012, 0.012, t * 2.3, X + sx * 0.014, p[1] - q * t * 0.46, p[2]); for (const [u, v] of [[-0.75, 0.1], [0.75, 0.1], [-0.36, 0.95], [0.36, 0.95]]) cx(nd, 'steel', 0.03, 0.026, X + sx * 0.032, p[1] + q * t * v, p[2] + u * t, 6); } }); }
       bar(nd, mat, at(f, -1, 0), at(f, 1, 0), t * 0.6); if (i < n) F(() => bar(nd, mat, at(f, i % 2 ? -1 : 1, 0), at((i + 1) / n, i % 2 ? 1 : -1, 0), t * 0.4)); } };
   const rail = (nd, pts, h = 1.05) => F(() => { for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.max(1, Math.round(l / 1.15));
     for (const k of [0.5, 1]) bar(nd, 'rail', [a[0], a[1] + h * k, a[2]], [b[0], b[1] + h * k, b[2]], 0.045, 0.045, 1);
@@ -251,6 +254,9 @@ function buildSRB(scene, t0, M) {
   const aY = hs * 0.1, aw = beltW + 0.46; truss(arm, 'paint', 0, -S.dl, aw, hs * 0.75, aw * 0.9, hs * 0.5, t * 0.8, big ? 8 : 6, -hs * 0.45); belt(arm, beltW, -S.dl - 0.15, 0.3, aY);
   { const zb = -(big ? 4.0 : 3.3), yb = hs * (big ? 1.3 : 1.1); for (const s of [-1, 1]) { const x = s * aw / 2; bar(arm, 'paint', [x, hs * 0.2, zb + 0.35], [x * 0.9, yb, zb], 0.09, 0.12, 2); bar(arm, 'paint', [x, hs * 0.2, zb - 0.35], [x * 0.9, yb, zb], 0.09, 0.12, 2); bar(arm, 'rope', [x * 0.9, yb, zb], [x * 0.95, hs * 0.1, -S.dl * 0.93], 0.05, 0.05, 1); bar(arm, 'rope', [x * 0.9, yb, zb], [x, hs * 0.25, -0.4], 0.05, 0.05, 1); } bar(arm, 'paint', [-aw * 0.45, yb, zb], [aw * 0.45, yb, zb], 0.1, 0.1, 2);
     const e = -S.dl - 0.32; for (const s of [-1, 1]) box(arm, 'frame', 0.05, 0.62, 0.62, s * (beltW / 2 + 0.09), -0.12, e); box(arm, 'frame', beltW + 0.2, 0.62, 0.05, 0, -0.12, e - 0.3); haz(arm, beltW + 0.2, 0.16, 0, 0.1, e - 0.33); F(() => { for (let i = 0; i < 6; i++) box(arm, 'black', beltW / 6 - 0.01, 0.34, 0.015, (i - 2.5) * beltW / 6, -0.55, e - 0.28); });
+    // pull cord along both sides with emergency stops on brackets
+    for (const s of [-1, 1]) F(() => { const x = s * (aw / 2 + 0.1), y = hs * 0.34; tube(arm, 'rust', [[x, y, -0.3], [x, y, -S.dl * 0.95]], 0.006, 5);
+      for (const z of [-S.dl * 0.3, -S.dl * 0.72]) { rb(arm, 'rail', 0.1, 0.13, 0.12, x, y, z, 0, 0, 0, 0.015); cx(arm, 'lampRed', 0.05, 0.03, x + s * 0.06, y + 0.01, z, 12); bar(arm, 'frame', [x, y - 0.02, z], [s * aw * 0.47, hs * 0.2, z], 0.035, 0.05); } });
     cyl(arm, 'motor', 0.34, 0.34, 0.5, beltW / 2 + 0.42, aY - 0.15, -S.dl - 0.1, 0, 0, PI / 2, 18); lampBox(arm, -aw / 2 - 0.05, hs * 0.45, -S.dl * 0.9, 0.4, 0.8); lampBox(arm, aw / 2 + 0.05, hs * 0.45, -S.dl * 0.9, 0.4, 0.8); }
 
   // zusammenfassen: ein Zeichenaufruf je Knoten und Material

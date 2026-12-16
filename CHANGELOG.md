@@ -27,6 +27,10 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.145 – Ruhige Markierung, feinere Bleche am Schaufelradbagger
+- **Anvisieren:** kleine Eckwinkel statt heller Umrisse um jedes Einzelteil; am Schaufelradbagger keine Markierung mehr. Spart Zeichenaufrufe, Warnstreifen werden nicht mehr als helle Fläche übermalt
+- **Schaufelradbagger:** geformte Knotenbleche mit Schweißnaht und vier Schrauben statt glatter Vierecke, Zugleine mit Not-Halt-Schaltern am Abwurfausleger
+
 ### 0.5.144 – Schatten abschaltbar
 - **Einstellungen (Hauptmenü und Pausenmenü):** neuer Schalter „Schatten“. Aus = Schatten werden gar nicht mehr berechnet, das spart Prozessor und Grafikchip. Wirkt sofort und bleibt gespeichert
 - Fehlerbericht nennt, ob ohne Schatten gespielt wird

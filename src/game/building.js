@@ -3,6 +3,7 @@ import { buildPlaceable, LADDER, LIFT, setLiftGeometry, setEimerGeometry, EIMER,
 import { addCaster, removeCaster } from '../render/geo.js';
 import { PLACEABLES } from '../data/catalog.js';
 import { makeBed, makeRocks, arcOf, beltSize, ARC } from '../render/belt.js';
+import { makeHoverFrame } from '../render/markierung.js';
 import { TOWER } from '../render/maschinen2.js';
 import { makeBuckets } from '../render/becher.js';
 import { makeMover, MOVING } from '../render/maschinen.js';
@@ -383,9 +384,7 @@ export class Builder {
   markHover() {
     const o = this.hoverIndex >= 0 ? this.objs.find((q) => q.p === this.game.s.placed[this.hoverIndex]) : null;
     if (o === this.hoverObj) return;
-    // thin, soft outline – only the object itself, not the material riding on it
-    const set = (q, on) => { if (!q || !q.node || q.node.isDisposed && q.node.isDisposed()) return; for (const m of q.node.getChildMeshes(false)) { if (m.name === 'lump') continue; try { m.renderOutline = on; if (on) { m.outlineWidth = 0.008; m.outlineColor = new BABYLON.Color3(0.95, 0.8, 0.35); } } catch (e) { /* ignore */ } } };
-    set(this.hoverObj, false); set(o, true); this.hoverObj = o;
+    this.hoverObj = o; if (!this.hoverFrame) this.hoverFrame = makeHoverFrame(this.scene); this.hoverFrame.show(o);
   }
   canBuild(x, z) { return this.game.world.canBuild ? this.game.world.canBuild(x, z) : this.game.world.insideProperty(x, z); }
   groundY(x, z, yRef) { const h = this.grid.raycast(x, yRef + 1.3, z, 0, -1, 0, 2.8, 0.03); return h ? h.y : null; }
