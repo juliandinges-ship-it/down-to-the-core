@@ -23,6 +23,7 @@ import { Input } from './core/input.js';
 import { initAudio, sfx, setVolume, setSfx, setMusic, setAmbience, setLiftHum, setGenHum, sfxOut } from './core/audio.js';
 import { makeSradFx, nightOf } from './render/sradfx.js';
 import { loadDriver } from './render/fahrer.js';
+import { makeShadowFilter } from './render/schatten.js';
 import { boardDeck, nearLadder } from './render/sraddeck.js';
 import { Game, newState, normalizeState, prestigeState, CAVE } from './game/game.js';
 import { carve, SRAD, isSrad, liftSpot, liftEnds, liftPath, safeSpot } from './game/srad.js';
@@ -414,14 +415,8 @@ async function buildGame(state) {
   const natureMeshes = scene.meshes.filter((m) => !meshesBeforeNature.has(m));
   // ---- performance test (menu): switches parts off for a few seconds each and measures ----
   let perfRun = null, lastPerf = null;
-  // 0.5.125: shadows are switched off by emptying the shadow map's caster list – NOT sun.shadowEnabled, which recompiles every
-  // shader (on „Hoch“ that froze the test at 1 FPS). The shadow pass then costs nothing, the receivers keep their shaders.
-  let savedCasters = null;
-  const shadowsOff = (off) => {
-    const sm = shadow && shadow.getShadowMap && shadow.getShadowMap(); if (!sm) return;
-    if (off && !savedCasters) { savedCasters = sm.renderList.slice(); sm.renderList.length = 0; }
-    else if (!off && savedCasters) { for (const m of savedCasters) sm.renderList.push(m); savedCasters = null; }
-  };
+  // the filter then simply draws no casters – NOT sun.shadowEnabled and not an empty caster list: both recompile every shader
+  const shadowFilter = makeShadowFilter(scene, shadow), shadowsOff = (v) => shadowFilter.off(v);
   const perfPhases = [
     { id: 'normal', de: 'Normal', en: 'Normal', on() {}, off() {} },
     { id: 'shadows', de: 'ohne Schatten', en: 'no shadows', on() { shadowsOff(true); }, off() { shadowsOff(false); } },
@@ -633,7 +628,7 @@ async function buildGame(state) {
   addEventListener('keydown', escHandler);
 
   // loop state
-  let curScale = q.scale(), dynT = 0, slowT = 0, fastT = 0, lastUpFps = 0, upCheck = 0, noGainT = 0;
+  let curScale = q.scale(), dynT = 0, slowT = 0, fastT = 0, lastUpFps = 0, upCheck = 0, noGainT = 0, sharpT = 0, sharpFps = 0, lowT = 0;
   let perf = null;
   if (DEV) { try { perf = new BABYLON.SceneInstrumentation(scene); perf.captureFrameTime = true; perf.captureRenderTime = true; perf.captureActiveMeshesEvaluationTime = true; } catch (e) { perf = null; } }
   let time = 0, hudT = 0, fpsT = 0, saveT = 0, stepAcc = 0, regenDelay = 0, envT = 0, lastDay = -1, scaleT = 0, aim = null, failT = 0;
@@ -751,7 +746,7 @@ async function buildGame(state) {
     game.player.x = ctrl.x; game.player.y = ctrl.y; game.player.z = ctrl.z;
     if (playing || !ui.isOpen()) game.powerTick(dt);
     builder.syncPower(dt, game.power.wind);
-    cullT -= dt; if (cullT <= 0) { cullT = 0.5; builder.cull(ctrl.x, ctrl.y, ctrl.z); }
+    cullT -= dt; if (cullT <= 0 && !perfRun) { cullT = 0.5; builder.cull(ctrl.x, ctrl.y, ctrl.z); }
     oreScan.tick(dt);
     if (playing || !ui.isOpen()) {
       logi.tick(dt);
@@ -1253,7 +1248,7 @@ async function buildGame(state) {
     }
     // dynamic resolution: keep ~45+ FPS by lowering render resolution a little when needed
     dynT -= dt;
-    if (settings.dynRes && dynT <= 0 && playing) {
+    if (settings.dynRes && dynT <= 0 && playing && !perfRun) { // (the performance test needs a fixed resolution)
       dynT = 0.5;
       const fps = engine.getFps(), base = (QUALITY[settings.quality] || QUALITY.hoch);
       if (fps < 42) { slowT += 0.5; fastT = 0; } else if (fps > 56) { fastT += 0.5; slowT = 0; } else { slowT = fastT = 0; }
@@ -1262,6 +1257,9 @@ async function buildGame(state) {
       if (upCheck > 0) { upCheck -= 0.5; if (upCheck <= 0 && fps < lastUpFps + 3) { curScale = Math.max(base.scale(), curScale - 0.15); engine.setHardwareScalingLevel(curScale); noGainT = 30; } }
       const maxScale = base.scale() * 1.5;
       if (slowT >= 2 && curScale < maxScale && noGainT <= 0 && upCheck <= 0) { lastUpFps = fps; upCheck = 2; curScale = Math.min(maxScale, curScale + 0.15); engine.setHardwareScalingLevel(curScale); slowT = 0; }
+      // lowered for a while? try a sharper picture now and then: if the graphics card is not the bottleneck it costs nothing and stays
+      if (sharpT > 0) { sharpT -= 0.5; if (sharpT <= 0) { if (fps < sharpFps - 2.5) { curScale = Math.min(maxScale, curScale + 0.15); engine.setHardwareScalingLevel(curScale); lowT = -90; } else lowT = 14; slowT = 0; } else slowT = 0; }
+      else if (curScale > base.scale() + 0.01 && upCheck <= 0) { lowT += 0.5; if (lowT >= 20) { lowT = 0; sharpFps = fps; sharpT = 2.5; curScale = Math.max(base.scale(), curScale - 0.15); engine.setHardwareScalingLevel(curScale); } } else lowT = 0;
       if (fastT >= 6 && curScale > base.scale()) { curScale = Math.max(base.scale(), curScale - 0.1); engine.setHardwareScalingLevel(curScale); fastT = 0; }
     }
     fpsT -= dt;

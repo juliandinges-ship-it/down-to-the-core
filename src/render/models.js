@@ -114,7 +114,9 @@ export function buildPowerPlaceable(scene, type, ghost) {
     cyl('wHub', 0.32, 0.32, 0.3, rotor, [0, 0, 0], g(pwrMat()), [Math.PI / 2, 0, 0], 12, cast);
     for (let i = 0; i < 3; i++) { const arm = new BABYLON.TransformNode('wArm', scene); arm.parent = rotor; arm.rotation.z = i * Math.PI * 2 / 3; box('wBlade', 0.32, 3.2, 0.06, arm, [0, 1.75, 0.05], g(m.steel), [0, 0.25, 0], cast); }
     box('wBox', 0.4, 0.6, 0.25, root, [0.5, 0.75, 0], g(pwrMat()), null, cast);
-    if (!ghost) root.metadata = { rotor, cableY: 0.8 };
+    if (!ghost) { // few draw calls per turbine: rotor and tower each merged per material (the rotor around its own hub)
+      rotor.parent = null; rotor.position.set(0, 0, 0); mergeUnder(rotor, true); for (const q of rotor.getChildMeshes(false)) q.metadata = { keep: true };
+      rotor.parent = root; rotor.position.set(0, 9.4, 0.6); mergeUnder(root, true); root.metadata = { rotor, cableY: 0.8 }; }
     else root.metadata = { cableY: 0.8 };
     return root;
   } else if (type === 'solar') {

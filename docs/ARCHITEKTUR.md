@@ -66,3 +66,6 @@ Kettenglieder, Räder und Laufrollen sind Thin Instances je einer Vorlage (`driv
 
 ## Mitfahren auf dem Schaufelradbagger (0.5.139)
 `src/render/sraddeck.js`: Die Position des Spielers liegt in den Koordinaten des Oberwagens (`sup`) oder des Auslegers (`boom`); begehbar sind nur die Streifen aus `deckPlan(t)` (Maße aus `SPECS`). `boardDeck().step()` liefert je Bild Weltposition und Drehung. In `main.js` hält `srDeck` den Zustand: `ctrl.setPos` überschreibt dann die normale Bewegung, `lockE` sperrt die übrigen E-Aktionen. Absteigen sucht mit `standAt` festen Boden rund um die Maschine.
+
+## Schattenfilter (0.5.140)
+`src/render/schatten.js` hängt sich in `getCustomRenderList` der Schattenkarte: je Stufe werden nur Werfer gezeichnet, deren Hüllkugel die Fläche der Stufe berührt, kleine nur in der Nähe (`SMALL`). Die Werferliste selbst nie leeren, das baut alle Shader neu; zum Abschalten `shadowFilter.off(true)`.

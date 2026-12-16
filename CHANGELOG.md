@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.140 – Leistung: weniger Zeichenaufrufe, ehrlicherer Leistungstest
+- **Schatten:** jede Schattenstufe zeichnet nur noch, was in ihr sichtbar sein kann; kleine Deko wirft in der Ferne keinen Schatten mehr
+- **Windräder** brauchen statt 8 nur noch 5 Zeichenaufrufe je Stück (und ebenso weniger für Schatten)
+- **Schärferes Bild:** hat das Spiel die Auflösung gesenkt, probiert es jetzt regelmäßig wieder eine schärfere Stufe und behält sie, wenn es dadurch nicht langsamer wird
+- **Leistungstest repariert:** „ohne deine Bauten“ blendete die Bauten nach einer halben Sekunde wieder ein, „ohne Schatten“ löste einen Shader-Neubau aus, und die Auflösung änderte sich während der Messung
+
 ### 0.5.139 – Auf den Schaufelradbagger steigen und mitfahren
 - **Leiter** mit Rückenschutz hinten rechts an beiden Baggern: mit E hoch und wieder runter, auch während er gräbt
 - **Mitfahren:** oben läufst du frei über die Stege, der Bagger nimmt dich beim Fahren und Drehen mit; die Geländer halten dich fest
