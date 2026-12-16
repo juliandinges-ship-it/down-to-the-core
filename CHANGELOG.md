@@ -27,6 +27,13 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.135 – Neues Becherwerk im Look des Förderturms
+- **Becherwerk** komplett neu: offener gelber Gitterturm statt geschlossener Kasten. Innen fahren Stahlbecher an einem dunklen Gurt gefüllt nach oben und leer wieder nach unten – nur wenn wirklich Material läuft
+- **Fuß** mit Trichter, Wartungstür, Schaltkasten und Warnstreifen; **Kopf** mit runder Haube, Motor mit Getriebe, Warnleuchte und Rutsche aufs nächste Band
+- Becher, Trichter und Rutsche zeigen das Material, das gerade gefördert wird
+- Maße am Boden, Anschlüsse, Preis, Strom und 22 kg/s sind unverändert; der Kopf ragt jetzt ca. 1,7 m über das obere Ende (vorher ca. 0,5 m)
+- Schon gebaute Becherwerke bekommen den neuen Look automatisch
+
 ### 0.5.134 – Neue Förderbänder im Bagger-Look
 - **Band, Schwerlastband und Steilband** komplett neu gestaltet wie das Band des Schaufelradbaggers: dunkle Mulde, kräftige gelbe Träger, Tragrollen-Sätze, Endtrommeln mit Lagern, verschraubte dunkle Stützen. Schwerlastband mit schwarz-gelben Warnstreifen, Steilband mit hohen Wänden und Mitnehmern
 - **Kurven:** innen auf Gehrung, außen ein rundes Eckstück; das Material läuft mit um die Ecke

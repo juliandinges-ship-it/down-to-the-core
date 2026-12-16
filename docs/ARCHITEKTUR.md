@@ -51,3 +51,6 @@ LOD für Bäume · Grafikstufen (Maximal/Hoch/Mittel/Niedrig) · FPS-Anzeige.
 ## Förderbänder (0.5.134)
 `src/render/belt.js`: `buildBelt` schreibt ein ganzes Bandstück direkt in wenige Netze (ein Netz je Materialfamilie, Farben als Vertexfarben). `Builder.beltJoints(p)` liefert `hubIn/hubOut` (dieses Stück trägt das Eckstück), `bendIn/bendOut` (Knickwinkel, + = rechts) und `nIn/nOut` (dort schließt ein Band an; ohne `nOut` sitzt der Motor). Wird ein Band gebaut oder entfernt, baut `refreshBelts` die Nachbarn neu. `makeBed` = Haufen, `makeRocks` = mitfahrende Brocken (Thin Instances, bis 34 m).
 **Achtung Abnutzungs-Shader:** Materialien mit gleichen Defines teilen sich den kompilierten Shader samt Werten des zuerst gebauten Presets. Wer eigene Werte braucht, gibt dem Preset eine eigene `id` (siehe `wear.js`).
+
+## Becherwerk (0.5.135)
+`src/render/becher.js` nutzt den Geometrie-Sammler aus `belt.js`. `buildBecherwerk` = fester Teil (mit `ghostMat` eine vereinfachte Vorschau, weil sie beim Zielen ständig neu gebaut wird). `makeBuckets(scene, len)` = bewegter Teil: zwei Netze (aufwärts/abwärts), die sich um weniger als einen Becherabstand verschieben und zurückspringen; der Sprung liegt verdeckt in Fuß und Kopf. Dazu Füllung, Material in Trichter und Rutsche, Brocken (bis 34 m). `animateBelts` ruft `o.buckets.step(...)`.

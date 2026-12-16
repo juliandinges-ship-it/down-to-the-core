@@ -3,6 +3,7 @@ import { buildPlaceable, LADDER, LIFT, setLiftGeometry, setEimerGeometry, EIMER,
 import { addCaster, removeCaster } from '../render/geo.js';
 import { PLACEABLES } from '../data/catalog.js';
 import { makeBed, makeRocks } from '../render/belt.js';
+import { makeBuckets } from '../render/becher.js';
 import { isSrad, SRAD, fieldCheck, oldPit, fieldLoop, toWorld, sradOut } from './srad.js';
 import { RAIL, isTrack, isVehicle, openEnds, placeFrom, pieceLen, pointAt, nearest, connectedTrack, buildNet, railLeg, railLegTo } from './rails.js';
 import { ports, capOf, PIT_REACH, PIT_DOCK, HOPPER_REACH, HOPPER_DOCK, MERGE_REACH, MERGE_DOCK, LAGER_REACH, LAGER_DOCK } from './logistics.js';
@@ -110,6 +111,7 @@ export class Builder {
     if (p.t === 'stuetze') { o.collider = { x: p.x, z: p.z, r: 0.12, prop: true }; this.col.push(o.collider); }
     if (p.t === 'tbm') { o.collider = { x: p.x, z: p.z, r: 1.4, prop: true }; this.col.push(o.collider); }
     if (isSrad(p.t)) { o.collider = { seg: [p.x, p.z, p.x, p.z + 0.1], r: SRAD[p.t].half, maxY: 0, minY: 0, prop: true }; const u = sradOut(p), T = toWorld(p, SRAD[p.t].beltV - 0.2, SRAD[p.t].zT); o.colliders = [{ seg: [T[0], T[1], u.x, u.z], r: 0.6, maxY: p.ry + 1, minY: -1e6, prop: true }]; this.col.push(o.collider, ...o.colliders); }
+    if (p.t === 'becherwerk' && this.scene) { o.buckets = makeBuckets(this.scene, p.len); o.buckets.root.parent = node; }
     if (p.t === 'becherwerk') { o.collider = { x: p.x, z: p.z, r: 0.6, prop: true }; this.col.push(o.collider); }
     if (['trichter', 'sieb', 'pumpe', 'luefter', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'].includes(p.t)) { o.collider = { x: p.x, z: p.z, r: p.t === 'brecher' ? 0.85 : p.t === 'lager' ? 1.5 : p.t === 'ofen1' ? 0.9 : p.t === 'ofen2' ? 1.2 : p.t === 'ofen3' ? 1.6 : 0.6, prop: true }; this.col.push(o.collider); }
     if (p.t === 'band') {
@@ -722,6 +724,7 @@ export class Builder {
   animateBelts(dt, flow, matFor) {
     const cam = this.scene && this.scene.activeCamera, e = cam && cam.globalPosition;
     for (const o of this.objs) {
+      if (o.buckets) { const p = o.p; let main = null, best = 0; for (const k in p.load || {}) if (p.load[k] > best) { best = p.load[k]; main = k; } o.buckets.step(dt, !!flow && flow.get(p) > 0, main && best > 0.5 && matFor ? matFor(main) : null, e); continue; }
       if (!o.rocks) continue;
       const p = o.p, rk = o.rocks.mesh;
       let main = null, best = 0, kg = 0; for (const k in (p && p.load) || {}) { kg += p.load[k]; if (p.load[k] > best) { best = p.load[k]; main = k; } }

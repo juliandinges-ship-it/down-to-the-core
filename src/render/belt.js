@@ -14,12 +14,12 @@ export const beltSize = (heavy) => { const B = heavy ? BELT.heavy : BELT.normal,
 
 // the rubber itself stays dark (hardly any dust on it), otherwise it would look like a board
 let rubber = null;
-const rubberMat = (scene) => { if (!rubber || rubber.getScene() !== scene) rubber = wear(pbr('beltGurt', { color: '#ffffff', roughness: 0.82 }), { id: 1, chip: 0, rust: 0, dirt: 0.5, dust: 0.1, dent: 0.05, scale: 0.8 }); return rubber; };
+export const rubberMat = (scene) => { if (!rubber || rubber.getScene() !== scene) rubber = wear(pbr('beltGurt', { color: '#ffffff', roughness: 0.82 }), { id: 1, chip: 0, rust: 0, dirt: 0.5, dust: 0.1, dent: 0.05, scale: 0.8 }); return rubber; };
 const cols = new Map();
 const colOf = (k) => { if (!cols.has(k)) { const c = BABYLON.Color3.FromHexString(FAM[k][1]).toLinearSpace(); cols.set(k, [c.r, c.g, c.b]); } return cols.get(k); };
 
 // collects geometry per material family; `tf` maps a point / direction of the part into the piece's frame
-function collector() {
+export function collector(plain = false) { // plain = boxes without broken edges (cheap previews)
   const fam = {};
   const face = (mat, pts, n, tf, uv) => {
     const F = mat === 'hazard' ? 'hazard' : mat === 'belt' || mat === 'black' ? 'gurt' : FAM[mat][0], g = fam[F] || (fam[F] = { p: [], n: [], u: [], c: [], i: [] }), b = g.p.length / 3, c = mat === 'hazard' ? [1, 1, 1] : colOf(mat);
@@ -31,11 +31,11 @@ function collector() {
   const E = [[0.5, 0.5]];
   // box with broken edges; R = optional rotation of the box itself
   const box = (mat, w, h, d, x, y, z, tf, c = 0.01, R = null) => {
-    const H = [w / 2, h / 2, d / 2]; c = Math.min(c, H[0] * 0.5, H[1] * 0.5, H[2] * 0.5);
+    const H = [w / 2, h / 2, d / 2]; c = plain ? 0 : Math.min(c, H[0] * 0.5, H[1] * 0.5, H[2] * 0.5);
     const T = (q, k) => { const r = R ? R(q) : q; return tf(k ? [r[0] + x, r[1] + y, r[2] + z] : r, k); };
     for (let a = 0; a < 3; a++) { const b = (a + 1) % 3, e = (a + 2) % 3;
       for (const s of [-1, 1]) { const q = (i, j) => { const v = [0, 0, 0]; v[a] = s * H[a]; v[b] = i * (H[b] - c); v[e] = j * (H[e] - c); return v; }, n = [0, 0, 0]; n[a] = s; face(mat, [q(-1, -1), q(1, -1), q(1, 1), q(-1, 1)], n, T); }
-      for (const s of [-1, 1]) for (const r of [-1, 1]) { const q = (k, j) => { const v = [0, 0, 0]; v[b] = s * (H[b] - (k ? c : 0)); v[e] = r * (H[e] - (k ? 0 : c)); v[a] = j * H[a]; return v; }, n = [0, 0, 0]; n[b] = s * 0.7071; n[e] = r * 0.7071; face(mat, [q(0, -1), q(1, -1), q(1, 1), q(0, 1)], n, T, E); } }
+      if (!plain) for (const s of [-1, 1]) for (const r of [-1, 1]) { const q = (k, j) => { const v = [0, 0, 0]; v[b] = s * (H[b] - (k ? c : 0)); v[e] = r * (H[e] - (k ? 0 : c)); v[a] = j * H[a]; return v; }, n = [0, 0, 0]; n[b] = s * 0.7071; n[e] = r * 0.7071; face(mat, [q(0, -1), q(1, -1), q(1, 1), q(0, 1)], n, T, E); } }
   };
   // round part along an axis given by R (default: across, x)
   const cyl = (mat, d, len, x, y, z, tf, seg = 14, R = null, cap = true) => {
@@ -60,8 +60,8 @@ function collector() {
 }
 // the C-section is not convex: split it for its end caps (other profiles are passed through)
 const convex = (p) => (p.length === 8 ? [[p[0], p[1], p[2], p[3]], [p[0], p[3], p[4], p[7]], [p[4], p[5], p[6], p[7]]] : [p]);
-const rotZ = (a) => { const c = Math.cos(a), s = Math.sin(a); return (q) => [q[0] * c - q[1] * s, q[0] * s + q[1] * c, q[2]]; };
-const UP = (q) => [q[2], q[0], q[1]]; // cylinder standing upright
+export const rotZ = (a) => { const c = Math.cos(a), s = Math.sin(a); return (q) => [q[0] * c - q[1] * s, q[0] * s + q[1] * c, q[2]]; };
+export const UP = (q) => [q[2], q[0], q[1]]; // cylinder standing upright
 
 /* opts: len, h (rise), heavy, steil, legs [{s, len}], lg, hubIn/hubOut (this piece carries the joint),
    bendIn/bendOut (turn at that end, + = to the right), nIn/nOut (a belt is connected there) */
