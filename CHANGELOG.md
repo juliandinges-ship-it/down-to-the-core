@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.137 – Trichter, Sieb und Brecher im Bagger-Look
+- **Trichter:** breite eckige Öffnung mit Schutzgitter und Spritzblechen, rotes Handrad am Schieber; das Material steigt sichtbar an, eine Anzeige am Pfosten zeigt den Füllstand
+- **Sieb:** rüttelnder Siebkasten auf Federn mit zwei Motoren, eigene Rutsche für das grobe Material
+- **Brecher:** gleiche Grundform, dazu ein großes rotes Schwungrad, das sich beim Arbeiten dreht, Riemenantrieb und Gummivorhang am Einlauf
+- Anschlüsse, Preise und Leistung unverändert; schon gebaute Maschinen bekommen den neuen Look automatisch
+
 ### 0.5.136 – Schaufelradbagger: Geräusche, Staub und Nachtlicht
 - **Geräusche:** Hupe vor dem Anlaufen, brummende Antriebe, das Schaufelrad beißt hörbar Schaufel für Schaufel in den Boden, Bänder klappern, Raupen mahlen beim Fahren. Je weiter weg, desto leiser und dumpfer, mit Richtung links/rechts. Der SR 100 klingt tiefer als der SR 45. Alles im Browser erzeugt, keine Tondateien
 - **Staub und Krümel** am Schaufelrad und dort, wo das Material aufs Band fällt, in der Farbe des Bodens

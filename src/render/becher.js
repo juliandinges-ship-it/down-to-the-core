@@ -8,10 +8,10 @@ import { addCaster } from './geo.js';
 
 const R = 0.22, STEP = 0.48, BW = 0.54, Y0 = 0.5, HEAD = 1.05; // drum radius, bucket spacing / width, height of the lower drum, upper drum above len
 const PX = 0.42, PZ = 0.46; // tower posts
-const id = (q) => q, SIDE = (q) => [q[2], q[1], q[0]], ALONG = (q) => [q[1], q[2], q[0]];
-const rotX = (a) => { const c = Math.cos(a), s = Math.sin(a); return (q) => [q[0], q[1] * c - q[2] * s, q[1] * s + q[2] * c]; };
+export const id = (q) => q, SIDE = (q) => [q[2], q[1], q[0]], ALONG = (q) => [q[1], q[2], q[0]];
+export const rotX = (a) => { const c = Math.cos(a), s = Math.sin(a); return (q) => [q[0], q[1] * c - q[2] * s, q[1] * s + q[2] * c]; };
 
-function emit(scene, G, parent, ghost, name) {
+export function emit(scene, G, parent, ghost, name) {
   const M = ghost ? null : sradMats(scene), out = [];
   for (const k in G.fam) { const g = G.fam[k], m = new BABYLON.Mesh(name + k, scene), v = new BABYLON.VertexData(); v.positions = g.p; v.normals = g.n; v.uvs = g.u; v.indices = g.i; if (!ghost) v.colors = g.c; v.applyToMesh(m);
     m.parent = parent; m.material = ghost || (k === 'gurt' ? rubberMat(scene) : M[k]); m.receiveShadows = !ghost; m.isPickable = false; out.push(m); }

@@ -57,3 +57,6 @@ LOD für Bäume · Grafikstufen (Maximal/Hoch/Mittel/Niedrig) · FPS-Anzeige.
 
 ## Schaufelradbagger: Klang, Staub, Nachtlicht (0.5.136)
 `src/render/sradfx.js` (`makeSradFx().update` einmal je Bild) bedient immer nur den nächsten Bagger: drei Partikelsysteme (werden erst bei Bedarf angelegt), eine Stimme je Modell, `nightOf(day)` blendet die Lampen ein. `src/core/srad_sound.js`: `sradVoice(ac, out, big)` läuft mit jedem AudioContext, also auch offline zum Messen. Das Modell liefert über `metadata` `night/spots/lights/glows`. Es gibt keine neuen Lichtquellen: Die zwei festen Arbeitslichter (`Builder.workLights`) springen nachts auf den Bagger, Baustrahler in der Nähe (25 m) haben Vorrang. Der Boden bekommt zusätzlich bis zu drei Lampenpunkte über `lampPoints`.
+
+## Trichter, Sieb, Brecher (0.5.137)
+`src/render/maschinen.js`: `buildTrichter/buildSieb/buildBrecher` = fester Teil und Vorschau, `makeMover(scene, type)` = bewegte Teile und sichtbares Material (`o.mover`, Schritt je Bild in `animateBelts`). Bänder liegen 0,5 m über den Anschlüssen, am Trichter 1,0 m; die Trichteröffnung (`HOP`) liegt deshalb knapp darunter.

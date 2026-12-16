@@ -1,6 +1,7 @@
 // Procedural props: hand tools and buckets (placeholders until real models are imported).
 import { buildBelt } from './belt.js';
 import { buildBecherwerk } from './becher.js';
+import { buildTrichter, buildSieb, buildBrecher } from './maschinen.js';
 import { buildSrad, buildSradGhost } from './srad.js';
 import { box, cyl, sphere, addCaster } from './geo.js';
 import { M, pbr } from './materials.js';
@@ -525,91 +526,11 @@ export function buildLogistics(scene, type, ghost, opts = {}) {
   // galvanised steel for belt frames, legs and trestles: light grey, matt sheen – the belt reads against its frame
   if (!galvMat) galvMat = wear(pbr('beltGalv', { color: '#9aa1a6', metallic: 0.7, roughness: 0.42 }), 'steelLight');
   if (type === 'band') return buildBelt(scene, ghost, opts); // 0.5.134: belts in the excavator's look, see belt.js
+  if (type === 'trichter') return buildTrichter(scene, ghost, opts); // excavator look, see maschinen.js
+  if (type === 'sieb') return buildSieb(scene, ghost);
+  if (type === 'brecher') return buildBrecher(scene, ghost);
   const root = new BABYLON.TransformNode('pl_' + type, scene);
-  if (type === 'trichter') {
-    const hlg = Math.max(0, opts.lg || 0); // stand height: the hopper hangs at a raised belt, the legs reach down to the ground
-    for (const [x, z] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) box('hLeg', 0.08, 0.8 + hlg, 0.08, root, [x, 0.4 - hlg / 2, z], g(m.steelDark), null, cast);
-    // from about 1 m stand height the legs get braces down to the ground: rings every ~1.2 m and a diagonal on every side
-    if (hlg >= 1.0) {
-      const nSeg = Math.max(1, Math.round(hlg / 1.2)), seg = hlg / nSeg, top = 0.0;
-      for (let k = 0; k <= nSeg; k++) {
-        const y = top - k * seg + (k === nSeg ? 0.12 : 0);
-        box('hBrace', 1.0, 0.05, 0.05, root, [0, y, -0.5], g(m.steelDark), null, cast); box('hBrace', 1.0, 0.05, 0.05, root, [0, y, 0.5], g(m.steelDark), null, cast);
-        box('hBrace', 0.05, 0.05, 1.0, root, [-0.5, y, 0], g(m.steelDark), null, cast); box('hBrace', 0.05, 0.05, 1.0, root, [0.5, y, 0], g(m.steelDark), null, cast);
-      }
-      const dl = Math.hypot(1.0, seg), da = Math.atan2(seg, 1.0);
-      for (let k = 0; k < nSeg; k++) {
-        const y = top - (k + 0.5) * seg, f = k % 2 ? 1 : -1;
-        box('hDiag', dl, 0.04, 0.04, root, [0, y, -0.5], g(m.steelDark), [0, 0, f * da], cast); box('hDiag', dl, 0.04, 0.04, root, [0, y, 0.5], g(m.steelDark), [0, 0, -f * da], cast);
-        box('hDiag', 0.04, 0.04, dl, root, [-0.5, y, 0], g(m.steelDark), [f * da, 0, 0], cast); box('hDiag', 0.04, 0.04, dl, root, [0.5, y, 0], g(m.steelDark), [-f * da, 0, 0], cast);
-      }
-      for (const [x, z] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) box('hFoot', 0.2, 0.04, 0.2, root, [x, -hlg + 0.02, z], g(m.steelDark), null, cast);
-    }
-    const funnel = cyl('hFunnel', 1.4, 0.45, 0.6, root, [0, 1.1, 0], g(pwrMat()), null, 24, cast); funnel.material.backFaceCulling = false; // round mouth like the intake radius
-    box('hChute', 0.35, 0.12, 0.7, root, [0, 0.72, 0.45], g(m.steelDark), [-0.25, 0, 0], cast);
-  } else if (type === 'sieb') {
-    // vibrating screen in the crusher's style (0.5.107): orange box on four springs and a steel stand, screen deck sloping
-    // to the front (fines → output +z), feed box at the back (input −z), vibrator motor on the left, oversize chute right (+x).
-    const O = crushPaint(false), D = m.steelDark, S = m.steel, PI = Math.PI;
-    for (const sx of [-0.42, 0.42]) {
-      for (const z of [0.55, -0.55]) box('vLeg', 0.1, 0.42, 0.12, root, [sx, 0.21, z], g(D), null, cast);
-      box('vRail', 0.1, 0.06, 1.25, root, [sx, 0.42, 0], g(D), null, cast);
-      box('vStr', 0.06, 0.06, 1.1, root, [sx, 0.13, 0], g(D), null, cast);
-      for (const z of [0.5, -0.5]) cyl('vSpring', 0.11, 0.11, 0.14, root, [sx, 0.52, z], g(S), null, 8, cast);
-    }
-    for (const z of [0.55, -0.55]) box('vRailX', 0.84, 0.06, 0.1, root, [0, 0.42, z], g(D), null, cast);
-    // the screen box: two side walls (open top), tilted 8° down to the front
-    const T = new BABYLON.TransformNode('vTilt', scene); T.parent = root; T.position.y = 0.78; T.rotation.x = 0.14;
-    for (const sx of [-0.45, 0.45]) box('vWall', 0.05, 0.42, 1.35, T, [sx, 0, 0], g(O), null, cast);
-    box('vBack', 0.95, 0.42, 0.05, T, [0, 0, -0.66], g(O), null, cast);
-    box('vDeck', 0.86, 0.03, 1.3, T, [0, -0.02, 0], g(S), null, cast);                // screen mesh
-    for (let k = -2; k <= 2; k++) box('vBar', 0.86, 0.035, 0.03, T, [0, 0.0, k * 0.26], g(D), null, cast);
-    box('vDeck2', 0.86, 0.03, 1.2, T, [0, -0.18, 0.04], g(D), null, cast);            // lower deck / pan
-    for (const z of [-0.4, 0.1, 0.55]) box('vRib', 1.0, 0.07, 0.07, T, [0, 0.19, z], g(D), null, cast);
-    // vibrator motor on the left wall
-    cyl('vMotor', 0.26, 0.26, 0.36, root, [-0.62, 0.86, -0.05], g(S), [0, 0, PI / 2], 14, cast);
-    cyl('vMEnd', 0.28, 0.28, 0.07, root, [-0.8, 0.86, -0.05], g(D), [0, 0, PI / 2], 14, cast);
-    box('vMBase', 0.08, 0.3, 0.4, root, [-0.5, 0.86, -0.05], g(D), null, cast);
-    // feed box at the back
-    box('vFeed', 0.95, 0.22, 0.35, root, [0, 1.13, -0.55], g(O), [-0.35, 0, 0], cast);
-    // fines lip at the front (output), oversize chute on the right side (+x, port R)
-    box('vLip', 0.7, 0.03, 0.3, root, [0, 0.6, 0.78], g(D), [0.35, 0, 0], cast);
-    box('vChute', 0.5, 0.04, 0.5, root, [0.72, 0.55, 0.05], g(D), [0, 0, -0.45], cast);
-    for (const z of [-0.2, 0.3]) box('vChuteW', 0.5, 0.1, 0.03, root, [0.72, 0.6, z], g(D), [0, 0, -0.45], cast);
-  } else if (type === 'brecher') {
-    // jaw crusher after the concept art (Julian, 11.12.): orange housing on a steel stand, square hopper at the back (input),
-    // motor on top, big spoked flywheel at the right side (+x), chute in front (output, +z). Footprint ~1.0 x 1.9 m, height ~2 m.
-    const O = crushPaint(false), D = m.steelDark, S = m.steel, PI = Math.PI;
-    // stand: four legs, top frame, lower stretchers
-    for (const sx of [-0.44, 0.44]) {
-      for (const z of [0.69, -0.75]) box('cLeg', 0.13, 0.5, 0.15, root, [sx, 0.25, z], g(D), null, cast);
-      box('cRailT', 0.12, 0.06, 1.65, root, [sx, 0.48, -0.03], g(D), null, cast);
-      box('cStrL', 0.07, 0.07, 1.36, root, [sx, 0.16, -0.03], g(D), null, cast);
-    }
-    for (const z of [0.69, -0.75]) box('cRailX', 0.9, 0.06, 0.12, root, [0, 0.48, z], g(D), null, cast);
-    box('cStrX', 0.8, 0.07, 0.07, root, [0, 0.16, -0.03], g(D), null, cast);
-    // housing: lower box, upper block, chamfered front (a square turned by 45 degrees gives the slope)
-    box('cLow', 0.9, 0.59, 1.64, root, [0, 0.805, -0.02], g(O), null, cast);
-    box('cUp', 0.9, 0.3, 1.34, root, [0, 1.25, -0.17], g(O), null, cast);
-    box('cSlope', 0.9, 0.424, 0.424, root, [0, 1.1, 0.5], g(O), [PI / 4, 0, 0], cast);
-    // hopper: square, widening upwards; dark inside
-    const hop = cyl('cHopper', 1.506, 1.06, 0.57, root, [0, 1.685, -0.425], g(crushPaint(true)), null, 4, cast); hop.rotation.y = PI / 4;
-    box('cHopIn', 0.98, 0.02, 0.98, root, [0, 1.955, -0.425], g(D), null, cast);
-    // motor on a base plate
-    box('cMBase', 0.64, 0.04, 0.38, root, [0.02, 1.42, 0.28], g(D), null, cast);
-    cyl('cMotor', 0.32, 0.32, 0.5, root, [0.02, 1.6, 0.28], g(S), [0, 0, PI / 2], 16, cast);
-    for (const dx of [-0.28, 0.28]) cyl('cMEnd', 0.34, 0.34, 0.1, root, [0.02 + dx, 1.6, 0.28], g(S), [0, 0, PI / 2], 16, cast);
-    box('cMBox', 0.3, 0.09, 0.17, root, [0.02, 1.8, 0.28], g(S), null, cast);
-    // flywheel: dark rim, orange disc behind three spokes, hub
-    const wy = 1.15, wz = -0.29;
-    cyl('cWheel', 1.0, 1.0, 0.12, root, [0.53, wy, wz], g(D), [0, 0, PI / 2], 28, cast);
-    cyl('cWheelIn', 0.74, 0.74, 0.135, root, [0.53, wy, wz], g(O), [0, 0, PI / 2], 24, cast);
-    for (const a of [PI / 2, PI * 7 / 6, PI * 11 / 6]) box('cSpoke', 0.15, 0.38, 0.1, root, [0.53, wy + 0.19 * Math.cos(a), wz + 0.19 * Math.sin(a)], g(D), [a, 0, 0], cast);
-    cyl('cHub', 0.28, 0.28, 0.2, root, [0.58, wy, wz], g(D), [0, 0, PI / 2], 14, cast);
-    // chute (output): floor with two side lips, sloping down to the belt
-    box('cChute', 0.6, 0.03, 0.46, root, [0, 0.56, 0.93], g(D), [0.33, 0, 0], cast);
-    for (const sx of [-0.3, 0.3]) box('cChuteW', 0.03, 0.09, 0.46, root, [sx, 0.6, 0.93], g(D), [0.33, 0, 0], cast);
-  } else if (type === 'sortierer2' || type === 'sortierer3') {
+  if (type === 'sortierer2' || type === 'sortierer3') {
     // sorter in the crusher's style (0.5.107): short belt on a steel stand, orange scanner hood with a window strip over it,
     // air-jet bar after the hood, control cabinet at the back, chutes to the side outputs (R = +x, L = −x).
     const O = crushPaint(false), D = m.steelDark, S = m.steel;
