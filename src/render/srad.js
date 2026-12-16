@@ -14,6 +14,14 @@ const PED = 0.45; // Drehsockel: darunter läuft der Abwurfausleger durch
 export const FAM = { paint: ['lack', '#e0a21a'], wheelPaint: ['lack', '#9c2f1f'], grey: ['lack', '#b9bcb8'], motor: ['lack', '#3d6073'], rail: ['lack', '#e3c12c'], concrete: ['lack', '#a09c93'],
   frame: ['eisen', '#34383b'], dark: ['eisen', '#2c2f32'], track: ['eisen', '#5a544d'], black: ['eisen', '#141516'], bucket: ['eisen', '#8b7c69'], rust: ['eisen', '#6a4632'], belt: ['eisen', '#2b2c2d'], cable: ['eisen', '#17181a'], glass: ['eisen', '#20313a'],
   steel: ['blank', '#8d9297'], bucketEdge: ['blank', '#a39c92'], rope: ['blank', '#4a4d50'], chrome: ['blank', '#e4e8ea'], lamp: ['glow', '#fff6dc'], lampRed: ['glow', '#ff3a26'], amber: ['glow', '#ff9a20'], screen: ['glow', '#2c8a96'] };
+// Kettenglied nach d Metern Umlauf (unten nach vorn): Höhe, Lage in Fahrtrichtung, Winkel. hl = halber Radabstand, th = Höhe der Kette
+export const trackLen = (hl, th) => 4 * hl + Math.PI * th;
+export function trackAt(d, hl, th) {
+  const PI = Math.PI, per = trackLen(hl, th), r = th / 2, q = r - 0.045; let s = ((d % per) + per) % per, y, z, a;
+  if (s < 2 * hl) { z = -hl + s; y = 0.045; a = 0; } else if ((s -= 2 * hl) < PI * r) { a = s / r; z = hl + Math.sin(a) * q; y = r - Math.cos(a) * q; }
+  else if ((s -= PI * r) < 2 * hl) { z = hl - s; y = th - 0.045 - Math.sin(s / (2 * hl) * PI * 3) ** 2 * 0.03; a = PI; } else { s -= 2 * hl; a = PI + s / r; z = -hl + Math.sin(a) * q; y = r - Math.cos(a) * q; }
+  return [y, z, a];
+}
 function buildSRB(scene, t0, M) {
   const S = SPECS[t0], color = null, shadow = shadowGen();
   const tint = (m, mat) => { const c = B3.Color3.FromHexString(mat === 'paint' && color ? color : FAM[mat][1]).toLinearSpace(), n = m.getTotalVertices(), a = new Float32Array(n * 4); for (let i = 0; i < n; i++) { a[4 * i] = c.r; a[4 * i + 1] = c.g; a[4 * i + 2] = c.b; a[4 * i + 3] = 1; } m.setVerticesData('color', a); };
@@ -72,33 +80,34 @@ function buildSRB(scene, t0, M) {
     for (const s of [-1, 1]) box(nd, 'belt', ws, 0.025, l, s * (wm / 2 + Math.cos(a) * ws / 2 - 0.005), y + Math.sin(a) * ws / 2, c, 0, 0, s * a);
     box(nd, 'belt', w * 0.92, 0.02, l, 0, y - 0.3, c); for (const z of [z0, z1]) cx(nd, 'steel', 0.3, w + 0.06, 0, y - 0.15, z, 18);
     F(() => { const n = Math.round(l / 0.9); for (let i = 0; i <= n; i++) { const z = z0 + 0.25 + i / n * (l - 0.5); cx(nd, 'steel', 0.09, wm, 0, y - 0.065, z, 10); for (const s of [-1, 1]) cyl(nd, 'steel', 0.09, 0.09, ws, s * (wm / 2 + Math.cos(a) * ws / 2 + 0.01), y + Math.sin(a) * ws / 2 - 0.065, z, 0, 0, PI / 2 + s * a, 10); box(nd, 'dark', w + 0.12, 0.05, 0.07, 0, y - 0.15, z); } }); };
-  let BEACON = null;
+  let BEACON = null, SEAT = null;
   const { th, tl, tw, gap, deckW: dW, deckL: dL, hs, L, D, mh } = S, big = S.key === 'B';
 
   // ===== Raupenfahrwerk =====
   const base = node('base', root, 0, 0, 0);
+  const TRK = { wheels: [], rolls: [], xs: [], n: 0, pl: 0, at: null, nodes: [] };
   for (const sx of [-1, 1]) {
     const x = sx * gap, r = th / 2, hl = tl / 2 - r, o = sx * tw / 2;
     rb(base, 'frame', tw * 0.5, th * 0.42, tl - th * 1.15, x, r * 1.02, 0);
     rb(base, 'paint', 0.06, th * 0.34, tl - th * 1.5, x + o * 0.62, r * 1.08, 0); // Seitenplatte
     F(() => { for (let i = -2; i <= 2; i++) { cx(base, 'dark', th * 0.17, 0.02, x + o * 0.62 + sx * 0.035, r * 1.08, i * tl * 0.115, 14); } });
-    for (const [z, drv] of [[-hl, 1], [hl, 0]]) { // Antriebsrad / Umlenkrad
-      lathe(base, 'steel', [[-tw * 0.3, th * 0.12], [-tw * 0.3, th * 0.38], [-tw * 0.1, th * 0.38], [-tw * 0.08, th * 0.43], [tw * 0.08, th * 0.43], [tw * 0.1, th * 0.38], [tw * 0.3, th * 0.38], [tw * 0.3, th * 0.12]], x, r, z, 24);
-      cyl(base, drv ? 'paint' : 'frame', th * 0.34, th * 0.42, tw * 0.16, x + sx * tw * 0.36, r, z, 0, 0, -sx * PI / 2, 20); bolts(base, 8, th * 0.15, x + sx * tw * 0.45, r, z);
+    for (const [z, drv] of [[-hl, 1], [hl, 0]]) { TRK.wheels.push([sx, x, r, z]); // Antriebsrad / Umlenkrad (drehen sich beim Fahren, Vorlage siehe unten)
       if (drv) cyl(base, 'paint', th * 0.5, th * 0.5, tw * 0.5, x - sx * tw * 0.55, r * 1.05, z, 0, 0, PI / 2, 20); }
-    const nr = Math.round((tl - th) / (th * 0.5)); for (let i = 0; i < nr; i++) { const z = -hl + (i + 0.5) / nr * 2 * hl; cx(base, 'steel', th * 0.36, tw * 0.5, x, th * 0.25, z, 16); F(() => { cx(base, 'frame', th * 0.16, 0.07, x + sx * tw * 0.28, th * 0.25, z, 10); rb(base, 'frame', 0.05, th * 0.26, th * 0.12, x + sx * tw * 0.27, th * 0.4, z); }); }
+    const nr = Math.round((tl - th) / (th * 0.5)); for (let i = 0; i < nr; i++) { const z = -hl + (i + 0.5) / nr * 2 * hl; TRK.rolls.push([sx, x, th * 0.25, z]); F(() => { rb(base, 'frame', 0.05, th * 0.26, th * 0.12, x + sx * tw * 0.27, th * 0.4, z); }); }
     for (const z of [-hl * 0.4, hl * 0.4]) cx(base, 'steel', th * 0.15, tw * 0.5, x, th * 0.83, z, 12);
     const per = 4 * hl + PI * th, pn = Math.round(per / 0.27), pl = per / pn;
-    for (let i = 0; i < pn; i++) { let s = i * pl, y, z, a; const q = r - 0.045;
-      if (s < 2 * hl) { z = -hl + s; y = 0.045; a = 0; } else if ((s -= 2 * hl) < PI * r) { a = s / r; z = hl + Math.sin(a) * q; y = r - Math.cos(a) * q; }
-      else if ((s -= PI * r) < 2 * hl) { z = hl - s; y = th - 0.045 - Math.sin(s / (2 * hl) * PI * 3) ** 2 * 0.03; a = PI; } else { s -= 2 * hl; a = PI + s / r; z = -hl + Math.sin(a) * q; y = r - Math.cos(a) * q; }
-      rb(base, 'track', tw, 0.055, pl * 0.93, x, y, z, -a, 0, 0, 0.015);
-      const gy = y - Math.cos(a) * 0.04, gz = z + Math.sin(a) * 0.04; box(base, 'track', tw * 0.98, 0.06, 0.04, x, gy, gz, -a); // Steg
-      F(() => box(base, 'track', tw * 0.16, 0.08, pl * 0.6, x, y + Math.cos(a) * 0.05, z - Math.sin(a) * 0.05, -a)); }
+    TRK.at = (d) => trackAt(d, hl, th); TRK.n = pn; TRK.pl = pl; TRK.xs.push(x);
     rb(base, 'paint', tw * 0.72, 0.05, tl * 0.5, x, th + 0.1, 0); haz(base, tl * 0.5, 0.14, x + sx * (tw * 0.36 + 0.008), th + 0.03, 0, 0, -sx * PI / 2);
     rb(base, 'paint', 0.05, 0.16, tl * 0.5, x + sx * tw * 0.36 - sx * 0.02, th + 0.03, 0);
     for (const z of [-tl * 0.2, tl * 0.2]) rb(base, 'frame', tw * 0.4, 0.3, 0.12, x, th * 0.86, z);
   }
+  { // Vorlagen: ein Kettenglied, ein Rad, eine Laufrolle (je einmal im Netz, gezeichnet als Thin Instances)
+    const g = node('trkLink', base, 0, 0, 0), w = node('trkWheel', base, 0, 0, 0), o = node('trkRoll', base, 0, 0, 0); TRK.nodes = [g, w, o];
+    rb(g, 'track', tw, 0.055, TRK.pl * 0.93, 0, 0, 0, 0, 0, 0, 0.015); box(g, 'track', tw * 0.98, 0.06, 0.04, 0, -0.04, 0); box(g, 'track', tw * 0.16, 0.08, TRK.pl * 0.6, 0, 0.05, 0);
+    lathe(w, 'steel', [[-tw * 0.3, th * 0.12], [-tw * 0.3, th * 0.38], [-tw * 0.1, th * 0.38], [-tw * 0.08, th * 0.43], [tw * 0.08, th * 0.43], [tw * 0.1, th * 0.38], [tw * 0.3, th * 0.38], [tw * 0.3, th * 0.12]], 0, 0, 0, 24);
+    cyl(w, 'paint', th * 0.3, th * 0.36, tw * 0.16, tw * 0.36, 0, 0, 0, 0, -PI / 2, 20); for (let i = 0; i < 8; i++) { const a = i / 8 * 2 * PI; cx(w, 'steel', 0.05, 0.04, tw * 0.45, Math.sin(a) * th * 0.12, Math.cos(a) * th * 0.12, 6); }
+    for (let i = 0; i < 5; i++) { const a = i / 5 * 2 * PI; cx(w, 'black', th * 0.13, 0.012, tw * 0.3, Math.sin(a) * th * 0.275, Math.cos(a) * th * 0.275, 16); bar(w, 'paint', [tw * 0.31, Math.sin(a + 0.63) * th * 0.16, Math.cos(a + 0.63) * th * 0.16], [tw * 0.31, Math.sin(a + 0.63) * th * 0.36, Math.cos(a + 0.63) * th * 0.36], 0.03, 0.05); }
+    cx(o, 'steel', th * 0.36, tw * 0.5, 0, 0, 0, 16); cx(o, 'frame', th * 0.16, 0.07, tw * 0.28, 0, 0, 10); for (let i = 0; i < 4; i++) { const a = i * PI / 2; cx(o, 'black', 0.06, 0.012, tw * 0.25, Math.sin(a) * th * 0.12, Math.cos(a) * th * 0.12, 10); } }
   for (const z of [-tl * 0.17, tl * 0.17]) rb(base, 'paint', gap * 2, th * 0.4, tl * 0.13, 0, th * 0.82, z, 0, 0, 0, 0.05);
   rb(base, 'paint', dW * 0.66, th * 0.5, tl * 0.44, 0, th * 0.9, 0, 0, 0, 0, 0.06);
   const yT = th * 1.2 + 0.18;
@@ -144,6 +153,7 @@ function buildSRB(scene, t0, M) {
     rb(sup, 'paint', w - 0.12, h * 0.9, 0.06, x, y + h * 0.47, z - hd); gl(w - 0.14, h * 0.86, x, y + h * 0.52, z + hd - 0.07, -0.085, PI); box(sup, 'paint', w - 0.12, 0.2, 0.07, x, y + 0.14, z + hd); box(sup, 'dark', w - 0.12, 0.04, 0.05, x, y + h * 0.42, z + hd - 0.05);
     rb(sup, 'grey', w + 0.2, 0.12, d + 0.34, x, y + h + 0.05, z + 0.06, 0, 0, 0, 0.05); rb(sup, 'grey', w * 0.55, 0.2, d * 0.4, x, y + h + 0.2, z - 0.25);
     rb(sup, 'dark', 0.5, 0.12, 0.5, x, y + 0.55, z - 0.2); rb(sup, 'dark', 0.5, 0.66, 0.12, x, y + 0.92, z - 0.45, -0.12); box(sup, 'black', 0.12, 0.45, 0.12, x, y + 0.3, z - 0.2);
+    SEAT = { x, y: y + 0.61, z: z - 0.2, h };
     F(() => { for (const a of [-1, 1]) { rb(sup, 'dark', 0.16, 0.14, 0.5, x + a * 0.36, y + 0.72, z - 0.05); bar(sup, 'black', [x + a * 0.36, y + 0.78, z + 0.12], [x + a * 0.36, y + 0.98, z + 0.16], 0.04, 0.04, 1); } rb(sup, 'dark', 0.4, 0.28, 0.06, x + 0.25, y + 1.0, z + 0.45, -0.3); box(sup, 'screen', 0.34, 0.22, 0.01, x + 0.25, y + 1.0, z + 0.415, -0.3);
       bar(sup, 'black', [x - 0.1, y + h * 0.18, z + hd + 0.03], [x + 0.3, y + h * 0.78, z + hd - 0.06], 0.025); for (const a of [-1, 1]) { bar(sup, 'black', [x + a * hw, y + h * 0.8, z + hd], [x + a * (hw + 0.3), y + h * 0.8, z + hd + 0.2], 0.03); rb(sup, 'black', 0.2, 0.36, 0.05, x + a * (hw + 0.32), y + h * 0.7, z + hd + 0.2); } });
     for (const a of [-0.45, 0.45]) lampBox(sup, x + a * w * 0.8, y + h + 0.22, z + d / 2 + 0.06, 0.3); cyl(sup, 'amber', 0.14, 0.16, 0.16, x + w * 0.32, y + h + 0.2, z - d * 0.35, 0, 0, 0, 14); BEACON = [x + w * 0.32, y + h + 0.2, z - d * 0.35];
@@ -242,13 +252,20 @@ function buildSRB(scene, t0, M) {
   const pose = (slew, luff) => { sup.rotation.y = slew; boom.rotation.x = -luff; const c = Math.cos(luff), s = Math.sin(luff);
     for (const r of ropes) { const E = V(r.b.x, yP + r.b.y * c + r.b.z * s, zP + r.b.z * c - r.b.y * s), d = E.subtract(r.a), l = Math.hypot(d.x, d.y, d.z); r.m.position = r.a.add(d.scale((r.f[0] + r.f[1]) / 2)); r.m.scaling.y = l * (r.f[1] - r.f[0]); d.scaleInPlace(1 / l); r.m.rotationQuaternion = look(d).multiply(B3.Quaternion.RotationAxis(V(1, 0, 0), PI / 2)); } };
   const q = new B3.Quaternion(), mt = new B3.Matrix(), sc = V(0, 0, 0), tr = V(0, 0, 0);
+  // Ketten, Räder und Laufrollen: d = gefahrener Weg (m) nach vorn; unten steht die Kette auf dem Boden still, die Maschine rollt darüber
+  const kids = TRK.nodes.map((nd) => nd.getChildMeshes(true)), bufs = [TRK.n * TRK.xs.length, TRK.wheels.length, TRK.rolls.length].map((n) => new Float32Array(n * 16)), one = V(1, 1, 1), q2 = new B3.Quaternion(); let dNow = null;
+  const drive = (d) => { if (dNow !== null && Math.abs(d - dNow) < 0.0008) return; const first = dNow === null; dNow = d; let k = 0;
+    for (const x of TRK.xs) for (let i = 0; i < TRK.n; i++) { const [y, z, a] = TRK.at(i * TRK.pl - d); B3.Quaternion.RotationAxisToRef(B3.Axis.X, -a, q); tr.set(x, y, z); B3.Matrix.ComposeToRef(one, q, tr, mt); mt.copyToArray(bufs[0], 16 * k++); }
+    [[TRK.wheels, th / 2], [TRK.rolls, th * 0.18]].forEach(([L3, r], j) => L3.forEach(([sx, x, y, z], i) => { B3.Quaternion.RotationAxisToRef(B3.Axis.X, (d / r) % (2 * PI) * sx, q); if (sx < 0) { B3.Quaternion.RotationAxisToRef(B3.Axis.Y, PI, q2); q2.multiplyToRef(q, q); } tr.set(x, y, z); B3.Matrix.ComposeToRef(one, q, tr, mt); mt.copyToArray(bufs[j + 1], 16 * i); }));
+    kids.forEach((ms, j) => { for (const m of ms) { if (first) { m.thinInstanceSetBuffer('matrix', bufs[j], 16, false); m.thinInstanceRefreshBoundingInfo(true); } else m.thinInstanceBufferUpdated('matrix'); } }); };
+  drive(0);
   let ang = 0; const spin = (da, fill = 1) => { ang += da; wheel.rotation.x = -ang; // vorne nach oben
     for (let i = 0; i < S.n; i++) { const a0 = i / S.n * 2 * PI + bl * 0.55; let w = (a0 + ang + 1.6) % (2 * PI); if (w < 0) w += 2 * PI; const f = (w < 0.5 ? w / 0.5 : w < 3.3 ? 1 : w < 3.9 ? 1 - (w - 3.3) / 0.6 : 0) * fill, p = P(ri + (R - ri) * 0.44, a0 + bl * 0.12); sc.set(S.bw * 0.4 * f, (R - ri) * 0.36 * f, R * bl * 0.34 * f); tr.set(0, p[0], p[1]); B3.Quaternion.RotationAxisToRef(B3.Axis.X, -a0 + PI / 2, q); B3.Matrix.ComposeToRef(sc, q, tr, mt); mt.copyToArray(lb, i * 16); } load.thinInstanceBufferUpdated('matrix'); };
   spin(0);
   const pivY = yT + 0.18 + PED + yP, top = yT + 0.18 + PED + (big ? yP + S.mast + 1.4 : yD + 2.1);
   const info = { pivY, zP, reach: zP + L, top, rear: S.dl - z0 + 0.6, width: gap * 2 + tw, beltY: bY + 0.06, ze, armY: aY + 0.06, dc, dcFine: fines.length, tris: Math.round(tris), beltW,
     discEnd: { y: yT + 0.12 + hs * 0.1 + Math.sin(up) * S.dl - 0.3, z: z0 - Math.cos(up) * S.dl - 0.35 }, luffFor: (y) => Math.asin((y - pivY) / L) };
-  return { root, base, sup, boom, wheel, disc, arm, load, pose, spin, info, beams, beacon: BEACON, fine: (on) => { for (const m of fines) m.setEnabled(on); } };
+  return { root, base, sup, boom, wheel, disc, arm, load, pose, spin, drive, track: TRK, info, beams, seat: SEAT, beacon: BEACON, fine: (on) => { for (const m of fines) m.setEnabled(on); } };
 }
 
 // ---- Materialien (einmal je Szene) ----
@@ -331,7 +348,7 @@ export function buildSrad(scene, p) {
     place(); const run = p.on && p.state === 'run', A = poseOf(p), fl = floorY(p), eye = cam ? Math.hypot(cam.x - p.x, cam.y - p.y, cam.z - p.z) : 0;
     st.run += ((run ? 1 : 0) - st.run) * Math.min(1, dt * (run ? 0.9 : 0.6)); if (!run && st.run < 0.004) st.run = 0; // läuft langsam an und aus
     const work = run && (p.si > 0 || p.lay > 0); st.flow += ((work && A.cut ? 1 : 0) - st.flow) * Math.min(1, dt * 0.7);
-    m.root.position.set(0, A.y, A.z); m.root.rotation.x = A.pitch; m.pose(A.yaw, A.luff);
+    if (eye < 90) m.drive(A.z); m.root.position.set(0, A.y, A.z); m.root.rotation.x = A.pitch; m.pose(A.yaw, A.luff);
     const seen = eye < 150; if (m.root.isEnabled() !== seen) m.root.setEnabled(seen); m.fine(eye < 42);
     // Band auf der Sohle sinkt am Ende jeder Scheibe mit
     const by = fl + 0.62; if (st.lay !== p.lay) { if (st.lay < 0) st.by = by; st.lay = p.lay; } st.by += Math.max(-dt * 0.5, Math.min(dt * 0.5, by - st.by)); if (Math.abs(by - st.by) > 4) st.by = by;
@@ -372,7 +389,7 @@ export function buildSrad(scene, p) {
   const lights = () => { const W = m.boom.getWorldMatrix(), U = m.sup.getWorldMatrix(), TC = BABYLON.Vector3.TransformCoordinates, TN = BABYLON.Vector3.TransformNormal, b = m.beams.find((q) => q.nd === m.boom), c = m.beams.find((q) => q.nd === m.sup);
     return [{ pos: TC(V(0, b.y + 0.3, b.z), W), dir: TN(V(0, -Math.sin(0.42), Math.cos(0.42)), W).normalize() }, { pos: TC(V(c.x, c.y, c.z + 0.3), U), dir: TN(V(0, -0.5, 0.87), U).normalize() }]; };
   const glows = () => { const [x1, z1] = toWorld(p, S.beltV + 0.4, S.zT), [x2, z2] = toWorld(p, S.outV + 0.8, S.zT), [x3, z3] = toWorld(p, S.beltV + 0.3, 0); return [{ x: x1, y: st.by + 1.4, z: z1 }, { x: x2, y: p.ry + 1.9, z: z2 }, { x: x3, y: st.by + 1.6, z: z3 }]; };
-  root.metadata = { sync, machine: m, wheelAt: () => m.wheel.getAbsolutePosition(), st, night, spots, lights, glows };
+  root.metadata = { sync, machine: m, seat: m.seat, pose: () => ({ yaw: m.sup.rotation.y, luff: -m.boom.rotation.x }), wheelAt: () => m.wheel.getAbsolutePosition(), st, night, spots, lights, glows };
   sync(0, null, null);
   return root;
 }

@@ -6,7 +6,7 @@ import { CONTAINERS } from '../data/catalog.js';
 import { sphere, box } from '../render/geo.js';
 
 // ---- workwear painted onto the body (bind-pose masks, glTF space: y up, height ~1.81 m) ----
-class WorkwearPlugin extends BABYLON.MaterialPluginBase {
+export class WorkwearPlugin extends BABYLON.MaterialPluginBase {
   constructor(material) { super(material, 'DttcWorkwear', 210, { DTTC_WORKWEAR: false }); this._enable(true); }
   prepareDefines(d) { d.DTTC_WORKWEAR = true; }
   getClassName() { return 'DttcWorkwearPlugin'; }

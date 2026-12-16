@@ -6,7 +6,7 @@ import { setSradNight } from './srad.js';
 
 export const nightOf = (day) => { const f = Math.max(0, Math.min(1, (0.55 - day) / 0.4)); return f * f * (3 - 2 * f); }; // lamps fade in at dusk
 
-export function makeSradFx({ scene, builder, mkPS, matColor, audio, quality }) {
+export function makeSradFx({ scene, builder, mkPS, matColor, audio, quality, driver }) {
   const V = (x, y, z) => new BABYLON.Vector3(x, y, z), voices = {}; let ps = null, last = null, was = new Map(), knockT = 0, drive = 0, wasNight = -1;
   const make = () => { const K = quality() === 'niedrig' ? 0.4 : 1; ps = {
     k: K,
@@ -20,6 +20,10 @@ export function makeSradFx({ scene, builder, mkPS, matColor, audio, quality }) {
     update(dt, eye, day, active, under = 0) {
       const night = nightOf(day); let best = null, bd = 1e9;
       for (const o of builder.objs) if (o.p && isSrad(o.p.t) && o.node.metadata) { const d = Math.hypot(o.p.x - eye.x, o.p.y + 2 - eye.y, o.p.z - eye.z); o.node.metadata.night(night, d, dt); if (d < bd) { bd = d; best = o; } }
+      // --- the driver: gets in once you come near (one per machine), only drawn close by
+      if (driver) for (const o of builder.objs) if (o.p && isSrad(o.p.t) && o.node.metadata && o.node.metadata.seat) { const M = o.node.metadata, d = Math.hypot(o.p.x - eye.x, o.p.y + 3 - eye.y, o.p.z - eye.z);
+        if (!M.man && d < 60) { M.man = {}; Promise.resolve(driver(M.seat, M.machine.sup)).then((m) => { if (!m) return; if (o.node.isDisposed && o.node.isDisposed()) { m.dispose(); return; } M.man = m; if (o.node.onDisposeObservable) o.node.onDisposeObservable.add(() => m.dispose()); }).catch((e) => console.warn('driver failed', e)); }
+        else if (M.man && M.man.update) M.man.update(dt, d < 55, M.pose(), M.st.run); }
       if (best && Math.abs(night - wasNight) > 0.01) { wasNight = night; setSradNight(night); }
       const A = audio(), hush = (but) => { for (const k in voices) if (k !== but) voices[k].set({ vol: 0 }); };
       if (!best) { hush(null); if (ps && last) for (const k of ['cut', 'crumb', 'drop']) ps[k].emitRate = 0; last = null; return; }

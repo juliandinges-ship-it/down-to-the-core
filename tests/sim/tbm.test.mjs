@@ -3,6 +3,7 @@ import { makeGenerator } from '../../src/world/generator.js';
 import { VoxelGrid } from '../../src/world/voxel.js';
 import { Game, newState } from '../../src/game/game.js';
 import { Logistics } from '../../src/game/logistics.js';
+Math.random = () => 0.5; // (no lucky finds here: they would add money)
 const gen=makeGenerator(2), g=new VoxelGrid(gen);
 const s=newState(2); s.money=0;
 const game=new Game(s,{ insideProperty:()=>true, materialAt:(x,y,z)=>gen.materialAt(x,y,z,g.heightAt(x,z)), dig:(x,y,z,R,a)=>!!g.dig(x,y,z,R,a), depthAt:(x,y,z)=>g.heightAt(x,z)-y });

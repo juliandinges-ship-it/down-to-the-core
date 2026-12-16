@@ -22,6 +22,7 @@ import { ViewModel, toolKind } from './player/viewmodel.js';
 import { Input } from './core/input.js';
 import { initAudio, sfx, setVolume, setSfx, setMusic, setAmbience, setLiftHum, setGenHum, sfxOut } from './core/audio.js';
 import { makeSradFx, nightOf } from './render/sradfx.js';
+import { loadDriver } from './render/fahrer.js';
 import { Game, newState, normalizeState, prestigeState, CAVE } from './game/game.js';
 import { carve, SRAD, isSrad, liftSpot, liftEnds, liftPath, safeSpot } from './game/srad.js';
 import { migrateLocal, listSlots, loadSlot, saveSlot, deleteSlot, exportSlot, importFile, lastSlot, SLOTS } from './core/storage.js';
@@ -384,7 +385,7 @@ async function buildGame(state) {
     if (ev.type === 'goal') { ui.toast(`✓ ${t('goalDone')}${ev.goal.reward ? ' · +' + eur(ev.goal.reward) : ''}`, 'good'); sfx.coins(); }
   });
   const builder = new Builder(scene, grid, game, colliders);
-  const sradFx = makeSradFx({ scene, builder, mkPS, matColor, audio: sfxOut, quality: () => settings.quality });
+  const sradFx = makeSradFx({ scene, builder, mkPS, matColor, audio: sfxOut, quality: () => settings.quality, driver: (seat, parent) => loadDriver(scene, seat, parent) });
   builder.checkSupport(game); // hoppers from older saves get their stand down to the ground
   const oreScan = new OreScan(scene);
   const contViews = new ContainerViews(scene, grid, game, colliders);

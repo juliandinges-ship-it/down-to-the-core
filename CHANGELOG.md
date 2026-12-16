@@ -27,6 +27,10 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.138 – Schaufelradbagger: Ketten laufen, Fahrer in der Kabine
+- **Ketten, Antriebsräder und Laufrollen drehen sich** beim Fahren passend zum Weg, vorwärts wie rückwärts
+- **Baggerfahrer** mit Helm, Warnkleidung und Stiefeln sitzt in der Kabine, bedient die Steuerhebel und schaut ab und zu zur Seite
+
 ### 0.5.137 – Trichter, Sieb und Brecher im Bagger-Look
 - **Trichter:** breite eckige Öffnung mit Schutzgitter und Spritzblechen, rotes Handrad am Schieber; das Material steigt sichtbar an, eine Anzeige am Pfosten zeigt den Füllstand
 - **Sieb:** rüttelnder Siebkasten auf Federn mit zwei Motoren, eigene Rutsche für das grobe Material
