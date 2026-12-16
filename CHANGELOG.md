@@ -27,6 +27,10 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.144 – Schatten abschaltbar
+- **Einstellungen (Hauptmenü und Pausenmenü):** neuer Schalter „Schatten“. Aus = Schatten werden gar nicht mehr berechnet, das spart Prozessor und Grafikchip. Wirkt sofort und bleibt gespeichert
+- Fehlerbericht nennt, ob ohne Schatten gespielt wird
+
 ### 0.5.143 – Deutlich weniger Arbeit für den Grafikchip
 - Julians Messung: 33 ms je Bild auf dem Grafikchip, davon rund 25 ms schon für das Gelände. Das Bild bleibt gleich, gerechnet wird weniger:
 - **Boden und Maschinen:** Texturen werden nur noch dort gelesen, wo sie zu sehen sind (Boden vorher bis zu 42 Proben je Bildpunkt, auf flacher Wiese jetzt rund 7)

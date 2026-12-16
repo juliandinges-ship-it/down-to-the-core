@@ -45,7 +45,7 @@ const smooth = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a
 
 // ---------- settings & saves ----------
 function loadSettings() {
-  const d = { v: 3, sens: 1, invertY: false, dynRes: true, quality: 'hoch', volume: 0.6, showFps: true, tutorial: true, lang: 'de', caveins: true, tips: true, view: 'fp', fov: 60, padSens: 1, padDead: 0.18, sfx: true, music: true };
+  const d = { v: 3, sens: 1, invertY: false, dynRes: true, shadows: true, quality: 'hoch', volume: 0.6, showFps: true, tutorial: true, lang: 'de', caveins: true, tips: true, view: 'fp', fov: 60, padSens: 1, padDead: 0.18, sfx: true, music: true };
   try {
     const o = JSON.parse(localStorage.getItem('dttc_settings') || '{}');
     if (!o.v) { delete o.quality; } // v0.1 defaulted to 'ultra' (too slow) -> new default 'hoch'
@@ -119,7 +119,7 @@ async function showStartMenu() {
     exp: (n) => exportSlot(n),
     input,
     achOf: async (n) => { const sv = await loadSlot(n); return (sv && sv.meta && sv.meta.ach) || {}; },
-    settingsChanged: (k) => { if (k === 'menuWorld') { if (settings.menuWorld === false) { if (!menuJob) dropMenuWorld(); } else if (lastOk0()) buildMenuWorld(lastOk0()); } if (k === 'volume') { try { setVolume(settings.volume); } catch (e) { /* audio not started yet */ } } if (k === 'sfx') setSfx(settings.sfx !== false); if (k === 'music') setMusic(settings.music !== false); },
+    settingsChanged: (k) => { if (k === 'menuWorld') { if (settings.menuWorld === false) { if (!menuJob) dropMenuWorld(); } else if (lastOk0()) buildMenuWorld(lastOk0()); } if (k === 'volume') { try { setVolume(settings.volume); } catch (e) { /* audio not started yet */ } } if (k === 'sfx') setSfx(settings.sfx !== false); if (k === 'music') setMusic(settings.music !== false); if (k === 'shadows' && G && G.setShadows) G.setShadows(settings.shadows !== false); },
     quit: () => { try { window.close(); } catch (e) { /* ignore */ } ui.toast(settings.lang === 'en' ? 'You can close this tab now.' : 'Du kannst diesen Tab jetzt schließen.'); },
     imp: async (file, n) => { await waitMenuWorld(); dropMenuWorld(); try { await importFile(file, n); ui.toast(t('imported'), 'good'); } catch (e) { ui.toast(t('importFailed'), 'bad'); } showStartMenu(); },
   });
@@ -155,7 +155,7 @@ async function buildGame(state) {
 
   // lights & shadows
   const sun = new BABYLON.DirectionalLight('sun', V3(-0.5, -1, 0.3), scene);
-  sun.position = V3(150, 250, -100); sun.intensity = 3;
+  sun.position = V3(150, 250, -100); sun.intensity = 3; sun.shadowEnabled = settings.shadows !== false;
   const hemi = new BABYLON.HemisphericLight('hemi', V3(0, 1, 0), scene);
   hemi.intensity = 0.3; hemi.groundColor = new BABYLON.Color3(0.25, 0.22, 0.18);
   let shadow = null;
@@ -418,6 +418,8 @@ async function buildGame(state) {
   // ---- performance test (menu): switches parts off for a few seconds each and measures ----
   let perfRun = null, lastPerf = null;
   // the filter then simply draws no casters – NOT sun.shadowEnabled and not an empty caster list: both recompile every shader
+  // setting „Schatten“: switched off at the light, so neither the shadow map is drawn nor any pixel looks it up (shaders are rebuilt once, a short pause)
+  const setShadows = (on) => { if (sun.shadowEnabled !== on) sun.shadowEnabled = on; };
   const shadowFilter = makeShadowFilter(scene, shadow), shadowsOff = (v) => shadowFilter.off(v);
   const perfPhases = [
     { id: 'normal', de: 'Normal', en: 'Normal', on() {}, off() {} },
@@ -548,7 +550,7 @@ async function buildGame(state) {
       `Down to the Core – Fehlerbericht`,
       `Version ${VERSION} (${BUILD_TIME}) · ${new Date().toLocaleString('de-DE')}${DEV ? ' · DEV' : ''}`,
       `Browser: ${navigator.userAgent}`,
-      `Babylon.js ${(window.BABYLON && BABYLON.Engine && BABYLON.Engine.Version) || "?"} · Grafik: ${gpu} · Stufe ${settings.quality} · Skalierung ${engine.getHardwareScalingLevel().toFixed(2)} · ${innerWidth}×${innerHeight}`,
+      `Babylon.js ${(window.BABYLON && BABYLON.Engine && BABYLON.Engine.Version) || "?"} · Grafik: ${gpu} · Stufe ${settings.quality}${settings.shadows === false ? ' ohne Schatten' : ''} · Skalierung ${engine.getHardwareScalingLevel().toFixed(2)} · ${innerWidth}×${innerHeight}`,
       `FPS (letzte ~30 s): Ø ${nf(avg)} · schlechteste 5 % ${nf(fh[Math.floor(fh.length * 0.05)] || 0)} · Draw Calls ${scene.getEngine()._drawCalls ? scene.getEngine()._drawCalls.current : '-'} · aktive Meshes ${scene.getActiveMeshes().length}`,
       ``,
       `Spielstand: Platz ${slot} · „${state.name}“ · Tag ${state.day} ${String(Math.floor(state.minute / 60)).padStart(2, '0')}:${String(Math.floor(state.minute % 60)).padStart(2, '0')} · ${nf(state.money, 2)} € · Durchgang ${(state.meta && state.meta.runs) || 1}`,
@@ -617,6 +619,7 @@ async function buildGame(state) {
         if (k === 'view') camera.mode = settings.view === 'tp' ? 'tp' : 'fp';
         if (k === 'fov') camera.cam.fov = settings.fov * Math.PI / 180;
         if (k === 'lang') input.lang = settings.lang;
+        if (k === 'shadows') setShadows(settings.shadows !== false);
         if (k === 'quality') { const qq = QUALITY[settings.quality]; curScale = qq.scale(); engine.setHardwareScalingLevel(curScale); setSSAO(qq.ssao); ui.toast(settings.lang === 'en' ? 'Shadow/vegetation detail applies after restart.' : 'Schatten-/Vegetationsdetails greifen nach Neustart.'); }
       },
       mainMenu: () => { menuOpen = false; ui.close(); doSave(true).finally(() => { G && G.dispose(); G = null; showStartMenu(); }); },
@@ -641,6 +644,7 @@ async function buildGame(state) {
   if (DEV) { try { perf = new BABYLON.SceneInstrumentation(scene); perf.captureFrameTime = true; perf.captureRenderTime = true; perf.captureActiveMeshesEvaluationTime = true; } catch (e) { perf = null; } }
   let time = 0, hudT = 0, fpsT = 0, saveT = 0, stepAcc = 0, regenDelay = 0, envT = 0, lastDay = -1, scaleT = 0, aim = null, failT = 0;
   const ctx = {
+    setShadows,
     dispose() {
       engine.stopRenderLoop(); removeEventListener('keydown', escHandler); document.removeEventListener('visibilitychange', onHide); removeEventListener('pagehide', onPageHide); input.onLockChange = null; input.unlock(); scene.dispose();
     },

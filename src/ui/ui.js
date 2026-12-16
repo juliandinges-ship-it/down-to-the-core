@@ -642,6 +642,7 @@ export class UI {
           <label>${t('fovSetting')} <span class="fovv">${Math.round(st.fov || 60)}°</span> <input type="range" min="45" max="85" step="1" value="${st.fov || 60}" data-k="fov"></label>
           <label class="chk"><input type="checkbox" ${st.invertY ? 'checked' : ''} data-k="invertY"> ${t('invertY')}</label>
           <label>${t('graphics')} <select data-k="quality">${['ultra', 'hoch', 'mittel', 'niedrig'].map((q) => `<option value="${q}" ${st.quality === q ? 'selected' : ''}>${t(q)}</option>`).join('')}</select></label>
+          <label class="chk"><input type="checkbox" ${st.shadows !== false ? 'checked' : ''} data-k="shadows"> ${t('shadowSetting')}</label>
           <label class="chk"><input type="checkbox" ${st.dynRes ? 'checked' : ''} data-k="dynRes"> ${t('dynRes')}</label>
           <label>${t('volume')} <input type="range" min="0" max="1" step="0.05" value="${st.volume}" data-k="volume"></label>
           <label class="chk"><input type="checkbox" ${st.sfx !== false ? 'checked' : ''} data-k="sfx"> ${t('sfxSetting')}</label>

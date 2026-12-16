@@ -26,6 +26,9 @@ async def main():
         await view('.go-ach', 'Erfolge')
         await view('.go-settings', 'Lautstärke')
         await view('.go-credits', 'Babylon.js')
+        # 0.5.144: Schatten im Hauptmenü abschalten, bleibt gespeichert
+        await pg.click('.go-settings'); await pg.wait_for_selector('[data-k=shadows]'); on = await pg.is_checked('[data-k=shadows]'); await pg.click('[data-k=shadows]'); await pg.wait_for_timeout(300)
+        saved = await pg.evaluate("JSON.parse(localStorage.getItem('dttc_settings')).shadows"); good = on and saved is False; ok[0] = ok[0] and good; print(('OK  ' if good else 'FAIL'), 'Schatten aus, gespeichert'); await pg.click('.sback'); await pg.wait_for_selector('.cont', timeout=5000)
         await pg.click('.quit'); await pg.wait_for_timeout(300)
         print('errors:', errs)
         await pg.screenshot(path=D + 'out_mm.png')
