@@ -4,9 +4,10 @@
 import { collector, rotZ, UP } from './belt.js';
 import { emit, id, SIDE, ALONG, rotX } from './becher.js';
 import { addCaster } from './geo.js';
+import { MOVING2, makeMover2 } from './maschinen2.js';
 
 const PI = Math.PI;
-function kit(ghost) {
+export function kit(ghost) {
   const G = collector(!!ghost), K = { G };
   K.box = (mat, w, h, d, x, y, z, c = 0.01, r = null) => G.box(mat, w, h, d, x, y, z, id, c, r);
   K.plate = (mat, zy, x, t) => G.extrude(mat, zy, () => x - t / 2, () => x + t / 2, SIDE);            // sheet standing across x, outline in z/y
@@ -28,13 +29,14 @@ function kit(ghost) {
   K.cabinet = (x, y, z, s) => { K.box('grey', 0.11, 0.34, 0.26, x, y, z, 0.012); K.box('dark', 0.008, 0.29, 0.21, x + s * 0.056, y, z, 0.002); K.box('grey', 0.01, 0.275, 0.195, x + s * 0.06, y, z, 0.003); G.cyl('screen', 0.03, 0.02, x + s * 0.07, y + 0.09, z - 0.04, id, 10); G.cyl('lampRed', 0.03, 0.02, x + s * 0.07, y + 0.09, z + 0.04, id, 10); };
   return K;
 }
-const finish = (scene, K, type, ghost) => { const root = new BABYLON.TransformNode('pl_' + type, scene); for (const m of emit(scene, K.G, root, ghost, type + '_')) if (!ghost && m.name.endsWith('lack')) addCaster(m); return root; };
+export const finish = (scene, K, type, ghost) => { const root = new BABYLON.TransformNode('pl_' + type, scene); for (const m of emit(scene, K.G, root, ghost, type + '_')) if (!ghost && m.name.endsWith('lack')) addCaster(m); return root; };
 
 // ---------------------------------------------------------------- hopper
 // wide square mouth just below the belts (they end 0.8 m from the centre, surface 1.0 m), splash guards on the corners, slide gate with hand wheel
-export const HOP = { half: 0.78, top: 0.93, throat: 0.24, rim: 0.78, low: 0.56, post: 0.64 };
+export const HOP = { half: 0.78, top: 0.93, throat: 0.24, rim: 0.78, low: 0.56, post: 0.64 }; // low mouth (built before 0.5.141)
+export const HOP_TOP = { ...HOP, top: 1.14, rim: 0.96 }; // deeper bunker, filled from above: belts end over it with their surface at 1.4 m
 export function buildTrichter(scene, ghost, opts = {}) {
-  const K = kit(ghost), { G, box, bolt, boltZ } = K, lg = Math.max(0, opts.lg || 0), H = HOP, P = H.post;
+  const K = kit(ghost), { G, box, bolt, boltZ } = K, lg = Math.max(0, opts.lg || 0), H = opts.low ? HOP : HOP_TOP, P = H.post;
   // frame
   for (const x of [-P, P]) for (const z of [-P, P]) { box('frame', 0.1, H.top - 0.05 + lg, 0.1, x, (H.top - 0.05 - lg) / 2, z, 0.012); K.foot(x, z, -lg); const s = Math.sign(x); box('paint', 0.02, 0.2, 0.15, x + s * 0.06, 0.78, z, 0.004); for (const a of [-0.06, 0.06]) bolt(x + s * 0.075, 0.78 + a, z); }
   for (const s of [-P, P]) { box('frame', 2 * P, 0.06, 0.05, 0, 0.14, s, 0.008); if (s < 0) box('frame', 2 * P, 0.06, 0.05, 0, 0.46, s, 0.008); box('frame', 0.05, 0.06, 2 * P, s, 0.14, 0, 0.008); box('frame', 0.05, 0.06, 2 * P, s, 0.46, 0, 0.008); }
@@ -129,14 +131,18 @@ function siebBox(scene, parent, ghost) {
 }
 
 // ---------------------------------------------------------------- moving parts and material
+const HOP_LOW = HOP;
 // sheets of material: [x0, x1, z0, y0, z1, y1, height of the heap]
 const SHEETS = {
   trichter: [[-0.25, 0.25, 0.3, 0.57, 1.0, 0.55, 0.06]],
   brecher: [[-0.33, 0.33, -0.97, 0.5, -0.8, 0.47, 0.06], [-0.31, 0.31, 0.76, 0.6, 1.05, 0.56, 0.07]],
   sieb: [[-0.36, 0.36, -0.86, 0.5, -0.64, 0.48, 0.05], [-0.4, 0.4, -0.56, 0.9, 0.1, 0.815, 0.05], [-0.34, 0.34, 0.5, 0.56, 0.92, 0.535, 0.04]],
 };
-export const MOVING = new Set(['trichter', 'brecher', 'sieb']);
-export function makeMover(scene, type) {
+const OWN = new Set(['trichter', 'brecher', 'sieb']);
+export const MOVING = { has: (t) => OWN.has(t) || MOVING2.has(t) }; // (asked when needed: the two files import each other)
+export function makeMover(scene, type, p = null) {
+  if (MOVING2.has(type)) return makeMover2(scene, type, p);
+  const HOP = p && p.top ? HOP_TOP : HOP_LOW;
   const root = new BABYLON.TransformNode('mvRoot', scene), wheel = type === 'brecher' ? flywheel(scene, root, null) : null, shake = type === 'sieb' ? siebBox(scene, root, null) : null;
   const pos = [], ind = [], uv = [], nor = [], rnd = (i, k) => { const v = Math.sin(i * 12.99 + k * 78.2) * 43758.5; return v - Math.floor(v); };
   const grid = (nx, nz, at) => { const b = pos.length / 3; for (let i = 0; i <= nz; i++) for (let j = 0; j <= nx; j++) { const p = at(j / nx, i / nz, i, j); pos.push(...p); uv.push(p[0] * 2, p[2] * 2); } for (let i = 0; i < nz; i++) for (let j = 0; j < nx; j++) { const q = b + i * (nx + 1) + j, r = q + nx + 1; ind.push(q, q + 1, r, q + 1, r + 1, r); } };

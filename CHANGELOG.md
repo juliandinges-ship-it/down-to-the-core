@@ -27,6 +27,14 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.141 – Silo und Trichter von oben, Loren unter dem Silo, neue Maschinen, Rauch
+- **Silo** auf vier Stützen: wird von oben befüllt (Band oder Becherwerk) und schüttet unten mittig in Loren oder auf ein Band. Er rastet über Gleisen und Bändern ein, darunter kann man durchfahren und durchlaufen
+- **Trichter** tiefer und höher: Bänder enden sichtbar über der Öffnung, nicht mehr an der Seite
+- **Becherwerk** neben einem Silo: Höhe und Richtung stellen sich beim Zielen auf den Silo von selbst ein
+- **Sortierer, Teiler, Zusammenführer und die drei Öfen** im Bagger-Look mit bewegten Teilen; Pfeil am Teiler zeigt die Richtung
+- **Öfen** glühen und rauchen nur, wenn wirklich geschmolzen wird (Erz da und Strom an)
+- Schon gebaute Trichter und Silos behalten ihre bisherige Form und ihre Anschlüsse
+
 ### 0.5.140 – Leistung: weniger Zeichenaufrufe, ehrlicherer Leistungstest
 - **Schatten:** jede Schattenstufe zeichnet nur noch, was in ihr sichtbar sein kann; kleine Deko wirft in der Ferne keinen Schatten mehr
 - **Windräder** brauchen statt 8 nur noch 5 Zeichenaufrufe je Stück (und ebenso weniger für Schatten)

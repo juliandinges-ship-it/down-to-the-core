@@ -643,6 +643,7 @@ export class Game {
         if ((p.t === 'band' || p.t === 'gleis') && !p.steil && cmd.len && Math.abs(cmd.len - 2) > 1e-3) p.len = r3(cmd.len);
         if (p.t === 'gleis_kurve' && cmd.a !== undefined) { p.r = r3(cmd.r || 2); p.a = r3(cmd.a); }
         if ((p.t === 'band' || p.t === 'trichter') && cmd.lg > 0) p.lg = r3(cmd.lg);
+        if (p.t === 'trichter' || p.t === 'lager') p.top = 1; // filled from above (0.5.141)
         if (p.t === 'lore' || p.t === 'lok') { p.id = 1 + Math.floor(Math.random() * 1e9); p.cp = []; if (p.t === 'lore') p.load = {}; }
         if (p.t === 'eimerzug') { p.by = 0; p.load = {}; }
         if (p.t === 'becherwerk') { p.len = r3(cmd.len || 3); p.load = {}; }

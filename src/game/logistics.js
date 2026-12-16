@@ -33,13 +33,17 @@ export function ports(p) {
   const [dx, dz] = dirOf(p);
   switch (p.t) {
     // hopper: round mouth on top takes from every side (belts, steep belts, elevator heads, TBM …), one outlet at the front
-    case 'trichter': return { in: { x: p.x, y: p.y + 0.5, z: p.z, r: HOPPER_REACH }, out: { x: p.x + dx * 0.9, y: p.y, z: p.z + dz * 0.9 } };
+    // p.top (0.5.141): built since then – filled from above only, belts end well over the mouth; older ones keep their low mouth
+    case 'trichter': if (p.top) return { in: { x: p.x, y: p.y + HOPPER_TOP, z: p.z, r: HOPPER_REACH, top: true }, out: { x: p.x + dx * 0.9, y: p.y, z: p.z + dz * 0.9 } };
+      return { in: { x: p.x, y: p.y + 0.5, z: p.z, r: HOPPER_REACH }, out: { x: p.x + dx * 0.9, y: p.y, z: p.z + dz * 0.9 } };
     case 'band': { const hh = (p.h || 0) / 2, hl = (p.len || 2) / 2; return { in: { x: p.x - dx * hl, y: p.y - hh, z: p.z - dz * hl }, out: { x: p.x + dx * hl, y: p.y + hh, z: p.z + dz * hl } }; }
     // merger (0.5.109): round mouth takes belts from every side, one outlet at the front
     case 'zusammen': return { in: { x: p.x, y: p.y + 0.3, z: p.z, r: MERGE_REACH }, out: { x: p.x + dx * 0.9, y: p.y, z: p.z + dz * 0.9 } };
     // splitter (0.5.109): input at the back, outlets straight on and to the right
     case 'teiler': return { in: { x: p.x - dx * 0.9, y: p.y, z: p.z - dz * 0.9 }, out: { x: p.x + dx * 0.9, y: p.y, z: p.z + dz * 0.9 }, R: { x: p.x + dz * 0.9, y: p.y, z: p.z - dx * 0.9 } };
-    case 'lager': return { in: { x: p.x, y: p.y + 0.4, z: p.z, r: LAGER_REACH }, out: { x: p.x + dx * 1.4, y: p.y, z: p.z + dz * 1.4 } };
+    // silo with p.top: open on top, unloads straight down in its middle – onto a belt or into carts standing underneath
+    case 'lager': if (p.top) return { in: { x: p.x, y: p.y + LAGER_TOP, z: p.z, r: 1.3, top: true }, out: { x: p.x, y: p.y, z: p.z } };
+      return { in: { x: p.x, y: p.y + 0.4, z: p.z, r: LAGER_REACH }, out: { x: p.x + dx * 1.4, y: p.y, z: p.z + dz * 1.4 } };
     case 'ofen1': case 'ofen2': case 'ofen3': return { in: { x: p.x - dx * 1.2, y: p.y, z: p.z - dz * 1.2 }, out: { x: p.x + dx * 1.2, y: p.y, z: p.z + dz * 1.2 } };
     case 'sieb': return { in: { x: p.x - dx * 0.8, y: p.y, z: p.z - dz * 0.8 }, out: { x: p.x + dx * 0.8, y: p.y, z: p.z + dz * 0.8 }, R: { x: p.x + dz * 0.95, y: p.y, z: p.z - dx * 0.95 } };
     case 'brecher': return { in: { x: p.x - dx * 0.95, y: p.y, z: p.z - dz * 0.95 }, out: { x: p.x + dx * 0.95, y: p.y, z: p.z + dz * 0.95 } };
@@ -64,7 +68,7 @@ export function ports(p) {
   }
 }
 // storage silo (0.5.110): big round mouth, outlet at the front
-export const LAGER_REACH = 1.5, LAGER_DOCK = 1.1;
+export const LAGER_REACH = 1.5, LAGER_DOCK = 1.1, LAGER_TOP = 3.2;
 // smelting furnaces (0.5.110): ore → bars. A furnace collects ore and only melts when a full charge of ONE ore is there
 // (100 kg ore → 80 kg bars); it melts for `time` s and needs power while it does. Several furnaces side by side add up.
 export const OFEN = {
@@ -76,6 +80,7 @@ export const BAR_YIELD = 0.8;
 export const SMELT = { eisenerz: 'eisenbarren', kupfererz: 'kupferbarren', zinnerz: 'zinnbarren', bleierz: 'bleibarren', zinkerz: 'zinkbarren', nickelerz: 'nickelbarren', silbererz: 'silberbarren', golderz: 'goldbarren', platin: 'platinbarren' };
 export const BARS = new Set(Object.values(SMELT));
 export const MERGE_REACH = 1.1, MERGE_DOCK = 0.8; // merger mouth: belts end 0.8 m from its centre
+export const HOPPER_TOP = 0.9, TOP_DOCK = 0.45; // mouth height of hoppers filled from above; belts to them end 0.45 m before the middle
 export const HOPPER_REACH = 1.25, HOPPER_DOCK = 0.8; // an output ending within 1.25 m of the hopper centre drops into its mouth; belts built to it stop 0.8 m short
 export const PIT_REACH = 2.0;   // a belt/output ending within 2 m of the pit centre drops onto its grate
 export const PIT_DOCK = 0.8;    // docked belts end 0.8 m from the centre, over the grate
@@ -148,7 +153,7 @@ export class Logistics {
       const pi = ports(q).in; if (!pi) continue;
       for (const i of pi.alt ? [pi, pi.alt] : [pi]) {
         const d = Math.hypot(i.x - o.x, i.z - o.z), r = i.r || bd;
-        if (d < r && Math.abs(i.y - o.y) < 0.8 && d < (best ? best.d : 99)) best = { node: q, d };
+        if (d < r && (i.top ? o.y > i.y - 0.35 && o.y < i.y + 2 : Math.abs(i.y - o.y) < 0.8) && d < (best ? best.d : 99)) best = { node: q, d };
       }
     }
     if (best) return best;
@@ -165,12 +170,12 @@ export class Logistics {
       if (best) return best;
     }
     // a hopper's outlet may drop onto any point of a belt (not onto one that feeds the hopper itself)
-    if (p.t === 'trichter' && key === 'out') {
+    if ((p.t === 'trichter' || (p.t === 'lager' && p.top)) && key === 'out') {
       for (const q of nodes) {
         if (q.t !== 'band') continue;
         const Q = ports(q), A = Q.in, E = Q.out, vx = E.x - A.x, vz = E.z - A.z, l2 = vx * vx + vz * vz;
         if (l2 < 0.01 || Math.abs(E.y - A.y) > 0.7 * Math.sqrt(l2)) continue;       // steep belts take no side feeding
-        if (Math.hypot(E.x - p.x, E.z - p.z) < HOPPER_REACH + 0.15) continue;      // that belt delivers into this hopper
+        if (p.t === 'trichter' && Math.hypot(E.x - p.x, E.z - p.z) < HOPPER_REACH + 0.15) continue;      // that belt delivers into this hopper
         const t = ((o.x - A.x) * vx + (o.z - A.z) * vz) / l2; if (t < 0 || t > 1) continue;
         const d = Math.hypot(A.x + vx * t - o.x, A.z + vz * t - o.z), yAt = A.y + (E.y - A.y) * t;
         if (d < 0.6 && Math.abs(yAt - o.y) < 0.6 && (!best || d < best.d)) best = { node: q, d, mid: true };

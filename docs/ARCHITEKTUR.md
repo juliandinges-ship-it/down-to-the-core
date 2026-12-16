@@ -69,3 +69,6 @@ Kettenglieder, Räder und Laufrollen sind Thin Instances je einer Vorlage (`driv
 
 ## Schattenfilter (0.5.140)
 `src/render/schatten.js` hängt sich in `getCustomRenderList` der Schattenkarte: je Stufe werden nur Werfer gezeichnet, deren Hüllkugel die Fläche der Stufe berührt, kleine nur in der Nähe (`SMALL`). Die Werferliste selbst nie leeren, das baut alle Shader neu; zum Abschalten `shadowFilter.off(true)`.
+
+## Von oben befüllen (0.5.141)
+Neue `trichter` und `lager` bekommen beim Aufstellen `p.top = 1`; `ports()` liefert dann die hohe Öffnung (`HOPPER_TOP`, `LAGER_TOP`, `in.top`) und beim Silo den Ausgang in der Mitte. `targetOf` nimmt bei `in.top` nur Ausgänge an, die nicht tiefer als 0,35 m unter der Öffnung liegen. Ohne `p.top` gelten die alten Anschlüsse und Modelle (`opts.low`). `Builder.siloSnap` = Einrasten über Gleis/Band, `updateBecherTop` = passende Höhe neben einem Silo. Modelle: `src/render/maschinen2.js` (`tower`, `sorter`, `splitter`, `merger`, `furnace`), Rauch `makeSmoke`, Bedingung `melting(p)`.

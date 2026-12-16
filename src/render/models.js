@@ -2,6 +2,7 @@
 import { buildBelt } from './belt.js';
 import { buildBecherwerk } from './becher.js';
 import { buildTrichter, buildSieb, buildBrecher } from './maschinen.js';
+import { MOVING2, buildMachine2 } from './maschinen2.js';
 import { buildSrad, buildSradGhost } from './srad.js';
 import { box, cyl, sphere, addCaster } from './geo.js';
 import { M, pbr } from './materials.js';
@@ -531,88 +532,9 @@ export function buildLogistics(scene, type, ghost, opts = {}) {
   if (type === 'trichter') return buildTrichter(scene, ghost, opts); // excavator look, see maschinen.js
   if (type === 'sieb') return buildSieb(scene, ghost);
   if (type === 'brecher') return buildBrecher(scene, ghost);
+  if (MOVING2.has(type)) return buildMachine2(scene, type, ghost, opts);
   const root = new BABYLON.TransformNode('pl_' + type, scene);
-  if (type === 'sortierer2' || type === 'sortierer3') {
-    // sorter in the crusher's style (0.5.107): short belt on a steel stand, orange scanner hood with a window strip over it,
-    // air-jet bar after the hood, control cabinet at the back, chutes to the side outputs (R = +x, L = −x).
-    const O = crushPaint(false), D = m.steelDark, S = m.steel;
-    for (const sx of [-0.42, 0.42]) {
-      for (const z of [0.7, -0.7]) box('oLeg', 0.1, 0.42, 0.12, root, [sx, 0.21, z], g(D), null, cast);
-      box('oRail', 0.08, 0.12, 1.6, root, [sx, 0.44, 0], g(galvMat), null, cast);
-    }
-    box('oStr', 0.78, 0.06, 0.06, root, [0, 0.15, 0], g(D), null, cast);
-    box('oBelt', 0.66, 0.04, 1.58, root, [0, 0.49, 0], g(beltMat), null, cast);
-    for (const z of [-0.79, 0.79]) cyl('oDrum', 0.14, 0.14, 0.7, root, [0, 0.44, z], g(S), [0, 0, Math.PI / 2], 12, cast);
-    // scanner hood over the first half
-    box('oHoodT', 0.92, 0.05, 0.62, root, [0, 1.0, -0.25], g(O), null, cast);
-    for (const sx of [-0.45, 0.45]) box('oHoodS', 0.04, 0.5, 0.62, root, [sx, 0.76, -0.25], g(O), null, cast);
-    box('oWin', 0.02, 0.14, 0.4, root, [0.47, 0.82, -0.25], g(glassMat()), null, cast);
-    box('oLamp', 0.6, 0.04, 0.08, root, [0, 0.96, -0.25], g(sortLampMat()), null, false);
-    // air-jet bar with nozzles
-    box('oJet', 0.86, 0.08, 0.08, root, [0, 0.66, 0.25], g(S), null, cast);
-    for (let k = -3; k <= 3; k++) cyl('oNoz', 0.03, 0.03, 0.08, root, [k * 0.1, 0.6, 0.25], g(D), null, 6, cast);
-    // control cabinet at the back
-    box('oCab', 0.5, 0.55, 0.22, root, [0, 0.98, -0.72], g(O), null, cast);
-    box('oCabD', 0.4, 0.4, 0.02, root, [0, 0.98, -0.84], g(D), null, cast);
-    // side chutes
-    box('oChuteR', 0.45, 0.04, 0.42, root, [0.66, 0.38, 0.3], g(D), [0, 0, -0.45], cast);
-    for (const z of [0.1, 0.5]) box('oChuteRW', 0.45, 0.08, 0.03, root, [0.66, 0.42, z], g(D), [0, 0, -0.45], cast);
-    if (type === 'sortierer3') {
-      box('oChuteL', 0.45, 0.04, 0.42, root, [-0.66, 0.38, 0.3], g(D), [0, 0, 0.45], cast);
-      for (const z of [0.1, 0.5]) box('oChuteLW', 0.45, 0.08, 0.03, root, [-0.66, 0.42, z], g(D), [0, 0, 0.45], cast);
-    }
-  } else if (type === 'zusammen') {
-    // merger (0.5.109): round collecting funnel on a short stand, outlet chute at the front (+z) – belts end over the mouth from any side
-    const O = crushPaint(false), D = m.steelDark, S = m.steel;
-    for (const [x, z] of [[-0.4, -0.4], [0.4, -0.4], [-0.4, 0.4], [0.4, 0.4]]) box('zLeg', 0.07, 0.6, 0.07, root, [x, 0.3, z], g(D), null, cast);
-    box('zRing', 0.9, 0.05, 0.05, root, [0, 0.35, -0.4], g(D), null, cast); box('zRing', 0.9, 0.05, 0.05, root, [0, 0.35, 0.4], g(D), null, cast);
-    const fun = cyl('zFun', 1.9, 0.5, 0.5, root, [0, 0.85, 0], g(O), null, 24, cast); fun.material.backFaceCulling = false;
-    cyl('zRim', 1.95, 1.95, 0.06, root, [0, 1.1, 0], g(S), null, 24, cast);
-    box('zChute', 0.4, 0.08, 0.7, root, [0, 0.52, 0.6], g(D), [0.2, 0, 0], cast);
-    for (const sx of [-0.2, 0.2]) box('zChuteW', 0.03, 0.1, 0.7, root, [sx, 0.58, 0.6], g(D), [0.2, 0, 0], cast);
-  } else if (type === 'lager') {
-    // storage silo (0.5.110): round steel tank on four legs, conical mouth on top, outlet chute at the front (+z)
-    const O = crushPaint(false), D = m.steelDark, S = m.steel;
-    for (const [x, z] of [[-0.9, -0.9], [0.9, -0.9], [-0.9, 0.9], [0.9, 0.9]]) box('lLeg', 0.14, 1.0, 0.14, root, [x, 0.5, z], g(D), null, cast);
-    for (const y of [0.35, 0.8]) for (const s2 of [-1, 1]) { box('lBr', 1.8, 0.07, 0.07, root, [0, y, s2 * 0.9], g(D), null, cast); box('lBr', 0.07, 0.07, 1.8, root, [s2 * 0.9, y, 0], g(D), null, cast); }
-    cyl('lBody', 2.1, 2.1, 1.6, root, [0, 1.8, 0], g(O), null, 28, cast);
-    for (const y of [1.3, 1.8, 2.3]) cyl('lBand', 2.16, 2.16, 0.07, root, [0, y, 0], g(S), null, 28, cast);
-    const cone = cyl('lCone', 3.0, 2.1, 0.7, root, [0, 2.95, 0], g(O), null, 28, cast); cone.material.backFaceCulling = false;
-    cyl('lRim', 3.05, 3.05, 0.06, root, [0, 3.3, 0], g(S), null, 28, cast);
-    cyl('lFun', 1.0, 1.0, 0.5, root, [0, 0.82, 0], g(D), null, 12, cast);
-    box('lChute', 0.5, 0.1, 0.9, root, [0, 0.55, 1.0], g(D), [0.25, 0, 0], cast);
-    for (const sx of [-0.25, 0.25]) box('lChuteW', 0.04, 0.14, 0.9, root, [sx, 0.62, 1.0], g(D), [0.25, 0, 0], cast);
-    box('lGauge', 0.12, 0.9, 0.05, root, [0, 1.8, 1.07], g(glassMat()), null, false);
-  } else if (type === 'ofen1' || type === 'ofen2' || type === 'ofen3') {
-    // smelting furnace (0.5.110), three sizes: dark brick body, glowing mouth at the front, chimney, feed chute at the back (−z)
-    const k = type === 'ofen1' ? 1 : type === 'ofen2' ? 1.35 : 1.8, D = m.steelDark, S = m.steel;
-    box('fBase', 1.5 * k, 0.2, 1.5 * k, root, [0, 0.1, 0], g(D), null, cast);
-    box('fBody', 1.3 * k, 1.1 * k, 1.3 * k, root, [0, 0.2 + 0.55 * k, 0], g(furnMat()), null, cast);
-    box('fTop', 1.4 * k, 0.1, 1.4 * k, root, [0, 0.25 + 1.1 * k, 0], g(S), null, cast);
-    box('fMouth', 0.55 * k, 0.4 * k, 0.05, root, [0, 0.55 * k, 0.66 * k], g(sortLampMat()), null, false);
-    box('fDoor', 0.7 * k, 0.55 * k, 0.04, root, [0, 0.55 * k, 0.69 * k], g(D), null, cast);
-    cyl('fChim', 0.4 * k, 0.32 * k, 1.1 * k, root, [0.35 * k, 0.8 + 1.1 * k, -0.3 * k], g(S), null, 12, cast);
-    cyl('fChimTop', 0.5 * k, 0.5 * k, 0.08, root, [0.35 * k, 1.38 + 1.1 * k, -0.3 * k], g(D), null, 12, cast);
-    for (const x of [-0.5, 0.5]) cyl('fPipe', 0.06, 0.06, 1.0 * k, root, [x * k, 0.6 * k + 0.25, 0.7 * k], g(S), null, 8, cast);
-    box('fIn', 0.55, 0.06, 0.7, root, [0, 0.55 * k, -0.95 * k], g(D), [-0.25, 0, 0], cast);
-    for (const sx of [-0.27, 0.27]) box('fInW', 0.03, 0.12, 0.7, root, [sx, 0.6 * k, -0.95 * k], g(D), [-0.25, 0, 0], cast);
-    box('fOut', 0.5, 0.06, 0.6, root, [0, 0.3, 0.95 * k], g(D), [0.25, 0, 0], cast);
-    box('fCab', 0.35, 0.5, 0.2, root, [-0.55 * k, 0.5, 0.68 * k], g(crushPaint(false)), null, cast);
-  } else if (type === 'teiler') {
-    // splitter (0.5.109): orange box on four legs, input chute at the back (−z), outlets straight on (+z) and right (+x), sorting flap on top
-    const O = crushPaint(false), D = m.steelDark, S = m.steel;
-    for (const sx of [-0.4, 0.4]) for (const z of [-0.4, 0.4]) box('tLeg', 0.08, 0.5, 0.08, root, [sx, 0.25, z], g(D), null, cast);
-    box('tBody', 0.9, 0.5, 0.9, root, [0, 0.72, 0], g(O), null, cast);
-    box('tTop', 0.96, 0.05, 0.96, root, [0, 1.0, 0], g(S), null, cast);
-    box('tFlap', 0.06, 0.05, 0.6, root, [0.12, 1.06, 0], g(D), [0, 0.5, 0], cast);
-    cyl('tKnob', 0.16, 0.16, 0.1, root, [-0.25, 1.08, 0.2], g(D), null, 10, cast);
-    box('tIn', 0.4, 0.06, 0.55, root, [0, 0.72, -0.7], g(D), [-0.25, 0, 0], cast);
-    for (const sx of [-0.2, 0.2]) box('tInW', 0.03, 0.12, 0.55, root, [sx, 0.76, -0.7], g(D), [-0.25, 0, 0], cast);
-    box('tOut', 0.36, 0.05, 0.5, root, [0, 0.5, 0.68], g(D), [0.25, 0, 0], cast);
-    box('tOutR', 0.5, 0.05, 0.36, root, [0.68, 0.5, 0], g(D), [0, 0, -0.25], cast);
-    for (const sx of [-0.18, 0.18]) box('tOutW', 0.03, 0.1, 0.5, root, [sx, 0.54, 0.68], g(D), [0.25, 0, 0], cast);
-    for (const z of [-0.18, 0.18]) box('tOutRW', 0.5, 0.1, 0.03, root, [0.68, 0.54, z], g(D), [0, 0, -0.25], cast);
-  } else if (type === 'pumpe') {
+  if (type === 'pumpe') {
     box('pBase', 0.8, 0.08, 0.5, root, [0, 0.04, 0], g(m.steelDark), null, cast);
     cyl('pMotor', 0.32, 0.32, 0.5, root, [-0.15, 0.3, 0], g(pwrMat()), [0, 0, Math.PI / 2], 14, cast);
     cyl('pHousing', 0.36, 0.36, 0.2, root, [0.25, 0.3, 0], g(m.steelDark), [0, 0, Math.PI / 2], 14, cast);

@@ -7,7 +7,7 @@ import { makeBuckets } from '../render/becher.js';
 import { makeMover, MOVING } from '../render/maschinen.js';
 import { isSrad, SRAD, fieldCheck, oldPit, fieldLoop, toWorld, sradOut } from './srad.js';
 import { RAIL, isTrack, isVehicle, openEnds, placeFrom, pieceLen, pointAt, nearest, connectedTrack, buildNet, railLeg, railLegTo } from './rails.js';
-import { ports, capOf, PIT_REACH, PIT_DOCK, HOPPER_REACH, HOPPER_DOCK, MERGE_REACH, MERGE_DOCK, LAGER_REACH, LAGER_DOCK } from './logistics.js';
+import { ports, capOf, PIT_REACH, PIT_DOCK, HOPPER_REACH, HOPPER_DOCK, MERGE_REACH, MERGE_DOCK, LAGER_REACH, LAGER_DOCK, HOPPER_TOP, TOP_DOCK } from './logistics.js';
 const LIFT_EDGE = 1.15; // a belt leaving a lift top starts this far from the shaft centre
 import { PLACEABLES as PL_ALL } from '../data/catalog.js';
 import { PortView, PORT_COL } from '../render/portview.js';
@@ -99,7 +99,7 @@ export class Builder {
   spawn(p) {
     const J = p.t === 'band' ? this.beltJoints(p) : {};
     const legs = p.t === 'band' && !p.steil ? this.beltLegs(p) : undefined;
-    const node = buildPlaceable(this.scene, p.t, { h: p.h, lg: p.lg, len: p.len, r: p.r, a: p.a, steil: p.steil, heavy: p.heavy, legs, p, ...J });
+    const node = buildPlaceable(this.scene, p.t, { h: p.h, lg: p.lg, len: p.len, r: p.r, a: p.a, steil: p.steil, heavy: p.heavy, legs, p, low: !p.top, ...J });
     // static objects: parts merged per material (fewer draw calls), world matrix frozen
     const isStatic = STATIC_TYPES.has(p.t);
     if (isStatic) mergeUnder(node, true);
@@ -112,10 +112,13 @@ export class Builder {
     if (p.t === 'stuetze') { o.collider = { x: p.x, z: p.z, r: 0.12, prop: true }; this.col.push(o.collider); }
     if (p.t === 'tbm') { o.collider = { x: p.x, z: p.z, r: 1.4, prop: true }; this.col.push(o.collider); }
     if (isSrad(p.t)) { o.collider = { seg: [p.x, p.z, p.x, p.z + 0.1], r: SRAD[p.t].half, maxY: 0, minY: 0, prop: true }; const u = sradOut(p), T = toWorld(p, SRAD[p.t].beltV - 0.2, SRAD[p.t].zT); o.colliders = [{ seg: [T[0], T[1], u.x, u.z], r: 0.6, maxY: p.ry + 1, minY: -1e6, prop: true }]; this.col.push(o.collider, ...o.colliders); }
-    if (MOVING.has(p.t) && this.scene) { o.mover = makeMover(this.scene, p.t); o.mover.root.parent = node; }
+    if (MOVING.has(p.t) && this.scene) { o.mover = makeMover(this.scene, p.t, p); o.mover.root.parent = node; }
     if (p.t === 'becherwerk' && this.scene) { o.buckets = makeBuckets(this.scene, p.len); o.buckets.root.parent = node; }
     if (p.t === 'becherwerk') { o.collider = { x: p.x, z: p.z, r: 0.6, prop: true }; this.col.push(o.collider); }
-    if (['trichter', 'sieb', 'pumpe', 'luefter', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'].includes(p.t)) { o.collider = { x: p.x, z: p.z, r: p.t === 'brecher' ? 0.85 : p.t === 'lager' ? 1.5 : p.t === 'ofen1' ? 0.9 : p.t === 'ofen2' ? 1.2 : p.t === 'ofen3' ? 1.6 : 0.6, prop: true }; this.col.push(o.collider); }
+    if (p.t === 'lager' && p.top) { // four posts and the spout: carts, belts and you pass underneath
+      o.colliders = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => { const c = Math.cos(p.yaw), s = Math.sin(p.yaw), k = 0.88; return { x: p.x + (a * c + b * s) * k, z: p.z + (b * c - a * s) * k, r: 0.1, prop: true }; });
+      o.colliders.push({ seg: [p.x, p.z, p.x, p.z + 0.1], r: 0.3, minY: p.y - 2, maxY: p.y + 3, under: p.y + 1.5, prop: true }); for (const c of o.colliders) this.col.push(c);
+    } else if (['trichter', 'sieb', 'pumpe', 'luefter', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'].includes(p.t)) { o.collider = { x: p.x, z: p.z, r: p.t === 'brecher' ? 0.85 : p.t === 'lager' ? 1.5 : p.t === 'ofen1' ? 0.9 : p.t === 'ofen2' ? 1.2 : p.t === 'ofen3' ? 1.6 : 0.6, prop: true }; this.col.push(o.collider); }
     if (p.t === 'band') {
       // the belt is an obstacle: walk around it, jump over it or crouch underneath where there is room (pieces of ≤ 1.5 m follow its slope)
       o.colliders = p.steil ? [] : beltColliders(p); for (const c of o.colliders) this.col.push(c);
@@ -234,6 +237,7 @@ export class Builder {
       h = up ? Math.max(1.0, up.t + 0.08) : 2.4;
     }
     let yaw = it.id === 'leiter' ? camYaw : camYaw + this.rot;
+    if (it.id === 'lager') { const sn = this.siloSnap(aim); if (sn) { aim = { ...aim, x: sn.x, z: sn.z }; yaw = sn.yaw + Math.round((yaw - sn.yaw) / (Math.PI / 2)) * Math.PI / 2; } this.dockPt = sn ? { x: sn.x, y: aim.y, z: sn.z } : null; }
     // hopper: snaps to belt starts, free belt ends and (with a stand of the right height) to any point along a belt
     let lgS = 0;
     if (it.id === 'trichter') {
@@ -272,7 +276,7 @@ export class Builder {
     const legsOk = it.id !== 'eimerzug' || this.eimerLegsOk(aim.x, aim.y, aim.z, yaw);
     if (this.rails && (isTrack(it.id) || isVehicle(it.id))) return this.updateRail(it, count, aim, camYaw, px, py, pz);
     const own = this.canBuild(aim.x, aim.z);
-    const free = this.game.s.placed.every((p) => Math.hypot(p.x - aim.x, p.z - aim.z) > 0.45 || Math.abs(p.y - aim.y) > 1);
+    const free = this.game.s.placed.every((p) => (it.id === 'lager' && (p.t === 'band' || isTrack(p.t) || isVehicle(p.t))) || Math.hypot(p.x - aim.x, p.z - aim.z) > 0.45 || Math.abs(p.y - aim.y) > 1); // (a silo may stand over a belt or track)
     // depth rules: wind turbines only outside, geothermal plants only where the rock is hot
     const depthHere = this.grid.heightAt(aim.x, aim.z) - aim.y;
     const depthOk = (it.id === 'windrad' || it.id === 'solar') ? depthHere < 2.5 : it.id === 'geothermie' ? depthHere >= 1000 : true;
@@ -390,8 +394,8 @@ export class Builder {
         if (q.t === 'abwurf' || q.t === 'trichter' || q.t === 'zusammen' || q.t === 'lager') {
           // Annahme / hopper / merger: aim anywhere on (or next to) the grate or mouth – the belt ends over it, coming from whichever side the start is
           const R = q.t === 'abwurf' ? PIT_REACH : q.t === 'zusammen' ? MERGE_REACH : q.t === 'lager' ? LAGER_REACH : HOPPER_REACH, D = q.t === 'abwurf' ? PIT_DOCK : q.t === 'zusammen' ? MERGE_DOCK : q.t === 'lager' ? LAGER_DOCK : HOPPER_DOCK;
-          const d = Math.max(0, Math.hypot(i.x - E.x, i.z - E.z) - R) + Math.max(0, Math.abs(i.y - E.y) - 1.5);
-          if (d < bd) { const ax = S.x - i.x, az = S.z - i.z, al = Math.hypot(ax, az) || 1; bd = d; best = { x: i.x + ax / al * D, y: i.y, z: i.z + az / al * D, t: q.t }; }
+          const d = Math.max(0, Math.hypot(i.x - E.x, i.z - E.z) - R) + (i.top && E.y > q.y - 1 && E.y < i.y + 2 ? 0 : Math.max(0, Math.abs(i.y - E.y) - 1.5));
+          if (d < bd) { const ax = S.x - i.x, az = S.z - i.z, al = Math.hypot(ax, az) || 1; bd = d; best = { x: i.x + ax / al * (i.top ? TOP_DOCK : D), y: i.y, z: i.z + az / al * (i.top ? TOP_DOCK : D), t: q.t }; }
           continue;
         }
         const d = Math.hypot(i.x - E.x, i.z - E.z) + Math.max(0, Math.abs(i.y - E.y) - 1.5);
@@ -727,7 +731,7 @@ export class Builder {
     const cam = this.scene && this.scene.activeCamera, e = cam && cam.globalPosition;
     for (const o of this.objs) {
       if (o.buckets) { const p = o.p; let main = null, best = 0; for (const k in p.load || {}) if (p.load[k] > best) { best = p.load[k]; main = k; } o.buckets.step(dt, !!flow && flow.get(p) > 0, main && best > 0.5 && matFor ? matFor(main) : null, e); continue; }
-      if (o.mover) { const p = o.p; let main = null, best = 0, kg = 0; for (const k in p.load || {}) { kg += p.load[k]; if (p.load[k] > best) { best = p.load[k]; main = k; } } o.mover.step(dt, !!flow && flow.get(p) > 0, main && best > 0.5 && matFor ? matFor(main) : null, kg / Math.max(1, capOf(p))); continue; }
+      if (o.mover) { const p = o.p; let main = null, best = 0, kg = 0; for (const k in p.load || {}) { kg += p.load[k]; if (p.load[k] > best) { best = p.load[k]; main = k; } } o.mover.step(dt, !!flow && flow.get(p) > 0, main && best > 0.5 && matFor ? matFor(main) : null, kg / Math.max(1, capOf(p)), p, e); continue; }
       if (!o.rocks) continue;
       const p = o.p, rk = o.rocks.mesh;
       let main = null, best = 0, kg = 0; for (const k in (p && p.load) || {}) { kg += p.load[k]; if (p.load[k] > best) { best = p.load[k]; main = k; } }
@@ -871,6 +875,7 @@ export class Builder {
       let lg = Math.max(0, y - gy); if (lg < 0.12) lg = 0; if (lg > BELT_MAX_LEG) return null;
       return { x, y, z, yaw: yw, lg: Math.round(lg * 100) / 100, d, dock };
     };
+    const high = !skip || skip.top, dock = high ? TOP_DOCK : HOPPER_DOCK, drop = high ? HOPPER_TOP : 0.5; // (an older hopper that is moved keeps its low mouth)
     let best = null;
     const take = (c) => { if (c && (!best || c.d < best.d)) best = c; };
     for (const q of nodes) {
@@ -881,8 +886,8 @@ export class Builder {
         if (d < 1.8) take(make(x, P.in.y, z, q.yaw, d, q.t));
       }
       if (P.out && !this.logi.targetOf(q, nodes)) {
-        const x = P.out.x + dx * HOPPER_DOCK, z = P.out.z + dz * HOPPER_DOCK, d = Math.hypot(aim.x - x, aim.z - z);
-        if (d < 1.8) take(make(x, P.out.y - 0.5, z, q.yaw, d, q.t));
+        const x = P.out.x + dx * dock, z = P.out.z + dz * dock, d = Math.hypot(aim.x - x, aim.z - z), c = d < 1.8 ? make(x, P.out.y - drop, z, q.yaw, d, q.t) : null;
+        if (c && !(high && this.grid.solid(x, c.y + 0.25, z))) take(c); // (a belt end lying on the ground is too low to fill it from above)
       }
     }
     if (best) return best;
@@ -897,6 +902,14 @@ export class Builder {
       if (ul < 0.3) { const bl = Math.sqrt(l2); ux = vz / bl; uz = -vx / bl; } else { ux /= ul; uz /= ul; }
       take(make(cx - ux * 1.15, cy, cz - uz * 1.15, Math.atan2(ux, uz), perp, 'band'));
     }
+    return best;
+  }
+  // silo: its outlet goes exactly over the middle of a track or belt close by (they run through between its posts)
+  siloSnap(aim) {
+    let best = null;
+    for (const q of this.game.s.placed) { if ((q.t !== 'gleis' && q.t !== 'band') || q.steil || Math.abs(q.y - aim.y) > 0.8) continue;
+      const hl = (q.len || 2) / 2, dx = Math.sin(q.yaw), dz = Math.cos(q.yaw), t = Math.max(-hl, Math.min(hl, (aim.x - q.x) * dx + (aim.z - q.z) * dz)), x = q.x + dx * t, z = q.z + dz * t, d = Math.hypot(aim.x - x, aim.z - z);
+      if (d < 0.9 && (!best || d < best.d)) best = { x, z, yaw: q.yaw, d }; }
     return best;
   }
   startMove(index) {
@@ -923,7 +936,7 @@ export class Builder {
     this.reason = !own ? 'buildArea' : !floor ? 'notFloor' : !stand ? 'noStand' : !reach ? 'tooFar' : !free ? 'occupied' : '';
     if (!this.ghost || this.ghostType !== 'trichter' || Math.abs(this.ghostH - lg) > 0.05) {
       this.clearGhost();
-      this.ghost = buildPlaceable(this.scene, 'trichter', { ghostMat: this.ghostOk, lg });
+      this.ghost = buildPlaceable(this.scene, 'trichter', { ghostMat: this.ghostOk, lg, low: !p.top });
       this.ghostType = 'trichter'; this.ghostH = lg;
     }
     this.ghost.setEnabled(true); this.ghost.position.set(A.x, A.y - 0.02, A.z); this.ghost.rotation.y = yaw;
@@ -945,7 +958,10 @@ export class Builder {
   // bucket elevator, 2nd step: the foot is set, the aimed height is where the head goes (shaft wall, a side tunnel, or the surface)
   updateBecherTop(it, count, aim) {
     const F = this.bechFoot;
-    const len = Math.round((aim.y - F.y) * 10) / 10;
+    let len = Math.round((aim.y - F.y) * 10) / 10;
+    // foot standing beside a silo: the elevator turns to it and gets just the height to fill it from above
+    const sl = this.game.s.placed.find((q) => q.t === 'lager' && q.top && Math.abs(q.y - F.y) < 1.5 && Math.hypot(q.x - F.x, q.z - F.z) > 1.5 && Math.hypot(q.x - F.x, q.z - F.z) < 2.4 && Math.hypot(q.x - aim.x, q.z - aim.z) < 2.2);
+    if (sl) { len = Math.max(3, Math.round((ports(sl).in.y + 0.1 - F.y) * 10) / 10); F.yaw = Math.atan2(sl.x - F.x, sl.z - F.z); }
     const fail = len < 3 ? 'bechMin' : len > BECHER_MAX ? 'bechMax' : !this.bechColumnFree(F.x, F.y, F.z, F.yaw, len) ? 'bechBlocked' : '';
     const shown = Math.max(3, Math.min(BECHER_MAX, len));
     this.valid = !fail && count >= len - 0.051 && this.canBuild(F.x, F.z);
