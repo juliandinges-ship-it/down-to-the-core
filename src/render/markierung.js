@@ -9,7 +9,7 @@ export function boundsOf(node) { // size of the object in its own (turned) frame
   const c = Math.cos(node.rotation.y), s = Math.sin(node.rotation.y), o = node.getAbsolutePosition(), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
   for (const m of node.getChildMeshes(false)) { if (!m.isEnabled() || !m.isVisible || m.hasThinInstances || /lump|beltBed|beltRock|mvHeap|mvStream|mvFlow/.test(m.name) || !m.getTotalVertices()) continue; m.computeWorldMatrix(true);
     for (const v of m.getBoundingInfo().boundingBox.vectorsWorld) { const x = v.x - o.x, z = v.z - o.z, p = [x * c - z * s, v.y - o.y, x * s + z * c]; for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); } } }
-  return lo[0] > hi[0] ? null : [lo, hi];
+  return lo[0] > hi[0] ? (node.metadata && node.metadata.bounds ? node.metadata.bounds.map((v) => v.slice()) : null) : [lo, hi];
 }
 export function makeHoverFrame(scene) {
   if (!scene) return { show() {} };

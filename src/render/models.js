@@ -9,6 +9,7 @@ import { M, pbr } from './materials.js';
 import { wear } from './wear.js';
 import { hasModel, place, localPoint } from './library.js';
 import { pieceLen, pointAt } from '../game/rails.js';
+import { buildLore, buildLok, buildTrackMeshes } from './bahn.js';
 
 // Tool node: grip at origin, tool extends along local -y.
 export function buildTool(id, scene, name = 'tool') {
@@ -548,18 +549,6 @@ export function buildLogistics(scene, type, ghost, opts = {}) {
   return root;
 }
 
-// ---- mine railway (procedural) ----
-let railMats = null;
-function railMat() {
-  if (!railMats) railMats = {
-    sleeper: wear(pbr('railSleeper', { color: '#5a4632', roughness: 0.95 }), 'wood'),
-    rail: wear(pbr('railSteel', { color: '#6d6a66', metallic: 0.85, roughness: 0.38 }), 'steel'),
-    tub: wear(pbr('loreTub', { color: '#4f5a52', metallic: 0.55, roughness: 0.6 }), 'paint'),
-    loco: wear(pbr('locoPaint', { color: '#c8551d', metallic: 0.3, roughness: 0.5 }), 'paint'),
-    fill: pbr('loreFill', { color: '#6b5a48', roughness: 1 }),
-  };
-  return railMats;
-}
 // merge the parts of one object per material, keep the result under the root (one draw call per material)
 // tilt of a belt piece: rise h (m) over its horizontal length len; built = length the model was built with
 export function setBeltSlope(root, h, len = 2, built = len) {
@@ -581,47 +570,15 @@ export function mergeUnder(root, cast) {
     if (cast) addCaster(merged);
   }
 }
+// ---- mine railway: see bahn.js ----
 export function buildRail(scene, type, ghost, h = 0, opts = {}) {
-  const R = railMat(), m = M(), cast = !ghost, g = (x) => ghost || x;
-  const root = new BABYLON.TransformNode('pl_' + type, scene);
-  if (type === 'gleis' || type === 'gleis_kurve') {
-    const p = { t: type, x: 0, y: 0, z: 0, yaw: 0, h, len: opts.len, r: opts.r, a: opts.a }, L = pieceLen(p);
-    const at = (sv) => pointAt(p, sv);
-    // sleepers every 0.5 m
-    for (let sv = 0.25; sv < L; sv += 0.5) { const P = at(sv); box('slp', 1.15, 0.1, 0.2, root, [P.x, P.y + 0.05, P.z], g(R.sleeper), [0, P.yaw, 0], cast); }
-    // two rails from short straight segments
-    const n = type === 'gleis' ? 1 : Math.max(4, Math.ceil(L / 0.5));
-    for (const side of [-0.38, 0.38]) for (let i = 0; i < n; i++) {
-      const A = at(L * i / n), B = at(L * (i + 1) / n);
-      const off = (P) => [P.x + side * Math.cos(P.yaw), P.y + 0.15, P.z - side * Math.sin(P.yaw)];
-      const a = off(A), b = off(B), dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], len = Math.hypot(dx, dy, dz);
-      box('rail', 0.07, 0.1, len + 0.02, root, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], g(R.rail), [-Math.atan2(dy, Math.hypot(dx, dz)), Math.atan2(dx, dz), 0], cast);
-    }
-    if (!ghost) mergeUnder(root, cast);
-    return root;
-  }
-  // wheels + chassis shared by cart and loco (origin = rail top centre, front = +z)
-  for (const z of [-0.45, 0.45]) for (const x of [-0.38, 0.38]) cyl('wheel', 0.34, 0.34, 0.08, root, [x, 0.17 + 0.15, z], g(m.steelDark), [0, 0, Math.PI / 2], 12, cast);
-  box('chassis', 0.85, 0.12, 1.4, root, [0, 0.42, 0], g(m.steelDark), null, cast);
-  for (const z of [-0.78, 0.78]) box('coupler', 0.12, 0.08, 0.16, root, [0, 0.42, z], g(m.steel), null, cast);
-  if (type === 'lore') {
-    box('tubBottom', 0.9, 0.06, 1.3, root, [0, 0.52, 0], g(R.tub), null, cast);
-    for (const x of [-0.47, 0.47]) box('tubSide', 0.05, 0.55, 1.3, root, [x, 0.78, 0], g(R.tub), [0, 0, x > 0 ? -0.18 : 0.18], cast);
-    for (const z of [-0.66, 0.66]) box('tubEnd', 1.05, 0.55, 0.05, root, [0, 0.78, z], g(R.tub), null, cast);
-    if (!ghost) {
-      const fill = box('loreFill', 0.95, 0.4, 1.25, root, [0, 0.62, 0], R.fill, null, false);
-      fill.metadata = { keep: true }; fill.isVisible = false;
-      mergeUnder(root, cast);
-      root.metadata = { fill };
-    }
-    return root;
-  }
-  // locomotive: low body, driver's cab at the back, headlight in front
-  box('locoBody', 0.9, 0.55, 1.0, root, [0, 0.76, 0.2], g(R.loco), null, cast);
-  box('locoCab', 0.9, 0.85, 0.5, root, [0, 0.9, -0.45], g(R.loco), null, cast);
-  box('locoRoof', 1.0, 0.06, 0.65, root, [0, 1.36, -0.45], g(m.steelDark), null, cast);
-  box('locoGrille', 0.6, 0.3, 0.02, root, [0, 0.8, 0.71], g(m.steelDark), null, cast);
-  const lamp = cyl('locoLamp', 0.16, 0.16, 0.08, root, [0, 1.12, 0.71], g(m.lampOn || m.steel), [Math.PI / 2, 0, 0], 10, false);
-  if (!ghost) { lamp.metadata = { keep: true }; mergeUnder(root, cast); root.metadata = { lamp }; }
+  if (type === 'lore') return buildLore(scene, ghost);
+  if (type === 'lok') return buildLok(scene, ghost);
+  // track: placed pieces are drawn together (makeTrackLayer), the piece itself is only an empty node; the preview is a single piece
+  const root = new BABYLON.TransformNode('pl_' + type, scene), p = { t: type, x: 0, y: 0, z: 0, yaw: 0, h, len: opts.len, r: opts.r, a: opts.a };
+  if (ghost) { for (const m of buildTrackMeshes(scene, [p], ghost, 'vorschau')) m.parent = root; return root; }
+  const L = pieceLen(p), lo = [1e9, 0.02, 1e9], hi = [-1e9, Math.max(0, h) + 0.22, -1e9];
+  for (let i = 0; i <= 8; i++) { const P = pointAt(p, L * i / 8); for (const s of [-0.6, 0.6]) { const x = P.x + s * Math.cos(P.yaw), z = P.z - s * Math.sin(P.yaw); lo[0] = Math.min(lo[0], x); hi[0] = Math.max(hi[0], x); lo[2] = Math.min(lo[2], z); hi[2] = Math.max(hi[2], z); } }
+  root.metadata = { bounds: [lo, hi] };
   return root;
 }

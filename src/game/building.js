@@ -4,6 +4,7 @@ import { addCaster, removeCaster } from '../render/geo.js';
 import { PLACEABLES } from '../data/catalog.js';
 import { makeBed, makeRocks, arcOf, beltSize, ARC } from '../render/belt.js';
 import { makeHoverFrame } from '../render/markierung.js';
+import { makeTrackLayer } from '../render/bahn.js';
 import { TOWER } from '../render/maschinen2.js';
 import { makeBuckets } from '../render/becher.js';
 import { makeMover, MOVING } from '../render/maschinen.js';
@@ -734,6 +735,7 @@ export class Builder {
   }
   // hide objects far away from the player (underground they are never visible from afar anyway)
   cull(px, py, pz) {
+    if (this.track) this.track.cull(px, py, pz);
     for (const o of this.objs) {
       const far = o.p && o.p.t === 'windrad' ? 260 : o.p && isSrad(o.p.t) ? 400 : 110;
       const vis = Math.hypot(o.node.position.x - px, o.node.position.y - py, o.node.position.z - pz) < far;
@@ -746,19 +748,22 @@ export class Builder {
   }
   // carts and locos follow their logical position; cart shows its load
   syncRail() {
+    if (this.scene) { this.track = this.track || makeTrackLayer(this.scene, () => this.onTrackChange && this.onTrackChange()); this.track.sync(this.game.s.placed); }
     for (const o of this.objs) {
       const p = o.p; if (!p || !isVehicle(p.t)) continue;
       o.node.position.set(p.x, p.y + 0.05, p.z); o.node.rotation.y = p.yaw;
+      const q = this.rails && this.rails.pos && this.rails.pos.get(p), pc = q && this.rails.net.pcs[q.k]; // nose up / down on a slope
+      o.node.rotation.x = pc ? -Math.atan((pc.p.h || 0) / pc.len * q.dir) : 0;
       // solid body along the cart (you can no longer walk through it)
       if (!o.collider) { o.collider = { seg: [0, 0, 0, 0], r: 0.5, maxY: 0, minY: 0, prop: true }; this.col.push(o.collider); }
       const hx = Math.sin(p.yaw) * 0.55, hz = Math.cos(p.yaw) * 0.55;
       o.collider.seg = [p.x - hx, p.z - hz, p.x + hx, p.z + hz]; o.collider.maxY = p.y + 1.2; o.collider.minY = p.y - 1.6;
       o.collider.off = !!(this.pushing && this.pushing.has(p));
       const md = o.node.metadata;
-      if (md && md.fill) {
-        let l = 0; for (const k in p.load || {}) l += p.load[k];
-        const f = Math.min(1, l / RAIL.cartCap);
-        md.fill.isVisible = f > 0.01; md.fill.scaling.y = Math.max(0.05, f); md.fill.position.y = 0.55 + 0.2 * f;
+      if (md && md.load) md.load(p.load, RAIL.cartCap);
+      if (md && md.roll) { // wheels turn by the distance driven along the vehicle's heading
+        const q = o.last || (o.last = [p.x, p.z]), d = (p.x - q[0]) * Math.sin(p.yaw) + (p.z - q[1]) * Math.cos(p.yaw);
+        q[0] = p.x; q[1] = p.z; if (Math.abs(d) < 1) md.roll(d);
       }
     }
   }

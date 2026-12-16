@@ -5,6 +5,7 @@ import { VoxelGrid } from './world/voxel.js';
 import { TerrainRenderer } from './world/terrain.js';
 import { buildWorldBuildings } from './world/buildings.js';
 import { buildNature, loadNatureModels } from './world/nature.js';
+import { onTrack } from './render/bahn.js';
 import { initMaterials, M, canvasTexture } from './render/materials.js';
 import { setWearQuality } from './render/wear.js';
 import { loadBarrowModels } from './render/models.js';
@@ -194,6 +195,7 @@ async function buildGame(state) {
   try { natureModels = await loadNatureModels(scene); } catch (e) { console.warn('nature models failed, using procedural trees', e); }
   const meshesBeforeNature = new Set(scene.meshes);
   const nature = buildNature(scene, gen, colliders, B.colliders, settings.quality, natureModels, terrain.mat, grid);
+  if (nature.setNoGrass) nature.setNoGrass((x, z) => onTrack(state.placed, x, z));
   // building lights don't reach grass/trees (saves per-pixel light work; those materials use max. 3 lights: sun, sky, head lamp)
   for (const l of lights) if (l.light && nature.lightLimited) l.light.excludedMeshes.push(...nature.lightLimited);
 
@@ -391,6 +393,7 @@ async function buildGame(state) {
     if (ev.type === 'goal') { ui.toast(`✓ ${t('goalDone')}${ev.goal.reward ? ' · +' + eur(ev.goal.reward) : ''}`, 'good'); sfx.coins(); }
   });
   const builder = new Builder(scene, grid, game, colliders);
+  builder.onTrackChange = () => nature.grassDirty && nature.grassDirty(); // no grass through new ballast, grass back after removing track
   const sradFx = makeSradFx({ scene, builder, mkPS, matColor, audio: sfxOut, quality: () => settings.quality, driver: (seat, parent) => loadDriver(scene, seat, parent) });
   builder.checkSupport(game); // hoppers from older saves get their stand down to the ground
   const oreScan = new OreScan(scene);
@@ -425,9 +428,9 @@ async function buildGame(state) {
     { id: 'normal', de: 'Normal', en: 'Normal', on() {}, off() {} },
     { id: 'shadows', de: 'ohne Schatten', en: 'no shadows', on() { shadowsOff(true); }, off() { shadowsOff(false); } },
     { id: 'nature', de: 'ohne Gras/Bäume', en: 'no grass/trees', on() { for (const m of natureMeshes) m.setEnabled(false); }, off() { for (const m of natureMeshes) m.setEnabled(true); } },
-    { id: 'built', de: 'ohne deine Bauten', en: 'without your buildings', on() { for (const o of builder.objs) o.node.setEnabled(false); }, off() { for (const o of builder.objs) o.node.setEnabled(true); builder.cull(ctrl.x, ctrl.y, ctrl.z); } },
+    { id: 'built', de: 'ohne deine Bauten', en: 'without your buildings', on() { for (const o of builder.objs) o.node.setEnabled(false); builder.track && builder.track.show(false); }, off() { for (const o of builder.objs) o.node.setEnabled(true); builder.cull(ctrl.x, ctrl.y, ctrl.z); } },
     { id: 'post', de: 'ohne Bildeffekte', en: 'no picture effects', on() { scene.postProcessesEnabled = false; }, off() { scene.postProcessesEnabled = true; } },
-    { id: 'bare', de: 'nur Gelände', en: 'terrain only', on() { shadowsOff(true); for (const m of natureMeshes) m.setEnabled(false); for (const o of builder.objs) o.node.setEnabled(false); }, off() { shadowsOff(false); for (const m of natureMeshes) m.setEnabled(true); for (const o of builder.objs) o.node.setEnabled(true); builder.cull(ctrl.x, ctrl.y, ctrl.z); } },
+    { id: 'bare', de: 'nur Gelände', en: 'terrain only', on() { shadowsOff(true); for (const m of natureMeshes) m.setEnabled(false); for (const o of builder.objs) o.node.setEnabled(false); builder.track && builder.track.show(false); }, off() { shadowsOff(false); for (const m of natureMeshes) m.setEnabled(true); for (const o of builder.objs) o.node.setEnabled(true); builder.cull(ctrl.x, ctrl.y, ctrl.z); } },
   ];
   let perfInst = null, gpuInst = null, cpuMs = 0; // (how long the processor and the graphics chip need per frame – shows which of the two is the brake)
   const startPerfTest = () => {

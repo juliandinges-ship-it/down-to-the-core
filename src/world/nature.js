@@ -351,7 +351,9 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
   const GR = quality === 'ultra' ? 40 : quality === 'hoch' ? 26 : quality === 'mittel' ? 20 : 16; // 0.5.123: smaller ring on hoch/mittel (grass+trees were ~300 draw calls / -37 % FPS)
   const CELL = quality === 'ultra' ? 0.38 : quality === 'hoch' ? 0.42 : 0.5, GDENS = quality === 'ultra' ? 1.6 : quality === 'hoch' ? 1.1 : 0.9;
   // grass grows on the property too (that is where you stand most of the time) – just not where it was dug away
+  let noGrass = null; // e.g. the ballast of the railway
   const grassBlocked = (x, z) => {
+    if (noGrass && noGrass(x, z)) return true;
     if (gen.pathDist(x, z) < 1.0) return true;
     for (const c of buildingColliders) if (x > c.minX - 1.8 && x < c.maxX + 1.8 && z > c.minZ - 1.8 && z < c.maxZ + 1.8) return true;
     const L = LAYOUT.lake; if (Math.hypot(x - L.x, z - L.z) < L.r + 0.8) return true;
@@ -442,6 +444,7 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
   return {
     lightLimited,
     grassDirty() { grassDirty = true; },
+    setNoGrass(fn) { noGrass = fn; grassDirty = true; },
     update(t, camPos, player) {
       const gp = player || camPos;
       if (grassDirty || Math.abs(gp.x - gcx) > 4 || Math.abs(gp.z - gcz) > 4) rebuildGrass(gp.x, gp.z);

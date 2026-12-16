@@ -27,6 +27,13 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.146 – Die Bahn neu gebaut
+- **Lore:** genietete Mulde auf Rahmen mit Radsätzen, Kupplungen und Puffern; die Räder drehen sich beim Fahren
+- **Ladung:** sichtbare Brocken, je nach Material anders (Farbe, Größe, Glanz) und je nach Menge höher
+- **Lok:** neue Akkulok mit Haube, Lüftungsschlitzen, Lampen, Fahrerstand und Dach; neigt sich wie die Loren an Steigungen
+- **Gleise:** Schotterbett mit losen Steinen, Holzschwellen, Unterlegplatten, Schrauben, Schienenprofil und Laschen; kein Gras mehr im Schotter
+- **Leistung:** weniger Zeichenaufrufe als vorher (alle Gleise eines 24-m-Feldes zusammengefasst, lose Steine nur in der Nähe), dafür deutlich mehr Dreiecke
+
 ### 0.5.145 – Ruhige Markierung, feinere Bleche am Schaufelradbagger
 - **Anvisieren:** kleine Eckwinkel statt heller Umrisse um jedes Einzelteil; am Schaufelradbagger keine Markierung mehr. Spart Zeichenaufrufe, Warnstreifen werden nicht mehr als helle Fläche übermalt
 - **Schaufelradbagger:** geformte Knotenbleche mit Schweißnaht und vier Schrauben statt glatter Vierecke, Zugleine mit Not-Halt-Schaltern am Abwurfausleger
