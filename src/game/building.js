@@ -2,7 +2,8 @@
 import { buildPlaceable, LADDER, LIFT, setLiftGeometry, setEimerGeometry, EIMER, mergeUnder, setBeltSlope } from '../render/models.js';
 import { addCaster, removeCaster } from '../render/geo.js';
 import { PLACEABLES } from '../data/catalog.js';
-import { makeBed, makeRocks } from '../render/belt.js';
+import { makeBed, makeRocks, arcOf, beltSize, ARC } from '../render/belt.js';
+import { TOWER } from '../render/maschinen2.js';
 import { makeBuckets } from '../render/becher.js';
 import { makeMover, MOVING } from '../render/maschinen.js';
 import { isSrad, SRAD, fieldCheck, oldPit, fieldLoop, toWorld, sradOut } from './srad.js';
@@ -38,13 +39,27 @@ function orientToNormal(node, n) {
 }
 
 // collision pieces of a belt: body from just under the rollers up to the belt surface (+0.5 m over p.y at the ports)
-export function beltColliders(p) {
-  const P = ports(p), A = P.in, E = P.out, L = Math.hypot(E.x - A.x, E.z - A.z), n = Math.max(1, Math.ceil(L / 1.5)), out = [];
+export function beltColliders(p, J = {}) {
+  const P = ports(p), l0 = p.len || 2, c = Math.sin(p.yaw || 0), d = Math.cos(p.yaw || 0), m = (p.h || 0) / l0, ci = J.cIn || 0, co = J.cOut || 0, out = [];
+  const A = { x: P.in.x + c * ci, y: P.in.y + m * ci, z: P.in.z + d * ci }, E = { x: P.out.x - c * co, y: P.out.y - m * co, z: P.out.z - d * co }, L = Math.hypot(E.x - A.x, E.z - A.z), n = Math.max(1, Math.ceil(L / 1.5));
+  // round bends: short straight pieces along the arc
+  for (const e of [0, 1]) { const Q = arcOf(J, e, l0, p.h || 0); if (!Q) continue; const k = Math.max(2, Math.ceil(Q.B / 0.5)), w = (t) => { const q = Q.at(t)([0, 0, 0], 1); return [p.x + q[0] * d + q[2] * c, p.y + q[1], p.z - q[0] * c + q[2] * d]; };
+    for (let i = 0; i < k; i++) { const a = w(i / k), b = w((i + 1) / k); out.push({ seg: [a[0], a[2], b[0], b[2]], r: p.heavy ? 0.52 : 0.34, maxY: Math.max(a[1], b[1]) + 0.03, under: Math.min(a[1], b[1]) - 0.16, belt: true }); } }
   for (let k = 0; k < n; k++) {
     const t0 = k / n, t1 = (k + 1) / n;
     const y0 = A.y + (E.y - A.y) * t0 + 0.5, y1 = A.y + (E.y - A.y) * t1 + 0.5;
     out.push({ seg: [A.x + (E.x - A.x) * t0, A.z + (E.z - A.z) * t0, A.x + (E.x - A.x) * t1, A.z + (E.z - A.z) * t1], r: p.heavy ? 0.52 : 0.34, maxY: Math.max(y0, y1) + 0.03, under: Math.min(y0, y1) - 0.16, belt: true });
   }
+  return out;
+}
+
+// ladder on the corner of a silo (0.5.142): foot and climbing direction; on top you stand on the steel grid over the mouth
+const SILO_LAD = { a: -Math.PI * 0.75, r: 1.42 };
+export function siloLadder(p) { const a = SILO_LAD.a + p.yaw, s = Math.sin(a), c = Math.cos(a); return { x: p.x + s * SILO_LAD.r, z: p.z + c * SILO_LAD.r, fx: -s, fz: -c, yaw: a }; }
+// floors on top: the grid and the step next to the ladder – only for someone who is already up there (from below you climb through)
+export function siloFloors(placed, x, y, z) {
+  const out = []; for (const p of placed || []) { const f = p.y + TOWER.rim; if (p.t !== 'lager' || !p.top || y < f - 0.2 || Math.hypot(p.x - x, p.z - z) > 4) continue; const q = siloLadder(p);
+    out.push({ x: p.x, y: f, z: p.z, yaw: q.yaw, half: 0.8 }, { x: p.x - q.fx * 1.2, y: f, z: p.z - q.fz * 1.2, yaw: q.yaw, half: 0.5 }); }
   return out;
 }
 
@@ -76,29 +91,48 @@ export class Builder {
   // over the seam (each joint exactly once, also after loading – the order in placed decides)
   // bendIn / bendOut: turn at that end (+ = right), nIn / nOut: a belt is connected there – both belts of a joint need these for their mitred ends
   beltJoints(p) {
-    const placed = this.game.s.placed, me = placed.indexOf(p), P = ports(p), J = { hubIn: false, hubOut: false, bendIn: 0, bendOut: 0, nIn: false, nOut: false };
+    const placed = this.game.s.placed, me = placed.indexOf(p), P = ports(p), J = { hubIn: false, hubOut: false, bendIn: 0, bendOut: 0, nIn: false, nOut: false }; let bIn = null, bOut = null;
     const dir = (q) => [Math.sin(q.yaw), Math.cos(q.yaw), (q.h || 0) / (q.len || 2)], wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
     const bent = (a, b) => { const A = dir(a), B = dir(b); return A[0] * B[0] + A[1] * B[1] < 0.9994 || Math.abs(A[2] - B[2]) > 0.02; };
     const near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z) < 0.15 && Math.abs(a.y - b.y) < 0.15;
     for (let i = 0; i < placed.length; i++) {
       const q = placed[i]; if (q.t !== 'band' || q === p || Math.hypot(q.x - p.x, q.z - p.z) > ((q.len || 2) + (p.len || 2)) / 2 + 0.5) continue;
       const Q = ports(q), older = me < 0 || i < me;
-      if (near(Q.out, P.in)) { if (!J.nIn) { J.nIn = true; const d = wrap(p.yaw - q.yaw); J.bendIn = Math.abs(d) > 0.035 ? d : 0; } if (older && bent(q, p)) J.hubIn = true; }
-      if (near(P.out, Q.in)) { if (!J.nOut) { J.nOut = true; const d = wrap(q.yaw - p.yaw); J.bendOut = Math.abs(d) > 0.035 ? d : 0; } if (older && bent(p, q)) J.hubOut = true; }
+      if (near(Q.out, P.in)) { if (!J.nIn) { J.nIn = true; bIn = q; const d = wrap(p.yaw - q.yaw); J.bendIn = Math.abs(d) > 0.035 ? d : 0; } if (older && bent(q, p)) J.hubIn = true; }
+      if (near(P.out, Q.in)) { if (!J.nOut) { J.nOut = true; bOut = q; const d = wrap(q.yaw - p.yaw); J.bendOut = Math.abs(d) > 0.035 ? d : 0; } if (older && bent(p, q)) J.hubOut = true; }
     }
+    // round bends (0.5.142): how far before the joint the straight parts end, and the slope of the neighbour there
+    if (bIn && this.roundable(P.in, bIn, p)) { const d = this.arcCut(bIn, p, J.bendIn); if (d) { J.cIn = d; J.mIn = dir(bIn)[2]; } }
+    if (bOut && this.roundable(P.out, p, bOut)) { const d = this.arcCut(p, bOut, J.bendOut); if (d) { J.cOut = d; J.mOut = dir(bOut)[2]; } }
     return J;
+  }
+  // only where exactly two belts meet, and not for steep belts (their side walls stay straight)
+  roundable(at, a, b) {
+    if (a.steil || b.steil) return false; let ins = 0, outs = 0;
+    for (const q of this.game.s.placed) { if (q.t !== 'band' || Math.hypot(q.x - at.x, q.z - at.z) > (q.len || 2) / 2 + 0.5) continue; const Q = ports(q); for (const [w, k] of [[Q.in, 1], [Q.out, 0]]) if (Math.hypot(w.x - at.x, w.z - at.z) < 0.15 && Math.abs(w.y - at.y) < 0.15) { if (k) ins++; else outs++; } }
+    return ins === 1 && outs === 1;
+  }
+  // distance from the joint to the beginning of the arc – the same for both belts; 0 = straight on, too short or too sharp for an arc
+  arcCut(a, b, bend) {
+    const T = Math.tan(Math.abs(bend) / 2); if (!bend || Math.abs(bend) > 2.6) return 0;
+    const S = this.game.s.placed, room = (q, far) => { const w = ports(q)[far]; const busy = S.some((r) => { if (r.t !== 'band' || r === q || Math.hypot(r.x - w.x, r.z - w.z) > (r.len || 2) / 2 + 0.5) return false; const v = ports(r)[far === 'in' ? 'out' : 'in']; return Math.hypot(v.x - w.x, v.z - w.z) < 0.15; }); return (q.len || 2) * (busy ? 0.46 : 0.8); };
+    const heavy = !!(a.heavy || b.heavy), d = Math.min(Math.max((heavy ? ARC.heavy : ARC.normal) * T, Math.min(0.35, 5 * T)), room(a, 'in'), room(b, 'out'));
+    return d / T < beltSize(heavy).out + 0.06 ? 0 : Math.round(d * 1e4) / 1e4;
   }
   // a belt was added or removed: rebuild the belts whose ends look different now
   refreshBelts(at) {
     if (!this.scene || at.t !== 'band') return;
     const s = this.game.s.placed;
-    for (let i = 0; i < s.length; i++) { const q = s[i], o = this.objs[i]; if (q.t !== 'band' || q === at || !o || o.p !== q || Math.hypot(q.x - at.x, q.z - at.z) > ((q.len || 2) + (at.len || 2)) / 2 + 0.5) continue;
-      if (JSON.stringify(this.beltJoints(q)) !== o.jSig) { this.despawn(o); this.objs[i] = this.spawn(q); } }
+    // (the size of a bend depends on both belts, so a change may run on to the next neighbour)
+    const todo = [at], seen = new Set([at]);
+    while (todo.length) { const c = todo.shift();
+      for (let i = 0; i < s.length; i++) { const q = s[i], o = this.objs[i]; if (q.t !== 'band' || seen.has(q) || !o || o.p !== q || Math.hypot(q.x - c.x, q.z - c.z) > ((q.len || 2) + (c.len || 2)) / 2 + 0.5) continue;
+        if (JSON.stringify(this.beltJoints(q)) !== o.jSig) { seen.add(q); todo.push(q); this.despawn(o); this.objs[i] = this.spawn(q); } } }
   }
 
   spawn(p) {
     const J = p.t === 'band' ? this.beltJoints(p) : {};
-    const legs = p.t === 'band' && !p.steil ? this.beltLegs(p) : undefined;
+    const legs = p.t === 'band' && !p.steil ? this.beltLegs(p, J) : undefined;
     const node = buildPlaceable(this.scene, p.t, { h: p.h, lg: p.lg, len: p.len, r: p.r, a: p.a, steil: p.steil, heavy: p.heavy, legs, p, low: !p.top, ...J });
     // static objects: parts merged per material (fewer draw calls), world matrix frozen
     const isStatic = STATIC_TYPES.has(p.t);
@@ -107,7 +141,7 @@ export class Builder {
     if (p.t === 'grubenlampe') orientToNormal(node, decodeNormal(p.h));
     if (isStatic) { node.computeWorldMatrix(true); for (const m of node.getChildMeshes(false)) { m.computeWorldMatrix(true); m.freezeWorldMatrix(); } }
     if (NO_SHADOW.has(p.t)) for (const m of node.getChildMeshes(false)) removeCaster(m);
-    const o = { node, light: null, collider: null, p, jSig: p.t === 'band' ? JSON.stringify(J) : '', legSig: legs ? legs.map((l) => l.len).join(',') : '' };
+    const o = { node, light: null, collider: null, p, J, jSig: p.t === 'band' ? JSON.stringify(J) : '', legSig: legs ? legs.map((l) => l.len).join(',') : '' };
     for (const m of node.getChildMeshes(false)) m.dttcObj = o; // for aiming at placed objects
     if (p.t === 'stuetze') { o.collider = { x: p.x, z: p.z, r: 0.12, prop: true }; this.col.push(o.collider); }
     if (p.t === 'tbm') { o.collider = { x: p.x, z: p.z, r: 1.4, prop: true }; this.col.push(o.collider); }
@@ -116,16 +150,19 @@ export class Builder {
     if (p.t === 'becherwerk' && this.scene) { o.buckets = makeBuckets(this.scene, p.len); o.buckets.root.parent = node; }
     if (p.t === 'becherwerk') { o.collider = { x: p.x, z: p.z, r: 0.6, prop: true }; this.col.push(o.collider); }
     if (p.t === 'lager' && p.top) { // four posts and the spout: carts, belts and you pass underneath
-      o.colliders = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => { const c = Math.cos(p.yaw), s = Math.sin(p.yaw), k = 0.88; return { x: p.x + (a * c + b * s) * k, z: p.z + (b * c - a * s) * k, r: 0.1, prop: true }; });
+      o.colliders = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => { const c = Math.cos(p.yaw), s = Math.sin(p.yaw), k = 0.88; const x = p.x + (a * c + b * s) * k, z = p.z + (b * c - a * s) * k; return { seg: [x, z, x, z + 0.02], r: 0.1, maxY: p.y + 2.4, prop: true }; }); // (the posts end at the ring beam)
+      const q = siloLadder(p), at = (u, v) => [p.x + q.fx * u + q.fz * v, p.z + q.fz * u - q.fx * v]; // edge of the grid on three sides: walking on does not take you over it (a jump does)
+      for (const [a, b] of [[[1.1, -1.1], [1.1, 1.1]], [[-1.1, 1.1], [1.1, 1.1]], [[-1.1, -1.1], [1.1, -1.1]]]) o.colliders.push({ seg: [...at(...a), ...at(...b)], r: 0.05, minY: p.y + TOWER.rim - 0.15, maxY: p.y + TOWER.rim + 0.6, prop: true });
+      o.colliders.push({ seg: [p.x, p.z, p.x, p.z + 0.02], r: 1.0, maxY: p.y + TOWER.rim - 0.15, under: p.y + TOWER.shell, prop: true }); // the round body, felt on the ladder
       o.colliders.push({ seg: [p.x, p.z, p.x, p.z + 0.1], r: 0.3, minY: p.y - 2, maxY: p.y + 3, under: p.y + 1.5, prop: true }); for (const c of o.colliders) this.col.push(c);
     } else if (['trichter', 'sieb', 'pumpe', 'luefter', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'].includes(p.t)) { o.collider = { x: p.x, z: p.z, r: p.t === 'brecher' ? 0.85 : p.t === 'lager' ? 1.5 : p.t === 'ofen1' ? 0.9 : p.t === 'ofen2' ? 1.2 : p.t === 'ofen3' ? 1.6 : 0.6, prop: true }; this.col.push(o.collider); }
     if (p.t === 'band') {
       // the belt is an obstacle: walk around it, jump over it or crouch underneath where there is room (pieces of ≤ 1.5 m follow its slope)
-      o.colliders = p.steil ? [] : beltColliders(p); for (const c of o.colliders) this.col.push(c);
+      o.colliders = p.steil ? [] : beltColliders(p, J); for (const c of o.colliders) this.col.push(c);
       // material on the belt: one continuous bed (grows with the load) and many lumps riding along
       const lp = (node.metadata && node.metadata.tilt) || node;
       const bl = Math.hypot(p.len || 2, p.h || 0), seed = Math.round((p.x + p.z) * 10);
-      if (this.scene) { o.bed = makeBed(this.scene, !!p.heavy, bl, seed, J); o.bed.parent = lp; o.bed.position.y = 0.005; o.bed.isVisible = false; o.rocks = makeRocks(this.scene, !!p.heavy, bl, seed); o.rocks.mesh.parent = lp; }
+      if (this.scene) { const Jl = { ...J, len: p.len || 2, h: p.h || 0 }; o.bed = makeBed(this.scene, !!p.heavy, bl, seed, Jl); if (o.bed.bow) { const w = o.bed.bow.mesh; w.parent = node; w.position.y = 0.005; w.isVisible = false; } o.bed.parent = lp; o.bed.position.y = 0.005; o.bed.isVisible = false; o.rocks = makeRocks(this.scene, !!p.heavy, bl, seed, Jl); o.rocks.mesh.parent = lp; }
     }
     if (['generator', 'verteiler', 'windrad', 'solar', 'akku', 'geothermie'].includes(p.t)) { o.collider = { x: p.x, z: p.z, r: { generator: 0.55, verteiler: 0.18, windrad: 0.5, solar: 0.7, akku: 0.5, geothermie: 1.6 }[p.t], prop: true }; this.col.push(o.collider); }
     if (p.t === 'aufzug') {
@@ -736,14 +773,14 @@ export class Builder {
       const p = o.p, rk = o.rocks.mesh;
       let main = null, best = 0, kg = 0; for (const k in (p && p.load) || {}) { kg += p.load[k]; if (p.load[k] > best) { best = p.load[k]; main = k; } }
       const has = !!main, mat = has && matFor ? matFor(main) : null;
-      o.bed.isVisible = has;
+      o.bed.isVisible = has; if (o.bed.bow) o.bed.bow.mesh.isVisible = has;
       // the lumps only near you: further away the heap alone is enough
       const near = !e || !(Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z) > 34 + (p.len || 2) / 2);
       rk.isVisible = has && near;
       if (!has) continue;
       const f = Math.min(1.6, kg / Math.max(1, capOf(p))); // a heap shovelled on can be bigger than the running load
       const sc = 0.3 + 0.7 * Math.min(1, f) + 0.25 * Math.max(0, f - 1);
-      o.bed.scaling.y = sc; if (mat && o.bed.material !== mat) { o.bed.material = mat; rk.material = mat; }
+      o.bed.scaling.y = sc; if (o.bed.bow) o.bed.bow.set(sc); if (mat && o.bed.material !== mat) { o.bed.material = mat; rk.material = mat; if (o.bed.bow) o.bed.bow.mesh.material = mat; }
       if (near && ((flow && flow.get(p) > 0) || Math.abs((o.rkSc || 0) - sc) > 0.03)) { o.rkSc = sc; o.rocks.step(flow && flow.get(p) > 0 ? dt * 1.6 : 0, sc); }
     }
   }
@@ -1100,6 +1137,7 @@ export class Builder {
       if (o.node && (L.target !== null || o.y2 !== y2)) { setLiftGeometry(o.node, L.y, L.bottom, y2); o.y2 = y2; }
       floors.push({ x: p.x, z: p.z, yaw: p.yaw, half: LIFT.half + 0.05, y: p.y + L.y });
     }
+    floors.push(...siloFloors(this.game.s.placed, ctrl.x, ctrl.y, ctrl.z));
     return floors;
   }
 
@@ -1151,18 +1189,18 @@ export class Builder {
     const gap = hit ? Math.max(0, p.y - hit.y) : BELT_MAX_LEG;
     const lg = gap < 0.12 ? 0 : Math.min(BELT_MAX_LEG, gap);
     const o = this.objs && this.objs[i];
-    const sig = this.beltLegs(p).map((l) => l.len).join(',');
+    const sig = this.beltLegs(p, o && o.J).map((l) => l.len).join(',');
     if (Math.abs(lg - (p.lg || 0)) < 0.1 && (!o || o.legSig === sig)) return;
     p.lg = Math.round(lg * 100) / 100;
     if (o && this.scene) { this.despawn(o); this.objs[i] = this.spawn(p); }
   }
   // support points along a belt (about every 2 m, at least both ends) with the leg length down to the ground there;
   // no leg where the ground is more than ~8.5 m below (the belt spans that gap)
-  beltLegs(p) {
+  beltLegs(p, J) {
     if (!this.grid || !this.grid.raycast) return [];
-    const L = p.len || 2, n = Math.max(2, Math.round(L / 2) + 1), dx = Math.sin(p.yaw || 0), dz = Math.cos(p.yaw || 0), out = [];
+    const L = p.len || 2, a = -L / 2 + ((J && J.cIn) || 0), b = L / 2 - ((J && J.cOut) || 0), n = b - a < 0.7 ? 1 : Math.max(2, Math.round((b - a) / 2) + 1), dx = Math.sin(p.yaw || 0), dz = Math.cos(p.yaw || 0), out = [];
     for (let i = 0; i < n; i++) {
-      const sv = -L / 2 + 0.25 + (L - 0.5) * i / (n - 1), top = p.y + 0.5 + (p.h || 0) * sv / L - 0.17;
+      const sv = n < 2 ? (a + b) / 2 : a + 0.25 + (b - a - 0.5) * i / (n - 1), top = p.y + 0.5 + (p.h || 0) * sv / L - 0.17;
       const hit = this.grid.raycast(p.x + dx * sv, top - 0.02, p.z + dz * sv, 0, -1, 0, BELT_MAX_LEG + 0.6, 0.03);
       if (!hit) continue;
       const len = Math.round(Math.max(0.02, top - hit.y) * 20) / 20;
@@ -1175,7 +1213,9 @@ export class Builder {
   ladderAt(px, py, pz) {
     const s = this.game.s.placed;
     for (let i = 0; i < s.length; i++) {
-      const p = s[i]; if (p.t !== 'leiter') continue;
+      const p = s[i];
+      if (p.t === 'lager' && p.top) { const q = siloLadder(p), t = py - p.y, ex = px - q.x, ez = pz - q.z, l = ex * q.fx + ez * q.fz, w = ex * q.fz - ez * q.fx; if (t > -0.4 && t < TOWER.rim + 0.04 && Math.abs(w) < 0.5 && l > (t > 1.5 ? -1.5 : -0.95) && l < 0.3) return { p, fx: q.fx, fz: q.fz, pull: 2, hold: true }; continue; }
+      if (p.t !== 'leiter') continue;
       const t = py - p.y;
       if (t < -0.4 || t > LADDER.height + 0.1) continue;
       const dx = px - p.x, dz = pz - p.z, sy = Math.sin(p.yaw), cy = Math.cos(p.yaw);

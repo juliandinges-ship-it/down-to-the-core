@@ -287,7 +287,7 @@ export class Logistics {
       p.out = tgt ? (tgt.node ? 'node' : 'lift') : null;
       if (OFEN[p.t]) this.smelt(p, dt);
       if (sum(p.load) <= 0) continue;
-      if (p.t === 'trichter' && p.shut) continue; // gate closed: the hopper only collects
+      if ((p.t === 'trichter' || p.t === 'lager') && p.shut) continue; // gate closed: hopper / silo only collects
       let rate = (p.t === 'zusammen' || p.t === 'teiler' || p.t === 'lager' ? LOGI.junctionRate : p.t === 'sieb' ? LOGI.sieveRate : p.t === 'becherwerk' ? LOGI.becherRate : p.steil ? LOGI.steilRate : p.heavy ? LOGI.heavyRate : LOGI.beltRate) * this.beltMul() * dt;
       if (isSrad(p.t)) rate = SRAD[p.t].rate * 1.3 * dt; // its own wide conveyor, independent of the belt motors
       // heavy-duty belts run on power (5 kW per 20 m); without power they stand still, the load stays on them
@@ -352,9 +352,9 @@ export class Logistics {
     // a full hopper warns once (again only after it has emptied to 80 %)
     if (!this.fullW) this.fullW = new WeakSet();
     for (const p of nodes) {
-      if (p.t !== 'trichter') continue;
-      const f = sum(p.load) / LOGI.hopperCap;
-      if (f >= 0.995 && !this.fullW.has(p)) { this.fullW.add(p); this.game.emit({ type: 'hopperFull', x: p.x, y: p.y, z: p.z, shut: !!p.shut }); }
+      if (p.t !== 'trichter' && !(p.t === 'lager' && (p.shut || this.fullW.has(p)))) continue;
+      const f = sum(p.load) / capOf(p);
+      if (f >= 0.995 && !this.fullW.has(p)) { this.fullW.add(p); this.game.emit({ type: 'hopperFull', x: p.x, y: p.y, z: p.z, shut: !!p.shut, t: p.t }); }
       else if (f < 0.8) this.fullW.delete(p);
     }
     // lifts: unload at the top onto a belt that starts next to the shaft

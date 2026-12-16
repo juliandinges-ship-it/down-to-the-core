@@ -31,7 +31,7 @@ const yawOf = (m) => Math.atan2(m[8], m[10]), wrap = (a) => Math.atan2(Math.sin(
 
 /* The player on board. matrices() → { sup, boom } world matrices (16 numbers) of this frame; free(x, y, z) → y of firm ground to stand on there, or null */
 export function boardDeck(t, matrices, from) {
-  const P = deckPlan(t), T = 2.6; let pos = { f: 'sup', x: P.ladder.in, z: P.ladder.z }, climb = { k: 0, dir: 1 }, yaw = yawOf(matrices().sup), start = from, blend = 0, vel = 0;
+  const P = deckPlan(t), T = 2.6; let pos = { f: 'sup', x: P.ladder.in, z: P.ladder.z }, climb = { k: 0, dir: 1 }, hop = 0, vy = 0, yaw = yawOf(matrices().sup), start = from, blend = 0, vel = 0;
   const me = {
     plan: P, get pos() { return pos; }, get climbing() { return !!climb; },
     atLadder: () => !climb && pos.f === 'sup' && Math.hypot(pos.x - P.ladder.in, pos.z - P.ladder.z) < 0.7,
@@ -39,16 +39,16 @@ export function boardDeck(t, matrices, from) {
     exit(free) { const m = matrices().sup, f = tp(m, P.ladder.out, P.ground, P.ladder.z), c = tp(m, 0, P.ground, 0), a0 = Math.atan2(f[0] - c[0], f[2] - c[2]), r0 = Math.hypot(f[0] - c[0], f[2] - c[2]);
       for (const r of [r0, r0 + 0.5, r0 + 1.1, r0 + 1.8, r0 + 2.6]) for (let i = 0; i < 25; i++) { const a = a0 + Math.ceil(i / 2) * (i % 2 ? 1 : -1) * 0.13 * 2, x = c[0] + Math.sin(a) * r, z = c[2] + Math.cos(a) * r, y = free(x, f[1], z); if (y !== null && Math.abs(y - f[1]) < 2.6) return [x, y, z]; } return null; },
     leave(free) { const e = me.exit(free); if (!e) return false; climb = { k: 1, dir: -1, e }; return true; },
-    // mx, mz = wished direction in the world (length ≤ 1). Returns { x, y, z, dyaw, v, off }
-    step(dt, mx, mz, speed) {
-      const M = matrices(), y1 = yawOf(M.sup), dyaw = wrap(y1 - yaw); yaw = y1; let w, off = false;
+    // jump: a hop on the spot or while walking, the railings still hold. mx, mz = wished direction in the world (length ≤ 1). Returns { x, y, z, dyaw, v, off }
+    step(dt, mx, mz, speed, jump = false) {
+      const M = matrices(), y1 = yawOf(M.sup), dyaw = wrap(y1 - yaw); yaw = y1; let w, off = false, jumped = false; if (climb) hop = vy = 0; else { if (jump && hop <= 0) { vy = 5; jumped = true; } if (hop > 0 || vy > 0) { hop += vy * dt; vy -= 22 * dt; if (hop <= 0) hop = vy = 0; } }
       if (climb) { climb.k += climb.dir * dt / T; vel = 0; const L = ladderAt(P, Math.max(0, Math.min(1, climb.k))); w = tp(M.sup, ...L);
         if (start) { blend = Math.min(1, blend + dt / 0.35); w = w.map((v, i) => start[i] + (v - start[i]) * blend); if (blend >= 1) start = null; }
         if (climb.dir > 0 && climb.k >= 1) { climb = null; pos = { f: 'sup', x: P.ladder.in, z: P.ladder.z }; }
         else if (climb.dir < 0 && climb.k < 0.1) { const f = Math.min(1, (0.1 - climb.k) / 0.2); w = w.map((v, i) => v + (climb.e[i] - v) * f); off = f >= 1; } }
       else { const m = M[pos.f], a = yawOf(m), c = Math.cos(a), s = Math.sin(a), lean = Math.max(0.5, Math.hypot(m[8], m[10])), d = speed * dt, q = deckMove(P, pos, (mx * c - mz * s) * d, (mx * s + mz * c) * d / (pos.f === 'boom' ? lean : 1));
         vel = pos.f === q.f ? Math.hypot(q.x - pos.x, q.z - pos.z) / Math.max(dt, 1e-4) : vel; pos = q; w = tp(M[pos.f], pos.x, deckY(P, pos) + (pos.f === 'sup' ? P.yD : 0), pos.z); }
-      return { x: w[0], y: w[1], z: w[2], dyaw, v: vel, off };
+      return { x: w[0], y: w[1] + hop, z: w[2], dyaw, v: vel, off, jumped };
     },
   };
   return me;

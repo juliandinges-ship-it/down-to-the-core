@@ -23,8 +23,8 @@ export function collector(plain = false) { // plain = boxes without broken edges
   const fam = {};
   const face = (mat, pts, n, tf, uv) => {
     const F = mat === 'hazard' ? 'hazard' : mat === 'belt' || mat === 'black' ? 'gurt' : FAM[mat][0], g = fam[F] || (fam[F] = { p: [], n: [], u: [], c: [], i: [] }), b = g.p.length / 3, c = mat === 'hazard' ? [1, 1, 1] : colOf(mat);
-    const P = pts.map((q) => tf(q, 1)), N = tf(n, 0), U = uv || [[0, 0], [1, 0], [1, 1], [0, 1]];
-    P.forEach((q, k) => { g.p.push(q[0], q[1], q[2]); g.n.push(N[0], N[1], N[2]); const w = U[k % U.length]; g.u.push(w[0], w[1]); g.c.push(c[0], c[1], c[2], 1); });
+    const P = pts.map((q) => tf(q, 1)), NN = Array.isArray(n[0]) ? n.map((q) => tf(q, 0)) : null, N = NN ? NN[0] : tf(n, 0), U = uv || [[0, 0], [1, 0], [1, 1], [0, 1]];
+    P.forEach((q, k) => { g.p.push(q[0], q[1], q[2]); const no = NN ? NN[k] : N; g.n.push(no[0], no[1], no[2]); const w = U[k % U.length]; g.u.push(w[0], w[1]); g.c.push(c[0], c[1], c[2], 1); });
     for (let k = 1; k < P.length - 1; k++) { const a = P[0], d = P[k], e = P[k + 1], u = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], v = [e[0] - a[0], e[1] - a[1], e[2] - a[2]];
       const t = (u[1] * v[2] - u[2] * v[1]) * N[0] + (u[2] * v[0] - u[0] * v[2]) * N[1] + (u[0] * v[1] - u[1] * v[0]) * N[2]; g.i.push(b, ...(t > 0 ? [b + k + 1, b + k] : [b + k, b + k + 1])); }
   };
@@ -56,12 +56,30 @@ export function collector(plain = false) { // plain = boxes without broken edges
       prof.forEach((p, i) => { const q = prof[(i + 1) % prof.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nr = o * (q[1] - p[1]) / l, ny = -o * (q[0] - p[0]) / l; if (p[0] < 1e-6 && q[0] < 1e-6) return;
         face(mat, [[Math.sin(A) * p[0], cy + p[1], cz + Math.cos(A) * p[0]], [Math.sin(A) * q[0], cy + q[1], cz + Math.cos(A) * q[0]], [Math.sin(B) * q[0], cy + q[1], cz + Math.cos(B) * q[0]], [Math.sin(B) * p[0], cy + p[1], cz + Math.cos(B) * p[0]]], [Math.sin(M) * nr, ny, Math.cos(M) * nr], tf, E); }); }
   };
-  return { fam, face, box, cyl, extrude, turn };
+  // profile swept along a curve: at(t) → frame(q, k) (k = 1 point, 0 direction); normals follow the curve, so it looks round
+  const sweep = (mat, prof, at, n) => {
+    let area = 0; prof.forEach((p, i) => { const q = prof[(i + 1) % prof.length]; area += p[0] * q[1] - q[0] * p[1]; }); const o = area > 0 ? 1 : -1, F = Array.from({ length: n + 1 }, (_, k) => at(k / n));
+    for (let k = 0; k < n; k++) prof.forEach((p, i) => { const q = prof[(i + 1) % prof.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nr = [o * (q[1] - p[1]) / l, -o * (q[0] - p[0]) / l, 0], A = F[k], B = F[k + 1], na = A(nr, 0), nb = B(nr, 0);
+      face(mat, [A([p[0], p[1], 0], 1), A([q[0], q[1], 0], 1), B([q[0], q[1], 0], 1), B([p[0], p[1], 0], 1)], [na, na, nb, nb], (v) => v, l < 0.06 ? E : [[0, k / n], [1, k / n], [1, (k + 1) / n], [0, (k + 1) / n]]); });
+  };
+  return { fam, face, box, cyl, extrude, turn, sweep };
 }
 // the C-section is not convex: split it for its end caps (other profiles are passed through)
 const convex = (p) => (p.length === 8 ? [[p[0], p[1], p[2], p[3]], [p[0], p[3], p[4], p[7]], [p[4], p[5], p[6], p[7]]] : [p]);
 export const rotZ = (a) => { const c = Math.cos(a), s = Math.sin(a); return (q) => [q[0] * c - q[1] * s, q[0] * s + q[1] * c, q[2]]; };
 export const UP = (q) => [q[2], q[0], q[1]]; // cylinder standing upright
+
+/* Round bends (0.5.142): both belts of a joint end `cut` metres before it, the later-built one carries the arc in between.
+   arcOf(J, end, len, h): end 0 = at the start (bendIn), 1 = at the end → { R, B, len, at(t) } in the piece's frame, t = 0 … 1 with the flow; null = no arc */
+export const ARC = { normal: 0.95, heavy: 1.35 };
+export function arcOf(J, end, len, h = 0) {
+  const b = end ? J.bendOut : J.bendIn, d = end ? J.cOut : J.cIn; if (!d || !b || !(end ? J.hubOut : J.hubIn)) return null;
+  const s = Math.sign(b), B = Math.abs(b), R = d / Math.tan(B / 2), own = h / len, m0 = end ? own : J.mIn || 0, m1 = end ? J.mOut || 0 : own, yJ = 0.5 + (end ? h : -h) / 2, ya = yJ - m0 * d, yb = yJ + m1 * d;
+  return { R, B, len: R * B, flat: !m0 && !m1, at(t) {
+    const a = end ? B * t : B * (1 - t), x = s * R * (1 - Math.cos(a)), z = end ? len / 2 - d + R * Math.sin(a) : -len / 2 + d - R * Math.sin(a), H = end ? s * a : -s * a, y = (1 - t) * (1 - t) * ya + 2 * t * (1 - t) * yJ + t * t * yb, w = Math.atan(m0 + (m1 - m0) * t);
+    const sH = Math.sin(H), cH = Math.cos(H), sw = Math.sin(w), cw = Math.cos(w);
+    return (q, k = 1) => [k * x + q[0] * cH - q[1] * sH * sw + q[2] * sH * cw, k * y + q[1] * cw + q[2] * sw, k * z - q[0] * sH - q[1] * cH * sw + q[2] * cH * cw]; } };
+}
 
 /* opts: len, h (rise), heavy, steil, legs [{s, len}], lg, hubIn/hubOut (this piece carries the joint),
    bendIn/bendOut (turn at that end, + = to the right), nIn/nOut (a belt is connected there) */
@@ -75,7 +93,8 @@ export function buildBelt(scene, ghost, opts = {}) {
   const PI = Math.PI, bi = opts.bendIn || 0, bo = opts.bendOut || 0, OV = 0.015;
   // mitred ends: on the inside of a bend everything gets shorter, outside the turned corner takes over
   const mi = (b) => Math.min(2.4, Math.tan(Math.min(2.5, Math.abs(b)) / 2), L * 0.45 / S.out);
-  const z0 = (x) => -L / 2 - (bi ? 0 : OV) + (bi * x > 0 ? Math.abs(x) * mi(bi) : 0), z1 = (x) => L / 2 + (bo ? 0 : OV) - (bo * x > 0 ? Math.abs(x) * mi(bo) : 0);
+  const ci = real ? (opts.cIn || 0) / ca : 0, co = real ? (opts.cOut || 0) / ca : 0, za = -L / 2 + ci, zb = L / 2 - co, Ls = zb - za, zm = (za + zb) / 2; // straight part
+  const z0 = (x) => (ci ? za : -L / 2 - (bi ? 0 : OV) + (bi * x > 0 ? Math.abs(x) * mi(bi) : 0)), z1 = (x) => (co ? zb : L / 2 + (bo ? 0 : OV) - (bo * x > 0 ? Math.abs(x) * mi(bo) : 0));
   const f2 = S.f / 2, w2 = S.W / 2, th = 0.022, rise = S.rise, a = S.a, o = S.out, t = heavy ? 0.035 : 0.028;
   const mid = [[-f2, 0], [f2, 0], [f2, -th], [-f2, -th]], side = (s) => [[s * f2, 0], [s * w2, rise], [s * w2, rise - th], [s * f2, -th]];
   const rail = (s) => [[s * a, S.bot], [s * o, S.bot], [s * o, S.bot + t], [s * (a + t), S.bot + t], [s * (a + t), S.top - t], [s * o, S.top - t], [s * o, S.top], [s * a, S.top]];
@@ -88,19 +107,26 @@ export function buildBelt(scene, ghost, opts = {}) {
   const corner = (z, y, b, end) => { const s = Math.sign(b) || 1, A = -s * PI / 2, B = end ? A + b : A - b; if (Math.abs(b) < 0.03) return;
     G.turn('belt', [[0, 0], [f2, 0], [w2, rise], [w2, rise - th], [f2, -th], [0, -th]], A, B, y, z, id); G.turn('paint', rail(1), A, B, y, z, id);
     G.cyl('frame', S.W * 0.8, 0.07, 0, y - 0.1, z, id, 20, UP); G.cyl('steel', S.W * 0.5, 0.05, 0, y - 0.16, z, id, 18, UP); };
-  if (opts.hubIn) corner(-len / 2, 0.5 - h / 2, bi, 0);
-  if (opts.hubOut) corner(len / 2, 0.5 + h / 2, bo, 1);
+  // round bend: trough, rails and return belt swept along the arc, idlers on cross bars underneath
+  const bow = (A) => { const N = Math.max(3, Math.ceil(A.B / 0.11)), k = Math.max(1, Math.round(A.len / 0.6)), yr = S.bot - 0.03, hw = S.W * 0.45, y = -th - 0.044, rr = heavy ? 0.1 : 0.08;
+    G.sweep('belt', mid, A.at, N); for (const s of [-1, 1]) { G.sweep('belt', side(s), A.at, N); G.sweep('paint', rail(s), A.at, N); }
+    G.sweep('belt', [[-hw, yr - 0.008], [hw, yr - 0.008], [hw, yr + 0.008], [-hw, yr + 0.008]], A.at, N);
+    if (heavy) for (const s of [-1, 1]) { const x = s * (a + t + 0.004), y0 = S.bot + t, y1 = S.top - t, r = A.len / (y1 - y0) / 2; for (let i = 0; i < N; i++) { const P = A.at(i / N), Q = A.at((i + 1) / N); G.face('hazard', [P([x, y0, 0]), Q([x, y0, 0]), Q([x, y1, 0]), P([x, y1, 0])], P([s, 0, 0], 0), id, [[r * i / N, 0], [r * (i + 1) / N, 0], [r * (i + 1) / N, 1], [r * i / N, 1]]); } }
+    for (let i = 0; i < k; i++) { const T = A.at((i + 0.5) / k); G.cyl('steel', rr, S.f * 0.96, 0, y, 0, T, 12); for (const s of [-1, 1]) G.cyl('steel', rr, Math.hypot(w2 - f2, rise) * 0.92, s * (f2 + w2) / 2 + s * 0.012, y + rise / 2, 0, T, 10, rotZ(s * 0.42)); G.box('frame', 2 * a + 0.01, 0.045, 0.06, 0, S.bot + 0.04, 0, T, 0.006); for (const s of [-1, 1]) G.cyl('steel', 0.036, 0.016, s * (a + t + 0.008), S.bot + 0.06, 0, T, 6); } };
+  const A0 = real && arcOf(opts, 0, len, h), A1 = real && arcOf(opts, 1, len, h);
+  if (A0) bow(A0); else if (opts.hubIn && !ci) corner(-len / 2, 0.5 - h / 2, bi, 0);
+  if (A1) bow(A1); else if (opts.hubOut && !co) corner(len / 2, 0.5 + h / 2, bo, 1);
   // plates with a bolt over the seams of the rails
-  for (const [z, b, sl] of [[-L / 2, bi, opts.hubIn || opts.nIn], [L / 2, bo, opts.hubOut || opts.nOut]]) if (!b && sl) for (const s of [-1, 1]) { const e = Math.sign(z); G.cyl('paint', S.top - S.bot + 0.03, 0.02, s * (o + 0.006), (S.top + S.bot) / 2, z, tl, 18); G.cyl('steel', 0.055, 0.02, s * (o + 0.022), (S.top + S.bot) / 2, z - e * 0.001, tl, 6); }
+  for (const [z, b, sl] of [[za, ci ? 0 : bi, opts.hubIn || opts.nIn], [zb, co ? 0 : bo, opts.hubOut || opts.nOut]]) if (!b && sl) for (const s of [-1, 1]) { const e = Math.sign(z); G.cyl('paint', S.top - S.bot + 0.03, 0.02, s * (o + 0.006), (S.top + S.bot) / 2, z, tl, 18); G.cyl('steel', 0.055, 0.02, s * (o + 0.022), (S.top + S.bot) / 2, z - e * 0.001, tl, 6); }
   // carrying idlers: sets of three on a cross bar, return belt and its rollers below
-  const n = Math.max(1, Math.round(L)), wing = Math.hypot(w2 - f2, rise), rd = heavy ? 0.1 : 0.08;
-  for (let i = 0; i < n; i++) { const z = -L / 2 + (i + 0.5) * L / n, y = -th - rd / 2 - 0.004;
+  const n = Math.max(1, Math.round(Ls)), wing = Math.hypot(w2 - f2, rise), rd = heavy ? 0.1 : 0.08;
+  for (let i = 0; i < n; i++) { const z = za + (i + 0.5) * Ls / n, y = -th - rd / 2 - 0.004;
     G.cyl('steel', rd, S.f * 0.96, 0, y, z, tl, 12);
     for (const s of [-1, 1]) { G.cyl('steel', rd, wing * 0.92, s * (f2 + w2) / 2 + s * 0.012, y + rise / 2, z, tl, 10, rotZ(s * 0.42)); G.box('frame', 0.03, rise + 0.1, 0.05, s * (f2 + 0.004), y - 0.02, z, tl, 0.004); }
     G.box('frame', 2 * a + 0.01, 0.045, 0.06, 0, S.bot + 0.04, z, tl, 0.006);
     for (const s of [-1, 1]) G.cyl('steel', 0.036, 0.016, s * (a + t + 0.008), S.bot + 0.06, z, tl, 6);
     if (!steil && i % 2 === 0) G.cyl('steel', 0.07, S.W * 0.94, 0, S.bot - 0.075, z, tl, 10); }
-  if (!steil) { G.box('belt', S.W * 0.9, 0.016, Math.max(0.1, L - 0.1), 0, S.bot - 0.03, 0, tl, 0.003); if (heavy || n > 1) for (const s of [-1, 1]) for (let i = 0; i < n; i += 2) G.box('frame', 0.03, 0.12, 0.05, s * (S.W * 0.49), S.bot - 0.045, -L / 2 + (i + 0.5) * L / n, tl, 0.004); }
+  if (!steil) { G.box('belt', S.W * 0.9, 0.016, Math.max(0.1, Ls - (ci ? 0 : 0.05) - (co ? 0 : 0.05)), 0, S.bot - 0.03, zm, tl, 0.003); if (heavy || n > 1) for (const s of [-1, 1]) for (let i = 0; i < n; i += 2) G.box('frame', 0.03, 0.12, 0.05, s * (S.W * 0.49), S.bot - 0.045, za + (i + 0.5) * Ls / n, tl, 0.004); }
   // end drums with bearing blocks; the free head of a line carries the drive
   const drum = (z, d) => { G.cyl('steel', d, S.W * 0.98, 0, -th - d / 2, z, tl, 20); G.cyl('frame', d * 0.32, 2 * o + 0.06, 0, -th - d / 2, z, tl, 10);
     for (const s of [-1, 1]) { const y = -th - d / 2; G.box('frame', 0.06, 0.13, 0.17, s * (o + 0.02), y, z, tl, 0.02); G.cyl('steel', 0.07, 0.03, s * (o + 0.055), y, z, tl, 12); for (const q of [-1, 1]) G.cyl('steel', 0.03, 0.02, s * (o + 0.055), y + 0.045 * q, z + 0.06 * q, tl, 6); } };
@@ -133,29 +159,41 @@ export function buildBelt(scene, ghost, opts = {}) {
 
 // heap on the belt: one mound following the trough, scaled by how full it is
 export function makeBed(scene, heavy, L, seed, J = {}) {
-  const S = beltSize(heavy), X = [-0.45, -0.34, -0.2, -0.07, 0.07, 0.2, 0.34, 0.45], pos = [], uv = [], ind = [], H = S.W * 0.2;
+  const S = beltSize(heavy), X = [-0.45, -0.34, -0.2, -0.07, 0.07, 0.2, 0.34, 0.45], H = S.W * 0.2;
+  let pos = [], uv = [], ind = [];
   const rnd = (i, k) => { const v = Math.sin((i + 1) * 12.9898 + k * 78.233 + seed * 3.7) * 43758.5453; return v - Math.floor(v); };
   // k = 0 at the ends and corner seams: there every piece has the same height, so neighbouring heaps meet without a step
   const high = (x, i, j, k = 1) => (Math.abs(x) > 0.44 ? S.rise * 0.7 : S.rise * 0.6 + Math.cos(x / 0.45 * Math.PI / 2) ** 0.7 * H * (0.97 + (rnd(i, j) - 0.5) * 0.5 * k));
   // a sheet of rows × columns; at(i, j) → [x, y, z]
   const sheet = (rows, nj, at, flip) => { const b = pos.length / 3; for (let i = 0; i <= rows; i++) for (let j = 0; j < nj; j++) { const p = at(i, j); pos.push(...p); uv.push(p[0] * 2, p[2] * 2); }
     for (let i = 0; i < rows; i++) for (let j = 0; j < nj - 1; j++) { const a = b + i * nj + j, c = a + nj; ind.push(...(flip ? [a, c, a + 1, a + 1, c, c + 1] : [a, a + 1, c, a + 1, c + 1, c])); } };
-  const nz = Math.max(2, Math.round(L / 0.11)), mit = (b, x) => (b * x > 0 ? Math.abs(x) * S.W * Math.min(2.4, Math.tan(Math.min(2.5, Math.abs(b)) / 2)) : 0), bi = J.bendIn || 0, bo = J.bendOut || 0;
-  sheet(nz, X.length, (i, j) => { const k = i && i < nz ? 1 : 0, x = X[j], a = -L / 2 + mit(bi, x), e = L / 2 - mit(bo, x); return [x * S.W * (1 + (j && j < 7 ? (rnd(i, j + 9) - 0.5) * 0.1 * k : 0)), high(x, i, j, k), a + (e - a) * i / nz]; });
+  const ca = J.len ? J.len / L : 1, ci = (J.cIn || 0) / ca, co = (J.cOut || 0) / ca, nz = Math.max(2, Math.round((L - ci - co) / 0.11)), mit = (b, x) => (b * x > 0 ? Math.abs(x) * S.W * Math.min(2.4, Math.tan(Math.min(2.5, Math.abs(b)) / 2)) : 0), bi = J.bendIn || 0, bo = J.bendOut || 0;
+  sheet(nz, X.length, (i, j) => { const k = i && i < nz ? 1 : 0, x = X[j], a = -L / 2 + (ci || mit(bi, x)), e = L / 2 - (co || mit(bo, x)); return [x * S.W * (1 + (j && j < 7 ? (rnd(i, j + 9) - 0.5) * 0.1 * k : 0)), high(x, i, j, k), a + (e - a) * i / nz]; });
   // outside of a bend: the heap goes round the corner
-  for (const [hub, b, z, end] of [[J.hubIn, bi, -L / 2, 0], [J.hubOut, bo, L / 2, 1]]) if (hub && Math.abs(b) > 0.03) { const A = -Math.sign(b) * Math.PI / 2, B = end ? A + b : A - b, n = Math.max(2, Math.ceil(Math.abs(b) / 0.18)), R = [0, 0.07, 0.2, 0.34, 0.45];
+  for (const [hub, b, z, end] of [[J.hubIn, bi, -L / 2, 0], [J.hubOut, bo, L / 2, 1]]) if (hub && Math.abs(b) > 0.03 && !(end ? co : ci)) { const A = -Math.sign(b) * Math.PI / 2, B = end ? A + b : A - b, n = Math.max(2, Math.ceil(Math.abs(b) / 0.18)), R = [0, 0.07, 0.2, 0.34, 0.45];
     sheet(n, R.length, (i, j) => { const w = A + (B - A) * i / n; return [Math.sin(w) * R[j] * S.W, high(R[j], i + 50, j, j && i && i < n ? 1 : 0), z + Math.cos(w) * R[j] * S.W]; }, B > A); }
-  const m = new BABYLON.Mesh('beltBed', scene), vd = new BABYLON.VertexData(); vd.positions = pos; vd.indices = ind; vd.uvs = uv; const nr = []; BABYLON.VertexData.ComputeNormals(pos, ind, nr); vd.normals = nr; vd.applyToMesh(m); m.isPickable = false; return m;
+  // round bends: level ones belong to the same mesh; climbing ones get their own (its heap height is written into the points, not scaled)
+  const slope = [], make = (name, upd) => { const m = new BABYLON.Mesh(name, scene), vd = new BABYLON.VertexData(), nr = []; vd.positions = pos; vd.indices = ind; vd.uvs = uv; BABYLON.VertexData.ComputeNormals(pos, ind, nr); vd.normals = nr; vd.applyToMesh(m, upd); m.isPickable = false; return m; };
+  const arcs = [0, 1].map((e) => J.len && arcOf(J, e, J.len, J.h || 0)).filter(Boolean), bow = (A, f, off) => { const n = Math.max(3, Math.ceil(A.B / 0.12)); sheet(n, X.length, (i, j) => { const k = i && i < n ? 1 : 0, x = X[j] * S.W * (1 + (j && j < 7 ? (rnd(i + 70, j + 9) - 0.5) * 0.1 * k : 0)), q = A.at(i / n)([x, high(X[j], i + 70, j, k) * f, 0]); return [q[0], q[1] - off, q[2]]; }); };
+  for (const A of arcs) if (A.flat) bow(A, 1, 0.5); else slope.push(A);
+  const m = make('beltBed', false); if (!slope.length) return m;
+  const fill = (f) => { pos = []; ind = []; uv = []; for (const A of slope) bow(A, f, 0); };
+  fill(1); const sm = make('beltBedBow', true); let was = 1;
+  m.bow = { mesh: sm, set(f) { if (Math.abs(f - was) < 0.02) return; was = f; fill(f); sm.updateVerticesData('position', new Float32Array(pos)); } };
+  return m;
 }
 
 // lumps riding along: thin instances of one stone (one draw call per piece), only their z changes while the belt runs
-export function makeRocks(scene, heavy, L, seed) {
-  const S = beltSize(heavy), n = Math.min(140, Math.max(6, Math.round(L * (heavy ? 13 : 9)))), m = BABYLON.MeshBuilder.CreateIcoSphere('beltRock', { radius: 1, subdivisions: 1, flat: true }, scene), buf = new Float32Array(n * 16), z = new Float32Array(n), hy = new Float32Array(n);
+export function makeRocks(scene, heavy, L, seed, J = {}) {
+  // way of a lump: along the straight part, through the round bends this piece carries (s = metres along the belt)
+  const ca = J.len ? J.len / L : 1, sa = (J.h || 0) / L, A0 = J.len && arcOf(J, 0, J.len, J.h || 0), A1 = J.len && arcOf(J, 1, J.len, J.h || 0), za = -L / 2 + (J.cIn || 0) / ca, zb = L / 2 - (J.cOut || 0) / ca, s0 = za - (A0 ? A0.len : 0), s1 = zb + (A1 ? A1.len : 0), W = s1 - s0;
+  const put = (i, s, x, y) => { let q = [x, y, s]; const A = s < za ? A0 : s > zb ? A1 : null; if (A) { const r = A.at(Math.max(0, Math.min(1, A === A0 ? (s - s0) / A.len : (s - zb) / A.len)))([x, y, 0]), d = r[1] - 0.5; q = [r[0], d * ca - r[2] * sa, r[2] * ca + d * sa]; } buf[i * 16 + 12] = q[0]; buf[i * 16 + 13] = q[1]; buf[i * 16 + 14] = q[2]; };
+  const S = beltSize(heavy), n = Math.min(140, Math.max(6, Math.round(W * (heavy ? 13 : 9)))), xs = new Float32Array(n), m = BABYLON.MeshBuilder.CreateIcoSphere('beltRock', { radius: 1, subdivisions: 1, flat: true }, scene), buf = new Float32Array(n * 16), z = new Float32Array(n), hy = new Float32Array(n);
   const rnd = (i, k) => { const v = Math.sin((i + 1) * 127.1 + k * 311.7 + seed * 5.3) * 43758.5; return v - Math.floor(v); }, q = new BABYLON.Quaternion(), mt = new BABYLON.Matrix(), V = (x, y, w) => new BABYLON.Vector3(x, y, w);
-  for (let i = 0; i < n; i++) { const r = (heavy ? 0.052 : 0.036) * (0.6 + rnd(i, 1) ** 2 * 1.5), x = (rnd(i, 2) - 0.5) * 0.66; z[i] = -L / 2 + (i + rnd(i, 3)) * L / n; hy[i] = Math.cos(x / 0.45 * Math.PI / 2) ** 0.7 * S.W * 0.2;
+  for (let i = 0; i < n; i++) { const r = (heavy ? 0.052 : 0.036) * (0.6 + rnd(i, 1) ** 2 * 1.5), x = (rnd(i, 2) - 0.5) * 0.66; xs[i] = x * S.W; z[i] = s0 + (i + rnd(i, 3)) * W / n; hy[i] = Math.cos(x / 0.45 * Math.PI / 2) ** 0.7 * S.W * 0.2;
     BABYLON.Quaternion.RotationYawPitchRollToRef(rnd(i, 4) * 6, rnd(i, 5) * 6, rnd(i, 6) * 6, q); BABYLON.Matrix.ComposeToRef(V(r * 1.15, r * 0.8, r), q, V(x * S.W, 0, z[i]), mt); mt.copyToArray(buf, i * 16); }
   m.thinInstanceSetBuffer('matrix', buf, 16, false); m.isPickable = false; m.alwaysSelectAsActiveMesh = false; m.isVisible = false;
-  const set = (fill) => { for (let i = 0; i < n; i++) { buf[i * 16 + 13] = S.rise * 0.5 * fill + hy[i] * fill * 0.95 + 0.012; buf[i * 16 + 14] = z[i]; } m.thinInstanceBufferUpdated('matrix'); };
+  const set = (fill) => { for (let i = 0; i < n; i++) put(i, z[i], xs[i], S.rise * 0.5 * fill + hy[i] * fill * 0.95 + 0.012); m.thinInstanceBufferUpdated('matrix'); };
   set(1); if (m.thinInstanceRefreshBoundingInfo) m.thinInstanceRefreshBoundingInfo(true);
-  return { mesh: m, n, step: (dz, fill) => { for (let i = 0; i < n; i++) { z[i] += dz; if (z[i] > L / 2) z[i] -= L; } set(fill); m.thinInstanceCount = Math.max(3, Math.round(n * Math.min(1, 0.35 + fill * 0.65))); } };
+  return { mesh: m, n, step: (dz, fill) => { for (let i = 0; i < n; i++) { z[i] += dz; if (z[i] > s1) z[i] -= W; } set(fill); m.thinInstanceCount = Math.max(3, Math.round(n * Math.min(1, 0.35 + fill * 0.65))); } };
 }

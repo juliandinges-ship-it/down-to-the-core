@@ -125,8 +125,8 @@ export class Controller {
     // vertical
     if (input.ladder) {
       // climbing: no gravity, vertical speed from input; small push along the ladder lean
-      this.vy = input.climb * 2.6;
-      if (input.climb > 0) { const nx2 = this.x + input.ladder.fx * 0.5 * dt, nz2 = this.z + input.ladder.fz * 0.5 * dt; this.tryMove(nx2, nz2); }
+      this.vy = input.climb * 2.6; if (input.ladder.hold && input.climb < 0) this.vx = this.vz = 0; // (no momentum carries you past the ladder)
+      if (input.climb > 0) { const g = 0.5 * (input.ladder.pull || 1) * dt, nx2 = this.x + input.ladder.fx * g, nz2 = this.z + input.ladder.fz * g; this.tryMove(nx2, nz2); }
       if (input.climb < 0 && this.solidAt(this.x, this.y - 0.03, this.z)) this.vy = 0;
       this.grounded = false; ev.climbing = true;
     } else {

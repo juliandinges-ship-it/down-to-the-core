@@ -27,6 +27,14 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.142 – Runde Kurven, Silo mit Schieber und Leiter, Springen auf dem Bagger
+- **Förderbänder:** Kurven sind echte Bögen statt Ecken – Gurt, Träger, Material und Steine laufen rund, auch bei Steigung und beim Schwerlastband. Sehr kurze oder sehr spitze Ecken und Steilbänder behalten die bisherige Ecke
+- **Silo:** Füllstand in kg mit Inhalt; Schieber auf/zu mit E (zu = nur sammeln), geht auch, wenn Loren darunter stehen
+- **Silo:** Leiter begehbar, oben steht man auf dem Rost und sieht hinein; wer mit Schwung über die Leiterkante geht, klettert hinunter statt zu fallen
+- **Schaufelradbagger:** Springen an Bord möglich; „Gebautes im Feld“ nennt jetzt, was im Weg steht
+- **Leistungstest/F9:** zeigt zusätzlich Rechenzeit von Prozessor und Grafikchip je Bild
+- Behoben: Warnung „empty array“ beim Silo
+
 ### 0.5.141 – Silo und Trichter von oben, Loren unter dem Silo, neue Maschinen, Rauch
 - **Silo** auf vier Stützen: wird von oben befüllt (Band oder Becherwerk) und schüttet unten mittig in Loren oder auf ein Band. Er rastet über Gleisen und Bändern ein, darunter kann man durchfahren und durchlaufen
 - **Trichter** tiefer und höher: Bänder enden sichtbar über der Öffnung, nicht mehr an der Seite

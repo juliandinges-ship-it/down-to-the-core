@@ -424,24 +424,26 @@ async function buildGame(state) {
     { id: 'built', de: 'ohne deine Bauten', en: 'without your buildings', on() { for (const o of builder.objs) o.node.setEnabled(false); }, off() { for (const o of builder.objs) o.node.setEnabled(true); builder.cull(ctrl.x, ctrl.y, ctrl.z); } },
     { id: 'bare', de: 'nur Gelände', en: 'terrain only', on() { shadowsOff(true); for (const m of natureMeshes) m.setEnabled(false); for (const o of builder.objs) o.node.setEnabled(false); }, off() { shadowsOff(false); for (const m of natureMeshes) m.setEnabled(true); for (const o of builder.objs) o.node.setEnabled(true); builder.cull(ctrl.x, ctrl.y, ctrl.z); } },
   ];
-  let perfInst = null;
+  let perfInst = null, gpuInst = null, cpuMs = 0; // (how long the processor and the graphics chip need per frame – shows which of the two is the brake)
   const startPerfTest = () => {
     if (!perfInst) { try { perfInst = new BABYLON.SceneInstrumentation(scene); } catch (e) { perfInst = null; } }
+    try { if (!gpuInst) gpuInst = new BABYLON.EngineInstrumentation(engine); gpuInst.captureGPUFrameTime = true; } catch (e) { gpuInst = null; }
     perfRun = { i: 0, phase: null, res: [] }; perfPhases[0].on();
     ui.toast(t('perfRunning'), 'good');
   };
   // measured in real time: frames drawn per second during each phase (the first 0.7 s are skipped)
+  const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
   const perfTick = () => {
     if (!perfRun) return;
-    const now = performance.now(), ph = perfRun.phase || (perfRun.phase = { t0: now, n: 0, dc: [] });
+    const now = performance.now(), ph = perfRun.phase || (perfRun.phase = { t0: now, n: 0, dc: [], cpu: [], gpu: [] });
     const el = (now - ph.t0) / 1000, skip = perfPhases[perfRun.i].skip || 0.7; // 0.5.122: switching shadows recompiles shaders -> longer warm-up, else the result is too low
-    if (el > skip) { if (!ph.m0) ph.m0 = now; ph.n++; if (perfInst && perfInst.drawCallsCounter) ph.dc.push(perfInst.drawCallsCounter.current); }
+    if (el > skip) { if (!ph.m0) ph.m0 = now; ph.n++; if (perfInst && perfInst.drawCallsCounter) ph.dc.push(perfInst.drawCallsCounter.current); ph.cpu.push(cpuMs); const g = gpuInst && gpuInst.gpuFrameTimeCounter ? gpuInst.gpuFrameTimeCounter.current * 1e-6 : 0; if (g > 0) ph.gpu.push(g); }
     if (el >= skip + 2.5) {
       const P = perfPhases[perfRun.i], secs = (now - ph.m0) / 1000;
-      perfRun.res.push({ id: P.id, name: P[settings.lang === 'en' ? 'en' : 'de'], fps: secs > 0 ? ph.n / secs : 0, dc: ph.dc.length ? ph.dc.reduce((a, b) => a + b, 0) / ph.dc.length : null });
+      perfRun.res.push({ id: P.id, name: P[settings.lang === 'en' ? 'en' : 'de'], fps: secs > 0 ? ph.n / secs : 0, dc: ph.dc.length ? ph.dc.reduce((a, b) => a + b, 0) / ph.dc.length : null, cpu: mean(ph.cpu), gpu: mean(ph.gpu) });
       P.off(); perfRun.i++; perfRun.phase = null;
       if (perfRun.i >= perfPhases.length) {
-        lastPerf = perfRun.res; perfRun = null;
+        lastPerf = perfRun.res; perfRun = null; try { if (gpuInst) gpuInst.captureGPUFrameTime = false; } catch (e) { /* ignore */ }
         ui.toast(t('perfDone'), 'good');
         input.unlock();
         ui.openPerf(lastPerf, lastPerf[0].fps, relockAfterClose);
@@ -466,6 +468,9 @@ async function buildGame(state) {
   contViews.update();
   // people lift on the excavator's conveyor tower: up when you stand in the pit, otherwise down
   const rideSrad = (p) => { const E = liftEnds(p, world), a = [ctrl.x, ctrl.y, ctrl.z]; srRide = { t: 0, path: liftPath(a, ctrl.y < p.ry - 1.2 ? E.up : E.down, E.shaft) }; sfx.liftClunk(); };
+  // silo: how much is inside, of what, and whether its gate is open
+  const storeLine = (p, nm) => { const whole = (v) => `${Math.round(v).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE')} kg`, L = p.load || {}, kg = loadSum(L), cap = capOf(p), top = Object.keys(L).filter((m) => L[m] >= 0.5).sort((a, b) => L[b] - L[a]);
+    return `${nm}: ${whole(kg)} / ${whole(cap)} (${Math.round(kg / cap * 100)} %)${top.length ? ' · ' + top.slice(0, 3).map((m) => `${tn(MATERIALS[m] ? MATERIALS[m].name : { de: m, en: m })}${top.length > 1 ? ' ' + whole(L[m]) : ''}`).join(', ') + (top.length > 3 ? ' …' : '') : ''} · ${p.shut ? t('gateShut') : t('gateOpenState')}`; };
   // position in front of the player on the ground (for putting containers down)
   let wasClimbing = false, darkNow = false, liftWasMoving = false, camShake = 0, caveT = 0, caveRiskNow = 0, cableT = 0, lastHz = null, hzWarnT = 0, waterPlane = null;
   const frontSpot = (dist) => {
@@ -480,7 +485,7 @@ async function buildGame(state) {
   game.on((ev) => {
     if (ev.type === 'placed') { builder.onPlaced(ev.p); sfx.click(); }
     if (ev.type === 'autoSold') { autoSoldAcc += ev.total; }
-    if (ev.type === 'hopperFull') { ui.toast(ev.shut ? t('hopperFullShut') : t('hopperFull'), 'bad'); }
+    if (ev.type === 'hopperFull') { ui.toast(ev.t === 'lager' ? t('siloFull') : ev.shut ? t('hopperFullShut') : t('hopperFull'), 'bad'); }
     if (ev.type === 'refueled') { ui.toast(`${t('refuel')}: +${fmtKg(ev.kg)} → ${fmtKg(ev.fuel)}`, 'good'); sfx.click(); }
     if (ev.type === 'unplaced') { builder.onUnplaced(ev.index); const nm = tn(PLACEABLES.find((x) => x.id === ev.p.t).name); ui.toast(ev.auto ? `${nm} ${t('returned')}` : `${t('pickedUp')}: ${nm}`, ev.auto ? '' : 'good'); }
     if (ev.type === 'container') { const c = CONTAINERS.find((x) => x.id === ev.id); ui.toast(`${t('containerNow')}: ${tn(c.name)}`); }
@@ -534,7 +539,7 @@ async function buildGame(state) {
     let gpu = '-'; try { const gi = engine.getGlInfo(); gpu = `${gi.vendor} · ${gi.renderer} · WebGL ${engine.webGLVersion}`; } catch (e) { /* ignore */ }
     const cnt = {}; for (const p of state.placed) cnt[p.t] = (cnt[p.t] || 0) + 1;
     const grids = gridSummary(game).map((g, i) => `  Netz ${i + 1}: ${nf(g.used)} / ${nf(g.cap)} kW, ${g.gens} Gen. (${nf(g.fuel)} kg Kohle), ${g.wind} Windr., ${g.geo} Erdw., ${g.batts} Akku`).join('\n') || '  –';
-    const iss = collectIssues(game, logi, rails).map((x) => `  ${x.p.t} bei ${nf(x.p.x, 1)}/${nf(x.p.y, 1)}/${nf(x.p.z, 1)}: ${x.kind}`).join('\n') || '  –';
+    const iss = collectIssues(game, logi, rails).map((x) => `  ${x.p.t} bei ${nf(x.p.x, 1)}/${nf(x.p.y, 1)}/${nf(x.p.z, 1)}: ${x.kind}${x.p.blk && x.kind === 'srBlocked' ? ` (im Weg: ${x.p.blk[0]} bei ${x.p.blk[1]}/${x.p.blk[2]})` : ''}`).join('\n') || '  –';
     const log = (window.__dttcLog || []).slice(-25).map((e) => `  [${e.t}] ${e.kind}: ${e.msg}`).join('\n') || '  keine';
     return [
       `Down to the Core – Fehlerbericht`,
@@ -550,7 +555,7 @@ async function buildGame(state) {
       `Gebaut: ${Object.entries(cnt).map(([k, v]) => `${k} ${v}`).join(', ') || '-'}`,
       `Stromnetze:\n${grids}`,
       `Störungen:\n${iss}`,
-      `Leistungstest: ${lastPerf ? lastPerf.map((r) => `${r.name} ${nf(r.fps)} FPS${r.dc !== null ? ` / ${nf(r.dc)} DC` : ''}`).join(' · ') : 'noch nicht gemacht (Menü → Leistungstest)'}`,
+      `Leistungstest: ${lastPerf ? lastPerf.map((r) => `${r.name} ${nf(r.fps)} FPS${r.dc !== null ? ` / ${nf(r.dc)} DC` : ''}${r.cpu ? ` / CPU ${nf(r.cpu, 1)} ms` : ''}${r.gpu ? ` / GPU ${nf(r.gpu, 1)} ms` : ''}`).join(' · ') : 'noch nicht gemacht (Menü → Leistungstest)'}`,
       `Fehler/Warnungen:\n${log}`,
     ].join('\n');
   };
@@ -644,7 +649,7 @@ async function buildGame(state) {
   else setTimeout(() => terrain.checkFallback(), 10000);
 
   engine.runRenderLoop(() => {
-    let dt = Math.min(0.05, engine.getDeltaTime() / 1000);
+    const cpu0 = performance.now(); let dt = Math.min(0.05, engine.getDeltaTime() / 1000);
     if (!(dt > 0)) dt = 0.016;
     time += dt;
     const playing = input.locked && !ui.isOpen();
@@ -739,6 +744,7 @@ async function buildGame(state) {
     const facingLadder = lad && (sy * lad.fx + cy * lad.fz) > 0.2;
     const barrowHeld = game.holdingBarrow();
     let climbing = !!(facingLadder && (f > 0 || (!ctrl.grounded && f !== 0) || (!ctrl.grounded && ctrl.vy <= 0.1 && ctrl.y - lad.p.y > 0.2)));
+    const slideDown = !!(lad && lad.hold && !facingLadder && !ctrl.grounded && ctrl.vy <= 0.1 && ctrl.y - lad.p.y > 0.6); if (slideDown) climbing = true; // stepped off the top with your back to the ladder: you climb down instead of falling
     wasClimbing = climbing;
     if (climbing && barrowHeld) { climbing = false; warnT -= dt; if (warnT <= 0) { ui.toast(t('noClimbBarrow'), 'bad'); warnT = 3; } }
     ctrl.maxStep = barrowHeld ? 0.22 : 0.5;
@@ -765,11 +771,11 @@ async function buildGame(state) {
     setLiftHum(builder.moving, builder.movingSpeed || 1);
     if (srDeck && !builder.objs.includes(srDeck.o)) srDeck = null; // it was taken down: you drop to the ground
     const wish = [mx, mz]; if (srRide) srRide.t += dt; if (srRide || srDeck) { mx = 0; mz = 0; }
-    const ev = ctrl.update(dt, { mx, mz, jump: playing && !srDeck && !climbing && !barrowHeld && !ctrl.crouch && input.hitAction('jump') && s.stamina > 5, jumpSpeed: 6.2, ladder: climbing ? lad : null, climb: f }, climbing ? 1.5 : speed);
+    const ev = ctrl.update(dt, { mx, mz, jump: playing && !srDeck && !climbing && !barrowHeld && !ctrl.crouch && input.hitAction('jump') && s.stamina > 5, jumpSpeed: 6.2, ladder: climbing ? lad : null, climb: slideDown ? -0.7 : f }, climbing ? 1.5 : speed);
     // trying to walk but nothing moves in any direction: set the player free after a moment
     if (moving && !climbing && !srRide && !srDeck && !rig.barrowAnim && Math.hypot(ctrl.x - px0, ctrl.z - pz0) < 0.25 * speed * dt) { stuckT += dt; if (stuckT > 0.8) { stuckT = 0; if (ctrl.wedged() && ctrl.freeSelf()) ui.toast(t('freed'), 'good'); } } else stuckT = 0;
     if (srRide) { const q = srRide.path.at(srRide.t); ctrl.setPos(q[0], q[1], q[2]); ctrl.vx = ctrl.vz = ctrl.vy = 0; ctrl.grounded = true; delete ev.land; if (srRide.t >= srRide.path.T) srRide = null; }
-    if (srDeck) { const q = srDeck.b.step(dt, wish[0], wish[1], speed); ctrl.setPos(q.x, q.y, q.z); ctrl.grounded = true; delete ev.land; camera.yaw += q.dyaw; // it carries you along and turns you with it
+    if (srDeck) { const q = srDeck.b.step(dt, wish[0], wish[1], speed, playing && !ctrl.crouch && s.stamina > 5 && input.hitAction('jump')); if (q.jumped) ev.jump = true; ctrl.setPos(q.x, q.y, q.z); ctrl.grounded = true; delete ev.land; camera.yaw += q.dyaw; // it carries you along and turns you with it
       if (moving && !srDeck.b.climbing) { ctrl.vx = wish[0] * q.v; ctrl.vz = wish[1] * q.v; } if (srDeck.b.climbing) { srDeck.snd = (srDeck.snd || 0) - dt; if (srDeck.snd <= 0) { srDeck.snd = 0.42; sfx.step('path'); } } if (q.off) srDeck = null; }
     if (ev.jump) s.stamina = Math.max(0, s.stamina - 5);
     if (sprint) { s.stamina = Math.max(0, s.stamina - 11 * dt); regenDelay = 0.6; }
@@ -947,7 +953,7 @@ async function buildGame(state) {
       marker.isVisible = false;
       ui.target(aim && !aim.inReach && aim.dist < 6 ? '' : '', null);
     }
-    if (lad && facingLadder && !builder.active && !(aim && aim.inReach)) ui.target(t('ladderHint'), null);
+    if (lad && facingLadder && !builder.active && !(aim && aim.inReach)) ui.target(t(lad.hold ? 'siloClimb' : 'ladderHint'), null);
     terrain.update(performance.now() - carveT < 4000 && performance.now() - digT > 600 ? 2 : 6); // (an excavator at work: fewer pieces per frame, so nothing stutters)
 
     // --- interaction ---
@@ -1007,7 +1013,8 @@ async function buildGame(state) {
     }
     // railway: push / tip / uncouple carts, switch the loco
     // at the shop/buyer counter E belongs to the counter (unless you are pushing a cart)
-    const railI = !lockE && !callLift && genI < 0 && tbmI < 0 && !builder.active && (pushCart || !near) ? (pushCart ? s.placed.indexOf(pushCart) : builder.nearPlaced(['lore', 'lok'], ctrl.x, ctrl.y, ctrl.z, 2.0)) : -1;
+    const aimed = !lockE && !builder.active && builder.hoverIndex >= 0 ? s.placed[builder.hoverIndex] : null, siloAim = !pushCart && aimed && aimed.t === 'lager' && Math.hypot(aimed.x - ctrl.x, aimed.z - ctrl.z) < 5;
+    const railI = !siloAim && !lockE && !callLift && genI < 0 && tbmI < 0 && !builder.active && (pushCart || !near) ? (pushCart ? s.placed.indexOf(pushCart) : builder.nearPlaced(['lore', 'lok'], ctrl.x, ctrl.y, ctrl.z, 2.0)) : -1;
     const railV = railI >= 0 ? s.placed[railI] : null;
     let railAct = null, railTip = false;
     if (railV) {
@@ -1035,7 +1042,7 @@ async function buildGame(state) {
       if (Math.hypot(ctrl.x - pushCart.x, ctrl.z - pushCart.z) > 2.8 || Math.abs(ctrl.y - pushCart.y) > 1.5 || !s.placed.includes(pushCart) || barrowHeld || builder.active) { pushCart = null; pushPrev = null; }
     }
     let dumpI = -1, gateI = -1;
-    const logiI = !lockE && !callLift && genI < 0 && tbmI < 0 && !railV && !builder.active ? builder.nearPlaced(['trichter', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'teiler', 'zusammen', 'becherwerk', 'bagger'], ctrl.x, ctrl.y, ctrl.z) : -1;
+    const logiI = !lockE && !callLift && genI < 0 && tbmI < 0 && !railV && !builder.active ? siloAim ? builder.hoverIndex : builder.nearPlaced(['trichter', 'lager', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'teiler', 'zusammen', 'becherwerk', 'bagger'], ctrl.x, ctrl.y, ctrl.z) : -1;
     // the excavator's ladder: up, down; its menu from anywhere on board
     const ladO = playing && !srRide && !srDeck && !builder.active && !lockE ? builder.objs.find((o) => o.p && isSrad(o.p.t) && o.node.metadata && o.node.metadata.frames && Math.hypot(o.p.x - ctrl.x, o.p.z - ctrl.z) < 7 && nearLadder(o.p.t, o.node.metadata.frames().sup, ctrl.x, ctrl.y, ctrl.z)) : null;
     if (ladO) { pr.push([K('interact'), t('srClimb')]); if (input.hitAction('interact')) { if (game.held()) ui.toast(t('srHands'), 'bad'); else { srDeck = { o: ladO, b: boardDeck(ladO.p.t, ladO.node.metadata.frames, [ctrl.x, ctrl.y, ctrl.z]) }; sfx.liftClunk(); } } }
@@ -1063,9 +1070,10 @@ async function buildGame(state) {
         // carrying something? E empties it into the hopper
         const src = game.held() ? game.held().load : s.carry; let carried = 0; for (const m in src) carried += src[m];
         if ((lp.t === 'trichter' || lp.t === 'becherwerk') && carried > 0.001) { pr.push([K('interact'), `${t('dumpInto')} (${fmtKg(carried)})`]); dumpI = logiI; }
-        else if (lp.t === 'trichter') { pr.push([K('interact'), lp.shut ? t('gateOpen') : t('gateClose')]); gateI = logiI; }
+        else if (lp.t === 'trichter' || lp.t === 'lager') { pr.push([K('interact'), lp.shut ? t('gateOpen') : t('gateClose')]); gateI = logiI; }
       }
       if (lp.t === 'becherwerk') pr.push(['ℹ', `${t('bechState')}: ${fmtKg(amt)} / ${LOGI.becherCap} kg · ${Math.round(lp.len || 0)} m${lp.st === 'noPower' ? ' · ⚡ ' + t('noPowerShort') : lp.st === 'lowPower' ? ' · ⚡ ' + t('lowPower') : ''}${lp.out ? '' : ' · ' + t('bechOut')}`]);
+      else if (lp.t === 'lager') { if (builder.hoverIndex !== logiI) pr.push(['ℹ', storeLine(lp, nm)]); }
       else if (lp.t !== 'sortierer2' && lp.t !== 'sortierer3' && lp.t !== 'teiler' && lp.t !== 'brecher' && lp.t !== 'bagger') pr.push(['ℹ', lp.t === 'trichter' ? `${nm}: ${fmtKg(amt)} / ${LOGI.hopperCap} kg · ${lp.shut ? t('gateShut') : t('gateOpenState')}${amt >= LOGI.hopperCap - 2 ? ' · ' + t('hopperFullShort') : ''}${lp.shut || lp.out ? '' : ' · ' + t('noOutput')}` : lp.t === 'sieb' ? `${nm}: ${t('sieved')} ${fmtKg(lp.sieved || 0)}${lp.out ? '' : ' · ' + t('noOutput')}` : nm]);
     }
     // standing at the Annahme next to the buyer's scale: tip what you carry in, it is sold at once
@@ -1125,8 +1133,9 @@ async function buildGame(state) {
         const nmid = hp.heavy ? 'schwerband' : hp.steil ? 'steilband' : hp.t, def = PLACEABLES.find((x) => x.id === nmid);
         const cap = capOf(hp), fill = cap > 0 ? Math.min(100, Math.round(loadSum(hp.load || {}) / cap * 100)) : 0, fl = logi.flow.get(hp) || 0;
         const en = settings.lang === 'en';
-        const why = hp.st === 'noPower' ? ` · ⚡ ${t('noPowerShort')}` : hp.st === 'lowPower' ? ` · ⚡ ${t('lowPower')}` : (ports(hp).out && !logi.targetOf(hp, logi.nodes()) && loadSum(hp.load || {}) > 0) ? ` · ${t('noOutput')}` : fill >= 90 ? ` · ${en ? 'backed up' : 'staut sich'}` : '';
-        pr.push(['⇄', `${def ? tn(def.name) : hp.t}: ${fl.toFixed(1)} kg/s · ${en ? 'filled' : 'gefüllt'} ${fill} %${why}`]);
+        const why = hp.t === 'lager' && hp.shut ? '' : hp.st === 'noPower' ? ` · ⚡ ${t('noPowerShort')}` : hp.st === 'lowPower' ? ` · ⚡ ${t('lowPower')}` : (ports(hp).out && !logi.targetOf(hp, logi.nodes()) && loadSum(hp.load || {}) > 0) ? ` · ${t('noOutput')}` : fill >= 90 ? ` · ${en ? 'backed up' : 'staut sich'}` : '';
+        if (hp.t === 'lager') pr.push(['⇄', `${storeLine(hp, tn(def.name))} · ${fl.toLocaleString(en ? 'en-US' : 'de-DE', { maximumFractionDigits: 1 })} kg/s${why}`]);
+        else pr.push(['⇄', `${def ? tn(def.name) : hp.t}: ${fl.toFixed(1)} kg/s · ${en ? 'filled' : 'gefüllt'} ${fill} %${why}`]);
       }
     }
     ui.prompt(pr.length ? pr : null);
@@ -1278,7 +1287,7 @@ async function buildGame(state) {
       c.position.set(cx + Math.sin(menuAng) * R, gy + 9, cz + Math.cos(menuAng) * R);
       c.rotation.set(Math.atan2(7, R), Math.atan2(cx - c.position.x, cz - c.position.z), 0);
     }
-    scene.render();
+    scene.render(); cpuMs = performance.now() - cpu0;
   });
 
   function updateDayNight(minute) {

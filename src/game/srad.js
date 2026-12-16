@@ -104,6 +104,7 @@ export const sradOut = (p) => { const S = derive(SRAD[p.t]), [x, z] = toWorld(p,
 // points on and inside the field border (local)
 export function fieldLoop(t, n = 48) { const S = derive(SRAD[t]), out = []; for (let i = 0; i < n; i++) { const a = i / n * 2 * Math.PI, dv = Math.sin(a), dz = Math.cos(a); let lo = 0, hi = S.Lf; for (let k = 0; k < 18; k++) { const m = (lo + hi) / 2; if (inField(t, dv * m, dz * m) > 0) lo = m; else hi = m; } out.push([dv * lo, dz * lo]); } return out; }
 const trackPts = (q) => { if (q.t !== 'band' && q.t !== 'gleis') return [[q.x, q.z, q.y]]; const hl = (q.len || 2) / 2, n = Math.max(1, Math.ceil(hl)), o = []; for (let i = -n; i <= n; i++) { const d = hl * i / n; o.push([q.x + Math.sin(q.yaw) * d, q.z + Math.cos(q.yaw) * d, q.y + (q.h || 0) * d / (2 * hl)]); } return o; };
+const r1 = (v) => Math.round(v * 10) / 10;
 // something built inside the field, above the depth `y`?
 export function builtInField(p, placed, y, margin = 0.7) {
   for (const q of placed) {
@@ -167,7 +168,7 @@ export function sradTick(game, dt) {
       if ((p.lay + 1) * S.h > p.goal + S.h / 2) { p.on = false; p.state = 'done'; game.emit({ type: 'srad', done: true, p }); continue; }
       const cost = Math.round(S.h * SR.beltPer * 100) / 100;
       if (cost > s.money + 1e-6) { p.state = 'money'; continue; }
-      if (builtInField(p, s.placed, floorY(p) - S.h - 1.2)) { p.state = 'blocked'; continue; }
+      const inWay = builtInField(p, s.placed, floorY(p) - S.h - 1.2); if (inWay) { p.state = 'blocked'; p.blk = [inWay.t, r1(inWay.x), r1(inWay.z)]; continue; } delete p.blk;
       s.money = Math.round((s.money - cost) * 100) / 100; s.stats.sradSpent = Math.round(((s.stats.sradSpent || 0) + cost) * 100) / 100; p.paid = 1;
     }
     p.state = 'run';

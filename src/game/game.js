@@ -762,7 +762,7 @@ export class Game {
         return { ok: true, kg: amt, into: target.into };
       }
       case 'hopperGate': {
-        const p = s.placed[cmd.index]; if (!p || p.t !== 'trichter') return this.fail('invalid');
+        const p = s.placed[cmd.index]; if (!p || (p.t !== 'trichter' && p.t !== 'lager')) return this.fail('invalid');
         if (p.shut) delete p.shut; else p.shut = 1;
         this.emit({ type: 'hopperGate', shut: !!p.shut }); return { ok: true, shut: !!p.shut };
       }

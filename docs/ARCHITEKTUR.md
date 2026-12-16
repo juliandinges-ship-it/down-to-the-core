@@ -72,3 +72,7 @@ Kettenglieder, Räder und Laufrollen sind Thin Instances je einer Vorlage (`driv
 
 ## Von oben befüllen (0.5.141)
 Neue `trichter` und `lager` bekommen beim Aufstellen `p.top = 1`; `ports()` liefert dann die hohe Öffnung (`HOPPER_TOP`, `LAGER_TOP`, `in.top`) und beim Silo den Ausgang in der Mitte. `targetOf` nimmt bei `in.top` nur Ausgänge an, die nicht tiefer als 0,35 m unter der Öffnung liegen. Ohne `p.top` gelten die alten Anschlüsse und Modelle (`opts.low`). `Builder.siloSnap` = Einrasten über Gleis/Band, `updateBecherTop` = passende Höhe neben einem Silo. Modelle: `src/render/maschinen2.js` (`tower`, `sorter`, `splitter`, `merger`, `furnace`), Rauch `makeSmoke`, Bedingung `melting(p)`.
+
+## Runde Bandkurven (0.5.142)
+`Builder.beltJoints` liefert `cIn`/`cOut` (Abstand vom Knick, ab dem der gerade Teil endet, bei beiden Bändern gleich) und `mIn`/`mOut` (Steigung des Nachbarn). Das später gebaute Band trägt den Bogen: `arcOf(J, end, len, h)` in `belt.js` ist die einzige Quelle für Modell, Materialbett, Steine und Kollision. Kein Bogen bei Steilband, mehr als zwei Bändern an einem Punkt, über 149° oder zu wenig Länge (`arcCut` = 0) – dann gilt die alte Ecke (`corner`). Die Logik (`ports`) kennt weiter nur den Knickpunkt.
+Silo: `siloLadder`/`siloFloors` in `building.js`, Schieber `p.shut` wie beim Trichter (`hopperGate`).
