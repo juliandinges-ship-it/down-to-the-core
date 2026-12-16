@@ -54,3 +54,6 @@ LOD für Bäume · Grafikstufen (Maximal/Hoch/Mittel/Niedrig) · FPS-Anzeige.
 
 ## Becherwerk (0.5.135)
 `src/render/becher.js` nutzt den Geometrie-Sammler aus `belt.js`. `buildBecherwerk` = fester Teil (mit `ghostMat` eine vereinfachte Vorschau, weil sie beim Zielen ständig neu gebaut wird). `makeBuckets(scene, len)` = bewegter Teil: zwei Netze (aufwärts/abwärts), die sich um weniger als einen Becherabstand verschieben und zurückspringen; der Sprung liegt verdeckt in Fuß und Kopf. Dazu Füllung, Material in Trichter und Rutsche, Brocken (bis 34 m). `animateBelts` ruft `o.buckets.step(...)`.
+
+## Schaufelradbagger: Klang, Staub, Nachtlicht (0.5.136)
+`src/render/sradfx.js` (`makeSradFx().update` einmal je Bild) bedient immer nur den nächsten Bagger: drei Partikelsysteme (werden erst bei Bedarf angelegt), eine Stimme je Modell, `nightOf(day)` blendet die Lampen ein. `src/core/srad_sound.js`: `sradVoice(ac, out, big)` läuft mit jedem AudioContext, also auch offline zum Messen. Das Modell liefert über `metadata` `night/spots/lights/glows`. Es gibt keine neuen Lichtquellen: Die zwei festen Arbeitslichter (`Builder.workLights`) springen nachts auf den Bagger, Baustrahler in der Nähe (25 m) haben Vorrang. Der Boden bekommt zusätzlich bis zu drei Lampenpunkte über `lampPoints`.

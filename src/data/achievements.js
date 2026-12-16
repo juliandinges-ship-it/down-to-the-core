@@ -4,6 +4,9 @@ const placed = (s, ...types) => s.placed.some((p) => types.includes(p.t));
 const found = (s, id) => !!(s.stats.found && s.stats.found[id]);
 const beltM = (s) => s.placed.reduce((a, p) => a + (p.t === 'band' && !p.steil ? (p.len || 2) : 0), 0);
 const baggerM = (s) => s.placed.reduce((a, p) => a + (p.t === 'bagger' ? (p.u || 0) : 0), 0);
+// deepest pit of a bucket-wheel excavator, also of one that has been taken down again
+const pitM = (s) => [...s.placed, ...(s.srPits || [])].reduce((a, p) => (SRAD[p.t] ? Math.max(a, (p.lay || 0) * SRAD[p.t].h) : a), 0);
+import { SRAD } from '../game/srad.js';
 import { FINDS } from './fundstuecke.js';
 const nFinds = (s) => Object.values((s.meta && s.meta.finds) || {}).filter((e) => e && e.ever).length;
 const D = (s) => s.stats.maxDepth || 0;
@@ -41,6 +44,8 @@ export const ACHIEVEMENTS = [
   { id: 'bagger',    money: 200,  check: (s) => baggerM(s) >= 20, name: { de: 'Stollenbauer', en: 'Tunnel builder' },            desc: { de: 'Lass den Bagger 20 m Stollen graben.', en: 'Let the excavator dig 20 m of tunnel.' } },
   { id: 'bagger100', money: 1000, hidden: true, check: (s) => baggerM(s) >= 100, name: { de: 'Tunnelbauer', en: 'Tunnel boss' }, desc: { de: 'Lass den Bagger 100 m Stollen graben.', en: 'Let the excavator dig 100 m of tunnel.' } },
   { id: 'tbm',       money: 300,  check: (s) => placed(s, 'tbm'), name: { de: 'Tiefbohrer', en: 'Deep driller' },                  desc: { de: 'Stelle eine Tunnelbohrmaschine auf.', en: 'Set up a boring machine.' } },
+  { id: 'srad',      money: 1000, check: (s) => pitM(s) >= 1.5, name: { de: 'Tagebau', en: 'Open-cast mine' }, desc: { de: 'Lass einen Schaufelradbagger eine ganze Scheibe abtragen.', en: 'Let a bucket-wheel excavator clear one whole slice.' } },
+  { id: 'srad30',    money: 4000, hidden: true, check: (s) => pitM(s) >= 30, name: { de: 'Das große Loch', en: 'The big hole' }, desc: { de: 'Grabe mit einem Schaufelradbagger eine 30 m tiefe Grube.', en: 'Dig a pit 30 m deep with a bucket-wheel excavator.' } },
   // Neustart
   { id: 'neustart',  money: 500, shards: 1, check: (s, meta) => (meta.runs || 1) >= 2, name: { de: 'Neuer Anfang', en: 'A fresh start' }, desc: { de: 'Starte mit dem Neustart-Bonus eine neue Mine.', en: 'Start a new mine with the restart bonus.' } },
   // Fundstücke
@@ -70,7 +75,7 @@ const CAT_OF = {
   band: 'belt', band200: 'belt', verteiler: 'belt', aufzug: 'belt',
   strom: 'power', solar: 'power',
   barren: 'smelt', goldbarren: 'smelt', platin: 'smelt',
-  bagger: 'machine', bagger100: 'machine', tbm: 'machine',
+  bagger: 'machine', bagger100: 'machine', tbm: 'machine', srad: 'machine', srad30: 'machine',
   neustart: 'restart',
   fund1: 'finds', fund10: 'finds', fundAlle: 'finds',
 };

@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.136 – Schaufelradbagger: Geräusche, Staub und Nachtlicht
+- **Geräusche:** Hupe vor dem Anlaufen, brummende Antriebe, das Schaufelrad beißt hörbar Schaufel für Schaufel in den Boden, Bänder klappern, Raupen mahlen beim Fahren. Je weiter weg, desto leiser und dumpfer, mit Richtung links/rechts. Der SR 100 klingt tiefer als der SR 45. Alles im Browser erzeugt, keine Tondateien
+- **Staub und Krümel** am Schaufelrad und dort, wo das Material aufs Band fällt, in der Farbe des Bodens
+- **Nachtlicht:** Scheinwerfer am Ausleger und an der Kabine beleuchten die Abbaustelle, Lampen in der Grube und am Schaltkasten, gelbes Blinklicht auf der Kabine, solange der Bagger läuft
+- **Zwei neue Erfolge** für den Tagebau, einer davon versteckt
+
 ### 0.5.135 – Neues Becherwerk im Look des Förderturms
 - **Becherwerk** komplett neu: offener gelber Gitterturm statt geschlossener Kasten. Innen fahren Stahlbecher an einem dunklen Gurt gefüllt nach oben und leer wieder nach unten – nur wenn wirklich Material läuft
 - **Fuß** mit Trichter, Wartungstür, Schaltkasten und Warnstreifen; **Kopf** mit runder Haube, Motor mit Getriebe, Warnleuchte und Rutsche aufs nächste Band

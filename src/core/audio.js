@@ -14,6 +14,7 @@ export function initAudio() {
 export function setVolume(v) { if (master) master.gain.value = v; }
 export function setSfx(on) { sfxOn = !!on; if (sfxBus) sfxBus.gain.value = sfxOn ? 1 : 0; }
 export function setMusic(on) { musicOn = !!on; if (musicBus) musicBus.gain.value = musicOn ? 1 : 0; }
+export const sfxOut = () => (ctx && sfxBus ? { ctx, out: sfxBus } : null); // for continuous machine sounds
 export function musicOut() { return musicBus; } // future: music tracks connect here
 
 function noiseBuffer(sec) {

@@ -2,7 +2,7 @@
 import { pbr } from './materials.js';
 import { wear } from './wear.js';
 import { shadowGen } from './geo.js';
-import { SRAD, planOf, poseOf, floorY, fieldLoop } from '../game/srad.js';
+import { SRAD, planOf, poseOf, floorY, fieldLoop, toWorld } from '../game/srad.js';
 // Knoten: base (Raupen) · sup (Oberwagen, dreht) · boom (Radausleger) · wheel · disc/arm (Abwurfausleger)
 // Feinteile (Geländer, Schrauben, Rollen …) liegen in eigenen Meshes und können ab einer Entfernung ausgeblendet werden (fine).
 const SPECS = {
@@ -66,12 +66,13 @@ function buildSRB(scene, t0, M) {
     bar(nd, 'rail', [a[0], a[1] + 0.07, a[2]], [b[0], b[1] + 0.07, b[2]], 0.015, 0.13);
     for (let j = 0; j <= n; j++) { const f = j / n, p = [0, 1, 2].map((q) => a[q] + (b[q] - a[q]) * f); bar(nd, 'rail', p, [p[0], p[1] + h, p[2]], 0.045, 0.045, 1); } } });
   const ladder = (nd, a, b, w = 0.4) => F(() => { const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.round(l / 0.28); for (const s of [-1, 1]) bar(nd, 'rail', [a[0] + s * w / 2, a[1], a[2]], [b[0] + s * w / 2, b[1], b[2]], 0.04, 0.06); for (let i = 1; i < n; i++) { const p = [0, 1, 2].map((q) => a[q] + (b[q] - a[q]) * i / n); bar(nd, 'rail', [p[0] - w / 2, p[1], p[2]], [p[0] + w / 2, p[1], p[2]], 0.03, 0.03, 1); } });
-  const lampBox = (nd, x, y, z, rx = 0.25, s = 1) => { rb(nd, 'dark', 0.26 * s, 0.2 * s, 0.14 * s, x, y, z, rx); box(nd, 'lamp', 0.21 * s, 0.15 * s, 0.02, x, y - Math.sin(rx) * 0.08 * s, z + Math.cos(rx) * 0.075 * s, rx); F(() => bar(nd, 'dark', [x, y - 0.22 * s, z - 0.03], [x, y, z - 0.03], 0.04)); };
+  const beams = [], lampBox = (nd, x, y, z, rx = 0.25, s = 1) => { beams.push({ nd, x, y, z, rx, s }); rb(nd, 'dark', 0.26 * s, 0.2 * s, 0.14 * s, x, y, z, rx); box(nd, 'lamp', 0.21 * s, 0.15 * s, 0.02, x, y - Math.sin(rx) * 0.08 * s, z + Math.cos(rx) * 0.075 * s, rx); F(() => bar(nd, 'dark', [x, y - 0.22 * s, z - 0.03], [x, y, z - 0.03], 0.04)); };
   // Muldenband: drei Gurtstreifen, Tragrollen, Untergurt, Trommeln (entlang z)
   const belt = (nd, w, z0, z1, y) => { const l = z1 - z0, c = (z0 + z1) / 2, wm = w * 0.46, ws = w * 0.31, a = 0.42; box(nd, 'belt', wm, 0.025, l, 0, y, c);
     for (const s of [-1, 1]) box(nd, 'belt', ws, 0.025, l, s * (wm / 2 + Math.cos(a) * ws / 2 - 0.005), y + Math.sin(a) * ws / 2, c, 0, 0, s * a);
     box(nd, 'belt', w * 0.92, 0.02, l, 0, y - 0.3, c); for (const z of [z0, z1]) cx(nd, 'steel', 0.3, w + 0.06, 0, y - 0.15, z, 18);
     F(() => { const n = Math.round(l / 0.9); for (let i = 0; i <= n; i++) { const z = z0 + 0.25 + i / n * (l - 0.5); cx(nd, 'steel', 0.09, wm, 0, y - 0.065, z, 10); for (const s of [-1, 1]) cyl(nd, 'steel', 0.09, 0.09, ws, s * (wm / 2 + Math.cos(a) * ws / 2 + 0.01), y + Math.sin(a) * ws / 2 - 0.065, z, 0, 0, PI / 2 + s * a, 10); box(nd, 'dark', w + 0.12, 0.05, 0.07, 0, y - 0.15, z); } }); };
+  let BEACON = null;
   const { th, tl, tw, gap, deckW: dW, deckL: dL, hs, L, D, mh } = S, big = S.key === 'B';
 
   // ===== Raupenfahrwerk =====
@@ -145,7 +146,7 @@ function buildSRB(scene, t0, M) {
     rb(sup, 'dark', 0.5, 0.12, 0.5, x, y + 0.55, z - 0.2); rb(sup, 'dark', 0.5, 0.66, 0.12, x, y + 0.92, z - 0.45, -0.12); box(sup, 'black', 0.12, 0.45, 0.12, x, y + 0.3, z - 0.2);
     F(() => { for (const a of [-1, 1]) { rb(sup, 'dark', 0.16, 0.14, 0.5, x + a * 0.36, y + 0.72, z - 0.05); bar(sup, 'black', [x + a * 0.36, y + 0.78, z + 0.12], [x + a * 0.36, y + 0.98, z + 0.16], 0.04, 0.04, 1); } rb(sup, 'dark', 0.4, 0.28, 0.06, x + 0.25, y + 1.0, z + 0.45, -0.3); box(sup, 'screen', 0.34, 0.22, 0.01, x + 0.25, y + 1.0, z + 0.415, -0.3);
       bar(sup, 'black', [x - 0.1, y + h * 0.18, z + hd + 0.03], [x + 0.3, y + h * 0.78, z + hd - 0.06], 0.025); for (const a of [-1, 1]) { bar(sup, 'black', [x + a * hw, y + h * 0.8, z + hd], [x + a * (hw + 0.3), y + h * 0.8, z + hd + 0.2], 0.03); rb(sup, 'black', 0.2, 0.36, 0.05, x + a * (hw + 0.32), y + h * 0.7, z + hd + 0.2); } });
-    for (const a of [-0.45, 0.45]) lampBox(sup, x + a * w * 0.8, y + h + 0.22, z + d / 2 + 0.06, 0.3); cyl(sup, 'amber', 0.14, 0.16, 0.16, x + w * 0.32, y + h + 0.2, z - d * 0.35, 0, 0, 0, 14);
+    for (const a of [-0.45, 0.45]) lampBox(sup, x + a * w * 0.8, y + h + 0.22, z + d / 2 + 0.06, 0.3); cyl(sup, 'amber', 0.14, 0.16, 0.16, x + w * 0.32, y + h + 0.2, z - d * 0.35, 0, 0, 0, 14); BEACON = [x + w * 0.32, y + h + 0.2, z - d * 0.35];
     if (big) ladder(sup, [x + w * 0.2, yD, z - d / 2 - 0.35], [x + w * 0.2, y + 0.1, z - d / 2 - 0.06], 0.45); }
   // Schaltschrank vorne rechts
   rb(sup, 'grey', 0.5, 0.95, 0.75, dW / 2 - 0.3, yD + 0.5, zf - 0.5); F(() => { box(sup, 'hazard', 0.01, 0.16, 0.16, dW / 2 - 0.044, yD + 0.72, zf - 0.5); box(sup, 'dark', 0.02, 0.86, 0.015, dW / 2 - 0.045, yD + 0.5, zf - 0.3); tube(sup, 'cable', [[dW / 2 - 0.3, yD + 0.1, zf - 0.9], [dW / 2 - 0.35, yD + 0.06, zf - 1.5], [dW * 0.3, yD + 0.06, zf - 2.2]], 0.035); });
@@ -247,11 +248,13 @@ function buildSRB(scene, t0, M) {
   const pivY = yT + 0.18 + PED + yP, top = yT + 0.18 + PED + (big ? yP + S.mast + 1.4 : yD + 2.1);
   const info = { pivY, zP, reach: zP + L, top, rear: S.dl - z0 + 0.6, width: gap * 2 + tw, beltY: bY + 0.06, ze, armY: aY + 0.06, dc, dcFine: fines.length, tris: Math.round(tris), beltW,
     discEnd: { y: yT + 0.12 + hs * 0.1 + Math.sin(up) * S.dl - 0.3, z: z0 - Math.cos(up) * S.dl - 0.35 }, luffFor: (y) => Math.asin((y - pivY) / L) };
-  return { root, base, sup, boom, wheel, disc, arm, load, pose, spin, info, fine: (on) => { for (const m of fines) m.setEnabled(on); } };
+  return { root, base, sup, boom, wheel, disc, arm, load, pose, spin, info, beams, beacon: BEACON, fine: (on) => { for (const m of fines) m.setEnabled(on); } };
 }
 
 // ---- Materialien (einmal je Szene) ----
 let MC = null;
+// lamp glasses: dull by day, bright (with bloom) at night
+export const setSradNight = (n) => { if (MC) { const v = 0.75 + n * 1.1; MC.glow.albedoColor = new BABYLON.Color3(v, v, v); } };
 export const sradMats = (scene) => mats(scene); // (also used by the conveyor belts, see belt.js)
 function mats(scene) {
   if (MC && MC.scene === scene) return MC;
@@ -350,7 +353,26 @@ export function buildSrad(scene, p) {
       BABYLON.Quaternion.RotationYawPitchRollToRef(c.r, c.r * 2, c.r * 3, q); sc.set(s, s * 0.8, s); BABYLON.Matrix.ComposeToRef(sc, q, pv, mt); mt.copyToArray(buf, i * 16); });
     rock.thinInstanceBufferUpdated('matrix');
   };
-  root.metadata = { sync, machine: m, wheelAt: () => m.wheel.getAbsolutePosition(), st };
+  // --- night: light cones in front of the lamps and the flashing beacon (meshes of their own, hidden by day)
+  const cones = [], byNode = new Map(); for (const b of m.beams) { if (b.nd !== m.boom) continue; if (!byNode.has(b.nd)) byNode.set(b.nd, []); byNode.get(b.nd).push(b); }
+  const addMat = (n) => { const x = new BABYLON.StandardMaterial(n, scene); x.disableLighting = true; x.emissiveColor = new BABYLON.Color3(1, 0.93, 0.76); x.alphaMode = 1; x.alpha = 0; x.backFaceCulling = false; x.disableDepthWrite = true; x.fogEnabled = false; return x; };
+  const coneMat = addMat('srCone'), flashMat = addMat('srFlash'); flashMat.emissiveColor = new BABYLON.Color3(1, 0.5, 0.08);
+  for (const [nd, list] of byNode) { const pos = [], col = [], ind = []; for (const b of list) { const l = 4.6 * b.s, r0 = 0.1 * b.s, r1 = 1.05 * b.s, c = Math.cos(b.rx), s = Math.sin(b.rx), n = 14;
+      for (let i = 0; i < n; i++) for (const [f, r, a] of [[0, r0, 1], [0.35, r0 + (r1 - r0) * 0.35, 0.3], [1, r1, 0]]) { const w = i / n * 2 * Math.PI, x = Math.cos(w) * r, y = Math.sin(w) * r, z = 0.1 + f * l; pos.push(b.x + x, b.y + y * c - z * s, b.z + y * s + z * c); col.push(1, 1, 1, a); }
+      const o = pos.length / 3 - n * 3; for (let i = 0; i < n; i++) for (const k of [0, 1]) { const A = o + i * 3 + k, B = o + (i + 1) % n * 3 + k; ind.push(A, B, A + 1, B, B + 1, A + 1); } }
+    const q = new BABYLON.Mesh('srCones', scene), vd = new BABYLON.VertexData(); Object.assign(vd, { positions: pos, colors: col, indices: ind }); vd.applyToMesh(q); q.hasVertexAlpha = true; q.parent = nd; q.material = coneMat; q.isPickable = false; q.setEnabled(false); cones.push(q); }
+  const flash = MB.CreatePlane('srFlash', { size: 1.5 }, scene); { const n = 20, pos = [0, 0, 0], col = [1, 1, 1, 1], ind = []; for (let i = 0; i < n; i++) { const w = i / n * 2 * Math.PI; pos.push(Math.cos(w) * 0.7, Math.sin(w) * 0.7, 0); col.push(1, 1, 1, 0); ind.push(0, i + 1, (i + 1) % n + 1); } const vd = new BABYLON.VertexData(); Object.assign(vd, { positions: pos, colors: col, indices: ind }); vd.applyToMesh(flash); }
+  flash.hasVertexAlpha = true; flash.billboardMode = 7; if (root.onDisposeObservable) root.onDisposeObservable.add(() => flash.dispose()); flash.material = flashMat; flash.isPickable = false; flash.setEnabled(false);
+  let nt = 0;
+  const night = (n, d, dt) => { st.night = n; const on = n > 0.02 && d < 140; if (cones[0].isEnabled(false) !== on) for (const c of cones) c.setEnabled(on); if (on) coneMat.alpha = 0.1 * n;
+    nt = (nt + dt) % 1.1; const f = st.run > 0.05 && d < 140 ? Math.max(0, 1 - Math.abs(nt - 0.2) / 0.16) : 0; if (flash.isEnabled(false) !== f > 0) flash.setEnabled(f > 0); if (f > 0) flash.position = BABYLON.Vector3.TransformCoordinates(V(...m.beacon), m.sup.getWorldMatrix()); if (f > 0) flashMat.alpha = f * (0.25 + 0.55 * n); };
+  // where it digs and where the yield drops onto the pit conveyor (world)
+  const spots = () => { const R = SPECS[t].D / 2, TC = BABYLON.Vector3.TransformCoordinates; return { cut: TC(V(0, -R * 0.35, SPECS[t].L + R * 0.8), m.boom.getWorldMatrix()), drop: TC(V(S.beltV, st.by + 0.15, poseOf(p).z), root.getWorldMatrix()) }; };
+  // work lights: boom lamps on the cut, cab lamps ahead (world position + direction); small lamps for the pit floor and the rim
+  const lights = () => { const W = m.boom.getWorldMatrix(), U = m.sup.getWorldMatrix(), TC = BABYLON.Vector3.TransformCoordinates, TN = BABYLON.Vector3.TransformNormal, b = m.beams.find((q) => q.nd === m.boom), c = m.beams.find((q) => q.nd === m.sup);
+    return [{ pos: TC(V(0, b.y + 0.3, b.z), W), dir: TN(V(0, -Math.sin(0.42), Math.cos(0.42)), W).normalize() }, { pos: TC(V(c.x, c.y, c.z + 0.3), U), dir: TN(V(0, -0.5, 0.87), U).normalize() }]; };
+  const glows = () => { const [x1, z1] = toWorld(p, S.beltV + 0.4, S.zT), [x2, z2] = toWorld(p, S.outV + 0.8, S.zT), [x3, z3] = toWorld(p, S.beltV + 0.3, 0); return [{ x: x1, y: st.by + 1.4, z: z1 }, { x: x2, y: p.ry + 1.9, z: z2 }, { x: x3, y: st.by + 1.6, z: z3 }]; };
+  root.metadata = { sync, machine: m, wheelAt: () => m.wheel.getAbsolutePosition(), st, night, spots, lights, glows };
   sync(0, null, null);
   return root;
 }

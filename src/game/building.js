@@ -1003,8 +1003,9 @@ export class Builder {
     }
   }
   // light points of placed mine lamps (a little in front of the surface)
-  lampPoints() {
-    return this.game.s.placed.filter((p) => p.t === 'grubenlampe').map((p) => { const n = decodeNormal(p.h); return { x: p.x + n[0] * 0.25, y: p.y + n[1] * 0.25, z: p.z + n[2] * 0.25 }; });
+  lampPoints(night = 0) {
+    const ex = []; if (night > 0.3) for (const o of this.objs) if (o.p && isSrad(o.p.t) && o.node.metadata) ex.push(...o.node.metadata.glows());
+    return ex.concat(this.game.s.placed.filter((p) => p.t === 'grubenlampe').map((p) => { const n = decodeNormal(p.h); return { x: p.x + n[0] * 0.25, y: p.y + n[1] * 0.25, z: p.z + n[2] * 0.25 }; }));
   }
   // the lift whose platform the player is standing on
   liftAt(px, py, pz) {
@@ -1167,12 +1168,17 @@ export class Builder {
   }
 
   // Keep only the two closest work lights switched on (light limit per material).
-  updateLights(px, pz) {
+  updateLights(px, pz, night = 0) {
     const lamps = this.objs.filter((o) => o.light);
+    // big excavators switch their work lights on at night; site lamps close to you go first
+    const big = night > 0.02 ? this.objs.filter((o) => o.p && isSrad(o.p.t) && o.node.metadata && Math.hypot(o.p.x - px, o.p.z - pz) < 70).sort((a, b) => Math.hypot(a.p.x - px, a.p.z - pz) - Math.hypot(b.p.x - px, b.p.z - pz))[0] : null;
+    const own = big ? big.node.metadata.lights() : [], near = big ? lamps.filter((o) => Math.hypot(o.node.position.x - px, o.node.position.z - pz) < 25).length : 0;
     lamps.sort((a, b) => Math.hypot(a.node.position.x - px, a.node.position.z - pz) - Math.hypot(b.node.position.x - px, b.node.position.z - pz));
     this.workLights.forEach((L, i) => {
-      const o = lamps[i];
-      if (o) { L.position.copyFrom(o.light.pos); L.direction.copyFrom(o.light.dir); L.intensity = 60; }
+      const o = lamps[i], m = big && i >= Math.min(near, 2) ? own[i - Math.min(near, 2)] : null;
+      L.range = m ? 40 : 26;
+      if (m) { L.position.copyFrom(m.pos); L.direction.copyFrom(m.dir); L.intensity = 320 * night; }
+      else if (o) { L.position.copyFrom(o.light.pos); L.direction.copyFrom(o.light.dir); L.intensity = 60; }
       else L.intensity = 0;
     });
   }
