@@ -12,7 +12,7 @@ import { setWearQuality } from './render/wear.js';
 import { loadBarrowModels } from './render/models.js';
 import { loadModelLibrary } from './render/library.js';
 import { Logistics, loadSum, LOGI, ports, capOf } from './game/logistics.js';
-import { POWER, sunAt } from './game/power.js';
+import { POWER, sunAt, sunAngle } from './game/power.js';
 import { VERSION, BUILD_TIME } from './version.js';
 import { initGeo } from './render/geo.js';
 import * as TX from './render/textures.js';
@@ -412,6 +412,7 @@ async function buildGame(state) {
     if (ev.type === 'orders') ui.toast(t('newOrders'), 'good');
     if (ev.type === 'orderDone') { ui.toast(`${t('orderDone')}: ${tn(MATERIALS[ev.order.mat].name)} · +${eur(ev.order.reward)}`, 'good'); sfx.coins(); }
     if (ev.type === 'coupled') { ui.toast(t('coupled'), 'good'); sfx.liftClunk(); }
+    if (ev.type === 'closingSoon') { ui.toast(t('closingSoon'), '', 7000); }
     if (ev.type === 'bagger' && ev.done) ui.toast(t('bgDone'), 'good');
     if (ev.type === 'srad' && ev.done) ui.toast(t('srDone'), 'good');
     if (ev.type === 'srad' && ev.hard) ui.toast(t('srHard'), 'good');
@@ -1344,7 +1345,7 @@ async function buildGame(state) {
 
   function updateDayNight(minute) {
     const hrs = minute / 60;
-    const ang = (hrs - 6) / 12 * Math.PI;
+    const ang = sunAngle(minute);
     const el = Math.sin(ang);
     const sunDir = V3(Math.cos(ang) * 0.8, el, 0.45).normalize();
     const day = smooth(-0.1, 0.25, el);

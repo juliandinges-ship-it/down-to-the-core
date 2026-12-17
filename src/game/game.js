@@ -482,7 +482,9 @@ export class Game {
 
   tick(dt) {
     const s = this.s;
+    const before = s.minute;
     s.minute += dt * DAY_MINUTES / REAL_SECONDS_PER_DAY;
+    if (before < OPEN_TO - 60 && s.minute >= OPEN_TO - 60) this.emit({ type: 'closingSoon' }); // one in-game hour before the shop shuts
     if (s.minute >= DAY_MINUTES) { s.minute -= DAY_MINUTES; s.day++; this.emit({ type: 'newDay', day: s.day }); }
     this.clock = (this.clock || 0) + dt;
     if (this.orderT === undefined || (this.orderT -= dt) <= 0) { this.orderT = 5; this.orderTick(); }

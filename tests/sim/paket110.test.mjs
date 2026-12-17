@@ -14,13 +14,13 @@ const X = 40, Z = 40, y0 = g.heightAt(X, Z), sum = (o) => Object.values(o || {})
 const run = (sec, dt = 0.25) => { for (let t = 0; t < sec; t += dt) { game.powerTick(dt); L.tick(dt); } };
 
 // ---- Solar
-check(Math.abs(sunAt(12 * 60) - 1) < 1e-9 && sunAt(2 * 60) === 0 && sunAt(20 * 60) === 0 && sunAt(9 * 60) > 0.6 && sunAt(9 * 60) < 0.8, 'Sonne: Mittag 100 %, nachts 0 %, 9 Uhr ca. 71 %');
-s.placed.push({ t: 'solar', x: 0, y: 0, z: 0 }); game.power.sig = ''; game.powerTick(0.1);
+check(Math.abs(sunAt(13.5 * 60) - 1) < 1e-9 && sunAt(2 * 60) === 0 && sunAt(23 * 60) === 0 && sunAt(9 * 60) > 0.6 && sunAt(9 * 60) < 0.8, 'Sonne: 13:30 Uhr 100 %, nachts 0 %, 9 Uhr ca. 67 %');
+s.minute = 13.5 * 60; s.placed.push({ t: 'solar', x: 0, y: 0, z: 0 }); game.power.sig = ''; game.powerTick(0.1);
 check(Math.abs(game.power.grids[0].cap - POWER.solar) < 0.5, 'ein Solarmodul gibt mittags ' + POWER.solar + ' kW');
 check(!!game.powerUse('a', 1, 0, 0, 6), 'Solarmodul versorgt einen Verbraucher (6 kW)');
 s.minute = 2 * 60; game.power.sig = ''; game.powerTick(0.1);
 check(!game.powerUse('b', 1, 0, 0, 1), 'nachts liefert es nichts');
-s.placed.length = 0; s.minute = 12 * 60;
+s.placed.length = 0; s.minute = 13.5 * 60;
 
 // ---- Überlauf am Teiler
 const T = { t: 'teiler', x: X, y: y0, z: Z, yaw: 0, load: { erde: 300 }, mode: 4 };

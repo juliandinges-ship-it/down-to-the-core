@@ -19,8 +19,15 @@ export const POWER = {
 // demand of the consumers (kW)
 export const DEMAND = { ofen1: 4, ofen2: 10, ofen3: 25, aufzug: 8, elkran: 4, schwerband: 5, lok: 8, tbm: 40, bagger: 30, srad_a: 35, srad_b: 60, becherwerk: 6, brecher: 10, sortierer2: 3, sortierer3: 4, pumpe: 6, luefter: 4 };
 export const NODE_TYPES = new Set(['generator', 'verteiler', 'strommast', 'windrad', 'solar', 'akku', 'geothermie']);
-// sun strength 0..1 by the time of day (minute 0..1440): daylight 6:00–18:00, peak at noon
-export const sunAt = (minute) => Math.max(0, Math.sin(Math.PI * ((minute % 1440) - 360) / 720));
+// daylight from SUN_UP to SUN_DOWN (minutes of the day)
+export const SUN_UP = 5 * 60, SUN_DOWN = 22 * 60;
+// position of the sun as an angle: 0 = sunrise, π = sunset, π…2π = below the horizon (without a jump at midnight)
+export const sunAngle = (minute) => {
+  const day = SUN_DOWN - SUN_UP, t = (((minute - SUN_UP) % 1440) + 1440) % 1440;
+  return t <= day ? Math.PI * t / day : Math.PI * (1 + (t - day) / (1440 - day));
+};
+// sun strength 0..1 by the time of day, peak in the middle of the day (13:30)
+export const sunAt = (minute) => Math.max(0, Math.sin(sunAngle(minute)));
 
 const r3 = (v) => Math.round(v * 1000) / 1000;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
