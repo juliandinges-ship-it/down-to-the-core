@@ -1,4 +1,4 @@
-// Lift, solar module and geothermal plant (and a draft of the bucket hoist, not used by the game) in the look of the excavator, belts and power parts.
+// Lift, solar module and geothermal plant (and a draft of the bucket hoist as a crane, not used by the game yet) in the look of the excavator, belts and power parts.
 // Footprints, heights, cable points and moving parts (platform, bucket, rope, crank) stay as before.
 import { UP, rotZ } from './belt.js';
 import { emit, id, ALONG, rotX } from './becher.js';
@@ -88,33 +88,59 @@ export function buildLift(scene, opts = {}) {
 
 // ---------------------------------------------------------------- hand-cranked bucket hoist
 // variant a: timber with iron fittings; variant b: yellow steel
-export function buildEimerNeu(scene, opts = {}, v = 'a') {
-  const ghost = opts.ghostMat, root = new BABYLON.TransformNode('eimerzug', scene), h = 2.3, W = 1.15, B = -0.35, EH = 0.5;
-  const beam = v === 'a' ? 'wood' : 'paint', beam2 = v === 'a' ? 'woodDark' : 'paint', t = v === 'a' ? 0.11 : 0.075;
+// Draft: bucket hoist as a crane, footed on one side only. Root origin = centre of the pit (the bucket hangs there),
+// the foot stands R to the side (local -x). v 'a': slewing post hoist (R 1.7), v 'b': derrick with counterweight (R 2.5).
+export function buildKran(scene, opts = {}, v = 'a') {
+  const ghost = opts.ghostMat, root = new BABYLON.TransformNode('eimerzug', scene), EH = 0.5;
+  const A = v === 'a', R = A ? 1.7 : 2.5, h = A ? 2.35 : 2.8, wy = A ? 1.15 : 0.82, wx = A ? -R + 0.02 : -R - 0.55, wz = A ? 0.3 : 0.5;
   part(scene, 'ezFrame', root, ghost, (K) => {
-    const { G, box, boltZ, ghost: g } = K;
-    for (const z of [-0.55, 0.55]) {
-      for (const s of [-1, 1]) { bar(G, beam, [s * W, B, z], [0, h + 0.04, z], t); box('frame', 0.24, 0.05, 0.2, s * (W - 0.14), 0.03, z, 0.008); if (!g) for (const a of [-0.07, 0.07]) G.cyl('steel', 0.035, 0.03, s * (W - 0.14) + a, 0.065, z, id, 6, UP); }
-      bar(G, beam2, [-W * 0.71, 0.62, z], [W * 0.71, 0.62, z], 0.07);
-      box('frame', 0.3, 0.26, 0.025, 0, h - 0.03, z + Math.sign(z) * (t / 2 + 0.012), 0.008);
-      if (!g) for (const [x, y] of [[-0.09, h - 0.11], [0.09, h - 0.11], [0, h + 0.05], [-W * 0.64, 0.62], [W * 0.64, 0.62]]) boltZ(x, y, z + Math.sign(z) * (t / 2 + 0.03), 0.045);
+    const { G, box, boltY, boltZ, haz, ghost: g } = K;
+    const pad = (x, z, s = 0.3) => { box('concrete', s, 0.1, s, x, 0.05, z, 0.015); box('frame', s * 0.7, 0.02, s * 0.7, x, 0.11, z, 0.003); if (!g) for (const a of [-1, 1]) for (const c of [-1, 1]) boltY(x + a * s * 0.25, 0.125, z + c * s * 0.25, 0.035); };
+    const drum = (x, y) => { G.cyl('steel', 0.05, 0.56, x, y, wz - 0.22, id, 8, ALONG); G.cyl('dark', 0.2, 0.26, x, y, wz - 0.22, id, 16, ALONG); G.cyl('rope', 0.23, 0.18, x, y, wz - 0.22, id, 16, ALONG); for (const z of [-0.14, 0.14]) G.cyl('frame', 0.28, 0.025, x, y, wz - 0.22 + z, id, 18, ALONG); G.cyl('dark', 0.2, 0.02, x, y, wz - 0.05, id, 12, ALONG); };
+    if (A) {
+      // base plate with two legs towards the pit and a counterweight behind
+      box('frame', 0.7, 0.04, 0.7, -R, 0.12, 0, 0.008); for (const z of [-0.45, 0.45]) { bar(G, 'paint', [-R - 0.55, 0.13, z], [-R + 0.3, 0.13, z], 0.1); pad(-R + 0.3, z, 0.24); }
+      bar(G, 'paint', [-R - 0.5, 0.13, -0.45], [-R - 0.5, 0.13, 0.45], 0.1); box('concrete', 0.34, 0.3, 0.8, -R - 0.5, 0.33, 0, 0.02); haz([[-R - 0.33, 0.2, 0.4], [-R - 0.33, 0.2, -0.4], [-R - 0.33, 0.3, -0.4], [-R - 0.33, 0.3, 0.4]], [1, 0, 0], 5);
+      // mast, jib and brace
+      G.cyl('paint', 0.15, h - 0.1, -R, (h + 0.1) / 2, 0, id, 16, UP); for (const y of [0.3, 1.5, h - 0.05]) G.cyl('frame', 0.2, 0.07, -R, y, 0, id, 16, UP);
+      for (const s of [-1, 1]) bar(G, 'paint', [-R, 0.85, s * 0.04], [-R - 0.45, 0.16, s * 0.4], 0.05);
+      box('paint', R + 0.2, 0.13, 0.09, -R / 2 + 0.1, h + 0.02, 0, 0.012); box('frame', 0.05, 0.17, 0.13, 0.22, h + 0.02, 0, 0.008);
+      bar(G, 'paint', [-R, 1.55, 0], [-R * 0.38, h - 0.03, 0], 0.08);
+      for (const z of [-0.06, 0.06]) { box('frame', 0.09, 0.2, 0.02, 0, h - 0.11, z, 0.006); box('frame', 0.09, 0.16, 0.02, -R + 0.12, h - 0.09, z, 0.006); }
+      G.cyl('steel', 0.04, 0.17, 0, h - 0.19, 0, id, 8, ALONG); G.cyl('steel', 0.13, 0.05, -R + 0.12, h - 0.11, 0, id, 14, ALONG);
+      // winch on the mast
+      box('frame', 0.22, 0.36, 0.05, -R + 0.02, wy, 0.09, 0.008); drum(wx, wy);
+      bar(G, 'rope', [wx + 0.11, wy, 0], [-R + 0.17, h - 0.1, 0], 0.022); bar(G, 'rope', [-R + 0.12, h - 0.045, 0], [0, h - 0.04, 0], 0.022);
+      for (const y of [1.55, 0.9]) if (!g) boltZ(-R, y, 0.09, 0.05);
+    } else {
+      const bx = -R - 1.0, top = 3.35;
+      // ground frame with stone counterweights at the back
+      for (const z of [-0.6, 0.6]) { bar(G, 'paint', [bx - 0.15, 0.17, z], [-R + 0.35, 0.17, z], 0.13); pad(-R + 0.25, z); pad(bx, z); }
+      for (const x of [bx, -R - 0.45, -R]) bar(G, 'paint', [x, 0.17, -0.6], [x, 0.17, 0.6], 0.11);
+      for (const [x, y, z, w] of [[bx + 0.02, 0.38, -0.3, 0.55], [bx + 0.02, 0.38, 0.3, 0.55], [bx + 0.02, 0.68, 0, 0.62]]) { box('concrete', 0.42, 0.29, w, x, y, z, 0.03); box('frame', 0.03, 0.04, 0.18, x, y + 0.16, z, 0.006); }
+      haz([[-R + 0.43, 0.11, 0.6], [-R + 0.43, 0.11, -0.6], [-R + 0.43, 0.23, -0.6], [-R + 0.43, 0.23, 0.6]], [1, 0, 0], 8);
+      // mast with back stays and side braces
+      box('paint', 0.16, top - 0.2, 0.16, -R, (top + 0.2) / 2, 0, 0.015); box('frame', 0.24, 0.1, 0.24, -R, top + 0.03, 0, 0.012);
+      for (const z of [-0.6, 0.6]) { bar(G, 'paint', [-R, 1.7, z * 0.12], [-R, 0.22, z * 0.9], 0.055); bar(G, 'dark', [-R, top, z * 0.1], [bx + 0.05, 0.25, z * 0.85], 0.035); }
+      // lattice jib from the mast foot to above the pit, held by a tie rod
+      const J0 = [-R + 0.08, 0.6], J1 = [-0.02, h + 0.06], N = 9, dx = J1[0] - J0[0], dy = J1[1] - J0[1], l = Math.hypot(dx, dy), nx = -dy / l, ny = dx / l;
+      const P = (t, s, z) => { const w = 0.13 * Math.min(1, 0.25 + Math.min(t, 1 - t) * 3.2); return [J0[0] + dx * t + nx * s * w, J0[1] + dy * t + ny * s * w, z * (1 - 0.55 * t)]; };
+      for (const z of [-0.2, 0.2]) for (const s of [-1, 1]) for (let i = 0; i < N; i++) bar(G, 'paint', P(i / N, s, z), P((i + 1) / N, s, z), 0.045);
+      for (const z of [-0.2, 0.2]) for (let i = 0; i < N; i++) { bar(G, 'paint', P(i / N, i % 2 ? 1 : -1, z), P((i + 1) / N, i % 2 ? -1 : 1, z), 0.022); }
+      for (let i = 1; i < N; i += 2) for (const s of [-1, 1]) bar(G, 'paint', P(i / N, s, -0.2), P(i / N, s, 0.2), 0.022);
+      G.cyl('frame', 0.09, 0.5, J0[0], J0[1], 0, id, 10, ALONG);
+      for (const z of [-0.075, 0.075]) box('frame', 0.12, 0.28, 0.02, 0, h - 0.1, z, 0.006); G.cyl('steel', 0.04, 0.19, 0, h - 0.19, 0, id, 8, ALONG);
+      bar(G, 'dark', [-R, top, 0], [-0.03, h + 0.04, 0], 0.035);
+      // winch on the ground frame, rope over the mast head to the jib tip
+      for (const z of [wz - 0.4, wz - 0.04]) for (const s of [-1, 1]) bar(G, 'frame', [wx + s * 0.2, 0.22, z], [wx, wy, z], 0.05);
+      drum(wx, wy);
+      G.cyl('steel', 0.14, 0.05, -R, top + 0.14, 0, id, 14, ALONG);
+      bar(G, 'rope', [wx, wy + 0.11, 0], [-R - 0.04, top + 0.19, 0], 0.022); bar(G, 'rope', [-R, top + 0.21, 0], [0, h - 0.03, 0], 0.022);
     }
-    bar(G, beam, [0, h, -0.68], [0, h, 0.68], 0.13); for (const z of [-0.66, 0.66]) box('frame', 0.16, 0.16, 0.03, 0, h, z, 0.008);
-    for (const z of [-0.075, 0.075]) box('frame', 0.09, 0.24, 0.02, 0, h - 0.13, z, 0.006); // pulley fork
-    G.cyl('steel', 0.04, 0.19, 0, h - 0.19, 0, id, 8, ALONG);
-    // winch: two bearer beams, drum with rope turns, ratchet wheel and pawl
-    for (const z of [-0.55, 0.55]) { bar(G, beam2, [-0.43, 1.3, z], [0.43, 1.3, z], 0.085); box('frame', 0.17, 0.17, 0.025, 0.3, 1.3, z + Math.sign(z) * 0.055, 0.008); }
-    G.cyl('steel', 0.055, 1.2, 0.3, 1.3, 0.02, id, 8, ALONG);
-    G.cyl(v === 'a' ? 'wood' : 'dark', 0.24, 0.48, 0.3, 1.3, 0, id, 18, ALONG);
-    G.cyl('rope', 0.28, 0.26, 0.3, 1.3, 0, id, 18, ALONG);
-    for (const z of [-0.22, 0.22]) G.cyl('frame', 0.34, 0.03, 0.3, 1.3, z, id, 18, ALONG);
-    G.cyl('dark', 0.26, 0.025, 0.3, 1.3, 0.31, id, 14, ALONG); if (!g) for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; bar(G, 'dark', [0.3 + Math.cos(a) * 0.13, 1.3 + Math.sin(a) * 0.13, 0.31], [0.3 + Math.cos(a + 0.3) * 0.17, 1.3 + Math.sin(a + 0.3) * 0.17, 0.31], 0.025); }
-    bar(G, 'wheel', [0.52, 1.52, 0.31], [0.38, 1.45, 0.31], 0.035);
-    bar(G, 'rope', [0.19, 1.37, 0], [0.11, h - 0.2, 0], 0.025);
   });
-  const pulley = part(scene, 'ezPulley', root, ghost, (K) => sheave(K.G, 0.17, 'dark', 'steel')); pulley.position.set(0, h - 0.19, 0);
-  const crank = part(scene, 'ezCrank', root, ghost, (K) => { const G = K.G; bar(G, 'steel', [0, 0, 0], [0.42, 0, 0], 0.045); G.cyl('dark', 0.11, 0.07, 0, 0, 0, id, 10, ALONG); G.cyl('steel', 0.03, 0.18, 0.42, 0, 0.09, id, 8, ALONG); G.cyl(v === 'a' ? 'woodDark' : 'black', 0.065, 0.14, 0.42, 0, 0.1, id, 10, ALONG); });
-  crank.position.set(0.3, 1.3, 0.6);
+  const pulley = part(scene, 'ezPulley', root, ghost, (K) => sheave(K.G, A ? 0.15 : 0.18, 'dark', 'steel')); pulley.position.set(0, h - 0.19, 0);
+  const crank = part(scene, 'ezCrank', root, ghost, (K) => { const G = K.G; bar(G, 'steel', [0, 0, 0], [0.34, 0, 0], 0.045); G.cyl('dark', 0.11, 0.07, 0, 0, 0, id, 10, ALONG); G.cyl('steel', 0.03, 0.18, 0.34, 0, 0.09, id, 8, ALONG); G.cyl('black', 0.065, 0.12, 0.34, 0, 0.12, id, 10, ALONG); });
+  crank.position.set(wx, wy, wz);
   const cable = part(scene, 'ezRope', root, ghost, (K) => K.G.cyl('rope', 0.03, 1, 0, 0, 0, id, 6, UP), false);
   const bucket = part(scene, 'ezBucket', root, ghost, (K) => {
     const G = K.G, n = 18, r = (y) => 0.21 + 0.07 * y / EH, P = (i, y, k = 0) => [Math.sin(i / n * TAU) * (r(y) + k), y, Math.cos(i / n * TAU) * (r(y) + k)];
