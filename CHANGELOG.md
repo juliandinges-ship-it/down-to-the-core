@@ -27,6 +27,9 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.161 – Stromverbrauch Schwerlastband
+- **Behoben:** Schwerlastbänder verbrauchten 12,5 statt 5 kW je 20 m
+
 ### 0.5.160 – Warnung: Schwerlastband ohne Strom
 - Hat ein Schwerlastband keinen (oder zu wenig) Strom, erscheint eine Warnung mit Ton, Anzahl und Entfernung zum nächsten Stück – auch wenn das Band leer ist
 

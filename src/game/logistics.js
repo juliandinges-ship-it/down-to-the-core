@@ -301,7 +301,7 @@ export class Logistics {
       if (isSrad(p.t)) rate = SRAD[p.t].rate * 1.3 * dt; // its own wide conveyor, independent of the belt motors
       // heavy-duty belts run on power (5 kW per 20 m); without power they stand still, the load stays on them
       if (p.heavy) {
-        const ok = this.game.powerUse ? this.game.powerUse(p, p.x, p.y, p.z, DEMAND.schwerband * Math.max(0.25, (p.len || 2) / 20)) : {};
+        const ok = this.game.powerUse ? this.game.powerUse(p, p.x, p.y, p.z, DEMAND.schwerband * (p.len || 2) / 20) : {};
         if (!ok) { p.st = this.game.power ? this.game.power.fail : 'noPower'; continue; }
         p.st = 'run';
       }
