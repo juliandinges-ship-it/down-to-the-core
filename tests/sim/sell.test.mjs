@@ -8,7 +8,9 @@ s.placed.push({ t: 'lore', x: B.x + 3, y: 0, z: B.z, yaw: 0, id: 1, cp: [], load
 const r = g.dispatch({ type: 'sell', near: [] });
 check(r.ok && r.kg === 300 && !Object.keys(s.placed[0].load).length, 'Lore an der Waage wird komplett verkauft');
 check(s.placed[1].load.kohle === 50, 'Lore weiter weg bleibt unberührt');
-s.minute = 23 * 60; check(!g.dispatch({ type: 'sell', near: [] }).ok, 'nachts geschlossen');
+s.minute = 2 * 60; s.placed[0].load = { erde: 10 }; check(g.dispatch({ type: 'sell', near: [] }).ok, 'nachts wird trotzdem angekauft');
+check(g.dispatch({ type: 'buyTool', id: 'spaten' }).reason !== undefined && !g.isOpen(), 'nachts verkauft der Laden nichts');
+for (const [h, open] of [[6, true], [23.9, true], [0, false], [5.9, false]]) { s.minute = h * 60; check(g.isOpen() === open, `${h} Uhr: Laden ${open ? 'offen' : 'zu'}`); }
 // emptying a bucket/wheelbarrow into a hopper (E at the hopper)
 const s2 = newState(2); const g2 = new Game(s2, { insideProperty: () => true });
 s2.placed.push({ t: 'trichter', x: 0, y: 0, z: 0, yaw: 0, load: { erde: 390 } });

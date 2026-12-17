@@ -27,6 +27,10 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.165 – Längerer Tag, neue Ladenzeiten
+- Ein Spieltag dauert **30 statt 20 Minuten** (Sonne 6–18 Uhr, also 15 Minuten hell und 15 Minuten dunkel)
+- Der **Laden** hat von 6 bis 24 Uhr offen; der **Ankauf** nimmt rund um die Uhr an
+
 ### 0.5.164 – Tunnelbagger ist fest
 - Durch den **Tunnelbagger** kann man nicht mehr hindurchlaufen; die Kollision fährt mit der Maschine mit. Bedienen (E) geht wie bisher von hinten oder von der Seite
 

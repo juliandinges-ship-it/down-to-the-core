@@ -292,7 +292,7 @@ export class UI {
   }
 
   openBuyer(game, act, onClose, nearFn) {
-    this.openPanel('buyer', t('buyer'), game.isOpen() ? t('open') : t('closedNow'), (b) => {
+    this.openPanel('buyer', t('buyer'), t('buyerOpen'), (b) => {
       const sum = {};
       for (const L of game.sellLoads(nearFn ? nearFn() : [])) for (const m in L) sum[m] = (sum[m] || 0) + L[m];
       const mats = Object.keys(sum).filter((m) => sum[m] > 0);
@@ -310,7 +310,7 @@ export class UI {
       b.appendChild(prices);
       const foot = h('div', 'foot');
       foot.innerHTML = `<div>${t('total')}: <b>${eur(total)}</b></div>`;
-      const bt = h('button', 'buy big', t('sellAll')); bt.disabled = !mats.length || !game.isOpen(); bt.onclick = () => act({ type: 'sell' });
+      const bt = h('button', 'buy big', t('sellAll')); bt.disabled = !mats.length; bt.onclick = () => act({ type: 'sell' });
       foot.appendChild(bt); b.appendChild(foot);
     }, onClose);
   }

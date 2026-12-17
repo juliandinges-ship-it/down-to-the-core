@@ -13,8 +13,8 @@ import { BULK, LOGI, BAGGER } from './logistics.js';
 import { isSrad, SRAD, SR, sradTick, sradInit, fieldCheck, oldPit } from './srad.js';
 
 export const DAY_MINUTES = 1440;
-export const REAL_SECONDS_PER_DAY = 1200;      // 20 real minutes per in-game day
-export const OPEN_FROM = 6 * 60, OPEN_TO = 22 * 60;
+export const REAL_SECONDS_PER_DAY = 1800;      // 30 real minutes per in-game day
+export const OPEN_FROM = 6 * 60, OPEN_TO = 24 * 60; // shop hours for buying; the buyer takes material around the clock
 export const SAVE_KEY = 'dttc_save_v1';
 
 // belts and tracks are stocked and paid by the metre (curves come out of the track stock)
@@ -542,7 +542,6 @@ export class Game {
         return res;
       }
       case 'sell': {
-        if (!this.isOpen()) return this.fail('closed');
         const loads = this.sellLoads(cmd.near || []);
         let total = 0, kg = 0;
         for (const L of loads) for (const m in L) { const e = L[m] * this.sellPrice(m); total += e; kg += L[m]; if (m === 'kernmetall') s.stats.coreSold = r3((s.stats.coreSold || 0) + L[m]); this.recordSale(m, L[m], e, false); }
