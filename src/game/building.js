@@ -19,6 +19,7 @@ import { ports, capOf, PIT_REACH, PIT_DOCK, HOPPER_REACH, HOPPER_DOCK, MERGE_REA
 const LIFT_EDGE = 1.15; // a belt leaving a lift top starts this far from the shaft centre
 import { PLACEABLES as PL_ALL } from '../data/catalog.js';
 import { PortView, PORT_COL } from '../render/portview.js';
+import { M } from '../render/materials.js';
 const STATIC_TYPES = new Set(['band', 'becherwerk', 'trichter', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3', 'pumpe', 'generator', 'verteiler', 'strommast', 'akku', 'geothermie', 'stuetze', 'leiter', 'grubenlampe']); // (baustrahler not: its light hangs on the lamp head part)
 // flat or small pieces: no shadow (each caster is drawn once more per shadow cascade)
 const CABLE_H = { generator: 0.6, windrad: 0.8, solar: 0.4, akku: 1.4, geothermie: 1.6 };
@@ -881,9 +882,15 @@ export class Builder {
     const s = this.game.s, live = this.game.powerNodes ? this.game.powerNodes() : new Set(), grid = this.grid;
     const under = (p) => p.y < grid.heightAt(p.x, p.z) - KABEL.under;
     const nodes = s.placed.filter((p) => NODE_TYPES.has(p.t)).map((p) => ({ t: p.t, x: p.x, y: p.y, z: p.z, m: p.m, on: live.has(p), h: p.t === 'verteiler' || p.t === 'strommast' ? 1.0 : CABLE_H[p.t] || 0.6 }));
-    const users = s.placed.filter((p) => (DEMAND[p.t] || (p.t === 'eimerzug' && p.el)) && p.t !== 'lok');
+    const bands = (this.game.bandSources || []).filter((p) => s.placed.includes(p)); // heavy-duty belts: only where the grid comes in
+    // the terminal box sits on the side of the frame that faces the grid
+    const boxAt = new Map(bands.map((p) => { const near = s.placed.filter((q) => NODE_TYPES.has(q.t) && q.t !== 'strommast').sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
+      const nx = Math.cos(p.yaw || 0), nz = -Math.sin(p.yaw || 0), k = near && (near.x - p.x) * nx + (near.z - p.z) * nz < 0 ? -0.62 : 0.62;
+      return [p, { x: p.x + nx * k, y: p.y + (p.h || 0) / 2, z: p.z + nz * k }]; }));
+    const users = s.placed.filter((p) => bands.includes(p) || (DEMAND[p.t] || (p.t === 'eimerzug' && p.el)) && p.t !== 'lok');
     const machines = users.map((p) => {
       // same point the power rule looks at (game.js, logistics.js, srad.js)
+      if (p.heavy) { const b = boxAt.get(p); return { t: 'schwerband', x: b.x, y: b.y, z: b.z, h: 0.45 }; }
       if (p.el && p.t === 'eimerzug') { const [x, z] = kranFoot(p); return { t: p.t, x, y: p.y, z, h: 0.5 }; }
       if (!isSrad(p.t)) return { t: p.t, x: p.ox ?? p.x, y: (p.oy ?? p.y) + (p.t === 'becherwerk' ? p.len || 0 : 0), z: p.oz ?? p.z, h: 0.5 };
       // excavator: tall mast at the field edge, on the side away from the belt
@@ -906,6 +913,9 @@ export class Builder {
     this._cableFeet = [...plan.poles, ...plan.runs.flatMap((r) => r.pts.filter((_, i) => i % 3 === 1))].filter((p) => grid.solid(p.x, p.y - 0.15, p.z));
     if (this.cables) this.cables.dispose();
     this.cables = drawCables(this.scene, plan);
+    // a small terminal box where the cable goes into a heavy-duty belt
+    for (const m of this.bandBoxes || []) m.dispose();
+    this.bandBoxes = bands.map((p) => { const m = BABYLON.MeshBuilder.CreateBox('bandBox', { width: 0.12, height: 0.22, depth: 0.3 }, this.scene); const b = boxAt.get(p); m.material = M().steelDark; m.position.set(b.x, b.y + 0.36, b.z); m.rotation.y = p.yaw || 0; m.isPickable = false; return m; });
     // poles (also the junction poles above ground) stand in the way
     for (const c of this.poleCols || []) { const i = this.col.indexOf(c); if (i >= 0) this.col.splice(i, 1); }
     this.poleCols = plan.poles.map((p) => ({ seg: [p.x, p.z, p.x, p.z], r: 0.17, maxY: p.y + 4.3, minY: p.y - 0.2, prop: true }));

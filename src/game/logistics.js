@@ -2,8 +2,9 @@
 // Pure logic (no rendering), runs on the placed objects in the game state, so it is saved automatically.
 // Every node has a buffer `p.load` {material: kg}. Connections are found by proximity: a node's output
 // point must be close to the next node's input point.
+import { bandFeeds, carries } from './bandstrom.js';
 import { pointAt as railPoint } from './rails.js';
-import { DEMAND } from './power.js';
+import { DEMAND, NODE_TYPES } from './power.js';
 import { isSrad, SRAD, sradOut } from './srad.js';
 
 export const LOGI = {
@@ -273,8 +274,23 @@ export class Logistics {
     return total;
   }
 
+  // where every heavy-duty belt gets its power from (looked up twice a second)
+  heavyFeeds(nodes, dt) {
+    const s = this.game.s;
+    this._feedT = (this._feedT || 0) - dt;
+    if (this._feeds && this._feedT > 0 && this._feedN === s.placed.length) return this._feeds;
+    this._feedT = 0.5; this._feedN = s.placed.length;
+    const parts = nodes.filter(carries), links = [];
+    if (parts.some((p) => p.heavy)) for (const p of parts) for (const k of ['out', 'R', 'L']) { const t = this.targetOf(p, nodes, k); if (t && t.node) links.push([p, t.node]); }
+    const sources = s.placed.filter((q) => NODE_TYPES.has(q.t) && q.t !== 'strommast');
+    const near = (p) => { const g = this.game.power.gridAt(p.x, p.y, p.z, 'cable'); return g && g.cap > 0 ? Math.min(1e6, ...sources.map((q) => Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z))) : null; };
+    this._feeds = bandFeeds(parts, links, near);
+    this.game.bandSources = [...new Set([...this._feeds].filter(([p]) => p.heavy).map(([, src]) => src))];
+    return this._feeds;
+  }
   tick(dt) {
     const s = this.game.s, nodes = this.nodes();
+    const feeds = this.game.power && this.game.power.gridAt ? this.heavyFeeds(nodes, dt) : null;
     this.flow.clear();
     for (const p of nodes) if (!p.load) p.load = {};
     for (const L of this.lifts()) {
@@ -294,14 +310,15 @@ export class Logistics {
       p.out = tgt ? (tgt.node ? 'node' : 'lift') : null;
       if (OFEN[p.t]) this.smelt(p, dt);
       // an empty heavy-duty belt says too whether it has power (for the warning on screen)
-      if (p.heavy && sum(p.load) <= 0 && this.game.power && this.game.power.gridAt) { const g = this.game.power.gridAt(p.x, p.y, p.z, 'cable'); p.st = g && g.cap > 0 ? 'run' : 'noPower'; }
+      if (p.heavy && sum(p.load) <= 0 && feeds) p.st = feeds.has(p) ? 'run' : 'noPower';
       if (sum(p.load) <= 0) continue;
       if ((p.t === 'trichter' || p.t === 'lager') && p.shut) continue; // gate closed: hopper / silo only collects
       let rate = (p.t === 'zusammen' || p.t === 'teiler' || p.t === 'lager' ? LOGI.junctionRate : p.t === 'sieb' ? LOGI.sieveRate : p.t === 'becherwerk' ? LOGI.becherRate : p.steil ? LOGI.steilRate : p.heavy ? LOGI.heavyRate : LOGI.beltRate) * this.beltMul() * dt;
       if (isSrad(p.t)) rate = SRAD[p.t].rate * 1.3 * dt; // its own wide conveyor, independent of the belt motors
       // heavy-duty belts run on power (5 kW per 20 m); without power they stand still, the load stays on them
       if (p.heavy) {
-        const ok = this.game.powerUse ? this.game.powerUse(p, p.x, p.y, p.z, DEMAND.schwerband * (p.len || 2) / 20) : {};
+        const at = (feeds && feeds.get(p)) || p; // the cable in the belt: drawn at its feed point
+        const ok = this.game.powerUse ? this.game.powerUse(p, at.x, at.y, at.z, DEMAND.schwerband * (p.len || 2) / 20) : {};
         if (!ok) { p.st = this.game.power ? this.game.power.fail : 'noPower'; continue; }
         p.st = 'run';
       }

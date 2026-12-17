@@ -27,6 +27,10 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.162 – Schwerlastband mit eigenem Stromkabel
+- **Ein Anschluss reicht:** Ein Bodenverteiler in höchstens 5 m (unter Tage 30 m) an beliebiger Stelle versorgt das zusammenhängende Band 50 m weit in beide Richtungen (auch durch Sieb, Weichen und Teiler)
+- Sichtbares Kabel am Bandrahmen, Anschlusskasten mit Bodenkabel an der Einspeisestelle
+
 ### 0.5.161 – Stromverbrauch Schwerlastband
 - **Behoben:** Schwerlastbänder verbrauchten 12,5 statt 5 kW je 20 m
 

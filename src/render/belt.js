@@ -98,9 +98,11 @@ export function buildBelt(scene, ghost, opts = {}) {
   const f2 = S.f / 2, w2 = S.W / 2, th = 0.022, rise = S.rise, a = S.a, o = S.out, t = heavy ? 0.035 : 0.028;
   const mid = [[-f2, 0], [f2, 0], [f2, -th], [-f2, -th]], side = (s) => [[s * f2, 0], [s * w2, rise], [s * w2, rise - th], [s * f2, -th]];
   const rail = (s) => [[s * a, S.bot], [s * o, S.bot], [s * o, S.bot + t], [s * (a + t), S.bot + t], [s * (a + t), S.top - t], [s * o, S.top - t], [s * o, S.top], [s * a, S.top]];
+  const cable = [[-o - 0.065, S.bot + 0.015], [-o - 0.015, S.bot + 0.015], [-o - 0.015, S.bot + 0.065], [-o - 0.065, S.bot + 0.065]];
   G.extrude('belt', mid, z0, z1, tl);
   for (const s of [-1, 1]) {
     G.extrude('belt', side(s), z0, z1, tl); G.extrude('paint', rail(s), z0, z1, tl);
+    if (heavy && s < 0) G.extrude('belt', cable, z0, z1, tl); // the power cable clipped to the frame
     if (heavy) { const x = s * (a + t + 0.004), y0 = S.bot + t, y1 = S.top - t, A = z0(x) + 0.02, B = z1(x) - 0.02, u = (B - A) / (y1 - y0) / 2; if (B > A) G.face('hazard', [[x, y0, A], [x, y0, B], [x, y1, B], [x, y1, A]], [s, 0, 0], tl, [[0, 0], [u, 0], [u, 1], [0, 1]]); }
   }
   // corner of a bend: the trough and the rail run round the outside
@@ -110,6 +112,7 @@ export function buildBelt(scene, ghost, opts = {}) {
   // round bend: trough, rails and return belt swept along the arc, idlers on cross bars underneath
   const bow = (A) => { const N = Math.max(3, Math.ceil(A.B / 0.11)), k = Math.max(1, Math.round(A.len / 0.6)), yr = S.bot - 0.03, hw = S.W * 0.45, y = -th - 0.044, rr = heavy ? 0.1 : 0.08;
     G.sweep('belt', mid, A.at, N); for (const s of [-1, 1]) { G.sweep('belt', side(s), A.at, N); G.sweep('paint', rail(s), A.at, N); }
+    if (heavy) G.sweep('belt', cable, A.at, N);
     G.sweep('belt', [[-hw, yr - 0.008], [hw, yr - 0.008], [hw, yr + 0.008], [-hw, yr + 0.008]], A.at, N);
     if (heavy) for (const s of [-1, 1]) { const x = s * (a + t + 0.004), y0 = S.bot + t, y1 = S.top - t, r = A.len / (y1 - y0) / 2; for (let i = 0; i < N; i++) { const P = A.at(i / N), Q = A.at((i + 1) / N); G.face('hazard', [P([x, y0, 0]), Q([x, y0, 0]), Q([x, y1, 0]), P([x, y1, 0])], P([s, 0, 0], 0), id, [[r * i / N, 0], [r * (i + 1) / N, 0], [r * (i + 1) / N, 1], [r * i / N, 1]]); } }
     for (let i = 0; i < k; i++) { const T = A.at((i + 0.5) / k); G.cyl('steel', rr, S.f * 0.96, 0, y, 0, T, 12); for (const s of [-1, 1]) G.cyl('steel', rr, Math.hypot(w2 - f2, rise) * 0.92, s * (f2 + w2) / 2 + s * 0.012, y + rise / 2, 0, T, 10, rotZ(s * 0.42)); G.box('frame', 2 * a + 0.01, 0.045, 0.06, 0, S.bot + 0.04, 0, T, 0.006); for (const s of [-1, 1]) G.cyl('steel', 0.036, 0.016, s * (a + t + 0.008), S.bot + 0.06, 0, T, 6); } };
