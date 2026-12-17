@@ -729,6 +729,17 @@ export class Game {
         this.emit({ type: 'dumped', kg: amt, into: p.t });
         return { ok: true, kg: amt };
       }
+      case 'pourCont': {
+        // between what you carry (container or hands) and a container standing next to you; take = the other way round
+        const c = s.conts.find((x) => x.uid === cmd.uid && x.where === 'world'); if (!c) return this.fail('invalid');
+        const h = this.held(), mine = h ? h.load : s.carry, src = cmd.take ? c.load : mine, dst = cmd.take ? mine : c.load;
+        const have = this.loadOf(src); if (have <= 0.001) return this.fail('nothingCarried');
+        const room = (cmd.take ? (h ? this.capOf(h) : this.handsCap()) : this.capOf(c)) - this.loadOf(dst);
+        if (room <= 0.001) return this.fail('targetFull');
+        const amt = r3(Math.min(have, room));
+        for (const m in src) { const part = src[m] * amt / have; dst[m] = r3((dst[m] || 0) + part); src[m] = r3(src[m] - part); if (src[m] <= 0.001) delete src[m]; }
+        return { ok: true, kg: amt };
+      }
       case 'eimerFill': {
         // pour what you carry (container or hands) into the bucket of a bucket hoist
         const p = s.placed[cmd.index]; if (!p || p.t !== 'eimerzug') return this.fail('invalid');

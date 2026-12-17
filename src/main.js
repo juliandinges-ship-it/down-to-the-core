@@ -1146,6 +1146,14 @@ async function buildGame(state) {
       const src = game.held() ? game.held().load : s.carry; let carried = 0; for (const m in src) carried += src[m];
       if (carried > 0.001) { const bi = builder.nearBelt(ctrl.x, ctrl.y, ctrl.z); if (bi >= 0) { pr.push([K('interact'), `${t('dumpOnBelt')} (${fmtKg(carried)})`]); dumpI = bi; } }
     }
+    // a container standing next to you: E pours what you carry into it, Q takes out of it
+    let pourC = null, takeC = null;
+    if (nearCont && dumpI < 0 && logiI < 0 && !railV && !onLift && !ez && !callLift && genI < 0 && tbmI < 0 && sradI < 0 && !nearPile && !near && !builder.active) {
+      const h = game.held(), mine = game.loadOf(h ? h.load : s.carry), inIt = game.loadOf(nearCont.load);
+      const free = game.capOf(nearCont) - inIt, myFree = (h ? game.capOf(h) : game.handsCap()) - mine;
+      if (mine > 0.001 && free > 0.001) { pourC = nearCont; pr.push([K('interact'), `${t('pourInto')}: ${contName(nearCont)} (${fmtKg(Math.min(mine, free))})`]); }
+      if (inIt > 0.001 && myFree > 0.001) { takeC = nearCont; pr.push([K('action2'), `${t('pourFrom')}: ${contName(nearCont)} (${fmtKg(Math.min(inIt, myFree))})`]); }
+    }
     if (genI >= 0) {
       const gp = s.placed[genI], src = game.held() ? game.held().load : s.carry, gr = game.powerGridAt(gp.x, gp.y, gp.z);
       const nm = tn(PLACEABLES.find((x) => x.id === gp.t).name);
@@ -1158,7 +1166,7 @@ async function buildGame(state) {
     }
     if (callLift) pr.push([K('interact'), `${t('liftCall')} (${Math.round(-callLift.o.lift.y)} m)`]);
     const sortI = logiI >= 0 && (/^sortierer/.test(s.placed[logiI].t) || s.placed[logiI].t === 'teiler' || s.placed[logiI].t === 'bagger') ? logiI : -1;
-    if (onLift || ez || callLift || genI >= 0 || tbmI >= 0 || railAct || sortI >= 0 || sradI >= 0 || ridePrio || dumpI !== -1 || gateI >= 0) { /* lift / generator / TBM / railway prompts only */ }
+    if (onLift || ez || callLift || genI >= 0 || tbmI >= 0 || railAct || sortI >= 0 || sradI >= 0 || ridePrio || dumpI !== -1 || gateI >= 0 || pourC || takeC) { /* lift / generator / TBM / railway prompts only */ }
     else if (nearPile) pr.push([K('interact'), settings.lang === 'en' ? 'Pick up load' : 'Ladung aufsammeln']);
     else if (near) pr.push([K('interact'), near.id === 'shop' ? t('shop') : near.id === 'buyer' ? t('buyer') : t('houseAction')]);
     const heldNow = game.held();
@@ -1221,7 +1229,9 @@ async function buildGame(state) {
       if (shiftQ && (railV.cp || []).length) { rails.uncouple(railV); sfx.click(); }
       else if (!shiftQ && railTip) { const kgT = rails.dump(railV, 1e9); if (kgT > 0) { ui.toast(`${t('cartTipped')}: ${fmtKg(kgT)}`, 'good'); sfx.dig ? sfx.dig('kies') : sfx.click(); } }
     }
-    if (playing && railAct && input.hitAction('interact')) {
+    const pourAct = playing && pourC && input.hitAction('interact') ? { uid: pourC.uid } : playing && takeC && input.hitAction('action2') ? { uid: takeC.uid, take: true } : null;
+    if (pourAct) { const r = game.dispatch({ type: 'pourCont', ...pourAct }); if (r.ok) { ui.toast(`${t('poured')}: ${fmtKg(r.kg)}`, 'good'); sfx.dig ? sfx.dig('kies') : sfx.click(); } else sfx.error(); }
+    else if (playing && railAct && input.hitAction('interact')) {
       if (railAct === 'loco') { rails.toggleLoco(railV); sfx.liftClunk(); }
       else if (railAct === 'release') { pushCart = null; pushPrev = null; sfx.click(); }
       else if (railAct === 'push') { pushCart = railV; pushPrev = [ctrl.x, ctrl.z]; sfx.click(); }
