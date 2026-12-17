@@ -19,7 +19,7 @@ import { ports, capOf, PIT_REACH, PIT_DOCK, HOPPER_REACH, HOPPER_DOCK, MERGE_REA
 const LIFT_EDGE = 1.15; // a belt leaving a lift top starts this far from the shaft centre
 import { PLACEABLES as PL_ALL } from '../data/catalog.js';
 import { PortView, PORT_COL } from '../render/portview.js';
-const STATIC_TYPES = new Set(['band', 'becherwerk', 'trichter', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3', 'pumpe', 'luefter', 'generator', 'verteiler', 'strommast', 'akku', 'geothermie', 'stuetze', 'leiter', 'grubenlampe']); // (baustrahler not: its light hangs on the lamp head part)
+const STATIC_TYPES = new Set(['band', 'becherwerk', 'trichter', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3', 'pumpe', 'generator', 'verteiler', 'strommast', 'akku', 'geothermie', 'stuetze', 'leiter', 'grubenlampe']); // (baustrahler not: its light hangs on the lamp head part)
 // flat or small pieces: no shadow (each caster is drawn once more per shadow cascade)
 const CABLE_H = { generator: 0.6, windrad: 0.8, solar: 0.4, akku: 1.4, geothermie: 1.6 };
 const NO_SHADOW = new Set(['band', 'gleis', 'gleis_kurve', 'grubenlampe', 'leiter']);
@@ -325,13 +325,16 @@ export class Builder {
       }
       if (top < -1e8) top = py;
       liftTop = top;
-      this.shaftFree = -this.scanBottom(aim.x, top, aim.z, yaw);
+      this.shaftFree = -this.scanBottom(aim.x, top, aim.z, yaw); this.noDrop = this.shaftFree < 0.5 ? 'liftNoDrop' : '';
       floor = true; reach = Math.hypot(aim.x - px, aim.z - pz) < 6;
     }
     // crane: you aim at its foot, the arm reaches away from you – the object's origin is under the bucket
     const foot = aim;
     if (crane) { const [x, z] = kranFromFoot(aim.x, aim.z, yaw, el); aim = { ...aim, x, z }; }
     const legsOk = !crane || this.eimerLegsOk(aim.x, aim.y, aim.z, yaw, el);
+    // placing is allowed anywhere it stands; say so if the bucket / cage cannot go down from here
+    if (crane) this.noDrop = -this.scanBottom(aim.x, aim.y, aim.z, yaw, { max: 3 }, 0.3) < 0.5 ? 'kranNoDrop' : '';
+    else if (it.id !== 'aufzug') this.noDrop = '';
     if (this.rails && (isTrack(it.id) || isVehicle(it.id))) return this.updateRail(it, count, aim, camYaw, px, py, pz);
     const own = this.canBuild(aim.x, aim.z) && this.canBuild(foot.x, foot.z);
     const windClose = it.id === 'windrad' && this.game.s.placed.some((p) => p.t === 'windrad' && Math.hypot(p.x - aim.x, p.z - aim.z) < 7);
@@ -1081,8 +1084,12 @@ export class Builder {
       const dd = (top ? Math.min(d, Math.hypot(px - f[0], pz - f[1])) : d + 0.3);
       if (dd < bd) { bd = dd; best = { o, atTop: top && (p.by || 0) > -0.3, p }; }
     }
+    // the player may have dug since the last look: keep "can it go down?" current
+    if (best && !(performance.now() - best.o.eimer.seenT < 500)) { const E = best.o.eimer, p = best.p; E.seenT = performance.now(); E.bottom = this.scanBottom(p.x, p.y, p.z, p.yaw, { max: EIMER.maxDepth }, 0.3); E.tooDeep = this._tooDeep; }
     return best;
   }
+  // mine fans turn while they have power
+  tickFans(dt) { for (const o of this.objs) if (o.p && o.p.t === 'luefter' && o.p.pw && o.node.metadata && o.node.metadata.rotor) o.node.metadata.rotor.rotation.z += dt * 14; }
   // dir +1 = crank up, -1 = lower, 0 = rest; stamina is paid by the caller. Returns the hoist that moved (or null)
   tickEimer(dt, active, dir, stamina) {
     for (const o of this.eimerzugs()) {

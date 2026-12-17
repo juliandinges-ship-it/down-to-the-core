@@ -1,5 +1,5 @@
 // Procedural props: hand tools and buckets (placeholders until real models are imported).
-import { buildLift, buildSolar, buildGeo, buildKran } from './anlagen.js';
+import { buildLift, buildSolar, buildGeo, buildKran, buildPump, buildFan } from './anlagen.js';
 import { buildBelt } from './belt.js';
 import { buildBecherwerk } from './becher.js';
 import { buildTrichter, buildSieb, buildBrecher } from './maschinen.js';
@@ -200,7 +200,8 @@ export function buildPlaceable(scene, type, opts = {}) {
   if (type === 'eimerzug' || type === 'elektrokran') { root.dispose(); return newKran(scene, ghost, type === 'elektrokran' ? 'b' : 'a'); }
   if (type === 'becherwerk') { root.dispose(); return buildBecherwerk(scene, { ghostMat: ghost, len: opts.len }); }
   if (['generator', 'verteiler', 'strommast', 'windrad', 'solar', 'akku', 'geothermie'].includes(type)) { root.dispose(); return buildPowerPlaceable(scene, type, ghost, !!(opts.m || (opts.p && opts.p.m))); }
-  if (['trichter', 'band', 'sieb', 'pumpe', 'luefter', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'].includes(type)) { root.dispose(); return buildLogistics(scene, type, ghost, opts); }
+  if (type === 'pumpe' || type === 'luefter') { root.dispose(); return (type === 'pumpe' ? buildPump : buildFan)(scene, { ghostMat: ghost }); }
+  if (['trichter', 'band', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'].includes(type)) { root.dispose(); return buildLogistics(scene, type, ghost, opts); }
   if (type === 'gleis' || type === 'gleis_kurve' || type === 'lore' || type === 'lok') { root.dispose(); return buildRail(scene, type, ghost, opts.h || 0, opts); }
   if (type === 'srad_a' || type === 'srad_b') { root.dispose(); return ghost ? buildSradGhost(scene, type) : buildSrad(scene, opts.p); }
   if (type === 'bagger') {
@@ -450,17 +451,6 @@ export function buildLogistics(scene, type, ghost, opts = {}) {
   if (type === 'brecher') return buildBrecher(scene, ghost);
   if (MOVING2.has(type)) return buildMachine2(scene, type, ghost, opts);
   const root = new BABYLON.TransformNode('pl_' + type, scene);
-  if (type === 'pumpe') {
-    box('pBase', 0.8, 0.08, 0.5, root, [0, 0.04, 0], g(m.steelDark), null, cast);
-    cyl('pMotor', 0.32, 0.32, 0.5, root, [-0.15, 0.3, 0], g(pwrMat()), [0, 0, Math.PI / 2], 14, cast);
-    cyl('pHousing', 0.36, 0.36, 0.2, root, [0.25, 0.3, 0], g(m.steelDark), [0, 0, Math.PI / 2], 14, cast);
-    cyl('pHose', 0.09, 0.09, 1.2, root, [0.35, 0.9, 0], g(m.steelDark), null, 8, cast);
-  } else if (type === 'luefter') {
-    for (const x of [-0.35, 0.35]) box('fLeg', 0.06, 0.6, 0.4, root, [x, 0.3, 0], g(m.steelDark), null, cast);
-    cyl('fRing', 0.75, 0.75, 0.35, root, [0, 0.75, 0], g(pwrMat()), [Math.PI / 2, 0, 0], 18, cast);
-    box('fBlade1', 0.6, 0.08, 0.02, root, [0, 0.75, 0.05], g(m.steelDark), null, cast);
-    box('fBlade2', 0.08, 0.6, 0.02, root, [0, 0.75, 0.05], g(m.steelDark), null, cast);
-  }
   return root;
 }
 

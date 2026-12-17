@@ -372,10 +372,23 @@ async function buildGame(state) {
   const game = new Game(state, world);
   const piles = [];
   const stopWatch = makeStopWatch();
+  // why does a full excavator not get rid of its load? follow the belts from its outlet
+  const beltTrouble = (p) => {
+    const nodes = logi.nodes();
+    let q = p;
+    for (let i = 0; i < 200; i++) {
+      const tg = logi.targetOf(q, nodes);
+      if (!tg || !tg.node) return i === 0 ? ' – ' + t('srNoBelt') : '';
+      q = tg.node;
+      if (q.heavy && (q.st === 'noPower' || q.st === 'lowPower')) return ' – ' + t('srBeltPower').replace('{m}', Math.round(Math.hypot(q.x - ctrl.x, q.z - ctrl.z)));
+    }
+    return '';
+  };
   const stopText = ({ p, reason }) => {
     const find = (id) => PLACEABLES.find((q) => q.id === id), nameOf = (id) => (find(id) ? tn(find(id).name) : id), en = settings.lang === 'en';
     const why = /^srad/.test(p.t) ? t('sr_' + reason) : p.t === 'bagger' ? t('bg_' + reason) : t('issue_' + (reason === 'full' ? 'tbmFull' : reason));
     let what = '';
+    if (/^srad/.test(p.t) && /full/i.test(reason)) what = beltTrouble(p);
     if (reason === 'blocked' && p.blk && /^srad/.test(p.t)) { // say what it is, how far away and how deep
       const q = state.placed.find((x) => x.t === p.blk[0] && Math.abs(x.x - p.blk[1]) < 0.06 && Math.abs(x.z - p.blk[2]) < 0.06), nf = (v) => v.toLocaleString(en ? 'en-US' : 'de-DE', { maximumFractionDigits: 0 });
       what = ` (${nameOf(p.blk[0])}${q ? `, ${nf(Math.hypot(q.x - ctrl.x, q.z - ctrl.z))} m ${en ? 'away' : 'entfernt'}${q.y < -0.5 ? `, ${nf(-q.y)} m ${en ? 'deep' : 'tief'}` : ''}` : ''})`;
@@ -788,6 +801,7 @@ async function buildGame(state) {
     builder.syncTbm(dt); builder.syncBagger(dt); builder.syncSrad(dt, camera.cam ? camera.cam.position : ctrl, lumpMat, ctrl);
     builder.animateBelts(dt, logi.flow, lumpMat);
     builder.tickEimer(dt, eimerCmd.o, eimerCmd.dir, s.stamina);
+    builder.tickFans(dt);
     if (eimerCmd.dir > 0 && eimerCmd.o && !eimerCmd.o.eimer.p.el && eimerCmd.o.eimer.moving) { s.stamina = Math.max(0, s.stamina - 3 * dt); regenDelay = 0.6; }
     ctrl.floors = builder.tickLifts(dt, ctrl); contViews.floors = ctrl.floors;
     if (builder.moving !== liftWasMoving) { sfx.liftClunk(); liftWasMoving = builder.moving; }
@@ -934,7 +948,7 @@ async function buildGame(state) {
       const stockTxt = (id) => { const n = s.items[id] || 0, pl = PLACEABLES.find((x) => x.id === id); return pl && pl.unit === 'm' ? `${n.toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 1 })} m` : n; };
       const others = cur ? cur.items.filter((id) => id !== it.id).map((id) => `<span class="bmini" title="${tn(PLACEABLES.find((x) => x.id === id).name)}">${icon(id)}<b>${stockTxt(id)}</b></span>`).join('') : '';
       const slots = it ? `<div class="btabs">${tabs}</div><div class="bsel"><div class="ico">${icon(it.id)}</div><div><div class="bnm">${tn(it.name)}</div><div class="bcnt">${t('inStock')}: <b>${stockTxt(it.id)}</b></div></div>${others ? `<div class="bothers">${others}</div>` : ''}</div>` : `<div class="bsel"><span class="why">${t('nothingToBuild')}</span></div>`;
-      const why = builder.target && !builder.valid && builder.reason ? `<span class="why">${t('fail_' + builder.reason)}</span>` : builder.target && builder.valid && builder.selId === 'aufzug' ? `<span class="help">${t('liftShaftInfo').replace('{m}', (builder.shaftFree || 0).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 1, minimumFractionDigits: 1 }))}</span>` : '';
+      const why = builder.target && !builder.valid && builder.reason ? `<span class="why">${t('fail_' + builder.reason)}</span>` : builder.target && builder.valid && builder.noDrop ? `<span class="why">${t(builder.noDrop).replace('{k}', input.key('rotate'))}</span>` : builder.target && builder.valid && builder.selId === 'aufzug' ? `<span class="help">${t('liftShaftInfo').replace('{m}', (builder.shaftFree || 0).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 1, minimumFractionDigits: 1 }))}</span>` : '';
       const hp = builder.hoverIndex >= 0 ? s.placed[builder.hoverIndex] : null;
       const lineable = hp && (hp.t === 'band' || hp.t === 'gleis' || hp.t === 'gleis_kurve');
       const hov = hp ? `<span class="help"><b>${K('pickup')}</b> ${tn(PLACEABLES.find((x) => x.id === hp.t).name)} ${t('pickUpHint').replace(/^X: ?/, '')}${lineable ? ` · <b>${K('sprint')}+${K('pickup')}</b> ${t('removeLine')}` : ''}</span>` : '';
@@ -1013,6 +1027,7 @@ async function buildGame(state) {
       if ((ep.by || 0) < -0.01) pr.push([K('interact'), t(el_ ? (E.auto > 0 ? 'kranStop' : 'kranUp') : 'eimerCrank')]);
       if (ez.atTop && el > 0.001) pr.push([K('action2'), t('eimerTip')]);
       else if ((ep.by || 0) > ez.o.eimer.bottom + 0.01) pr.push([K('action2'), t(el_ ? (E.auto < 0 ? 'kranStop' : 'kranDown') : 'eimerLower')]);
+      if (ez.o.eimer.bottom > -0.5 && (ep.by || 0) > -0.05) pr.push(['!', t('kranBlocked')]);
       if (ez.o.eimer.tooDeep && (ep.by || 0) <= ez.o.eimer.bottom + 0.05) pr.push(['!', t('eimerTooDeep')]);
       if (playing) {
         if (input.hitAction('interact') && carE > 0.001 && room > 0.01) { const r = game.dispatch({ type: 'eimerFill', index: s.placed.indexOf(ep) }); if (r.ok) { ui.toast(`${t('dumped')}: ${fmtKg(r.kg)}`, 'good'); sfx.dig ? sfx.dig('kies') : sfx.click(); } }

@@ -9,7 +9,7 @@ import { addCaster } from './geo.js';
 import { M, pbr } from './materials.js';
 
 const PI = Math.PI, TAU = PI * 2;
-for (const [k, v] of Object.entries({ bucketDuct: ['lack', '#d9731a'], cell: ['lack', '#050c2c'], alu: ['blank', '#c5cacd'], pipe: ['blank', '#b4b9bc'], pipeHot: ['lack', '#a8321f'], wheel: ['lack', '#b3261b'] })) if (!FAM[k]) FAM[k] = v;
+for (const [k, v] of Object.entries({ cell: ['lack', '#050c2c'], alu: ['blank', '#c5cacd'], pipe: ['blank', '#b4b9bc'], pipeHot: ['lack', '#a8321f'], wheel: ['lack', '#b3261b'] })) if (!FAM[k]) FAM[k] = v;
 
 function part(scene, name, parent, ghost, fill, cast = true) {
   const K = kit(ghost); K.ghost = !!ghost; fill(K);
@@ -235,7 +235,7 @@ export function buildSolar(scene, ghost) {
 }
 export function buildGeo(scene, ghost) { const root = part(scene, 'pl_geothermie', null, ghost, geo); root.metadata = { cableY: 1.6 }; return root; }
 
-// ---------------------------------------------------------------- drafts: water pump and mine fan (not used by the game yet)
+// ---------------------------------------------------------------- water pump and mine fan
 function hose(G, mat, pts, d) { // round tube along a smooth curve through the points
   const at = (i) => pts[Math.max(0, Math.min(pts.length - 1, i))], path = [];
   for (let i = 0; i + 1 < pts.length; i++) for (let k = 0; k < 6; k++) { const t = k / 6, p0 = at(i - 1), p1 = at(i), p2 = at(i + 1), p3 = at(i + 2);
@@ -251,11 +251,11 @@ function ring(G, mat, r, th, at, plane = 'xy', n = 24) {
   const P = (i) => { const a = i / n * TAU, c = Math.cos(a) * r, s = Math.sin(a) * r; return plane === 'xy' ? [at[0] + c, at[1] + s, at[2]] : plane === 'zy' ? [at[0], at[1] + s, at[2] + c] : [at[0] + c, at[1], at[2] + s]; };
   for (let i = 0; i < n; i++) bar(G, mat, P(i), P(i + 1), th);
 }
-export function buildPumpNeu(scene, opts = {}, v = 'a') {
+export function buildPump(scene, opts = {}) {
   const ghost = opts.ghostMat, root = new BABYLON.TransformNode('pumpe', scene);
   part(scene, 'puBody', root, ghost, (K) => {
     const { G, box, boltY, haz, motor, cabinet, ghost: g } = K;
-    if (v === 'a') { // horizontal centrifugal pump on a skid
+    // horizontal centrifugal pump on a skid
       for (const z of [-0.24, 0.24]) box('frame', 1.15, 0.07, 0.07, 0, 0.035, z, 0.01);
       for (const x of [-0.5, 0, 0.5]) box('frame', 0.07, 0.05, 0.55, x, 0.075, 0, 0.008);
       box('dark', 1.0, 0.025, 0.44, 0, 0.11, 0, 0.004); haz([[-0.57, 0.01, -0.277], [0.57, 0.01, -0.277], [0.57, 0.06, -0.277], [-0.57, 0.06, -0.277]], [0, 0, -1], 7);
@@ -274,26 +274,12 @@ export function buildPumpNeu(scene, opts = {}, v = 'a') {
       G.cyl('steel', 0.11, 0.035, 0.22, 1.05, -0.1, id, 16, ALONG); if (!g) G.cyl('alu', 0.085, 0.008, 0.22, 1.05, -0.12, id, 16, ALONG);
       // switch post
       box('frame', 0.05, 0.62, 0.05, -0.52, 0.42, 0.2, 0.006); cabinet(-0.52, 0.82, 0.2, -1);
-    } else { // portable engine-style pump in a yellow tube frame
-      const T = 0.045, W = 0.42, D = 0.3, H = 0.82;
-      for (const z of [-D, D]) { hose(G, 'paint', [[-W, 0.06, z], [-W, H - 0.1, z], [-W + 0.1, H, z], [W - 0.1, H, z], [W, H - 0.1, z], [W, 0.06, z]], T); bar(G, 'paint', [-W, 0.09, z], [W, 0.09, z], T); }
-      for (const x of [-W, W]) bar(G, 'paint', [x, 0.09, -D], [x, 0.09, D], T); for (const x of [-W + 0.1, W - 0.1]) bar(G, 'paint', [x, H, -D], [x, H, D], T);
-      for (const x of [-W, W]) for (const z of [-D, D]) box('black', 0.09, 0.05, 0.09, x, 0.025, z, 0.008);
-      box('frame', 2 * W, 0.04, 2 * D - 0.08, 0, 0.12, 0, 0.006);
-      motor(-0.14, 0.33, 0, 0.3, 0.32, -1);
-      box('dark', 0.3, 0.12, 0.3, -0.14, 0.58, 0, 0.03); G.cyl('black', 0.07, 0.05, -0.2, 0.66, 0.06, id, 10, UP); // tank / terminal box
-      G.cyl('wheel', 0.4, 0.17, 0.2, 0.34, 0, id, 24); G.cyl('frame', 0.44, 0.03, 0.2, 0.34, 0, id, 24); G.cyl('steel', 0.14, 0.09, 0.33, 0.34, 0, id, 12);
-      hose(G, 'black', [[0.34, 0.34, 0], [0.52, 0.32, 0], [0.66, 0.2, -0.08], [0.72, 0.07, -0.24], [0.66, 0.07, -0.44]], 0.11); G.cyl('rust', 0.19, 0.18, 0.62, 0.08, -0.5, id, 14, ALONG);
-      G.cyl('pipe', 0.1, 0.2, 0.2, 0.62, 0, id, 12, UP); G.cyl('steel', 0.17, 0.035, 0.2, 0.7, 0, id, 14, UP);
-      hose(G, 'black', [[0.2, 0.72, 0], [0.2, 0.93, 0], [0.34, 1.02, 0], [0.52, 1.0, 0], [0.6, 0.9, 0.02]], 0.095);
-      for (let k = 0; k < 3; k++) ring(G, 'black', 0.24 - k * 0.012, 0.07, [-0.62, 0.05 + k * 0.065, 0.1], 'xz', 20); // spare hose coil
-    }
   });
   return root;
 }
-export function buildFanNeu(scene, opts = {}, v = 'a') {
+export function buildFan(scene, opts = {}) {
   const ghost = opts.ghostMat, root = new BABYLON.TransformNode('luefter', scene), y = 0.72, R = 0.42;
-  const zc = v === 'a' ? 0 : -0.05;
+  const zc = 0;
   part(scene, 'faBody', root, ghost, (K) => {
     const { G, box, boltY, haz, cabinet, ghost: g } = K;
     // skid and saddles
@@ -315,17 +301,6 @@ export function buildFanNeu(scene, opts = {}, v = 'a') {
     // lifting eye, switch box
     ring(G, 'steel', 0.05, 0.018, [0, y + R + 0.05, zc], 'xy', 12);
     cabinet(R + 0.02, y - 0.05, zc - 0.06, 1);
-    if (v === 'b') { // flexible ventilation duct off the back, bending down to the ground
-      const path = [[0, y, -0.29], [0, y, -0.5], [0, y - 0.05, -0.72], [0.02, y - 0.18, -0.9], [0.06, y - 0.34, -1.02], [0.14, y - 0.45, -1.14], [0.28, y - 0.47, -1.26], [0.46, y - 0.47, -1.32]];
-      const m = 18, rd = 0.27;
-      const frame = (k) => { const a = path[Math.max(0, k - 1)], b = path[Math.min(path.length - 1, k + 1)], t = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...t), d = t.map((q) => q / l);
-        const u = [-d[2], 0, d[0]], ul = Math.hypot(...u) || 1, U = u.map((q) => q / ul), W = [d[1] * U[2] - d[2] * U[1], d[2] * U[0] - d[0] * U[2], d[0] * U[1] - d[1] * U[0]];
-        return (i, r) => { const an = i / m * TAU, c = Math.cos(an), s = Math.sin(an); return path[k].map((q, j) => q + (U[j] * c + W[j] * s) * r); }; };
-      for (let k = 0; k + 1 < path.length; k++) { const A = frame(k), B = frame(k + 1);
-        for (let i = 0; i < m; i++) { const q = [A(i, rd), A(i + 1, rd), B(i + 1, rd), B(i, rd)], an = (i + 0.5) / m * TAU, N = A(i, 1).map((v2, j) => v2 - path[k][j]);
-          G.face('bucketDuct', q, N, id); G.face('black', q, N.map((v2) => -v2), id); bar(G, 'black', A(i, rd + 0.008), A(i + 1, rd + 0.008), 0.022); } }
-      const E = frame(path.length - 1); for (let i = 0; i < m; i++) bar(G, 'steel', E(i, rd + 0.012), E(i + 1, rd + 0.012), 0.03);
-    }
   });
   const rotor = part(scene, 'faRotor', root, ghost, (K) => { const G = K.G;
     G.cyl('dark', 0.15, 0.1, 0, 0, 0, id, 14, ALONG); G.cyl('steel', 0.06, 0.05, 0, 0, 0.07, id, 10, ALONG);

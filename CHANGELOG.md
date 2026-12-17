@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.159 – Neue Pumpe und neuer Lüfter, Hinweise beim Aufstellen
+- **Wasserpumpe** (Kreiselpumpe auf Kufen) und **Grubenlüfter** (Axiallüfter, das Rad dreht sich bei Strom) neu
+- **Aufzug und Kran:** beim Aufstellen Warnung, wenn unter Korb/Eimer Boden ist
+- **Behoben:** Kran auf ebenem Boden aufgestellt und danach darunter gegraben – Ablassen ging erst nach einem Neuladen
+- **Schaufelradbagger:** die Meldung „Puffer voll“ nennt jetzt ein Schwerlastband ohne Strom bzw. ein fehlendes Band
+
 ### 0.5.157 – Elektrokran mit 400 kg
 - Der Elektrokran hat jetzt einen größeren Eimer mit 400 kg (Handkurbel bleibt bei 200 kg)
 
