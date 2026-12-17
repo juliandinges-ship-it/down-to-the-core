@@ -49,6 +49,11 @@ function orientToNormal(node, n) {
 }
 
 // collision pieces of a belt: body from just under the rollers up to the belt surface (+0.5 m over p.y at the ports)
+// tunnel excavator: two bars along the crawler tracks, together as wide (2.8 m) and long as the machine
+export function baggerColliders(p) {
+  const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw), at = (side, along) => [p.x + fz * side + fx * along, p.z - fx * side + fz * along];
+  return [-0.75, 0.75].map((side) => ({ seg: [...at(side, -1.1), ...at(side, 1.75)], r: 0.65, minY: p.y - 1.6, maxY: p.y + 2.4, prop: true }));
+}
 export function beltColliders(p, J = {}) {
   const P = ports(p), l0 = p.len || 2, c = Math.sin(p.yaw || 0), d = Math.cos(p.yaw || 0), m = (p.h || 0) / l0, ci = J.cIn || 0, co = J.cOut || 0, out = [];
   const A = { x: P.in.x + c * ci, y: P.in.y + m * ci, z: P.in.z + d * ci }, E = { x: P.out.x - c * co, y: P.out.y - m * co, z: P.out.z - d * co }, L = Math.hypot(E.x - A.x, E.z - A.z), n = Math.max(1, Math.ceil(L / 1.5));
@@ -850,6 +855,9 @@ export class Builder {
     for (const o of this.objs) {
       if (!o.p || o.p.t !== 'bagger') continue;
       o.node.position.set(o.p.x, o.p.y, o.p.z); o.node.rotation.y = o.p.yaw;
+      // solid body that moves along with the machine
+      const next = baggerColliders(o.p);
+      if (!o.colliders) { o.colliders = next; this.col.push(...next); } else o.colliders.forEach((c, i) => Object.assign(c, next[i]));
       if (o.p.on && o.p.state === 'run' && o.node.metadata && o.node.metadata.head) o.node.metadata.head.rotation.z += dt * 3;
     }
   }

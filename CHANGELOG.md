@@ -27,6 +27,9 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.164 – Tunnelbagger ist fest
+- Durch den **Tunnelbagger** kann man nicht mehr hindurchlaufen; die Kollision fährt mit der Maschine mit. Bedienen (E) geht wie bisher von hinten oder von der Seite
+
 ### 0.5.163 – Neue Tunnelbohrmaschine
 - **Greifermaschine** mit offenem Stahlgestell, vier Greifern, Antrieben, Kabine und Schneidkopf mit Rollenmeißeln
 - **Startgerüst** bleibt oben am Schacht: Winde, Stromkabel zur Maschine, Rutsche aufs Förderband
