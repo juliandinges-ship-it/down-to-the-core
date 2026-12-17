@@ -81,6 +81,13 @@ export const SMELT = { eisenerz: 'eisenbarren', kupfererz: 'kupferbarren', zinne
 export const BARS = new Set(Object.values(SMELT));
 export const MERGE_REACH = 1.1, MERGE_DOCK = 0.8; // merger mouth: belts end 0.8 m from its centre
 export const HOPPER_TOP = 0.9, TOP_DOCK = 0.45; // mouth height of hoppers filled from above; belts to them end 0.45 m before the middle
+// lift: the winch stands behind the tower (local +z), a belt never leaves towards it – it takes the nearer side instead
+export function liftDockDir(yaw, ux, uz) {
+  const c = Math.cos(yaw), s = Math.sin(yaw), lx = ux * c - uz * s, lz = ux * s + uz * c;
+  if (lz < 0.707) return [ux, uz];
+  const side = lx < 0 ? -1 : 1;
+  return [side * c, -side * s];
+}
 export const HOPPER_REACH = 1.25, HOPPER_DOCK = 0.8; // an output ending within 1.25 m of the hopper centre drops into its mouth; belts built to it stop 0.8 m short
 export const PIT_REACH = 2.0;   // a belt/output ending within 2 m of the pit centre drops onto its grate
 export const PIT_DOCK = 0.8;    // docked belts end 0.8 m from the centre, over the grate

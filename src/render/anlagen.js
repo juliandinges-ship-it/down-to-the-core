@@ -1,4 +1,4 @@
-// Draft: lift, bucket hoist, solar module and geothermal plant in the look of the excavator, belts and power parts.
+// Lift, solar module and geothermal plant (and a draft of the bucket hoist, not used by the game) in the look of the excavator, belts and power parts.
 // Footprints, heights, cable points and moving parts (platform, bucket, rope, crank) stay as before.
 import { UP, rotZ } from './belt.js';
 import { emit, id, ALONG, rotX } from './becher.js';
@@ -44,11 +44,10 @@ function cage(K) {
   box('dark', 0.22, 0.04, 0.12, 0, 2.065, 0.08, 0.006); box('lamp', 0.18, 0.025, 0.09, 0, 2.035, 0.08, 0.004);
   for (const x of [-0.56, 0.56]) for (const y of [0.15, 1.9]) G.cyl('black', 0.09, 0.05, x, y, 0.49, id, 10, ALONG); // guide rollers
 }
-// variant a: headframe tower with two rope wheels; variant b: low portal with a hoist trolley
-function headframe(K, v, sheaves) {
+// headframe tower with two rope wheels, winch behind it (local +z)
+function headframe(K, sheaves) {
   const { G, box, boltY, haz, motor, ghost } = K;
   for (const x of [-O, O]) for (const z of [-O, O]) { box('concrete', 0.26, 0.1, 0.26, x, 0.05, z, 0.015); box('frame', 0.18, 0.02, 0.18, x, 0.11, z, 0.003); if (!ghost) for (const a of [-0.06, 0.06]) for (const b of [-0.06, 0.06]) boltY(x + a, 0.13, z + b, 0.028); }
-  if (v === 'a') {
     const top = H + 0.55;
     for (const x of [-O, O]) for (const z of [-O, O]) bar(G, 'paint', [x, 0.1, z], [x * 0.72, top, z * 0.72], 0.085);
     const at = (s, y) => s * O * (1 - 0.28 * (y - 0.1) / (top - 0.1));
@@ -71,29 +70,19 @@ function headframe(K, v, sheaves) {
     if (!ghost) haz([[-0.57, 0.12, 1.636], [0.57, 0.12, 1.636], [0.57, 0.2, 1.636], [-0.57, 0.2, 1.636]], [0, 0, 1], 7);
     for (const x of [-0.2, -0.04]) bar(G, 'rope', [x, 0.6, 1.3], [x < -0.1 ? -0.3 : 0.3, top + 0.72, 0.02], 0.018);
     bar(G, 'black', [0.6, 0.38, 1.35], [O, 0.3, O], 0.03);
-  } else {
-    for (const x of [-O, O]) for (const z of [-O, O]) box('paint', 0.11, H, 0.11, x, H / 2 + 0.1, z, 0.015);
-    for (const z of [-O, O]) { box('paint', 1.7, 0.14, 0.1, 0, H + 0.1, z, 0.015); for (const s of [-1, 1]) bar(G, 'paint', [s * O, H - 0.45, z], [s * (O - 0.45), H + 0.05, z], 0.05); }
-    for (const x of [-O, O]) { box('paint', 0.1, 0.14, 1.7, x, H + 0.1, 0, 0.015); box('paint', 0.05, 0.05, 1.5, x, 1.1, 0, 0.008); bar(G, 'frame', [x, 0.2, -O], [x, 1.1, O], 0.03); bar(G, 'frame', [x, 0.2, O], [x, 1.1, -O], 0.03); }
-    for (const z of [-0.13, 0.13]) box('frame', 1.7, 0.16, 0.06, 0, H + 0.27, z, 0.008); // girder with hoist unit
-    box('paint', 0.62, 0.3, 0.44, 0, H + 0.52, 0, 0.04); G.cyl('rope', 0.2, 0.3, 0, H + 0.52, 0.24, id, 16, ALONG);
-    motor(0.48, H + 0.52, 0, 0.26, 0.24, 1);
-    G.cyl('amber', 0.1, 0.09, -0.2, H + 0.72, 0, id, 10, UP);
-    if (!ghost) haz([[-0.3, H + 0.4, -0.226], [0.3, H + 0.4, -0.226], [0.3, H + 0.5, -0.226], [-0.3, H + 0.5, -0.226]], [0, 0, -1], 4);
-  }
   // control box at the entrance, gate posts
   box('grey', 0.2, 0.3, 0.1, O, 1.15, -O - 0.09, 0.015); G.cyl('led', 0.035, 0.012, O - 0.04, 1.23, -O - 0.145, id, 10, ALONG); G.cyl('lampRed', 0.035, 0.012, O + 0.04, 1.23, -O - 0.145, id, 10, ALONG);
   if (!ghost) for (const s of [-1, 1]) haz([[s * O - 0.06, 0.25, -O - 0.058], [s * O + 0.06, 0.25, -O - 0.058], [s * O + 0.06, 0.75, -O - 0.058], [s * O - 0.06, 0.75, -O - 0.058]], [0, 0, -1], 1);
 }
-export function buildLiftNeu(scene, opts = {}, v = 'a') {
+export function buildLift(scene, opts = {}) {
   const ghost = opts.ghostMat, root = new BABYLON.TransformNode('lift', scene), wheels = [];
-  part(scene, 'liftFrame', root, ghost, (K) => headframe(K, v, wheels));
+  part(scene, 'liftFrame', root, ghost, (K) => headframe(K, wheels));
   const sheaves = wheels.map(([x, y, z, r]) => { const n = part(scene, 'liftWheel', root, ghost, (K) => sheave(K.G, r)); n.position.set(x, y, z); return n; });
   const rails = [-0.55, 0.55].map((x) => { const n = part(scene, 'liftRail', root, ghost, (K) => { K.box('steel', 0.03, 1, 0.09, 0, 0, 0, 0.004); K.box('frame', 0.07, 1, 0.025, 0, 0, 0.055, 0.003); }, false); n.position.set(x, 0, O - 0.06); return n; });
   const plat = part(scene, 'liftPlatform', root, ghost, cage);
   const rope = () => part(scene, 'liftCable', root, ghost, (K) => K.G.cyl('rope', 0.03, 1, 0, 0, 0, id, 6, UP), false);
   const cable = rope(), plat2 = plat.clone('liftPlatform2', root), cable2 = rope(); plat2.setEnabled(false); cable2.setEnabled(false);
-  root.metadata = { lift: true, plat, plat2, rails, cable, cable2, sheaves, H: v === 'a' ? H + 0.77 : H + 0.3 }; // H: where the cage rope ends (+0.2)
+  root.metadata = { lift: true, plat, plat2, rails, cable, cable2, sheaves, H: H + 0.77 }; // H: where the cage rope ends (+0.2)
   return root;
 }
 
@@ -151,23 +140,16 @@ function panel(G, R, ghost, w, h, x0 = 0, cells = G) { // framed panel with sing
   if (ghost) return bx('cell', w - 0.05, 0.012, h - 0.05, 0, 0.024, 0);
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) bx('cell', cw - 0.012, 0.01, ch - 0.012, -(w - 0.05) / 2 + (i + 0.5) * cw, 0.023, -(h - 0.05) / 2 + (j + 0.5) * ch, 0.002);
 }
-function solar(K, v, cells) {
+function solar(K, cells) {
   const { G, box, boltY, haz, ghost } = K, a = -0.6, c = Math.cos(a), s = Math.sin(a);
   const R = (q) => [q[0], q[1] * c - q[2] * s, q[1] * s + q[2] * c], T = (q) => { const r = R(q); return [r[0], r[1] + 1.0, r[2]]; };
   const tilted = (q) => R(q); // rotation only
   const at = (base) => ({ box: (mat, w, h, d, x, y, z, tf, cc, Rb) => base.box(mat, w, h, d, x, y + 1.0, z, tf, cc, Rb) }), C = at(cells);
-  if (v === 'a') { // fixed rack: two rows of posts on concrete blocks, rails under two modules
+  { // fixed rack: two rows of posts on concrete blocks, rails under two modules
     for (const x of [-0.7, 0.7]) for (const [z, lz] of [[-0.42, -0.45], [0.42, 0.45]]) { const top = T([x, -0.07, lz]); box('concrete', 0.26, 0.11, 0.26, x, 0.055, top[2], 0.02); box('frame', 0.12, 0.02, 0.12, x, 0.12, top[2], 0.003); bar(G, 'steel', [x, 0.12, top[2]], top, 0.05); }
     for (const x of [-0.7, 0.7]) { bar(G, 'steel', T([x, -0.07, -0.58]), T([x, -0.07, 0.58]), 0.05); bar(G, 'frame', [x, 0.2, T([x, 0, -0.45])[2]], T([x, -0.07, 0.3]), 0.025); }
     for (const lz of [-0.34, 0.34]) bar(G, 'steel', T([-0.95, -0.05, lz]), T([0.95, -0.05, lz]), 0.04);
     for (const x of [-0.49, 0.49]) panel(at(G), tilted, ghost, 0.89, 1.18, x, C);
-  } else { // one large module on a mast with a tracking head
-    box('concrete', 0.56, 0.12, 0.56, 0, 0.06, 0, 0.025); box('frame', 0.3, 0.03, 0.3, 0, 0.135, 0, 0.005);
-    if (!ghost) for (const x of [-0.11, 0.11]) for (const z of [-0.11, 0.11]) boltY(x, 0.16, z, 0.035);
-    G.cyl('steel', 0.13, 0.66, 0, 0.47, 0, id, 14, UP); box('grey', 0.24, 0.14, 0.24, 0, 0.83, 0, 0.03); G.cyl('motor', 0.11, 0.2, 0.2, 0.83, 0, id, 12);
-    for (const x of [-0.4, 0.4]) bar(G, 'frame', T([x, -0.07, -0.5]), T([x, -0.07, 0.5]), 0.06);
-    bar(G, 'frame', T([-0.5, -0.08, 0]), T([0.5, -0.08, 0]), 0.08);
-    panel(at(G), tilted, ghost, 1.85, 1.18, 0, C);
   }
   // inverter box with display and cable
   box('paint', 0.3, 0.32, 0.18, 0.45, 0.28, 0.2, 0.02); box('frame', 0.05, 0.14, 0.05, 0.45, 0.07, 0.2, 0.006); box('screen', 0.14, 0.08, 0.008, 0.45, 0.33, 0.294, 0.002);
@@ -213,10 +195,11 @@ function geo(K) {
   bar(G, 'black', [1.45, 0.33, 0], [1.26, 0.6, 0], 0.07);
 }
 
-export function buildSolarNeu(scene, ghost, v = 'a') {
-  const C = kit(ghost), root = part(scene, 'pl_solar', null, ghost, (K) => solar(K, v, C.G));
-  const glass = pbr('solarCells', { color: '#1b2a5c', metallic: 0.5, roughness: 0.2 }); // the deep blue of the old module
+let glassMat = null;
+export function buildSolar(scene, ghost) {
+  const C = kit(ghost), root = part(scene, 'pl_solar', null, ghost, (K) => solar(K, C.G));
+  const glass = glassMat || (glassMat = pbr('solarCells', { color: '#1b2a5c', metallic: 0.5, roughness: 0.2 })); // deep blue glass
   for (const m of emit(scene, C.G, root, ghost, 'solar_cells_')) if (!ghost) { m.material = glass; m.useVertexColors = false; }
   root.metadata = { cableY: 0.4 }; return root;
 }
-export function buildGeoNeu(scene, ghost) { const root = part(scene, 'pl_geothermie', null, ghost, geo); root.metadata = { cableY: 1.6 }; return root; }
+export function buildGeo(scene, ghost) { const root = part(scene, 'pl_geothermie', null, ghost, geo); root.metadata = { cableY: 1.6 }; return root; }

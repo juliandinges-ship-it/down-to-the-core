@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.154 – Neuer Aufzug, neues Solarmodul, neue Geothermie
+- **Aufzug:** gelber Förderturm mit zwei drehenden Seilscheiben, Seilwinde hinter dem Turm (mit Kollision); ein Band am Turm dockt nie mehr in die Winde, sondern seitlich
+- **Solarmodul:** Gestell mit zwei blauen Modulen und Wechselrichter
+- **Geothermie:** Maschinenhalle mit Lüftern, zwei Bohrlochköpfen und Wärmetauscher
+- Alle drei brauchen deutlich weniger Zeichenaufrufe als vorher
+
 ### 0.5.152 – Kabel-Regeln und Bagger-Feinschliff
 - **Masten:** Querträger drehen sich mit der Leitung, bei Abzweigen gibt es einen zweiten darunter; jedes Kabel endet auf einem Isolator
 - **5-m-Regel:** Bodenkabel reichen über Tage 5 m (unter Tage 30 m). Für weitere Strecken Strommasten bauen (keine automatischen Hilfsmasten mehr)

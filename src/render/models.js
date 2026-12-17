@@ -1,4 +1,5 @@
 // Procedural props: hand tools and buckets (placeholders until real models are imported).
+import { buildLift, buildSolar, buildGeo } from './anlagen.js';
 import { buildBelt } from './belt.js';
 import { buildBecherwerk } from './becher.js';
 import { buildTrichter, buildSieb, buildBrecher } from './maschinen.js';
@@ -89,7 +90,6 @@ const crushPaint = (inside) => inside
   : (crushPaintC || (crushPaintC = wear(pbr('crusherPaint', { color: '#d9581c', metallic: 0.25, roughness: 0.55 }), 'paint')));
 let glassMatC = null, sLampMatC = null;
 let solarMatC = null;
-const solarMat = () => solarMatC || (solarMatC = pbr('solarCells', { color: '#1b2a5c', metallic: 0.5, roughness: 0.2 }));
 let furnMatC = null;
 const furnMat = () => furnMatC || (furnMatC = wear(pbr('furnaceBrick', { color: '#6b3a2b', metallic: 0.05, roughness: 0.9 }), 'paint'));
 const glassMat = () => glassMatC || (glassMatC = pbr('sorterGlass', { color: '#20313a', metallic: 0.1, roughness: 0.08 }));
@@ -99,6 +99,8 @@ const pwrMat = () => pwrMatC || (pwrMatC = wear(pbr('powerToolPaint', { color: '
 // Generator and power junction (procedural)
 export function buildPowerPlaceable(scene, type, ghost, mounted) {
   if (['windrad', 'akku', 'verteiler', 'strommast', 'generator'].includes(type)) return buildStrom(scene, type, ghost, mounted);
+  if (type === 'solar') return buildSolar(scene, ghost);
+  if (type === 'geothermie') return buildGeo(scene, ghost);
   const m = M(), cast = !ghost, g = (x) => ghost || x;
   const root = new BABYLON.TransformNode('pl_' + type, scene);
   if (type === 'generator') {
@@ -123,17 +125,6 @@ export function buildPowerPlaceable(scene, type, ghost, mounted) {
       rotor.parent = root; rotor.position.set(0, 9.4, 0.6); mergeUnder(root, true); root.metadata = { rotor, cableY: 0.8 }; }
     else root.metadata = { cableY: 0.8 };
     return root;
-  } else if (type === 'solar') {
-    // solar module (0.5.110): tilted dark-blue panel with a silver frame and grid lines on a steel post, junction box at the foot
-    box('sPost', 0.12, 0.8, 0.12, root, [0, 0.4, 0], g(m.steelDark), null, cast);
-    box('sFoot', 0.9, 0.06, 0.6, root, [0, 0.03, 0], g(m.steelDark), null, cast);
-    const T = new BABYLON.TransformNode('sTilt', scene); T.parent = root; T.position.set(0, 1.0, 0); T.rotation.x = -0.6;
-    box('sFrame', 1.9, 0.06, 1.2, T, [0, 0, 0], g(m.steel), null, cast);
-    box('sCells', 1.8, 0.03, 1.1, T, [0, 0.03, 0], g(solarMat()), null, cast);
-    for (const x of [-0.45, 0, 0.45]) box('sLine', 0.015, 0.035, 1.1, T, [x, 0.04, 0], g(m.steel), null, false);
-    box('sLineH', 1.8, 0.035, 0.015, T, [0, 0.04, 0], g(m.steel), null, false);
-    box('sBox', 0.3, 0.3, 0.2, root, [0.45, 0.2, 0.2], g(pwrMat()), null, cast);
-    root.metadata = { cableY: 0.4 };
   } else if (type === 'akku') {
     // battery cabinet with status lights
     box('aCab', 1.0, 1.5, 0.6, root, [0, 0.75, 0], g(m.steelDark), null, cast);
@@ -141,15 +132,6 @@ export function buildPowerPlaceable(scene, type, ghost, mounted) {
     for (let i = 0; i < 4; i++) box('aCell', 0.12, 0.06, 0.02, root, [-0.25 + i * 0.17, 1.3, 0.33], g(m.lampOn || m.steel), null, false);
     for (const x of [-0.35, 0.35]) box('aVent', 0.2, 0.3, 0.02, root, [x, 0.4, 0.33], g(m.steel), null, cast);
     root.metadata = { cableY: 1.4 };
-    return root;
-  } else if (type === 'geothermie') {
-    // geothermal unit: turbine hall, heat exchanger tank, two well pipes into the rock
-    box('gHall', 3.0, 2.2, 2.0, root, [0, 1.1, 0], g(pwrMat()), null, cast);
-    box('gRoof', 3.2, 0.15, 2.2, root, [0, 2.28, 0], g(m.steelDark), null, cast);
-    cyl('gTank', 1.2, 1.2, 2.6, root, [-2.1, 1.3, 0], g(m.steel), null, 18, cast);
-    for (const z of [-0.5, 0.5]) { cyl('gWell', 0.28, 0.28, 2.4, root, [2.0, 1.2, z], g(m.steelDark), null, 10, cast); box('gPipe', 0.9, 0.22, 0.22, root, [1.55, 2.2, z], g(m.steelDark), null, cast); }
-    cyl('gPipeTop', 0.25, 0.25, 1.3, root, [-1.2, 2.1, 0], g(m.steelDark), [0, 0, Math.PI / 2], 10, cast);
-    root.metadata = { cableY: 1.6 };
     return root;
   } else {
     cyl('jPole', 0.06, 0.06, 1.1, root, [0, 0.55, 0], g(m.steelDark), null, 8, cast);
@@ -214,7 +196,7 @@ export function buildPlaceable(scene, type, opts = {}) {
   const cast = !ghost;
   const mat = (x) => ghost || x;
   const root = new BABYLON.TransformNode('pl_' + type, scene);
-  if (type === 'aufzug') { root.dispose(); return buildLift(scene, { ghostMat: ghost }); }
+  if (type === 'aufzug') { root.dispose(); return newLift(scene, ghost); }
   if (type === 'eimerzug') { root.dispose(); return buildEimerzug(scene, { ghostMat: ghost }); }
   if (type === 'becherwerk') { root.dispose(); return buildBecherwerk(scene, { ghostMat: ghost, len: opts.len }); }
   if (['generator', 'verteiler', 'strommast', 'windrad', 'solar', 'akku', 'geothermie'].includes(type)) { root.dispose(); return buildPowerPlaceable(scene, type, ghost, !!(opts.m || (opts.p && opts.p.m))); }
@@ -419,56 +401,16 @@ function buildWheelbarrowProc(scene) {
   return { root, wheel, fill, dims: { bottom: 0.4, rim: 0.64, w: 0.5, d: 0.72, cz: 0.05, wheelR: 0.19, wheelZ: 0.62, gripZ: -0.72, gripY: 0.69, col: 0.42 } };
 }
 
+let lampMat = null;
 // ---- Lift (Seilwinden-Aufzug) ----
-// Frame at the shaft top, guide rails down to the bottom, a platform that moves on them.
-// root origin = shaft top centre (ground level). Platform floor 1.1 × 1.1 m, open towards -z (entrance).
+// Model in anlagen.js. root origin = shaft top centre (ground level). Platform floor 1.1 × 1.1 m, open towards -z (entrance).
 export const LIFT = { half: 0.55, speed: 1.6, maxDepth: 120 };
-let paintMat = null, lampMat = null;
-export function buildLift(scene, opts = {}) {
-  const m = M(), ghost = opts.ghostMat;
-  if (!paintMat) paintMat = wear(pbr('liftPaint', { color: '#d9a31f', metallic: 0.3, roughness: 0.55 }), 'paint');
-  if (!lampMat) lampMat = pbr('liftLampMat', { color: '#fff3d0', emissive: '#ffe2a0', roughness: 0.3 });
-  const steel = ghost || m.steel, dark = ghost || m.steelDark, paint = ghost || paintMat, rope = ghost || m.rope;
-  const cast = !ghost;
-  const root = new BABYLON.TransformNode('lift', scene);
-  // head frame: 4 posts, top beams, winch
-  const H = 2.9, o = 0.78;
-  for (const [x, z] of [[-o, -o], [o, -o], [-o, o], [o, o]]) box('liftPost', 0.1, H, 0.1, root, [x, H / 2, z], paint, null, cast);
-  box('liftBeamX1', 1.66, 0.12, 0.12, root, [0, H, -o], paint, null, cast);
-  box('liftBeamX2', 1.66, 0.12, 0.12, root, [0, H, o], paint, null, cast);
-  box('liftBeamZ', 0.12, 0.12, 1.66, root, [0, H + 0.12, 0], paint, null, cast);
-  cyl('liftDrum', 0.34, 0.34, 0.5, root, [0, H + 0.36, 0], dark, [0, 0, Math.PI / 2], 16, cast);
-  box('liftMotor', 0.3, 0.26, 0.34, root, [0.42, H + 0.36, 0], dark, null, cast);
-  // guide rails (unit height, hanging down from the top; scaled to shaft depth)
-  const rails = [];
-  for (const x of [-0.55, 0.55]) { rails.push(box('liftRail', 0.07, 1, 0.07, root, [x, 0, o - 0.06], steel, null, false)); }
-  // platform
-  const plat = new BABYLON.TransformNode('liftPlatform', scene); plat.parent = root;
-  box('liftFloor', 1.1, 0.06, 1.1, plat, [0, -0.03, 0], dark, null, cast);
-  for (const x of [-0.53, 0.53]) {
-    box('liftRailSide', 0.04, 0.04, 1.06, plat, [x, 1.0, 0], paint, null, cast);
-    box('liftRailSideLow', 0.04, 0.04, 1.06, plat, [x, 0.5, 0], paint, null, cast);
-    for (const z of [-0.51, 0.51]) box('liftPostP', 0.05, 1.0, 0.05, plat, [x, 0.5, z], paint, null, cast);
-  }
-  box('liftRailBack', 1.06, 0.04, 0.04, plat, [0, 1.0, 0.53], paint, null, cast);
-  box('liftRailBackLow', 1.06, 0.04, 0.04, plat, [0, 0.5, 0.53], paint, null, cast);
-  box('liftHang', 0.06, 0.06, 1.1, plat, [0, 2.1, 0], dark, null, cast);
-  for (const x of [-0.53, 0.53]) box('liftHangPost', 0.05, 1.1, 0.05, plat, [x, 1.55, 0], dark, null, cast);
-  box('liftHangTop', 1.1, 0.06, 0.06, plat, [0, 2.1, 0], dark, null, cast);
-  box('liftLamp', 0.18, 0.06, 0.1, plat, [0, 2.05, 0.08], ghost || lampMat, null, false); // glowing cage lamp
-  // cable from drum to the platform's hanger (unit length, scaled)
-  const cable = cyl('liftCable', 0.025, 0.025, 1, root, [0, 0, 0], rope, null, 6, false);
-  // second cage (upgrade „Zweiter Förderkorb“): runs mirrored to the first one, hidden until bought
-  const plat2 = plat.clone('liftPlatform2', root); plat2.setEnabled(false);
-  const cable2 = cyl('liftCable2', 0.025, 0.025, 1, root, [0, 0, 0], rope, null, 6, false); cable2.setEnabled(false);
-  root.metadata = { lift: true, plat, plat2, rails, cable, cable2, H };
-  setLiftGeometry(root, 0, 2.5);
-  return root;
-}
 // platY / bottomY relative to the root (negative = below the shaft top)
+function newLift(scene, ghost) { const root = buildLift(scene, { ghostMat: ghost }); setLiftGeometry(root, 0, -2.5); return root; }
 export function setLiftGeometry(root, platY, bottomY, plat2Y = null) {
   const md = root.metadata; if (!md || !md.lift) return;
   md.plat.position.y = platY;
+  for (const w of md.sheaves || []) w.rotation.z = platY / 0.285; // the rope wheels turn with the cage
   const len = Math.max(0.5, -bottomY + 0.3);
   for (const r of md.rails) { r.scaling.y = len; r.position.y = 0.3 - len / 2; }
   const top = md.H + 0.2, bot = platY + 2.1, cl = Math.max(0.05, top - bot);

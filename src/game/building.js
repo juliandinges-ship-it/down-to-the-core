@@ -14,7 +14,7 @@ import { drawCables, makeAirCable } from '../render/kabel.js';
 import { AIR } from '../render/srad.js';
 import { isSrad, SRAD, fieldCheck, oldPit, fieldLoop, toWorld, toLocal, sradOut, fieldHalf } from './srad.js';
 import { RAIL, isTrack, isVehicle, openEnds, placeFrom, pieceLen, pointAt, nearest, connectedTrack, buildNet, railLeg, railLegTo } from './rails.js';
-import { ports, capOf, PIT_REACH, PIT_DOCK, HOPPER_REACH, HOPPER_DOCK, MERGE_REACH, MERGE_DOCK, LAGER_REACH, LAGER_DOCK, HOPPER_TOP, TOP_DOCK } from './logistics.js';
+import { ports, capOf, PIT_REACH, PIT_DOCK, HOPPER_REACH, HOPPER_DOCK, MERGE_REACH, MERGE_DOCK, LAGER_REACH, LAGER_DOCK, HOPPER_TOP, TOP_DOCK, liftDockDir } from './logistics.js';
 const LIFT_EDGE = 1.15; // a belt leaving a lift top starts this far from the shaft centre
 import { PLACEABLES as PL_ALL } from '../data/catalog.js';
 import { PortView, PORT_COL } from '../render/portview.js';
@@ -176,6 +176,8 @@ export class Builder {
       o.lift = { p, y: Math.min(0, p.py || 0), bottom: this.scanBottom(p.x, p.y, p.z, p.yaw), target: null };
       o.lift.y = Math.max(o.lift.bottom, o.lift.y);
       setLiftGeometry(node, o.lift.y, o.lift.bottom);
+      const c = Math.cos(p.yaw), sn = Math.sin(p.yaw), at = (lx, lz) => [p.x + lx * c + lz * sn, p.z - lx * sn + lz * c]; // winch behind the tower
+      o.colliders = [{ seg: [...at(-0.3, 1.35), ...at(0.3, 1.35)], r: 0.34, maxY: p.y + 0.7, minY: p.y - 0.3, prop: true }]; this.col.push(...o.colliders);
     }
     if (p.t === 'eimerzug') {
       o.eimer = { p, bottom: this.scanBottom(p.x, p.y, p.z, p.yaw, { max: EIMER.maxDepth }, 0.3), spd: 0, scanT: 0 };
@@ -422,7 +424,7 @@ export class Builder {
         if (this.logi.liftBelt(L, nodes)) continue;
         const ax = aim.x - L.p.x, az = aim.z - L.p.z, al = Math.hypot(ax, az);
         if (al > 3.6 || Math.abs(aim.y - L.p.y) > 1.5) continue;
-        const ux = al > 0.05 ? ax / al : 0, uz = al > 0.05 ? az / al : 1, d = Math.max(0, al - LIFT_EDGE);
+        const [ux, uz] = liftDockDir(L.p.yaw, al > 0.05 ? ax / al : 0, al > 0.05 ? az / al : -1), d = Math.max(0, al - LIFT_EDGE);
         if (d < bd) { bd = d; best = { x: L.p.x + ux * LIFT_EDGE, y: L.p.y, z: L.p.z + uz * LIFT_EDGE, fixed: true, dock: 'aufzug' }; }
       }
     }
