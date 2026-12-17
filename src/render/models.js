@@ -144,7 +144,7 @@ export function buildPowerPlaceable(scene, type, ghost, mounted) {
 }
 
 // Bucket models: inner fill volume (bottom/rim height, inner radius at rim/bottom), relative to the model's floor.
-const BUCKET = { eimer_klein: { bottom: 0.01, rim: 0.2, rTop: 0.104, rBot: 0.086 }, eimer_gross: { bottom: 0.02, rim: 0.252, rTop: 0.148, rBot: 0.12 } };
+export const BUCKET = { eimer_klein: { bottom: 0.01, rim: 0.2, rTop: 0.102, rBot: 0.075 }, eimer_gross: { bottom: 0.02, rim: 0.252, rTop: 0.14, rBot: 0.105 } };
 export function buildBucket(scene, large = false) {
   const m = M();
   const lib = large ? 'eimer_gross' : 'eimer_klein';

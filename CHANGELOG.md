@@ -27,6 +27,9 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.167 – Eimer ohne Zacken
+- **Behoben:** Die Erde im Eimer (klein und groß) ragte unten durch die Wand – man sah einen braunen Unterteil mit gezacktem Rand
+
 ### 0.5.166 – Längere Sonne, Hinweis vor Ladenschluss
 - Die **Sonne** scheint von 5 bis 22 Uhr (bei 30 Minuten je Tag gut 21 Minuten hell, knapp 9 dunkel); Solarmodule liefern entsprechend länger
 - Um **23 Uhr** erscheint ein Hinweis, dass der Laden in einer Stunde schließt
