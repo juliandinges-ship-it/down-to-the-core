@@ -293,6 +293,8 @@ export class Logistics {
       const tgt = this.targetOf(p, nodes);
       p.out = tgt ? (tgt.node ? 'node' : 'lift') : null;
       if (OFEN[p.t]) this.smelt(p, dt);
+      // an empty heavy-duty belt says too whether it has power (for the warning on screen)
+      if (p.heavy && sum(p.load) <= 0 && this.game.power && this.game.power.gridAt) { const g = this.game.power.gridAt(p.x, p.y, p.z, 'cable'); p.st = g && g.cap > 0 ? 'run' : 'noPower'; }
       if (sum(p.load) <= 0) continue;
       if ((p.t === 'trichter' || p.t === 'lager') && p.shut) continue; // gate closed: hopper / silo only collects
       let rate = (p.t === 'zusammen' || p.t === 'teiler' || p.t === 'lager' ? LOGI.junctionRate : p.t === 'sieb' ? LOGI.sieveRate : p.t === 'becherwerk' ? LOGI.becherRate : p.steil ? LOGI.steilRate : p.heavy ? LOGI.heavyRate : LOGI.beltRate) * this.beltMul() * dt;

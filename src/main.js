@@ -384,7 +384,11 @@ async function buildGame(state) {
     }
     return '';
   };
-  const stopText = ({ p, reason }) => {
+  const stopText = ({ p, reason, belts }) => {
+    if (belts) {
+      const m = Math.round(Math.min(...belts.map((q) => Math.hypot(q.x - ctrl.x, q.y - ctrl.y, q.z - ctrl.z))));
+      return '⚠ ' + t(reason === 'lowPower' ? 'beltLow' : 'beltNoPower').replace('{n}', belts.length).replace('{m}', m);
+    }
     const find = (id) => PLACEABLES.find((q) => q.id === id), nameOf = (id) => (find(id) ? tn(find(id).name) : id), en = settings.lang === 'en';
     const why = /^srad/.test(p.t) ? t('sr_' + reason) : p.t === 'bagger' ? t('bg_' + reason) : t('issue_' + (reason === 'full' ? 'tbmFull' : reason));
     let what = '';

@@ -27,6 +27,9 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.160 – Warnung: Schwerlastband ohne Strom
+- Hat ein Schwerlastband keinen (oder zu wenig) Strom, erscheint eine Warnung mit Ton, Anzahl und Entfernung zum nächsten Stück – auch wenn das Band leer ist
+
 ### 0.5.159 – Neue Pumpe und neuer Lüfter, Hinweise beim Aufstellen
 - **Wasserpumpe** (Kreiselpumpe auf Kufen) und **Grubenlüfter** (Axiallüfter, das Rad dreht sich bei Strom) neu
 - **Aufzug und Kran:** beim Aufstellen Warnung, wenn unter Korb/Eimer Boden ist
