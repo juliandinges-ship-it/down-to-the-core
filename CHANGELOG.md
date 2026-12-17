@@ -27,6 +27,9 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.150 – Silo über Gleisen meldet nur noch „voll“
+- **Störungen:** steht ein Silo über Gleisen, ist es keine Störung mehr, dass gerade keine Lore darunter steht. Gemeldet wird erst, wenn das Silo voll ist
+
 ### 0.5.149 – Nichts schwebt mehr
 - **Schaufelradbagger:** gräbt er den Boden unter einer Leiter, Stütze, Grubenlampe oder einem Baustrahler weg, kommt das Teil sofort ins Inventar (vorher wurde nur zu Beginn einer Scheibe geprüft, es blieb in der Luft hängen)
 

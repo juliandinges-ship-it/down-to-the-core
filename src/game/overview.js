@@ -1,10 +1,17 @@
 // Operations overview: what is earning money, how the power grids are doing and which machines are stuck.
 import { LOGI, ports } from './logistics.js';
 import { POWER } from './power.js';
+import { pointAt, pieceLen } from './rails.js';
 
 const cap = { trichter: LOGI.hopperCap, band: LOGI.beltCap, sieb: LOGI.sieveCap, brecher: 150, sortierer2: 100, sortierer3: 100, zusammen: 100, teiler: 100, lager: 5000, ofen1: 1000, ofen2: 2500, ofen3: 6000, becherwerk: LOGI.becherCap };
 const sum = (L) => { let s = 0; for (const k in L || {}) s += L[k]; return s; };
 
+// does a track run under this silo? then carts are its way out, and an empty spot under it is nothing to report
+export function overTrack(placed, x, y, z) {
+  return placed.some((q) => { if (q.t !== 'gleis' && q.t !== 'gleis_kurve') return false; const L = pieceLen(q);
+    for (let s = 0; s <= L + 0.01; s += 0.25) { const a = pointAt(q, Math.min(s, L)); if (Math.hypot(a.x - x, a.z - z) < 1 && Math.abs(a.y - y) < 1) return true; }
+    return false; });
+}
 // problems: [{ p, kind }] – kind is an i18n key suffix (issue_*)
 export function collectIssues(game, logi, rails) {
   const s = game.s, out = [], add = (p, kind) => out.push({ p, kind });
@@ -16,7 +23,10 @@ export function collectIssues(game, logi, rails) {
         const full = sum(p.load) >= (p.t === 'band' ? cap.band * (p.len || 2) / 2 * (p.heavy ? 4 : 1) : cap[p.t]) * 0.9;
         if ((p.t === 'trichter' || p.t === 'lager') && p.shut) { if (full) add(p, 'blocked'); break; } // gate closed on purpose: only collecting
         if (p.st === 'noPower') add(p, 'noPower'); else if (p.st === 'lowPower') add(p, 'lowPower');
-        else if (ports(p).out && !logi.targetOf(p, nodes)) { if (sum(p.load) > 0) add(p, 'noOutput'); }
+        else if (ports(p).out && !logi.targetOf(p, nodes)) {
+          if (p.t === 'lager' && overTrack(s.placed, p.x, p.y, p.z)) { if (full) add(p, 'blocked'); } // waiting for a cart: only worth a word when full
+          else if (sum(p.load) > 0) add(p, 'noOutput');
+        }
         else if (full) add(p, 'blocked');
         break;
       }
