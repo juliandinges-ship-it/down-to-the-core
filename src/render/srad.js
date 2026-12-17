@@ -9,6 +9,8 @@ export const SPECS = {
   srad_a: { key: 'A', no: '45', L: 5.6, D: 2.8, n: 9, bw: 0.62, th: 1.0, tl: 4.4, tw: 0.8, gap: 1.35, deckW: 3.1, deckL: 4.8, mast: 0, cb: 1.5, dl: 4.55, hs: 0.62, mh: 1.2 },
   srad_b: { key: 'B', no: '100', L: 8.6, D: 3.8, n: 11, bw: 0.8, th: 1.25, tl: 5.8, tw: 1.0, gap: 1.75, deckW: 3.8, deckL: 5.8, mast: 4.6, cb: 3.1, dl: 7.2, hs: 0.8, mh: 1.85 },
 };
+// height of the cable mast on the machine: the cable comes in from above (game/kabel.js)
+export const AIR = { srad_a: 6.0, srad_b: 10.8 };
 const PED = 0.45; // Drehsockel: darunter läuft der Abwurfausleger durch
 // Farben liegen als Vertexfarben im Netz: wenige gemeinsame Materialien (lack, eisen, blank, glow) statt vieler -> wenig Zeichenaufrufe
 export const FAM = { paint: ['lack', '#e0a21a'], wheelPaint: ['lack', '#9c2f1f'], grey: ['lack', '#b9bcb8'], motor: ['lack', '#3d6073'], rail: ['lack', '#e3c12c'], concrete: ['lack', '#a09c93'],
@@ -119,7 +121,7 @@ function buildSRB(scene, t0, M) {
   cyl(base, 'paint', dW * 0.5, dW * 0.56, PED + 0.1, 0, yT + PED / 2, 0, 0, 0, 0, 32); bolts(base, 0, 1, 0, 0, 0);
   // Kabeltrommel (Stromanschluss) hinten am Fahrwerk
   { const r = th * 0.62, z = -tl * 0.5 - r * 0.35, y = th * 1.12, w = gap * 0.8, x = gap * 0.55; for (const s of [-1, 1]) { ringX(base, 'paint', r * 0.8, r, 0.05, x + s * w / 2, y, z, 28); for (let i = 0; i < 3; i++) box(base, 'paint', 0.04, r * 1.7, 0.08, x + s * w / 2, y, z, i * PI / 3); bar(base, 'frame', [x + s * (w / 2 + 0.07), th * 0.9, -tl * 0.24], [x + s * (w / 2 + 0.07), y, z], 0.08, 0.14); }
-    for (let i = 0; i < 9; i++) ringX(base, 'cable', r * 0.3, r * 0.72, w / 10, x + (i - 4) * w / 9.4, y, z, 22); tube(base, 'cable', [[x, y - r * 0.6, z - r * 0.35], [x, 0.28, z - r * 0.75], [x + 0.1, 0.05, z - r * 1.7], [x + 0.5, 0.04, z - r * 3.2], [x + 1.6, 0.04, z - r * 5]], 0.045); }
+    for (let i = 0; i < 9; i++) ringX(base, 'cable', r * 0.3, r * 0.72, w / 10, x + (i - 4) * w / 9.4, y, z, 22); }
 
   ladder(base, [-gap * 0.45, 0.35, -tl * 0.3], [-gap * 0.45, yT + 0.1, -dW * 0.3], 0.45);
   // Planierschilde vorn und hinten: sie räumen die Rampe frei
@@ -127,6 +129,8 @@ function buildSRB(scene, t0, M) {
 
   // ===== Oberwagen =====
   const sup = node('sup', root, 0, yT + 0.18 + PED, 0), dz = -dL * 0.08, yD = hs * 0.5 + 0.06, hx = dW / 2 + 0.5, zr = -dL * 0.58, zf = dL * 0.42;
+  { // cable mast on the turning axis: whichever way the machine swings, the cable stays in place
+    const top = AIR[t0] - (yT + 0.18 + PED), len = top - yD; cyl(sup, 'frame', 0.13, 0.22, len, 0, yD + len / 2, 0, 0, 0, 0, 10); cyl(sup, 'steel', 0.3, 0.3, 0.12, 0, top, 0, 0, 0, 0, 16); cyl(sup, 'lampRed', 0.1, 0.1, 0.1, 0, top + 0.12, 0, 0, 0, 0, 10); }
   for (const s of [-1, 1]) { rb(sup, 'paint', dW * 0.16, hs * 0.55, dL, s * dW * 0.36, hs * 0.24, dz, 0, 0, 0, 0.05); F(() => { for (let i = 0; i < 7; i++) box(sup, 'paint', 0.06, hs * 0.5, 0.035, s * (dW * 0.44 + 0.025), hs * 0.24, zr + 0.4 + i * (dL - 0.8) / 6); }); }
   for (const z of [zf - 0.2, 0, zr + 0.2]) rb(sup, 'paint', dW * 0.7, hs * 0.46, 0.3, 0, hs * 0.24, z);
   box(sup, 'frame', dW, 0.05, dL, 0, yD - 0.035, dz);

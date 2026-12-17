@@ -101,6 +101,9 @@ export function poseOf(p) {
 // output of the lift tower (a belt takes the yield from there)
 export const sradOut = (p) => { const S = derive(SRAD[p.t]), [x, z] = toWorld(p, S.outV, S.zT); return { x, y: p.ry ?? p.oy, z }; };
 
+// half width and half length of the field
+const halves = {};
+export function fieldHalf(t) { return halves[t] || (halves[t] = fieldLoop(t, 48).reduce((h, [v, z]) => [Math.max(h[0], Math.abs(v)), Math.max(h[1], Math.abs(z))], [0, 0])); }
 // points on and inside the field border (local)
 export function fieldLoop(t, n = 48) { const S = derive(SRAD[t]), out = []; for (let i = 0; i < n; i++) { const a = i / n * 2 * Math.PI, dv = Math.sin(a), dz = Math.cos(a); let lo = 0, hi = S.Lf; for (let k = 0; k < 18; k++) { const m = (lo + hi) / 2; if (inField(t, dv * m, dz * m) > 0) lo = m; else hi = m; } out.push([dv * lo, dz * lo]); } return out; }
 const trackPts = (q) => { if (q.t !== 'band' && q.t !== 'gleis') return [[q.x, q.z, q.y]]; const hl = (q.len || 2) / 2, n = Math.max(1, Math.ceil(hl)), o = []; for (let i = -n; i <= n; i++) { const d = hl * i / n; o.push([q.x + Math.sin(q.yaw) * d, q.z + Math.cos(q.yaw) * d, q.y + (q.h || 0) * d / (2 * hl)]); } return o; };

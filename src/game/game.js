@@ -1,5 +1,6 @@
 // Authoritative game state. Every change goes through dispatch(cmd) so that a host
 // can later validate and broadcast the same commands in co-op (host-authoritative).
+import { cableAt } from './kabel.js';
 import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, skillPrice, TOOL_UP, toolUpPrice } from '../data/catalog.js';
 import { LAYOUT } from '../world/generator.js';
 import { PERKS, shardsFor } from '../data/catalog.js';
@@ -520,6 +521,7 @@ export class Game {
         // built things never vanish: a dig that would take the ground from under one is refused
         const under = this.world.undermines && this.world.undermines(x, y, z, R, A);
         if (under) return this.fail('undermine', { what: under });
+        if (cableAt(this.cableRuns, this.cablePoles, x, y, z, R)) return this.fail('cable');
         if (!this.world.dig(x, y, z, R, A)) return this.fail('nothing');
         s.digs.push([r3(x), r3(y), r3(z), R, r3(A)]);
         this.caveDug(x, y, z, t.radius, mat);

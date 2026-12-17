@@ -8,20 +8,25 @@ import { makeTrackLayer } from '../render/bahn.js';
 import { TOWER } from '../render/maschinen2.js';
 import { makeBuckets } from '../render/becher.js';
 import { makeMover, MOVING } from '../render/maschinen.js';
-import { isSrad, SRAD, fieldCheck, oldPit, fieldLoop, toWorld, sradOut } from './srad.js';
+import { planCables, KABEL } from './kabel.js';
+import { NODE_TYPES, DEMAND } from './power.js';
+import { drawCables, makeAirCable } from '../render/kabel.js';
+import { AIR } from '../render/srad.js';
+import { isSrad, SRAD, fieldCheck, oldPit, fieldLoop, toWorld, toLocal, sradOut, poseOf, fieldHalf } from './srad.js';
 import { RAIL, isTrack, isVehicle, openEnds, placeFrom, pieceLen, pointAt, nearest, connectedTrack, buildNet, railLeg, railLegTo } from './rails.js';
 import { ports, capOf, PIT_REACH, PIT_DOCK, HOPPER_REACH, HOPPER_DOCK, MERGE_REACH, MERGE_DOCK, LAGER_REACH, LAGER_DOCK, HOPPER_TOP, TOP_DOCK } from './logistics.js';
 const LIFT_EDGE = 1.15; // a belt leaving a lift top starts this far from the shaft centre
 import { PLACEABLES as PL_ALL } from '../data/catalog.js';
 import { PortView, PORT_COL } from '../render/portview.js';
-const STATIC_TYPES = new Set(['band', 'becherwerk', 'trichter', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3', 'pumpe', 'luefter', 'generator', 'verteiler', 'akku', 'geothermie', 'stuetze', 'leiter', 'grubenlampe']); // (baustrahler not: its light hangs on the lamp head part)
+const STATIC_TYPES = new Set(['band', 'becherwerk', 'trichter', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3', 'pumpe', 'luefter', 'generator', 'verteiler', 'strommast', 'akku', 'geothermie', 'stuetze', 'leiter', 'grubenlampe']); // (baustrahler not: its light hangs on the lamp head part)
 // flat or small pieces: no shadow (each caster is drawn once more per shadow cascade)
-const NO_SHADOW = new Set(['band', 'gleis', 'gleis_kurve', 'grubenlampe', 'verteiler', 'leiter']);
+const CABLE_H = { generator: 0.6, windrad: 0.8, solar: 0.4, akku: 1.4, geothermie: 1.6 };
+const NO_SHADOW = new Set(['band', 'gleis', 'gleis_kurve', 'grubenlampe', 'leiter']);
 export const BUILD_GROUPS = [
   { id: 'ausbau', items: ['leiter', 'stuetze', 'baustrahler', 'grubenlampe'] },
   { id: 'foerderung', items: ['eimerzug', 'aufzug', 'becherwerk', 'trichter', 'band', 'schwerband', 'steilband', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'] },
   { id: 'bahn', items: ['gleis', 'lore', 'lok'] },
-  { id: 'strom', items: ['generator', 'verteiler', 'windrad', 'solar', 'akku', 'geothermie'] },
+  { id: 'strom', items: ['generator', 'verteiler', 'strommast', 'windrad', 'solar', 'akku', 'geothermie'] },
   { id: 'sonstiges', items: ['pumpe', 'luefter', 'bagger', 'srad_a', 'srad_b', 'tbm'] },
 ];
 export const BELT_MAX_DEG = 30, BELT_MAX_LEG = 8; // inclined belts: max angle, max trestle height
@@ -166,7 +171,7 @@ export class Builder {
       const bl = Math.hypot(p.len || 2, p.h || 0), seed = Math.round((p.x + p.z) * 10);
       if (this.scene) { const Jl = { ...J, len: p.len || 2, h: p.h || 0 }; o.bed = makeBed(this.scene, !!p.heavy, bl, seed, Jl); if (o.bed.bow) { const w = o.bed.bow.mesh; w.parent = node; w.position.y = 0.005; w.isVisible = false; } o.bed.parent = lp; o.bed.position.y = 0.005; o.bed.isVisible = false; o.rocks = makeRocks(this.scene, !!p.heavy, bl, seed, Jl); o.rocks.mesh.parent = lp; }
     }
-    if (['generator', 'verteiler', 'windrad', 'solar', 'akku', 'geothermie'].includes(p.t)) { o.collider = { x: p.x, z: p.z, r: { generator: 0.55, verteiler: 0.18, windrad: 0.5, solar: 0.7, akku: 0.5, geothermie: 1.6 }[p.t], prop: true }; this.col.push(o.collider); }
+    if (['generator', 'verteiler', 'strommast', 'windrad', 'solar', 'akku', 'geothermie'].includes(p.t)) { o.collider = { x: p.x, z: p.z, r: { generator: 0.55, verteiler: 0.18, strommast: 0.17, windrad: 0.5, solar: 0.7, akku: 0.5, geothermie: 1.6 }[p.t], prop: true }; this.col.push(o.collider); }
     if (p.t === 'aufzug') {
       o.lift = { p, y: Math.min(0, p.py || 0), bottom: this.scanBottom(p.x, p.y, p.z, p.yaw), target: null };
       o.lift.y = Math.max(o.lift.bottom, o.lift.y);
@@ -805,6 +810,7 @@ export class Builder {
   }
   // machines follow their timetable; the body is solid (unless it rolls over the spot you stand on – then it lets you out)
   syncSrad(dt, cam, matOf, pl) {
+    this.syncAirCables();
     for (const o of this.objs) {
       if (!o.p || !isSrad(o.p.t)) continue;
       const p = o.p, S = SRAD[p.t]; o.node.metadata.sync(dt, cam, matOf);
@@ -854,29 +860,41 @@ export class Builder {
 
   // ---- power cables: sagging cable between linked generators/junctions (rebuilt when the picture changes) ----
   updateCables() {
-    const links = this.game.powerLinks ? this.game.powerLinks() : [];
-    const sig = links.map(([a, b, on]) => `${a.x},${a.z},${b.x},${b.z},${on}`).join('|');
-    if (sig === this._cableSig) return;
+    const s = this.game.s, live = this.game.powerNodes ? this.game.powerNodes() : new Set(), grid = this.grid;
+    const under = (p) => p.y < grid.heightAt(p.x, p.z) - KABEL.under;
+    const nodes = s.placed.filter((p) => NODE_TYPES.has(p.t)).map((p) => ({ t: p.t, x: p.x, y: p.y, z: p.z, on: live.has(p), h: p.t === 'verteiler' || p.t === 'strommast' ? 1.0 : CABLE_H[p.t] || 0.6 }));
+    const machines = s.placed.filter((p) => DEMAND[p.t] && p.t !== 'lok').map((p) => {
+      if (!isSrad(p.t)) return { t: p.t, x: p.x, y: p.y, z: p.z, h: 0.5 };
+      // excavator: tall mast at the field edge, on the side away from the belt
+      const S = SRAD[p.t], u = toLocal(p, sradOut(p).x, sradOut(p).z), side = u[0] > 0 ? -1 : 1, [x, z] = toWorld(p, side * (fieldHalf(p.t)[0] + 1.6), 0);
+      return { t: p.t, x: p.ox, y: p.oy, z: p.oz, air: { x, z, H: AIR[p.t] + 1.5 } };
+    });
+    const sig = JSON.stringify([nodes.map((n) => [n.x, n.y, n.z, n.on]), machines.map((m) => [m.x, m.y, m.z])]);
+    // redo it when the picture changes or the ground under a cable or pole has been dug away
+    if (sig === this._cableSig && !(this._cableFeet || []).some((p) => !grid.solid(p.x, p.y - 0.15, p.z))) return;
     this._cableSig = sig;
-    for (const m of this.cables || []) m.dispose();
-    this.cables = [];
-    if (!this.cableMat) {
-      this.cableMat = new BABYLON.PBRMaterial('cable', this.scene); this.cableMat.albedoColor = new BABYLON.Color3(0.05, 0.05, 0.05); this.cableMat.roughness = 0.6; this.cableMat.metallic = 0;
-      this.cableOff = new BABYLON.PBRMaterial('cableOff', this.scene); this.cableOff.albedoColor = new BABYLON.Color3(0.35, 0.12, 0.1); this.cableOff.roughness = 0.6; this.cableOff.metallic = 0;
-    }
-    const h = (p) => ({ generator: 0.6, windrad: 0.8, solar: 0.9, akku: 1.4, geothermie: 1.6 }[p.t] || 1.2);
-    for (const [a, b, on] of links) {
-      const A = new BABYLON.Vector3(a.x, a.y + h(a), a.z), B = new BABYLON.Vector3(b.x, b.y + h(b), b.z);
-      const len = BABYLON.Vector3.Distance(A, B), path = [];
-      for (let i = 0; i <= 12; i++) { const t = i / 12; const P = BABYLON.Vector3.Lerp(A, B, t); P.y -= Math.sin(t * Math.PI) * Math.min(1.2, len * 0.04); path.push(P); }
-      const tube = BABYLON.MeshBuilder.CreateTube('cable', { path, radius: 0.018, tessellation: 5 }, this.scene);
-      tube.material = on ? this.cableMat : this.cableOff; tube.isPickable = false;
-      this.cables.push(tube);
-    }
+    const env = { surface: (x, z) => grid.heightAt(x, z), ground: (x, z, ref) => { const h = grid.raycast(x, ref + 1.4, z, 0, -1, 0, 9, 0.06); return h ? h.y : null; } };
+    const fields = s.placed.filter((p) => isSrad(p.t)).map((p) => { const [v, l] = fieldHalf(p.t); return { toL: (x, z) => toLocal(p, x, z), toW: (a, b) => toWorld(p, a, b), v, l }; });
+    const plan = planCables(nodes, machines, env, 30, fields);
+    for (const c of this.airCables || []) c.cable.dispose();
+    this.airCables = plan.air.map((a) => ({ p: s.placed.filter((p) => DEMAND[p.t] && p.t !== 'lok')[a.i], at: a.at, cable: makeAirCable(this.scene, a.on) }));
+    this.syncAirCables();
+    // what lies on the ground may not be dug away (the excavator's own cable is left out)
+    this.game.cableRuns = plan.runs; this.game.cablePoles = plan.poles;
+    this._cableFeet = [...plan.poles, ...plan.runs.flatMap((r) => r.pts.filter((_, i) => i % 3 === 1))].filter((p) => grid.solid(p.x, p.y - 0.15, p.z));
+    if (this.cables) this.cables.dispose();
+    this.cables = drawCables(this.scene, plan);
+    // poles (also the junction poles above ground) stand in the way
+    for (const c of this.poleCols || []) { const i = this.col.indexOf(c); if (i >= 0) this.col.splice(i, 1); }
+    this.poleCols = plan.poles.map((p) => ({ seg: [p.x, p.z, p.x, p.z], r: 0.17, maxY: p.y + 4.3, minY: p.y - 0.2, prop: true }));
+    this.col.push(...this.poleCols);
+  }
+  syncAirCables() {
+    for (const c of this.airCables || []) { const p = c.p, A = poseOf(p), [x, z] = toWorld(p, 0, A.z); c.cable.set(c.at, { x, y: A.y + AIR[p.t], z }); }
   }
   generatorNear(px, py, pz) {
     const s = this.game.s.placed;
-    for (let i = 0; i < s.length; i++) if (['generator', 'windrad', 'solar', 'akku', 'geothermie', 'verteiler'].includes(s[i].t) && Math.hypot(s[i].x - px, s[i].z - pz) < (s[i].t === 'geothermie' ? 3 : 1.9) && Math.abs(s[i].y - py) < 1.5) return i;
+    for (let i = 0; i < s.length; i++) if (['generator', 'windrad', 'solar', 'akku', 'geothermie', 'verteiler', 'strommast'].includes(s[i].t) && Math.hypot(s[i].x - px, s[i].z - pz) < (s[i].t === 'geothermie' ? 3 : 1.9) && Math.abs(s[i].y - py) < 1.5) return i;
     return -1;
   }
 

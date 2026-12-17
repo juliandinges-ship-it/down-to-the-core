@@ -68,7 +68,7 @@ export const TIPS = [
   { id: 'aufzug', near: ['aufzug'],
     title: { de: 'Aufzug', en: 'Lift' },
     text: { de: 'Setz ihn auf festen Boden und grab darunter nach unten – auch direkt von der Plattform aus. Er fährt immer so tief, wie gegraben ist. Auf der Plattform: {k:interact} fährt hoch bzw. runter, {k:action2} nach unten. Vom Schachtrand rufst du ihn mit {k:interact}. Er nimmt Behälter mit. Endet ein Förderband oder Gleis am Schacht, fährt er Ladungen von selbst hoch und lädt sie oben auf ein Förderband ab, das neben dem Schacht beginnt.', en: 'Put it on solid ground and dig down underneath – also straight from the platform. It always goes as deep as you have dug. On the platform: {k:interact} goes up or down, {k:action2} down. Call it from the shaft rim with {k:interact}. It carries containers. If a belt or track ends at the shaft, it carries loads up by itself and unloads them onto a belt starting next to the shaft top.' } },
-  { id: 'strom', near: ['generator', 'windrad', 'solar', 'akku', 'verteiler', 'geothermie'],
+  { id: 'strom', near: ['generator', 'windrad', 'solar', 'akku', 'verteiler', 'strommast', 'geothermie'],
     title: { de: 'Strom', en: 'Power' },
     text: { de: 'Erzeuger, Akkus und Verteiler bis 30 m Abstand bilden ein Netz. Jede Maschine braucht Leistung (kW) – reicht sie nicht, bleibt die letzte stehen. Der Generator verbraucht Kohle ({k:interact} nachfüllen), Windrad und Erdwärme sind kostenlos. Übersicht mit {k:inventory}.', en: 'Sources, batteries and junctions up to 30 m apart form a grid. Every machine needs power (kW) – if it is not enough, the last one stops. The generator burns coal ({k:interact} refuels), wind and geothermal are free. Overview with {k:inventory}.' } },
   { id: 'bagger', near: ['bagger'],

@@ -10,6 +10,7 @@ import { wear } from './wear.js';
 import { hasModel, place, localPoint } from './library.js';
 import { pieceLen, pointAt } from '../game/rails.js';
 import { buildLore, buildLok, buildTrackMeshes } from './bahn.js';
+import { buildStrom } from './strom.js';
 
 // Tool node: grip at origin, tool extends along local -y.
 export function buildTool(id, scene, name = 'tool') {
@@ -97,6 +98,7 @@ const pwrMat = () => pwrMatC || (pwrMatC = wear(pbr('powerToolPaint', { color: '
 
 // Generator and power junction (procedural)
 export function buildPowerPlaceable(scene, type, ghost) {
+  if (['windrad', 'akku', 'verteiler', 'strommast', 'generator'].includes(type)) return buildStrom(scene, type, ghost);
   const m = M(), cast = !ghost, g = (x) => ghost || x;
   const root = new BABYLON.TransformNode('pl_' + type, scene);
   if (type === 'generator') {
@@ -215,7 +217,7 @@ export function buildPlaceable(scene, type, opts = {}) {
   if (type === 'aufzug') { root.dispose(); return buildLift(scene, { ghostMat: ghost }); }
   if (type === 'eimerzug') { root.dispose(); return buildEimerzug(scene, { ghostMat: ghost }); }
   if (type === 'becherwerk') { root.dispose(); return buildBecherwerk(scene, { ghostMat: ghost, len: opts.len }); }
-  if (['generator', 'verteiler', 'windrad', 'solar', 'akku', 'geothermie'].includes(type)) { root.dispose(); return buildPowerPlaceable(scene, type, ghost); }
+  if (['generator', 'verteiler', 'strommast', 'windrad', 'solar', 'akku', 'geothermie'].includes(type)) { root.dispose(); return buildPowerPlaceable(scene, type, ghost); }
   if (['trichter', 'band', 'sieb', 'pumpe', 'luefter', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'].includes(type)) { root.dispose(); return buildLogistics(scene, type, ghost, opts); }
   if (type === 'gleis' || type === 'gleis_kurve' || type === 'lore' || type === 'lok') { root.dispose(); return buildRail(scene, type, ghost, opts.h || 0, opts); }
   if (type === 'srad_a' || type === 'srad_b') { root.dispose(); return ghost ? buildSradGhost(scene, type) : buildSrad(scene, opts.p); }

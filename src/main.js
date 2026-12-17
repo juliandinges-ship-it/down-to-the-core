@@ -608,7 +608,7 @@ async function buildGame(state) {
       const a = mapAxis === 'x' ? p.x : p.z, d = grid.heightAt(p.x, p.z) - p.y;
       if (p.t === 'aufzug') objs.push({ t: 'aufzug', a, d, d2: d - (o.lift ? o.lift.bottom : 0) });
       else if (p.t === 'gleis' || p.t === 'gleis_kurve') objs.push({ t: 'gleis', a, d });
-      else if (!['leiter', 'stuetze', 'grubenlampe', 'baustrahler', 'verteiler'].includes(p.t)) objs.push({ t: p.t, a, d, c: ['generator', 'windrad', 'solar', 'akku', 'geothermie'].includes(p.t) ? '#7be07b' : '#e0a21a' });
+      else if (!['leiter', 'stuetze', 'grubenlampe', 'baustrahler', 'verteiler', 'strommast'].includes(p.t)) objs.push({ t: p.t, a, d, c: ['generator', 'windrad', 'solar', 'akku', 'geothermie'].includes(p.t) ? '#7be07b' : '#e0a21a' });
     }
     input.unlock();
     ui.openMap({ dug, objs, regions: REGIONS, axis: mapAxis, player: { a: mapAxis === 'x' ? ctrl.x : ctrl.z, d: grid.heightAt(ctrl.x, ctrl.z) - ctrl.y }, swap: () => { mapAxis = mapAxis === 'x' ? 'z' : 'x'; openMap(); } }, relockAfterClose);

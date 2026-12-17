@@ -27,6 +27,13 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.151 – Strom neu: Modelle und Kabel
+- **Neue Modelle:** Windrad (Rohrturm), Akku-Speicher, Verteiler und Generator
+- **Bodenverteiler:** der bisherige Verteiler; Geräte und Maschinen hängen mit Bodenkabeln daran
+- **Strommast (neu, 120 €):** Holzmast mit Freileitung, man läuft darunter durch
+- **Kabel:** automatisch verlegt; darunter kann man nicht graben
+- **Schaufelradbagger:** Kabel kommt durch die Luft von einem Mast am Feldrand; Bodenkabel laufen um das Baggerfeld herum
+
 ### 0.5.150 – Silo über Gleisen meldet nur noch „voll“
 - **Störungen:** steht ein Silo über Gleisen, ist es keine Störung mehr, dass gerade keine Lore darunter steht. Gemeldet wird erst, wenn das Silo voll ist
 
