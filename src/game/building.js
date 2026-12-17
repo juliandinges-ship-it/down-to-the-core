@@ -1,4 +1,5 @@
 // Build mode: placing ladders, timber props and work lights; ladder climbing helper.
+import { setTbm } from '../render/tbm.js';
 import { KRAN, kranOf, kranAt, kranFoot, kranFromFoot, kranCap } from './kran.js';
 import { buildPlaceable, LADDER, LIFT, setLiftGeometry, setEimerGeometry, EIMER, mergeUnder, setBeltSlope } from '../render/models.js';
 import { addCaster, removeCaster } from '../render/geo.js';
@@ -153,7 +154,9 @@ export class Builder {
     const o = { node, light: null, collider: null, p, J, jSig: p.t === 'band' ? JSON.stringify(J) : '', legSig: legs ? legs.map((l) => l.len).join(',') : '' };
     for (const m of node.getChildMeshes(false)) m.dttcObj = o; // for aiming at placed objects
     if (p.t === 'stuetze') { o.collider = { x: p.x, z: p.z, r: 0.12, prop: true }; this.col.push(o.collider); }
-    if (p.t === 'tbm') { o.collider = { x: p.x, z: p.z, r: 1.4, prop: true }; this.col.push(o.collider); }
+    if (p.t === 'tbm') { o.collider = { x: p.x, z: p.z, r: 1.4, prop: true }; this.col.push(o.collider);
+      const c = Math.cos(p.yaw), sn = Math.sin(p.yaw), y0 = p.oy ?? p.y; // the legs of the start frame
+      o.colliders = [[-1.75, -0.8], [1.75, -0.8], [-1.75, 0.8], [1.75, 0.8]].map(([a, b]) => ({ x: p.x + a * c + b * sn, z: p.z - a * sn + b * c, r: 0.12, minY: y0 - 0.5, maxY: y0 + 2.5, prop: true })); this.col.push(...o.colliders); }
     if (isSrad(p.t)) { o.collider = { seg: [p.x, p.z, p.x, p.z + 0.1], r: SRAD[p.t].half, maxY: 0, minY: 0, prop: true }; const u = sradOut(p), T = toWorld(p, SRAD[p.t].beltV - 0.2, SRAD[p.t].zT); o.colliders = [{ seg: [T[0], T[1], u.x, u.z], r: 0.6, maxY: p.ry + 1, minY: -1e6, prop: true }]; this.col.push(o.collider, ...o.colliders); }
     if (MOVING.has(p.t) && this.scene) { o.mover = makeMover(this.scene, p.t, p); o.mover.root.parent = node; }
     if (p.t === 'becherwerk' && this.scene) { o.buckets = makeBuckets(this.scene, p.len); o.buckets.root.parent = node; }
@@ -762,7 +765,8 @@ export class Builder {
     if (this.track) this.track.cull(px, py, pz);
     for (const o of this.objs) {
       const far = o.p && o.p.t === 'windrad' ? 260 : o.p && isSrad(o.p.t) ? 400 : 110;
-      const vis = Math.hypot(o.node.position.x - px, o.node.position.y - py, o.node.position.z - pz) < far;
+      const top = o.p && o.p.t === 'tbm' && o.p.oy !== undefined ? o.p.oy : o.node.position.y; // the boring machine: seen at its start frame too
+      const vis = Math.hypot(o.node.position.x - px, Math.min(Math.abs(o.node.position.y - py), Math.abs(top - py)), o.node.position.z - pz) < far;
       if (o.node.isEnabled() !== vis) o.node.setEnabled(vis);
     }
   }
@@ -854,6 +858,7 @@ export class Builder {
     for (const o of this.objs) {
       if (!o.p || o.p.t !== 'tbm') continue;
       o.node.position.y = o.p.y;
+      if (o.node.metadata && o.node.metadata.top) setTbm(o.node, (o.p.oy ?? o.p.y) - o.p.y, o.p.on && o.p.state === 'run' ? dt : 0);
       if (o.p.on && o.p.state === 'run' && o.node.metadata && o.node.metadata.head) o.node.metadata.head.rotation.y += dt * 2.5;
     }
   }
@@ -890,6 +895,7 @@ export class Builder {
     const users = s.placed.filter((p) => bands.includes(p) || (DEMAND[p.t] || (p.t === 'eimerzug' && p.el)) && p.t !== 'lok');
     const machines = users.map((p) => {
       // same point the power rule looks at (game.js, logistics.js, srad.js)
+      if (p.t === 'tbm') { const c = Math.cos(p.yaw), sn = Math.sin(p.yaw); return { t: 'tbm', x: p.x - 2.05 * c, y: p.oy ?? p.y, z: p.z + 2.05 * sn, h: 0.9 }; } // power goes in at the winch
       if (p.heavy) { const b = boxAt.get(p); return { t: 'schwerband', x: b.x, y: b.y, z: b.z, h: 0.45 }; }
       if (p.el && p.t === 'eimerzug') { const [x, z] = kranFoot(p); return { t: p.t, x, y: p.y, z, h: 0.5 }; }
       if (!isSrad(p.t)) return { t: p.t, x: p.ox ?? p.x, y: (p.oy ?? p.y) + (p.t === 'becherwerk' ? p.len || 0 : 0), z: p.oz ?? p.z, h: 0.5 };

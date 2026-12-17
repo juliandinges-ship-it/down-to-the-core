@@ -27,6 +27,11 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.163 – Neue Tunnelbohrmaschine
+- **Greifermaschine** mit offenem Stahlgestell, vier Greifern, Antrieben, Kabine und Schneidkopf mit Rollenmeißeln
+- **Startgerüst** bleibt oben am Schacht: Winde, Stromkabel zur Maschine, Rutsche aufs Förderband
+- **Förderkübel:** wird unten gefüllt, fährt am Seil hoch und kippt oben aus (nur Darstellung, Fördermenge unverändert)
+
 ### 0.5.162 – Schwerlastband mit eigenem Stromkabel
 - **Ein Anschluss reicht:** Ein Bodenverteiler in höchstens 5 m (unter Tage 30 m) an beliebiger Stelle versorgt das zusammenhängende Band 50 m weit in beide Richtungen (auch durch Sieb, Weichen und Teiler)
 - Sichtbares Kabel am Bandrahmen, Anschlusskasten mit Bodenkabel an der Einspeisestelle
