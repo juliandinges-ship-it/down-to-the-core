@@ -66,6 +66,9 @@ for (const t of ['srad_a', 'srad_b']) {
   let out = 0, q0 = p.q; for (let t = 0; t < 120; t += 0.05) { o.game.sradTick(0.05); o.L.tick(0.05); const b = o.s.placed[1].load; for (const m in b) { out += b[m]; delete b[m]; } }
   check(out / 120 > 40 && p.q > q0 + 100, `mit Schwerlastband läuft er durch (${(out / 120).toFixed(1)} kg/s im Schnitt)`);
   o.s.placed.push({ t: 'pumpe', x: 0, y: floorY(p) - 1, z: 5, yaw: 0 }); run(o, planOf('srad_a').T * 1.2); check(p.state === 'blocked', 'Gebautes im Feld: er hält vor der nächsten Scheibe an');
+  o.s.placed.splice(o.s.placed.findIndex((x) => x.t === 'pumpe'), 1);
+  const had = o.s.items.leiter || 0; o.s.placed.push({ t: 'leiter', x: 0, y: floorY(p) - 1, z: 5, yaw: 0 }); run(o, 2);
+  check(p.state !== 'blocked' && !o.s.placed.some((x) => x.t === 'leiter') && o.s.items.leiter === had + 1, 'eine vergessene Leiter im Feld räumt er ins Inventar und gräbt weiter');
   check(builtInField(p, [{ t: 'generator', x: 0, y: -60, z: 0 }], -10) === null, 'Stollen tief darunter stören noch nicht');
 }
 for (const kind of ['srad_a', 'srad_b']) for (const yaw of [0, Math.PI / 2]) { // Weg aus der Grube (0.5.132)

@@ -45,6 +45,8 @@ kbd { display: inline-block; min-width: 22px; text-align: center; background: va
 #fps { position: absolute; right: 22px; bottom: 18px; font: 12px ui-monospace, monospace; color: var(--mut); background: var(--bg); padding: 4px 8px; border-radius: 6px; }
 
 /* toasts */
+#stopline { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; align-items: center; white-space: nowrap; }
+#stopline[hidden] { display: none; }
 #toasts { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; align-items: center; }
 .toast { background: var(--bg2); padding: 8px 16px; border-radius: 8px; font-size: 14px; border: 1px solid var(--line); animation: tin .2s ease-out; transition: opacity .4s, transform .4s; }
 .toast.good { border-color: #6fd08c55; } .toast.bad { border-color: #ff6b5b66; color: #ffd0ca; }

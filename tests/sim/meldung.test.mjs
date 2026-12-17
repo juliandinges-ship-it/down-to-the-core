@@ -13,4 +13,6 @@ p.state = 'run'; run(w, [p], STOP.quiet); p.state = 'full'; check(run(w, [p], 5)
 p.on = false; run(w, [p], 1); p.on = true; check(run(w, [p], 5).length === 1, 'aus- und eingeschaltet: meldet wieder');
 check(run(makeStopWatch(), [{ t: 'bagger', on: false, state: 'blocked' }, { t: 'band', on: true, state: 'full' }], 10).length === 0, 'ausgeschaltet oder keine Abbaumaschine: nichts');
 w = makeStopWatch(); const b = { t: 'bagger', on: true, state: 'run' }; run(w, [b], 1); b.on = false; b.state = 'outside'; check(run(w, [b], 5).length === 1, 'Tunnelbagger an der Grundstücksgrenze');
+w = makeStopWatch(); const q = { t: 'srad_a', on: true, state: 'blocked' }; run(w, [q], 2); check(w.active([q]).length === 0, 'feste Zeile erst nach der Wartezeit');
+run(w, [q], 600); check(w.active([q]).length === 1, 'die Zeile bleibt, solange er steht'); q.state = 'run'; run(w, [q], 1); check(w.active([q]).length === 0, 'läuft er wieder, verschwindet sie');
 done();

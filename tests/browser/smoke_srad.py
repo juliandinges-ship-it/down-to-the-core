@@ -23,13 +23,13 @@ async def main():
           [...document.querySelectorAll('button')].find((b) => b.textContent.includes('Bagger starten')).click(); o.an = p.on; d.ui.close();
           for (let i = 0; i < 3200; i++) { g.sradTick(0.1); p.load = {}; } B.syncSrad(0.1, {x:0,y:2,z:0}, null, d.ctrl); o.lay = p.lay; o.q = p.q; o.y = d.grid.raycast(p.ox, 4, p.oz + 4, 0, -1, 0, 20).y;
           return o; }''')
-        # Meldung beim Stehenbleiben (0.5.147): Puffer voll halten, nach ein paar Sekunden steht der Grund oben
+        # feste Zeile beim Stehenbleiben (0.5.148): Puffer voll halten, nach ein paar Sekunden steht der Grund oben
         await pg.click('.clickplay') if await pg.query_selector('.clickplay') else None
-        await pg.evaluate("() => { const d=window.__dttc, p=d.state.placed[0]; window.__meld=''; new MutationObserver(() => { window.__meld += document.querySelector('#toasts').textContent; }).observe(document.querySelector('#toasts'), { childList: true }); p.load={erde:1e5}; d.input.locked=true; }")
+        await pg.evaluate("() => { const d=window.__dttc, p=d.state.placed[0]; p.load={erde:1e5}; d.input.locked=true; }")
         for _ in range(60):
             await pg.wait_for_timeout(500)
-            if 'Puffer voll' in await pg.evaluate('window.__meld'): break
-        meld = await pg.evaluate('window.__meld'); print('meldung:', meld[:200])
+            if 'Puffer voll' in await pg.evaluate("document.querySelector('#stopline').textContent"): break
+        meld = await pg.evaluate("document.querySelector('#stopline').textContent"); print('meldung:', meld[:200])
         await pg.evaluate("() => { window.__dttc.state.placed[0].load={}; }")
         await pg.evaluate("() => window.__dttc.save(true)"); await pg.wait_for_timeout(1500)
         await start()

@@ -51,6 +51,7 @@ export class UI {
         </div>
         <div id="fps" class="hidden"></div>
       </div>
+      <div id="stopline" hidden></div>
       <div id="toasts"></div>
       <div id="tipcard" class="hidden"></div>
       <div id="overlay" class="hidden"></div>`;
@@ -130,6 +131,14 @@ export class UI {
       btns.append(rs, ok); b.appendChild(btns);
     }, onClose);
   }
+  // stays on screen as long as a machine is standing; toasts move down below it
+  stopLines(lines) {
+    const key = lines.join('\n'); if (key === this._stop) return; this._stop = key;
+    const el = $('#stopline', this.root), box = $('#toasts', this.root);
+    el.textContent = ''; for (const l of lines) el.appendChild(h('div', 'toast bad', l));
+    el.hidden = !lines.length; box.style.top = lines.length ? `${el.offsetTop + el.offsetHeight + 8}px` : '';
+  }
+
   toast(msg, kind = '', ms = 2600) {
     if (!msg) return;
     const box = $('#toasts', this.root);

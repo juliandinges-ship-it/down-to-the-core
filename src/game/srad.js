@@ -154,6 +154,8 @@ export function carve(grid, d) {
   return any ? B : null;
 }
 
+// small things that are left standing in the field are packed up into the inventory instead of stopping the machine
+export const SMALL = ['leiter', 'stuetze', 'grubenlampe', 'baustrahler'];
 // ---- running (called by Game.sradTick) ----
 export function sradTick(game, dt) {
   const s = game.s, w = game.world;
@@ -168,7 +170,9 @@ export function sradTick(game, dt) {
       if ((p.lay + 1) * S.h > p.goal + S.h / 2) { p.on = false; p.state = 'done'; game.emit({ type: 'srad', done: true, p }); continue; }
       const cost = Math.round(S.h * SR.beltPer * 100) / 100;
       if (cost > s.money + 1e-6) { p.state = 'money'; continue; }
-      const inWay = builtInField(p, s.placed, floorY(p) - S.h - 1.2); if (inWay) { p.state = 'blocked'; p.blk = [inWay.t, r1(inWay.x), r1(inWay.z)]; continue; } delete p.blk;
+      const deep = floorY(p) - S.h - 1.2; let inWay;
+      while ((inWay = builtInField(p, s.placed, deep)) && SMALL.includes(inWay.t)) if (!game.dispatch({ type: 'unplace', index: s.placed.indexOf(inWay), auto: true }).ok) break;
+      if (inWay) { p.state = 'blocked'; p.blk = [inWay.t, r1(inWay.x), r1(inWay.z)]; continue; } delete p.blk;
       s.money = Math.round((s.money - cost) * 100) / 100; s.stats.sradSpent = Math.round(((s.stats.sradSpent || 0) + cost) * 100) / 100; p.paid = 1;
     }
     p.state = 'run';

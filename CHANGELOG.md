@@ -27,6 +27,10 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.148 – Vergessene Leiter hält den Bagger nicht mehr auf
+- **Schaufelradbagger:** Leitern, Stützen, Grubenlampen und Baustrahler im Feld räumt er selbst ins Inventar (vorher blieb er davor stehen)
+- **Hinweis:** solange eine Abbaumaschine steht, bleibt oben eine rote Zeile mit dem Grund stehen, bei „Gebautes im Feld“ mit Entfernung und Tiefe
+
 ### 0.5.147 – Meldung, wenn der Bagger steht
 - **Meldung:** bleibt ein eingeschalteter Schaufelradbagger, Bagger oder Tunnelbagger stehen, erscheint oben 8 Sekunden lang der Grund (z. B. „Gebautes im Feld (Leiter)“). Einmal je Stillstand, derselbe Grund höchstens alle 3 Minuten
 - **Markierung:** Loren und Lok bekommen beim Anvisieren keine gelben Winkel mehr

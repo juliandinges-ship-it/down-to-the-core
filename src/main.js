@@ -371,11 +371,15 @@ async function buildGame(state) {
   const game = new Game(state, world);
   const piles = [];
   const stopWatch = makeStopWatch();
-  const sayStopped = ({ p, reason }) => {
-    const nameOf = (id) => { const d = PLACEABLES.find((q) => q.id === id); return d ? tn(d.name) : id; };
+  const stopText = ({ p, reason }) => {
+    const find = (id) => PLACEABLES.find((q) => q.id === id), nameOf = (id) => (find(id) ? tn(find(id).name) : id), en = settings.lang === 'en';
     const why = /^srad/.test(p.t) ? t('sr_' + reason) : p.t === 'bagger' ? t('bg_' + reason) : t('issue_' + (reason === 'full' ? 'tbmFull' : reason));
-    const what = reason === 'blocked' && p.blk && /^srad/.test(p.t) ? ` (${nameOf(p.blk[0])})` : '';
-    ui.toast(`⚠ ${nameOf(p.t)} ${settings.lang === 'en' ? 'stopped' : 'steht'}: ${why}${what}`, 'bad', 8000); sfx.error();
+    let what = '';
+    if (reason === 'blocked' && p.blk && /^srad/.test(p.t)) { // say what it is, how far away and how deep
+      const q = state.placed.find((x) => x.t === p.blk[0] && Math.abs(x.x - p.blk[1]) < 0.06 && Math.abs(x.z - p.blk[2]) < 0.06), nf = (v) => v.toLocaleString(en ? 'en-US' : 'de-DE', { maximumFractionDigits: 0 });
+      what = ` (${nameOf(p.blk[0])}${q ? `, ${nf(Math.hypot(q.x - ctrl.x, q.z - ctrl.z))} m ${en ? 'away' : 'entfernt'}${q.y < -0.5 ? `, ${nf(-q.y)} m ${en ? 'deep' : 'tief'}` : ''}` : ''})`;
+    }
+    return `⚠ ${nameOf(p.t)} ${en ? 'stopped' : 'steht'}: ${why}${what}`;
   };
   game.on((ev) => {
     if (ev.type === 'fail' && ev.reason && t('fail_' + ev.reason)) { const it = ev.what && PLACEABLES.find((x) => x.id === ev.what); ui.toast(t('fail_' + ev.reason).replace('{what}', it ? tn(it.name) : ''), 'bad'); if (ev.reason !== 'cooldown') sfx.error(); }
@@ -671,7 +675,7 @@ async function buildGame(state) {
     if (!(dt > 0)) dt = 0.016;
     time += dt;
     const playing = input.locked && !ui.isOpen();
-    if (playing) { game.tick(dt); for (const x of stopWatch(state.placed, dt)) sayStopped(x); }
+    if (playing) { game.tick(dt); if (stopWatch(state.placed, dt).length) sfx.error(); }
     const s = state, tool = game.tool();
 
     // --- look & tool switching ---
@@ -1263,6 +1267,7 @@ async function buildGame(state) {
     hudT -= dt;
     if (hudT <= 0) {
       hudT = 0.1;
+      ui.stopLines(stopWatch.active(state.placed).map(stopText));
       ui.updateHUD({ name: s.name, money: s.money, minute: s.minute, day: s.day, depth, region: tn(regionAt(depth).name) + (lastHz && lastHz.inWater > 0 ? ` · ${t('water')}` : '') + (lastHz && lastHz.gasZone ? ` · ${t('air')} ${Math.round(lastHz.air * 100)} %` : '') + (lastHz && lastHz.hotZone ? ` · ${Math.round(lastHz.temp)} °C` : '') + (caveRiskNow > 0.05 ? ` · ${t('ceiling')} ${caveRiskNow >= 1 ? '⚠ ' + t('ceilingBad') : caveRiskNow > 0.65 ? t('ceilingWeak') : Math.round(100 - caveRiskNow * 100) + ' %'}` : ''), tool, container: cont, carried, capacity: tgCap, stamina: s.stamina, maxStamina: game.maxStamina(), health: s.health });
       { const g = game.goal(); const gi = s.goal + 1;
         ui.tutorial(settings.tutorial ? (g ? `${t('goal')} ${gi}/${GOALS.length}: ${tn(g.text)}${g.reward ? ` · ${t('reward')} ${eur(g.reward)}` : ''}` : t('goalsAllDone')) : null); }
