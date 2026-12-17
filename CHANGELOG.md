@@ -27,6 +27,10 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.156 – Eimerzug als Kran, neu: Elektrokran
+- **Eimerzug:** kein A-Gestell mehr, sondern ein Schwenkmast mit Handkurbel, der nur auf einer Seite steht; der Eimer hängt 1,7 m davor. Beim Bauen auf den Fuß zielen. Vorhandene Eimerzüge werden zum Schwenkmast
+- **Neu: Elektrokran** (900 €, ⚡ 4 kW): Gitterausleger, Eimer 2,5 m vor dem Mast, für breite Gruben. E = fährt selbst hoch, Q = fährt selbst runter; ohne Strom bleibt er stehen
+
 ### 0.5.154 – Neuer Aufzug, neues Solarmodul, neue Geothermie
 - **Aufzug:** gelber Förderturm mit zwei drehenden Seilscheiben, Seilwinde hinter dem Turm (mit Kollision); ein Band am Turm dockt nie mehr in die Winde, sondern seitlich
 - **Solarmodul:** Gestell mit zwei blauen Modulen und Wechselrichter

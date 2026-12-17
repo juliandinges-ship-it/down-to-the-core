@@ -1,5 +1,6 @@
 // Authoritative game state. Every change goes through dispatch(cmd) so that a host
 // can later validate and broadcast the same commands in co-op (host-authoritative).
+import { kranFoot } from './kran.js';
 import { linkOk } from './netz.js';
 import { cableAt } from './kabel.js';
 import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, skillPrice, TOOL_UP, toolUpPrice } from '../data/catalog.js';
@@ -647,7 +648,7 @@ export class Game {
           if (!srChk.ok) return this.fail(srChk.reason);
         }
         s.items[key] = Math.max(0, r1((s.items[key] || 0) - units));
-        const p = { t: cmd.item === 'steilband' || cmd.item === 'schwerband' ? 'band' : cmd.item, x: r3(cmd.x), y: r3(cmd.y), z: r3(cmd.z), yaw: r3(cmd.yaw), h: r3(cmd.h || 0) };
+        const p = { t: cmd.item === 'steilband' || cmd.item === 'schwerband' ? 'band' : cmd.item === 'elektrokran' ? 'eimerzug' : cmd.item, x: r3(cmd.x), y: r3(cmd.y), z: r3(cmd.z), yaw: r3(cmd.yaw), h: r3(cmd.h || 0) };
         if (cmd.item === 'steilband') { p.steil = 1; p.len = r3(cmd.len || 0.5); }
         if (cmd.item === 'schwerband') p.heavy = 1; // heavy-duty belt: 60 kg/s, needs power
         if ((p.t === 'band' || p.t === 'gleis') && !p.steil && cmd.len && Math.abs(cmd.len - 2) > 1e-3) p.len = r3(cmd.len);
@@ -655,7 +656,7 @@ export class Game {
         if ((p.t === 'band' || p.t === 'trichter') && cmd.lg > 0) p.lg = r3(cmd.lg);
         if (p.t === 'trichter' || p.t === 'lager') p.top = 1; // filled from above (0.5.141)
         if (p.t === 'lore' || p.t === 'lok') { p.id = 1 + Math.floor(Math.random() * 1e9); p.cp = []; if (p.t === 'lore') p.load = {}; }
-        if (p.t === 'eimerzug') { p.by = 0; p.load = {}; }
+        if (p.t === 'eimerzug') { p.by = 0; p.load = {}; if (cmd.item === 'elektrokran') p.el = 1; }
         if (p.t === 'becherwerk') { p.len = r3(cmd.len || 3); p.load = {}; }
         if (p.t === 'bagger') { p.id = 1 + Math.floor(Math.random() * 1e9); p.ox = p.x; p.oy = p.y; p.oz = p.z; p.u = 0; p.len = 30; p.slope = 0; p.band = true; p.prop = true; p.on = false; p.acc = 0; p.nb = 0; p.np = 0; p.load = {}; }
         if (isSrad(p.t)) { sradInit(p, srChk, srOld); if (srOld) s.srPits = s.srPits.filter((o) => o !== srOld); }
@@ -688,7 +689,7 @@ export class Game {
         if (p.cp) for (const q of s.placed) if (q.cp) q.cp = q.cp.filter((id) => id !== p.id);
         if (isSrad(p.t) && (p.lay > 0 || p.si > 0)) { if (!s.srPits) s.srPits = []; s.srPits.push({ t: p.t, ox: p.ox, oz: p.oz, oy: p.oy, ry: p.ry, yaw: p.yaw, lay: p.lay, q: p.q, si: p.si, goal: p.goal }); }
         s.placed.splice(cmd.index, 1);
-        const back = p.steil ? 'steilband' : p.heavy ? 'schwerband' : stockOf(p.t);
+        const back = p.steil ? 'steilband' : p.heavy ? 'schwerband' : p.el ? 'elektrokran' : stockOf(p.t);
         s.items[back] = r1((s.items[back] || 0) + unitsOf(p));
         this.emit({ type: 'unplaced', p, index: cmd.index, auto: !!cmd.auto });
         return { ok: true };
@@ -746,12 +747,13 @@ export class Game {
         if (!p.load) p.load = {};
         const have = this.loadOf(p.load); if (have <= 0.001) return this.fail('nothingCarried');
         if ((p.by || 0) < -0.3) return this.fail('invalid');
+        const [fx, fz] = kranFoot(p), near = (q) => Math.min(Math.hypot(q.x - p.x, q.z - p.z), Math.hypot(q.x - fx, q.z - fz));
         let target = null, td = 3.6;
         const inside = (q) => this.loadOf(q.load || {});
         const cap = { trichter: LOGI.hopperCap, lore: 500 };
         for (const q of s.placed) {
           if (!['trichter', 'band', 'lore'].includes(q.t)) continue;
-          const d = Math.hypot(q.x - p.x, q.z - p.z);
+          const d = near(q);
           const room = (q.t === 'band' ? beltHeap(q) : cap[q.t]) - inside(q);
           if (d < td && Math.abs(q.y - p.y) < 2.5 && room > 0.01) { td = d; target = { load: q.load || (q.load = {}), room, into: q.t }; }
         }

@@ -33,7 +33,7 @@ const E = B.objs[0].eimer;
 
 // the frame is a real hoist: not floating on bare air
 check(B.supported(p), 'Gerüst steht fest');
-// shaft right under it: allowed (feet are 1.15 m away from the centre)
+// shaft right under it: allowed (the crane stands to one side, 1.4 m and more from the centre)
 const dig = (n, py) => { let ok = 0, last = null; for (let i = 0; i < n; i++) { game.digCooldown = 0; s.stamina = 999; const y = ground(X, Z, Y + 1) - 0.05; last = game.dispatch({ type: 'dig', x: X, y, z: Z, px: X, py: py ?? y + 1.3, pz: Z - 1.2 }); if (last.ok) { ok++; B.checkSupport(game); } else break; } return { ok, last }; };
 s.carry = {};
 const d1 = dig(14, Y + 1.5);
@@ -99,7 +99,7 @@ const ru = game.dispatch({ type: 'unplace', index: s.placed.indexOf(p) });
 check(!ru.ok && ru.reason === 'notEmpty', 'mit Last im Eimer lässt sich der Eimerzug nicht abbauen');
 
 // digging away the ground under a foot is refused – the frame never hangs in the air
-const fx = X + 1.15, fz = Z + 0.55;
+const fx = X - 1.4, fz = Z + 0.45;
 let refused = null; for (let i = 0; i < 40 && !refused; i++) { game.digCooldown = 0; s.stamina = 999; s.carry = {}; const y = ground(fx, fz, Y + 1) - 0.05; const r = game.dispatch({ type: 'dig', x: fx, y, z: fz, px: fx + 1, py: y + 1.4, pz: fz + 1 }); if (!r.ok) refused = r; else B.checkSupport(game); }
 check(refused && refused.reason === 'undermine' && refused.what === 'eimerzug' && s.placed.includes(p) && B.supported(p), 'Graben unter einem Fuß wird verweigert, das Gerüst bleibt fest stehen');
 
@@ -108,4 +108,20 @@ const g2 = new VoxelGrid(gen), top2 = g2.heightAt(-20, -20);
 for (let y = top2; y > top2 - 60; y -= 0.5) g2.dig(-20, y, -20, 0.9, 3);
 const bot = Object.assign(Object.create(Builder.prototype), { grid: g2, game, scene: null, _tooDeep: false }).scanBottom(-20, top2, -20, 0, { max: 40 }, 0.3);
 check(bot <= -39.5 && bot >= -40.01, 'Das Seil reicht höchstens 40 m tief (' + bot.toFixed(1) + ' m)');
+// electric crane: its own item, runs by itself while it has power, comes back as itself
+s.money = 2000;
+check(game.dispatch({ type: 'buyItem', id: 'elektrokran' }).ok, 'Elektrokran kaufen');
+const ke = game.dispatch({ type: 'place', item: 'elektrokran', x: X + 8, y: Y, z: Z, yaw: 0, h: 0 }).p;
+check(ke.t === 'eimerzug' && ke.el === 1, 'Elektrokran ist ein Eimerzug mit Motor');
+const Ek = { p: ke, bottom: -3, spd: 0, scanT: 0, auto: 1 }; ke.by = -3;
+B.objs.length = 0; B.objs.push({ node: mockNode(), p: ke, eimer: Ek }); B.scanBottom = () => -3;
+let power = true; game.powerUse = () => (power ? {} : null);
+B.tickEimer(0.5, null, 0, 0);
+check(ke.by > -2.3, 'fährt ohne Kurbeln und ohne Ausdauer hoch (' + ke.by + ' m)');
+power = false; const held = ke.by; B.tickEimer(0.5, null, 0, 0);
+check(ke.by === held && Ek.noPower && Ek.auto === 1, 'ohne Strom bleibt er stehen und fährt später weiter');
+power = true; for (let i = 0; i < 20; i++) B.tickEimer(0.2, null, 0, 0);
+check(ke.by === 0 && Ek.auto === 0, 'oben schaltet der Motor ab');
+ke.load = {}; game.dispatch({ type: 'unplace', index: s.placed.indexOf(ke) });
+check(s.items.elektrokran >= 1, 'Abbauen gibt den Elektrokran zurück');
 done();

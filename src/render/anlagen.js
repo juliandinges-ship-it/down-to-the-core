@@ -88,8 +88,8 @@ export function buildLift(scene, opts = {}) {
 
 // ---------------------------------------------------------------- hand-cranked bucket hoist
 // variant a: timber with iron fittings; variant b: yellow steel
-// Draft: bucket hoist as a crane, footed on one side only. Root origin = centre of the pit (the bucket hangs there),
-// the foot stands R to the side (local -x). v 'a': slewing post hoist (R 1.7), v 'b': derrick with counterweight (R 2.5).
+// Bucket hoist as a crane, footed on one side only. Root origin = centre of the pit (the bucket hangs there),
+// the foot stands R to the side (local -x). v 'a': hand-cranked slewing post (R 1.7), v 'b': electric derrick with counterweight (R 2.5).
 export function buildKran(scene, opts = {}, v = 'a') {
   const ghost = opts.ghostMat, root = new BABYLON.TransformNode('eimerzug', scene), EH = 0.5;
   const A = v === 'a', R = A ? 1.7 : 2.5, h = A ? 2.35 : 2.8, wy = A ? 1.15 : 0.82, wx = A ? -R + 0.02 : -R - 0.55, wz = A ? 0.3 : 0.5;
@@ -113,6 +113,9 @@ export function buildKran(scene, opts = {}, v = 'a') {
       bar(G, 'rope', [wx + 0.11, wy, 0], [-R + 0.17, h - 0.1, 0], 0.022); bar(G, 'rope', [-R + 0.12, h - 0.045, 0], [0, h - 0.04, 0], 0.022);
       for (const y of [1.55, 0.9]) if (!g) boltZ(-R, y, 0.09, 0.05);
     } else {
+      // electric drive: gearbox and finned motor beside the drum, control box with lamp on the mast
+      box('frame', 0.2, 0.2, 0.22, wx - 0.24, wy, wz - 0.22, 0.02); K.motor(wx - 0.5, wy, wz - 0.22, 0.2, 0.28, -1); box('frame', 0.5, 0.05, 0.3, wx - 0.4, wy - 0.15, wz - 0.22, 0.008);
+      K.cabinet(-R + 0.14, 1.25, 0, 1);
       const bx = -R - 1.0, top = 3.35;
       // ground frame with stone counterweights at the back
       for (const z of [-0.6, 0.6]) { bar(G, 'paint', [bx - 0.15, 0.17, z], [-R + 0.35, 0.17, z], 0.13); pad(-R + 0.25, z); pad(bx, z); }
@@ -139,7 +142,8 @@ export function buildKran(scene, opts = {}, v = 'a') {
     }
   });
   const pulley = part(scene, 'ezPulley', root, ghost, (K) => sheave(K.G, A ? 0.15 : 0.18, 'dark', 'steel')); pulley.position.set(0, h - 0.19, 0);
-  const crank = part(scene, 'ezCrank', root, ghost, (K) => { const G = K.G; bar(G, 'steel', [0, 0, 0], [0.34, 0, 0], 0.045); G.cyl('dark', 0.11, 0.07, 0, 0, 0, id, 10, ALONG); G.cyl('steel', 0.03, 0.18, 0.34, 0, 0.09, id, 8, ALONG); G.cyl('black', 0.065, 0.12, 0.34, 0, 0.12, id, 10, ALONG); });
+  const crank = part(scene, 'ezCrank', root, ghost, (K) => { const G = K.G; if (A) { bar(G, 'steel', [0, 0, 0], [0.34, 0, 0], 0.045); G.cyl('dark', 0.11, 0.07, 0, 0, 0, id, 10, ALONG); G.cyl('steel', 0.03, 0.18, 0.34, 0, 0.09, id, 8, ALONG); G.cyl('black', 0.065, 0.12, 0.34, 0, 0.12, id, 10, ALONG); }
+    else { G.cyl('dark', 0.17, 0.04, 0, 0, 0, id, 14, ALONG); for (let i = 0; i < 3; i++) bar(G, 'wheel', [0, 0, 0.025], [Math.cos(i * TAU / 3) * 0.08, Math.sin(i * TAU / 3) * 0.08, 0.025], 0.025); } }); // turning drum end
   crank.position.set(wx, wy, wz);
   const cable = part(scene, 'ezRope', root, ghost, (K) => K.G.cyl('rope', 0.03, 1, 0, 0, 0, id, 6, UP), false);
   const bucket = part(scene, 'ezBucket', root, ghost, (K) => {

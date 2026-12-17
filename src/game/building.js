@@ -1,4 +1,5 @@
 // Build mode: placing ladders, timber props and work lights; ladder climbing helper.
+import { KRAN, kranOf, kranAt, kranFoot, kranFromFoot } from './kran.js';
 import { buildPlaceable, LADDER, LIFT, setLiftGeometry, setEimerGeometry, EIMER, mergeUnder, setBeltSlope } from '../render/models.js';
 import { addCaster, removeCaster } from '../render/geo.js';
 import { PLACEABLES } from '../data/catalog.js';
@@ -24,7 +25,7 @@ const CABLE_H = { generator: 0.6, windrad: 0.8, solar: 0.4, akku: 1.4, geothermi
 const NO_SHADOW = new Set(['band', 'gleis', 'gleis_kurve', 'grubenlampe', 'leiter']);
 export const BUILD_GROUPS = [
   { id: 'ausbau', items: ['leiter', 'stuetze', 'baustrahler', 'grubenlampe'] },
-  { id: 'foerderung', items: ['eimerzug', 'aufzug', 'becherwerk', 'trichter', 'band', 'schwerband', 'steilband', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'] },
+  { id: 'foerderung', items: ['eimerzug', 'elektrokran', 'aufzug', 'becherwerk', 'trichter', 'band', 'schwerband', 'steilband', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'] },
   { id: 'bahn', items: ['gleis', 'lore', 'lok'] },
   { id: 'strom', items: ['generator', 'verteiler', 'strommast', 'windrad', 'solar', 'akku', 'geothermie'] },
   { id: 'sonstiges', items: ['pumpe', 'luefter', 'bagger', 'srad_a', 'srad_b', 'tbm'] },
@@ -140,7 +141,7 @@ export class Builder {
   spawn(p) {
     const J = p.t === 'band' ? this.beltJoints(p) : {};
     const legs = p.t === 'band' && !p.steil ? this.beltLegs(p, J) : undefined;
-    const node = buildPlaceable(this.scene, p.t, { h: p.h, lg: p.lg, len: p.len, r: p.r, a: p.a, steil: p.steil, heavy: p.heavy, legs, p, low: !p.top, ...J });
+    const node = buildPlaceable(this.scene, p.t === 'eimerzug' && p.el ? 'elektrokran' : p.t, { h: p.h, lg: p.lg, len: p.len, r: p.r, a: p.a, steil: p.steil, heavy: p.heavy, legs, p, low: !p.top, ...J });
     // static objects: parts merged per material (fewer draw calls), world matrix frozen
     const isStatic = STATIC_TYPES.has(p.t);
     if (isStatic) mergeUnder(node, true);
@@ -180,7 +181,8 @@ export class Builder {
       o.colliders = [{ seg: [...at(-0.3, 1.35), ...at(0.3, 1.35)], r: 0.34, maxY: p.y + 0.7, minY: p.y - 0.3, prop: true }]; this.col.push(...o.colliders);
     }
     if (p.t === 'eimerzug') {
-      o.eimer = { p, bottom: this.scanBottom(p.x, p.y, p.z, p.yaw, { max: EIMER.maxDepth }, 0.3), spd: 0, scanT: 0 };
+      o.colliders = kranOf(p).solid.map(([a, b, r]) => ({ seg: [...kranAt(p.x, p.z, p.yaw, ...a), ...kranAt(p.x, p.z, p.yaw, b[0], b[1] + 0.02)], r, maxY: p.y + 1.6, minY: p.y - 0.3, prop: true })); this.col.push(...o.colliders);
+      o.eimer = { p, auto: 0, bottom: this.scanBottom(p.x, p.y, p.z, p.yaw, { max: EIMER.maxDepth }, 0.3), spd: 0, scanT: 0 };
       p.by = Math.max(o.eimer.bottom, Math.min(0, p.by || 0));
       setEimerGeometry(node, p.by, 0, p.by * 4);
     }
@@ -278,11 +280,12 @@ export class Builder {
     if (!aim) { if (this.ghost) this.ghost.setEnabled(false); this.hidePool(); return; }
     if (ROUTE.has(it.id)) return this.updateRoute(it, aim, camYaw, px, py, pz);
     let h = 0;
+    const crane = it.id === 'eimerzug' || it.id === 'elektrokran', el = it.id === 'elektrokran';
     if (it.id === 'stuetze') {
       const up = this.grid.raycast(aim.x, aim.y + 0.08, aim.z, 0, 1, 0, 3.2, 0.04);
       h = up ? Math.max(1.0, up.t + 0.08) : 2.4;
     }
-    let yaw = it.id === 'leiter' ? camYaw : camYaw + this.rot;
+    let yaw = it.id === 'leiter' ? camYaw : crane ? camYaw - Math.PI / 2 + this.rot : camYaw + this.rot;
     let onPole = null;
     if (it.id === 'verteiler') {
       const taken = (m) => this.game.s.placed.some((q) => q.m && q.t === 'verteiler' && Math.hypot(q.x - m.x, q.z - m.z) < 0.3);
@@ -325,9 +328,12 @@ export class Builder {
       this.shaftFree = -this.scanBottom(aim.x, top, aim.z, yaw);
       floor = true; reach = Math.hypot(aim.x - px, aim.z - pz) < 6;
     }
-    const legsOk = it.id !== 'eimerzug' || this.eimerLegsOk(aim.x, aim.y, aim.z, yaw);
+    // crane: you aim at its foot, the arm reaches away from you – the object's origin is under the bucket
+    const foot = aim;
+    if (crane) { const [x, z] = kranFromFoot(aim.x, aim.z, yaw, el); aim = { ...aim, x, z }; }
+    const legsOk = !crane || this.eimerLegsOk(aim.x, aim.y, aim.z, yaw, el);
     if (this.rails && (isTrack(it.id) || isVehicle(it.id))) return this.updateRail(it, count, aim, camYaw, px, py, pz);
-    const own = this.canBuild(aim.x, aim.z);
+    const own = this.canBuild(aim.x, aim.z) && this.canBuild(foot.x, foot.z);
     const windClose = it.id === 'windrad' && this.game.s.placed.some((p) => p.t === 'windrad' && Math.hypot(p.x - aim.x, p.z - aim.z) < 7);
     const free = this.game.s.placed.every((p) => p === onPole || (it.id === 'lager' && (p.t === 'band' || isTrack(p.t) || isVehicle(p.t))) || Math.hypot(p.x - aim.x, p.z - aim.z) > 0.45 || Math.abs(p.y - aim.y) > 1); // (a silo may stand over a belt or track)
     // depth rules: wind turbines only outside, geothermal plants only where the rock is hot
@@ -872,9 +878,10 @@ export class Builder {
     const s = this.game.s, live = this.game.powerNodes ? this.game.powerNodes() : new Set(), grid = this.grid;
     const under = (p) => p.y < grid.heightAt(p.x, p.z) - KABEL.under;
     const nodes = s.placed.filter((p) => NODE_TYPES.has(p.t)).map((p) => ({ t: p.t, x: p.x, y: p.y, z: p.z, m: p.m, on: live.has(p), h: p.t === 'verteiler' || p.t === 'strommast' ? 1.0 : CABLE_H[p.t] || 0.6 }));
-    const users = s.placed.filter((p) => DEMAND[p.t] && p.t !== 'lok');
+    const users = s.placed.filter((p) => (DEMAND[p.t] || (p.t === 'eimerzug' && p.el)) && p.t !== 'lok');
     const machines = users.map((p) => {
       // same point the power rule looks at (game.js, logistics.js, srad.js)
+      if (p.el && p.t === 'eimerzug') { const [x, z] = kranFoot(p); return { t: p.t, x, y: p.y, z, h: 0.5 }; }
       if (!isSrad(p.t)) return { t: p.t, x: p.ox ?? p.x, y: (p.oy ?? p.y) + (p.t === 'becherwerk' ? p.len || 0 : 0), z: p.oz ?? p.z, h: 0.5 };
       // excavator: tall mast at the field edge, on the side away from the belt
       const u = toLocal(p, sradOut(p).x, sradOut(p).z), side = u[0] > 0 ? -1 : 1, [x, z] = toWorld(p, side * (fieldHalf(p.t)[0] + 1.6), 0), o = sradOut(p);
@@ -1061,18 +1068,17 @@ export class Builder {
     return true;
   }
   // the four feet of the frame stand on solid ground (they reach 0.35 m below the placement height)
-  eimerLegsOk(x, y, z, yaw) {
-    const c = Math.cos(yaw), sn = Math.sin(yaw);
-    return [[-1.15, -0.55], [1.15, -0.55], [-1.15, 0.55], [1.15, 0.55]].every(([lx, lz]) => this.grid.solid(x + lx * c + lz * sn, y - 0.3, z - lx * sn + lz * c));
+  eimerLegsOk(x, y, z, yaw, el = false) {
+    return (el ? KRAN.b : KRAN.a).legs.every(([lx, lz]) => { const [wx, wz] = kranAt(x, z, yaw, lx, lz); return this.grid.solid(wx, y - 0.3, wz); });
   }
   // the hoist the player can work: next to the frame at the top, or next to the bucket down in the shaft
   eimerAt(px, py, pz) {
     let best = null, bd = 1e9;
     for (const o of this.eimerzugs()) {
       const p = o.eimer.p, d = Math.hypot(px - p.x, pz - p.z), by = p.y + (p.by || 0);
-      const top = d < 2.6 && Math.abs(py - p.y) < 1.8, low = d < 2.3 && Math.abs(py - by) < 1.7;
+      const f = kranFoot(p), top = (d < 2.6 || Math.hypot(px - f[0], pz - f[1]) < 2.2) && Math.abs(py - p.y) < 1.8, low = d < 2.3 && Math.abs(py - by) < 1.7;
       if (!top && !low) continue;
-      const dd = d + (top ? 0 : 0.3);
+      const dd = (top ? Math.min(d, Math.hypot(px - f[0], pz - f[1])) : d + 0.3);
       if (dd < bd) { bd = dd; best = { o, atTop: top && (p.by || 0) > -0.3, p }; }
     }
     return best;
@@ -1082,13 +1088,20 @@ export class Builder {
     for (const o of this.eimerzugs()) {
       const E = o.eimer, p = E.p; let by = p.by || 0;
       const load = Object.values(p.load || {}).reduce((a, b) => a + b, 0);
-      if (o === active && dir !== 0) {
+      // electric crane: runs by itself once started (E up, Q down), as long as it has power
+      let drive = o === active ? dir : 0;
+      if (p.el) {
+        drive = E.auto; E.noPower = false;
+        if (drive) { const [fx, fz] = kranFoot(p); if (this.game.powerUse && !this.game.powerUse(p, fx, p.y, fz, DEMAND.elkran)) { E.noPower = true; drive = 0; } }
+      }
+      if (drive !== 0) {
+        const dir = drive;
         E.scanT -= dt;
         if (E.scanT <= 0 || E.lastDir !== dir) { E.bottom = this.scanBottom(p.x, p.y, p.z, p.yaw, { max: EIMER.maxDepth }, 0.3); E.tooDeep = this._tooDeep; E.scanT = 0.5; }
         E.lastDir = dir;
-        const spd = dir > 0 ? 0.95 * (1 - 0.45 * Math.min(1, load / EIMER.cap)) * (stamina > 0.5 ? 1 : 0.4) : -2.2;
+        const spd = dir > 0 ? (p.el ? 1.7 : 0.95 * (1 - 0.45 * Math.min(1, load / EIMER.cap)) * (stamina > 0.5 ? 1 : 0.4)) : -2.2;
         const nb = Math.max(E.bottom, Math.min(0, by + spd * dt));
-        if (Math.abs(nb - by) > 1e-5) { by = nb; p.by = Math.round(by * 1000) / 1000; E.moved = dir; E.moving = true; } else E.moving = false;
+        if (Math.abs(nb - by) > 1e-5) { by = nb; p.by = Math.round(by * 1000) / 1000; E.moved = dir; E.moving = true; } else { E.moving = false; E.auto = 0; }
       } else E.moving = false;
       setEimerGeometry(o.node, by, load / EIMER.cap, by * 4);
     }
@@ -1184,7 +1197,7 @@ export class Builder {
       const ok = pts.map((P) => this.grid.solid(P.x, P.y - 0.15, P.z) || this.grid.solid(P.x, P.y - 0.3, P.z));
       return ok[1] && (ok[0] || ok[2]);
     }
-    if (p.t === 'eimerzug') return this.eimerLegsOk(p.x, p.y, p.z, p.yaw);
+    if (p.t === 'eimerzug') return this.eimerLegsOk(p.x, p.y, p.z, p.yaw, !!p.el);
     if (p.t === 'grubenlampe') { const n = decodeNormal(p.h); return this.grid.solid(p.x - n[0] * 0.15, p.y - n[1] * 0.15, p.z - n[2] * 0.15); }
     const sd = p.t === 'trichter' ? (p.lg || 0) : 0; // a raised hopper stands on its legs
     return this.grid.solid(p.x, p.y - sd - 0.12, p.z) || this.grid.solid(p.x + 0.15, p.y - sd - 0.12, p.z) || this.grid.solid(p.x - 0.15, p.y - sd - 0.12, p.z);

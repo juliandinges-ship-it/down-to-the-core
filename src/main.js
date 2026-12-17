@@ -787,7 +787,7 @@ async function buildGame(state) {
     builder.syncTbm(dt); builder.syncBagger(dt); builder.syncSrad(dt, camera.cam ? camera.cam.position : ctrl, lumpMat, ctrl);
     builder.animateBelts(dt, logi.flow, lumpMat);
     builder.tickEimer(dt, eimerCmd.o, eimerCmd.dir, s.stamina);
-    if (eimerCmd.dir > 0 && eimerCmd.o && eimerCmd.o.eimer.moving) { s.stamina = Math.max(0, s.stamina - 3 * dt); regenDelay = 0.6; }
+    if (eimerCmd.dir > 0 && eimerCmd.o && !eimerCmd.o.eimer.p.el && eimerCmd.o.eimer.moving) { s.stamina = Math.max(0, s.stamina - 3 * dt); regenDelay = 0.6; }
     ctrl.floors = builder.tickLifts(dt, ctrl); contViews.floors = ctrl.floors;
     if (builder.moving !== liftWasMoving) { sfx.liftClunk(); liftWasMoving = builder.moving; }
     setLiftHum(builder.moving, builder.movingSpeed || 1);
@@ -1007,9 +1007,11 @@ async function buildGame(state) {
       pr.push(['ℹ', `${t('eimerState')}: ${fmtKg(el)} / 200 kg · ${Math.round(-(ep.by || 0))} m`]);
       if (carE > 0.001 && room > 0.01) pr.push([K('interact'), `${t('eimerFill')} (${fmtKg(Math.min(carE, room))})`]);
       else if (room <= 0.01) pr.push(['ℹ', t('eimerFull')]);
-      if ((ep.by || 0) < -0.01) pr.push([K('interact'), t('eimerCrank')]);
+      const E = ez.o.eimer, el_ = !!ep.el;
+      if (el_ && E.noPower) pr.push(['!', t('kranNoPower')]);
+      if ((ep.by || 0) < -0.01) pr.push([K('interact'), t(el_ ? (E.auto > 0 ? 'kranStop' : 'kranUp') : 'eimerCrank')]);
       if (ez.atTop && el > 0.001) pr.push([K('action2'), t('eimerTip')]);
-      else if ((ep.by || 0) > ez.o.eimer.bottom + 0.01) pr.push([K('action2'), t('eimerLower')]);
+      else if ((ep.by || 0) > ez.o.eimer.bottom + 0.01) pr.push([K('action2'), t(el_ ? (E.auto < 0 ? 'kranStop' : 'kranDown') : 'eimerLower')]);
       if (ez.o.eimer.tooDeep && (ep.by || 0) <= ez.o.eimer.bottom + 0.05) pr.push(['!', t('eimerTooDeep')]);
       if (playing) {
         if (input.hitAction('interact') && carE > 0.001 && room > 0.01) { const r = game.dispatch({ type: 'eimerFill', index: s.placed.indexOf(ep) }); if (r.ok) { ui.toast(`${t('dumped')}: ${fmtKg(r.kg)}`, 'good'); sfx.dig ? sfx.dig('kies') : sfx.click(); } }
@@ -1018,9 +1020,16 @@ async function buildGame(state) {
           if (r.ok) { ui.toast(`${t('eimerTipped')}: ${fmtKg(r.kg)}`, 'good'); sfx.dig ? sfx.dig('kies') : sfx.click(); } else { ui.toast(t('eimer' + (r.reason === 'noTarget' ? 'NoTarget' : 'Full')) || '', 'bad'); sfx.error(); }
         }
         let dir = 0;
-        if (eDown && eimerHoldE > 0.3 && (ep.by || 0) < -0.01) dir = 1;
-        else if (qDown && (ep.by || 0) > ez.o.eimer.bottom + 0.01 && (!(ez.atTop && el > 0.001) || eimerHoldQ > 0.45)) dir = -1;
-        if (dir > 0 && s.stamina <= 0.5 && el > 0) dir = 1;
+        if (el_) {
+          // one press starts or stops the motor (E fills first while you carry something, Q tips first at the top)
+          if (input.hitAction('interact') && !(carE > 0.001 && room > 0.01)) E.auto = E.auto > 0 || (ep.by || 0) > -0.01 ? 0 : 1;
+          else if (!(ez.atTop && el > 0.001) && input.hitAction('action2')) E.auto = E.auto < 0 ? 0 : -1;
+          dir = E.auto;
+        } else {
+          if (eDown && eimerHoldE > 0.3 && (ep.by || 0) < -0.01) dir = 1;
+          else if (qDown && (ep.by || 0) > ez.o.eimer.bottom + 0.01 && (!(ez.atTop && el > 0.001) || eimerHoldQ > 0.45)) dir = -1;
+          if (dir > 0 && s.stamina <= 0.5 && el > 0) dir = 1;
+        }
         eimerCmd = { o: ez.o, dir };
         eimerSnd -= dt; if (dir !== 0 && ez.o.eimer.moving && eimerSnd <= 0) { eimerSnd = dir > 0 ? 0.42 : 0.2; sfx.click(); }
       }
@@ -1128,7 +1137,7 @@ async function buildGame(state) {
     if (heldNow) pr.push([K('container'), `${contName(heldNow)} ${t('putDownShort')}`]);
     else if (nearCont) pr.push([K('container'), `${contName(nearCont)} ${t('take').toLowerCase()} · ${game.loadOf(nearCont.load).toFixed(1)} / ${game.capOf(nearCont).toFixed(0)} kg`]);
     if (!builder.active && !srDeck && builder.hoverIndex >= 0) {
-      const hp = s.placed[builder.hoverIndex], nm = tn(PLACEABLES.find((x) => x.id === (hp.heavy ? 'schwerband' : hp.steil ? 'steilband' : hp.t)).name) + (hp.heavy && hp.st && hp.st !== 'run' ? ' · ⚡ ' + t('noPowerShort') : '');
+      const hp = s.placed[builder.hoverIndex], nm = tn(PLACEABLES.find((x) => x.id === (hp.heavy ? 'schwerband' : hp.steil ? 'steilband' : hp.el ? 'elektrokran' : hp.t)).name) + (hp.heavy && hp.st && hp.st !== 'run' ? ' · ⚡ ' + t('noPowerShort') : '');
       const lineable = hp.t === 'band' || hp.t === 'gleis' || hp.t === 'gleis_kurve';
       if (hp.t === 'trichter') pr.push([K('move'), t('moveHint')]);
       pr.push([K('pickup'), `${nm} ${t('pickUpHint').replace(/^X: ?/, '')}${lineable ? ` · ${K('sprint')}+${K('pickup')} ${t('removeLine')}` : ''}`]);
@@ -1152,7 +1161,7 @@ async function buildGame(state) {
     if (!builder.active && !srDeck && builder.hoverIndex >= 0 && s.placed[builder.hoverIndex]) {
       const hp = s.placed[builder.hoverIndex];
       if (['band', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'].includes(hp.t)) {
-        const nmid = hp.heavy ? 'schwerband' : hp.steil ? 'steilband' : hp.t, def = PLACEABLES.find((x) => x.id === nmid);
+        const nmid = hp.heavy ? 'schwerband' : hp.steil ? 'steilband' : hp.el ? 'elektrokran' : hp.t, def = PLACEABLES.find((x) => x.id === nmid);
         const cap = capOf(hp), fill = cap > 0 ? Math.min(100, Math.round(loadSum(hp.load || {}) / cap * 100)) : 0, fl = logi.flow.get(hp) || 0;
         const en = settings.lang === 'en';
         const why = hp.t === 'lager' && hp.shut ? '' : hp.st === 'noPower' ? ` · ⚡ ${t('noPowerShort')}` : hp.st === 'lowPower' ? ` · ⚡ ${t('lowPower')}` : (ports(hp).out && !logi.targetOf(hp, logi.nodes()) && loadSum(hp.load || {}) > 0) ? ` · ${t('noOutput')}` : fill >= 90 ? ` · ${en ? 'backed up' : 'staut sich'}` : '';
