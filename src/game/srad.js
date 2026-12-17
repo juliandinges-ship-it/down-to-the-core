@@ -156,9 +156,19 @@ export function carve(grid, d) {
 
 // small things that are left standing in the field are packed up into the inventory instead of stopping the machine
 export const SMALL = ['leiter', 'stuetze', 'grubenlampe', 'baustrahler'];
+// nothing small may hang in the air: once the excavator has dug the ground away from under it, it goes back into the inventory
+export function collectLoose(game) {
+  const s = game.s, w = game.world; if (!w.solidAt) return;
+  const dug = s.placed.filter((p) => isSrad(p.t) && (p.lay > 0 || p.si > 0)); if (!dug.length) return;
+  for (const q of s.placed.filter((x) => SMALL.includes(x.t))) {
+    if (w.solidAt(q.x, q.y - 0.35, q.z) || !dug.some((p) => q.y < p.oy + 0.5 && inField(p.t, ...toLocal(p, q.x, q.z)) > -1.5)) continue;
+    game.dispatch({ type: 'unplace', index: s.placed.indexOf(q), auto: true });
+  }
+}
 // ---- running (called by Game.sradTick) ----
 export function sradTick(game, dt) {
   const s = game.s, w = game.world;
+  collectLoose(game);
   for (const p of s.placed) {
     if (!isSrad(p.t) || !p.on) continue;
     const S = SRAD[p.t], P = planOf(p.t); if (!p.load) p.load = {};

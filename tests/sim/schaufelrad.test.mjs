@@ -69,6 +69,11 @@ for (const t of ['srad_a', 'srad_b']) {
   o.s.placed.splice(o.s.placed.findIndex((x) => x.t === 'pumpe'), 1);
   const had = o.s.items.leiter || 0; o.s.placed.push({ t: 'leiter', x: 0, y: floorY(p) - 1, z: 5, yaw: 0 }); run(o, 2);
   check(p.state !== 'blocked' && !o.s.placed.some((x) => x.t === 'leiter') && o.s.items.leiter === had + 1, 'eine vergessene Leiter im Feld räumt er ins Inventar und gräbt weiter');
+  const solid = o.game.world.solidAt; // eine Leiter, die erst während der Scheibe hingestellt wird und dann in der Luft hängt
+  const stand = (y) => { o.s.placed.push({ t: 'leiter', x: 0, y, z: 5, yaw: 0 }); o.game.sradTick(0.05); return o.s.placed.some((x) => x.t === 'leiter'); };
+  o.game.world.solidAt = () => true; check(stand(floorY(p) - 1), 'steht sie auf festem Boden, bleibt sie');
+  o.game.world.solidAt = () => false; o.game.sradTick(0.05); check(!o.s.placed.some((x) => x.t === 'leiter'), 'ist der Boden weg, kommt sie ins Inventar');
+  o.game.world.solidAt = solid;
   check(builtInField(p, [{ t: 'generator', x: 0, y: -60, z: 0 }], -10) === null, 'Stollen tief darunter stören noch nicht');
 }
 for (const kind of ['srad_a', 'srad_b']) for (const yaw of [0, Math.PI / 2]) { // Weg aus der Grube (0.5.132)

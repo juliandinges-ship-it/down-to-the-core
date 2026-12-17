@@ -27,6 +27,9 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.149 – Nichts schwebt mehr
+- **Schaufelradbagger:** gräbt er den Boden unter einer Leiter, Stütze, Grubenlampe oder einem Baustrahler weg, kommt das Teil sofort ins Inventar (vorher wurde nur zu Beginn einer Scheibe geprüft, es blieb in der Luft hängen)
+
 ### 0.5.148 – Vergessene Leiter hält den Bagger nicht mehr auf
 - **Schaufelradbagger:** Leitern, Stützen, Grubenlampen und Baustrahler im Feld räumt er selbst ins Inventar (vorher blieb er davor stehen)
 - **Hinweis:** solange eine Abbaumaschine steht, bleibt oben eine rote Zeile mit dem Grund stehen, bei „Gebautes im Feld“ mit Entfernung und Tiefe
