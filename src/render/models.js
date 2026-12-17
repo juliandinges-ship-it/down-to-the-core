@@ -97,8 +97,8 @@ const sortLampMat = () => sLampMatC || (sLampMatC = (() => { const x = pbr('sort
 const pwrMat = () => pwrMatC || (pwrMatC = wear(pbr('powerToolPaint', { color: '#e0a21a', metallic: 0.2, roughness: 0.5 }), 'paint'));
 
 // Generator and power junction (procedural)
-export function buildPowerPlaceable(scene, type, ghost) {
-  if (['windrad', 'akku', 'verteiler', 'strommast', 'generator'].includes(type)) return buildStrom(scene, type, ghost);
+export function buildPowerPlaceable(scene, type, ghost, mounted) {
+  if (['windrad', 'akku', 'verteiler', 'strommast', 'generator'].includes(type)) return buildStrom(scene, type, ghost, mounted);
   const m = M(), cast = !ghost, g = (x) => ghost || x;
   const root = new BABYLON.TransformNode('pl_' + type, scene);
   if (type === 'generator') {
@@ -217,7 +217,7 @@ export function buildPlaceable(scene, type, opts = {}) {
   if (type === 'aufzug') { root.dispose(); return buildLift(scene, { ghostMat: ghost }); }
   if (type === 'eimerzug') { root.dispose(); return buildEimerzug(scene, { ghostMat: ghost }); }
   if (type === 'becherwerk') { root.dispose(); return buildBecherwerk(scene, { ghostMat: ghost, len: opts.len }); }
-  if (['generator', 'verteiler', 'strommast', 'windrad', 'solar', 'akku', 'geothermie'].includes(type)) { root.dispose(); return buildPowerPlaceable(scene, type, ghost); }
+  if (['generator', 'verteiler', 'strommast', 'windrad', 'solar', 'akku', 'geothermie'].includes(type)) { root.dispose(); return buildPowerPlaceable(scene, type, ghost, !!(opts.m || (opts.p && opts.p.m))); }
   if (['trichter', 'band', 'sieb', 'pumpe', 'luefter', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'].includes(type)) { root.dispose(); return buildLogistics(scene, type, ghost, opts); }
   if (type === 'gleis' || type === 'gleis_kurve' || type === 'lore' || type === 'lok') { root.dispose(); return buildRail(scene, type, ghost, opts.h || 0, opts); }
   if (type === 'srad_a' || type === 'srad_b') { root.dispose(); return ghost ? buildSradGhost(scene, type) : buildSrad(scene, opts.p); }

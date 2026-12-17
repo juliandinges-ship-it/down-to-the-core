@@ -3,18 +3,18 @@ import { collector, UP } from './belt.js';
 import { emit, id } from './becher.js';
 import { FAM } from './srad.js';
 import { addCaster } from './geo.js';
-import { fold, bar, pole } from './strom.js';
+import { fold, bar, pole, arm } from './strom.js';
 
+// one wire from insulator to insulator
 function sag(G, a, b, mat) {
-  const len = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z), drop = Math.min(0.9, len * 0.035), dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz) || 1;
-  for (const s of [-0.34, 0.34]) { // two wires on the crossarm
-    let prev = null;
-    for (let i = 0; i <= 12; i++) { const t = i / 12, p = [a.x + dx * t - dz / L * s, a.y + (b.y - a.y) * t - Math.sin(t * Math.PI) * drop, a.z + dz * t + dx / L * s]; if (prev) bar(G, mat, prev, p, 0.028); prev = p; }
-  }
+  const drop = Math.min(0.9, Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) * 0.035);
+  let prev = null;
+  for (let i = 0; i <= 12; i++) { const t = i / 12, p = [a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t - Math.sin(t * Math.PI) * drop, a.z + (b.z - a.z) * t]; if (prev) bar(G, mat, prev, p, 0.028); prev = p; }
 }
 export function drawCables(scene, plan) {
   const G = collector(), P = collector(), meshes = [];
   for (const s of plan.spans) sag(G, s.a, s.b, s.on ? 'cable' : 'cableOff');
+  for (const a of plan.arms) arm(P, a);
   for (const r of plan.runs) {
     const mat = r.on ? 'cable' : 'cableOff', t = r.thick ? 0.09 : 0.045, q = r.pts.map((p) => [p.x, p.y, p.z]);
     for (let i = 1; i < q.length; i++) bar(G, mat, q[i - 1], q[i], t);

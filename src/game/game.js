@@ -1,5 +1,6 @@
 // Authoritative game state. Every change goes through dispatch(cmd) so that a host
 // can later validate and broadcast the same commands in co-op (host-authoritative).
+import { linkOk } from './netz.js';
 import { cableAt } from './kabel.js';
 import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, skillPrice, TOOL_UP, toolUpPrice } from '../data/catalog.js';
 import { LAYOUT } from '../world/generator.js';
@@ -368,7 +369,7 @@ export class Game {
       grew = false;
       for (const n of nodes) {
         if (on.has(n)) continue;
-        for (const o of on) if (Math.hypot(n.x - o.x, n.y - o.y, n.z - o.z) <= 30) { on.add(n); grew = true; break; }
+        for (const o of on) if (linkOk(n, o, this.power.under)) { on.add(n); grew = true; break; }
       }
     }
     return on;
@@ -633,6 +634,13 @@ export class Game {
         const key = stockOf(cmd.item), units = unitsOf({ t: cmd.item, ...cmd });
         if (!((s.items[key] || 0) >= units - 0.051)) return this.fail('noItem');
         if (!(this.world.canBuild ? this.world.canBuild(cmd.x, cmd.z) : this.world.insideProperty(cmd.x, cmd.z))) return this.fail('outside');
+        // turbines keep 7 m apart so the blades never touch; a ground junction may be bolted to a pole
+        if (cmd.item === 'windrad' && s.placed.some((q) => q.t === 'windrad' && Math.hypot(q.x - cmd.x, q.z - cmd.z) < 7)) return this.fail('windClose');
+        let pole = null;
+        if (cmd.item === 'verteiler' && cmd.m) {
+          pole = s.placed.find((q) => q.t === 'strommast' && Math.hypot(q.x - cmd.x, q.z - cmd.z) < 0.3 && Math.abs(q.y - cmd.y) < 0.5);
+          if (!pole || s.placed.some((q) => q.m && q.t === 'verteiler' && Math.hypot(q.x - pole.x, q.z - pole.z) < 0.3)) return this.fail('occupied');
+        }
         let srOld = null, srChk = null;
         if (isSrad(cmd.item)) { // needs its whole field free; an own pit nearby is continued
           srOld = oldPit(s, cmd.item, cmd.x, cmd.z); srChk = srOld ? { ok: true, oy: srOld.oy, ry: srOld.ry } : fieldCheck({ t: cmd.item, ox: cmd.x, oz: cmd.z, yaw: cmd.yaw }, this.world, s.placed);
@@ -652,6 +660,7 @@ export class Game {
         if (p.t === 'bagger') { p.id = 1 + Math.floor(Math.random() * 1e9); p.ox = p.x; p.oy = p.y; p.oz = p.z; p.u = 0; p.len = 30; p.slope = 0; p.band = true; p.prop = true; p.on = false; p.acc = 0; p.nb = 0; p.np = 0; p.load = {}; }
         if (isSrad(p.t)) { sradInit(p, srChk, srOld); if (srOld) s.srPits = s.srPits.filter((o) => o !== srOld); }
         if (p.t === 'tbm') { p.ox = p.x; p.oy = p.y; p.oz = p.z; p.on = false; p.acc = 0; p.load = {}; }
+        if (pole) { p.m = 1; p.x = pole.x; p.y = pole.y; p.z = pole.z; }
         s.placed.push(p);
         this.emit({ type: 'placed', p, index: s.placed.length - 1 });
         return { ok: true, p };
@@ -672,6 +681,10 @@ export class Game {
         if (p.t === 'lore' && p.load && Object.values(p.load).some((v) => v > 0.01) && !cmd.auto) return this.fail('notEmpty');
         if (p.t === 'lok' && p.on) return this.fail('notEmpty');
         if (p.t === 'eimerzug' && !cmd.auto && p.load && Object.values(p.load).some((v) => v > 0.01)) return this.fail('notEmpty');
+        if (p.t === 'strommast') { // its junction comes off with it
+          const j = s.placed.findIndex((q) => q.m && q.t === 'verteiler' && Math.hypot(q.x - p.x, q.z - p.z) < 0.3 && Math.abs(q.y - p.y) < 0.5);
+          if (j >= 0) { this._dispatch({ type: 'unplace', index: j, auto: true }); cmd = { ...cmd, index: s.placed.indexOf(p) }; }
+        }
         if (p.cp) for (const q of s.placed) if (q.cp) q.cp = q.cp.filter((id) => id !== p.id);
         if (isSrad(p.t) && (p.lay > 0 || p.si > 0)) { if (!s.srPits) s.srPits = []; s.srPits.push({ t: p.t, ox: p.ox, oz: p.oz, oy: p.oy, ry: p.ry, yaw: p.yaw, lay: p.lay, q: p.q, si: p.si, goal: p.goal }); }
         s.placed.splice(cmd.index, 1);

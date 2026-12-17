@@ -1,6 +1,7 @@
 // Where the power cables run (pure logic). Overhead between poles, on the ground to devices and machines,
-// along the floor underground. Purely visual: the 30 m power rule is unchanged.
-export const KABEL = { short: 8, span: 16, poleH: 4.25, under: 1.5 };
+// along the floor underground. Which parts connect is decided in netz.js (same rules as the power grid).
+import { linkOk, feeds, rimFeeds, NETZ } from './netz.js';
+export const KABEL = { poleH: 4.25, wire: 0.34, level: 0.4 };
 const d3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 // nodes / machines: {t, x, y, z, on}. env: surface(x,z) = original terrain height, ground(x,z,yRef) = floor or null.
@@ -16,7 +17,9 @@ export function crosses(f, a, b, m = 0.6) {
   return t1 - t0 > 1e-6;
 }
 // shortest way from a to b around the fields (over their corners); straight if there is none
-export function route(a, b, fields) {
+export function route(a, b, all) {
+  const inside = (f, p) => { const q = f.toL(p.x, p.z); return Math.abs(q[0]) < f.v + 0.6 && Math.abs(q[1]) < f.l + 0.6; };
+  const fields = all.filter((f) => !inside(f, a) && !inside(f, b)); // (a cable to a turbine may of course reach it)
   if (!fields.some((f) => crosses(f, a, b))) return [a, b];
   const pts = [a, b];
   for (const f of fields) for (const [i, k] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) { const [x, z] = f.toW(i * (f.v + 1.3), k * (f.l + 1.3)); pts.push({ x, y: a.y, z }); }
@@ -30,12 +33,13 @@ export function route(a, b, fields) {
   const out = [b]; for (let i = from[1]; i !== 0; i = from[i]) out.unshift(pts[i]); out.unshift(a); return out;
 }
 
-export function planCables(nodes, machines, env, range = 30, fields = []) {
-  const spans = [], runs = [], poles = [], air = [], beside = new Map();
-  const under = (p) => p.y < env.surface(p.x, p.z) - KABEL.under;
-  const isPole = (p) => p.t === 'strommast', isGround = (p) => p.t === 'verteiler';
+export function planCables(nodes, machines, env, fields = []) {
+  const spans = [], runs = [], poles = [], air = [];
+  const under = (p) => p.y < env.surface(p.x, p.z) - NETZ.under;
+  const isPole = (p) => p.t === 'strommast' || p.t === 'mast', isGround = (p) => p.t === 'verteiler';
   const top = (p) => ({ x: p.x, y: p.y + (p.H || KABEL.poleH), z: p.z });
   const run = (a, b, on, thick) => {
+    if (Math.hypot(b.x - a.x, b.z - a.z) < 0.3 && Math.abs(b.y - a.y) < 1) return; // junction on its own pole
     const way = route(a, b, fields), pts = [];
     let y = a.y;
     for (let w = 1; w < way.length; w++) {
@@ -48,68 +52,57 @@ export function planCables(nodes, machines, env, range = 30, fields = []) {
     }
     runs.push({ pts, on, thick: !!thick, from: a, to: b });
   };
-  // a pole next to a device that is far from the next junction (one per device)
-  const poleFor = (p, towards) => {
-    if (isPole(p)) return p;
-    let m = beside.get(p); if (m) return m;
-    const L = Math.hypot(towards.x - p.x, towards.z - p.z) || 1, x = p.x + (towards.x - p.x) / L * 1.7, z = p.z + (towards.z - p.z) / L * 1.7, y = env.ground(x, z, p.y);
-    if (y == null || Math.abs(y - p.y) > 1.2) return null;
-    m = { t: 'mast', x, y, z }; beside.set(p, m); poles.push(m); return m;
-  };
+  const lines = [];
   const overhead = (a, b, on) => {
     const way = route(a, b, fields);
     let start = a;
-    for (let w = 1; w < way.length - 1; w++) { const y = env.ground(way[w].x, way[w].z, a.y); const m = { t: 'mast', x: way[w].x, y: y ?? a.y, z: way[w].z }; poles.push(m); line(start, m, on); start = m; }
-    line(start, b, on);
-  };
-  const line = (a, b, on) => {
-    const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / KABEL.span));
-    let prev = a;
-    for (let i = 1; i < n; i++) {
-      const t = i / n, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t, ref = a.y + (b.y - a.y) * t, y = env.ground(x, z, ref);
-      if (y == null || Math.abs(y - ref) > 1.5) continue; // a pit below: longer span instead of a pole in the hole
-      const m = { t: 'mast', x, y, z }; poles.push(m); spans.push({ a: top(prev), b: top(m), on }); prev = m;
+    for (let w = 1; w < way.length - 1; w++) { // a bend around a turbine or an excavator field
+      const y = env.ground(way[w].x, way[w].z, a.y), m = { t: 'mast', x: way[w].x, y: y ?? a.y, z: way[w].z }; poles.push(m); lines.push({ a: start, b: m, on }); start = m;
     }
-    spans.push({ a: top(prev), b: top(b), on });
+    lines.push({ a: start, b, on });
   };
-  // shortest tree per grid (every part hangs on one line), junctions preferred
+  // shortest tree per grid (every part hangs on one line), poles and junctions preferred
   const left = new Set(nodes);
   while (left.size) {
     const first = left.values().next().value, tree = [first]; left.delete(first);
     for (;;) {
       let best = null, bc = 1e9;
-      for (const a of tree) for (const b of left) { const d = d3(a, b); if (d > range) continue; const c = d * (isPole(a) || isPole(b) || isGround(a) || isGround(b) ? 1 : 1.5); if (c < bc) { bc = c; best = [a, b]; } }
+      for (const a of tree) for (const b of left) { if (!linkOk(a, b, under)) continue; const c = d3(a, b) * (isPole(a) || isPole(b) || isGround(a) || isGround(b) ? 1 : 1.5); if (c < bc) { bc = c; best = [a, b]; } }
       if (!best) break;
       const [a, b] = best, on = !!(a.on && b.on); tree.push(b); left.delete(b);
-      if (under(a) || under(b) || isGround(a) || isGround(b)) run(a, b, on); // ground junction: always on the ground
-      else if (isPole(a) && isPole(b)) overhead(a, b, on);
-      else if (d3(a, b) <= KABEL.short) run(a, b, on);
-      else {
-        const A = poleFor(a, b), B = poleFor(b, a);
-        if (!A || !B) { run(a, b, on); continue; }
-        if (A !== a) run(a, A, on);
-        if (B !== b) run(b, B, on);
-        overhead(A, B, on);
-      }
+      if (isPole(a) && isPole(b) && !under(a) && !under(b)) overhead(a, b, on);
+      else run(a, b, on);
     }
   }
-  // machines: a thick trailing cable from the nearest part of the grid
+  // machines: a thick cable from the nearest part that can feed them
   for (const [k, m] of machines.entries()) {
+    const ok = m.air ? rimFeeds : feeds;
+    let best = null, bd = 1e9;
+    for (const n of nodes) { const d = d3(n, m); if (d < bd && ok(n, m, under)) { bd = d; best = n; } }
+    if (!best) continue;
     if (m.air) { // excavator: a tall mast at the field edge, from there the cable hangs through the air to the machine
       const y = env.ground(m.air.x, m.air.z, m.y) ?? m.y, mast = { t: 'mast', x: m.air.x, y, z: m.air.z, H: m.air.H, h: m.air.H };
-      let best = null, bd = range;
-      for (const n of nodes) { const d = d3(n, m); if (d <= bd) { bd = d; best = n; } }
-      if (!best) continue;
       poles.push(mast);
-      if (isPole(best)) overhead(best, mast, !!best.on); else run(best, mast, !!best.on, true);
+      if (isPole(best) && !under(best)) overhead(best, mast, !!best.on); else run(best, mast, !!best.on, true);
       air.push({ i: k, at: top(mast), on: !!best.on });
-      continue;
-    }
-    let best = null, bd = range;
-    for (const n of nodes) { const d = d3(n, m); if (d <= bd) { bd = d; best = n; } }
-    if (best) run(best, m, !!best.on, true);
+    } else run(best, m, !!best.on, true);
   }
-  return { spans, runs, poles, air };
+  // crossarms: every pole turns one towards its line; lines from another direction get a second one below
+  const arms = new Map(), key = (m) => m.x + ',' + m.z;
+  const levelFor = (m, a) => {
+    let L = arms.get(key(m)); if (!L) { L = []; arms.set(key(m), L); }
+    let l = L.find((q) => Math.abs(Math.atan2(Math.sin(2 * (a - q.a)), Math.cos(2 * (a - q.a)))) / 2 < 0.45);
+    if (!l) { l = { a, m, k: L.length }; L.push(l); }
+    return l;
+  };
+  for (const s of lines) { const a = Math.atan2(s.b.z - s.a.z, s.b.x - s.a.x); s.A = levelFor(s.a, a); s.B = levelFor(s.b, a); s.dir = a; }
+  for (const s of lines) {
+    const end = (l, side) => { const ux = -Math.sin(l.a), uz = Math.cos(l.a), g = Math.sign(ux * -Math.sin(s.dir) + uz * Math.cos(s.dir)) || 1, t = top(l.m); return { x: t.x + ux * KABEL.wire * side * g, y: t.y - l.k * KABEL.level, z: t.z + uz * KABEL.wire * side * g }; };
+    for (const side of [-1, 1]) spans.push({ a: end(s.A, side), b: end(s.B, side), on: s.on });
+  }
+  for (const m of [...nodes.filter((n) => n.t === 'strommast'), ...poles]) if (!arms.has(key(m))) arms.set(key(m), [{ a: Math.PI / 2, m, k: 0 }]);
+  const list = [...arms.values()].flat().map((l) => { const t = top(l.m); return { x: t.x, y: t.y - l.k * KABEL.level, z: t.z, ux: -Math.sin(l.a), uz: Math.cos(l.a) }; });
+  return { spans, runs, poles, air, arms: list };
 }
 
 // is a ground cable or an automatic pole in the way of a dig at x,y,z with radius R?

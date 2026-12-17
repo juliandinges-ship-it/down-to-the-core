@@ -12,7 +12,7 @@ import { planCables, KABEL } from './kabel.js';
 import { NODE_TYPES, DEMAND } from './power.js';
 import { drawCables, makeAirCable } from '../render/kabel.js';
 import { AIR } from '../render/srad.js';
-import { isSrad, SRAD, fieldCheck, oldPit, fieldLoop, toWorld, toLocal, sradOut, poseOf, fieldHalf } from './srad.js';
+import { isSrad, SRAD, fieldCheck, oldPit, fieldLoop, toWorld, toLocal, sradOut, fieldHalf } from './srad.js';
 import { RAIL, isTrack, isVehicle, openEnds, placeFrom, pieceLen, pointAt, nearest, connectedTrack, buildNet, railLeg, railLegTo } from './rails.js';
 import { ports, capOf, PIT_REACH, PIT_DOCK, HOPPER_REACH, HOPPER_DOCK, MERGE_REACH, MERGE_DOCK, LAGER_REACH, LAGER_DOCK, HOPPER_TOP, TOP_DOCK } from './logistics.js';
 const LIFT_EDGE = 1.15; // a belt leaving a lift top starts this far from the shaft centre
@@ -281,6 +281,12 @@ export class Builder {
       h = up ? Math.max(1.0, up.t + 0.08) : 2.4;
     }
     let yaw = it.id === 'leiter' ? camYaw : camYaw + this.rot;
+    let onPole = null;
+    if (it.id === 'verteiler') {
+      const taken = (m) => this.game.s.placed.some((q) => q.m && q.t === 'verteiler' && Math.hypot(q.x - m.x, q.z - m.z) < 0.3);
+      onPole = this.game.s.placed.find((m) => m.t === 'strommast' && Math.hypot(m.x - aim.x, m.z - aim.z) < 1.2 && Math.abs(m.y - aim.y) < 1.5 && !taken(m)) || null;
+      if (onPole) { aim = { ...aim, x: onPole.x, y: onPole.y + 0.02, z: onPole.z, n: [0, 1, 0] }; yaw = camYaw + Math.PI + this.rot; }
+    }
     if (it.id === 'lager') { const sn = this.siloSnap(aim); if (sn) { aim = { ...aim, x: sn.x, z: sn.z }; yaw = sn.yaw + Math.round((yaw - sn.yaw) / (Math.PI / 2)) * Math.PI / 2; } this.dockPt = sn ? { x: sn.x, y: aim.y, z: sn.z } : null; }
     // hopper: snaps to belt starts, free belt ends and (with a stand of the right height) to any point along a belt
     let lgS = 0;
@@ -320,18 +326,19 @@ export class Builder {
     const legsOk = it.id !== 'eimerzug' || this.eimerLegsOk(aim.x, aim.y, aim.z, yaw);
     if (this.rails && (isTrack(it.id) || isVehicle(it.id))) return this.updateRail(it, count, aim, camYaw, px, py, pz);
     const own = this.canBuild(aim.x, aim.z);
-    const free = this.game.s.placed.every((p) => (it.id === 'lager' && (p.t === 'band' || isTrack(p.t) || isVehicle(p.t))) || Math.hypot(p.x - aim.x, p.z - aim.z) > 0.45 || Math.abs(p.y - aim.y) > 1); // (a silo may stand over a belt or track)
+    const windClose = it.id === 'windrad' && this.game.s.placed.some((p) => p.t === 'windrad' && Math.hypot(p.x - aim.x, p.z - aim.z) < 7);
+    const free = this.game.s.placed.every((p) => p === onPole || (it.id === 'lager' && (p.t === 'band' || isTrack(p.t) || isVehicle(p.t))) || Math.hypot(p.x - aim.x, p.z - aim.z) > 0.45 || Math.abs(p.y - aim.y) > 1); // (a silo may stand over a belt or track)
     // depth rules: wind turbines only outside, geothermal plants only where the rock is hot
     const depthHere = this.grid.heightAt(aim.x, aim.z) - aim.y;
     const depthOk = (it.id === 'windrad' || it.id === 'solar') ? depthHere < 2.5 : it.id === 'geothermie' ? depthHere >= 1000 : true;
     const standOk = it.id !== 'trichter' || !lgS || this.grid.solid(aim.x, aim.y - 0.02 - lgS - 0.12, aim.z);
     const need = it.id === 'becherwerk' ? 3 : 1;
-    this.valid = floor && reach && own && free && count >= need - 0.051 && liftShaft && depthOk && legsOk && standOk && !bwFail;
-    this.reason = count <= 0 ? 'noItem' : count < need - 0.051 ? 'noMetres' : !own ? 'buildArea' : !liftShaft ? 'noShaft' : !depthOk ? ((it.id === 'windrad' || it.id === 'solar') ? 'onlySurface' : 'tooShallow') : !floor ? 'notFloor' : !legsOk ? 'noLegs' : !standOk ? 'noStand' : bwFail ? bwFail : !reach ? 'tooFar' : !free ? 'occupied' : '';
-    if (!this.ghost || this.ghostType !== it.id || ((it.id === 'stuetze' || it.id === 'becherwerk' || it.id === 'trichter') && Math.abs(this.ghostH - h) > 0.05)) {
+    this.valid = floor && reach && own && free && count >= need - 0.051 && liftShaft && depthOk && legsOk && standOk && !bwFail && !windClose;
+    this.reason = windClose ? 'windClose' : count <= 0 ? 'noItem' : count < need - 0.051 ? 'noMetres' : !own ? 'buildArea' : !liftShaft ? 'noShaft' : !depthOk ? ((it.id === 'windrad' || it.id === 'solar') ? 'onlySurface' : 'tooShallow') : !floor ? 'notFloor' : !legsOk ? 'noLegs' : !standOk ? 'noStand' : bwFail ? bwFail : !reach ? 'tooFar' : !free ? 'occupied' : '';
+    if (!this.ghost || this.ghostType !== it.id || !!this.ghostM !== !!onPole || ((it.id === 'stuetze' || it.id === 'becherwerk' || it.id === 'trichter') && Math.abs(this.ghostH - h) > 0.05)) {
       this.clearGhost();
-      this.ghost = buildPlaceable(this.scene, it.id, { ghostMat: this.ghostOk, h, lg: it.id === 'trichter' ? lgS : undefined, len: it.id === 'becherwerk' ? bwLen : undefined });
-      this.ghostType = it.id; this.ghostH = h;
+      this.ghost = buildPlaceable(this.scene, it.id, { ghostMat: this.ghostOk, h, lg: it.id === 'trichter' ? lgS : undefined, len: it.id === 'becherwerk' ? bwLen : undefined, m: onPole ? 1 : 0 });
+      this.ghostType = it.id; this.ghostH = h; this.ghostM = !!onPole;
     }
     this.ghost.setEnabled(true);
     const gy = liftTop !== null ? liftTop : aim.y - 0.02;
@@ -340,7 +347,7 @@ export class Builder {
     if (it.id === 'grubenlampe') { orientToNormal(this.ghost, aim.n); this.ghost.position.set(aim.x, aim.y, aim.z); }
     const gm = this.valid ? this.ghostOk : this.ghostBad;
     this.paintGhost(this.ghost, gm);
-    this.target = { item: it.id, x: aim.x, y: it.id === 'grubenlampe' ? aim.y : gy, z: aim.z, yaw, h: it.id === 'grubenlampe' ? encodeNormal(aim.n) : h, ...(it.id === 'becherwerk' ? { len: bwLen, h: 0 } : {}), ...(it.id === 'trichter' && lgS > 0 ? { lg: lgS, h: 0 } : {}) };
+    this.target = { item: it.id, ...(onPole ? { m: 1 } : {}), x: aim.x, y: it.id === 'grubenlampe' ? aim.y : onPole ? onPole.y : gy, z: aim.z, yaw, h: it.id === 'grubenlampe' ? encodeNormal(aim.n) : h, ...(it.id === 'becherwerk' ? { len: bwLen, h: 0 } : {}), ...(it.id === 'trichter' && lgS > 0 ? { lg: lgS, h: 0 } : {}) };
   }
 
   // which placed object is aimed at (for picking up) → this.hoverIndex
@@ -862,22 +869,25 @@ export class Builder {
   updateCables() {
     const s = this.game.s, live = this.game.powerNodes ? this.game.powerNodes() : new Set(), grid = this.grid;
     const under = (p) => p.y < grid.heightAt(p.x, p.z) - KABEL.under;
-    const nodes = s.placed.filter((p) => NODE_TYPES.has(p.t)).map((p) => ({ t: p.t, x: p.x, y: p.y, z: p.z, on: live.has(p), h: p.t === 'verteiler' || p.t === 'strommast' ? 1.0 : CABLE_H[p.t] || 0.6 }));
-    const machines = s.placed.filter((p) => DEMAND[p.t] && p.t !== 'lok').map((p) => {
-      if (!isSrad(p.t)) return { t: p.t, x: p.x, y: p.y, z: p.z, h: 0.5 };
+    const nodes = s.placed.filter((p) => NODE_TYPES.has(p.t)).map((p) => ({ t: p.t, x: p.x, y: p.y, z: p.z, m: p.m, on: live.has(p), h: p.t === 'verteiler' || p.t === 'strommast' ? 1.0 : CABLE_H[p.t] || 0.6 }));
+    const users = s.placed.filter((p) => DEMAND[p.t] && p.t !== 'lok');
+    const machines = users.map((p) => {
+      // same point the power rule looks at (game.js, logistics.js, srad.js)
+      if (!isSrad(p.t)) return { t: p.t, x: p.ox ?? p.x, y: (p.oy ?? p.y) + (p.t === 'becherwerk' ? p.len || 0 : 0), z: p.oz ?? p.z, h: 0.5 };
       // excavator: tall mast at the field edge, on the side away from the belt
-      const S = SRAD[p.t], u = toLocal(p, sradOut(p).x, sradOut(p).z), side = u[0] > 0 ? -1 : 1, [x, z] = toWorld(p, side * (fieldHalf(p.t)[0] + 1.6), 0);
-      return { t: p.t, x: p.ox, y: p.oy, z: p.oz, air: { x, z, H: AIR[p.t] + 1.5 } };
+      const u = toLocal(p, sradOut(p).x, sradOut(p).z), side = u[0] > 0 ? -1 : 1, [x, z] = toWorld(p, side * (fieldHalf(p.t)[0] + 1.6), 0), o = sradOut(p);
+      return { t: p.t, x: o.x, y: o.y, z: o.z, air: { x, z, H: AIR[p.t] + 1.5 } };
     });
     const sig = JSON.stringify([nodes.map((n) => [n.x, n.y, n.z, n.on]), machines.map((m) => [m.x, m.y, m.z])]);
     // redo it when the picture changes or the ground under a cable or pole has been dug away
     if (sig === this._cableSig && !(this._cableFeet || []).some((p) => !grid.solid(p.x, p.y - 0.15, p.z))) return;
     this._cableSig = sig;
     const env = { surface: (x, z) => grid.heightAt(x, z), ground: (x, z, ref) => { const h = grid.raycast(x, ref + 1.4, z, 0, -1, 0, 9, 0.06); return h ? h.y : null; } };
-    const fields = s.placed.filter((p) => isSrad(p.t)).map((p) => { const [v, l] = fieldHalf(p.t); return { toL: (x, z) => toLocal(p, x, z), toW: (a, b) => toWorld(p, a, b), v, l }; });
-    const plan = planCables(nodes, machines, env, 30, fields);
+    const fields = s.placed.filter((p) => isSrad(p.t)).map((p) => { const [v, l] = fieldHalf(p.t); return { toL: (x, z) => toLocal(p, x, z), toW: (a, b) => toWorld(p, a, b), v, l }; })
+      .concat(s.placed.filter((p) => p.t === 'windrad').map((p) => ({ toL: (x, z) => [x - p.x, z - p.z], toW: (a, b) => [p.x + a, p.z + b], v: 0.5, l: 0.5 })));
+    const plan = planCables(nodes, machines, env, fields);
     for (const c of this.airCables || []) c.cable.dispose();
-    this.airCables = plan.air.map((a) => ({ p: s.placed.filter((p) => DEMAND[p.t] && p.t !== 'lok')[a.i], at: a.at, cable: makeAirCable(this.scene, a.on) }));
+    this.airCables = plan.air.map((a) => ({ p: users[a.i], at: a.at, cable: makeAirCable(this.scene, a.on) }));
     this.syncAirCables();
     // what lies on the ground may not be dug away (the excavator's own cable is left out)
     this.game.cableRuns = plan.runs; this.game.cablePoles = plan.poles;
@@ -890,7 +900,8 @@ export class Builder {
     this.col.push(...this.poleCols);
   }
   syncAirCables() {
-    for (const c of this.airCables || []) { const p = c.p, A = poseOf(p), [x, z] = toWorld(p, 0, A.z); c.cable.set(c.at, { x, y: A.y + AIR[p.t], z }); }
+    // the cable ends exactly at the tip of the mast on the machine (also when it leans on the ramp)
+    for (const c of this.airCables || []) { const o = this.objs.find((q) => q.p === c.p); if (o && o.node.metadata.tip) c.cable.set(c.at, o.node.metadata.tip()); }
   }
   generatorNear(px, py, pz) {
     const s = this.game.s.placed;

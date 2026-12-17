@@ -4,6 +4,7 @@
 // Consumers ask for power every tick (powerUse). Order of supply: free power (wind, geothermal) →
 // batteries → coal generators. Surplus free power charges the batteries.
 
+import { linkOk, feeds, rimFeeds, isUnder } from './netz.js';
 export const POWER = {
   range: 30,
   gen: 15,            // kW per coal generator (with fuel)
@@ -31,7 +32,7 @@ export function windAt(t) {
 }
 
 export class Power {
-  constructor(game) { this.game = game; this.grids = []; this.sig = ''; this.t = 0; this.wind = windAt(0); this.fail = 'noPower'; }
+  constructor(game) { this.game = game; this.grids = []; this.sig = ''; this.t = 0; this.wind = windAt(0); this.fail = 'noPower'; this.under = (p) => isUnder(game.world, p); }
 
   nodes() { return this.game.s.placed.filter((p) => NODE_TYPES.has(p.t)); }
   // connected groups of nodes
@@ -44,7 +45,7 @@ export class Power {
     for (const n of nodes) {
       if (seen.has(n)) continue;
       const g = { nodes: [n], used: 0, cap: 0, keys: new Set(), last: 0 }; seen.add(n);
-      for (let i = 0; i < g.nodes.length; i++) for (const m of nodes) if (!seen.has(m) && dist(g.nodes[i], m) <= POWER.range) { seen.add(m); g.nodes.push(m); }
+      for (let i = 0; i < g.nodes.length; i++) for (const m of nodes) if (!seen.has(m) && linkOk(g.nodes[i], m, this.under)) { seen.add(m); g.nodes.push(m); }
       grids.push(g);
     }
     // keep last frame's usage where the grid is (roughly) the same
@@ -88,14 +89,20 @@ export class Power {
       g.used = 0; g.keys = new Set();
     }
   }
-  gridAt(x, y, z) {
-    let best = null, bd = POWER.range + 1e-6;
-    for (const g of this.grids) for (const n of g.nodes) { const d = Math.hypot(n.x - x, n.y - y, n.z - z); if (d <= bd) { bd = d; best = g; } }
+  // mode: 'tool' (hand tools, loco: 30 m as before), 'rim' (bucket-wheel excavator), otherwise a ground cable
+  gridAt(x, y, z, mode = 'tool') {
+    let best = null, bd = 1e9;
+    const m = { x, y, z };
+    for (const g of this.grids) for (const n of g.nodes) {
+      const d = Math.hypot(n.x - x, n.y - y, n.z - z);
+      if (d < bd && (mode === 'tool' ? d <= POWER.range : mode === 'rim' ? rimFeeds(n, m, this.under) : feeds(n, m, this.under))) { bd = d; best = g; }
+    }
     return best;
   }
   // a consumer asks for kw at a position; returns the grid or null (this.fail = 'noPower' | 'lowPower')
   use(key, x, y, z, kw) {
-    const g = this.gridAt(x, y, z);
+    const t = typeof key === 'object' && key ? key.t : key;
+    const g = this.gridAt(x, y, z, t === 'tool' || t === 'lok' ? 'tool' : t === 'srad_a' || t === 'srad_b' ? 'rim' : 'cable');
     if (!g || g.cap <= 0) { this.fail = 'noPower'; return null; }
     if (g.keys.has(key)) return g;
     if (g.used + kw > g.cap + 1e-6) { this.fail = 'lowPower'; return null; }

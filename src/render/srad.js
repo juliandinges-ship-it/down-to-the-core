@@ -375,6 +375,12 @@ export function buildSrad(scene, p) {
     st.run += ((run ? 1 : 0) - st.run) * Math.min(1, dt * (run ? 0.9 : 0.6)); if (!run && st.run < 0.004) st.run = 0; // läuft langsam an und aus
     const work = run && (p.si > 0 || p.lay > 0); st.flow += ((work && A.cut ? 1 : 0) - st.flow) * Math.min(1, dt * 0.7);
     if (eye < 90) m.drive(A.z); m.root.position.set(0, A.y, A.z); m.root.rotation.x = A.pitch; m.pose(A.yaw, A.luff);
+    { // the discharge arm lifts and lowers so it stays just above the pit belt, also while the machine is on the ramp
+      const chain = []; for (let n = m.arm; n && chain.length < 8; n = n.parent) chain.unshift(n); for (const n of chain) n.computeWorldMatrix(true);
+      const len = SPECS[t].dl + 0.3, y = BABYLON.Vector3.TransformCoordinates(V(0, 0, -len), m.arm.getWorldMatrix()).y;
+      m.arm.rotation.x = Math.max(-0.15, Math.min(0.65, m.arm.rotation.x + (st.by + 1.3 - y) / len * (st.lifted ? Math.min(1, dt * 2.5) : 1)));
+      st.lifted = st.lay >= 0;
+    }
     const seen = eye < 150; if (m.root.isEnabled() !== seen) m.root.setEnabled(seen); m.fine(eye < 42);
     // Band auf der Sohle sinkt am Ende jeder Scheibe mit
     const by = fl + 0.62; if (st.lay !== p.lay) { if (st.lay < 0) st.by = by; st.lay = p.lay; } st.by += Math.max(-dt * 0.5, Math.min(dt * 0.5, by - st.by)); if (Math.abs(by - st.by) > 4) st.by = by;
@@ -416,7 +422,7 @@ export function buildSrad(scene, p) {
     return [{ pos: TC(V(0, b.y + 0.3, b.z), W), dir: TN(V(0, -Math.sin(0.42), Math.cos(0.42)), W).normalize() }, { pos: TC(V(c.x, c.y, c.z + 0.3), U), dir: TN(V(0, -0.5, 0.87), U).normalize() }]; };
   const glows = () => { const [x1, z1] = toWorld(p, S.beltV + 0.4, S.zT), [x2, z2] = toWorld(p, S.outV + 0.8, S.zT), [x3, z3] = toWorld(p, S.beltV + 0.3, 0); return [{ x: x1, y: st.by + 1.4, z: z1 }, { x: x2, y: p.ry + 1.9, z: z2 }, { x: x3, y: st.by + 1.6, z: z3 }]; };
   const frames = () => { for (const n of [root, m.root, m.sup, m.boom]) n.computeWorldMatrix(true); return { sup: m.sup.getWorldMatrix().m, boom: m.boom.getWorldMatrix().m }; };
-  root.metadata = { sync, frames, machine: m, seat: m.seat, pose: () => ({ yaw: m.sup.rotation.y, luff: -m.boom.rotation.x }), wheelAt: () => m.wheel.getAbsolutePosition(), st, night, spots, lights, glows };
+  root.metadata = { sync, frames, tip: () => { for (const n of [root, m.root, m.sup]) n.computeWorldMatrix(true); return BABYLON.Vector3.TransformCoordinates(V(0, AIR[t] - m.sup.position.y, 0), m.sup.getWorldMatrix()); }, machine: m, seat: m.seat, pose: () => ({ yaw: m.sup.rotation.y, luff: -m.boom.rotation.x }), wheelAt: () => m.wheel.getAbsolutePosition(), st, night, spots, lights, glows };
   sync(0, null, null);
   return root;
 }

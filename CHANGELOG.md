@@ -27,6 +27,13 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.152 – Kabel-Regeln und Bagger-Feinschliff
+- **Masten:** Querträger drehen sich mit der Leitung, bei Abzweigen gibt es einen zweiten darunter; jedes Kabel endet auf einem Isolator
+- **5-m-Regel:** Bodenkabel reichen über Tage 5 m (unter Tage 30 m). Für weitere Strecken Strommasten bauen (keine automatischen Hilfsmasten mehr)
+- **Bodenverteiler am Mast:** beim Bauen auf einen Mast zielen; wird der Mast abgebaut, kommt der Verteiler ins Lager zurück
+- **Schaufelradbagger:** braucht einen Strommast in 30 m; das Luftkabel bleibt auch auf der Rampe an der Mastspitze; der Abwurfausleger hebt und senkt sich über dem Grubenband
+- **Windräder:** neue brauchen 7 m Abstand (vorhandene bleiben); Leitungen machen einen Bogen um die Türme
+
 ### 0.5.151 – Strom neu: Modelle und Kabel
 - **Neue Modelle:** Windrad (Rohrturm), Akku-Speicher, Verteiler und Generator
 - **Bodenverteiler:** der bisherige Verteiler; Geräte und Maschinen hängen mit Bodenkabeln daran

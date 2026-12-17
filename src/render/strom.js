@@ -124,20 +124,24 @@ function akku(K) {
   for (const x of [-0.45, 0.45]) for (const z of [-0.26, 0.26]) boltY(x, 1.505, z, 0.035);
 }
 // ---------------------------------------------------------------- junction box on a post
-// wooden pole with crossarm and insulators; `at` moves it into place
+// wooden pole; `at` moves it into place. The crossarms are separate (they turn with the lines, see render/kabel.js).
 export function pole(G, at, H = 4.25) {
   taper(G, 'wood', 0.12, 0.085, 0, H + 0.12, at([0, 0, 0])[0], at([0, 0, 0])[2], 10, at([0, 0, 0])[1]);
-  const b = (mat, w, h, d, x, y, z) => G.box(mat, w, h, d, ...at([x, y, z]), id, 0.008);
-  b('woodDark', 0.86, 0.09, 0.09, 0, H - 0.07, 0); b('frame', 0.27, 0.06, 0.27, 0, 0.45, 0);
-  for (const x of [-0.34, 0.34]) { b('dark', 0.03, 0.08, 0.03, x, H, 0); b('whiteDark', 0.07, 0.06, 0.07, x, H + 0.04, 0); }
-  bar(G, 'woodDark', at([-0.3, H - 0.09, 0]), at([0, H - 0.4, 0]), 0.035); bar(G, 'woodDark', at([0.3, H - 0.09, 0]), at([0, H - 0.4, 0]), 0.035);
+  G.box('frame', 0.27, 0.06, 0.27, ...at([0, 0.45, 0]), id, 0.008);
 }
-function verteiler(K) {
-  const { G, box, ghost } = K, z = 0.17, low = true;
-  box('concrete', 0.4, 0.07, 0.4, 0, 0.035, 0, 0.015); G.cyl('frame', 0.09, 1.0, 0, 0.55, 0, id, 12, UP);
-  box('paint', 0.34, 0.42, 0.16, 0, 1.1, z - (low ? 0.17 : 0), 0.018);
-  const f = low ? 0.085 : z + 0.083;
-  box('frame', 0.4, 0.03, 0.22, 0, 1.325, z - (low ? 0.17 : 0), 0.008);
+// crossarm with two insulators; p = {x, y (wire height), z, ux, uz (direction of the arm)}
+export function arm(G, p) {
+  const at = (u, y) => [p.x + p.ux * u, p.y + y, p.z + p.uz * u];
+  bar(G, 'woodDark', at(-0.43, -0.09), at(0.43, -0.09), 0.09);
+  for (const u of [-0.34, 0.34]) { bar(G, 'dark', at(u, -0.06), at(u, -0.01), 0.03); bar(G, 'whiteDark', at(u, -0.025), at(u, 0.025), 0.065); }
+  for (const u of [-0.3, 0.3]) bar(G, 'woodDark', at(u, -0.11), at(u * 0.25, -0.36), 0.035);
+}
+function verteiler(K, mounted) {
+  const { G, box, ghost } = K, low = !mounted, z = 0.17; // on a pole the box sits in front of it, otherwise on its own post
+  if (low) { box('concrete', 0.4, 0.07, 0.4, 0, 0.035, 0, 0.015); G.cyl('frame', 0.09, 1.0, 0, 0.55, 0, id, 12, UP); }
+  box('paint', 0.34, 0.42, 0.16, 0, 1.1, (mounted ? 0.19 : 0), 0.018);
+  const f = mounted ? 0.19 + 0.085 : 0.085;
+  box('frame', 0.4, 0.03, 0.22, 0, 1.325, (mounted ? 0.19 : 0), 0.008);
   box('dark', 0.28, 0.36, 0.01, 0, 1.095, f, 0.003); box('paint', 0.265, 0.345, 0.012, 0, 1.095, f + 0.006, 0.004);
   box('dark', 0.015, 0.06, 0.02, 0.085, 1.09, f + 0.02, 0.003);
   G.cyl('ledPaint', 0.035, 0.012, -0.075, 1.21, f + 0.016, id, 10, ALONG);
@@ -174,10 +178,10 @@ function generator(K) {
   G.cyl('led', 0.028, 0.012, 0.26, 0.46, 0.406, id, 10, ALONG); G.cyl('lampRed', 0.036, 0.03, 0.42, 0.47, 0.412, id, 10, ALONG);
   if (!ghost) { bar(G, 'black', [0.44, 0.3, 0.33], [0.42, 0.28, 0.17], 0.028); bar(G, 'black', [-0.1, 0.45, 0.19], [-0.1, 0.62, 0.24], 0.025); }
 }
-export function buildStrom(scene, type, ghost) {
+export function buildStrom(scene, type, ghost, mounted = false) {
   const K = kit(ghost); K.ghost = !!ghost;
   if (type === 'windrad') return windrad(scene, K, ghost);
-  ({ akku, verteiler, generator, strommast: (k) => pole(k.G, id) })[type](K);
+  ({ akku, verteiler, generator, strommast: (k) => { pole(k.G, id); if (ghost) arm(k.G, { x: 0, y: 4.25, z: 0, ux: 1, uz: 0 }); } })[type](K, mounted);
   const root = new BABYLON.TransformNode('pl_' + type, scene);
   for (const m of emit(scene, fold(K.G), root, ghost, type + '_')) if (!ghost && m.name.endsWith('lack') && type !== 'verteiler') addCaster(m);
   root.metadata = { cableY: type === 'generator' ? 0.6 : type === 'akku' ? 1.4 : type === 'strommast' ? 4.25 : 1.2 };
