@@ -1068,7 +1068,7 @@ async function buildGame(state) {
     const aimed = !lockE && !builder.active && builder.hoverIndex >= 0 ? s.placed[builder.hoverIndex] : null, siloAim = !pushCart && aimed && aimed.t === 'lager' && Math.hypot(aimed.x - ctrl.x, aimed.z - ctrl.z) < 5;
     const railI = !siloAim && !lockE && !callLift && genI < 0 && tbmI < 0 && !builder.active && (pushCart || !near) ? (pushCart ? s.placed.indexOf(pushCart) : builder.nearPlaced(['lore', 'lok'], ctrl.x, ctrl.y, ctrl.z, 2.0)) : -1;
     const railV = railI >= 0 ? s.placed[railI] : null;
-    let railAct = null, railTip = false;
+    let railAct = null, railTip = false, railDump = -1;
     if (railV) {
       const train = rails.consist(railV), loco = train.find((w) => w.t === 'lok' && w.on);
       if (railV.t === 'lok') {
@@ -1079,7 +1079,14 @@ async function buildGame(state) {
         const ld = railLoad(railV.load);
         // E = push / let go, Q = tip out (separate keys, nothing is tipped by accident)
         if (pushCart) { pr.push([K('interact'), t('cartRelease')]); railAct = 'release'; }
-        else if (!loco && rails.onTrack(railV) && !barrowHeld) { pr.push([K('interact'), t('cartPush')]); railAct = 'push'; }
+        else {
+          // carrying something: E empties it into the cart, Shift+E pushes instead
+          const src = game.held() ? game.held().load : s.carry; let carried = 0; for (const k in src) carried += src[k];
+          const fill = carried > 0.001 && ld < RAIL.cartCap - 0.01, push = !loco && rails.onTrack(railV) && !barrowHeld;
+          if (fill) pr.push([K('interact'), `${t('dumpIntoCart')} (${fmtKg(carried)})`]);
+          if (push) pr.push([fill ? K('sprint') + '+' + K('interact') : K('interact'), t('cartPush')]);
+          if (fill && !(push && input.down('sprint'))) railDump = railI; else if (push) railAct = 'push';
+        }
         if (ld > 0.01 && rails.dumpTarget(railV)) { pr.push([K('action2'), t('cartTip')]); railTip = true; }
         pr.push(['ℹ', `${tn(PLACEABLES.find((x) => x.id === 'lore').name)}: ${fmtKg(ld)} / ${fmtKg(RAIL.cartCap)}${ld >= RAIL.cartCap - 0.1 ? ' · ' + t('cartFull') : ''}`]);
       }
@@ -1093,7 +1100,7 @@ async function buildGame(state) {
       pushPrev = [ctrl.x, ctrl.z];
       if (Math.hypot(ctrl.x - pushCart.x, ctrl.z - pushCart.z) > 2.8 || Math.abs(ctrl.y - pushCart.y) > 1.5 || !s.placed.includes(pushCart) || barrowHeld || builder.active) { pushCart = null; pushPrev = null; }
     }
-    let dumpI = -1, gateI = -1;
+    let dumpI = railDump, gateI = -1;
     const logiI = !lockE && !callLift && genI < 0 && tbmI < 0 && !railV && !builder.active ? siloAim ? builder.hoverIndex : builder.nearPlaced(['trichter', 'lager', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'teiler', 'zusammen', 'becherwerk', 'bagger'], ctrl.x, ctrl.y, ctrl.z) : -1;
     // the excavator's ladder: up, down; its menu from anywhere on board
     const ladO = playing && !srRide && !srDeck && !builder.active && !lockE ? builder.objs.find((o) => o.p && isSrad(o.p.t) && o.node.metadata && o.node.metadata.frames && Math.hypot(o.p.x - ctrl.x, o.p.z - ctrl.z) < 7 && nearLadder(o.p.t, o.node.metadata.frames().sup, ctrl.x, ctrl.y, ctrl.z)) : null;

@@ -27,6 +27,9 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.168 – Eimer in die Lore schütten
+- **E an der Lore** leert Eimer, Schubkarre oder Hände hinein (bis 500 kg). Wer etwas trägt und trotzdem schieben will: **Shift+E**
+
 ### 0.5.167 – Eimer ohne Zacken
 - **Behoben:** Die Erde im Eimer (klein und groß) ragte unten durch die Wand – man sah einen braunen Unterteil mit gezacktem Rand
 
