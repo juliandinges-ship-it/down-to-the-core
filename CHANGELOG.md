@@ -27,6 +27,9 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.157 – Elektrokran mit 400 kg
+- Der Elektrokran hat jetzt einen größeren Eimer mit 400 kg (Handkurbel bleibt bei 200 kg)
+
 ### 0.5.156 – Eimerzug als Kran, neu: Elektrokran
 - **Eimerzug:** kein A-Gestell mehr, sondern ein Schwenkmast mit Handkurbel, der nur auf einer Seite steht; der Eimer hängt 1,7 m davor. Beim Bauen auf den Fuß zielen. Vorhandene Eimerzüge werden zum Schwenkmast
 - **Neu: Elektrokran** (900 €, ⚡ 4 kW): Gitterausleger, Eimer 2,5 m vor dem Mast, für breite Gruben. E = fährt selbst hoch, Q = fährt selbst runter; ohne Strom bleibt er stehen

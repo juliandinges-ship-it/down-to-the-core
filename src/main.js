@@ -1,4 +1,5 @@
 // Down to the Core – entry point (Babylon.js, browser). Wires world, player, UI and game state.
+import { kranCap } from './game/kran.js';
 import { RARITY } from './data/fundstuecke.js';
 import { makeGenerator, LAYOUT, setPropertyLevel } from './world/generator.js';
 import { VoxelGrid } from './world/voxel.js';
@@ -1001,10 +1002,10 @@ async function buildGame(state) {
     eimerSticky = ez ? ez.o : null;
     eimerCmd = { o: null, dir: 0 };
     if (ez) {
-      const ep = ez.p, el = loadSum(ep.load || {}), room = 200 - el, srcE = game.held() ? game.held().load : s.carry, carE = loadSum(srcE);
+      const ep = ez.p, el = loadSum(ep.load || {}), cap = kranCap(ep), room = cap - el, srcE = game.held() ? game.held().load : s.carry, carE = loadSum(srcE);
       const eDown = input.down('interact'), qDown = input.down('action2');
       eimerHoldE = eDown ? eimerHoldE + dt : 0; eimerHoldQ = qDown ? eimerHoldQ + dt : 0;
-      pr.push(['ℹ', `${t('eimerState')}: ${fmtKg(el)} / 200 kg · ${Math.round(-(ep.by || 0))} m`]);
+      pr.push(['ℹ', `${t('eimerState')}: ${fmtKg(el)} / ${cap} kg · ${Math.round(-(ep.by || 0))} m`]);
       if (carE > 0.001 && room > 0.01) pr.push([K('interact'), `${t('eimerFill')} (${fmtKg(Math.min(carE, room))})`]);
       else if (room <= 0.01) pr.push(['ℹ', t('eimerFull')]);
       const E = ez.o.eimer, el_ = !!ep.el;

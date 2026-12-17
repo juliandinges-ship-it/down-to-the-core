@@ -1,5 +1,5 @@
 // Build mode: placing ladders, timber props and work lights; ladder climbing helper.
-import { KRAN, kranOf, kranAt, kranFoot, kranFromFoot } from './kran.js';
+import { KRAN, kranOf, kranAt, kranFoot, kranFromFoot, kranCap } from './kran.js';
 import { buildPlaceable, LADDER, LIFT, setLiftGeometry, setEimerGeometry, EIMER, mergeUnder, setBeltSlope } from '../render/models.js';
 import { addCaster, removeCaster } from '../render/geo.js';
 import { PLACEABLES } from '../data/catalog.js';
@@ -1099,11 +1099,11 @@ export class Builder {
         E.scanT -= dt;
         if (E.scanT <= 0 || E.lastDir !== dir) { E.bottom = this.scanBottom(p.x, p.y, p.z, p.yaw, { max: EIMER.maxDepth }, 0.3); E.tooDeep = this._tooDeep; E.scanT = 0.5; }
         E.lastDir = dir;
-        const spd = dir > 0 ? (p.el ? 1.7 : 0.95 * (1 - 0.45 * Math.min(1, load / EIMER.cap)) * (stamina > 0.5 ? 1 : 0.4)) : -2.2;
+        const spd = dir > 0 ? (p.el ? 1.7 : 0.95 * (1 - 0.45 * Math.min(1, load / kranCap(p))) * (stamina > 0.5 ? 1 : 0.4)) : -2.2;
         const nb = Math.max(E.bottom, Math.min(0, by + spd * dt));
         if (Math.abs(nb - by) > 1e-5) { by = nb; p.by = Math.round(by * 1000) / 1000; E.moved = dir; E.moving = true; } else { E.moving = false; E.auto = 0; }
       } else E.moving = false;
-      setEimerGeometry(o.node, by, load / EIMER.cap, by * 4);
+      setEimerGeometry(o.node, by, load / kranCap(p), by * 4);
     }
   }
   // light points of placed mine lamps (a little in front of the surface)

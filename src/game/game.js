@@ -1,6 +1,6 @@
 // Authoritative game state. Every change goes through dispatch(cmd) so that a host
 // can later validate and broadcast the same commands in co-op (host-authoritative).
-import { kranFoot } from './kran.js';
+import { kranFoot, kranCap } from './kran.js';
 import { linkOk } from './netz.js';
 import { cableAt } from './kabel.js';
 import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, skillPrice, TOOL_UP, toolUpPrice } from '../data/catalog.js';
@@ -175,9 +175,9 @@ export class Game {
     for (const p of this.s.placed) {
       if (p.t !== 'eimerzug') continue;
       const d = Math.hypot(p.x - px, p.z - pz);
-      if (d < ed && Math.abs(p.y + (p.by || 0) + 0.3 - py) < 2.0 && this.loadOf(p.load || {}) < EIMER_CAP - 0.1) { ed = d; eb = p; }
+      if (d < ed && Math.abs(p.y + (p.by || 0) + 0.3 - py) < 2.0 && this.loadOf(p.load || {}) < kranCap(p) - 0.1) { ed = d; eb = p; }
     }
-    if (eb) { if (!eb.load) eb.load = {}; return { c: null, eimer: eb, cap: EIMER_CAP, load: eb.load, name: { de: 'Eimerzug', en: 'Bucket hoist' } }; }
+    if (eb) { if (!eb.load) eb.load = {}; return { c: null, eimer: eb, cap: kranCap(eb), load: eb.load, name: { de: 'Eimerzug', en: 'Bucket hoist' } }; }
     // the foot of a bucket elevator next to you takes the dirt directly
     let bw = null, bwd = 2.6;
     for (const p of this.s.placed) {
@@ -734,7 +734,7 @@ export class Game {
         let have = 0; for (const m in src) have += src[m];
         if (have <= 0.001) return this.fail('nothingCarried');
         if (!p.load) p.load = {};
-        const room = EIMER_CAP - this.loadOf(p.load);
+        const room = kranCap(p) - this.loadOf(p.load);
         if (room <= 0.01) return this.fail('targetFull');
         const amt = Math.min(have, room);
         for (const m in src) { const part = src[m] * amt / have; p.load[m] = r3((p.load[m] || 0) + part); src[m] = r3(src[m] - part); if (src[m] <= 0.001) delete src[m]; }

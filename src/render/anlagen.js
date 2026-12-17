@@ -157,6 +157,7 @@ export function buildKran(scene, opts = {}, v = 'a') {
     bar(G, 'dark', [-0.2, EH + 0.28, 0], [0.2, EH + 0.28, 0], 0.03); G.cyl('dark', 0.09, 0.03, 0, EH + 0.32, 0, id, 10, ALONG);
   });
   const fill = BABYLON.MeshBuilder.CreateCylinder('ezFill', { diameter: 0.5, height: 0.04, tessellation: 16 }, scene); fill.material = ghost || M().dirtHeap; fill.parent = bucket; fill.position.y = EH - 0.05; fill.isPickable = false; fill.isVisible = false;
+  if (!A) bucket.scaling.setAll(1.25); // the 400 kg bucket
   root.metadata = { eimer: true, bucket, cable, crank, fill, pulley, H: h };
   return root;
 }
