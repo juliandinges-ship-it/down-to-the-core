@@ -27,6 +27,9 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.170 – Mond und Sterne
+- Nachts stehen **Sterne** und ein **Mond** am Himmel (dort, wo das Mondlicht herkommt)
+
 ### 0.5.169 – Umfüllen zwischen Behältern
 - Neben einem abgestellten Eimer oder einer Schubkarre: **E** füllt um, was du trägst (Eimer, Schubkarre, Hände), **Q** nimmt heraus. Es geht immer so viel, wie Platz ist
 

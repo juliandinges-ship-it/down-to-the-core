@@ -13,6 +13,7 @@ import { loadBarrowModels } from './render/models.js';
 import { loadModelLibrary } from './render/library.js';
 import { Logistics, loadSum, LOGI, ports, capOf } from './game/logistics.js';
 import { POWER, sunAt, sunAngle } from './game/power.js';
+import { makeNightSky } from './render/nacht.js';
 import { VERSION, BUILD_TIME } from './version.js';
 import { initGeo } from './render/geo.js';
 import * as TX from './render/textures.js';
@@ -247,6 +248,7 @@ async function buildGame(state) {
     skyDome.alphaIndex = -1; // behind the cloud plane and everything else that blends
   } catch (e) { console.warn('sky dome failed', e); skyDome = null; }
   const SKY_SUN_AZ = 0.5957 * Math.PI * 2; // where the sun sits in the photo (u = 0.596)
+  const nightSky = makeNightSky(scene);
 
   // player
   setLoading('Spieler …', 0.82); await nextFrame();
@@ -1388,6 +1390,7 @@ async function buildGame(state) {
     }
     nature.cloudMat.alpha = (0.35 + day * 0.65) * (1 - domeA * 0.92);
     const night = 1 - day;
+    nightSky.update(night, sunDir);
     for (const l of lights) {
       if (l.light) l.light.intensity = l.power * night;
       if (l.mesh) l.mesh.material.emissiveColor.set(night * 1.6 + (l.always ? 0.9 : 0), night * 1.45 + (l.always ? 0.85 : 0), night * 1.05 + (l.always ? 0.7 : 0));
