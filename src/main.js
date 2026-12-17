@@ -35,6 +35,7 @@ import { Builder } from './game/building.js';
 import { Rails, RAIL, railLoad } from './game/rails.js';
 import { OreScan, SCAN } from './render/scan.js';
 import { collectIssues, gridSummary } from './game/overview.js';
+import { makeStopWatch } from './game/meldung.js';
 import { TIPS } from './data/tips.js';
 import { ContainerViews, loadMat } from './game/containers.js';
 import { icon } from './ui/icons.js';
@@ -369,6 +370,13 @@ async function buildGame(state) {
   };
   const game = new Game(state, world);
   const piles = [];
+  const stopWatch = makeStopWatch();
+  const sayStopped = ({ p, reason }) => {
+    const nameOf = (id) => { const d = PLACEABLES.find((q) => q.id === id); return d ? tn(d.name) : id; };
+    const why = /^srad/.test(p.t) ? t('sr_' + reason) : p.t === 'bagger' ? t('bg_' + reason) : t('issue_' + (reason === 'full' ? 'tbmFull' : reason));
+    const what = reason === 'blocked' && p.blk && /^srad/.test(p.t) ? ` (${nameOf(p.blk[0])})` : '';
+    ui.toast(`⚠ ${nameOf(p.t)} ${settings.lang === 'en' ? 'stopped' : 'steht'}: ${why}${what}`, 'bad', 8000); sfx.error();
+  };
   game.on((ev) => {
     if (ev.type === 'fail' && ev.reason && t('fail_' + ev.reason)) { const it = ev.what && PLACEABLES.find((x) => x.id === ev.what); ui.toast(t('fail_' + ev.reason).replace('{what}', it ? tn(it.name) : ''), 'bad'); if (ev.reason !== 'cooldown') sfx.error(); }
     if (ev.type === 'sold') { ui.toast(`${t('sold')}: ${fmtKg(ev.kg)} → ${eur(ev.total)}`, 'good'); sfx.coins(); }
@@ -663,7 +671,7 @@ async function buildGame(state) {
     if (!(dt > 0)) dt = 0.016;
     time += dt;
     const playing = input.locked && !ui.isOpen();
-    if (playing) game.tick(dt);
+    if (playing) { game.tick(dt); for (const x of stopWatch(state.placed, dt)) sayStopped(x); }
     const s = state, tool = game.tool();
 
     // --- look & tool switching ---

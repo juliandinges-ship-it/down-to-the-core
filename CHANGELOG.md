@@ -27,6 +27,10 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.147 – Meldung, wenn der Bagger steht
+- **Meldung:** bleibt ein eingeschalteter Schaufelradbagger, Bagger oder Tunnelbagger stehen, erscheint oben 8 Sekunden lang der Grund (z. B. „Gebautes im Feld (Leiter)“). Einmal je Stillstand, derselbe Grund höchstens alle 3 Minuten
+- **Markierung:** Loren und Lok bekommen beim Anvisieren keine gelben Winkel mehr
+
 ### 0.5.146 – Die Bahn neu gebaut
 - **Lore:** genietete Mulde auf Rahmen mit Radsätzen, Kupplungen und Puffern; die Räder drehen sich beim Fahren
 - **Ladung:** sichtbare Brocken, je nach Material anders (Farbe, Größe, Glanz) und je nach Menge höher

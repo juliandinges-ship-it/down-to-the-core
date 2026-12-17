@@ -130,13 +130,13 @@ export class UI {
       btns.append(rs, ok); b.appendChild(btns);
     }, onClose);
   }
-  toast(msg, kind = '') {
+  toast(msg, kind = '', ms = 2600) {
     if (!msg) return;
     const box = $('#toasts', this.root);
     if (this._lastToast === msg && performance.now() - this._lastToastT < 1200) return;
     this._lastToast = msg; this._lastToastT = performance.now();
     const e = h('div', 'toast ' + kind, msg); box.appendChild(e);
-    setTimeout(() => e.classList.add('out'), 2600); setTimeout(() => e.remove(), 3100);
+    setTimeout(() => e.classList.add('out'), ms); setTimeout(() => e.remove(), ms + 500);
     while (box.children.length > 4) box.firstChild.remove();
   }
 
