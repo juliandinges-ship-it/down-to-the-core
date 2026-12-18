@@ -14,6 +14,7 @@ import { loadModelLibrary } from './render/library.js';
 import { Logistics, loadSum, LOGI, ports, capOf } from './game/logistics.js';
 import { POWER, sunAt, sunAngle } from './game/power.js';
 import { makeNightSky } from './render/nacht.js';
+import { updateMachineSounds } from './core/maschinenton.js';
 import { VERSION, BUILD_TIME } from './version.js';
 import { initGeo } from './render/geo.js';
 import * as TX from './render/textures.js';
@@ -513,7 +514,7 @@ async function buildGame(state) {
   const storeLine = (p, nm) => { const whole = (v) => `${Math.round(v).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE')} kg`, L = p.load || {}, kg = loadSum(L), cap = capOf(p), top = Object.keys(L).filter((m) => L[m] >= 0.5).sort((a, b) => L[b] - L[a]);
     return `${nm}: ${whole(kg)} / ${whole(cap)} (${Math.round(kg / cap * 100)} %)${top.length ? ' · ' + top.slice(0, 3).map((m) => `${tn(MATERIALS[m] ? MATERIALS[m].name : { de: m, en: m })}${top.length > 1 ? ' ' + whole(L[m]) : ''}`).join(', ') + (top.length > 3 ? ' …' : '') : ''} · ${p.shut ? t('gateShut') : t('gateOpenState')}`; };
   // position in front of the player on the ground (for putting containers down)
-  let wasClimbing = false, darkNow = false, liftWasMoving = false, camShake = 0, caveT = 0, caveRiskNow = 0, cableT = 0, lastHz = null, hzWarnT = 0, waterPlane = null;
+  let wasClimbing = false, darkNow = false, liftWasMoving = false, camShake = 0, caveT = 0, caveRiskNow = 0, cableT = 0, machSndT = 0, lastHz = null, hzWarnT = 0, waterPlane = null;
   const frontSpot = (dist) => {
     const x = ctrl.x + Math.sin(camera.yaw) * dist, z = ctrl.z + Math.cos(camera.yaw) * dist;
     return { x, y: contViews.groundY(x, ctrl.y + 0.6, z), z, yaw: camera.yaw };
@@ -895,6 +896,7 @@ async function buildGame(state) {
       let gd = 99; for (const p of s.placed) if (p.t === 'generator' && p.fuel > 0) gd = Math.min(gd, Math.hypot(p.x - ctrl.x, p.y - ctrl.y, p.z - ctrl.z));
       setGenHum(gd < 25 ? 1 - gd / 25 : 0);
     }
+    machSndT -= dt; if (machSndT <= 0) { machSndT = 0.2; updateMachineSounds(s.placed, ctrl.x, ctrl.y, ctrl.z); }
     if (rig.barrowDropReady && rig.bucket && rig.bucket.root) {
       // set the barrow down exactly where it is now
       const p = rig.bucket.root.getAbsolutePosition();

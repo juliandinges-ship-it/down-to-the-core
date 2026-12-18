@@ -27,6 +27,11 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.171 – Maschinenklang
+- Laufende Maschinen sind jetzt zu hören, mit Entfernung: Bagger, Schaufelradbagger, Tunnelbohrmaschine, Förderbänder (nur mit Material), Schwerlastband, Brecher/Sieb/Sortierer/Becherwerk, Pumpe, Lüfter und Öfen (nur beim Schmelzen).
+- Je näher du bist, desto lauter; mehrere gleiche Maschinen klingen etwas lauter. Ohne Strom oder ausgeschaltet ist die Maschine still.
+- Alles wird im Browser erzeugt (keine Audiodateien). Neue Datei `src/core/maschinenton.js`, Test `maschinenton`. Kräne und Lok folgen.
+
 ### 0.5.170 – Mond und Sterne
 - Nachts stehen **Sterne** und ein **Mond** am Himmel (dort, wo das Mondlicht herkommt)
 
