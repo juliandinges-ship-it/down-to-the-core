@@ -14,7 +14,7 @@ import { loadModelLibrary } from './render/library.js';
 import { Logistics, loadSum, LOGI, ports, capOf } from './game/logistics.js';
 import { POWER, sunAt, sunAngle } from './game/power.js';
 import { makeNightSky } from './render/nacht.js';
-import { updateMachineSounds } from './core/maschinenton.js';
+import { updateMachineSounds, liftLoudness } from './core/maschinenton.js';
 import { VERSION, BUILD_TIME } from './version.js';
 import { initGeo } from './render/geo.js';
 import * as TX from './render/textures.js';
@@ -813,7 +813,8 @@ async function buildGame(state) {
     if (eimerCmd.dir > 0 && eimerCmd.o && !eimerCmd.o.eimer.p.el && eimerCmd.o.eimer.moving) { s.stamina = Math.max(0, s.stamina - 3 * dt); regenDelay = 0.6; }
     ctrl.floors = builder.tickLifts(dt, ctrl); contViews.floors = ctrl.floors;
     if (builder.moving !== liftWasMoving) { sfx.liftClunk(); liftWasMoving = builder.moving; }
-    setLiftHum(builder.moving, builder.movingSpeed || 1);
+    { let lv = 0; if (builder.moving) for (const o of builder.lifts()) { if (o.lift.target === null) continue; const lp = o.lift.p; lv = Math.max(lv, liftLoudness(Math.hypot(lp.x - ctrl.x, lp.y + o.lift.y - ctrl.y, lp.z - ctrl.z), builder.liftAt(ctrl.x, ctrl.y, ctrl.z) === o)); }
+      setLiftHum(builder.moving && lv > 0.01, builder.movingSpeed || 1, lv); }
     if (srDeck && !builder.objs.includes(srDeck.o)) srDeck = null; // it was taken down: you drop to the ground
     const wish = [mx, mz]; if (srRide) srRide.t += dt; if (srRide || srDeck) { mx = 0; mz = 0; }
     const ev = ctrl.update(dt, { mx, mz, jump: playing && !srDeck && !climbing && !barrowHeld && !ctrl.crouch && input.hitAction('jump') && s.stamina > 5, jumpSpeed: 6.2, ladder: climbing ? lad : null, climb: slideDown ? -0.7 : f }, climbing ? 1.5 : speed);
@@ -896,7 +897,7 @@ async function buildGame(state) {
       let gd = 99; for (const p of s.placed) if (p.t === 'generator' && p.fuel > 0) gd = Math.min(gd, Math.hypot(p.x - ctrl.x, p.y - ctrl.y, p.z - ctrl.z));
       setGenHum(gd < 25 ? 1 - gd / 25 : 0);
     }
-    machSndT -= dt; if (machSndT <= 0) { machSndT = 0.2; updateMachineSounds(s.placed, ctrl.x, ctrl.y, ctrl.z); }
+    machSndT -= dt; if (machSndT <= 0) { machSndT = 0.2; const act = new Set(); for (const o of builder.eimerzugs()) if (o.eimer.moving && o.eimer.p.el) act.add(o.eimer.p); updateMachineSounds(s.placed, ctrl.x, ctrl.y, ctrl.z, act); }
     if (rig.barrowDropReady && rig.bucket && rig.bucket.root) {
       // set the barrow down exactly where it is now
       const p = rig.bucket.root.getAbsolutePosition();
@@ -1039,10 +1040,10 @@ async function buildGame(state) {
       if (ez.o.eimer.bottom > -0.5 && (ep.by || 0) > -0.05) pr.push(['!', t('kranBlocked')]);
       if (ez.o.eimer.tooDeep && (ep.by || 0) <= ez.o.eimer.bottom + 0.05) pr.push(['!', t('eimerTooDeep')]);
       if (playing) {
-        if (input.hitAction('interact') && carE > 0.001 && room > 0.01) { const r = game.dispatch({ type: 'eimerFill', index: s.placed.indexOf(ep) }); if (r.ok) { ui.toast(`${t('dumped')}: ${fmtKg(r.kg)}`, 'good'); sfx.dig ? sfx.dig('kies') : sfx.click(); } }
+        if (input.hitAction('interact') && carE > 0.001 && room > 0.01) { const r = game.dispatch({ type: 'eimerFill', index: s.placed.indexOf(ep) }); if (r.ok) { ui.toast(`${t('dumped')}: ${fmtKg(r.kg)}`, 'good'); sfx.pour(r.kg); } }
         else if (ez.atTop && el > 0.001 && input.hitAction('action2')) {
           const r = game.dispatch({ type: 'eimerTip', index: s.placed.indexOf(ep) });
-          if (r.ok) { ui.toast(`${t('eimerTipped')}: ${fmtKg(r.kg)}`, 'good'); sfx.dig ? sfx.dig('kies') : sfx.click(); } else { ui.toast(t('eimer' + (r.reason === 'noTarget' ? 'NoTarget' : 'Full')) || '', 'bad'); sfx.error(); }
+          if (r.ok) { ui.toast(`${t('eimerTipped')}: ${fmtKg(r.kg)}`, 'good'); sfx.pour(r.kg); } else { ui.toast(t('eimer' + (r.reason === 'noTarget' ? 'NoTarget' : 'Full')) || '', 'bad'); sfx.error(); }
         }
         let dir = 0;
         if (el_) {
@@ -1231,15 +1232,15 @@ async function buildGame(state) {
     const shiftQ = input.down('sprint');
     if (playing && railV && !lockE && input.hitAction('action2')) {
       if (shiftQ && (railV.cp || []).length) { rails.uncouple(railV); sfx.click(); }
-      else if (!shiftQ && railTip) { const kgT = rails.dump(railV, 1e9); if (kgT > 0) { ui.toast(`${t('cartTipped')}: ${fmtKg(kgT)}`, 'good'); sfx.dig ? sfx.dig('kies') : sfx.click(); } }
+      else if (!shiftQ && railTip) { const kgT = rails.dump(railV, 1e9); if (kgT > 0) { ui.toast(`${t('cartTipped')}: ${fmtKg(kgT)}`, 'good'); sfx.pour(kgT); } }
     }
     const pourAct = playing && pourC && input.hitAction('interact') ? { uid: pourC.uid } : playing && takeC && input.hitAction('action2') ? { uid: takeC.uid, take: true } : null;
-    if (pourAct) { const r = game.dispatch({ type: 'pourCont', ...pourAct }); if (r.ok) { ui.toast(`${t('poured')}: ${fmtKg(r.kg)}`, 'good'); sfx.dig ? sfx.dig('kies') : sfx.click(); } else sfx.error(); }
+    if (pourAct) { const r = game.dispatch({ type: 'pourCont', ...pourAct }); if (r.ok) { ui.toast(`${t('poured')}: ${fmtKg(r.kg)}`, 'good'); sfx.pour(r.kg); } else sfx.error(); }
     else if (playing && railAct && input.hitAction('interact')) {
       if (railAct === 'loco') { rails.toggleLoco(railV); sfx.liftClunk(); }
       else if (railAct === 'release') { pushCart = null; pushPrev = null; sfx.click(); }
       else if (railAct === 'push') { pushCart = railV; pushPrev = [ctrl.x, ctrl.z]; sfx.click(); }
-    } else if (playing && dumpI !== -1 && input.hitAction('interact')) { const r = game.dispatch(dumpI === -2 ? { type: 'dumpInto', pit: true } : { type: 'dumpInto', index: dumpI }); if (r.ok) { ui.toast(`${t('dumped')}: ${fmtKg(r.kg)}`, 'good'); sfx.dig ? sfx.dig('kies') : sfx.click(); } else { ui.toast(t('fail_' + r.reason) || '', 'bad'); sfx.error(); } }
+    } else if (playing && dumpI !== -1 && input.hitAction('interact')) { const r = game.dispatch(dumpI === -2 ? { type: 'dumpInto', pit: true } : { type: 'dumpInto', index: dumpI }); if (r.ok) { ui.toast(`${t('dumped')}: ${fmtKg(r.kg)}`, 'good'); sfx.pour(r.kg); } else { ui.toast(t('fail_' + r.reason) || '', 'bad'); sfx.error(); } }
     else if (playing && gateI >= 0 && input.hitAction('interact')) { const r = game.dispatch({ type: 'hopperGate', index: gateI }); if (r.ok) { ui.toast(r.shut ? t('gateClosed') : t('gateOpened'), 'good'); sfx.click(); } }
     else if (playing && sortI >= 0 && input.hitAction('interact')) { (s.placed[sortI].t === 'teiler' ? ui.openSplitter : s.placed[sortI].t === 'bagger' ? ui.openBagger : ui.openSorter).call(ui, game, s.placed[sortI], relockAfterClose); input.unlock(); }
     else if (playing && ridePrio && input.hitAction('interact')) rideSrad(s.placed[liftI]);

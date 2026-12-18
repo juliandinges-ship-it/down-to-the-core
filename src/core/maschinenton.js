@@ -12,14 +12,18 @@ const VOICES = {
   brecher:  { reach: 32, level: 0.16, osc: [['sawtooth', 66, 0.6]], lowpass: 360, noise: { type: 'lowpass', freq: 1100, q: 0.8, level: 1 }, lfo: { rate: 5, depth: 0.7 } },
   pumpe:    { reach: 22, level: 0.08, osc: [['sawtooth', 96, 1], ['triangle', 192, 0.4]], lowpass: 420, noise: { type: 'lowpass', freq: 300, q: 0.6, level: 0.3 }, lfo: { rate: 0.7, depth: 0.1 } },
   luefter:  { reach: 26, level: 0.1, osc: [['sine', 88, 0.4]], noise: { type: 'bandpass', freq: 650, q: 0.7, level: 1 }, lfo: { rate: 11, depth: 0.12 } },
+  elkran:   { reach: 30, level: 0.1, osc: [['sawtooth', 70, 0.7], ['square', 140, 0.15]], lowpass: 320, noise: { type: 'bandpass', freq: 800, q: 1, level: 0.3 }, lfo: { rate: 2.5, depth: 0.15 } },
+  lok:      { reach: 38, level: 0.14, osc: [['sawtooth', 58, 0.8]], lowpass: 300, noise: { type: 'bandpass', freq: 1800, q: 1.4, level: 0.7 }, lfo: { rate: 7, depth: 0.5 } },
   ofen:     { reach: 16, level: 0.1, osc: [['sawtooth', 34, 0.5]], lowpass: 200, noise: { type: 'lowpass', freq: 260, q: 0.6, level: 1 }, lfo: { rate: 0.4, depth: 0.25 } },
 };
 const MACHINES = new Set(['brecher', 'sieb', 'sortierer2', 'sortierer3', 'becherwerk']);
 const sum = (o) => { let t = 0; for (const k in o || {}) t += o[k]; return t; };
 
 // which voice a placed object makes right now (null = silent)
-export function voiceOf(p) {
+export function voiceOf(p, act) {
   switch (p.t) {
+    case 'eimerzug': return p.el && act && act.has(p) ? 'elkran' : null;
+    case 'lok': return p.on && (p.st === 'go' || p.st === 'back') ? 'lok' : null;
     case 'bagger': return p.on && p.state === 'run' ? 'bagger' : null;
     case 'srad_a': case 'srad_b': return p.on && p.state === 'run' ? 'srad' : null;
     case 'tbm': return p.on && p.state === 'run' ? 'tbm' : null;
@@ -33,10 +37,10 @@ export function voiceOf(p) {
 // loudness 0..1 of one machine at distance d
 export const loudness = (kind, d) => { const r = VOICES[kind].reach; return d >= r ? 0 : (1 - d / r) ** 2; };
 // loudness per voice for a listener at (x, y, z): the loudest machine plus a little for each further one
-export function mix(placed, x, y, z) {
+export function mix(placed, x, y, z, act) {
   const best = {}, rest = {};
   for (const p of placed) {
-    const k = voiceOf(p); if (!k) continue;
+    const k = voiceOf(p, act); if (!k) continue;
     const l = loudness(k, Math.hypot(p.x - x, (p.y - y) * 0.6, p.z - z)); if (l <= 0) continue;
     if (l > (best[k] || 0)) { rest[k] = (rest[k] || 0) + (best[k] || 0); best[k] = l; } else rest[k] = (rest[k] || 0) + l;
   }
@@ -60,9 +64,9 @@ function build(ctx, bus, spec) {
   return { level, oscs, base: spec.osc.map((o) => o[1]) };
 }
 // call about 5 times a second with the listener position; load 0..1 raises the pitch a little
-export function updateMachineSounds(placed, x, y, z) {
+export function updateMachineSounds(placed, x, y, z, act) {
   const out = sfxOut(); if (!out) return;
-  const { ctx, out: bus } = out, m = mix(placed, x, y, z), t = ctx.currentTime;
+  const { ctx, out: bus } = out, m = mix(placed, x, y, z, act), t = ctx.currentTime;
   if (!voices) {
     if (!Object.keys(m).length) return;
     noise = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -71,3 +75,6 @@ export function updateMachineSounds(placed, x, y, z) {
   for (const k in m) if (!voices[k]) voices[k] = build(ctx, bus, VOICES[k]);
   for (const k in voices) voices[k].level.gain.setTargetAtTime((m[k] || 0) * VOICES[k].level, t, 0.25);
 }
+
+// Aufzug: Lautstärke 0..1 nach Abstand zum nächsten fahrenden Korb (wer mitfährt, hört ihn voll)
+export const liftLoudness = (d, riding) => (riding ? 1 : d >= 30 ? 0 : (1 - d / 30) ** 2);

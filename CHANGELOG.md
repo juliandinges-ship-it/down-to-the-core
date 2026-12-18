@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.172 – Kran, Lok, Aufzug und Schütten
+- Elektrokran und Lok (nur während der Fahrt) haben jetzt einen Maschinenton mit Entfernung.
+- Aufzugsmotor: wer mitfährt hört ihn voll, sonst leiser je weiter weg; vorher war er überall gleich laut.
+- Neues Schütt-Geräusch (Körner rieseln, länger bei mehr kg) für Eimer, Lore, Schubkarre, Hände und Abwurf, statt des Grabgeräuschs.
+- Test `maschinenton` erweitert.
+
 ### 0.5.171 – Maschinenklang
 - Laufende Maschinen sind jetzt zu hören, mit Entfernung: Bagger, Schaufelradbagger, Tunnelbohrmaschine, Förderbänder (nur mit Material), Schwerlastband, Brecher/Sieb/Sortierer/Becherwerk, Pumpe, Lüfter und Öfen (nur beim Schmelzen).
 - Je näher du bist, desto lauter; mehrere gleiche Maschinen klingen etwas lauter. Ohne Strom oder ausgeschaltet ist die Maschine still.

@@ -82,6 +82,13 @@ export const sfx = {
     else burst({ dur: 0.28, freq: 700, q: 0.7, gain: 0.5, pitchDrop: 0.4 });
     setTimeout(() => burst({ dur: 0.35, freq: 1800, q: 0.5, gain: 0.08, type: 'highpass', attack: 0.04 }), 60);
   },
+  // Schütten: Körner rieseln, je mehr kg desto länger (0,3–1,6 s), dazu ein dumpfer Aufprall
+  pour(kg = 10) {
+    const dur = Math.max(0.3, Math.min(1.6, 0.3 + Math.sqrt(Math.max(0, kg)) * 0.12));
+    burst({ dur, freq: 1500, q: 0.6, gain: 0.3, type: 'bandpass', attack: 0.04, pitchDrop: 0.45 });
+    burst({ dur: dur * 0.8, freq: 5000, q: 0.5, gain: 0.05, type: 'highpass', attack: 0.06 });
+    setTimeout(() => burst({ dur: 0.2, freq: 220, q: 1, gain: 0.3, pitchDrop: 0.6 }), 40);
+  },
   step(surface) { burst({ dur: 0.09, freq: surface === 'path' ? 1600 : 900, q: 0.6, gain: 0.07 }); },
   land() { burst({ dur: 0.2, freq: 500, gain: 0.35, pitchDrop: 0.5 }); },
   fund(rare) { [880, 1175, 1568, 2093].slice(0, rare ? 4 : 2).forEach((f, i) => tone(f, 0.22, 0.1, 'sine', i * 0.09)); },
