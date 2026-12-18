@@ -39,6 +39,10 @@ amb('Tag, draußen', 1, false); amb('Nacht, draußen', 0, false); amb('Unter Tag
 // Bibliothek: echte CC0-Aufnahmen (Kenney), Tippen = abspielen
 const lib = await (await fetch('assets/sound/katalog.json')).json();
 const DE = {
+  schuett_a: 'VORSCHLAG Schütten A: Kies rieselt (gemischt aus Kies-Schritt + Perlen)', schuett_b: 'VORSCHLAG Schütten B: Erde plumpst (dumpf, gemischt)', schuett_c: 'VORSCHLAG Schütten C: Steinchen kullern mit Hall (gemischt)',
+  step_gravel: 'Schritt auf Kies', step_leaves: 'Schritt auf Laub', step_mud: 'Schritt im Matsch', step_stone: 'Schritt auf Stein', step_wood: 'Schritt auf Holz (andere Aufnahme)',
+  inv_armor_light: 'Leichte Rüstung', inv_beads: 'Perlen / Körner rieseln', inv_bottle: 'Flasche', inv_bubble: 'Blubbern', inv_chainmail: 'Kettenhemd', inv_cloth: 'Stoff', inv_cloth_heavy: 'Schwerer Stoff',
+  inv_coin: 'Münze', inv_metal_ringing: 'Metall klingt nach', inv_metal_small: 'Kleines Metallstück', inv_wood_small: 'Kleines Holzstück',
   footstep_carpet: 'Schritt auf Teppich', footstep_concrete: 'Schritt auf Beton', footstep_grass: 'Schritt auf Gras', footstep_snow: 'Schritt im Schnee', footstep_wood: 'Schritt auf Holz',
   impact_bell_heavy: 'Glocke, schwerer Schlag', impact_generic_light: 'Aufprall allgemein, leicht', impact_glass_heavy: 'Glas, schwerer Aufprall', impact_glass_light: 'Glas, leichter Aufprall', impact_glass_medium: 'Glas, mittlerer Aufprall',
   impact_metal_heavy: 'Metall, schwerer Aufprall', impact_metal_light: 'Metall, leichter Aufprall', impact_metal_medium: 'Metall, mittlerer Aufprall', impact_mining: 'Bergbau, Spitzhacke auf Stein',
@@ -58,7 +62,7 @@ const DE = {
   space_engine_small: 'Raumschiff-Motor, klein', thruster_fire: 'Triebwerk zündet',
   jingles_nes: 'Jingle, Retro-Spielekonsole', jingles_hit: 'Jingle, kurzer Treffer', jingles_pizzi: 'Jingle, gezupfte Streicher', jingles_sax: 'Jingle, Saxofon', jingles_steel: 'Jingle, Steeldrum / Metall',
 };
-const DEPACK = { impact: 'Aufpralle & Schritte', rpg: 'Rollenspiel-Geräusche', interface: 'Bedienung / Menü', digital: 'Digitale Töne', scifi: 'Science-Fiction', jingles: 'Kurze Melodien' };
+const DEPACK = { impact: 'Aufpralle & Schritte', rpg: 'Rollenspiel-Geräusche', interface: 'Bedienung / Menü', digital: 'Digitale Töne', scifi: 'Science-Fiction', jingles: 'Kurze Melodien', oga: 'Kies, Matsch, Körner, Schütt-Vorschläge' };
 const tabs = el('libtabs'), list = el('liblist');
 const show = (k) => {
   [...tabs.children].forEach((b) => b.classList.toggle('on', b.dataset.k === k)); list.innerHTML = '';

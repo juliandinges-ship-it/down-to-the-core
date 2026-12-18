@@ -27,6 +27,10 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.180 – Zusatz-Klänge zum Schütten
+- Neues Paket „Zusatz (OpenGameArt)“ in der Klangprobe: 8 Schritt-Aufnahmen (Kies, Laub, Matsch, Stein, Holz), 18 Inventar-Geräusche (Perlen/Körner, Stoff, Metall …), alle CC0, dazu drei Schütt-Vorschläge A/B/C (aus diesen Aufnahmen gemischt). Quellen in `docs/LIZENZEN.md`.
+- Noch nicht im Spiel: Auswahl durch Julian steht aus.
+
 ### 0.5.179 – Mehr echte Aufnahmen
 - Weitere Töne sind jetzt echte Aufnahmen (Julians Auswahl): Elektrowerkzeug (impact_metal_light 2), Schritt auf dem Weg (footstep_concrete 2), Landung (impact_soft_heavy 1), Lok-Kupplung (metal_latch), Kauf (= Klick), Erfolg freigeschaltet (jingles_steel 1, vorher Münzen).
 - Test `klaenge_aufnahmen` erweitert.

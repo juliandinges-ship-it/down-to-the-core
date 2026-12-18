@@ -529,5 +529,39 @@
 "jingles_steel_8.ogg",
 "jingles_steel_9.ogg"
 ]
+},
+"oga": {
+"name": "Zusatz (OpenGameArt)",
+"files": [
+"inv_armor_light.ogg",
+"inv_beads.ogg",
+"inv_bottle.ogg",
+"inv_bubble.ogg",
+"inv_bubble2.ogg",
+"inv_bubble3.ogg",
+"inv_chainmail1.ogg",
+"inv_chainmail2.ogg",
+"inv_cloth.ogg",
+"inv_cloth_heavy.ogg",
+"inv_coin.ogg",
+"inv_coin2.ogg",
+"inv_coin3.ogg",
+"inv_metal_ringing.ogg",
+"inv_metal_small1.ogg",
+"inv_metal_small2.ogg",
+"inv_metal_small3.ogg",
+"inv_wood_small.ogg",
+"schuett_a.ogg",
+"schuett_b.ogg",
+"schuett_c.ogg",
+"step_gravel.ogg",
+"step_leaves01.ogg",
+"step_leaves02.ogg",
+"step_mud02.ogg",
+"step_stone01.ogg",
+"step_wood01.ogg",
+"step_wood02.ogg",
+"step_wood03.ogg"
+]
 }
 }

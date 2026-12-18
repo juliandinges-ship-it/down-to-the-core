@@ -31,3 +31,12 @@ Quelle: https://polyhaven.com (CC0, keine Namensnennung nötig). Jede künftig i
 | Kenney – Music Jingles | CC0 | 85 | assets/sound/jingles |
 
 Quelle: Kenney (https://www.kenney.nl), bezogen über die Godot-Kopien Boyquotes/kenney-*-for-godot und Calinou/kenney-interface-sounds auf GitHub (jeweils mit CC0-Lizenzdatei, unverändert, nur .ogg). Namensnennung nicht nötig; Kenney zu erwähnen ist freiwillig.
+
+## Klänge, Zusatz (0.5.180) – OpenGameArt, CC0
+| Quelle | Lizenz | Ablage |
+|---|---|---|
+| „Different steps on wood, stone, leaves, gravel and mud“ von TinyWorlds (opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud), 8 Schritt-Aufnahmen | CC0 (Lizenzangabe der Seite per Suche bestätigt) | assets/sound/oga/step_* |
+| „RPG Sound Pack“ von artisticdude (opengameart.org/content/rpg-sound-pack), nur Ordner „inventory“, 18 Aufnahmen, WAV → OGG | CC0 (Lizenzangabe der Seite bestätigt) | assets/sound/oga/inv_* |
+| Eigene Mischungen schuett_a/b/c aus den obigen CC0-Aufnahmen und Kenney Impact Sounds (Tempo, Filter, Überlagerung) | CC0 (Ableitungen aus CC0) | assets/sound/oga/schuett_* |
+
+Bezogen über die Sammlung github.com/Mcamento8/open-game-sfx-index (unverändert zu den Originalen).
