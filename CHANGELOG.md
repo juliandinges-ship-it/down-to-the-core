@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.186 – Förderlogik nicht mehr quadratisch (Optimierung Schritt 2)
+- Pro Takt wird für jedes Bauteil die Anschlussliste nur noch einmal gebaut und die Eingänge liegen in einem Raster. Die Suche „wohin liefert dieses Teil?“ schaut nur noch die paar Eingänge in der Nähe an, statt alle Teile durchzugehen.
+- Es wird nichts zwischen den Takten gespeichert, deshalb sind bewegliche Teile (Lore, Bagger, Schaufelrad, TBM) und neu gebaute oder abgebaute Teile immer aktuell. Das Ergebnis ist identisch (gleiche Ziele, gleiche Gleichstandsregel).
+- Gemessen (Node, nur Logik, 400 Bandstücke mit Material): vorher ca. 19,5 ms je Takt, jetzt ca. 0,8 ms.
+- Test: tests/sim/logistik_index.test.mjs (gleiches Ergebnis mit und ohne Raster, auch nach Abbau, Wiedereinbau und neuem Trichter; Zeitmessung).
+
 ### 0.5.185 – Baumenü-Leiste schlanker (Optimierung Schritt 1)
 - Im Baumodus wurde die Leiste unten jedes Bild komplett neu geschrieben (inklusive Icons). Jetzt nur noch, wenn sich der Text wirklich ändert. Aussehen und Bedienung unverändert.
 - Test: tests/sim/baubar.test.mjs.

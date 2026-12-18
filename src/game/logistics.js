@@ -146,19 +146,48 @@ export class Logistics {
     let best = null, bd = 2.4;
     for (const q of nodes) {
       if (q.t !== 'band' && q.t !== 'abwurf') continue;
-      const i = ports(q).in, d = Math.hypot(i.x - L.p.x, i.z - L.p.z);
+      const i = (this._ctx && this._ctx.nodes === nodes ? this._ctx.pc.get(q) || ports(q) : ports(q)).in, d = Math.hypot(i.x - L.p.x, i.z - L.p.z);
       if (d < (q.t === 'abwurf' ? PIT_REACH + 1.4 : bd) && Math.abs(i.y - L.p.y) < 1.2 && (!best || d < best.d)) best = { node: q, d };
     }
     return best;
   }
 
+  // 0.5.186: for the duration of one tick every node's ports are built once and its input points sit in a coarse grid,
+  // so targetOf only looks at the few inputs near an output instead of every node (was quadratic). Nothing is kept
+  // between ticks: moving parts (cart, excavator, TBM, wheel excavator) and new/removed parts are always current.
+  _index(nodes) {
+    const CELL = 2.5, pc = new Map(), grid = new Map(); let maxR = 0;
+    nodes.forEach((q, qi) => {
+      const P = ports(q); pc.set(q, P); const pi = P.in; if (!pi) return;
+      (pi.alt ? [pi, pi.alt] : [pi]).forEach((i, ii) => {
+        maxR = Math.max(maxR, i.r || 0);
+        const k = Math.floor(i.x / CELL) * 65536 + Math.floor(i.z / CELL), e = { q, qi, i, ii };
+        const a = grid.get(k); if (a) a.push(e); else grid.set(k, [e]);
+      });
+    });
+    return { nodes, pc, grid, CELL, ok: maxR < CELL };
+  }
   // where does a node deliver to? → { node } or { lift } or null
   targetOf(p, nodes, key = 'out') {
-    const o = ports(p)[key]; if (!o) return null;
+    const cx = this._ctx && this._ctx.nodes === nodes ? this._ctx : null;
+    const PO = cx ? (q) => cx.pc.get(q) || ports(q) : ports;
+    const o = PO(p)[key]; if (!o) return null;
     let best = null, bd = 0.95;
+    if (cx && cx.ok) {
+      // same rule as the plain loop below: nearest input that reaches, ties go to the earlier node / input
+      const gx = Math.floor(o.x / cx.CELL), gz = Math.floor(o.z / cx.CELL); let bi = 0, bj = 0;
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+        const list = cx.grid.get((gx + a) * 65536 + gz + b); if (!list) continue;
+        for (const e of list) {
+          if (e.q === p) continue;
+          const i = e.i, d = Math.hypot(i.x - o.x, i.z - o.z), r = i.r || bd;
+          if (d < r && (i.top ? o.y > i.y - 0.35 && o.y < i.y + 2 : Math.abs(i.y - o.y) < 0.8) && (!best || d < best.d || (d === best.d && (e.qi < bi || (e.qi === bi && e.ii < bj))))) { best = { node: e.q, d }; bi = e.qi; bj = e.ii; }
+        }
+      }
+    } else
     for (const q of nodes) {
       if (q === p) continue;
-      const pi = ports(q).in; if (!pi) continue;
+      const pi = PO(q).in; if (!pi) continue;
       for (const i of pi.alt ? [pi, pi.alt] : [pi]) {
         const d = Math.hypot(i.x - o.x, i.z - o.z), r = i.r || bd;
         if (d < r && (i.top ? o.y > i.y - 0.35 && o.y < i.y + 2 : Math.abs(i.y - o.y) < 0.8) && d < (best ? best.d : 99)) best = { node: q, d };
@@ -169,7 +198,7 @@ export class Logistics {
     if (p.t === 'bagger' && key === 'out') {
       for (const q of nodes) {
         if (q.t !== 'band' || q.steil) continue;
-        const Q = ports(q), A = Q.in, E = Q.out, vx = E.x - A.x, vz = E.z - A.z, l2 = vx * vx + vz * vz;
+        const Q = PO(q), A = Q.in, E = Q.out, vx = E.x - A.x, vz = E.z - A.z, l2 = vx * vx + vz * vz;
         if (l2 < 0.01) continue;
         const t = ((o.x - A.x) * vx + (o.z - A.z) * vz) / l2; if (t < -0.05 || t > 1.05) continue;
         const tt = Math.max(0, Math.min(1, t)), d = Math.hypot(A.x + vx * tt - o.x, A.z + vz * tt - o.z), yAt = A.y + (E.y - A.y) * tt;
@@ -181,7 +210,7 @@ export class Logistics {
     if ((p.t === 'trichter' || (p.t === 'lager' && p.top)) && key === 'out') {
       for (const q of nodes) {
         if (q.t !== 'band') continue;
-        const Q = ports(q), A = Q.in, E = Q.out, vx = E.x - A.x, vz = E.z - A.z, l2 = vx * vx + vz * vz;
+        const Q = PO(q), A = Q.in, E = Q.out, vx = E.x - A.x, vz = E.z - A.z, l2 = vx * vx + vz * vz;
         if (l2 < 0.01 || Math.abs(E.y - A.y) > 0.7 * Math.sqrt(l2)) continue;       // steep belts take no side feeding
         if (p.t === 'trichter' && Math.hypot(E.x - p.x, E.z - p.z) < HOPPER_REACH + 0.15) continue;      // that belt delivers into this hopper
         const t = ((o.x - A.x) * vx + (o.z - A.z) * vz) / l2; if (t < 0 || t > 1) continue;
@@ -289,7 +318,12 @@ export class Logistics {
     return this._feeds;
   }
   tick(dt) {
-    const s = this.game.s, nodes = this.nodes();
+    const nodes = this.nodes();
+    this._ctx = this.noIndex ? null : this._index(nodes);
+    try { return this._tick(dt, nodes); } finally { this._ctx = null; }
+  }
+  _tick(dt, nodes) {
+    const s = this.game.s;
     const feeds = this.game.power && this.game.power.gridAt ? this.heavyFeeds(nodes, dt) : null;
     this.flow.clear();
     for (const p of nodes) if (!p.load) p.load = {};
