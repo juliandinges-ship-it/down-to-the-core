@@ -27,6 +27,10 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.187 – Funktionstest aller Geräte (Optimierung Schritt 3, nur Test)
+- Neuer Test tests/sim/geraete_kette.test.mjs: eine Anlage aus Trichtern, Bändern, Sieb, Brecher, Sortieranlagen, Zusammenführer, Teiler, zwei Öfen, Schwerlastband und Annahme mit Strom aus 3 Generatoren, Solar und Wind (Masten und Verteiler), dazu Pumpe, Lüfter und Elektro-Aufzug. Er prüft, dass jedes Gerät seine Aufgabe erfüllt und Geld ankommt (26 Prüfungen).
+- Am Spiel selbst ist nichts geändert.
+
 ### 0.5.186 – Förderlogik nicht mehr quadratisch (Optimierung Schritt 2)
 - Pro Takt wird für jedes Bauteil die Anschlussliste nur noch einmal gebaut und die Eingänge liegen in einem Raster. Die Suche „wohin liefert dieses Teil?“ schaut nur noch die paar Eingänge in der Nähe an, statt alle Teile durchzugehen.
 - Es wird nichts zwischen den Takten gespeichert, deshalb sind bewegliche Teile (Lore, Bagger, Schaufelrad, TBM) und neu gebaute oder abgebaute Teile immer aktuell. Das Ergebnis ist identisch (gleiche Ziele, gleiche Gleichstandsregel).
