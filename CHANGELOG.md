@@ -27,6 +27,13 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.184 – Minenbedarf und Rohstoffankauf neu gestaltet
+- **Minenbedarf:** heller Werkstatt-Baumarkt mit Holz und Stahl. Große Schaufenster, Holzportal am Eingang, Vordach mit Holzbalken, Holzschild, Solarmodule auf dem Dach. Hinter dem Glas sieht man Regalwand mit Waren, Tische und Theke.
+- **Rohstoffankauf:** Industriehalle mit dunklen Stahlpaneelen, Betonsockel, Oberlichtband am First, Stahlstützen, Sektionaltor mit Fensterband, zwei Silos neben dem Bürocontainer.
+- Schilder passen sich der Textlänge an (ROHSTOFFANKAUF lief vorher über den Rand).
+- Waage, Annahme, Eingänge und Kollisionen liegen unverändert, deine Bänder und Anlagen bleiben, wo sie sind.
+- Neue Materialien (nur selbst erzeugt, keine neuen Assets): helle Wand, warmes Holz, dunkles Paneel.
+
 ### 0.5.183 – Haus und Zaun weg, größeres Grundstück
 - Das Wohnhaus ist entfernt. Nach zu viel Fallschaden (und über „Zurück zum Laden“ im Menü) startest du vor dem Minenbedarf und blickst auf den Eingang.
 - Speichern: neues Speicherpult neben dem Eingang des Minenbedarfs (E), wie vorher am Haus. Menü und Autospeichern bleiben.

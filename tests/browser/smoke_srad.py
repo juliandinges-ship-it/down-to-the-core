@@ -36,15 +36,15 @@ async def main():
         await pg.evaluate("() => window.__dttc.save(true)"); await pg.wait_for_timeout(1500)
         await start()
         r2 = await pg.evaluate("() => { const d=window.__dttc, p=d.state.placed.find((q)=>q.t==='srad_a'); return p && { lay: p.lay, on: p.on, y: d.grid.raycast(p.ox, 4, p.oz + 4, 0, -1, 0, 20).y }; }")
-        # unten in der Grube: E fährt nach oben; „Zurück zum Haus“ landet auf festem Boden, auch wenn der Platz vor dem Haus weggebaggert ist
+        # unten in der Grube: E fährt nach oben; „Zurück zum Laden“ landet auf festem Boden, auch wenn der Platz vor dem Haus weggebaggert ist
         await pg.evaluate("() => { const d=window.__dttc, p=d.state.placed.find((q)=>q.t==='srad_a'); p.on=false; const c=Math.cos(p.yaw), s=Math.sin(p.yaw), v=-4.6, z=0; d.ctrl.setPos(p.ox+v*c+z*s, p.oy-1.5, p.oz-v*s+z*c); }"); await pg.wait_for_timeout(1500)
         lift = {'unten': await pg.evaluate("window.__dttc.ctrl.y")}; await pg.keyboard.press('e')
         for _ in range(60): # (langsame Testrechner: warten, bis die Fahrt zu Ende ist)
             await pg.wait_for_timeout(500)
             if await pg.evaluate("window.__dttc.ctrl.y") > -0.6: break
         await pg.wait_for_timeout(2500); lift['oben'] = await pg.evaluate("window.__dttc.ctrl.y"); lift['prompt'] = await pg.evaluate("document.body.textContent.includes('Aufzug')")
-        await pg.evaluate("() => { const d=window.__dttc, p=d.state.placed.find((q)=>q.t==='srad_a'); p.ox=-3; p.oz=-14.6; d.ctrl.setPos(-3, -1, -14.6); d.openMenu(); }"); await pg.wait_for_timeout(500); await pg.evaluate("() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('Zurück zum Haus')).click()"); await pg.wait_for_timeout(800)
-        home = await pg.evaluate("() => { const c=window.__dttc.ctrl; return [c.x, c.y, c.z, Math.hypot(c.x+3, c.z+14.6)]; }")
+        await pg.evaluate("() => { const d=window.__dttc, p=d.state.placed.find((q)=>q.t==='srad_a'); p.ox=27.2; p.oz=11; d.ctrl.setPos(27.2, -1, 11); d.openMenu(); }"); await pg.wait_for_timeout(500); await pg.evaluate("() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('Zurück zum Laden')).click()"); await pg.wait_for_timeout(800)
+        home = await pg.evaluate("() => { const c=window.__dttc.ctrl; return [c.x, c.y, c.z, Math.hypot(c.x-27.2, c.z-11)]; }")
         print(r, r2, lift, home, errs[:5])
         ok = r['leiter'] == 'weg' and 'Schaufelradbagger' in meld and 'Puffer voll' in meld and r['gesperrt'] == 'requires' and r['kauf'] and r['vorschau'][0] and r['steht'] and r['menue'] and r['an'] and r['lay'] == 1 and r['y'] < -1.4 and r2 and r2['lay'] == 1 and r2['y'] < -1.4 and not errs and lift['unten'] < -1 and lift['oben'] > -0.6 and home[3] > 5
         print('RESULT', 'ok' if ok else 'FEHLER'); await b.close(); sys.exit(0 if ok else 1)

@@ -21,8 +21,8 @@ function aabb(r, x0, x1, z0, z1, top) {
   const a = toWorld(r, x0, z0), b = toWorld(r, x1, z1);
   return { minX: Math.min(a[0], b[0]), maxX: Math.max(a[0], b[0]), minZ: Math.min(a[1], b[1]), maxZ: Math.max(a[1], b[1]), maxY: r.position.y + top };
 }
-function signMat(name, text, sub, bg, fg) {
-  const t = canvasTexture(name + 'Tex', paintSign(text, 1024, 256, bg, fg, sub));
+function signMat(name, text, sub, bg, fg, subFg) {
+  const t = canvasTexture(name + 'Tex', paintSign(text, 1024, 256, bg, fg, sub, subFg));
   const m = pbr(name, { tex: t, roughness: 0.4 });
   m.emissiveTexture = t; m.emissiveColor = new BABYLON.Color3(0.35, 0.35, 0.35);
   return m;
@@ -70,65 +70,117 @@ export function buildWorldBuildings(scene, gen, lights) {
     interact.push({ id: 'save', x: S.x - 0.9, z: S.z, r: 1.9 });
   }
 
-  // ---------------- Minenbedarf (modern specialist shop) ----------------
+  // ---------------- Minenbedarf (0.5.184: Werkstatt-Baumarkt, hell, Holz und Stahl, begehbar wirkender Innenraum hinter Glas) ----------------
   {
     const L = LAYOUT.shop, y = gen.height(L.x, L.z);
     const r = root(scene, 'shop', L.x, y, L.z, L.rot);
-    box('plinth', 12.6, 1.4, 9.6, r, [0, -0.55, 0], m.concrete);
-    box('body', 12, 4.3, 8.0, r, [0, 2.3, -0.5], m.anthracite);
-    box('pillarL', 0.6, 4.3, 0.6, r, [-5.7, 2.3, 3.7], m.anthracite); box('pillarR', 0.6, 4.3, 0.6, r, [5.7, 2.3, 3.7], m.anthracite);
-    box('glass', 10.8, 3.5, 0.05, r, [0, 1.95, 3.6], m.glass, null, false);
-    for (let i = -2; i <= 2; i++) box('mullion', 0.08, 3.6, 0.12, r, [i * 2.15, 1.95, 3.62], m.steelDark, null, false);
-    box('transom', 10.8, 0.1, 0.12, r, [0, 2.85, 3.62], m.steelDark, null, false);
-    box('doorFrame', 2.2, 2.6, 0.14, r, [0, 1.45, 3.66], m.steel, null, false);
-    box('roofEdge', 12.4, 0.35, 8.6, r, [0, 4.55, -0.3], m.steelDark);
-    box('fascia', 12.4, 1.0, 0.35, r, [0, 4.95, 4.1], m.anthracite);
-    plane('sign', 8.4, 0.95, r, [0, 4.95, 4.29], signMat('shopSign', 'MINENBEDARF', '', '#1d2227', '#f2a541'), [0, Math.PI, 0]);
-    box('canopy', 12.6, 0.22, 2.4, r, [0, 4.25, 4.7], m.steelDark);
-    const strip = box('canopyLight', 10, 0.04, 0.2, r, [0, 4.13, 5.2], m.lampOn, null, false);
-    box('hvac', 2.2, 1.0, 1.6, r, [3, 5.2, -2], m.steel);
-    // interior (visible through glass)
-    for (let i = -1; i <= 1; i++) {
-      box('shelf', 0.6, 2.2, 5.5, r, [i * 3.4, 1.25, -1.2], m.steel, null, false);
-      for (let j = 0; j < 4; j++) box('goods', 0.5, 0.35, 4.8, r, [i * 3.4, 0.5 + j * 0.55, -1.2], [m.orange, m.yellow, m.plasticBlue, m.red][(i + j + 4) % 4], null, false);
+    const mk = (x, z) => ({ x, z });
+    box('plinth', 12.8, 1.4, 11.9, r, [0, -0.55, 1.15], m.concrete);
+    box('floor', 11.5, 0.06, 7.7, r, [0, 0.18, -0.55], m.concrete);
+    // shell: back and side walls, roof, ceiling
+    box('wallBack', 12, 4.2, 0.25, r, [0, 2.25, -4.375], m.wallLight);
+    for (const sx of [-1, 1]) box('wallSide', 0.25, 4.2, 8.0, r, [sx * 5.875, 2.25, -0.5], m.wallLight);
+    box('ceiling', 11.6, 0.06, 7.7, r, [0, 4.3, -0.55], m.wallLight);
+    box('roof', 12.8, 0.3, 9.4, r, [0, 4.5, -0.4], m.steelDark);
+    box('roofEdge', 12.8, 0.4, 0.12, r, [0, 4.4, 4.36], m.woodWarm);
+    // front: top band, piers, sill walls, glass, mullions, entrance
+    box('frontBand', 12, 1.5, 0.25, r, [0, 3.6, 3.5], m.wallLight);
+    for (const sx of [-1, 1]) {
+      box('pier', 0.5, 2.7, 0.25, r, [sx * 5.75, 1.5, 3.5], m.wallLight);
+      box('pierWood', 0.46, 2.7, 0.06, r, [sx * 5.75, 1.5, 3.66], m.woodWarm);
+      box('sill', 3.8, 0.5, 0.25, r, [sx * 3.6, 0.4, 3.5], m.wallLight);
+      box('glass', 3.8, 2.2, 0.04, r, [sx * 3.6, 1.75, 3.5], m.glass, null, false);
+      for (let k = 0; k <= 4; k++) box('mullion', 0.06, 2.2, 0.08, r, [sx * 3.6 - 1.9 + k * 0.95, 1.75, 3.52], m.anthracite, null, false);
+      box('transom', 3.8, 0.05, 0.08, r, [sx * 3.6, 2.2, 3.52], m.anthracite, null, false);
+      box('railTop', 3.8, 0.08, 0.1, r, [sx * 3.6, 2.81, 3.52], m.anthracite, null, false);
+      box('portalPost', 0.35, 2.7, 0.3, r, [sx * 1.6, 1.5, 3.56], m.woodWarm);
+      box('handle', 0.04, 0.8, 0.05, r, [sx * 0.15, 1.2, 3.58], m.steel, null, false);
     }
-    box('counter', 3, 1.05, 0.8, r, [3.6, 0.65, 2.3], m.wood, null, false);
-    const ceil = box('ceilingLight', 9, 0.05, 0.4, r, [0, 4.0, 0.5], m.lampOn, null, false);
-    // outside display
+    box('doorGlass', 2.9, 2.55, 0.04, r, [0, 1.425, 3.5], m.glass, null, false);
+    box('doorMullion', 0.06, 2.55, 0.08, r, [0, 1.425, 3.53], m.anthracite, null, false);
+    box('doorTop', 3.0, 0.1, 0.1, r, [0, 2.72, 3.53], m.anthracite, null, false);
+    box('lintel', 3.6, 0.16, 0.3, r, [0, 2.78, 3.56], m.woodWarm);
+    // sign: wooden board with the name
+    box('signBoard', 9.0, 1.15, 0.1, r, [0, 3.62, 3.68], m.woodWarm);
+    plane('sign', 8.4, 0.95, r, [0, 3.62, 3.74], signMat('shopSign', 'MINENBEDARF', 'Werkzeug · Technik · Ausrüstung', '#efe6d2', '#9a4b17', '#5a4a38'), [0, Math.PI, 0]);
+    // canopy over the entrance: timber beams on posts, steel roof
+    box('canopy', 12.8, 0.16, 3.4, r, [0, 3.0, 5.45], m.steelDark);
+    box('canopyEdge', 12.8, 0.3, 0.1, r, [0, 3.0, 7.17], m.anthracite);
+    for (const bx of [-5.4, -1.8, 1.8, 5.4]) box('beam', 0.18, 0.28, 3.4, r, [bx, 2.84, 5.45], m.woodWarm);
+    const posts = [[-6.0, 6.95], [6.0, 6.95], [-3.4, 6.95], [3.4, 6.95]];
+    for (const [px, pz] of posts) { box('post', 0.22, 2.85, 0.22, r, [px, 1.55, pz], m.woodWarm); colliders.push(aabb(r, px - 0.14, px + 0.14, pz - 0.14, pz + 0.14, 3)); }
+    const strip = box('canopyLight', 10, 0.04, 0.2, r, [0, 2.74, 6.6], m.lampOn, null, false);
+    // roof equipment: air handler and three solar panels
+    box('hvac', 2.2, 0.9, 1.6, r, [3.6, 5.1, -2.6], m.steel);
+    for (let i = 0; i < 3; i++) box('solar', 1.7, 0.05, 1.1, r, [-4.2 + i * 1.9, 4.85, -2.0], m.anthracite, [0.3, 0, 0]);
+    // interior (visible through the glass): shelf wall with goods, display tables, counter, ceiling lights
+    const goodsMats = [m.orange, m.yellow, m.plasticBlue, m.red, m.plasticGreen];
+    for (let i = -1; i <= 1; i++) {
+      const sx = i * 3.8;
+      box('shelfFrameL', 0.06, 2.5, 0.5, r, [sx - 1.7, 1.45, -3.95], m.steel, null, false); box('shelfFrameR', 0.06, 2.5, 0.5, r, [sx + 1.7, 1.45, -3.95], m.steel, null, false);
+      for (let j = 0; j < 4; j++) {
+        box('shelfBoard', 3.4, 0.05, 0.5, r, [sx, 0.6 + j * 0.62, -3.95], m.woodWarm, null, false);
+        for (let k = 0; k < 3; k++) box('goods', 0.7, 0.4, 0.4, r, [sx - 1.0 + k * 1.0, 0.82 + j * 0.62, -3.95], goodsMats[(i + j + k + 6) % 5], null, false);
+      }
+    }
+    for (const tx of [-3.2, -0.2]) { box('table', 2.2, 0.08, 1.0, r, [tx, 0.95, -0.6], m.woodWarm, null, false); box('tableLeg', 2.0, 0.76, 0.8, r, [tx, 0.55, -0.6], m.steelDark, null, false); box('crate', 0.6, 0.3, 0.45, r, [tx - 0.4, 1.14, -0.6], m.orange, null, false); box('crate', 0.5, 0.3, 0.4, r, [tx + 0.4, 1.14, -0.6], m.plasticBlue, null, false); }
+    box('counter', 3.2, 1.05, 0.8, r, [3.8, 0.72, 1.6], m.woodWarm, null, false); box('counterTop', 3.3, 0.06, 0.9, r, [3.8, 1.27, 1.6], m.steel, null, false); box('register', 0.5, 0.35, 0.4, r, [4.6, 1.47, 1.6], m.anthracite, null, false);
+    const ceils = [];
+    for (const cx of [-3.6, 0, 3.6]) ceils.push(box('ceilingLight', 2.6, 0.05, 0.3, r, [cx, 4.22, 0.4], m.lampOn, null, false));
+    // outside display under the canopy
     if (!prop('deko_sackstapel', r, -4.2, 5.6, 0)) {
       box('pallet', 1.2, 0.15, 1.0, r, [-4.2, 0.2, 5.6], m.wood);
-      for (let i = 0; i < 4; i++) { const s = BABYLON.MeshBuilder.CreateCapsule('sack', { height: 0.75, radius: 0.2 }, scene); s.parent = r; s.rotation.z = Math.PI / 2; s.position.set(-4.2, 0.45 + (i >> 1) * 0.36, 5.35 + (i & 1) * 0.5); s.material = m.rope; }
+      for (let i = 0; i < 4; i++) { const s = BABYLON.MeshBuilder.CreateCapsule('sack', { height: 0.75, radius: 0.2 }, scene); s.parent = r; s.rotation.z = Math.PI / 2; s.position.set(-4.2, 0.45 + (i % 2) * 0.4, 5.6 + (i >> 1) * 0.0); s.material = m.rope; }
     }
     prop('deko_holzkiste', r, -5.6, 5.4, 0.0, 0.3, 0.2, 0.4);
     prop('deko_fass', r, -5.65, 6.2, 0, 0.3, 0.3, 0.9);
-    box('rackBack', 1.8, 1.6, 0.06, r, [4.4, 0.95, 5.2], m.wood);
+    prop('deko_werkbank', r, 2.6, 4.6, 0, 0.75, 0.33, 0.9);
+    box('rackBack', 1.8, 1.6, 0.06, r, [4.4, 0.95, 5.2], m.woodWarm);
+    box('rackBar', 1.8, 0.05, 0.1, r, [4.4, 1.7, 5.22], m.steel);
     for (const [i, id] of ['schaufel', 'spaten', 'spitzhacke'].entries()) {
       const t = buildTool(id, scene, 'rack'); t.parent = r; t.position.set(3.8 + i * 0.55, 1.75, 5.3); t.rotation.z = 0.05;
     }
-    const pl = new BABYLON.PointLight('shopLight', BABYLON.Vector3.Zero(), scene); pl.parent = r; pl.position.set(0, 3.8, 5.6); pl.range = 18; pl.diffuse = new BABYLON.Color3(1, 0.95, 0.85);
-    lights.push({ light: pl, power: 14, mesh: strip }, { light: null, mesh: ceil, always: true });
+    const pl = new BABYLON.PointLight('shopLight', BABYLON.Vector3.Zero(), scene); pl.parent = r; pl.position.set(0, 2.5, 6.4); pl.range = 18; pl.diffuse = new BABYLON.Color3(1, 0.93, 0.8);
+    const pl2 = new BABYLON.PointLight('shopInLight', BABYLON.Vector3.Zero(), scene); pl2.parent = r; pl2.position.set(0, 3.6, 0.6); pl2.range = 12; pl2.diffuse = new BABYLON.Color3(1, 0.95, 0.85);
+    lights.push({ light: pl, power: 12, mesh: strip }, { light: pl2, power: 7, mesh: ceils[1] }, { light: null, mesh: ceils[0], always: true }, { light: null, mesh: ceils[2], always: true });
     colliders.push(aabb(r, -6.3, 6.3, -4.8, 3.9, 5.5));
     colliders.push(aabb(r, -4.85, -3.55, 5.05, 6.15, 1.2));
     interact.push({ id: 'shop', x: LAYOUT.shopDoor.x, z: LAYOUT.shopDoor.z, r: 2.2 });
   }
 
-  // ---------------- Rohstoffankauf (industrial acceptance hall) ----------------
+  // ---------------- Rohstoffankauf (0.5.184: Industriehalle, Stahlbau mit dunklen Paneelen, Oberlichtband, Sektionaltor, Silos) ----------------
   let scaleScreen = null;
   {
     const L = LAYOUT.buyer, y = gen.height(L.x, L.z);
     const r = root(scene, 'buyer', L.x, y, L.z, L.rot);
     box('plinth', 12.6, 1.4, 14.6, r, [0, -0.55, 0], m.concrete);
-    prism('hall', [[-6, 0.15], [6, 0.15], [6, 5.2], [0, 6.6], [-6, 5.2]], 14, r, [0, 0, 0], m.corrBlue);
-    const a = Math.atan2(1.4, 6), len = Math.hypot(6, 1.4) + 0.5;
-    for (const sgn of [1, -1]) box('roof', len, 0.12, 14.6, r, [sgn * (3 + Math.cos(a) * 0.25) + sgn * Math.sin(a) * 0.07, 5.9 - Math.sin(a) * 0.25 + 0.07, 0], m.corrugated, [0, 0, -sgn * a]);
-    // roll-up door
+    box('base', 12.1, 1.0, 14.1, r, [0, 0.65, 0], m.concrete);
+    prism('hall', [[-6, 0.15], [6, 0.15], [6, 5.0], [0, 6.2], [-6, 5.0]], 14, r, [0, 0, 0], m.corrDark);
+    const a = Math.atan2(1.2, 6), len = Math.hypot(6, 1.2) + 0.5;
+    for (const sgn of [1, -1]) box('roof', len, 0.14, 14.8, r, [sgn * (3 + Math.cos(a) * 0.25) + sgn * Math.sin(a) * 0.07, 5.6 - Math.sin(a) * 0.25 + 0.07, 0], m.corrugated, [0, 0, -sgn * a]);
+    // skylight band along the ridge
+    box('monitorGlass', 2.6, 0.9, 12.4, r, [0, 6.6, 0], m.glass, null, false);
+    box('monitorCap', 3.0, 0.12, 13.0, r, [0, 7.1, 0], m.steelDark);
+    for (let i = 0; i <= 6; i++) box('monitorBar', 2.64, 0.94, 0.08, r, [0, 6.6, -6 + i * 2], m.steelDark, null, false);
+    // steel frame pillars on the front and the sides
+    for (let i = 0; i <= 3; i++) for (const sx of [-1, 1]) box('pillar', 0.25, 4.9, 0.25, r, [sx * 6.05, 2.65, -6.6 + i * 4.4], m.steelDark);
+    for (let i = 0; i <= 2; i++) box('beamLong', 0.3, 0.3, 14.1, r, [(i - 1) * 6.05, 5.0, 0], m.steelDark, null, false);
+    // sectional door with grooves and window strip, orange frame
     box('doorFrameL', 0.25, 4.6, 0.3, r, [-4.8, 2.45, 7.05], m.orange); box('doorFrameR', 0.25, 4.6, 0.3, r, [0.2, 2.45, 7.05], m.orange);
     box('doorFrameT', 5.25, 0.35, 0.3, r, [-2.3, 4.75, 7.05], m.orange);
-    box('rollDoor', 4.75, 4.4, 0.08, r, [-2.3, 2.35, 7.02], m.corrugated);
-    // personnel door + office window
+    box('rollDoor', 4.75, 4.4, 0.08, r, [-2.3, 2.35, 7.02], m.steel);
+    for (let k = 1; k <= 5; k++) box('doorGroove', 4.75, 0.04, 0.1, r, [-2.3, 0.15 + k * 0.73, 7.03], m.steelDark, null, false);
+    box('doorWindow', 4.3, 0.4, 0.1, r, [-2.3, 3.95, 7.04], m.window, null, false);
+    for (const bx of [-4.2, -0.4]) box('bumper', 0.45, 0.5, 0.3, r, [bx, 0.5, 7.2], m.anthracite, null, false);
+    // personnel door with awning, office window
     box('pDoor', 1.0, 2.1, 0.08, r, [2.2, 1.2, 7.05], m.steel); box('pDoorFrame', 1.15, 2.2, 0.05, r, [2.2, 1.25, 7.02], m.orange);
-    box('offWin', 2.0, 1.1, 0.06, r, [4.4, 1.9, 7.04], m.window, null, false);
-    plane('sign', 7.4, 1.3, r, [0, 5.45, 7.12], signMat('buyerSign', 'ROHSTOFFANKAUF', 'Erde · Gestein · Metalle', '#e8eaec', '#23303b'), [0, Math.PI, 0]);
+    box('awning', 1.8, 0.08, 1.0, r, [2.2, 2.65, 7.5], m.steelDark);
+    for (const sx of [-0.8, 0.8]) box('awningBrace', 0.05, 0.05, 1.1, r, [2.2 + sx, 2.4, 7.45], m.steel, [0.6, 0, 0]);
+    box('offWinFrame', 2.5, 1.3, 0.05, r, [4.6, 1.9, 7.03], m.anthracite, null, false);
+    box('offWin', 2.3, 1.1, 0.06, r, [4.6, 1.9, 7.05], m.window, null, false);
+    // sign on a steel frame, fits the gable
+    box('signFrame', 6.6, 1.25, 0.1, r, [0, 5.05, 7.06], m.steelDark);
+    plane('sign', 6.3, 1.0, r, [0, 5.05, 7.14], signMat('buyerSign', 'ROHSTOFFANKAUF', 'Erde · Gestein · Metalle', '#e8eaec', '#23303b', '#4a5560'), [0, Math.PI, 0]);
     // platform scale (model) – our own readable display sits on its column
     const scr = new BABYLON.DynamicTexture('scaleScreen', { width: 256, height: 128 }, scene, false);
     const scrMat = pbr('scaleScreenMat', { color: '#000000', roughness: 0.3 }); scrMat.emissiveTexture = scr; scrMat.emissiveColor = new BABYLON.Color3(1, 1, 1);
@@ -156,17 +208,28 @@ export function buildWorldBuildings(scene, gen, lights) {
       heap.parent = r; heap.position.set(-8.5, -0.25, bz + 0.1); heap.scaling.set(0.95, 0.55, 1); heap.material = heaps[b]; heap.receiveShadows = true;
     }
     box('bayWallEnd', 3.2, 1.6, 0.8, r, [-8.2, 0.8, 8.0], m.concrete);
+    // two storage silos behind the office container
+    for (const sz of [-1.6, -5.2]) {
+      cyl('silo', 2.6, 2.6, 5.6, r, [8.4, 4.0, sz], m.corrugated, null, 20);
+      cyl('siloCone', 2.6, 0.5, 1.4, r, [8.4, 0.5, sz], m.corrugated, null, 20);
+      cyl('siloRoof', 0.3, 2.7, 0.7, r, [8.4, 7.15, sz], m.steelDark, null, 20);
+      for (const [lx, lz] of [[-1.1, -1.1], [1.1, -1.1], [-1.1, 1.1], [1.1, 1.1]]) box('siloLeg', 0.16, 1.7, 0.16, r, [8.4 + lx * 0.7, 0.9, sz + lz * 0.7], m.steelDark);
+      box('siloLadder', 0.4, 6.0, 0.05, r, [7.1, 3.9, sz], m.yellow, null, false);
+      colliders.push(aabb(r, 7.0, 9.8, sz - 1.4, sz + 1.4, 7));
+    }
     prop('deko_fass', r, 6.1, 6.3, 0, 0.3, 0.3, 0.9);
     prop('deko_fass', r, 6.75, 6.0, 0, 0.3, 0.3, 0.9);
     prop('deko_palette', r, 6.4, 8.6, 0, 0.6, 0.4, 0.15);
     prop('deko_holzkiste', r, 6.4, 8.6, 0, 0, 0, 1, 0.144);
     prop('deko_bauzaun', r, -8.6, 10.6, 0, 1.8, 0.3, 2);
     // office container
-    box('office', 3.0, 2.6, 2.4, r, [8.0, 1.45, 4.5], m.corrugated);
+    box('office', 3.0, 2.6, 2.4, r, [8.0, 1.45, 4.5], m.corrDark);
     box('officeWin', 1.4, 0.8, 0.05, r, [8.0, 1.7, 5.72], m.window, null, false);
-    const lamp = box('hallLamp', 0.6, 0.12, 0.3, r, [-2.3, 5.1, 7.3], m.lampOn, null, false);
+    box('officeStep', 1.2, 0.2, 0.6, r, [8.0, 0.25, 5.95], m.steel);
+    const lamp = box('hallLamp', 0.6, 0.12, 0.3, r, [-2.3, 5.25, 7.3], m.lampOn, null, false);
+    const lamp2 = box('hallLamp2', 0.4, 0.1, 0.25, r, [2.2, 2.9, 7.3], m.lampOn, null, false);
     const pl = new BABYLON.PointLight('buyerLight', BABYLON.Vector3.Zero(), scene); pl.parent = r; pl.position.set(-2.3, 4.8, 9.5); pl.range = 20; pl.diffuse = new BABYLON.Color3(1, 0.9, 0.75);
-    lights.push({ light: pl, power: 16, mesh: lamp });
+    lights.push({ light: pl, power: 16, mesh: lamp }, { light: null, mesh: lamp2, always: true });
     colliders.push(aabb(r, -6.3, 6.3, -7.3, 7.3, 7));
     colliders.push(aabb(r, -10.6, -6.6, -6.4, 8.4, 1.6));
     colliders.push(aabb(r, 6.5, 9.5, 3.3, 5.7, 2.8));

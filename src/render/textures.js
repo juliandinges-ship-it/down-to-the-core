@@ -196,13 +196,15 @@ export const heights = {
 };
 
 // Text sign
-export function paintSign(text, w = 1024, h = 256, bg = '#1f2328', fg = '#f2a541', sub = '') {
+export function paintSign(text, w = 1024, h = 256, bg = '#1f2328', fg = '#f2a541', sub = '', subFg = '#d9dde2') {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const ctx = c.getContext('2d');
   ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
   ctx.strokeStyle = fg; ctx.lineWidth = 10; ctx.strokeRect(14, 14, w - 28, h - 28);
-  ctx.fillStyle = fg; ctx.font = `800 ${h * 0.42}px Inter, "Segoe UI", Arial, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  let fs = h * 0.42; ctx.font = `800 ${fs}px Inter, "Segoe UI", Arial, sans-serif`;
+  while (ctx.measureText(text).width > w - 110 && fs > 24) { fs -= 4; ctx.font = `800 ${fs}px Inter, "Segoe UI", Arial, sans-serif`; }   // 0.5.184: long names no longer run over the edge
   ctx.fillText(text, w / 2, sub ? h * 0.42 : h / 2);
-  if (sub) { ctx.font = `600 ${h * 0.14}px Inter, Arial, sans-serif`; ctx.fillStyle = '#d9dde2'; ctx.fillText(sub, w / 2, h * 0.76); }
+  if (sub) { ctx.font = `600 ${h * 0.14}px Inter, Arial, sans-serif`; ctx.fillStyle = subFg; ctx.fillText(sub, w / 2, h * 0.76); }
   return c;
 }

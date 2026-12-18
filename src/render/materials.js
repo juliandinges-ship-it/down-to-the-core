@@ -32,7 +32,7 @@ function scaled(cnv, u, v, opts) { const t = canvasTexture('tx' + (texId++), cnv
 
 export function initMaterials(sc) {
   scene = sc;
-  const wood = T.paintWood(), plaster = T.paintPlaster(), corr = T.paintCorrugated(), corrBlue = T.paintCorrugated(256, [92, 116, 138]);
+  const wood = T.paintWood(), plaster = T.paintPlaster(), corr = T.paintCorrugated(), corrBlue = T.paintCorrugated(256, [92, 116, 138]), corrDark = T.paintCorrugated(256, [88, 97, 106]);
   const corrN = T.paintNormal(256, T.heights.corrugated, 3), tiles = T.paintTiles(), tilesN = T.paintNormal(256, T.heights.tiles, 4);
   const concrete = T.paintConcrete(), rockN = T.paintNormal(256, T.heights.rock, 2.5), barkN = T.paintNormal(256, T.heights.bark, 3);
   const L = { linear: true };
@@ -44,6 +44,9 @@ export function initMaterials(sc) {
     roofTiles: pbr('roofTiles', { tex: scaled(tiles, 3), bump: scaled(tilesN, 3, 3, L), roughness: 0.75 }),
     corrugated: pbr('corrugated', { tex: scaled(corr, 2, 1), bump: scaled(corrN, 2, 1, L), metallic: 0.6, roughness: 0.45 }),
     corrBlue: pbr('corrBlue', { tex: scaled(corrBlue, 2, 1), bump: scaled(corrN, 2, 1, L), metallic: 0.45, roughness: 0.5 }),
+    corrDark: pbr('corrDark', { tex: scaled(corrDark, 2, 1), bump: scaled(corrN, 2, 1, L), metallic: 0.5, roughness: 0.5 }),
+    wallLight: pbr('wallLight', { tex: scaled(plaster, 2), color: '#ffffff', roughness: 0.9 }),
+    woodWarm: pbr('woodWarm', { tex: scaled(wood, 1, 1), color: '#ffffff', roughness: 0.7 }),
     concrete: pbr('concrete', { tex: scaled(concrete, 2), roughness: 0.95 }),
     steel: pbr('steel', { color: '#5b6066', metallic: 0.9, roughness: 0.38 }),
     steelDark: pbr('steelDark', { color: '#3a3f44', metallic: 0.8, roughness: 0.5 }),
@@ -75,11 +78,12 @@ export function initMaterials(sc) {
     plasticGreen: pbr('plasticGreen', { color: '#3fa34a', roughness: 0.45 }),
     bucket: pbr('bucket', { color: '#8d969c', metallic: 0.85, roughness: 0.35 }),
   });
+  cache.wallLight.emissiveColor = new BABYLON.Color3(0.16, 0.15, 0.13); cache.woodWarm.emissiveColor = new BABYLON.Color3(0.2, 0.13, 0.07);
   cache.window.emissiveColor = new BABYLON.Color3(0, 0, 0);
   // worn look for everything made of steel or painted metal (machines, frames, tools)
   for (const k of ['steel', 'steelDark', 'anthracite']) wear(cache[k], 'steel');
   for (const k of ['orange', 'yellow', 'red']) wear(cache[k], 'paint');
-  for (const k of ['corrugated', 'corrBlue']) wear(cache[k], 'paintLight');
+  for (const k of ['corrugated', 'corrBlue', 'corrDark']) wear(cache[k], 'paintLight');
   for (const k of ['bucket', 'toolMetal']) wear(cache[k], 'steelLight');
   return cache;
 }
