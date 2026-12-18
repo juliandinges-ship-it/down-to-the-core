@@ -27,6 +27,9 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.177 – Klangprobe auf Deutsch
+- In der Bibliothek der Klangprobe steht hinter jedem englischen Namen die deutsche Übersetzung (z. B. footstep_grass – Schritt auf Gras); die Pakete haben deutsche Kurzbeschreibungen.
+
 ### 0.5.176 – Klangbibliothek (Kenney, CC0)
 - 501 echte Aufnahmen aus sechs Kenney-Paketen (Impact, RPG Audio, Interface, Digital Audio, Sci-Fi, Music Jingles) unter `assets/sound/`, ca. 11 MB. Lizenzen und Quellen in `docs/LIZENZEN.md`, `docs/ASSETS.md`.
 - `klangprobe.html` hat einen neuen Abschnitt „Bibliothek“ zum Anhören jeder Datei.

@@ -38,18 +38,39 @@ amb('Tag, draußen', 1, false); amb('Nacht, draußen', 0, false); amb('Unter Tag
 
 // Bibliothek: echte CC0-Aufnahmen (Kenney), Tippen = abspielen
 const lib = await (await fetch('assets/sound/katalog.json')).json();
+const DE = {
+  footstep_carpet: 'Schritt auf Teppich', footstep_concrete: 'Schritt auf Beton', footstep_grass: 'Schritt auf Gras', footstep_snow: 'Schritt im Schnee', footstep_wood: 'Schritt auf Holz',
+  impact_bell_heavy: 'Glocke, schwerer Schlag', impact_generic_light: 'Aufprall allgemein, leicht', impact_glass_heavy: 'Glas, schwerer Aufprall', impact_glass_light: 'Glas, leichter Aufprall', impact_glass_medium: 'Glas, mittlerer Aufprall',
+  impact_metal_heavy: 'Metall, schwerer Aufprall', impact_metal_light: 'Metall, leichter Aufprall', impact_metal_medium: 'Metall, mittlerer Aufprall', impact_mining: 'Bergbau, Spitzhacke auf Stein',
+  impact_plank_medium: 'Holzbrett, mittlerer Aufprall', impact_plate_heavy: 'Metallplatte, schwer', impact_plate_light: 'Metallplatte, leicht', impact_plate_medium: 'Metallplatte, mittel',
+  impact_punch_heavy: 'Schlag (Faust), schwer', impact_punch_medium: 'Schlag (Faust), mittel', impact_soft_heavy: 'Dumpfer Aufprall, schwer', impact_soft_medium: 'Dumpfer Aufprall, mittel',
+  impact_tin_medium: 'Blech, mittlerer Aufprall', impact_wood_heavy: 'Holz, schwerer Aufprall', impact_wood_light: 'Holz, leichter Aufprall', impact_wood_medium: 'Holz, mittlerer Aufprall',
+  belt_handle: 'Gürtel anfassen', book_close: 'Buch zuklappen', book_flip: 'Seite umblättern', book_open: 'Buch aufschlagen', book_place: 'Buch hinlegen', chop: 'Hacken', cloth: 'Stoff', cloth_belt: 'Stoffgürtel',
+  creak: 'Knarren', door_close: 'Tür schließen', door_open: 'Tür öffnen', draw_knife: 'Messer ziehen', drop_leather: 'Leder fallen lassen', footstep: 'Schritt', handle_coins: 'Münzen klimpern',
+  handle_small_leather: 'Kleine Ledertasche', knife_slice: 'Messer schneiden', metal_click: 'Metall-Klick', metal_latch: 'Metallriegel', metal_pot: 'Metalltopf',
+  back: 'Zurück', bong: 'Gong / Bong', click: 'Klick', close: 'Schließen', confirmation: 'Bestätigung', drop: 'Fallen / Tropfen', error: 'Fehler', glass: 'Glas-Ton', glitch: 'Störung', maximize: 'Vergrößern', minimize: 'Verkleinern',
+  open: 'Öffnen', pluck: 'Zupfen', question: 'Frage', scratch: 'Kratzen', scroll: 'Scrollen', select: 'Auswählen', switch: 'Schalter', tick: 'Ticken', toggle: 'Umschalten',
+  high_down: 'Hoher Ton fallend', high_up: 'Hoher Ton steigend', laser: 'Laser', low_down: 'Tiefer Ton fallend', low_random: 'Tiefer Ton, zufällig', low_three_tone: 'Tief, drei Töne', pep_sound: 'Aufmunternder Ton',
+  phase_jump: 'Phasensprung', phaser_down: 'Phaser fallend', phaser_up: 'Phaser steigend', power_up: 'Power-up', space_trash: 'Weltraumschrott', three_tone: 'Drei Töne', tone: 'Ton', two_tone: 'Zwei Töne',
+  zap: 'Zap (Stromschlag)', zap_three_tone_down: 'Zap, drei Töne fallend', zap_three_tone_up: 'Zap, drei Töne steigend', zap_two_tone: 'Zap, zwei Töne',
+  computer_noise: 'Computergeräusche', engine_circular: 'Motor, kreisend', explosion_crunch: 'Explosion mit Krachen', force_field: 'Kraftfeld', impact_metal: 'Metall-Aufprall', laser_large: 'Laser, groß', laser_retro: 'Laser, Retro',
+  laser_small: 'Laser, klein', low_frequency_explosion: 'Tiefe Explosion', slime: 'Schleim', space_engine: 'Raumschiff-Motor', space_engine_large: 'Raumschiff-Motor, groß', space_engine_low: 'Raumschiff-Motor, tief',
+  space_engine_small: 'Raumschiff-Motor, klein', thruster_fire: 'Triebwerk zündet',
+  jingles_nes: 'Jingle, Retro-Spielekonsole', jingles_hit: 'Jingle, kurzer Treffer', jingles_pizzi: 'Jingle, gezupfte Streicher', jingles_sax: 'Jingle, Saxofon', jingles_steel: 'Jingle, Steeldrum / Metall',
+};
+const DEPACK = { impact: 'Aufpralle & Schritte', rpg: 'Rollenspiel-Geräusche', interface: 'Bedienung / Menü', digital: 'Digitale Töne', scifi: 'Science-Fiction', jingles: 'Kurze Melodien' };
 const tabs = el('libtabs'), list = el('liblist');
 const show = (k) => {
   [...tabs.children].forEach((b) => b.classList.toggle('on', b.dataset.k === k)); list.innerHTML = '';
   const groups = {};
   for (const f of lib[k].files) { const g = f.replace(/\.ogg$/, '').replace(/[_-]?\d+$/, ''); (groups[g] = groups[g] || []).push(f); }
   for (const g in groups) {
-    const row = document.createElement('div'); row.className = 'row'; const lab = document.createElement('span'); lab.textContent = g; row.appendChild(lab);
+    const row = document.createElement('div'); row.className = 'row'; const lab = document.createElement('span'); lab.innerHTML = ''; lab.append(g, ' '); { const d = document.createElement('small'); d.textContent = '– ' + (DE[g] || ''); d.style.color = '#e0b050'; lab.appendChild(d); } row.appendChild(lab);
     groups[g].forEach((f, i) => { const b = document.createElement('button'); b.textContent = groups[g].length > 1 ? String(i + 1) : '▶'; b.title = f;
       b.onclick = () => { ready(); const a = new Audio(`assets/sound/${k}/${f}`); a.volume = +el('vol').value; a.play(); }; row.appendChild(b); });
     list.appendChild(row);
   }
 };
-for (const k in lib) { const b = document.createElement('button'); b.dataset.k = k; b.textContent = `${lib[k].name} (${lib[k].files.length})`; b.onclick = () => show(k); tabs.appendChild(b); }
+for (const k in lib) { const b = document.createElement('button'); b.dataset.k = k; b.textContent = `${lib[k].name} – ${DEPACK[k]} (${lib[k].files.length})`; b.onclick = () => show(k); tabs.appendChild(b); }
 show(Object.keys(lib)[0]);
 </script></body></html>
