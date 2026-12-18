@@ -97,19 +97,23 @@ export class Power {
     }
   }
   // mode: 'tool' (hand tools, loco: 30 m as before), 'rim' (bucket-wheel excavator), otherwise a ground cable
-  gridAt(x, y, z, mode = 'tool') {
-    let best = null, bd = 1e9;
+  // live = true: a grid that has power wins over a nearer one without (a dead junction box must not shadow a working grid);
+  // when none has power, the nearest one is still returned (so the machine reports 'noPower' as before)
+  gridAt(x, y, z, mode = 'tool', live = false) {
+    let best = null, bd = 1e9, bestLive = null, bl = 1e9;
     const m = { x, y, z };
     for (const g of this.grids) for (const n of g.nodes) {
       const d = Math.hypot(n.x - x, n.y - y, n.z - z);
-      if (d < bd && (mode === 'tool' ? d <= POWER.range : mode === 'rim' ? rimFeeds(n, m, this.under) : feeds(n, m, this.under))) { bd = d; best = g; }
+      if (!(mode === 'tool' ? d <= POWER.range : mode === 'rim' ? rimFeeds(n, m, this.under) : feeds(n, m, this.under))) continue;
+      if (d < bd) { bd = d; best = g; }
+      if (live && g.cap > 0 && d < bl) { bl = d; bestLive = g; }
     }
-    return best;
+    return bestLive || best;
   }
   // a consumer asks for kw at a position; returns the grid or null (this.fail = 'noPower' | 'lowPower')
   use(key, x, y, z, kw) {
     const t = typeof key === 'object' && key ? key.t : key;
-    const g = this.gridAt(x, y, z, t === 'tool' || t === 'lok' ? 'tool' : t === 'srad_a' || t === 'srad_b' ? 'rim' : 'cable');
+    const g = this.gridAt(x, y, z, t === 'tool' || t === 'lok' ? 'tool' : t === 'srad_a' || t === 'srad_b' ? 'rim' : 'cable', true);
     if (!g || g.cap <= 0) { this.fail = 'noPower'; return null; }
     if (g.keys.has(key)) return g;
     if (g.used + kw > g.cap + 1e-6) { this.fail = 'lowPower'; return null; }

@@ -27,6 +27,11 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.188 – Strom: Gruppe mit Leistung gewinnt
+- **Fix Stromversorgung:** Stand ein einzelner Verteiler ohne Stromquelle näher an einer Maschine als dein funktionierendes Netz, bekam die Maschine „kein Strom“, obwohl das Netz in Reichweite war. Jetzt wird unter den Netzen in Reichweite zuerst eines mit Leistung gewählt; gibt es keins, bleibt es bei „kein Strom“. Kabel-Darstellung und Reichweiten unverändert.
+- Test: `tests/sim/strom_tote_gruppe.test.mjs` (schlägt ohne den Fix fehl, besteht mit ihm).
+- Messung ohne Code-Änderung: Grenzsteine kosten praktisch keine Draw Calls; Windräder ~9,6 je Stück (über die Hälfte davon Schattenpässe). Nichts daran geändert.
+
 ### 0.5.187 – Funktionstest aller Geräte (Optimierung Schritt 3, nur Test)
 - Neuer Test tests/sim/geraete_kette.test.mjs: eine Anlage aus Trichtern, Bändern, Sieb, Brecher, Sortieranlagen, Zusammenführer, Teiler, zwei Öfen, Schwerlastband und Annahme mit Strom aus 3 Generatoren, Solar und Wind (Masten und Verteiler), dazu Pumpe, Lüfter und Elektro-Aufzug. Er prüft, dass jedes Gerät seine Aufgabe erfüllt und Geld ankommt (26 Prüfungen).
 - Am Spiel selbst ist nichts geändert.
