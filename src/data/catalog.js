@@ -102,10 +102,10 @@ export const CONTAINERS = [
 // One-time equipment
 export const GEAR = [
   { id: 'taschenlampe', name: { de: 'Stirnlampe', en: 'Head lamp' }, desc: { de: 'Licht für Nacht und Tunnel – Taste {k:lamp}', en: 'Light for night and tunnels – key {k:lamp}' }, price: 3 },
-  // Grundstückserweiterungen (nach Norden, Osten und Westen; Süden bleibt am Haus)
-  { id: 'grund1', requires: null, property: 1, name: { de: 'Grundstück erweitern: 33 × 31 m', en: 'Expand property: 33 × 31 m' }, desc: { de: 'Mehr Platz für Anlagen und Abbau (bisher 25 × 25 m)', en: 'More room for machines and mining (was 25 × 25 m)' }, price: 2500 },
-  { id: 'grund2', requires: 'grund1', property: 2, name: { de: 'Grundstück erweitern: 41 × 37 m', en: 'Expand property: 41 × 37 m' }, desc: { de: 'Noch mehr Fläche', en: 'Even more room' }, price: 10000 },
-  { id: 'grund3', requires: 'grund2', property: 3, name: { de: 'Grundstück erweitern: 48 × 37 m', en: 'Expand property: 48 × 37 m' }, desc: { de: 'Größte Ausbaustufe', en: 'Largest stage' }, price: 40000 },
+  // Grundstückserweiterungen (rundum, bis 48 × 48 m)
+  { id: 'grund1', requires: null, property: 1, name: { de: 'Grundstück erweitern: 40 × 40 m', en: 'Expand property: 40 × 40 m' }, desc: { de: 'Mehr Platz für Anlagen und Abbau (bisher 32 × 32 m)', en: 'More room for machines and mining (was 32 × 32 m)' }, price: 2500 },
+  { id: 'grund2', requires: 'grund1', property: 2, name: { de: 'Grundstück erweitern: 44 × 44 m', en: 'Expand property: 44 × 44 m' }, desc: { de: 'Noch mehr Fläche', en: 'Even more room' }, price: 10000 },
+  { id: 'grund3', requires: 'grund2', property: 3, name: { de: 'Grundstück erweitern: 48 × 48 m', en: 'Expand property: 48 × 48 m' }, desc: { de: 'Größte Ausbaustufe', en: 'Largest stage' }, price: 40000 },
   // Hitzeschutz (ab ca. 900 m wird es heiß)
   { id: 'kuehl1', requires: null, name: { de: 'Kühlweste', en: 'Cooling vest' }, desc: { de: 'Schützt bis 75 °C (ca. 1.700 m)', en: 'Protects up to 75 °C (about 1,700 m)' }, price: 60000 },
   { id: 'kuehl2', requires: 'kuehl1', name: { de: 'Hitzeschutzanzug', en: 'Heat suit' }, desc: { de: 'Schützt bis zum Erdkern', en: 'Protects down to the core' }, price: 600000 },

@@ -118,11 +118,11 @@ export function normalizeState(s) {
   if (!s.meta.best) s.meta.best = { depth: 0, earned: 0 };
   // goals: older saves skip goals they already fulfil (no reward for those)
   while (s.goal < GOALS.length && GOALS[s.goal].check(s)) s.goal++;
-  // v0.2 -> v0.3: containers become real objects; old ones wait next to the house
+  // v0.2 -> v0.3: containers become real objects; old ones wait in front of the shop
   if (!s.conts.length) {
     let i = 0;
     for (const id of s.containers) if (id !== 'haende' && !s.conts.some((c) => c.id === id)) {
-      const D = LAYOUT.houseDoor;
+      const D = { x: LAYOUT.spawn.x - 2, z: LAYOUT.spawn.z - 2 };
       s.conts.push({ uid: s.nextUid++, id, where: 'world', x: D.x + 1.6 + i * 1.1, y: null, z: D.z + 1.2, yaw: 0, load: {} }); i++;
     }
   }

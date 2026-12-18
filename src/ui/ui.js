@@ -13,7 +13,7 @@ const $ = (sel, el = document) => el.querySelector(sel);
 const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
 // one-line effects for the shop cards (the full text shows on the selected card)
 export const SHOP_SHORT = {
-  taschenlampe: ['Licht für Nacht und Stollen', 'Light for night and tunnels'], grund1: ['Fläche 33 × 31 m (bisher 25 × 25)', 'Area 33 × 31 m (was 25 × 25)'], grund2: ['Fläche 41 × 37 m', 'Area 41 × 37 m'], grund3: ['Fläche 48 × 37 m (größte Stufe)', 'Area 48 × 37 m (largest)'],
+  taschenlampe: ['Licht für Nacht und Stollen', 'Light for night and tunnels'], grund1: ['Fläche 40 × 40 m (bisher 32 × 32)', 'Area 40 × 40 m (was 32 × 32)'], grund2: ['Fläche 44 × 44 m', 'Area 44 × 44 m'], grund3: ['Fläche 48 × 48 m (größte Stufe)', 'Area 48 × 48 m (largest)'],
   kuehl1: ['Hitzeschutz bis 75 °C (ca. 1.700 m)', 'Heat protection to 75 °C (about 1,700 m)'], kuehl2: ['Hitzeschutz bis zum Erdkern', 'Heat protection down to the core'],
   band2: ['Bänder & Siebe 30 kg/s (×2)', 'Belts & sieves 30 kg/s (×2)'], band3: ['Bänder & Siebe 60 kg/s (×4)', 'Belts & sieves 60 kg/s (×4)'], band4: ['Bänder & Siebe 120 kg/s (×8)', 'Belts & sieves 120 kg/s (×8)'],
   winde2: ['Aufzug 3 m/s · 800 kg · 400 m', 'Lift 3 m/s · 800 kg · 400 m'], winde3: ['Aufzug 6 m/s · 2.000 kg · 1.200 m', 'Lift 6 m/s · 2,000 kg · 1,200 m'], winde4: ['Aufzug 12 m/s · 5.000 kg · bis zum Kern', 'Lift 12 m/s · 5,000 kg · to the core'], winde_e: ['Strom: +50 % Tempo & Ladung, 2 s Pause', 'Power: +50 % speed & load, 2 s pause'], korb2: ['+1 Korb · Dauerbetrieb', '+1 cage · continuous'],

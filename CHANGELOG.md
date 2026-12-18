@@ -27,6 +27,13 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.183 – Haus und Zaun weg, größeres Grundstück
+- Das Wohnhaus ist entfernt. Nach zu viel Fallschaden (und über „Zurück zum Laden“ im Menü) startest du vor dem Minenbedarf und blickst auf den Eingang.
+- Speichern: neues Speicherpult neben dem Eingang des Minenbedarfs (E), wie vorher am Haus. Menü und Autospeichern bleiben.
+- Der Zaun ist weg. Die Grundstücksgrenze markieren kleine Grenzsteine mit gelber Kappe, das Schild „GRUNDSTÜCK“ steht am Weg im Osten.
+- Startgrundstück 32 × 32 m (vorher 25 × 25), jetzt rundum erweiterbar: 40 × 40, 44 × 44, 48 × 48 m (Preise unverändert).
+- Test: tests/sim/gelaende.test.mjs.
+
 ### 0.5.182 – Förderband: Stufe an der Naht weg
 - Liegen zwei Bänder an der Naht minimal unterschiedlich hoch (bis 15 cm, bei dir z. B. 3,7 cm), rücken beide Enden je zur Hälfte zusammen. Die Gurtoberfläche läuft ohne Stufe durch. Nur Optik, Logik und Förderung bleiben gleich.
 - Test in baender.test.mjs (4 cm Versatz, exakt passende Bänder bleiben unverändert).

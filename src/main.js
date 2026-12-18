@@ -289,12 +289,12 @@ async function buildGame(state) {
     camera.mode = mode; settings.view = mode; settings.save();
     ui.toast(t(mode === 'fp' ? 'viewFp' : 'viewTp'));
   };
-  // (the spot in front of the house may lie in the field of a big excavator: then the nearest firm ground is used)
+  // (the spot in front of the shop may lie in the field of a big excavator: then the nearest firm ground is used)
   const groundAt0 = (x, z) => { const r = grid.raycast(x, 4.9, z, 0, -1, 0, 400, 0.25); return r ? r.y : grid.heightAt(x, z); };
   let srRide = null, srDeck = null, stuckT = 0, dayNow = 1;
   // firm ground to stand on at this spot (stepping off the excavator), or null
   const standAt = (x, y, z) => { const r = grid.raycast(x, y + 2.2, z, 0, -1, 0, 5, 0.1); return r && !ctrl.blockedBody(x, r.y + 0.05, z) && !grid.solid(x, r.y + 1.7, z) ? r.y + 0.05 : null; };
-  const spawn = () => { srRide = null; srDeck = null; const [sx, sz] = safeSpot(LAYOUT.spawn, (x, z) => grid.heightAt(x, z), groundAt0, state.placed, (x, y, z) => ctrl.blockedBody(x, y, z)); ctrl.setPos(sx, grid.heightAt(sx, sz) + 0.05, sz); camera.yaw = 0; camera.pitch = 0.15; };
+  const spawn = () => { srRide = null; srDeck = null; const [sx, sz] = safeSpot(LAYOUT.spawn, (x, z) => grid.heightAt(x, z), groundAt0, state.placed, (x, y, z) => ctrl.blockedBody(x, y, z)); ctrl.setPos(sx, grid.heightAt(sx, sz) + 0.05, sz); camera.yaw = LAYOUT.spawnYaw || 0; camera.pitch = 0.15; };
   if (state.pos) { ctrl.setPos(state.pos[0], state.pos[1] + 0.05, state.pos[2]); camera.yaw = state.yaw || 0; } else spawn();
   if (grid.solid(ctrl.x, ctrl.y + 0.5, ctrl.z)) spawn();
   const headLamp = new BABYLON.SpotLight('headLamp', V3(0, 0, 0), V3(0, 0, 1), 0.9, 6, scene);
@@ -666,7 +666,7 @@ async function buildGame(state) {
     const mb = document.querySelector('.panel.menu .menugrid'), tb = document.querySelector('.panel.menu .menugrid.tools');
     const en = settings.lang === 'en';
     const add = (host, txt, fn) => { if (!host) return; const x = document.createElement('button'); x.className = 'buy big ghost'; x.textContent = txt; x.onclick = fn; host.appendChild(x); };
-    add(mb, en ? '🏠 Back to house' : '🏠 Zurück zum Haus', () => { spawn(); ui.close(); });
+    add(mb, en ? '🏠 Back to the shop' : '🏠 Zurück zum Laden', () => { spawn(); ui.close(); });
     add(mb, en ? '🔄 Restart with bonus …' : '🔄 Neustart-Bonus …', () => openPrestige());
     add(tb, en ? 'Bug report (F9)' : 'Fehlerbericht (F9)', () => openReport());
     add(tb, en ? 'Performance test' : 'Leistungstest', () => { ui.close(); menuOpen = false; relockAfterClose(); startPerfTest(); });
@@ -1259,7 +1259,7 @@ async function buildGame(state) {
       if (nearPile) { game.dispatch({ type: 'pickup', items: nearPile.items }); nearPile.mesh.dispose(); piles.splice(piles.indexOf(nearPile), 1); ui.toast(t('pickup'), 'good'); }
       else if (near && near.id === 'shop') { ui.openShop(game, act, relockAfterClose); input.unlock(); }
       else if (near && near.id === 'buyer') { ui.openBuyer(game, act, relockAfterClose, scaleNear); input.unlock(); }
-      else if (near && near.id === 'house') doSave();
+      else if (near && near.id === 'save') doSave();
     } else if (!playing && ui.isOpen() && (ui.panel.kind === 'shop' || ui.panel.kind === 'buyer') && input.hitAction('interact')) ui.close();
     else if (!playing && ui.isOpen() && ((ui.panel.kind === 'overview' && input.hitAction('inventory')) || (ui.panel.kind === 'minemap' && input.hitAction('map')) || (ui.panel.kind === 'handbook' && input.hitAction('handbook'))) && performance.now() - (ui.openedAt || 0) > 250) ui.close();
 

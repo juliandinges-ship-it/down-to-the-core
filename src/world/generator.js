@@ -8,21 +8,20 @@ export const REGION = { x0: -25, z0: -25, size: 50, y0: -3005, y1: 5, vs: 1 / 3 
 export const BEDROCK_Y = -3000;
 
 export const LAYOUT = {
-  property: { x: 0, z: 0, half: 12.5, x0: -12.5, x1: 12.5, z0: -12.5, z1: 12.5 },
-  house: { x: -3, z: -19.5, rot: 0 },            // front faces +z (towards property)
+  property: { x: 0, z: 0, half: 16, x0: -16, x1: 16, z0: -16, z1: 16 },
   shop: { x: 37, z: 11, rot: -Math.PI / 2 },     // front faces -x
   buyer: { x: 40, z: -15, rot: -Math.PI / 2 },
   lake: { x: -58, z: 34, r: 15, level: -0.7 },
-  spawn: { x: -3, z: -14.6 },
+  spawn: { x: 27.2, z: 11 },                     // in front of the Minenbedarf (restart point), looking at the shop
+  spawnYaw: Math.PI / 2,
+  savePost: { x: 29.8, z: 13.2 },
   shopDoor: { x: 31.2, z: 11 },
   buyerScale: { x: 29.7, z: -17.3 },
   sellPit: { x: 31.0, z: -11.4, half: 1.6 },     // Annahme (drop pit) next to the scale: belts, carts and containers unload here and it sells at once
-  houseDoor: { x: -3, z: -15.6 },
 };
 
 const PATHS = [
-  [[-3, -16.3], [-3, -12.5]],
-  [[12.8, -1], [20, -1.5], [27, 6], [31.5, 11]],
+  [[16.2, -1], [20, -1.5], [27, 6], [31.5, 11]],
   [[20, -1.5], [26, -11], [29.5, -17.3]],
 ];
 
@@ -34,12 +33,12 @@ function segDist(px, pz, ax, az, bx, bz) {
   return Math.hypot(px - (ax + vx * t), pz - (az + vz * t));
 }
 
-// Property size by expansion level (south edge stays fixed: the house is there).
+// Property size by expansion level (0.5.183: starts at 32 × 32 m, no house in the south any more; the diggable block ends at ±25 m)
 export const PROPERTY_LEVELS = [
-  { x0: -12.5, x1: 12.5, z0: -12.5, z1: 12.5 },
-  { x0: -16.5, x1: 16.5, z0: -12.5, z1: 18.5 },
-  { x0: -20.5, x1: 20.5, z0: -12.5, z1: 24 },
-  { x0: -24, x1: 24, z0: -12.5, z1: 24 },
+  { x0: -16, x1: 16, z0: -16, z1: 16 },
+  { x0: -20, x1: 20, z0: -20, z1: 20 },
+  { x0: -22, x1: 22, z0: -22, z1: 22 },
+  { x0: -24, x1: 24, z0: -24, z1: 24 },
 ];
 export function setPropertyLevel(lv) {
   const P = LAYOUT.property, L = PROPERTY_LEVELS[Math.max(0, Math.min(PROPERTY_LEVELS.length - 1, lv | 0))];

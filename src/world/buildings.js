@@ -1,4 +1,4 @@
-// House, "Minenbedarf" (shop) and "Rohstoffankauf" (raw material buyer) + property fence.
+// "Minenbedarf" (shop), "Rohstoffankauf" (raw material buyer), save post and property boundary stones.
 import { box, cyl, sphere, prism, plane, blob, mergeStatic } from '../render/geo.js';
 import { M, pbr, canvasTexture } from '../render/materials.js';
 import { paintSign } from '../render/textures.js';
@@ -58,41 +58,16 @@ export function buildWorldBuildings(scene, gen, lights) {
   // backface culling off for materials used on prisms (safe for closed shapes)
   for (const k of ['plaster', 'corrBlue', 'corrugated', 'concrete']) m[k].backFaceCulling = false;
 
-  // ---------------- House ----------------
+  // ---------------- Speicherpult am Eingang des Minenbedarfs (ersetzt das Wohnhaus, 0.5.183) ----------------
   {
-    const L = LAYOUT.house, y = gen.height(L.x, L.z);
-    const r = root(scene, 'house', L.x, y, L.z, L.rot);
-    box('plinth', 7.3, 1.4, 6.3, r, [0, -0.55, 0], m.concrete);
-    prism('houseBody', [[-3.5, 0.15], [3.5, 0.15], [3.5, 2.9], [0, 4.6], [-3.5, 2.9]], 6, r, [0, 0, 0], m.plaster);
-    const a = Math.atan2(1.7, 3.5), len = Math.hypot(3.5, 1.7) + 0.6;
-    for (const sgn of [1, -1]) {
-      const cx = sgn * (1.75 + Math.cos(a) * 0.3) + sgn * Math.sin(a) * 0.07, cy = 3.75 - Math.sin(a) * 0.3 + Math.cos(a) * 0.07;
-      box('roof', len, 0.14, 6.7, r, [cx, cy, 0], m.roofTiles, [0, 0, -sgn * a]);
-    }
-    box('ridge', 0.3, 0.16, 6.75, r, [0, 4.72, 0], m.roofTiles);
-    box('chimney', 0.55, 1.6, 0.55, r, [1.5, 4.5, -1.2], m.red);
-    box('chimneyCap', 0.7, 0.1, 0.7, r, [1.5, 5.32, -1.2], m.concrete);
-    box('doorFrame', 1.2, 2.2, 0.12, r, [0, 1.25, 3.0], m.woodDark);
-    box('door', 0.98, 2.04, 0.08, r, [0, 1.17, 3.05], m.wood);
-    sphere('knob', 0.07, r, [0.36, 1.15, 3.12], m.steel, 8);
-    box('step', 1.6, 0.16, 0.8, r, [0, 0.08, 3.45], m.concrete);
-    box('canopy', 1.7, 0.08, 0.9, r, [0, 2.55, 3.4], m.woodDark, [-0.12, 0, 0]);
-    const lamp = box('lamp', 0.14, 0.22, 0.12, r, [0.8, 2.2, 3.1], m.lampOn, null, false);
-    windowUnit(r, -2.0, 1.75, 3.0, 0); windowUnit(r, 2.0, 1.75, 3.0, 0);
-    windowUnit(r, 3.5, 1.75, 0, Math.PI / 2); windowUnit(r, -3.5, 1.75, 0, -Math.PI / 2);
-    windowUnit(r, 1.5, 1.75, -3.0, Math.PI); windowUnit(r, 0, 3.4, 3.0, 0, 0.7, 0.7);
-    // bench + mailbox
-    box('benchSeat', 1.4, 0.06, 0.38, r, [-2.1, 0.48, 3.55], m.wood); box('benchL1', 0.06, 0.45, 0.34, r, [-2.7, 0.24, 3.55], m.woodDark); box('benchL2', 0.06, 0.45, 0.34, r, [-1.5, 0.24, 3.55], m.woodDark);
-    cyl('mailPost', 0.06, 0.06, 1.1, r, [1.9, 0.55, 6.1], m.steelDark); box('mailbox', 0.32, 0.25, 0.42, r, [1.9, 1.2, 6.1], m.red);
-    prop('deko_werkbank', r, 5.0, 0.6, -Math.PI / 2, 0.75, 0.33, 0.9);
-    prop('deko_holzkiste', r, 5.0, -1.2, Math.PI / 2, 0.3, 0.2, 0.4);
-    prop('deko_palette', r, -5.1, 1.0, Math.PI / 2, 0.6, 0.4, 0.15);
-    prop('deko_sack', r, -5.0, 1.2, Math.PI / 2, 0, 0, 1, 0.144);
-    const pl = new BABYLON.PointLight('houseLight', new BABYLON.Vector3(0, 0, 0), scene); pl.parent = r; pl.position.set(0.8, 2.1, 3.6); pl.range = 14; pl.diffuse = new BABYLON.Color3(1, 0.82, 0.6);
-    lights.push({ light: pl, power: 9, mesh: lamp });
-    colliders.push(aabb(r, -3.7, 3.7, -3.2, 3.2, 5));
-    const d = toWorld(r, 0, 4.0);
-    interact.push({ id: 'house', x: d[0], z: d[1], r: 1.8 });
+    const S = LAYOUT.savePost, y = gen.height(S.x, S.z);
+    const r = root(scene, 'savePost', S.x, y, S.z, 0);
+    cyl('savePole', 0.07, 0.07, 1.1, r, [0, 0.55, 0], m.steelDark);
+    box('saveBox', 0.5, 0.42, 0.3, r, [0, 1.25, 0], m.steelDark, [0.25, 0, 0]);
+    plane('saveSign', 0.46, 0.22, r, [-0.16, 1.27, 0], signMat('saveSignMat', 'SPEICHERN', 'E', '#e8c35a', '#23303b'), [0.25, Math.PI / 2, 0]);
+    box('saveBase', 0.5, 0.1, 0.5, r, [0, 0.03, 0], m.concrete);
+    colliders.push(aabb(r, -0.25, 0.25, -0.25, 0.25, 1.4));
+    interact.push({ id: 'save', x: S.x - 0.9, z: S.z, r: 1.9 });
   }
 
   // ---------------- Minenbedarf (modern specialist shop) ----------------
@@ -225,33 +200,17 @@ export function buildWorldBuildings(scene, gen, lights) {
     colliders.push(aabb(r, -h, h, -h, h, H));
   }
 
-  // ---------------- Property fence ----------------
+  // ---------------- Grenzsteine statt Zaun (0.5.183) ----------------
   {
     const P = LAYOUT.property;
-    const post = BABYLON.MeshBuilder.CreateCylinder('postSrc', { diameter: 0.12, height: 1.15, tessellation: 8 }, scene);
-    post.material = m.woodDark; post.isVisible = false;
-    const rope = BABYLON.MeshBuilder.CreateCylinder('ropeSrc', { diameter: 0.025, height: 1, tessellation: 6 }, scene);
-    rope.material = m.rope; rope.isVisible = false;
-    // openings: east side towards the shop/buyer path, south side towards the house
-    const gaps = (x, z) => (x > P.x1 - 0.1 && z > -2.6 && z < 0.6) || (z < P.z0 + 0.1 && x > -4.4 && x < -1.6);
-    const seg = (ax, az, bx, bz) => {
-      if (gaps((ax + bx) / 2, (az + bz) / 2)) return;
-      const ya = gen.height(ax, az) + 0.85, yb = gen.height(bx, bz) + 0.85;
-      const len = Math.hypot(bx - ax, yb - ya, bz - az);
-      colliders.push({ seg: [ax, az, bx, bz], r: 0.08, maxY: Math.min(ya, yb) - 0.85 + 0.62 });
-      const rr = rope.createInstance('rope'); rr.position.set((ax + bx) / 2, (ya + yb) / 2 - 0.04, (az + bz) / 2);
-      rr.scaling.y = len; rr.rotation.z = Math.PI / 2; rr.rotation.y = Math.atan2(-(bz - az), bx - ax);
-    };
-    const side = (ax, az, bx, bz) => {
-      const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 2.5));
-      for (let i = 0; i <= n; i++) {
-        const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n;
-        const p = post.createInstance('post'); p.position.set(x, gen.height(x, z) + 0.5, z);
-        if (i < n) seg(x, z, ax + (bx - ax) * (i + 1) / n, az + (bz - az) * (i + 1) / n);
-      }
-    };
-    side(P.x0, P.z0, P.x1, P.z0); side(P.x0, P.z1, P.x1, P.z1); side(P.x0, P.z0, P.x0, P.z1); side(P.x1, P.z0, P.x1, P.z1);
-    // property sign
+    const stone = BABYLON.MeshBuilder.CreateBox('stoneSrc', { width: 0.26, height: 0.55, depth: 0.26 }, scene);
+    stone.material = m.concrete; stone.isVisible = false;
+    const cap = BABYLON.MeshBuilder.CreateBox('capSrc', { width: 0.34, height: 0.08, depth: 0.34 }, scene);
+    cap.material = m.yellow; cap.isVisible = false;
+    const put = (x, z) => { const h = gen.height(x, z); const a = stone.createInstance('stone'); a.position.set(x, h + 0.2, z); const c = cap.createInstance('stoneCap'); c.position.set(x, h + 0.51, z); };
+    const side = (ax, az, bx, bz) => { const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 4)); for (let i = 0; i < n; i++) put(ax + (bx - ax) * i / n, az + (bz - az) * i / n); };
+    side(P.x0, P.z0, P.x1, P.z0); side(P.x1, P.z0, P.x1, P.z1); side(P.x1, P.z1, P.x0, P.z1); side(P.x0, P.z1, P.x0, P.z0);
+    // property sign at the east edge, next to the path
     const sp = root(scene, 'propSign', P.x1 + 0.6, gen.height(P.x1 + 0.6, 1.4), 1.4, -Math.PI / 2);
     cyl('sp1', 0.08, 0.08, 1.7, sp, [-0.55, 0.85, 0], m.woodDark); cyl('sp2', 0.08, 0.08, 1.7, sp, [0.55, 0.85, 0], m.woodDark);
     plane('spBoard', 1.4, 0.55, sp, [0, 1.45, 0.05], signMat('propSignMat', 'GRUNDSTÜCK', `${Math.round(P.x1 - P.x0)} × ${Math.round(P.z1 - P.z0)} m`, '#5b4430', '#f3e6c8'), [0, Math.PI, 0]);

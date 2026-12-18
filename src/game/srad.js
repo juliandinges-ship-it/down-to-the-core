@@ -253,7 +253,7 @@ export function liftPath(a, b, shaft) {
   const top = Math.max(a[1], b[1]) + 0.9, ts = 1, tv = Math.max(1.2, Math.abs(b[1] - a[1]) / 9), y0 = b[1] > a[1] ? a[1] + 0.2 : top, y1 = b[1] > a[1] ? top : b[1] + 0.2, e = (f) => f * f * (3 - 2 * f), L = (u, v, f) => u + (v - u) * e(Math.max(0, Math.min(1, f)));
   return { T: ts * 2 + tv, at: (t) => (t < ts ? [L(a[0], shaft[0], t / ts), L(a[1], y0, t / ts), L(a[2], shaft[1], t / ts)] : t < ts + tv ? [shaft[0], L(y0, y1, (t - ts) / tv), shaft[1]] : [L(shaft[0], b[0], (t - ts - tv) / ts), L(y1, b[1], (t - ts - tv) / ts), L(shaft[1], b[2], (t - ts - tv) / ts)]) };
 }
-// safe place to appear at: the usual spot in front of the house, or the nearest firm ground if that spot has been dug away
+// safe place to appear at: the usual spot in front of the shop, or the nearest firm ground if that spot has been dug away
 export function safeSpot(spot, heightAt, groundAt, placed, blocked = () => false) {
   const ok = (x, z) => { const h = heightAt(x, z); for (const [a, b] of [[0, 0], [0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]]) if (Math.abs(groundAt(x + a, z + b) - heightAt(x + a, z + b)) > 0.5) return false; return !placed.some((p) => isSrad(p.t) && inField(p.t, ...toLocal(p, x, z)) > -0.8) && !blocked(x, h + 0.05, z); };
   if (ok(spot.x, spot.z)) return [spot.x, spot.z];

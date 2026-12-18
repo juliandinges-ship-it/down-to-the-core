@@ -10,7 +10,7 @@ console.log('grid', g.nx,g.ny,g.nz,'chunks',g.chunksX,g.chunksY,g.chunksZ,'ms',(
 let hmin=1e9,hmax=-1e9; for(let i=0;i<g.h0.length;i++){hmin=Math.min(hmin,g.h0[i]);hmax=Math.max(hmax,g.h0[i]);}
 console.log('region h range',hmin.toFixed(2),hmax.toFixed(2));
 assert(hmax<REGION.y1-0.5 && hmin>REGION.y0+3,'region surface within voxel bounds');
-for (const k of ['house','shop','buyer']) console.log(k,'h',gen.height(LAYOUT[k].x,LAYOUT[k].z).toFixed(2));
+for (const k of ['shop','buyer']) console.log(k,'h',gen.height(LAYOUT[k].x,LAYOUT[k].z).toFixed(2));
 console.log('far mountain h', gen.height(600,300).toFixed(1), 'lake', gen.height(LAYOUT.lake.x,LAYOUT.lake.z).toFixed(2));
 // mesh all
 t=performance.now(); let verts=0,tris=0,chunks=0,bad=0;
