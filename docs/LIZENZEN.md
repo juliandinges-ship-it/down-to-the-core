@@ -19,3 +19,15 @@
 | Quaternius – Universal Animation Library 1 + 2 (16 Animationen) | CC0 | ja | Spielfigur-Animationen |
 
 Quelle: https://polyhaven.com (CC0, keine Namensnennung nötig). Jede künftig importierte Datei wird hier mit Quelle und Lizenz eingetragen.
+
+## Klänge (0.5.176) – Kenney (kenney.nl), alle CC0
+| Paket | Lizenz | Dateien | Ablage |
+|---|---|---|---|
+| Kenney – Impact Sounds | CC0 | 130 | assets/sound/impact |
+| Kenney – RPG Audio | CC0 | 51 | assets/sound/rpg |
+| Kenney – Interface Sounds | CC0 (WAV → OGG umgewandelt) | 100 | assets/sound/interface |
+| Kenney – Digital Audio | CC0 | 62 | assets/sound/digital |
+| Kenney – Sci-Fi Sounds | CC0 | 73 | assets/sound/scifi |
+| Kenney – Music Jingles | CC0 | 85 | assets/sound/jingles |
+
+Quelle: Kenney (https://www.kenney.nl), bezogen über die Godot-Kopien Boyquotes/kenney-*-for-godot und Calinou/kenney-interface-sounds auf GitHub (jeweils mit CC0-Lizenzdatei, unverändert, nur .ogg). Namensnennung nicht nötig; Kenney zu erwähnen ist freiwillig.

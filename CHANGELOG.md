@@ -27,6 +27,11 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.176 – Klangbibliothek (Kenney, CC0)
+- 501 echte Aufnahmen aus sechs Kenney-Paketen (Impact, RPG Audio, Interface, Digital Audio, Sci-Fi, Music Jingles) unter `assets/sound/`, ca. 11 MB. Lizenzen und Quellen in `docs/LIZENZEN.md`, `docs/ASSETS.md`.
+- `klangprobe.html` hat einen neuen Abschnitt „Bibliothek“ zum Anhören jeder Datei.
+- Noch nicht im Spiel verwendet: erst anhören und auswählen. Test `klangbibliothek`.
+
 ### 0.5.175 – Klangprobe
 - Neue Seite `klangprobe.html`: alle Soundeffekte, Maschinentöne, Aufzug, Generator und die Umgebung einzeln zum Anhören, mit Lautstärkeregler. Erreichbar unter .../down-to-the-core/klangprobe.html.
 

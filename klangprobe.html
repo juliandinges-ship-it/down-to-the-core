@@ -6,7 +6,7 @@ body{font-family:system-ui,sans-serif;background:#1b1d20;color:#e8e6e1;margin:0;
 h1{font-size:20px}h2{font-size:15px;margin:22px 0 8px;color:#e0b050}
 button{background:#2d3238;color:#e8e6e1;border:1px solid #4a5058;border-radius:8px;padding:10px 14px;margin:4px;font-size:15px;cursor:pointer}
 button.on{background:#8a5a14;border-color:#e0b050}
-p{color:#a9a69f;font-size:14px}
+p{color:#a9a69f;font-size:14px}.row{display:flex;align-items:center;flex-wrap:wrap;border-bottom:1px solid #2d3238}.row span{flex:1 1 200px;font-size:14px}.row button{padding:6px 12px;margin:3px}
 </style></head><body>
 <h1>Klangprobe</h1>
 <p>Hier hörst du jeden Ton einzeln. Tipp einfach auf die Knöpfe. Dauertöne (gelb) laufen, bis du nochmal tippst. Alles wird im Browser erzeugt, genau wie im Spiel.</p>
@@ -15,6 +15,7 @@ p{color:#a9a69f;font-size:14px}
 <h2>Maschinen (Dauerton, volle Lautstärke direkt neben der Maschine)</h2><div id="mach"></div>
 <h2>Aufzug und Generator</h2><div id="misc"></div>
 <h2>Umgebung (sehr leise gewollt, Lautstärke hochdrehen)</h2><div id="amb"></div>
+<h2>Bibliothek: echte Aufnahmen (Kenney, CC0)</h2><p>Paket wählen, dann auf die Zahl tippen. Mehrere Zahlen sind Varianten desselben Geräuschs.</p><div id="libtabs"></div><div id="liblist"></div>
 <script type="module">
 import { initAudio, setVolume, sfx, setLiftHum, setGenHum, setAmbience } from './src/core/audio.js';
 import { previewVoice, VOICE_NAMES } from './src/core/maschinenton.js';
@@ -34,4 +35,21 @@ btn('misc', 'Aufzugsmotor', (on) => setLiftHum(on, 1, 1), true);
 btn('misc', 'Generator', (on) => setGenHum(on ? 1 : 0), true);
 const amb = (label, day, under) => btn('amb', label, (ev) => { document.querySelectorAll('#amb button').forEach((b) => b.classList.remove('on')); ev.target.classList.add('on'); setAmbience(day, under); });
 amb('Tag, draußen', 1, false); amb('Nacht, draußen', 0, false); amb('Unter Tage', 1, true);
+
+// Bibliothek: echte CC0-Aufnahmen (Kenney), Tippen = abspielen
+const lib = await (await fetch('assets/sound/katalog.json')).json();
+const tabs = el('libtabs'), list = el('liblist');
+const show = (k) => {
+  [...tabs.children].forEach((b) => b.classList.toggle('on', b.dataset.k === k)); list.innerHTML = '';
+  const groups = {};
+  for (const f of lib[k].files) { const g = f.replace(/\.ogg$/, '').replace(/[_-]?\d+$/, ''); (groups[g] = groups[g] || []).push(f); }
+  for (const g in groups) {
+    const row = document.createElement('div'); row.className = 'row'; const lab = document.createElement('span'); lab.textContent = g; row.appendChild(lab);
+    groups[g].forEach((f, i) => { const b = document.createElement('button'); b.textContent = groups[g].length > 1 ? String(i + 1) : '▶'; b.title = f;
+      b.onclick = () => { ready(); const a = new Audio(`assets/sound/${k}/${f}`); a.volume = +el('vol').value; a.play(); }; row.appendChild(b); });
+    list.appendChild(row);
+  }
+};
+for (const k in lib) { const b = document.createElement('button'); b.dataset.k = k; b.textContent = `${lib[k].name} (${lib[k].files.length})`; b.onclick = () => show(k); tabs.appendChild(b); }
+show(Object.keys(lib)[0]);
 </script></body></html>

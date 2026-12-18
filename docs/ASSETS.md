@@ -17,3 +17,6 @@ Was danach noch fehlt (Maschinen, Fahrzeuge, Förderbänder), baue ich selbst od
 
 ## Himmel (0.5.107)
 - **assets/sky/sky_day.jpg** – obere Hälfte des Poly-Haven-Fotos „Kloofendal 48d Partly Cloudy“ (CC0), Horizontband in Dunst überblendet; sichtbarer Tageshimmel mit Wolken.
+
+## Klänge (0.5.176)
+- **assets/sound/<paket>/*.ogg** – sechs Kenney-Pakete (CC0), 501 Dateien, ca. 11 MB. `assets/sound/katalog.json` listet alle. Zum Anhören: `klangprobe.html` (Abschnitt „Bibliothek“). Noch nicht im Spiel verwendet; die Auswahl, was wo gespielt wird, kommt nach dem Anhören.
