@@ -5,7 +5,6 @@ import { sfxOut } from './audio.js';
 // spec: osc [[type, Hz, level]], noise {type, freq, q, level}, lowpass Hz, lfo {rate, depth} (a rhythm on top), reach = audible distance in m
 const VOICES = {
   bagger:   { reach: 45, level: 0.16, osc: [['sawtooth', 42, 1], ['sawtooth', 63, 0.5]], lowpass: 280, noise: { type: 'bandpass', freq: 700, q: 1, level: 0.5 }, lfo: { rate: 3, depth: 0.35 } },
-  srad:     { reach: 60, level: 0.18, osc: [['sawtooth', 31, 1], ['square', 46, 0.35]], lowpass: 220, noise: { type: 'lowpass', freq: 450, q: 0.7, level: 0.7 }, lfo: { rate: 1.4, depth: 0.3 } },
   tbm:      { reach: 40, level: 0.18, osc: [['sine', 27, 1], ['sawtooth', 54, 0.6]], lowpass: 200, noise: { type: 'lowpass', freq: 520, q: 0.8, level: 0.9 }, lfo: { rate: 2.2, depth: 0.2 } },
   band:     { reach: 20, level: 0.07, osc: [], noise: { type: 'bandpass', freq: 1500, q: 1.8, level: 1 }, lfo: { rate: 6, depth: 0.6 } },
   schwer:   { reach: 26, level: 0.12, osc: [['sawtooth', 50, 0.6]], lowpass: 240, noise: { type: 'bandpass', freq: 900, q: 1.2, level: 0.9 }, lfo: { rate: 4.5, depth: 0.5 } },
@@ -25,7 +24,7 @@ export function voiceOf(p, act) {
     case 'eimerzug': return p.el && act && act.has(p) ? 'elkran' : null;
     case 'lok': return p.on && (p.st === 'go' || p.st === 'back') ? 'lok' : null;
     case 'bagger': return p.on && p.state === 'run' ? 'bagger' : null;
-    case 'srad_a': case 'srad_b': return p.on && p.state === 'run' ? 'srad' : null;
+    case 'srad_a': case 'srad_b': return null; // hat seinen eigenen, ausführlichen Klang (sradfx.js / srad_sound.js)
     case 'tbm': return p.on && p.state === 'run' ? 'tbm' : null;
     case 'band': return p.heavy ? (p.st === 'run' && sum(p.load) > 0.01 ? 'schwer' : null) : sum(p.load) > 0.01 ? 'band' : null;
     case 'pumpe': return p.pw ? 'pumpe' : null;

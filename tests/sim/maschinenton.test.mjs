@@ -23,4 +23,5 @@ check(voiceOf({ t: 'eimerzug', x: 0, y: 0, z: 0 }, new Set()) === null, 'Handkur
 check(voiceOf({ t: 'lok', on: true, st: 'go' }) === 'lok' && voiceOf({ t: 'lok', on: true, st: 'wait' }) === null, 'Lok nur bei der Fahrt');
 check(mix([kran], 0, 0, 0, new Set([kran])).elkran > 0, 'Kranton kommt im Mix an');
 check(liftLoudness(0, true) === 1 && liftLoudness(40, false) === 0 && liftLoudness(5, false) > liftLoudness(20, false), 'Aufzug: Mitfahrer hört ihn voll, sonst nach Abstand');
+check(voiceOf({ t: 'srad_a', on: true, state: 'run' }) === null, 'Schaufelradbagger hat seinen eigenen Klang, kein doppelter Ton');
 done();

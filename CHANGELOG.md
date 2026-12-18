@@ -27,6 +27,9 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.174 – Doppelten Ton am Schaufelradbagger entfernt
+- Der Schaufelradbagger hatte durch den neuen Maschinenklang (0.5.171) zusätzlich zu seinem eigenen Klang noch einen zweiten Ton. Der zweite ist wieder weg.
+
 ### 0.5.173 – Umgebungsgeräusche
 - Sehr leise Umgebung: Wind mit langsamen Böen, Vögel nur tagsüber, Grillen nur nachts (über Tage), unter Tage ein dumpfes Dröhnen und Tropfen mit Hall.
 - Übergänge zwischen Tag, Nacht und unter Tage sind weich (kein Umschalten mehr).
