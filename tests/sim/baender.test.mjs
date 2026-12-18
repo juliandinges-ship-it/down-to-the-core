@@ -23,4 +23,13 @@ const cases = [['gerade', { len: 6, legs: [{ s: -2, len: 0.33 }, { s: 2, len: 3 
 for (const [name, o] of cases) { const q = build(o); let ok = true, tri = 0, lo = 9, hi = -9;
   for (const x of q) { tri += x.i.length / 3; for (const v of [...x.p, ...x.n, ...x.u]) if (!Number.isFinite(v)) ok = false; if (x.p.length !== x.n.length || x.c.length / 4 !== x.p.length / 3 || Math.max(...x.i) >= x.p.length / 3) ok = false; for (let i = 2; i < x.p.length; i += 3) { lo = Math.min(lo, x.p[i]); hi = Math.max(hi, x.p[i]); } }
   const l = o.len / 2 + 0.65; check(ok && q.length > 0 && q.length <= 6 && tri < 900 * (o.len + 3) && lo > -l && hi < l, `${name}: ${q.length} Netze, ${tri} Dreiecke, alles innerhalb des Stücks`); }
+// Höhenversatz an der Naht (0.5.182): beide Bänder rücken mit dem Ende je zur Hälfte zusammen, Stufe verschwindet
+{ const s2 = newState(1), g2 = new Game(s2, { insideProperty: () => true, materialAt: () => 'erde' }), B2 = new Builder(null, null, g2, []);
+  const l = b(0, 0, 0, 4), n = b(0, 4, 0, 4, { y: -0.04 }); s2.placed.push(l, n);
+  const jl = B2.beltJoints(l), jn = B2.beltJoints(n);
+  check(Math.abs(jl.eOut + 0.02) < 1e-6 && Math.abs(jn.eIn - 0.02) < 1e-6, 'Versatz 4 cm: jedes Band bewegt sein Ende um 2 cm zum Nachbarn');
+  const endL = l.y + (l.h + jl.eOut - jl.eIn) / 2 + (jl.eIn + jl.eOut) / 2, startN = n.y - (n.h + jn.eOut - jn.eIn) / 2 + (jn.eIn + jn.eOut) / 2;
+  check(Math.abs(endL - startN) < 1e-6, 'nach der Korrektur liegen die Oberflächen an der Naht auf gleicher Höhe');
+  const m = b(0, 8, 0, 4, { y: 0 }), k = b(0, 12, 0, 4, { y: 0.0 }); s2.placed.push(m, k);
+  check(B2.beltJoints(m).eOut === 0 && B2.beltJoints(k).eIn === 0, 'exakt passende Bänder bleiben unverändert'); }
 done();

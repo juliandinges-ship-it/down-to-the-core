@@ -27,6 +27,10 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.182 – Förderband: Stufe an der Naht weg
+- Liegen zwei Bänder an der Naht minimal unterschiedlich hoch (bis 15 cm, bei dir z. B. 3,7 cm), rücken beide Enden je zur Hälfte zusammen. Die Gurtoberfläche läuft ohne Stufe durch. Nur Optik, Logik und Förderung bleiben gleich.
+- Test in baender.test.mjs (4 cm Versatz, exakt passende Bänder bleiben unverändert).
+
 ### 0.5.181 – Schütten mit echten Aufnahmen
 - Beim Schütten (Eimer, Lore, Schubkarre, Hände, Abwurf) spielt jetzt eine der drei Schütt-Aufnahmen A/B/C (zufällig, damit es nicht immer gleich klingt). Ab ca. 60 kg kommt eine zweite zeitversetzt dazu, ab ca. 250 kg eine dritte; mehr kg = etwas lauter. Ohne geladene Aufnahmen spielt weiter der erzeugte Ton. Vorläufige Lösung, später evtl. bessere Sounds.
 

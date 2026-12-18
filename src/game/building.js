@@ -106,13 +106,16 @@ export class Builder {
   // over the seam (each joint exactly once, also after loading – the order in placed decides)
   // bendIn / bendOut: turn at that end (+ = right), nIn / nOut: a belt is connected there – both belts of a joint need these for their mitred ends
   beltJoints(p) {
-    const placed = this.game.s.placed, me = placed.indexOf(p), P = ports(p), J = { hubIn: false, hubOut: false, bendIn: 0, bendOut: 0, nIn: false, nOut: false }; let bIn = null, bOut = null;
+    const placed = this.game.s.placed, me = placed.indexOf(p), P = ports(p), J = { hubIn: false, hubOut: false, bendIn: 0, bendOut: 0, nIn: false, nOut: false, eIn: 0, eOut: 0 }; let bIn = null, bOut = null;
     const dir = (q) => [Math.sin(q.yaw), Math.cos(q.yaw), (q.h || 0) / (q.len || 2)], wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
     const bent = (a, b) => { const A = dir(a), B = dir(b); return A[0] * B[0] + A[1] * B[1] < 0.9994 || Math.abs(A[2] - B[2]) > 0.02; };
     const near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z) < 0.15 && Math.abs(a.y - b.y) < 0.15;
     for (let i = 0; i < placed.length; i++) {
       const q = placed[i]; if (q.t !== 'band' || q === p || Math.hypot(q.x - p.x, q.z - p.z) > ((q.len || 2) + (p.len || 2)) / 2 + 0.5) continue;
       const Q = ports(q), older = me < 0 || i < me;
+      // small height difference at a seam (up to 15 cm is still 'connected'): both belts move their end half-way, so the surfaces meet without a step (0.5.182, visual only)
+      if (near(Q.out, P.in) && !J.eIn) { const dy = Q.out.y - P.in.y; if (Math.abs(dy) > 0.002) J.eIn = Math.round(dy * 5e3) / 1e4; }
+      if (near(P.out, Q.in) && !J.eOut) { const dy = Q.in.y - P.out.y; if (Math.abs(dy) > 0.002) J.eOut = Math.round(dy * 5e3) / 1e4; }
       if (near(Q.out, P.in)) { if (!J.nIn) { J.nIn = true; bIn = q; const d = wrap(p.yaw - q.yaw); J.bendIn = Math.abs(d) > 0.035 ? d : 0; } if (older && bent(q, p)) J.hubIn = true; }
       if (near(P.out, Q.in)) { if (!J.nOut) { J.nOut = true; bOut = q; const d = wrap(q.yaw - p.yaw); J.bendOut = Math.abs(d) > 0.035 ? d : 0; } if (older && bent(p, q)) J.hubOut = true; }
     }
@@ -148,11 +151,11 @@ export class Builder {
   spawn(p) {
     const J = p.t === 'band' ? this.beltJoints(p) : {};
     const legs = p.t === 'band' && !p.steil ? this.beltLegs(p, J) : undefined;
-    const node = buildPlaceable(this.scene, p.t === 'eimerzug' && p.el ? 'elektrokran' : p.t, { h: p.h, lg: p.lg, len: p.len, r: p.r, a: p.a, steil: p.steil, heavy: p.heavy, legs, p, low: !p.top, ...J });
+    const node = buildPlaceable(this.scene, p.t === 'eimerzug' && p.el ? 'elektrokran' : p.t, { h: p.t === 'band' ? (p.h || 0) + (J.eOut || 0) - (J.eIn || 0) : p.h, lg: p.lg, len: p.len, r: p.r, a: p.a, steil: p.steil, heavy: p.heavy, legs, p, low: !p.top, ...J });
     // static objects: parts merged per material (fewer draw calls), world matrix frozen
     const isStatic = STATIC_TYPES.has(p.t);
     if (isStatic) mergeUnder(node, true);
-    if (!isSrad(p.t)) { node.position.set(p.x, p.y, p.z); node.rotation.y = p.yaw; } // (an excavator's node stays in the middle of its field)
+    if (!isSrad(p.t)) { node.position.set(p.x, p.y + (p.t === 'band' ? ((J.eIn || 0) + (J.eOut || 0)) / 2 : 0), p.z); node.rotation.y = p.yaw; } // (an excavator's node stays in the middle of its field)
     if (p.t === 'grubenlampe') orientToNormal(node, decodeNormal(p.h));
     if (isStatic) { node.computeWorldMatrix(true); for (const m of node.getChildMeshes(false)) { m.computeWorldMatrix(true); m.freezeWorldMatrix(); } }
     if (NO_SHADOW.has(p.t)) for (const m of node.getChildMeshes(false)) removeCaster(m);
