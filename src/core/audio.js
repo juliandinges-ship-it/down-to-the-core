@@ -98,21 +98,50 @@ export const sfx = {
   click() { tone(1200, 0.04, 0.05, 'square'); },
 };
 
+// Umgebung (0.5.173), bewusst sehr leise: Wind, Vögel (Tag), Grillen (Nacht), unter Tage dumpfes Dröhnen + Tropfen mit Hall.
+// Pegel je Schicht aus Tageslicht (0 Nacht … 1 Tag) und "unter Tage" (0 … 1); testbar ohne Audio.
+export function ambienceLevels(day, under) {
+  const d = Math.max(0, Math.min(1, day)), u = Math.max(0, Math.min(1, under)), over = 1 - u;
+  return { wind: 0.03 * over + 0.008 * u, birds: d * over, crickets: (1 - d) * over * 0.012, cave: u * 0.02, drips: u };
+}
+let amb = null;
 function startAmbience() {
-  // soft wind + occasional birds (day) – gain controlled by setAmbience
-  const src = ctx.createBufferSource(); src.buffer = noiseBuffer(4); src.loop = true;
-  const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 380;
-  const g = ctx.createGain(); g.gain.value = 0.05;
-  src.connect(f); f.connect(g); g.connect(sfxBus); src.start();
-  ambience = { g, f, day: 1 };
+  const mk = (type, freq, q = 0.7) => { const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q; return f; };
+  const gain = (v = 0) => { const g = ctx.createGain(); g.gain.value = v; return g; };
+  const loopNoise = () => { const s = ctx.createBufferSource(); s.buffer = noiseBuffer(4); s.loop = true; s.start(); return s; };
+  // Wind: langsame Böen
+  const windG = gain(0.03);
+  const wn = loopNoise(), wf = mk('lowpass', 380); wn.connect(wf); wf.connect(windG); windG.connect(sfxBus);
+  const gust = ctx.createOscillator(), gg = gain(0.012); gust.frequency.value = 0.11; gust.connect(gg); gg.connect(windG.gain); gust.start();
+  // Grillen: schnelles Zirpen, in langsamen Gruppen
+  const crG = gain(0), cr = ctx.createOscillator(); cr.frequency.value = 4400;
+  const am = gain(0.5), amL = ctx.createOscillator(), amLg = gain(0.5); amL.frequency.value = 27; amL.connect(amLg); amLg.connect(am.gain);
+  const env = gain(0.5), envL = ctx.createOscillator(), envLg = gain(0.5); envL.frequency.value = 0.55; envL.connect(envLg); envLg.connect(env.gain);
+  cr.connect(am); am.connect(env); env.connect(crG); crG.connect(sfxBus); cr.start(); amL.start(); envL.start();
+  // Höhle: dumpfes Dröhnen + Hall für die Tropfen
+  const caveG = gain(0), cn = loopNoise(), cf = mk('lowpass', 110); cn.connect(cf); cf.connect(caveG); caveG.connect(sfxBus);
+  const dripG = gain(0), conv = ctx.createConvolver(), ir = ctx.createBuffer(1, ctx.sampleRate * 1.6, ctx.sampleRate), d = ir.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.35));
+  conv.buffer = ir; conv.connect(dripG); dripG.connect(sfxBus);
+  amb = { windG, crG, caveG, dripG, conv, birds: 1, drips: 0 };
+  ambience = amb;
   setInterval(() => {
-    if (!ctx || ambience.day < 0.5 || Math.random() > 0.35) return;
+    if (!ctx || amb.birds < 0.2 || Math.random() > 0.3 * amb.birds) return;
     const base = 2200 + Math.random() * 1800;
-    for (let i = 0; i < 2 + (Math.random() * 3 | 0); i++) tone(base + Math.random() * 400, 0.08, 0.025, 'sine', i * 0.11);
+    for (let i = 0; i < 2 + (Math.random() * 3 | 0); i++) tone(base + Math.random() * 400, 0.08, 0.012 * amb.birds, 'sine', i * 0.11);
   }, 2500);
+  setInterval(() => {
+    if (!ctx || amb.drips < 0.3 || Math.random() > 0.5) return;
+    const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime, f = 1500 + Math.random() * 1200;
+    o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 0.6, t + 0.08);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.5, t + 0.004); g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+    o.connect(g); g.connect(amb.conv); o.start(t); o.stop(t + 0.15);
+  }, 2200);
 }
 export function setAmbience(day, underground) {
-  if (!ambience) return;
-  ambience.day = day;
-  ambience.g.gain.value = underground ? 0.015 : 0.035 + 0.02 * Math.sin(performance.now() * 0.0003);
+  if (!amb || !ctx) return;
+  const L = ambienceLevels(day, underground ? 1 : 0), t = ctx.currentTime;
+  amb.birds = L.birds; amb.drips = L.drips;
+  amb.windG.gain.setTargetAtTime(L.wind, t, 1.5); amb.crG.gain.setTargetAtTime(L.crickets, t, 1.5);
+  amb.caveG.gain.setTargetAtTime(L.cave, t, 1.5); amb.dripG.gain.setTargetAtTime(0.05 * L.drips, t, 1);
 }

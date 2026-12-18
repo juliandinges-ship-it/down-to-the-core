@@ -27,6 +27,11 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.173 – Umgebungsgeräusche
+- Sehr leise Umgebung: Wind mit langsamen Böen, Vögel nur tagsüber, Grillen nur nachts (über Tage), unter Tage ein dumpfes Dröhnen und Tropfen mit Hall.
+- Übergänge zwischen Tag, Nacht und unter Tage sind weich (kein Umschalten mehr).
+- Test `umgebung`.
+
 ### 0.5.172 – Kran, Lok, Aufzug und Schütten
 - Elektrokran und Lok (nur während der Fahrt) haben jetzt einen Maschinenton mit Entfernung.
 - Aufzugsmotor: wer mitfährt hört ihn voll, sonst leiser je weiter weg; vorher war er überall gleich laut.
