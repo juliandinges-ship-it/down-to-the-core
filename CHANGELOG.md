@@ -27,6 +27,9 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.175 – Klangprobe
+- Neue Seite `klangprobe.html`: alle Soundeffekte, Maschinentöne, Aufzug, Generator und die Umgebung einzeln zum Anhören, mit Lautstärkeregler. Erreichbar unter .../down-to-the-core/klangprobe.html.
+
 ### 0.5.174 – Doppelten Ton am Schaufelradbagger entfernt
 - Der Schaufelradbagger hatte durch den neuen Maschinenklang (0.5.171) zusätzlich zu seinem eigenen Klang noch einen zweiten Ton. Der zweite ist wieder weg.
 

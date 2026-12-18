@@ -77,3 +77,13 @@ export function updateMachineSounds(placed, x, y, z, act) {
 
 // Aufzug: Lautstärke 0..1 nach Abstand zum nächsten fahrenden Korb (wer mitfährt, hört ihn voll)
 export const liftLoudness = (d, riding) => (riding ? 1 : d >= 30 ? 0 : (1 - d / 30) ** 2);
+
+// Klangprobe (klangprobe.html): eine Stimme direkt an- oder ausschalten, volle Lautstärke
+export const VOICE_NAMES = Object.keys(VOICES);
+export function previewVoice(kind, on) {
+  const out = sfxOut(); if (!out || !VOICES[kind]) return;
+  const { ctx, out: bus } = out;
+  if (!voices) { noise = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; voices = {}; }
+  if (!voices[kind]) voices[kind] = build(ctx, bus, VOICES[kind]);
+  voices[kind].level.gain.setTargetAtTime(on ? VOICES[kind].level : 0, ctx.currentTime, 0.1);
+}

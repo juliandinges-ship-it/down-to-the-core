@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Down to the Core – Klangprobe</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#1b1d20;color:#e8e6e1;margin:0;padding:16px;max-width:760px;margin-inline:auto}
+h1{font-size:20px}h2{font-size:15px;margin:22px 0 8px;color:#e0b050}
+button{background:#2d3238;color:#e8e6e1;border:1px solid #4a5058;border-radius:8px;padding:10px 14px;margin:4px;font-size:15px;cursor:pointer}
+button.on{background:#8a5a14;border-color:#e0b050}
+p{color:#a9a69f;font-size:14px}
+</style></head><body>
+<h1>Klangprobe</h1>
+<p>Hier hörst du jeden Ton einzeln. Tipp einfach auf die Knöpfe. Dauertöne (gelb) laufen, bis du nochmal tippst. Alles wird im Browser erzeugt, genau wie im Spiel.</p>
+<p>Lautstärke: <input id="vol" type="range" min="0" max="1" step="0.05" value="0.6"></p>
+<h2>Einzelgeräusche</h2><div id="sfx"></div>
+<h2>Maschinen (Dauerton, volle Lautstärke direkt neben der Maschine)</h2><div id="mach"></div>
+<h2>Aufzug und Generator</h2><div id="misc"></div>
+<h2>Umgebung (sehr leise gewollt, Lautstärke hochdrehen)</h2><div id="amb"></div>
+<script type="module">
+import { initAudio, setVolume, sfx, setLiftHum, setGenHum, setAmbience } from './src/core/audio.js';
+import { previewVoice, VOICE_NAMES } from './src/core/maschinenton.js';
+const el = (id) => document.getElementById(id);
+const ready = () => initAudio();
+const btn = (parent, label, fn, toggle) => { const b = document.createElement('button'); b.textContent = label; let on = false;
+  b.onclick = (ev) => { ready(); if (toggle) { on = !on; b.classList.toggle('on', on); fn(on); } else fn(ev); }; el(parent).appendChild(b); return b; };
+el('vol').oninput = (e) => { ready(); setVolume(+e.target.value); };
+const once = { 'dig: Erde': () => sfx.dig('erde'), 'dig: Lehm': () => sfx.dig('lehm'), 'dig: Feldstein': () => sfx.dig('feldstein'), 'drill (Elektro)': () => sfx.drill(),
+  'pour klein (2 kg)': () => sfx.pour(2), 'pour mittel (20 kg)': () => sfx.pour(20), 'pour groß (200 kg)': () => sfx.pour(200),
+  'Schritt Gras': () => sfx.step('grass'), 'Schritt Weg': () => sfx.step('path'), 'Landung': () => sfx.land(), 'creak (Einsturzwarnung)': () => sfx.creak(), 'rumble (Einsturz)': () => sfx.rumble(),
+  'liftClunk': () => sfx.liftClunk(), 'Fund (normal)': () => sfx.fund(false), 'Fund (selten)': () => sfx.fund(true), 'coins': () => sfx.coins(), 'buy': () => sfx.buy(), 'error': () => sfx.error(), 'click': () => sfx.click() };
+for (const k in once) btn('sfx', k, once[k]);
+const names = { bagger: 'Bagger (Tunnel)', tbm: 'Tunnelbohrmaschine', band: 'Förderband', schwer: 'Schwerlastband', brecher: 'Brecher/Sieb/Sortierer', pumpe: 'Pumpe', luefter: 'Lüfter', elkran: 'Elektrokran', lok: 'Lok', ofen: 'Ofen' };
+for (const k of VOICE_NAMES) btn('mach', names[k] || k, (on) => previewVoice(k, on), true);
+btn('misc', 'Aufzugsmotor', (on) => setLiftHum(on, 1, 1), true);
+btn('misc', 'Generator', (on) => setGenHum(on ? 1 : 0), true);
+const amb = (label, day, under) => btn('amb', label, (ev) => { document.querySelectorAll('#amb button').forEach((b) => b.classList.remove('on')); ev.target.classList.add('on'); setAmbience(day, under); });
+amb('Tag, draußen', 1, false); amb('Nacht, draußen', 0, false); amb('Unter Tage', 1, true);
+</script></body></html>
