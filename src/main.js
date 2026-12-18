@@ -414,7 +414,7 @@ async function buildGame(state) {
     if (ev.type === 'found' && !['erde', 'lehm', 'feldstein'].includes(ev.mat)) ui.toast(`${t('newMaterial')}: ${tn(MATERIALS[ev.mat].name)} · ${eur(game.sellPrice(ev.mat))}/kg`, 'good');
     if (ev.type === 'orders') ui.toast(t('newOrders'), 'good');
     if (ev.type === 'orderDone') { ui.toast(`${t('orderDone')}: ${tn(MATERIALS[ev.order.mat].name)} · +${eur(ev.order.reward)}`, 'good'); sfx.coins(); }
-    if (ev.type === 'coupled') { ui.toast(t('coupled'), 'good'); sfx.liftClunk(); }
+    if (ev.type === 'coupled') { ui.toast(t('coupled'), 'good'); sfx.couple(); }
     if (ev.type === 'closingSoon') { ui.toast(t('closingSoon'), '', 7000); }
     if (ev.type === 'bagger' && ev.done) ui.toast(t('bgDone'), 'good');
     if (ev.type === 'srad' && ev.done) ui.toast(t('srDone'), 'good');
@@ -423,7 +423,7 @@ async function buildGame(state) {
     if (ev.type === 'fund') { const R = RARITY[ev.find.r], L = settings.lang === 'en' ? 'en' : 'de'; ui.toast(`${ev.find.ic} ${t('fundDone')}: ${ev.find.name[L]} (${R.name[L]}${ev.isNew ? ' · ' + t('fundNew') : ''}) · ${eur(ev.find.v)}${ev.by !== 'hand' ? ' · ' + (ev.by === 'bagger' ? t('bagger') : 'TBM') : ''}`, 'good'); sfx.fund(ev.find.r === 'rare' || ev.find.r === 'legend'); }
     if (ev.type === 'wert') { const R = RARITY[ev.w.r], L = settings.lang === 'en' ? 'en' : 'de'; ui.toast(`${ev.w.ic} ${ev.w.name[L]} (${R.name[L]}) · +${eur(ev.w.v)}${ev.by !== 'hand' ? ' · ' + (ev.by === 'bagger' ? t('bagger') : 'TBM') : ''}`, 'good'); sfx.coins(); }
     if (ev.type === 'fundSold') { ui.toast(`${t('fundSold')}: ${ev.n} → ${eur(ev.sum)}`, 'good'); sfx.coins(); }
-    if (ev.type === 'ach') { ui.toast(`🏆 ${t('achDone')}: ${ev.ach.name[settings.lang === 'en' ? 'en' : 'de']}${ev.ach.money ? ' · +' + eur(ev.ach.money) : ''}${ev.ach.shards ? ' · +' + ev.ach.shards + ' ' + t('shards') : ''}`, 'good'); sfx.coins(); }
+    if (ev.type === 'ach') { ui.toast(`🏆 ${t('achDone')}: ${ev.ach.name[settings.lang === 'en' ? 'en' : 'de']}${ev.ach.money ? ' · +' + eur(ev.ach.money) : ''}${ev.ach.shards ? ' · +' + ev.ach.shards + ' ' + t('shards') : ''}`, 'good'); sfx.achievement(); }
     if (ev.type === 'goal') { ui.toast(`✓ ${t('goalDone')}${ev.goal.reward ? ' · +' + eur(ev.goal.reward) : ''}`, 'good'); sfx.coins(); }
   });
   const builder = new Builder(scene, grid, game, colliders);
