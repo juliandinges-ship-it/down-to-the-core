@@ -27,6 +27,11 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.178 – Erste echte Aufnahmen im Spiel
+- Fünf Töne sind jetzt echte Aufnahmen (Kenney, CC0), von Julian in der Klangprobe ausgewählt: Graben (impact_mining 3), Schritte (footstep_grass 3), Münzen (handle_coins 2), Klick (click 1), Fehler (error 8).
+- Beim Graben klingt Lehm etwas tiefer, Feldstein etwas höher; Schritte auf dem Weg etwas höher als im Gras; alle Töne variieren leicht, damit sie sich nicht wiederholen.
+- Sind die Dateien noch nicht geladen, spielen weiter die erzeugten Töne. Test `klaenge_aufnahmen`.
+
 ### 0.5.177 – Klangprobe auf Deutsch
 - In der Bibliothek der Klangprobe steht hinter jedem englischen Namen die deutsche Übersetzung (z. B. footstep_grass – Schritt auf Gras); die Pakete haben deutsche Kurzbeschreibungen.
 

@@ -8,7 +8,7 @@ export function initAudio() {
     master = ctx.createGain(); master.gain.value = 0.6; master.connect(ctx.destination);
     sfxBus = ctx.createGain(); sfxBus.gain.value = sfxOn ? 1 : 0; sfxBus.connect(master);
     musicBus = ctx.createGain(); musicBus.gain.value = musicOn ? 1 : 0; musicBus.connect(master);
-    startAmbience();
+    startAmbience(); loadSamples();
   } catch (e) { ctx = null; }
 }
 export function setVolume(v) { if (master) master.gain.value = v; }
@@ -71,12 +71,35 @@ export function setGenHum(vol) {
   genHum.g.gain.setTargetAtTime(Math.max(0, Math.min(1, vol)) * 0.07, ctx.currentTime, 0.3);
 }
 
+// Echte Aufnahmen (Kenney, CC0; Julians Auswahl aus der Klangprobe). Fehlt eine Datei oder ist sie noch nicht geladen, spielt der erzeugte Ton.
+const SAMPLES = {
+  dig: 'impact/impact_mining_002', step: 'impact/footstep_grass_002', coins: 'rpg/handle_coins_2', click: 'interface/click_001', error: 'interface/error_008',
+};
+const sampleBuf = {};
+async function loadSamples() {
+  if (typeof fetch !== 'function') return;
+  for (const k in SAMPLES) {
+    try {
+      const r = await fetch(new URL(`../../assets/sound/${SAMPLES[k]}.ogg`, import.meta.url));
+      sampleBuf[k] = await ctx.decodeAudioData(await r.arrayBuffer());
+    } catch (e) { /* bleibt beim erzeugten Ton */ }
+  }
+}
+// plays a loaded sample (true) or returns false so the caller can use the synthesized fallback; rate = pitch, vary = random pitch spread
+export function playSample(name, gain = 1, rate = 1, vary = 0.06) {
+  const b = ctx && sfxBus && sampleBuf[name]; if (!b) return false;
+  const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * vary); g.gain.value = gain;
+  s.connect(g); g.connect(sfxBus); s.start(); return true;
+}
+export const samplesReady = (name) => !!sampleBuf[name];
+
 export const sfx = {
   drill() { burst({ dur: 0.3, freq: 2400, q: 2.5, gain: 0.22, type: 'bandpass' }); burst({ dur: 0.25, freq: 600, q: 1, gain: 0.25 }); },
   creak() { burst({ dur: 0.9, freq: 180, q: 6, gain: 0.35, type: 'bandpass', attack: 0.2, pitchDrop: 0.7 }); setTimeout(() => burst({ dur: 0.5, freq: 3000, q: 0.5, gain: 0.06, type: 'highpass', attack: 0.1 }), 400); },
   rumble() { burst({ dur: 1.8, freq: 120, q: 0.7, gain: 0.9, attack: 0.05, pitchDrop: 0.5 }); burst({ dur: 1.2, freq: 900, q: 0.5, gain: 0.25, attack: 0.1 }); },
   liftClunk() { burst({ dur: 0.22, freq: 260, q: 1.4, gain: 0.4, pitchDrop: 0.6 }); tone(140, 0.12, 0.06, 'square'); },
   dig(mat) {
+    if (playSample('dig', 0.7, mat === 'lehm' ? 0.9 : mat === 'feldstein' ? 1.1 : 1)) return;
     if (mat === 'feldstein') { burst({ dur: 0.18, freq: 2600, q: 3, gain: 0.35, type: 'bandpass' }); tone(1450, 0.15, 0.08, 'triangle'); }
     else if (mat === 'lehm') burst({ dur: 0.3, freq: 420, q: 1.2, gain: 0.55, pitchDrop: 0.5 });
     else burst({ dur: 0.28, freq: 700, q: 0.7, gain: 0.5, pitchDrop: 0.4 });
@@ -89,13 +112,13 @@ export const sfx = {
     burst({ dur: dur * 0.8, freq: 5000, q: 0.5, gain: 0.05, type: 'highpass', attack: 0.06 });
     setTimeout(() => burst({ dur: 0.2, freq: 220, q: 1, gain: 0.3, pitchDrop: 0.6 }), 40);
   },
-  step(surface) { burst({ dur: 0.09, freq: surface === 'path' ? 1600 : 900, q: 0.6, gain: 0.07 }); },
+  step(surface) { if (playSample('step', 0.35, surface === 'path' ? 1.15 : 1, 0.1)) return; burst({ dur: 0.09, freq: surface === 'path' ? 1600 : 900, q: 0.6, gain: 0.07 }); },
   land() { burst({ dur: 0.2, freq: 500, gain: 0.35, pitchDrop: 0.5 }); },
   fund(rare) { [880, 1175, 1568, 2093].slice(0, rare ? 4 : 2).forEach((f, i) => tone(f, 0.22, 0.1, 'sine', i * 0.09)); },
-  coins() { [1320, 1760, 2093].forEach((f, i) => tone(f, 0.18, 0.09, 'triangle', i * 0.07)); },
+  coins() { if (playSample('coins', 0.6, 1, 0.03)) return; [1320, 1760, 2093].forEach((f, i) => tone(f, 0.18, 0.09, 'triangle', i * 0.07)); },
   buy() { tone(880, 0.12, 0.1, 'triangle'); tone(1320, 0.2, 0.1, 'triangle', 0.09); },
-  error() { tone(220, 0.15, 0.1, 'square'); },
-  click() { tone(1200, 0.04, 0.05, 'square'); },
+  error() { if (playSample('error', 0.5, 1, 0)) return; tone(220, 0.15, 0.1, 'square'); },
+  click() { if (playSample('click', 0.35, 1, 0.03)) return; tone(1200, 0.04, 0.05, 'square'); },
 };
 
 // Umgebung (0.5.173), bewusst sehr leise: Wind, Vögel (Tag), Grillen (Nacht), unter Tage dumpfes Dröhnen + Tropfen mit Hall.
