@@ -75,6 +75,7 @@ export function setGenHum(vol) {
 const SAMPLES = {
   dig: 'impact/impact_mining_002', step: 'impact/footstep_grass_002', coins: 'rpg/handle_coins_2', click: 'interface/click_001', error: 'interface/error_008',
   drill: 'impact/impact_metal_light_001', stepPath: 'impact/footstep_concrete_001', land: 'impact/impact_soft_heavy_000', couple: 'rpg/metal_latch', ach: 'jingles/jingles_steel_0',
+  pourA: 'oga/schuett_a', pourB: 'oga/schuett_b', pourC: 'oga/schuett_c',
 };
 const sampleBuf = {};
 async function loadSamples() {
@@ -108,6 +109,15 @@ export const sfx = {
   },
   // Schütten: Körner rieseln, je mehr kg desto länger (0,3–1,6 s), dazu ein dumpfer Aufprall
   pour(kg = 10) {
+    // echte Aufnahmen (gemischte Vorschläge A/B/C): zufällig eine; ab ~60 kg kommt eine zweite zeitversetzt dazu, ab ~250 kg eine dritte
+    const names = ['pourA', 'pourB', 'pourC'].filter((n) => sampleBuf[n]);
+    if (names.length) {
+      const first = names[Math.floor(Math.random() * names.length)], gain = Math.min(0.9, 0.45 + Math.sqrt(Math.max(0, kg)) * 0.03);
+      playSample(first, gain, 1, 0.08);
+      if (kg >= 60) setTimeout(() => playSample(names[Math.floor(Math.random() * names.length)], gain * 0.8, 0.92, 0.08), 260);
+      if (kg >= 250) setTimeout(() => playSample(names[Math.floor(Math.random() * names.length)], gain * 0.7, 0.85, 0.08), 560);
+      return;
+    }
     const dur = Math.max(0.3, Math.min(1.6, 0.3 + Math.sqrt(Math.max(0, kg)) * 0.12));
     burst({ dur, freq: 1500, q: 0.6, gain: 0.3, type: 'bandpass', attack: 0.04, pitchDrop: 0.45 });
     burst({ dur: dur * 0.8, freq: 5000, q: 0.5, gain: 0.05, type: 'highpass', attack: 0.06 });

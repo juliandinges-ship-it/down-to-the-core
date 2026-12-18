@@ -27,6 +27,9 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.181 – Schütten mit echten Aufnahmen
+- Beim Schütten (Eimer, Lore, Schubkarre, Hände, Abwurf) spielt jetzt eine der drei Schütt-Aufnahmen A/B/C (zufällig, damit es nicht immer gleich klingt). Ab ca. 60 kg kommt eine zweite zeitversetzt dazu, ab ca. 250 kg eine dritte; mehr kg = etwas lauter. Ohne geladene Aufnahmen spielt weiter der erzeugte Ton. Vorläufige Lösung, später evtl. bessere Sounds.
+
 ### 0.5.180 – Zusatz-Klänge zum Schütten
 - Neues Paket „Zusatz (OpenGameArt)“ in der Klangprobe: 8 Schritt-Aufnahmen (Kies, Laub, Matsch, Stein, Holz), 18 Inventar-Geräusche (Perlen/Körner, Stoff, Metall …), alle CC0, dazu drei Schütt-Vorschläge A/B/C (aus diesen Aufnahmen gemischt). Quellen in `docs/LIZENZEN.md`.
 - Noch nicht im Spiel: Auswahl durch Julian steht aus.
