@@ -27,6 +27,10 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.185 – Baumenü-Leiste schlanker (Optimierung Schritt 1)
+- Im Baumodus wurde die Leiste unten jedes Bild komplett neu geschrieben (inklusive Icons). Jetzt nur noch, wenn sich der Text wirklich ändert. Aussehen und Bedienung unverändert.
+- Test: tests/sim/baubar.test.mjs.
+
 ### 0.5.184 – Minenbedarf und Rohstoffankauf neu gestaltet
 - **Minenbedarf:** heller Werkstatt-Baumarkt mit Holz und Stahl. Große Schaufenster, Holzportal am Eingang, Vordach mit Holzbalken, Holzschild, Solarmodule auf dem Dach. Hinter dem Glas sieht man Regalwand mit Waren, Tische und Theke.
 - **Rohstoffankauf:** Industriehalle mit dunklen Stahlpaneelen, Betonsockel, Oberlichtband am First, Stahlstützen, Sektionaltor mit Fensterband, zwei Silos neben dem Bürocontainer.

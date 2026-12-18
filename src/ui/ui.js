@@ -88,7 +88,8 @@ export class UI {
     e.classList.toggle('hidden', !items.length);
     if (items.length) e.innerHTML = items.map(([k, x]) => `<span><kbd>${k}</kbd> ${x}</span>`).join('<span class="sep"></span>');
   }
-  buildbar(html) { const e = $('#buildbar', this.hud); e.classList.toggle('hidden', !html); if (html) e.innerHTML = html; }
+  // 0.5.185: the bar is rewritten only when its text changed (it used to be rebuilt, icons included, every frame)
+  buildbar(html) { const e = $('#buildbar', this.hud); e.classList.toggle('hidden', !html); if (html && html !== this._bbHtml) { e.innerHTML = html; this._bbHtml = html; } else if (!html) this._bbHtml = null; }
   tutorial(text) { const e = $('#tutorial', this.hud); e.classList.toggle('hidden', !text); if (text) e.textContent = text; }
   fps(v, show) { const e = $('#fps', this.hud); e.classList.toggle('hidden', !show); if (show) e.textContent = v; }
 
