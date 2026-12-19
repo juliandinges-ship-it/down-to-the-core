@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.191 – Der Minenbedarf ist begehbar
+- Die Glastür ist weg: Der Eingang ist jetzt offen (2,8 m breit, mit Schwelle und Fußmatte). Du kannst in den Laden laufen.
+- Wände, Regalwand, Tische, Podest, Theke und Schubkarre sind fest – man läuft nicht mehr durch alles hindurch, aber um die Möbel herum.
+- Neuer Kaufpunkt an der Theke: E drücken öffnet wie am Eingang das Shop-Menü.
+- Test: tests/sim/laden_begehbar.test.mjs (Eingang frei, Wände/Möbel fest, Gang, Theke und Ecken von draußen erreichbar).
+
 ### 0.5.190 – Bauteile kaufst du jetzt im Baumenü
 - **Baumodus (B): Die Leiste zeigt jetzt alle Bauteile**, auch die, die du noch nicht besitzt (ausgegraut, mit Preis). Mit Mausrad und Zifferntasten kommst du überall hin; die Vorschau des Teils siehst du auch ohne Besitz.
 - **E im Baumodus öffnet den Katalog** direkt bei dem gewählten Teil: Reiter je Baugruppe (1–5) plus **Upgrades** (6). **Enter** oder Klick kauft, **E** oder Esc schließt, du bleibst im Baumodus.

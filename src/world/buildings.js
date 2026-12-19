@@ -21,6 +21,21 @@ function aabb(r, x0, x1, z0, z1, top) {
   const a = toWorld(r, x0, z0), b = toWorld(r, x1, z1);
   return { minX: Math.min(a[0], b[0]), maxX: Math.max(a[0], b[0]), minZ: Math.min(a[1], b[1]), maxZ: Math.max(a[1], b[1]), maxY: r.position.y + top };
 }
+// Minenbedarf solids in local shop coordinates [x0, x1, z0, z1, top] (0.5.191: the shop can be walked into – open doorway 2.8 m wide, furniture is solid)
+export const SHOP_DOOR_HALF = 1.4;
+export const SHOP_SOLIDS = [
+  [-6.3, 6.3, -4.8, -3.65, 5.5],            // back wall with the shelf wall in front of it
+  [-6.3, -5.7, -4.8, 3.9, 5.5], [5.7, 6.3, -4.8, 3.9, 5.5],    // side walls
+  [-6.3, -SHOP_DOOR_HALF, 3.1, 3.9, 5.5], [SHOP_DOOR_HALF, 6.3, 3.1, 3.9, 5.5],  // front wall left and right of the doorway
+  [-4.3, -2.1, -1.1, -0.1, 1.3], [-1.3, 0.9, -1.1, -0.1, 1.3],  // display tables
+  [2.25, 4.95, -2.6, -0.6, 2.2],            // podium
+  [2.15, 5.45, 1.15, 2.05, 1.5],            // counter
+  [-5.35, -4.45, -3.5, -2.0, 1.0],          // wheelbarrow
+];
+export function shopSolidsWorld() {
+  const L = LAYOUT.shop, r = { position: { x: L.x, y: 0, z: L.z }, rotation: { y: L.rot } };
+  return SHOP_SOLIDS.map((q) => aabb(r, ...q));
+}
 function signMat(name, text, sub, bg, fg, subFg) {
   const t = canvasTexture(name + 'Tex', paintSign(text, 1024, 256, bg, fg, sub, subFg));
   const m = pbr(name, { tex: t, roughness: 0.4 });
@@ -94,10 +109,10 @@ export function buildWorldBuildings(scene, gen, lights) {
       box('transom', 3.8, 0.05, 0.08, r, [sx * 3.6, 2.2, 3.52], m.anthracite, null, false);
       box('railTop', 3.8, 0.08, 0.1, r, [sx * 3.6, 2.81, 3.52], m.anthracite, null, false);
       box('portalPost', 0.35, 2.7, 0.3, r, [sx * 1.6, 1.5, 3.56], m.woodWarm);
-      box('handle', 0.04, 0.8, 0.05, r, [sx * 0.15, 1.2, 3.58], m.steel, null, false);
     }
-    box('doorGlass', 2.9, 2.55, 0.04, r, [0, 1.425, 3.5], m.glass, null, false);
-    box('doorMullion', 0.06, 2.55, 0.08, r, [0, 1.425, 3.53], m.anthracite, null, false);
+    // open doorway (0.5.191): floor threshold and a doormat instead of the glass door
+    box('threshold', 2.9, 0.07, 0.6, r, [0, 0.17, 3.5], m.concrete, null, false);
+    box('doormat', 1.8, 0.02, 0.9, r, [0, 0.23, 2.7], m.anthracite, null, false);
     box('doorTop', 3.0, 0.1, 0.1, r, [0, 2.72, 3.53], m.anthracite, null, false);
     box('lintel', 3.6, 0.16, 0.3, r, [0, 2.78, 3.56], m.woodWarm);
     // sign: wooden board with the name
@@ -159,9 +174,11 @@ export function buildWorldBuildings(scene, gen, lights) {
     const pl = new BABYLON.PointLight('shopLight', BABYLON.Vector3.Zero(), scene); pl.parent = r; pl.position.set(0, 2.5, 6.4); pl.range = 18; pl.diffuse = new BABYLON.Color3(1, 0.93, 0.8);
     const pl2 = new BABYLON.PointLight('shopInLight', BABYLON.Vector3.Zero(), scene); pl2.parent = r; pl2.position.set(0, 3.6, 0.6); pl2.range = 12; pl2.diffuse = new BABYLON.Color3(1, 0.95, 0.85);
     lights.push({ light: pl, power: 12, mesh: strip }, { light: pl2, power: 7, mesh: ceils[1] }, { light: null, mesh: ceils[0], always: true }, { light: null, mesh: ceils[2], always: true });
-    colliders.push(aabb(r, -6.3, 6.3, -4.8, 3.9, 5.5));
+    for (const q of SHOP_SOLIDS) colliders.push(aabb(r, ...q));
     colliders.push(aabb(r, -4.85, -3.55, 5.05, 6.15, 1.2));
     interact.push({ id: 'shop', x: LAYOUT.shopDoor.x, z: LAYOUT.shopDoor.z, r: 2.2 });
+    const cw = toWorld(r, 3.8, 0.8); // at the counter (inside, on the customer side)
+    interact.push({ id: 'shop', x: cw[0], z: cw[1], r: 2.4 });
   }
 
   // ---------------- Rohstoffankauf (0.5.184: Industriehalle, Stahlbau mit dunklen Paneelen, Oberlichtband, Sektionaltor, Silos) ----------------
