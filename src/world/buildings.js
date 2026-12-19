@@ -32,6 +32,18 @@ export const SHOP_SOLIDS = [
   [2.15, 5.45, 1.15, 2.05, 1.5],            // counter
   [-5.35, -4.45, -3.5, -2.0, 1.0],          // wheelbarrow
 ];
+// Waren, die man im Laden anschauen und kaufen kann (Laden-Koordinaten x, y, z der Warenmitte; r = Zielradius)
+export const SHOP_WARES = [
+  { kind: 'tool', id: 'spaten', p: [-2.3, 1.12, -0.6], r: 0.5 }, { kind: 'tool', id: 'schaufel', p: [-2.3, 1.12, -0.9], r: 0.5 }, { kind: 'tool', id: 'spitzhacke', p: [-2.3, 1.12, -0.3], r: 0.5 },
+  { kind: 'tool', id: 'presslufthammer', p: [-3.2, 1.12, -0.45], r: 0.45 }, { kind: 'tool', id: 'bohrmaschine', p: [-3.2, 1.12, -0.15], r: 0.45 },
+  { kind: 'item', id: 'generator', p: [-0.8, 1.3, -0.6], r: 0.6 }, { kind: 'item', id: 'akku', p: [0.35, 1.3, -0.6], r: 0.5 },
+  { kind: 'item', id: 'sortierer2', p: [3.6, 1.0, -1.6], r: 0.9 },
+  { kind: 'container', id: 'schubkarre', p: [-4.9, 0.8, -2.7], r: 0.8 },
+];
+export function shopWaresWorld(y0 = 0) {
+  const L = LAYOUT.shop, c = Math.cos(L.rot), s = Math.sin(L.rot);
+  return SHOP_WARES.map((w) => ({ kind: w.kind, id: w.id, r: w.r, x: L.x + w.p[0] * c + w.p[2] * s, y: y0 + w.p[1], z: L.z - w.p[0] * s + w.p[2] * c }));
+}
 export function shopSolidsWorld() {
   const L = LAYOUT.shop, r = { position: { x: L.x, y: 0, z: L.z }, rotation: { y: L.rot } };
   return SHOP_SOLIDS.map((q) => aabb(r, ...q));
@@ -318,5 +330,6 @@ export function buildWorldBuildings(scene, gen, lights) {
     const st = mergeStatic(ROOTS, keep);
     console.info('buildings merged', st);
   } catch (e) { console.warn('merge failed', e); }
-  return { colliders, interact, scaleScreen };
+  const wares = shopWaresWorld(gen.height(LAYOUT.shop.x, LAYOUT.shop.z));
+  return { colliders, interact, scaleScreen, wares };
 }

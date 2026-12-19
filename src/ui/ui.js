@@ -25,6 +25,23 @@ export const SHOP_SHORT = {
   generator: ['⚡ 15 kW aus Kohle', '⚡ 15 kW from coal'], windrad: ['⚡ bis 20 kW, je nach Wind', '⚡ up to 20 kW, depending on wind'], solar: ['⚡ bis 8 kW, nur am Tag', '⚡ up to 8 kW, by day only'], akku: ['1 kWh · gibt bis 25 kW ab', '1 kWh · delivers up to 25 kW'], geothermie: ['⚡ 120 kW, ab 1.000 m', '⚡ 120 kW, from 1,000 m'], verteiler: ['Bodenkabel bis 5 m', 'ground cables up to 5 m'], strommast: ['Freileitung bis 30 m', 'overhead line up to 30 m'],
   eimerzug: ['200-kg-Eimer · Seil bis 40 m', '200 kg bucket · rope to 40 m'], elektrokran: ['400-kg-Eimer · Motor · ⚡ 4 kW', '400 kg bucket · motor · ⚡ 4 kW'], becherwerk: ['22 kg/s senkrecht · ⚡ 6 kW', '22 kg/s vertical · ⚡ 6 kW'], aufzug: ['Seilwinde · Schacht hoch und runter', 'winch · up and down the shaft'],
 };
+// Info für die Karte, wenn man im Laden eine Ware ansieht (0.5.191)
+export function wareInfo(game, w) {
+  const s = game.s, de = getLang() === 'de', L = (a, b) => (de ? a : b);
+  const nf = (v, d = 1) => v.toLocaleString(de ? 'de-DE' : 'en-US', { maximumFractionDigits: d });
+  if (w.kind === 'tool') {
+    const it = TOOLS.find((x) => x.id === w.id), own = s.tools.includes(it.id);
+    return { name: tn(it.name), price: it.price, owned: own, eff: `${it.power ? '⚡ ' + (it.kw || 5) + ' kW · ' : ''}${nf(it.kg)} kg ${L('pro Schlag', 'per strike')} · ${L('Härte', 'hardness')} ${it.hard} · ${L('Reichweite', 'reach')} ${nf(it.reach)} m`, shop: true };
+  }
+  if (w.kind === 'container') {
+    const it = CONTAINERS.find((x) => x.id === w.id), own = s.containers.includes(it.id);
+    return { name: tn(it.name), price: it.price, owned: own, eff: `${L('fasst', 'holds')} ${nf(it.cap, 0)} kg`, shop: true };
+  }
+  const it = PLACEABLES.find((x) => x.id === w.id), sh = SHOP_SHORT[it.id], n = s.items[it.id] || 0, pk = it.pack || 1;
+  const miss = it.requires && !s.gear.includes(it.requires) && !(n > 0);
+  const gn = miss ? (GEAR.find((g) => g.id === it.requires) || { name: it.requires }) : null;
+  return { name: tn(it.name), price: it.price * pk, owned: false, stock: n, eff: sh ? (de ? sh[0] : sh[1]) : tn(it.desc), need: gn ? (typeof gn.name === 'string' ? gn.name : tn(gn.name)) : null, shop: false };
+}
 export const eur = (v) => (Math.round(v * 100) / 100).toLocaleString(getLang() === 'de' ? 'de-DE' : 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
 export const kg = (v) => (Math.round(v * 100) / 100).toLocaleString(getLang() === 'de' ? 'de-DE' : 'en-US', { minimumFractionDigits: 1, maximumFractionDigits: 2 }) + ' kg';
 
@@ -39,6 +56,7 @@ export class UI {
         <div id="tutorial" class="hidden"></div>
         <div class="crosshair"><span></span></div>
         <div id="target"></div>
+        <div id="warecard" class="hidden"></div>
         <div id="prompt" class="hidden"></div>
         <div id="buildbar" class="hidden"></div>
         <div class="hud-bottom">
@@ -79,6 +97,13 @@ export class UI {
   crossBuild(mode) {
     const c = $('.crosshair', this.hud); if (!c || c.dataset.bm === String(mode)) return; c.dataset.bm = String(mode);
     c.classList.toggle('build', !!mode); for (const k of ['ok', 'bad', 'idle', 'dock']) c.classList.toggle('bm-' + k, mode === k);
+  }
+  // Karte zur angesehenen Ware (null = ausblenden)
+  wareCard(c) {
+    const e = $('#warecard', this.hud); if (!e) return;
+    if (!c) { if (this._wc) { e.classList.add('hidden'); this._wc = null; } return; }
+    const key = JSON.stringify(c); if (key === this._wc) return; this._wc = key;
+    e.className = c.cls || ''; e.innerHTML = `<div class="wn">${c.name}</div><div class="we">${c.eff}</div><div class="wp">${c.status}</div>`;
   }
   target(text, ok) { const e = $('#target', this.hud); e.textContent = text || ''; e.className = ok === false ? 'bad' : ''; $('.crosshair', this.hud).classList.toggle('active', ok === true); }
   // prompt(text) or prompt([[key, text], ...])

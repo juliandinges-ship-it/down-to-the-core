@@ -42,7 +42,7 @@ import { makeStopWatch } from './game/meldung.js';
 import { TIPS } from './data/tips.js';
 import { ContainerViews, loadMat } from './game/containers.js';
 import { icon } from './ui/icons.js';
-import { UI, eur, kg as fmtKg } from './ui/ui.js';
+import { UI, eur, kg as fmtKg, wareInfo } from './ui/ui.js';
 import { setKeyResolver, t, tn, setLang } from './ui/i18n.js';
 
 const V3 = (x, y, z) => new BABYLON.Vector3(x, y, z);
@@ -1006,6 +1006,32 @@ async function buildGame(state) {
     // --- interaction ---
     let near = null;
     for (const it of B.interact) if (Math.hypot(ctrl.x - it.x, ctrl.z - it.z) < it.r) near = it;
+    // 0.5.191: Ware im Minenbedarf anschauen -> Karte, E kauft
+    let look = null;
+    if (playing && !builder.active && B.wares) {
+      const ex = ctrl.x, ey = ctrl.y + (ctrl.crouch ? 1.0 : 1.55), ez0 = ctrl.z, cp = Math.cos(camera.pitch);
+      const fx = Math.sin(camera.yaw) * cp, fy = -Math.sin(camera.pitch), fz = Math.cos(camera.yaw) * cp;
+      let best = 1e9;
+      for (const w of B.wares) {
+        const vx = w.x - ex, vy = w.y - ey, vz = w.z - ez0, d = Math.hypot(vx, vy, vz);
+        if (d < 0.3 || d > 3.4) continue;
+        const dot = (vx * fx + vy * fy + vz * fz) / d; if (dot <= 0.3) continue;
+        const lat = d * Math.sqrt(Math.max(0, 1 - dot * dot));
+        if (lat < w.r && lat < best) { best = lat; look = w; }
+      }
+    }
+    if (look) {
+      const inf = wareInfo(game, look), en = settings.lang === 'en';
+      let status, cls = '', can = false;
+      if (inf.owned) { status = en ? '✓ Owned' : '✓ Gekauft'; cls = 'own'; }
+      else if (inf.need) { status = `${en ? 'Requires' : 'Benötigt'}: ${inf.need}`; cls = 'bad'; }
+      else if (inf.shop && !game.isOpen()) { status = en ? 'Shop closed (open 6–24)' : 'Laden geschlossen (6–24 Uhr)'; cls = 'bad'; }
+      else if (s.money < inf.price) { status = `${eur(inf.price)} · ${en ? 'not enough money' : 'zu wenig Geld'}`; cls = 'bad'; }
+      else { status = `${eur(inf.price)} · ${en ? 'E to buy' : 'E zum Kaufen'}`; can = true; }
+      if (inf.stock > 0) status += ` · ${en ? 'in storage' : 'im Lager'}: ${inf.stock}`;
+      look.can = can; look.inf = inf;
+      ui.wareCard({ name: inf.name, eff: inf.eff, status, cls });
+    } else ui.wareCard(null);
     let nearPile = null;
     for (const p of piles) if (Math.hypot(ctrl.x - p.x, ctrl.y - p.y, ctrl.z - p.z) < 2) nearPile = p;
     const nearCont = contViews.nearest(ctrl.x, ctrl.y, ctrl.z, 2.0);
@@ -1173,6 +1199,7 @@ async function buildGame(state) {
     const sortI = logiI >= 0 && (/^sortierer/.test(s.placed[logiI].t) || s.placed[logiI].t === 'teiler' || s.placed[logiI].t === 'bagger') ? logiI : -1;
     if (onLift || ez || callLift || genI >= 0 || tbmI >= 0 || railAct || sortI >= 0 || sradI >= 0 || ridePrio || dumpI !== -1 || gateI >= 0 || pourC || takeC) { /* lift / generator / TBM / railway prompts only */ }
     else if (nearPile) pr.push([K('interact'), settings.lang === 'en' ? 'Pick up load' : 'Ladung aufsammeln']);
+    else if (look && look.can) pr.push([K('interact'), `${look.inf.name} ${settings.lang === 'en' ? 'buy' : 'kaufen'}`]);
     else if (near) pr.push([K('interact'), near.id === 'shop' ? t('shop') : near.id === 'buyer' ? t('buyer') : t('houseAction')]);
     const heldNow = game.held();
     if (heldNow) pr.push([K('container'), `${contName(heldNow)} ${t('putDownShort')}`]);
@@ -1259,6 +1286,7 @@ async function buildGame(state) {
       sfx.click();
     } else if (playing && input.hitAction('interact')) {
       if (nearPile) { game.dispatch({ type: 'pickup', items: nearPile.items }); nearPile.mesh.dispose(); piles.splice(piles.indexOf(nearPile), 1); ui.toast(t('pickup'), 'good'); }
+      else if (look && look.can) { const k = look.kind === 'tool' ? 'buyTool' : look.kind === 'container' ? 'buyContainer' : 'buyItem'; const m0 = s.money; act({ type: k, id: look.id }); if (s.money < m0) { sfx.click(); ui.toast(`${look.inf.name} ${settings.lang === 'en' ? 'bought' : 'gekauft'}`, 'good'); } }
       else if (near && near.id === 'shop') { ui.openShop(game, act, relockAfterClose); input.unlock(); }
       else if (near && near.id === 'buyer') { ui.openBuyer(game, act, relockAfterClose, scaleNear); input.unlock(); }
       else if (near && near.id === 'save') doSave();

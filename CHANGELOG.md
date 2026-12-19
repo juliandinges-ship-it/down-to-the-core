@@ -27,6 +27,13 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.192 – Waren im Laden anschauen und kaufen
+- Im Minenbedarf schaust du eine Ware an (Spaten, Schaufel, Spitzhacke, Presslufthammer, Bohrmaschine, Generator, Akku, Sortierer, Schubkarre): Es erscheint eine Karte mit Name, Wirkung und Preis.
+- E kauft die Ware direkt. Werkzeuge und Schubkarre nur zu den Öffnungszeiten (Karte zeigt „Laden geschlossen“), Bauteile jederzeit.
+- Schon gekaufte Werkzeuge zeigen „✓ Gekauft“; bei Bauteilen siehst du den Lagerbestand. Fehlt eine Voraussetzung oder das Geld, steht das auf der Karte.
+- Das Shop-Menü bleibt: E an Theke oder Eingang, wenn du keine Ware ansiehst.
+- Tests: tests/sim/laden_auslage.test.mjs und tests/browser/smoke_auslage.py (Blick, Karte, Kauf, nachts, wegschauen).
+
 ### 0.5.191 – Der Minenbedarf ist begehbar
 - Die Glastür ist weg: Der Eingang ist jetzt offen (2,8 m breit, mit Schwelle und Fußmatte). Du kannst in den Laden laufen.
 - Wände, Regalwand, Tische, Podest, Theke und Schubkarre sind fest – man läuft nicht mehr durch alles hindurch, aber um die Möbel herum.

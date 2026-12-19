@@ -241,3 +241,12 @@ select, select option { background-color: #1b2128; color: #e6edf3; } select { co
 .crosshair.build.bm-bad { border-color: #ff4d42; } .crosshair.build.bm-bad span { background: #ff4d42; }
 .crosshair.build.bm-dock { border-color: #3fe6ff; transform: translate(-50%, -50%) scale(1.25); } .crosshair.build.bm-dock span { background: #3fe6ff; }
 .crosshair.build.bm-idle { border-style: dashed; opacity: .8; }
+
+/* 0.5.191: Karte zur angesehenen Ware im Minenbedarf */
+#warecard { position: absolute; left: 50%; top: calc(50% + 54px); transform: translateX(-50%); min-width: 240px; max-width: 360px; padding: 9px 14px; border-radius: 10px; background: rgba(20, 22, 26, .82); border: 1px solid rgba(255, 255, 255, .16); color: #fff; text-align: center; text-shadow: 0 1px 2px #000; pointer-events: none; }
+#warecard.hidden { display: none; }
+#warecard .wn { font-weight: 700; font-size: 15px; }
+#warecard .we { font-size: 12px; opacity: .8; margin: 3px 0 5px; }
+#warecard .wp { font-size: 13px; font-weight: 600; color: #f5c26b; }
+#warecard.own .wp { color: #7fdc8c; }
+#warecard.bad .wp { color: var(--bad); }
