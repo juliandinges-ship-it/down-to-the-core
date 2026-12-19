@@ -956,8 +956,8 @@ async function buildGame(state) {
       const grps = builder.groups(), cur = grps.find((g) => it && g.items.includes(it.id));
       const tabs = grps.map((g, i) => `<span class="btab ${g === cur ? 'on' : ''}"><b>${i + 1}</b> ${t('grp_' + g.id)}</span>`).join('');
       const stockTxt = (id) => { const n = s.items[id] || 0, pl = PLACEABLES.find((x) => x.id === id); return pl && pl.unit === 'm' ? `${n.toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 1 })} m` : n; };
-      const others = cur ? cur.items.filter((id) => id !== it.id).map((id) => `<span class="bmini" title="${tn(PLACEABLES.find((x) => x.id === id).name)}">${icon(id)}<b>${stockTxt(id)}</b></span>`).join('') : '';
-      const slots = it ? `<div class="btabs">${tabs}</div><div class="bsel"><div class="ico">${icon(it.id)}</div><div><div class="bnm">${tn(it.name)}</div><div class="bcnt">${t('inStock')}: <b>${stockTxt(it.id)}</b></div></div>${others ? `<div class="bothers">${others}</div>` : ''}</div>` : `<div class="bsel"><span class="why">${t('nothingToBuild')}</span></div>`;
+      const others = cur ? cur.items.filter((id) => id !== it.id).map((id) => `<span class="bmini${(s.items[id] || 0) > 0 ? '' : ' off'}" title="${tn(PLACEABLES.find((x) => x.id === id).name)}">${icon(id)}<b>${(s.items[id] || 0) > 0 ? stockTxt(id) : '–'}</b></span>`).join('') : '';
+      const slots = it ? `<div class="btabs">${tabs}</div><div class="bsel"><div class="ico">${icon(it.id)}</div><div><div class="bnm">${tn(it.name)}</div><div class="bcnt">${t('inStock')}: <b>${stockTxt(it.id)}</b>${(s.items[it.id] || 0) > 0 ? '' : ` · ${(it.price * (it.pack || 1)).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 2 })} €${it.unit === 'm' ? ` / ${it.pack} m` : ''}`} · <b>${K('interact')}</b> ${t('catalogHint')}</div></div>${others ? `<div class="bothers">${others}</div>` : ''}</div>` : `<div class="bsel"><span class="why">${t('nothingToBuild')}</span></div>`;
       const why = builder.target && !builder.valid && builder.reason ? `<span class="why">${t('fail_' + builder.reason)}</span>` : builder.target && builder.valid && builder.noDrop ? `<span class="why">${t(builder.noDrop).replace('{k}', input.key('rotate'))}</span>` : builder.target && builder.valid && builder.selId === 'aufzug' ? `<span class="help">${t('liftShaftInfo').replace('{m}', (builder.shaftFree || 0).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 1, minimumFractionDigits: 1 }))}</span>` : '';
       const hp = builder.hoverIndex >= 0 ? s.placed[builder.hoverIndex] : null;
       const lineable = hp && (hp.t === 'band' || hp.t === 'gleis' || hp.t === 'gleis_kurve');
@@ -1235,7 +1235,9 @@ async function buildGame(state) {
       else if (!shiftQ && railTip) { const kgT = rails.dump(railV, 1e9); if (kgT > 0) { ui.toast(`${t('cartTipped')}: ${fmtKg(kgT)}`, 'good'); sfx.pour(kgT); } }
     }
     const pourAct = playing && pourC && input.hitAction('interact') ? { uid: pourC.uid } : playing && takeC && input.hitAction('action2') ? { uid: takeC.uid, take: true } : null;
-    if (pourAct) { const r = game.dispatch({ type: 'pourCont', ...pourAct }); if (r.ok) { ui.toast(`${t('poured')}: ${fmtKg(r.kg)}`, 'good'); sfx.pour(r.kg); } else sfx.error(); }
+    const catOpen = playing && builder.active && !lockE && !builder.route && !builder.moving && !builder.bechFoot && input.hitAction('interact');
+    if (catOpen) { ui.openShop(game, act, relockAfterClose, 'catalog', builder.selId); input.unlock(); }
+    else if (pourAct) { const r = game.dispatch({ type: 'pourCont', ...pourAct }); if (r.ok) { ui.toast(`${t('poured')}: ${fmtKg(r.kg)}`, 'good'); sfx.pour(r.kg); } else sfx.error(); }
     else if (playing && railAct && input.hitAction('interact')) {
       if (railAct === 'loco') { rails.toggleLoco(railV); sfx.liftClunk(); }
       else if (railAct === 'release') { pushCart = null; pushPrev = null; sfx.click(); }

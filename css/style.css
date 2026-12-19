@@ -110,6 +110,7 @@ kbd { display: inline-block; min-width: 22px; text-align: center; background: va
 #buildbar .btabs { display: flex; gap: 4px; flex-wrap: wrap; } #buildbar .btab { padding: 2px 8px; border-radius: 6px; color: var(--mut); font-size: 12px; background: #ffffff08; } #buildbar .btab b { color: var(--mut); margin-right: 2px; } #buildbar .btab.on { background: #6fd08c26; color: var(--txt); } #buildbar .btab.on b { color: #6fd08c; }
 #buildbar .bsel { display: flex; align-items: center; gap: 10px; } #buildbar .bsel > .ico { width: 42px; height: 42px; flex: none; } #buildbar .bnm { font-weight: 700; font-size: 15px; } #buildbar .bcnt { font-size: 12px; color: var(--mut); } #buildbar .bcnt b { color: var(--acc2); }
 #buildbar .bothers { display: flex; gap: 6px; margin-left: auto; } #buildbar .bmini { position: relative; width: 30px; height: 30px; opacity: .55; } #buildbar .bmini svg { width: 30px; height: 30px; } #buildbar .bmini b { position: absolute; right: -4px; bottom: -4px; font-size: 10px; background: var(--bg2); border-radius: 4px; padding: 0 3px; color: var(--acc2); }
+#buildbar .bmini.off { opacity: .28; filter: grayscale(1); } #buildbar .bmini.off b { color: #aab; }
 #buildbar .binfo { display: flex; flex-direction: column; gap: 2px; } #buildbar .binfo:empty { display: none; }
 #buildbar .help { color: var(--mut); font-size: 12px; } #buildbar .why { color: var(--bad); font-size: 12px; }
 

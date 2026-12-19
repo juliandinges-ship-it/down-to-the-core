@@ -3,7 +3,8 @@ import { setTbm } from '../render/tbm.js';
 import { KRAN, kranOf, kranAt, kranFoot, kranFromFoot, kranCap } from './kran.js';
 import { buildPlaceable, LADDER, LIFT, setLiftGeometry, setEimerGeometry, EIMER, mergeUnder, setBeltSlope } from '../render/models.js';
 import { addCaster, removeCaster } from '../render/geo.js';
-import { PLACEABLES } from '../data/catalog.js';
+import { PLACEABLES, BUILD_GROUPS } from '../data/catalog.js';
+export { BUILD_GROUPS };
 import { makeBed, makeRocks, arcOf, beltSize, ARC } from '../render/belt.js';
 import { makeHoverFrame } from '../render/markierung.js';
 import { makeTrackLayer } from '../render/bahn.js';
@@ -25,13 +26,6 @@ const STATIC_TYPES = new Set(['band', 'becherwerk', 'trichter', 'sieb', 'brecher
 // flat or small pieces: no shadow (each caster is drawn once more per shadow cascade)
 const CABLE_H = { generator: 0.6, windrad: 0.8, solar: 0.4, akku: 1.4, geothermie: 1.6 };
 const NO_SHADOW = new Set(['band', 'gleis', 'gleis_kurve', 'grubenlampe', 'leiter']);
-export const BUILD_GROUPS = [
-  { id: 'ausbau', items: ['leiter', 'stuetze', 'baustrahler', 'grubenlampe'] },
-  { id: 'foerderung', items: ['eimerzug', 'elektrokran', 'aufzug', 'becherwerk', 'trichter', 'band', 'schwerband', 'steilband', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'] },
-  { id: 'bahn', items: ['gleis', 'lore', 'lok'] },
-  { id: 'strom', items: ['generator', 'verteiler', 'strommast', 'windrad', 'solar', 'akku', 'geothermie'] },
-  { id: 'sonstiges', items: ['pumpe', 'luefter', 'bagger', 'srad_a', 'srad_b', 'tbm'] },
-];
 export const BELT_MAX_DEG = 30, BELT_MAX_LEG = 8; // inclined belts: max angle, max trestle height
 export const ROUTE_MAX = 60; // metres per click
 export const STEIL_MIN_DEG = 30, STEIL_MAX_DEG = 80; // steep belt: angle range
@@ -222,7 +216,8 @@ export class Builder {
   visible() {
     const s = this.game.s; if (!s.known) s.known = {};
     for (const k in s.items) if (s.items[k] > 0) s.known[k] = 1; // everything you have had once stays known
-    return PLACEABLES.filter((it) => (s.items[it.id] || 0) > 0 || it.id === this.selId || (ROUTE.has(it.id) && s.known && s.known[it.id])); }
+    // since 0.5.190: also parts you do not own yet (greyed out in the bar; bought in the catalog with E) – unless their gear requirement is missing
+    return PLACEABLES.filter((it) => (s.items[it.id] || 0) > 0 || it.id === this.selId || (ROUTE.has(it.id) && s.known && s.known[it.id]) || (!it.hidden && (!it.requires || s.gear.includes(it.requires)))); }
   groups() {
     const vis = new Set(this.visible().map((x) => x.id));
     return BUILD_GROUPS.map((g) => ({ id: g.id, items: g.items.filter((i) => vis.has(i)) })).filter((g) => g.items.length);
@@ -239,7 +234,7 @@ export class Builder {
   toggle(on) {
     this.active = on ?? !this.active;
     if (!this.active) { this.clearGhost(); this.cancelRoute(); if (this.portView) this.portView.hide(); this.hoverIndex = -1; this.markHover(); }
-    else if (!this.selId || !this.visible().some((x) => x.id === this.selId && (this.game.s.items[x.id] > 0 || ROUTE.has(x.id)))) { const av = this.visible(); this.selId = av.length ? av[0].id : null; }
+    else if (!this.selId || !this.visible().some((x) => x.id === this.selId)) { const av = this.visible(); this.selId = av.length ? (av.find((x) => this.game.s.items[x.id] > 0) || av[0]).id : null; }
   }
   // mouse wheel: through everything visible, group by group
   cycle(d) {

@@ -5,7 +5,7 @@ import { linkOk } from './netz.js';
 import { cableAt } from './kabel.js';
 import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, skillPrice, TOOL_UP, toolUpPrice } from '../data/catalog.js';
 import { LAYOUT } from '../world/generator.js';
-import { PERKS, shardsFor } from '../data/catalog.js';
+import { PERKS, shardsFor, isUpgradeGear } from '../data/catalog.js';
 import { ACHIEVEMENTS } from '../data/achievements.js';
 import { WERT, WERT_RATE, FINDS, FIND_RATE, RARITY, findById } from '../data/fundstuecke.js';
 import { Power, DEMAND, NODE_TYPES, sunAt } from './power.js';
@@ -600,8 +600,9 @@ export class Game {
         return { ok: true };
       }
       case 'buyGear': case 'buyItem': {
-        if (!this.isOpen()) return this.fail('closed');
         const it = (cmd.type === 'buyGear' ? GEAR : PLACEABLES).find((x) => x.id === cmd.id);
+        // 0.5.190: parts and upgrades are bought in the build menu, anywhere and at any time; the shop's own gear (lamp, property, cooling) still follows the opening hours
+        if (!(cmd.type === 'buyItem' || (it && isUpgradeGear(it))) && !this.isOpen()) return this.fail('closed');
         if (!it || (cmd.type === 'buyGear' && s.gear.includes(it.id))) return this.fail('invalid');
         if (it.requires && !s.gear.includes(it.requires)) return this.fail('requires');
         const qty = it.pack || 1, price = Math.round(it.price * qty * 100) / 100;

@@ -4,7 +4,7 @@ import { icon } from './icons.js';
 import { WERT, FINDS, RARITY } from '../data/fundstuecke.js';
 import { ACHIEVEMENTS, ACH_SORTED, CATS, TIERS } from '../data/achievements.js';
 import { VERSION } from '../version.js';
-import { TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, skillPrice, TOOL_UP, toolUpPrice, PERKS, PRESTIGE_DEPTH } from '../data/catalog.js';
+import { TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, BUILD_GROUPS, isUpgradeGear, skillPrice, TOOL_UP, toolUpPrice, PERKS, PRESTIGE_DEPTH } from '../data/catalog.js';
 import { SRAD, SR, planOf } from '../game/srad.js';
 import { prestigeDraft, buyPerk } from '../game/game.js';
 import { BINDING_ORDER, PAD_ORDER, PAD_BUTTONS } from '../core/input.js';
@@ -173,24 +173,30 @@ export class UI {
   // Shop (0.5.108, after Julian's design): 5 full-width tabs (keys 1–5), sections "Zu kaufen" (card grid with a short
   // effect line, red price when too expensive, selected card shows the full text), "Noch gesperrt" (lock + requirement)
   // and "Im Besitz" (compact chips). Mouse works as before; arrows select, Enter buys, E/Esc close.
-  openShop(game, act, onClose) {
+  // mode 'shop' = the mining-supply menu (tools, containers, equipment, skills); mode 'catalog' = parts catalog of the build menu (0.5.190, opened with E in build mode; no opening hours)
+  openShop(game, act, onClose, mode = 'shop', startId = null) {
     const de = getLang() === 'de', L = (a, b) => (de ? a : b);
-    if (!['tools', 'transport', 'build', 'gear', 'skills'].includes(this._shopTab)) this._shopTab = 'tools';
-    const s = game.s, TABS = [['tools', L('Werkzeuge', 'Tools')], ['transport', L('Behälter', 'Containers')], ['build', L('Bauteile', 'Parts')], ['gear', L('Ausrüstung', 'Equipment')], ['skills', L('Fähigkeiten', 'Skills')]];
+    const cat = mode === 'catalog';
+    const s = game.s, TABS = cat ? [...BUILD_GROUPS.map((g) => [g.id, t('grp_' + g.id)]), ['upgrades', L('Upgrades', 'Upgrades')]]
+      : [['tools', L('Werkzeuge', 'Tools')], ['transport', L('Behälter', 'Containers')], ['gear', L('Ausrüstung', 'Equipment')], ['skills', L('Fähigkeiten', 'Skills')]];
+    const tk = cat ? '_catTab' : '_shopTab';
+    this._tabKeys = TABS.map((x) => x[0]);
+    if (cat && startId) { const g = BUILD_GROUPS.find((x) => x.items.includes(startId)); this._catTab = g ? g.id : 'ausbau'; this._shopSel = startId; }
+    if (!TABS.some((x) => x[0] === this[tk])) this[tk] = TABS[0][0];
     const num = (v, d = 0) => v.toLocaleString(de ? 'de-DE' : 'en-US', { maximumFractionDigits: d });
     const money0 = (v) => (v >= 100 ? num(Math.round(v)) : num(v, 2)) + ' €';
     const gearName = (id) => { const g = GEAR.find((x) => x.id === id); return g ? tn(g.name) : id; };
     let cards = [], keyH = null;
     const build = (b) => {
-      const tab = this._shopTab, open = game.isOpen();
+      const tab = this[tk], open = cat || game.isOpen(); this._tabCur = tab;
       b.innerHTML = '';
       const head = h('div', 'shophead');
-      head.innerHTML = `<div class="shopopen ${open ? 'ok' : 'bad'}">${open ? t('open') : t('closedNow')}</div><div class="shopwallet"><span>${L('Kontostand', 'Balance')}</span><b>${eur(s.money)}</b></div>`;
+      head.innerHTML = `${cat ? `<div class="shopopen ok">${L('Katalog · jederzeit', 'Catalog · any time')}</div>` : `<div class="shopopen ${open ? 'ok' : 'bad'}">${open ? t('open') : t('closedNow')}</div>`}<div class="shopwallet"><span>${L('Kontostand', 'Balance')}</span><b>${eur(s.money)}</b></div>`;
       b.appendChild(head);
       const tabs = h('div', 'shoptabs');
       TABS.forEach(([k, nm], i) => {
         const btn = h('button', k === tab ? 'on' : '', `<span class="kn">${i + 1}</span>${nm}`);
-        btn.onclick = () => { this._shopTab = k; this._shopSel = null; this.refresh(); };
+        btn.onclick = () => { this[tk] = k; this._shopSel = null; this.refresh(); };
         tabs.appendChild(btn);
       });
       b.appendChild(tabs);
@@ -216,17 +222,27 @@ export class UI {
           if (s.containers.includes(it.id)) owned.push({ id: it.id, name: tn(it.name) });
           else buy.push({ id: it.id, name: tn(it.name), eff: `${L('fasst', 'holds')} ${kg(it.cap)}`, desc: L('Größere Schubkarren tragen mehr, sind aber langsamer. Abstellen und aufnehmen mit G.', 'Bigger wheelbarrows carry more but are slower. Put down and pick up with G.'), price: it.price, onBuy: () => act({ type: 'buyContainer', id: it.id }) });
         }
-      } else if (tab === 'build') {
-        for (const it of PLACEABLES) {
-          if (it.hidden) continue;
+      } else if (cat && tab !== 'upgrades') {
+        const grp = BUILD_GROUPS.find((g) => g.id === tab);
+        for (const id of grp ? grp.items : []) {
+          const it = PLACEABLES.find((x) => x.id === id); if (!it || it.hidden) continue;
           if (it.requires && !s.gear.includes(it.requires) && !(s.items[it.id] > 0)) { locked.push({ id: it.id, name: tn(it.name), req: `${L('Benötigt', 'Requires')}: ${gearName(it.requires)}` }); continue; }
           const n = s.items[it.id] || 0, pk = it.pack || 1, pr = it.price * pk;
           const sh = SHOP_SHORT[it.id], stock = it.unit === 'm' ? `${num(n, 1)} m` : num(n);
           const eff = (sh ? (de ? sh[0] : sh[1]) : '') + (it.unit === 'm' ? `${sh ? ' · ' : ''}${money0(it.price)}/m` : '');
           buy.push({ id: it.id, name: tn(it.name) + (it.unit === 'm' ? ` · ${pk} m` : ''), eff, stock: `${L('Im Lager', 'In storage')}: ${stock}`, desc: tn(it.desc), price: pr, onBuy: () => act({ type: 'buyItem', id: it.id }) });
         }
+      } else if (cat) {
+        for (const g of GEAR) {
+          if (!isUpgradeGear(g)) continue;
+          const sh = SHOP_SHORT[g.id], eff = sh ? (de ? sh[0] : sh[1]) : tn(g.desc);
+          if (s.gear.includes(g.id)) owned.push({ id: g.id, name: tn(g.name) });
+          else if (g.requires && !s.gear.includes(g.requires)) locked.push({ id: g.id, name: tn(g.name), req: `${L('Benötigt', 'Requires')}: ${gearName(g.requires)}` });
+          else buy.push({ id: g.id, name: tn(g.name), eff, desc: tn(g.desc), price: g.price, onBuy: () => act({ type: 'buyGear', id: g.id }) });
+        }
       } else if (tab === 'gear') {
         for (const g of GEAR) {
+          if (isUpgradeGear(g)) continue;
           const sh = SHOP_SHORT[g.id], eff = sh ? (de ? sh[0] : sh[1]) : tn(g.desc);
           if (s.gear.includes(g.id)) owned.push({ id: g.id, name: tn(g.name) });
           else if (g.requires && !s.gear.includes(g.requires)) locked.push({ id: g.id, name: tn(g.name), req: `${L('Benötigt', 'Requires')}: ${gearName(g.requires)}` });
@@ -273,14 +289,14 @@ export class UI {
           ow.appendChild(chip);
         }
       }
-      if (tab === 'build') b.appendChild(h('div', 'hint', t('buildHelp')));
+      if (cat) b.appendChild(h('div', 'hint', L('Gekaufte Teile liegen im Lager und werden im Baumodus platziert.', 'Bought parts go to storage and are placed in build mode.')));
       const kb = (k) => `<kbd>${k}</kbd>`;
-      b.appendChild(h('div', 'shopkeys', `<span>${kb(L('Maus', 'Mouse'))}${L('anklicken &amp; kaufen', 'click &amp; buy')}</span><span>${kb('← → ↑ ↓')}${L('wählen', 'select')}</span><span>${kb('1–5')}${L('Reiter', 'tabs')}</span><span>${kb('Enter')}${L('kaufen', 'buy')}</span><span>${kb('E')}${kb('Esc')}${L('schließen', 'close')}</span>`));
+      b.appendChild(h('div', 'shopkeys', `<span>${kb(L('Maus', 'Mouse'))}${L('anklicken &amp; kaufen', 'click &amp; buy')}</span><span>${kb('← → ↑ ↓')}${L('wählen', 'select')}</span><span>${kb('1–' + TABS.length)}${L('Reiter', 'tabs')}</span><span>${kb('Enter')}${L('kaufen', 'buy')}</span><span>${kb('E')}${kb('Esc')}${L('schließen', 'close')}</span>`));
     };
     keyH = (e) => {
       if (!this.panel || this.panel.kind !== 'shop') return;
-      const d = /^Digit([1-5])$/.exec(e.code) || /^Numpad([1-5])$/.exec(e.code);
-      if (d) { e.preventDefault(); this._shopTab = TABS[+d[1] - 1][0]; this._shopSel = null; this.refresh(); return; }
+      const d = /^Digit([1-9])$/.exec(e.code) || /^Numpad([1-9])$/.exec(e.code);
+      if (d && TABS[+d[1] - 1]) { e.preventDefault(); this[tk] = TABS[+d[1] - 1][0]; this._shopSel = null; this.refresh(); return; }
       const grid = $('.shopgrid', this.panel.el);
       const cols = grid ? Math.max(1, getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length) : 1;
       const i = cards.findIndex((c) => c.id === this._shopSel);
@@ -289,7 +305,7 @@ export class UI {
       if ((e.code === 'Enter' || e.code === 'NumpadEnter') && i >= 0) { e.preventDefault(); if (cards[i].can) cards[i].onBuy(); }
     };
     addEventListener('keydown', keyH, true);
-    this.openPanel('shop', t('shop'), '', build, () => { removeEventListener('keydown', keyH, true); onClose && onClose(); });
+    this.openPanel('shop', cat ? L('Baumenü · Katalog', 'Build menu · catalog') : t('shop'), '', build, () => { removeEventListener('keydown', keyH, true); onClose && onClose(); });
   }
 
   openBuyer(game, act, onClose, nearFn) {
@@ -727,7 +743,7 @@ export class UI {
       if (a === 'back' || a === 'start') { this.close(); return; }
       if (a === 'ok') return key('Enter');
       if (a === 'lb' || a === 'rb') {
-        const order = TABS.map((x) => x[0]), i = Math.max(0, order.indexOf(this._shopTab || order[0]));
+        const order = this._tabKeys || [], i = Math.max(0, order.indexOf(this._tabCur));
         return key('Digit' + (((i + (a === 'rb' ? 1 : order.length - 1)) % order.length) + 1));
       }
       return key({ up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' }[a]);

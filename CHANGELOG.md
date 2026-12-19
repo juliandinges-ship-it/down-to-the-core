@@ -27,6 +27,16 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.190 – Bauteile kaufst du jetzt im Baumenü
+- **Baumodus (B): Die Leiste zeigt jetzt alle Bauteile**, auch die, die du noch nicht besitzt (ausgegraut, mit Preis). Mit Mausrad und Zifferntasten kommst du überall hin; die Vorschau des Teils siehst du auch ohne Besitz.
+- **E im Baumodus öffnet den Katalog** direkt bei dem gewählten Teil: Reiter je Baugruppe (1–5) plus **Upgrades** (6). **Enter** oder Klick kauft, **E** oder Esc schließt, du bleibst im Baumodus.
+- **Kaufen jederzeit und überall**, auch nachts und unter Tage – für Bauteile und für Upgrades (Band-Motoren, Aufzug-Antriebe, zweiter Förderkorb). Meterware weiter im Paket (Band 10 m, Gleis 10 m, Steilband 5 m).
+- **Im Laden** gibt es jetzt vier Reiter: Werkzeuge, Behälter, Ausrüstung (Stirnlampe, Grundstück, Kühlweste), Fähigkeiten. Der Reiter „Bauteile“ ist weg. Der Laden hat weiter seine Öffnungszeiten.
+- Meldung bei fehlendem Teil: „Nichts davon im Lager – mit E im Katalog kaufen.“
+- Fix: Controller-Schultertasten (LB/RB) wechseln jetzt zuverlässig die Reiter im Laden.
+- Spielstände: nichts ändert sich an den Daten, alles Gekaufte bleibt.
+- Tests: neu `baumenue_kauf.test.mjs` (17 Prüfungen) und `smoke_katalog.py`; `shop.test.mjs`, `smoke_shop.py`, `smoke2.py` an die neue Aufteilung angepasst.
+
 ### 0.5.189 – Minenbedarf: Ausstellung statt Einheitskisten
 - **Im Laden stehen jetzt echte Spielmodelle als Schaustücke:** auf den Tischen Spaten, Schaufel, Spitzhacke, Presslufthammer und Bohrmaschine (flach liegend) sowie Generator und Akku; auf einem Podest eine Sortieranlage; eine Schubkarre an der Seite.
 - **Regale abwechslungsreicher:** statt gleicher bunter Kisten jetzt Eimer, Kabelrollen, Schutzhelme, Rohrbündel und Kisten im Wechsel.

@@ -120,6 +120,18 @@ export const GEAR = [
   { id: 'korb2', requires: null, liftDual: true, name: { de: 'Aufzug: Zweiter Förderkorb', en: 'Lift: second cage' }, desc: { de: 'Jeder Aufzug bekommt einen zweiten Korb: Während einer oben auf das Band entlädt, wird der andere unten beladen – sie fahren im Wechsel (Dauerbetrieb, kein Warten mehr). Nur im Automatikbetrieb, nicht wenn du mitfährst', en: 'Every lift gets a second cage: while one unloads onto the belt at the top, the other is loaded below – they run in turns (continuous, no more waiting). Only in automatic mode, not while you ride along' }, price: 4000 },
 ];
 
+// groups of the build menu (number keys in build mode, catalog tabs)
+export const BUILD_GROUPS = [
+  { id: 'ausbau', items: ['leiter', 'stuetze', 'baustrahler', 'grubenlampe'] },
+  { id: 'foerderung', items: ['eimerzug', 'elektrokran', 'aufzug', 'becherwerk', 'trichter', 'band', 'schwerband', 'steilband', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'] },
+  { id: 'bahn', items: ['gleis', 'lore', 'lok'] },
+  { id: 'strom', items: ['generator', 'verteiler', 'strommast', 'windrad', 'solar', 'akku', 'geothermie'] },
+  { id: 'sonstiges', items: ['pumpe', 'luefter', 'bagger', 'srad_a', 'srad_b', 'tbm'] },
+];
+
+// Upgrades for belts/lifts are part of the build menu (0.5.190); the rest of the gear stays in the shop
+export const isUpgradeGear = (g) => !!(g && (g.belt || g.lift || g.liftElectric || g.liftDual));
+
 // Placeable objects (bought into storage, placed in build mode, free to pick up again)
 export const PLACEABLES = [
   { id: 'leiter',      name: { de: 'Holzleiter', en: 'Wooden ladder' },  desc: { de: '3 m – zum Hoch- und Runterklettern', en: '3 m – climb up and down' }, price: 12 },
