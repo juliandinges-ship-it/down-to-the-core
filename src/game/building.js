@@ -49,6 +49,8 @@ export function baggerColliders(p) {
   const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw), at = (side, along) => [p.x + fz * side + fx * along, p.z - fx * side + fz * along];
   return [-0.75, 0.75].map((side) => ({ seg: [...at(side, -1.1), ...at(side, 1.75)], r: 0.65, minY: p.y - 1.6, maxY: p.y + 2.4, prop: true }));
 }
+// height of the solid body over the track (measured: cart 1.06 m, loco 1.40 m)
+export const vehicleTop = (t) => (t === 'lok' ? 1.5 : 1.2);
 export function beltColliders(p, J = {}) {
   const P = ports(p), l0 = p.len || 2, c = Math.sin(p.yaw || 0), d = Math.cos(p.yaw || 0), m = (p.h || 0) / l0, ci = J.cIn || 0, co = J.cOut || 0, out = [];
   const A = { x: P.in.x + c * ci, y: P.in.y + m * ci, z: P.in.z + d * ci }, E = { x: P.out.x - c * co, y: P.out.y - m * co, z: P.out.z - d * co }, L = Math.hypot(E.x - A.x, E.z - A.z), n = Math.max(1, Math.ceil(L / 1.5));
@@ -800,7 +802,7 @@ export class Builder {
       // solid body along the cart (you can no longer walk through it)
       if (!o.collider) { o.collider = { seg: [0, 0, 0, 0], r: 0.5, maxY: 0, minY: 0, prop: true }; this.col.push(o.collider); }
       const hx = Math.sin(p.yaw) * 0.55, hz = Math.cos(p.yaw) * 0.55;
-      o.collider.seg = [p.x - hx, p.z - hz, p.x + hx, p.z + hz]; o.collider.maxY = p.y + 1.2; o.collider.minY = p.y - 1.6;
+      o.collider.seg = [p.x - hx, p.z - hz, p.x + hx, p.z + hz]; o.collider.maxY = p.y + vehicleTop(p.t); o.collider.minY = p.y - 1.6;
       o.collider.off = !!(this.pushing && this.pushing.has(p));
       const md = o.node.metadata;
       if (md && md.load) md.load(p.load, RAIL.cartCap);

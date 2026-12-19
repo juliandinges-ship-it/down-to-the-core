@@ -27,6 +27,11 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.196 – Lok-Hitbox höher
+- Lore und Lok hatten schon eine feste Hitbox (Kapsel entlang des Fahrzeugs, wandert mit). Nachgemessen am echten Modell: sie passt auf ca. 6 cm, auch gedreht
+- Die Lok (1,40 m hoch) ist jetzt bis 1,5 m fest statt nur bis 1,2 m
+- Test `hitbox_steilband` um die Fahrzeughöhe ergänzt
+
 ### 0.5.195 – Steilband hat eine Hitbox
 - **Steilband ist jetzt fest:** Man läuft nicht mehr durch das Band. Die Hitbox folgt der schrägen Linie in kurzen Stücken, jedes mit eigener Höhe – unter dem hohen Teil geht man weiter durch, am unteren Ende und auf Höhe des Bands (z. B. auf einem Gerüst) ist es fest. Das Band hängt weiter an seinem Rahmen, die Grube bleibt frei
 - Nachgemessen am echten Modell (45° und 70°, gedreht): Höhenbereich passt auf 5–10 cm, 90 % der Modellpunkte liegen innerhalb von 0,46 m der Linie
