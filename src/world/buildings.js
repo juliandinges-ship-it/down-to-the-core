@@ -1,8 +1,8 @@
 // "Minenbedarf" (shop), "Rohstoffankauf" (raw material buyer), save post and property boundary stones.
-import { box, cyl, sphere, prism, plane, blob, mergeStatic } from '../render/geo.js';
+import { box, cyl, sphere, prism, plane, blob, mergeStatic, removeCaster } from '../render/geo.js';
 import { M, pbr, canvasTexture } from '../render/materials.js';
 import { paintSign } from '../render/textures.js';
-import { buildTool } from '../render/models.js';
+import { buildTool, buildPlaceable, buildWheelbarrow } from '../render/models.js';
 import { place, hasModel } from '../render/library.js';
 import { LAYOUT } from './generator.js';
 
@@ -120,10 +120,26 @@ export function buildWorldBuildings(scene, gen, lights) {
       box('shelfFrameL', 0.06, 2.5, 0.5, r, [sx - 1.7, 1.45, -3.95], m.steel, null, false); box('shelfFrameR', 0.06, 2.5, 0.5, r, [sx + 1.7, 1.45, -3.95], m.steel, null, false);
       for (let j = 0; j < 4; j++) {
         box('shelfBoard', 3.4, 0.05, 0.5, r, [sx, 0.6 + j * 0.62, -3.95], m.woodWarm, null, false);
-        for (let k = 0; k < 3; k++) box('goods', 0.7, 0.4, 0.4, r, [sx - 1.0 + k * 1.0, 0.82 + j * 0.62, -3.95], goodsMats[(i + j + k + 6) % 5], null, false);
+        for (let k = 0; k < 3; k++) {
+          const gx = sx - 1.0 + k * 1.0, gb = 0.625 + j * 0.62, kind = (i * 2 + j + k * 3 + 9) % 5;
+          if (kind === 1) { cyl('bucket', 0.36, 0.3, 0.4, r, [gx, gb + 0.2, -3.95], goodsMats[(i + j + k) % 5], null, 14, false); cyl('bucketRim', 0.38, 0.38, 0.03, r, [gx, gb + 0.4, -3.95], m.steel, null, 14, false); }
+          else if (kind === 2) { cyl('cableRoll', 0.5, 0.5, 0.26, r, [gx, gb + 0.25, -3.95], m.orange, [Math.PI / 2, 0, 0], 16, false); cyl('cableHub', 0.2, 0.2, 0.3, r, [gx, gb + 0.25, -3.95], m.steelDark, [Math.PI / 2, 0, 0], 10, false); }
+          else if (kind === 3) { for (let h = 0; h < 3; h++) sphere('helmet', 0.27, r, [gx - 0.3 + h * 0.3, gb + 0.12, -3.95], m.yellow, 10, false); }
+          else if (kind === 4) { for (const [px, py] of [[-0.12, 0.06], [0.12, 0.06], [0, 0.23]]) cyl('pipe', 0.11, 0.11, 0.8, r, [gx + px, gb + py, -3.95], m.steel, [0, 0, Math.PI / 2], 10, false); }
+          else box('goods', 0.7, 0.4, 0.4, r, [gx, gb + 0.2, -3.95], goodsMats[(i + j + k + 6) % 5], null, false);
+        }
       }
     }
-    for (const tx of [-3.2, -0.2]) { box('table', 2.2, 0.08, 1.0, r, [tx, 0.95, -0.6], m.woodWarm, null, false); box('tableLeg', 2.0, 0.76, 0.8, r, [tx, 0.55, -0.6], m.steelDark, null, false); box('crate', 0.6, 0.3, 0.45, r, [tx - 0.4, 1.14, -0.6], m.orange, null, false); box('crate', 0.5, 0.3, 0.4, r, [tx + 0.4, 1.14, -0.6], m.plasticBlue, null, false); }
+    for (const tx of [-3.2, -0.2]) { box('table', 2.2, 0.08, 1.0, r, [tx, 0.95, -0.6], m.woodWarm, null, false); box('tableLeg', 2.0, 0.76, 0.8, r, [tx, 0.55, -0.6], m.steelDark, null, false); }
+    // display pieces: the real game models (0.5.189)
+    const show = (obj, x, y, z, ry = 0, sc = 1, rx = 0) => { for (const q of obj.getChildMeshes(false)) removeCaster(q); /* inside the shop, behind glass: no shadow pass */ obj.parent = r; obj.position.set(x, y, z); obj.rotation.set(rx, ry, 0); obj.scaling.setAll(sc); return obj; };
+    ['spaten', 'schaufel', 'spitzhacke'].forEach((id, k) => show(buildTool(id, scene, 'disp'), -2.3, 1.05, -0.9 + k * 0.3, Math.PI / 2, 1, Math.PI / 2));
+    ['presslufthammer', 'bohrmaschine'].forEach((id, k) => show(buildTool(id, scene, 'disp'), -3.2, 1.05, -0.45 + k * 0.3, 0, 1, 0).rotation.set(Math.PI / 2, -Math.PI / 2, 0));
+    show(buildPlaceable(scene, 'generator'), -0.8, 0.99, -0.6, 0.3, 0.8);
+    show(buildPlaceable(scene, 'akku'), 0.35, 0.99, -0.6, -0.2, 0.5);
+    box('podium', 2.6, 0.2, 1.9, r, [3.6, 0.31, -1.6], m.anthracite, null, false); box('podiumTop', 2.7, 0.04, 2.0, r, [3.6, 0.43, -1.6], m.woodWarm, null, false);
+    show(buildPlaceable(scene, 'sortierer2'), 3.6, 0.45, -1.6, Math.PI / 2, 0.8);
+    show(buildWheelbarrow(scene, 'klein').root, -4.9, 0.55, -2.7, 0.5, 1);
     box('counter', 3.2, 1.05, 0.8, r, [3.8, 0.72, 1.6], m.woodWarm, null, false); box('counterTop', 3.3, 0.06, 0.9, r, [3.8, 1.27, 1.6], m.steel, null, false); box('register', 0.5, 0.35, 0.4, r, [4.6, 1.47, 1.6], m.anthracite, null, false);
     const ceils = [];
     for (const cx of [-3.6, 0, 3.6]) ceils.push(box('ceilingLight', 2.6, 0.05, 0.3, r, [cx, 4.22, 0.4], m.lampOn, null, false));

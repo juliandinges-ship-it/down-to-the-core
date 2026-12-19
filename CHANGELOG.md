@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.189 – Minenbedarf: Ausstellung statt Einheitskisten
+- **Im Laden stehen jetzt echte Spielmodelle als Schaustücke:** auf den Tischen Spaten, Schaufel, Spitzhacke, Presslufthammer und Bohrmaschine (flach liegend) sowie Generator und Akku; auf einem Podest eine Sortieranlage; eine Schubkarre an der Seite.
+- **Regale abwechslungsreicher:** statt gleicher bunter Kisten jetzt Eimer, Kabelrollen, Schutzhelme, Rohrbündel und Kisten im Wechsel.
+- Die Schaustücke werfen keinen Schatten (stehen hinter Glas) – das spart Zeichenaufrufe.
+- Gemessen im Testsystem (Stufe Mittel, Blick durch die Glasfront): 356 → 383 Draw Calls, solange man den Laden im Bild hat; sonst keine Änderung. Nicht auf deinem Laptop gesehen.
+
 ### 0.5.188 – Strom: Gruppe mit Leistung gewinnt
 - **Fix Stromversorgung:** Stand ein einzelner Verteiler ohne Stromquelle näher an einer Maschine als dein funktionierendes Netz, bekam die Maschine „kein Strom“, obwohl das Netz in Reichweite war. Jetzt wird unter den Netzen in Reichweite zuerst eines mit Leistung gewählt; gibt es keins, bleibt es bei „kein Strom“. Kabel-Darstellung und Reichweiten unverändert.
 - Test: `tests/sim/strom_tote_gruppe.test.mjs` (schlägt ohne den Fix fehl, besteht mit ihm).
