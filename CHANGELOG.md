@@ -27,6 +27,13 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.193 – Fähigkeiten, Ausrüstung und Werkzeug-Upgrades im Laden
+- Fähigkeiten-Tafel an der linken Wand: Alle 10 Fähigkeiten hängen als Felder an der Tafel. Feld anschauen → Karte mit Stufe, Wirkung und Preis der nächsten Stufe, E kauft.
+- Ausrüstungs-Tafel an der rechten Wand: Stirnlampe, Grundstück (jeweils die nächste Ausbaustufe) und Hitzeschutz (Kühlweste, danach Hitzeschutzanzug).
+- Werkbank vorn links: Anschauen zeigt die Verbesserung für das Werkzeug in deiner Hand (3 Stufen); E kauft sie. Ohne Werkzeug in der Hand steht ein Hinweis auf der Karte.
+- Alles zu den Öffnungszeiten; nachts steht „Laden geschlossen“ auf der Karte. Das Shop-Menü (E an Theke/Eingang) bleibt für alles erhalten.
+- Werkbank ist fest (Kollision); Tests erweitert (laden_auslage, laden_begehbar, smoke_auslage).
+
 ### 0.5.192 – Waren im Laden anschauen und kaufen
 - Im Minenbedarf schaust du eine Ware an (Spaten, Schaufel, Spitzhacke, Presslufthammer, Bohrmaschine, Generator, Akku, Sortierer, Schubkarre): Es erscheint eine Karte mit Name, Wirkung und Preis.
 - E kauft die Ware direkt. Werkzeuge und Schubkarre nur zu den Öffnungszeiten (Karte zeigt „Laden geschlossen“), Bauteile jederzeit.

@@ -27,6 +27,8 @@ const reach = (lx, lz) => seen.has(key(Math.round(lx / step), Math.round(lz / st
 while (q.length) { const [i, j] = q.shift(); for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = i + di, b = j + dj; if (Math.abs(a) > 45 || b < -30 || b > 45 || seen.has(key(a, b)) || !free(a, b)) continue; seen.add(key(a, b)); q.push([a, b]); } }
 check(reach(0, 1) && reach(-3, 1) && reach(3.8, 0.8), 'von draußen erreicht man den Gang hinter der Tür, die linke Seite und die Stelle vor der Theke');
 check(reach(-5, 0.4) && reach(1.8, -1.2), 'man kommt in die linke Ecke und zwischen Tisch und Podest');
+check(reach(-4.4, 1.6) && reach(-3.4, 0.6) && reach(3.5, 0.3), 'man steht vor der Werkbank, vor der Fähigkeiten-Tafel und vor der Ausrüstungs-Tafel');
+check(!reach(-4.4, 2.5), 'die Werkbank selbst ist fest');
 check(!reach(0, -4.4) && !reach(3.6, -1.6) && !reach(-3.2, -0.6), 'Wand, Podest und Tisch sind nicht begehbar');
 // Theke: Kauf-Reichweite
 const cw = W(3.8, 0.8), door = [LAYOUT.shopDoor.x, LAYOUT.shopDoor.z];

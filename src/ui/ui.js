@@ -25,22 +25,40 @@ export const SHOP_SHORT = {
   generator: ['⚡ 15 kW aus Kohle', '⚡ 15 kW from coal'], windrad: ['⚡ bis 20 kW, je nach Wind', '⚡ up to 20 kW, depending on wind'], solar: ['⚡ bis 8 kW, nur am Tag', '⚡ up to 8 kW, by day only'], akku: ['1 kWh · gibt bis 25 kW ab', '1 kWh · delivers up to 25 kW'], geothermie: ['⚡ 120 kW, ab 1.000 m', '⚡ 120 kW, from 1,000 m'], verteiler: ['Bodenkabel bis 5 m', 'ground cables up to 5 m'], strommast: ['Freileitung bis 30 m', 'overhead line up to 30 m'],
   eimerzug: ['200-kg-Eimer · Seil bis 40 m', '200 kg bucket · rope to 40 m'], elektrokran: ['400-kg-Eimer · Motor · ⚡ 4 kW', '400 kg bucket · motor · ⚡ 4 kW'], becherwerk: ['22 kg/s senkrecht · ⚡ 6 kW', '22 kg/s vertical · ⚡ 6 kW'], aufzug: ['Seilwinde · Schacht hoch und runter', 'winch · up and down the shaft'],
 };
-// Info für die Karte, wenn man im Laden eine Ware ansieht (0.5.191)
+// Info für die Karte, wenn man im Laden eine Ware ansieht (0.5.191, erweitert 0.5.192: Fähigkeiten, Ausrüstung, Werkbank)
+// -> { name, label, price, eff, owned, ownedTxt, stock, need, blocked, shop (Öffnungszeiten), cmd (Kauf-Befehl) }
 export function wareInfo(game, w) {
   const s = game.s, de = getLang() === 'de', L = (a, b) => (de ? a : b);
   const nf = (v, d = 1) => v.toLocaleString(de ? 'de-DE' : 'en-US', { maximumFractionDigits: d });
+  const plain = (txt) => tn(txt).replace(/\{k:[a-z0-9]+\}/gi, '').replace(/\s+/g, ' ').trim();
   if (w.kind === 'tool') {
     const it = TOOLS.find((x) => x.id === w.id), own = s.tools.includes(it.id);
-    return { name: tn(it.name), price: it.price, owned: own, eff: `${it.power ? '⚡ ' + (it.kw || 5) + ' kW · ' : ''}${nf(it.kg)} kg ${L('pro Schlag', 'per strike')} · ${L('Härte', 'hardness')} ${it.hard} · ${L('Reichweite', 'reach')} ${nf(it.reach)} m`, shop: true };
+    return { name: tn(it.name), price: it.price, owned: own, eff: `${it.power ? '⚡ ' + (it.kw || 5) + ' kW · ' : ''}${nf(it.kg)} kg ${L('pro Schlag', 'per strike')} · ${L('Härte', 'hardness')} ${it.hard} · ${L('Reichweite', 'reach')} ${nf(it.reach)} m`, shop: true, cmd: { type: 'buyTool', id: it.id } };
   }
   if (w.kind === 'container') {
     const it = CONTAINERS.find((x) => x.id === w.id), own = s.containers.includes(it.id);
-    return { name: tn(it.name), price: it.price, owned: own, eff: `${L('fasst', 'holds')} ${nf(it.cap, 0)} kg`, shop: true };
+    return { name: tn(it.name), price: it.price, owned: own, eff: `${L('fasst', 'holds')} ${nf(it.cap, 0)} kg`, shop: true, cmd: { type: 'buyContainer', id: it.id } };
+  }
+  if (w.kind === 'skill') {
+    const sk = SKILLS.find((x) => x.id === w.id), lvl = s.skills[sk.id] || 0, mx = lvl >= sk.max;
+    return { name: `${tn(sk.name)} · ${lvl} / ${sk.max}`, label: tn(sk.name), price: mx ? 0 : skillPrice(sk, lvl), owned: mx, ownedTxt: `✓ ${t('max')}`, eff: plain(sk.desc), shop: true, cmd: { type: 'buySkill', id: sk.id } };
+  }
+  if (w.kind === 'gear') {
+    const chain = w.id === 'lamp' ? ['taschenlampe'] : w.id === 'property' ? ['grund1', 'grund2', 'grund3'] : ['kuehl1', 'kuehl2'];
+    const nxt = chain.find((id) => !s.gear.includes(id)), g = GEAR.find((x) => x.id === (nxt || chain[chain.length - 1]));
+    const sh = SHOP_SHORT[g.id];
+    return { name: tn(g.name), price: nxt ? g.price : 0, owned: !nxt, ownedTxt: chain.length > 1 ? `✓ ${L('Ausbau komplett', 'fully upgraded')}` : undefined, eff: sh ? (de ? sh[0] : sh[1]) : plain(g.desc), shop: true, cmd: { type: 'buyGear', id: g.id } };
+  }
+  if (w.kind === 'toolup') {
+    const it = TOOLS.find((x) => x.id === s.tool), solo = s.tools.length <= 1;
+    if (!it || (it.id === 'haende' && !solo)) return { name: L('Werkbank', 'Workbench'), price: 0, eff: L('Verbessert das Werkzeug in deiner Hand: +10 % Abbaumenge, −5 % Pause, 3 Stufen', 'Improves the tool in your hand: +10 % yield, −5 % pause, 3 levels'), blocked: L('Nimm zuerst ein Werkzeug in die Hand', 'Equip a tool first'), shop: true };
+    const lv = (s.toolUp && s.toolUp[it.id]) || 0, mx = lv >= TOOL_UP.max;
+    return { name: `${tn(it.name)}: ${L('Verbesserung', 'Upgrade')} ${lv} / ${TOOL_UP.max}`, label: `${tn(it.name)} ${L('verbessert', 'upgraded')}`, price: mx ? 0 : toolUpPrice(it, lv), owned: mx, ownedTxt: `✓ ${t('max')}`, eff: L(`+${Math.round(TOOL_UP.kgPer * 100)} % Abbaumenge · −${Math.round(TOOL_UP.speedPer * 100)} % Pause`, `+${Math.round(TOOL_UP.kgPer * 100)} % yield · −${Math.round(TOOL_UP.speedPer * 100)} % pause`), shop: true, cmd: { type: 'buyToolUp', id: it.id } };
   }
   const it = PLACEABLES.find((x) => x.id === w.id), sh = SHOP_SHORT[it.id], n = s.items[it.id] || 0, pk = it.pack || 1;
   const miss = it.requires && !s.gear.includes(it.requires) && !(n > 0);
   const gn = miss ? (GEAR.find((g) => g.id === it.requires) || { name: it.requires }) : null;
-  return { name: tn(it.name), price: it.price * pk, owned: false, stock: n, eff: sh ? (de ? sh[0] : sh[1]) : tn(it.desc), need: gn ? (typeof gn.name === 'string' ? gn.name : tn(gn.name)) : null, shop: false };
+  return { name: tn(it.name), price: it.price * pk, owned: false, stock: n, eff: sh ? (de ? sh[0] : sh[1]) : tn(it.desc), need: gn ? (typeof gn.name === 'string' ? gn.name : tn(gn.name)) : null, shop: false, cmd: { type: 'buyItem', id: it.id } };
 }
 export const eur = (v) => (Math.round(v * 100) / 100).toLocaleString(getLang() === 'de' ? 'de-DE' : 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
 export const kg = (v) => (Math.round(v * 100) / 100).toLocaleString(getLang() === 'de' ? 'de-DE' : 'en-US', { minimumFractionDigits: 1, maximumFractionDigits: 2 }) + ' kg';

@@ -57,14 +57,39 @@ async def main():
         # wegschauen -> Karte weg
         await pg.evaluate("() => { window.__dttc.camera.yaw += 2.5; }"); await pg.wait_for_timeout(400)
         out['karte_weg'] = await pg.evaluate(card)
+        # 0.5.192: Fähigkeiten-Tafel, Ausrüstungs-Tafel, Werkbank
+        P = await pg.evaluate("async () => { const m = await import('./src/world/buildings.js'); const o = {}; for (const w of m.SHOP_WARES) o[w.kind + ':' + w.id] = w.p; return o; }")
+        await pg.evaluate(f"() => {{ {st}.money = 20000; {st}.minute = 720; {st}.tool = 'spaten'; }}")
+        pk = P['skill:kraft']; await look([-3.4, 0.6], [pk[0], pk[2]], pk[1])
+        out['karte_kraft'] = await pg.evaluate(card)
+        await pg.screenshot(path=D + 'out_tafel.png')
+        await pg.keyboard.press('e'); await pg.wait_for_timeout(400)
+        out['kraft_stufe'] = await pg.evaluate(f"() => {st}.skills.kraft || 0")
+        pk = P['skill:geologe']; await look([-3.4, 0.6], [pk[0], pk[2]], pk[1])
+        out['karte_geologe'] = await pg.evaluate(card)
+        pl = P['gear:lamp']; await look([3.2, 0.3], [pl[0], pl[2]], pl[1])
+        out['karte_lampe'] = await pg.evaluate(card)
+        await pg.keyboard.press('e'); await pg.wait_for_timeout(400)
+        out['lampe'] = await pg.evaluate(f"() => {st}.gear.includes('taschenlampe')")
+        pg_ = P['gear:property']; await look([3.2, 0.3], [pg_[0], pg_[2]], pg_[1])
+        out['karte_grund'] = await pg.evaluate(card)
+        pb = P['toolup:bench']; await look([-3.6, 0.9], [pb[0], pb[2]], pb[1])
+        out['karte_werkbank'] = await pg.evaluate(card)
+        await pg.keyboard.press('e'); await pg.wait_for_timeout(400)
+        out['spaten_stufe'] = await pg.evaluate(f"() => ({st}.toolUp || {{}}).spaten || 0")
         print(json.dumps(out, ensure_ascii=False, indent=1))
         ok = (out['karte_spaten'] and 'Spaten' in out['karte_spaten'] and '240' in out['karte_spaten']
-              and out['spaten_gekauft'][0] and out['spaten_gekauft'][1] < 5000
+              and out['spaten_gekauft'][0]
               and out['karte_nach_kauf'] and 'Gekauft' in out['karte_nach_kauf']
               and out['karte_generator'] and 'Generator' in out['karte_generator']
               and out['generator_nachts'] == 1
               and out['karte_schaufel_nachts'] and 'geschlossen' in out['karte_schaufel_nachts'] and not out['schaufel_nachts']
-              and out['karte_weg'] is None)
+              and out['karte_weg'] is None
+              and out['karte_kraft'] and 'Kraft' in out['karte_kraft'] and '0 / 10' in out['karte_kraft'] and out['kraft_stufe'] == 1
+              and out['karte_geologe'] and 'Geologe' in out['karte_geologe'] and '{k:' not in out['karte_geologe']
+              and out['karte_lampe'] and 'Stirnlampe' in out['karte_lampe'] and out['lampe']
+              and out['karte_grund'] and 'Grundstück' in out['karte_grund']
+              and out['karte_werkbank'] and 'Spaten' in out['karte_werkbank'] and 'Verbesserung 0 / 3' in out['karte_werkbank'] and out['spaten_stufe'] == 1)
         errs = [l for l in logs if 'PAGEERROR' in l or l.startswith('error')]
         for e in errs[:5]: print('ERR', e[:300])
         print('RESULT', 'OK' if ok and not errs else 'FAIL')

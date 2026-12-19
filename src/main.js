@@ -1023,7 +1023,8 @@ async function buildGame(state) {
     if (look) {
       const inf = wareInfo(game, look), en = settings.lang === 'en';
       let status, cls = '', can = false;
-      if (inf.owned) { status = en ? '✓ Owned' : '✓ Gekauft'; cls = 'own'; }
+      if (inf.blocked) { status = inf.blocked; cls = 'bad'; }
+      else if (inf.owned) { status = inf.ownedTxt || (en ? '✓ Owned' : '✓ Gekauft'); cls = 'own'; }
       else if (inf.need) { status = `${en ? 'Requires' : 'Benötigt'}: ${inf.need}`; cls = 'bad'; }
       else if (inf.shop && !game.isOpen()) { status = en ? 'Shop closed (open 6–24)' : 'Laden geschlossen (6–24 Uhr)'; cls = 'bad'; }
       else if (s.money < inf.price) { status = `${eur(inf.price)} · ${en ? 'not enough money' : 'zu wenig Geld'}`; cls = 'bad'; }
@@ -1286,7 +1287,7 @@ async function buildGame(state) {
       sfx.click();
     } else if (playing && input.hitAction('interact')) {
       if (nearPile) { game.dispatch({ type: 'pickup', items: nearPile.items }); nearPile.mesh.dispose(); piles.splice(piles.indexOf(nearPile), 1); ui.toast(t('pickup'), 'good'); }
-      else if (look && look.can) { const k = look.kind === 'tool' ? 'buyTool' : look.kind === 'container' ? 'buyContainer' : 'buyItem'; const m0 = s.money; act({ type: k, id: look.id }); if (s.money < m0) { sfx.click(); ui.toast(`${look.inf.name} ${settings.lang === 'en' ? 'bought' : 'gekauft'}`, 'good'); } }
+      else if (look && look.can) { const m0 = s.money; act({ ...look.inf.cmd }); if (s.money < m0) { sfx.click(); ui.toast(`${look.inf.label || look.inf.name} ${settings.lang === 'en' ? 'bought' : 'gekauft'}`, 'good'); } }
       else if (near && near.id === 'shop') { ui.openShop(game, act, relockAfterClose); input.unlock(); }
       else if (near && near.id === 'buyer') { ui.openBuyer(game, act, relockAfterClose, scaleNear); input.unlock(); }
       else if (near && near.id === 'save') doSave();

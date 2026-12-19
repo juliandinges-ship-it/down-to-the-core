@@ -5,6 +5,7 @@ import { paintSign } from '../render/textures.js';
 import { buildTool, buildPlaceable, buildWheelbarrow } from '../render/models.js';
 import { place, hasModel } from '../render/library.js';
 import { LAYOUT } from './generator.js';
+import { SKILLS } from '../data/catalog.js';
 
 const ROOTS = [];
 function root(scene, name, x, y, z, rot) {
@@ -31,7 +32,9 @@ export const SHOP_SOLIDS = [
   [2.25, 4.95, -2.6, -0.6, 2.2],            // podium
   [2.15, 5.45, 1.15, 2.05, 1.5],            // counter
   [-5.35, -4.45, -3.5, -2.0, 1.0],          // wheelbarrow
+  [-5.2, -3.6, 2.1, 2.9, 1.2],              // Werkbank (Werkzeug-Upgrades)
 ];
+const SKILL_ROWS = [2.45, 2.12, 1.79, 1.46, 1.13];
 // Waren, die man im Laden anschauen und kaufen kann (Laden-Koordinaten x, y, z der Warenmitte; r = Zielradius)
 export const SHOP_WARES = [
   { kind: 'tool', id: 'spaten', p: [-2.3, 1.12, -0.6], r: 0.5 }, { kind: 'tool', id: 'schaufel', p: [-2.3, 1.12, -0.9], r: 0.5 }, { kind: 'tool', id: 'spitzhacke', p: [-2.3, 1.12, -0.3], r: 0.5 },
@@ -39,6 +42,10 @@ export const SHOP_WARES = [
   { kind: 'item', id: 'generator', p: [-0.8, 1.3, -0.6], r: 0.6 }, { kind: 'item', id: 'akku', p: [0.35, 1.3, -0.6], r: 0.5 },
   { kind: 'item', id: 'sortierer2', p: [3.6, 1.0, -1.6], r: 0.9 },
   { kind: 'container', id: 'schubkarre', p: [-4.9, 0.8, -2.7], r: 0.8 },
+  // 0.5.192: Fähigkeiten-Tafel an der linken Wand (2 Spalten × 5 Zeilen), Ausrüstungs-Tafel an der rechten Wand, Werkbank vorn links
+  ...SKILLS.map((sk, i) => ({ kind: 'skill', id: sk.id, p: [-5.6, SKILL_ROWS[i % 5], i < 5 ? 0.8 : -0.8], r: 0.15 })),
+  { kind: 'gear', id: 'lamp', p: [5.6, 1.9, 0.3], r: 0.16 }, { kind: 'gear', id: 'property', p: [5.6, 1.55, 0.3], r: 0.16 }, { kind: 'gear', id: 'cooling', p: [5.6, 1.2, 0.3], r: 0.16 },
+  { kind: 'toolup', id: 'bench', p: [-4.4, 1.25, 2.5], r: 0.55 },
 ];
 export function shopWaresWorld(y0 = 0) {
   const L = LAYOUT.shop, c = Math.cos(L.rot), s = Math.sin(L.rot);
@@ -167,6 +174,28 @@ export function buildWorldBuildings(scene, gen, lights) {
     box('podium', 2.6, 0.2, 1.9, r, [3.6, 0.31, -1.6], m.anthracite, null, false); box('podiumTop', 2.7, 0.04, 2.0, r, [3.6, 0.43, -1.6], m.woodWarm, null, false);
     show(buildPlaceable(scene, 'sortierer2'), 3.6, 0.45, -1.6, Math.PI / 2, 0.8);
     show(buildWheelbarrow(scene, 'klein').root, -4.9, 0.55, -2.7, 0.5, 1);
+    // 0.5.192: Tafeln für Fähigkeiten (links) und Ausrüstung (rechts), Werkbank für Werkzeug-Upgrades
+    const board = (name, w, h, pos, rotY, cnv) => {
+      box(name + 'Frame', 0.05, h + 0.1, w + 0.1, r, [pos[0], pos[1], pos[2]], m.woodWarm, null, false);
+      const tx = canvasTexture(name + 'Tex', cnv), bm = pbr(name, { tex: tx, roughness: 0.6 }); bm.emissiveTexture = tx; bm.emissiveColor = new BABYLON.Color3(0.25, 0.25, 0.25);
+      plane(name, w, h, r, [pos[0] + (rotY < 0 ? 0.03 : -0.03), pos[1], pos[2]], bm, [0, rotY, 0]);
+    };
+    const paintBoard = (title, cells, w, h, ppm, cols, rowsY, y0) => {
+      const c = document.createElement('canvas'); c.width = Math.round(w * ppm); c.height = Math.round(h * ppm); const g = c.getContext('2d');
+      g.fillStyle = '#2a2f36'; g.fillRect(0, 0, c.width, c.height); g.strokeStyle = '#f2a541'; g.lineWidth = 8; g.strokeRect(10, 10, c.width - 20, c.height - 20);
+      g.fillStyle = '#f2a541'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `800 ${Math.round(ppm * 0.17)}px Inter, Arial, sans-serif`; g.fillText(title, c.width / 2, ppm * 0.2);
+      cells.forEach(([txt, ci, ri]) => {
+        const cx = c.width * cols[ci], cy = (y0 - rowsY[ri]) * ppm; g.fillStyle = '#3b424b'; g.fillRect(cx - ppm * 0.7, cy - ppm * 0.14, ppm * 1.4, ppm * 0.28);
+        g.fillStyle = '#f4efe4'; g.font = `700 ${Math.round(ppm * 0.115)}px Inter, Arial, sans-serif`; g.fillText(txt, cx, cy);
+      });
+      return c;
+    };
+    // Fähigkeiten: Tafel 3.4 × 2.0 m, Mitte y 1.95 (0.95–2.95); Spalte 0 links (z = +0.8), Spalte 1 rechts (z = -0.8) vom Betrachter aus
+    board('skillBoard', 3.4, 2.0, [-5.72, 1.95, 0], -Math.PI / 2, paintBoard('FÄHIGKEITEN', SKILLS.map((sk, i) => [({ kraft: 'Kraft', ausdauer: 'Ausdauer', tragkraft: 'Tragfähigkeit', laufen: 'Laufen', handel: 'Handel', grabtempo: 'Grabtempo', zaehigkeit: 'Zähigkeit', erzgespuer: 'Erzgespür', technik: 'Technik', geologe: 'Geologe' })[sk.id] || sk.id, i < 5 ? 0 : 1, i % 5]), 3.4, 2.0, 300, [0.25, 0.75], SKILL_ROWS, 2.95));
+    board('gearBoard', 1.4, 1.5, [5.72, 1.7, 0.3], Math.PI / 2, paintBoard('AUSRÜSTUNG', [['Stirnlampe', 0, 0], ['Grundstück', 0, 1], ['Hitzeschutz', 0, 2]], 1.4, 1.5, 300, [0.5], [1.9, 1.55, 1.2], 2.45));
+    box('bench', 1.6, 0.08, 0.8, r, [-4.4, 1.0, 2.5], m.woodWarm, null, false); box('benchLegs', 1.5, 0.78, 0.7, r, [-4.4, 0.6, 2.5], m.steelDark, null, false);
+    box('vise', 0.3, 0.16, 0.2, r, [-3.95, 1.12, 2.5], m.steel, null, false); box('anvilBlock', 0.35, 0.14, 0.2, r, [-4.5, 1.11, 2.5], m.anthracite, null, false);
+    plane('benchSign', 1.3, 0.32, r, [-4.4, 1.5, 2.88], signMat('benchSign', 'WERKBANK', 'Werkzeug verbessern', '#efe6d2', '#9a4b17', '#5a4a38'), [0, 0, 0]);
     box('counter', 3.2, 1.05, 0.8, r, [3.8, 0.72, 1.6], m.woodWarm, null, false); box('counterTop', 3.3, 0.06, 0.9, r, [3.8, 1.27, 1.6], m.steel, null, false); box('register', 0.5, 0.35, 0.4, r, [4.6, 1.47, 1.6], m.anthracite, null, false);
     const ceils = [];
     for (const cx of [-3.6, 0, 3.6]) ceils.push(box('ceilingLight', 2.6, 0.05, 0.3, r, [cx, 4.22, 0.4], m.lampOn, null, false));
