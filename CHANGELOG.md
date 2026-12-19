@@ -27,6 +27,11 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.198 – Gesamtprüfung Durchlaufen und Anschlüsse
+- **Felsen:** Die Hitbox großer Felsen ist etwas größer (Radius 0,64 → 0,8 × Felsgröße). Gemessen am echten Modell konnte man bei einzelnen Felsen bis ca. 0,4 m in den Stein hineinlaufen
+- Sonst keine Änderung am Spiel: Alle Objekte der Welt (Laden, Annahme, Bäume, Geräte, Bänder, Maschinen) wurden im echten Babylon an der Oberfläche abgetastet – die Hitboxen decken sie ab, außer an den bewusst offenen Stellen (Bedienbereich von Eimerzug/Kran, Aufzugsschacht, Bagger-Heck, Büsche)
+- Beispielanlage (Trichter → Band → Sieb → Brecher → Sortierer → Ofen → Zusammenführer → Teiler → Silo) vermessen: Bänder schließen bündig an die Geräte an (Spalt höchstens 4 cm, sonst überlappt das Band leicht), Kabel-Enden sitzen 5–13 cm an den Geräten
+
 ### 0.5.197 – Schubkarren-Hitbox nach Maß
 - Die Schubkarren (klein, mittel, groß) blockieren jetzt ihre gemessene Grundfläche als gedrehtes Rechteck statt eines Kreises: schmaler (Garten-Schubkarre ±0,29 m statt 0,42 m seitlich) und länger (Rad vorn und Griffe hinten sind fest, vorher ragten sie aus der Hitbox)
 - Neuer Test `hitbox_schubkarre`

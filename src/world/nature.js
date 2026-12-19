@@ -225,7 +225,7 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
       const s = (dv > 60 ? 0.6 + rnd() * 2.2 : 0.25 + rnd() * 0.7) * rockK;
       if (terrainMat) putThin(rockSrc[i % 3], x, y - s * 0.15, z, s, s * (0.7 + rnd() * 0.5), s * (0.8 + rnd() * 0.4), rnd() * 6.28);
       else { const r = rockSrc[i % 3].createInstance('rock'); r.position.set(x, y - s * 0.15, z); r.scaling.set(s, s * (0.7 + rnd() * 0.5), s * (0.8 + rnd() * 0.4)); r.rotation.y = rnd() * 6.28; r.freezeWorldMatrix(); }
-      if (s > 0.5 * rockK) colliders.push({ x, z, r: s * 0.8 / rockK * 0.8, minY: y - 0.5, maxY: y + Math.max(1.7, s * 1.2) });
+      if (s > 0.5 * rockK) colliders.push({ x, z, r: s * 0.8 / rockK, minY: y - 0.5, maxY: y + Math.max(1.7, s * 1.2) });
     } else {
       if (dv < 26) continue;
       const s = (0.6 + rnd() * 0.9) * bushK;
