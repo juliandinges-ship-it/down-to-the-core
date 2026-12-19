@@ -27,6 +27,10 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.197 – Schubkarren-Hitbox nach Maß
+- Die Schubkarren (klein, mittel, groß) blockieren jetzt ihre gemessene Grundfläche als gedrehtes Rechteck statt eines Kreises: schmaler (Garten-Schubkarre ±0,29 m statt 0,42 m seitlich) und länger (Rad vorn und Griffe hinten sind fest, vorher ragten sie aus der Hitbox)
+- Neuer Test `hitbox_schubkarre`
+
 ### 0.5.196 – Lok-Hitbox höher
 - Lore und Lok hatten schon eine feste Hitbox (Kapsel entlang des Fahrzeugs, wandert mit). Nachgemessen am echten Modell: sie passt auf ca. 6 cm, auch gedreht
 - Die Lok (1,40 m hoch) ist jetzt bis 1,5 m fest statt nur bis 1,2 m

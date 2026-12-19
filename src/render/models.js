@@ -288,9 +288,9 @@ export function buildPlaceable(scene, type, opts = {}) {
 // ---- Wheelbarrows from glTF (made for the game, assets/models/schubkarre_*.glb) ----
 // Per size: tub interior (for the load heap) and wheel radius; values from the model files.
 export const BARROW = {
-  klein: { gripX: 0.231, file: 'schubkarre_klein.glb', bottom: 0.42, rim: 0.646, w: 0.5, d: 0.78, cz: 0.085, wheelR: 0.16, wheelZ: 0.485, gripZ: -0.635, gripY: 0.553, col: 0.42 },
-  mittel: { gripX: 0.265, file: 'schubkarre_mittel.glb', bottom: 0.41, rim: 0.69, w: 0.57, d: 0.88, cz: 0.076, wheelR: 0.184, wheelZ: 0.54, gripZ: -0.713, gripY: 0.599, col: 0.47 },
-  gross: { gripX: 0.324, file: 'schubkarre_gross.glb', bottom: 0.445, rim: 0.755, w: 0.67, d: 0.98, cz: 0.069, wheelR: 0.2, wheelZ: 0.6, gripZ: -0.803, gripY: 0.663, col: 0.55 },
+  klein: { gripX: 0.231, file: 'schubkarre_klein.glb', bottom: 0.42, rim: 0.646, w: 0.5, d: 0.78, cz: 0.085, wheelR: 0.16, wheelZ: 0.485, gripZ: -0.635, gripY: 0.553, col: 0.42, hit: [0.29, -0.7, 0.64] },
+  mittel: { gripX: 0.265, file: 'schubkarre_mittel.glb', bottom: 0.41, rim: 0.69, w: 0.57, d: 0.88, cz: 0.076, wheelR: 0.184, wheelZ: 0.54, gripZ: -0.713, gripY: 0.599, col: 0.47, hit: [0.33, -0.78, 0.72] },
+  gross: { gripX: 0.324, file: 'schubkarre_gross.glb', bottom: 0.445, rim: 0.755, w: 0.67, d: 0.98, cz: 0.069, wheelR: 0.2, wheelZ: 0.6, gripZ: -0.803, gripY: 0.663, col: 0.55, hit: [0.39, -0.87, 0.8] },
 };
 const barrowTpl = {};
 export async function loadBarrowModels(scene) {
@@ -386,7 +386,7 @@ function buildWheelbarrowProc(scene) {
     box('grip', 0.05, 0.05, 0.16, root, [sx * 0.27, 0.69, -0.72], m.boots);
     box('legB', 0.04, 0.38, 0.04, root, [sx * 0.22, 0.2, -0.2], m.steel);
   }
-  return { root, wheel, fill, dims: { bottom: 0.4, rim: 0.64, w: 0.5, d: 0.72, cz: 0.05, wheelR: 0.19, wheelZ: 0.62, gripZ: -0.72, gripY: 0.69, col: 0.42 } };
+  return { root, wheel, fill, dims: { bottom: 0.4, rim: 0.64, w: 0.5, d: 0.72, cz: 0.05, wheelR: 0.19, wheelZ: 0.62, gripZ: -0.72, gripY: 0.69, col: 0.42, hit: [0.29, -0.65, 0.65] } };
 }
 
 let lampMat = null;
