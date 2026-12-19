@@ -63,6 +63,15 @@ export function beltColliders(p, J = {}) {
   return out;
 }
 
+// steep belt (0.5.195): short pieces along the slanted line, each with its own height band – you can walk under the high part,
+// but not through the belt itself (side walls are ~0.2 m over the surface)
+export function steilColliders(p) {
+  const l = p.len || 2, h = p.h || 0, sn = Math.sin(p.yaw || 0), cs = Math.cos(p.yaw || 0), real = Math.hypot(l, h), n = Math.max(1, Math.ceil(real / 0.6)), out = [];
+  const at = (t) => [p.x + sn * l * (t - 0.5), p.z + cs * l * (t - 0.5), p.y + h * (t - 0.5) + 0.5];
+  for (let k = 0; k < n; k++) { const a = at(k / n), b = at((k + 1) / n); out.push({ seg: [a[0], a[1], b[0], b[1]], r: 0.34, maxY: Math.max(a[2], b[2]) + 0.25, under: Math.min(a[2], b[2]) - 0.16, belt: true }); }
+  return out;
+}
+
 // ladder on the corner of a silo (0.5.142): foot and climbing direction; on top you stand on the steel grid over the mouth
 const SILO_LAD = { a: -Math.PI * 0.75, r: 1.42 };
 export function siloLadder(p) { const a = SILO_LAD.a + p.yaw, s = Math.sin(a), c = Math.cos(a); return { x: p.x + s * SILO_LAD.r, z: p.z + c * SILO_LAD.r, fx: -s, fz: -c, yaw: a }; }
@@ -175,7 +184,7 @@ export class Builder {
     } else if (['trichter', 'sieb', 'pumpe', 'luefter', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3', 'baustrahler'].includes(p.t)) { o.collider = deviceHit(p); this.col.push(o.collider); }
     if (p.t === 'band') {
       // the belt is an obstacle: walk around it, jump over it or crouch underneath where there is room (pieces of ≤ 1.5 m follow its slope)
-      o.colliders = p.steil ? [] : beltColliders(p, J); for (const c of o.colliders) this.col.push(c);
+      o.colliders = p.steil ? steilColliders(p) : beltColliders(p, J); for (const c of o.colliders) this.col.push(c);
       // material on the belt: one continuous bed (grows with the load) and many lumps riding along
       const lp = (node.metadata && node.metadata.tilt) || node;
       const bl = Math.hypot(p.len || 2, p.h || 0), seed = Math.round((p.x + p.z) * 10);
@@ -511,7 +520,7 @@ export class Builder {
     return { pieces, slope, len: dist, dock, end: { x: S.x + dx, y: ey, z: S.z + dz } };
   }
   // steep belt: one straight piece from S to the target, STEIL_MIN_DEG … STEIL_MAX_DEG, may end anywhere (also on a middle level).
-  // It hangs on its own frame (no trestle, no collision), so the pit stays free. At a free input nearby it docks.
+  // It hangs on its own frame (no trestle; hitbox only along the belt itself), so the pit stays free. At a free input nearby it docks.
   planSteil(S, E) {
     let ex = E.x, ey = E.y, ez = E.z, dock = null;
     if (this.logi) {

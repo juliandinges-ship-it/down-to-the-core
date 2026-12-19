@@ -35,6 +35,7 @@ const geo = [deviceHit(dev('geothermie'))]; check(blocked(geo, -2.9, 0, 0) && bl
 check(blocked([deviceHit(dev('trichter'))], 0.95, 0, 0) && blocked([deviceHit(dev('teiler'))], 0, 0, 1.0) && blocked([deviceHit(dev('ofen1'))], 0, 0, 1.4), 'Trichter, Teiler, Ofen 1 decken ihre Modell-Kanten ab');
 
 // --- jedes Gerät hat eine Hitbox oder ist bewusst ohne (Band-/Fahr-/Sonderfälle) ---
+// steilband: eigene Hitbox (steilColliders), getestet in hitbox_steilband.test.mjs
 const ohne = new Set(['leiter', 'grubenlampe', 'gleis', 'gleis_kurve', 'lore', 'lok', 'band', 'steilband', 'schwerband', 'bagger', 'srad_a', 'srad_b', 'tbm', 'eimerzug', 'elektrokran', 'becherwerk', 'aufzug']);
 const fehl = PLACEABLES.filter((p) => !p.hidden && !HIT[p.id] && !ohne.has(p.id)).map((p) => p.id);
 check(fehl.length === 0, 'jedes Gerät hat eine Hitbox oder steht bewusst auf der Ausnahmeliste (fehlt: ' + fehl.join(',') + ')');
