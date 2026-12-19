@@ -27,6 +27,14 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.199 – Förderband und Schwerlastband getrennt
+- **Bandtypen verbinden sich nicht mehr direkt:** Ein Förderband liefert nicht mehr in ein Schwerlastband und umgekehrt – dazwischen muss ein Trichter. Gleicher Typ verbindet sich wie bisher
+- Beim Bauen rastet der Start eines neuen Bands nur am Ende eines Bands **desselben Typs** ein, und beim Ziel dockt es nur an Bänder desselben Typs an. Die Nähte/Bögen zwischen verschiedenen Typen werden nicht mehr als verbunden gezeichnet
+- Beim Anvisieren eines Bandes, dessen Ende am anderen Typ endet, steht jetzt „Bandtypen passen nicht zusammen – Trichter dazwischen setzen"
+- **Achtung bei alten Spielständen:** Wo ein Förderband direkt in ein Schwerlastband (oder umgekehrt) lief, fließt jetzt nichts mehr weiter. Trichter dazwischen setzen
+- Das Steilband zählt wie ein normales Förderband (dockt nicht an Schwerlastbänder)
+- Neue Tests `band_typen` (10) und `smoke_bandtyp`
+
 ### 0.5.198 – Gesamtprüfung Durchlaufen und Anschlüsse
 - **Felsen:** Die Hitbox großer Felsen ist etwas größer (Radius 0,64 → 0,8 × Felsgröße). Gemessen am echten Modell konnte man bei einzelnen Felsen bis ca. 0,4 m in den Stein hineinlaufen
 - Sonst keine Änderung am Spiel: Alle Objekte der Welt (Laden, Annahme, Bäume, Geräte, Bänder, Maschinen) wurden im echten Babylon an der Oberfläche abgetastet – die Hitboxen decken sie ab, außer an den bewusst offenen Stellen (Bedienbereich von Eimerzug/Kran, Aufzugsschacht, Bagger-Heck, Büsche)

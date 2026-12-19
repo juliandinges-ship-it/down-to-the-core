@@ -1233,7 +1233,7 @@ async function buildGame(state) {
         const nmid = hp.heavy ? 'schwerband' : hp.steil ? 'steilband' : hp.el ? 'elektrokran' : hp.t, def = PLACEABLES.find((x) => x.id === nmid);
         const cap = capOf(hp), fill = cap > 0 ? Math.min(100, Math.round(loadSum(hp.load || {}) / cap * 100)) : 0, fl = logi.flow.get(hp) || 0;
         const en = settings.lang === 'en';
-        const why = hp.t === 'lager' && hp.shut ? '' : hp.st === 'noPower' ? ` · ⚡ ${t('noPowerShort')}` : hp.st === 'lowPower' ? ` · ⚡ ${t('lowPower')}` : (ports(hp).out && !logi.targetOf(hp, logi.nodes()) && loadSum(hp.load || {}) > 0) ? ` · ${t('noOutput')}` : fill >= 90 ? ` · ${en ? 'backed up' : 'staut sich'}` : '';
+        const why = hp.t === 'lager' && hp.shut ? '' : hp.st === 'noPower' ? ` · ⚡ ${t('noPowerShort')}` : hp.st === 'lowPower' ? ` · ⚡ ${t('lowPower')}` : logi.mixedNear(hp, logi.nodes()) ? ` · ⛔ ${t('beltMixed')}` : (ports(hp).out && !logi.targetOf(hp, logi.nodes()) && loadSum(hp.load || {}) > 0) ? ` · ${t('noOutput')}` : fill >= 90 ? ` · ${en ? 'backed up' : 'staut sich'}` : '';
         if (hp.t === 'lager') pr.push(['⇄', `${storeLine(hp, tn(def.name))} · ${fl.toLocaleString(en ? 'en-US' : 'de-DE', { maximumFractionDigits: 1 })} kg/s${why}`]);
         else pr.push(['⇄', `${def ? tn(def.name) : hp.t}: ${fl.toFixed(1)} kg/s · ${en ? 'filled' : 'gefüllt'} ${fill} %${why}`]);
       }

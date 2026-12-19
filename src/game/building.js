@@ -18,7 +18,7 @@ import { drawCables, makeAirCable } from '../render/kabel.js';
 import { AIR } from '../render/srad.js';
 import { isSrad, SRAD, fieldCheck, oldPit, fieldLoop, toWorld, toLocal, sradOut, fieldHalf } from './srad.js';
 import { RAIL, isTrack, isVehicle, openEnds, placeFrom, pieceLen, pointAt, nearest, connectedTrack, buildNet, railLeg, railLegTo } from './rails.js';
-import { ports, capOf, PIT_REACH, PIT_DOCK, HOPPER_REACH, HOPPER_DOCK, MERGE_REACH, MERGE_DOCK, LAGER_REACH, LAGER_DOCK, HOPPER_TOP, TOP_DOCK, liftDockDir } from './logistics.js';
+import { ports, beltMismatch, capOf, PIT_REACH, PIT_DOCK, HOPPER_REACH, HOPPER_DOCK, MERGE_REACH, MERGE_DOCK, LAGER_REACH, LAGER_DOCK, HOPPER_TOP, TOP_DOCK, liftDockDir } from './logistics.js';
 const LIFT_EDGE = 1.15; // a belt leaving a lift top starts this far from the shaft centre
 import { PLACEABLES as PL_ALL } from '../data/catalog.js';
 import { PortView, PORT_COL } from '../render/portview.js';
@@ -117,7 +117,7 @@ export class Builder {
     const bent = (a, b) => { const A = dir(a), B = dir(b); return A[0] * B[0] + A[1] * B[1] < 0.9994 || Math.abs(A[2] - B[2]) > 0.02; };
     const near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z) < 0.15 && Math.abs(a.y - b.y) < 0.15;
     for (let i = 0; i < placed.length; i++) {
-      const q = placed[i]; if (q.t !== 'band' || q === p || Math.hypot(q.x - p.x, q.z - p.z) > ((q.len || 2) + (p.len || 2)) / 2 + 0.5) continue;
+      const q = placed[i]; if (q.t !== 'band' || q === p || beltMismatch(p, q) || Math.hypot(q.x - p.x, q.z - p.z) > ((q.len || 2) + (p.len || 2)) / 2 + 0.5) continue;
       const Q = ports(q), older = me < 0 || i < me;
       // small height difference at a seam (up to 15 cm is still 'connected'): both belts move their end half-way, so the surfaces meet without a step (0.5.182, visual only)
       if (near(Q.out, P.in) && !J.eIn) { const dy = Q.out.y - P.in.y; if (Math.abs(dy) > 0.002) J.eIn = Math.round(dy * 5e3) / 1e4; }
@@ -437,6 +437,7 @@ export class Builder {
   // ---- routes (tracks, belts): 1st click = start, 2nd click = target; missing pieces are bought on the way ----
   cancelRoute() { this.route = null; this.bechFoot = null; this.cancelMove(); this.hidePool(); }
   routeStart(it, aim, camYaw) {
+    const hv = it.id === 'schwerband';
     if (it.id === 'gleis') {
       if (this.rails) this.rails.sync();
       let J = null, bd = 1.6;
@@ -448,7 +449,7 @@ export class Builder {
     let best = null, bd = 2.2;
     if (this.logi) {
       const nodes = this.logi.nodes();
-      for (const q of nodes) { const o = ports(q).out; if (!o || this.logi.targetOf(q, nodes)) continue; const d = Math.hypot(o.x - aim.x, o.z - aim.z) + Math.max(0, Math.abs(o.y - aim.y) - 1); if (d < bd) { bd = d; best = { x: o.x, y: o.y, z: o.z, fixed: true, dock: q.t }; } }
+      for (const q of nodes) { const o = ports(q).out; if (!o || this.logi.targetOf(q, nodes) || (q.t === 'band' && !!q.heavy !== hv)) continue; const d = Math.hypot(o.x - aim.x, o.z - aim.z) + Math.max(0, Math.abs(o.y - aim.y) - 1); if (d < bd) { bd = d; best = { x: o.x, y: o.y, z: o.z, fixed: true, dock: q.t }; } }
       // top of a lift: the belt starts right at the shaft edge on the side you aim at – the lift unloads onto it
       for (const L of this.logi.lifts ? this.logi.lifts() : []) {
         if (this.logi.liftBelt(L, nodes)) continue;
@@ -462,7 +463,7 @@ export class Builder {
   }
   // belt leg: one straight from S to the target (any length), also up or down (max BELT_MAX_DEG).
   // Internally split every ≤ 2 m to hug ramps and stand on trestles over dips; pieces lying on the ground are merged again.
-  planBelt(S, E) {
+  planBelt(S, E, heavy = false) {
     let dx = E.x - S.x, dz = E.z - S.z, ey = E.y, dock = null;
     // end exactly at a free input nearby (hopper, sieve, machine, the Annahme, start of a belt …) or over a lift platform
     if (this.logi) {
@@ -470,7 +471,7 @@ export class Builder {
       const nodes = this.logi.nodes(), fed = new Set();
       for (const q of nodes) { const tg = this.logi.targetOf(q, nodes); if (tg && tg.node) fed.add(tg.node); }
       for (const q of nodes) {
-        if (q.t === 'generator' || q.t === 'lore' || (q.t === 'band' && fed.has(q))) continue;
+        if (q.t === 'generator' || q.t === 'lore' || (q.t === 'band' && (fed.has(q) || !!q.heavy !== heavy))) continue;
         const i = ports(q).in; if (!i) continue;
         if (q.t === 'abwurf' || q.t === 'trichter' || q.t === 'zusammen' || q.t === 'lager') {
           // Annahme / hopper / merger: aim anywhere on (or next to) the grate or mouth – the belt ends over it, coming from whichever side the start is
@@ -524,13 +525,14 @@ export class Builder {
   // steep belt: one straight piece from S to the target, STEIL_MIN_DEG … STEIL_MAX_DEG, may end anywhere (also on a middle level).
   // It hangs on its own frame (no trestle; hitbox only along the belt itself), so the pit stays free. At a free input nearby it docks.
   planSteil(S, E) {
+    const heavy = false;
     let ex = E.x, ey = E.y, ez = E.z, dock = null;
     if (this.logi) {
       let best = null, bd = 2.0;
       const nodes = this.logi.nodes(), fed = new Set();
       for (const q of nodes) { const tg = this.logi.targetOf(q, nodes); if (tg && tg.node) fed.add(tg.node); }
       for (const q of nodes) {
-        if (q.t === 'generator' || q.t === 'lore' || q.t === 'abwurf' || (q.t === 'band' && fed.has(q))) continue;
+        if (q.t === 'generator' || q.t === 'lore' || q.t === 'abwurf' || (q.t === 'band' && (fed.has(q) || !!q.heavy !== heavy))) continue;
         const i = ports(q).in; if (!i) continue;
         const d = Math.hypot(i.x - E.x, i.z - E.z) + Math.abs(i.y - E.y);
         if (d < bd) { bd = d; best = { x: i.x, y: i.y, z: i.z, t: q.t }; }
@@ -612,7 +614,7 @@ export class Builder {
       return;
     }
     const S = this.route.S;
-    const plan = it.id === 'gleis' ? this.planRailLeg(S, aim) : it.id === 'steilband' ? this.planSteil(S, aim) : this.planBelt(S, aim);
+    const plan = it.id === 'gleis' ? this.planRailLeg(S, aim) : it.id === 'steilband' ? this.planSteil(S, aim) : this.planBelt(S, aim, it.id === 'schwerband');
     if (it.id === 'schwerband' && plan.pieces) for (const p of plan.pieces) if (p.t === 'band') p.heavy = 1;
     if (plan.err) { this.valid = false; this.reason = plan.err; this.showPool([], []); this.routeInfo = ''; this.routeLen = 0; this.routeCost = 0; this.target = { route: [] }; return; }
     const placed = s.placed, ok = [];

@@ -30,6 +30,8 @@ const r3 = (v) => Math.round(v * 1000) / 1000;
 const dirOf = (p) => [Math.sin(p.yaw), Math.cos(p.yaw)];
 
 // input / output points of a node (world coordinates)
+// 0.5.199: normal and heavy-duty belts do not connect to each other (a hopper between them does)
+export const beltMismatch = (a, b) => a.t === 'band' && b.t === 'band' && !!a.heavy !== !!b.heavy;
 export function ports(p) {
   const [dx, dz] = dirOf(p);
   switch (p.t) {
@@ -167,6 +169,12 @@ export class Logistics {
     });
     return { nodes, pc, grid, CELL, ok: maxR < CELL };
   }
+  // 0.5.199: a belt end that touches the start of the other belt type (needs a hopper in between)
+  mixedNear(p, nodes) {
+    if (p.t !== 'band') return false; const o = ports(p).out; if (!o) return false;
+    for (const q of nodes) { if (q === p || !beltMismatch(p, q)) continue; const i = ports(q).in; if (i && Math.hypot(i.x - o.x, i.z - o.z) < 0.95 && Math.abs(i.y - o.y) < 0.8) return true; }
+    return false;
+  }
   // where does a node deliver to? → { node } or { lift } or null
   targetOf(p, nodes, key = 'out') {
     const cx = this._ctx && this._ctx.nodes === nodes ? this._ctx : null;
@@ -179,14 +187,14 @@ export class Logistics {
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
         const list = cx.grid.get((gx + a) * 65536 + gz + b); if (!list) continue;
         for (const e of list) {
-          if (e.q === p) continue;
+          if (e.q === p || beltMismatch(p, e.q)) continue;
           const i = e.i, d = Math.hypot(i.x - o.x, i.z - o.z), r = i.r || bd;
           if (d < r && (i.top ? o.y > i.y - 0.35 && o.y < i.y + 2 : Math.abs(i.y - o.y) < 0.8) && (!best || d < best.d || (d === best.d && (e.qi < bi || (e.qi === bi && e.ii < bj))))) { best = { node: e.q, d }; bi = e.qi; bj = e.ii; }
         }
       }
     } else
     for (const q of nodes) {
-      if (q === p) continue;
+      if (q === p || beltMismatch(p, q)) continue;
       const pi = PO(q).in; if (!pi) continue;
       for (const i of pi.alt ? [pi, pi.alt] : [pi]) {
         const d = Math.hypot(i.x - o.x, i.z - o.z), r = i.r || bd;
