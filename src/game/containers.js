@@ -41,7 +41,7 @@ export class ContainerViews {
     const barrow = !!it.barrow;
     const model = barrow ? buildWheelbarrow(this.scene, it.barrow) : buildBucket(this.scene, c.id === 'eimer_gross');
     const v = { model, barrow, collider: null };
-    if (barrow) { v.collider = { x: c.x, z: c.z, r: model.dims.col, cont: true }; this.col.push(v.collider); }
+    if (barrow) { v.collider = { x: c.x, z: c.z, r: model.dims.col, minY: (c.y ?? 0) - 0.3, maxY: (c.y ?? 0) + 1.2, cont: true }; this.col.push(v.collider); }
     return v;
   }
   drop(v) {
@@ -58,7 +58,7 @@ export class ContainerViews {
       if (!v) { v = this.make(c); this.views.set(c.uid, v); }
       const r = v.model.root;
       r.position.set(c.x, c.y + (v.barrow ? 0 : (v.model.gripH ?? 0.355)), c.z); r.rotation.y = c.yaw; r.rotation.x = 0;
-      if (v.collider) { v.collider.x = c.x + Math.sin(c.yaw) * 0.1; v.collider.z = c.z + Math.cos(c.yaw) * 0.1; }
+      if (v.collider) { v.collider.x = c.x + Math.sin(c.yaw) * 0.1; v.collider.z = c.z + Math.cos(c.yaw) * 0.1; v.collider.minY = c.y - 0.3; v.collider.maxY = c.y + 1.2; }
       const f = this.game.loadOf(c.load) / this.game.capOf(c);
       if (v.barrow) {
         setBarrowFill(v.model, f, loadMat(c.load));

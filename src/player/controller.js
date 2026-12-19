@@ -51,7 +51,15 @@ export class Controller {
         const [ax, az, bx, bz] = c.seg, vx = bx - ax, vz = bz - az;
         const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz)));
         if (Math.hypot(x - ax - vx * t, z - az - vz * t) < c.r + r) return true;
-      } else if (c.r !== undefined) { if (this.ignoreCol && this.ignoreCol.has(c)) continue; if (Math.hypot(x - c.x, z - c.z) < c.r + r) return true; }
+      } else if (c.obb) { // gedrehtes Rechteck (Geräte) mit Höhe
+        if (y > c.maxY || y + this.top() < c.minY) continue;
+        if (this.ignoreCol && this.ignoreCol.has(c)) continue;
+        const dx = x - c.x, dz = z - c.z, lx = dx * c.c - dz * c.s, lz = dx * c.s + dz * c.c;
+        const ex = Math.max(c.x0 - lx, 0, lx - c.x1), ez = Math.max(c.z0 - lz, 0, lz - c.z1);
+        if (ex * ex + ez * ez < r * r) return true;
+      } else if (c.r !== undefined) {
+        if (c.maxY !== undefined && (y > c.maxY || y + this.top() < c.minY)) continue; // Kreis mit Höhe (Geräte, Bäume)
+        if (this.ignoreCol && this.ignoreCol.has(c)) continue; if (Math.hypot(x - c.x, z - c.z) < c.r + r) return true; }
       else if (x > c.minX - r && x < c.maxX + r && z > c.minZ - r && z < c.maxZ + r && y < c.maxY) return true;
     }
     return false;
@@ -60,7 +68,7 @@ export class Controller {
   tryMove(nx, nz) {
     // already inside an obstacle (landed on a belt, it was built around us …): it must not trap us – only the others count
     this.ignoreCol = null;
-    if (this.blockedColliders(this.x, this.y, this.z)) { this.ignoreCol = new Set(this.col.filter((c) => (c.seg || c.r !== undefined) && this.blockedColliders1(c, this.x, this.y, this.z))); }
+    if (this.blockedColliders(this.x, this.y, this.z)) { this.ignoreCol = new Set(this.col.filter((c) => (c.seg || c.obb || c.r !== undefined) && this.blockedColliders1(c, this.x, this.y, this.z))); }
     try { return this.tryMove0(nx, nz); } finally { this.ignoreCol = null; }
   }
   blockedColliders1(c, x, y, z) { const keep = this.col; this.col = [c]; try { return this.blockedColliders(x, y, z); } finally { this.col = keep; } }

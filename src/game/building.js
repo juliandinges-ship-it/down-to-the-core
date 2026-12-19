@@ -9,6 +9,7 @@ import { makeBed, makeRocks, arcOf, beltSize, ARC } from '../render/belt.js';
 import { makeHoverFrame } from '../render/markierung.js';
 import { makeTrackLayer } from '../render/bahn.js';
 import { TOWER } from '../render/maschinen2.js';
+import { deviceHit, MIN_TOP, FOOT_BELOW } from './hitbox.js';
 import { makeBuckets } from '../render/becher.js';
 import { makeMover, MOVING } from '../render/maschinen.js';
 import { planCables, KABEL } from './kabel.js';
@@ -155,21 +156,23 @@ export class Builder {
     if (NO_SHADOW.has(p.t)) for (const m of node.getChildMeshes(false)) removeCaster(m);
     const o = { node, light: null, collider: null, p, J, jSig: p.t === 'band' ? JSON.stringify(J) : '', legSig: legs ? legs.map((l) => l.len).join(',') : '' };
     for (const m of node.getChildMeshes(false)) m.dttcObj = o; // for aiming at placed objects
-    if (p.t === 'stuetze') { o.collider = { x: p.x, z: p.z, r: 0.12, prop: true }; this.col.push(o.collider); }
-    if (p.t === 'tbm') { o.collider = { x: p.x, z: p.z, r: 1.4, prop: true }; this.col.push(o.collider);
-      const c = Math.cos(p.yaw), sn = Math.sin(p.yaw), y0 = p.oy ?? p.y; // the legs of the start frame
-      o.colliders = [[-1.75, -0.8], [1.75, -0.8], [-1.75, 0.8], [1.75, 0.8]].map(([a, b]) => ({ x: p.x + a * c + b * sn, z: p.z - a * sn + b * c, r: 0.12, minY: y0 - 0.5, maxY: y0 + 2.5, prop: true })); this.col.push(...o.colliders); }
+    if (p.t === 'stuetze') { o.collider = deviceHit(p); this.col.push(o.collider); }
+    if (p.t === 'tbm') { const y0 = p.oy ?? p.y; o.collider = { x: p.x, z: p.z, r: 1.4, minY: y0 - 0.5, maxY: y0 + 3.7, prop: true }; this.col.push(o.collider);
+      const c = Math.cos(p.yaw), sn = Math.sin(p.yaw); // the legs of the start frame
+      o.colliders = [[-1.75, -0.8], [1.75, -0.8], [-1.75, 0.8], [1.75, 0.8]].map(([a, b]) => ({ x: p.x + a * c + b * sn, z: p.z - a * sn + b * c, r: 0.12, minY: y0 - 0.5, maxY: y0 + 2.5, prop: true }));
+      o.colliders.push({ obb: true, x: p.x, z: p.z, c, s: sn, x0: -2.38, x1: -0.37, z0: -0.33, z1: 0.25, minY: y0 - 0.5, maxY: y0 + 4.9, prop: true }); // the mast behind the drum
+      this.col.push(...o.colliders); }
     if (isSrad(p.t)) { o.collider = { seg: [p.x, p.z, p.x, p.z + 0.1], r: SRAD[p.t].half, maxY: 0, minY: 0, prop: true }; const u = sradOut(p), T = toWorld(p, SRAD[p.t].beltV - 0.2, SRAD[p.t].zT); o.colliders = [{ seg: [T[0], T[1], u.x, u.z], r: 0.6, maxY: p.ry + 1, minY: -1e6, prop: true }]; this.col.push(o.collider, ...o.colliders); }
     if (MOVING.has(p.t) && this.scene) { o.mover = makeMover(this.scene, p.t, p); o.mover.root.parent = node; }
     if (p.t === 'becherwerk' && this.scene) { o.buckets = makeBuckets(this.scene, p.len); o.buckets.root.parent = node; }
-    if (p.t === 'becherwerk') { o.collider = { x: p.x, z: p.z, r: 0.6, prop: true }; this.col.push(o.collider); }
+    if (p.t === 'becherwerk') { o.collider = { x: p.x, z: p.z, r: 0.6, minY: p.y - FOOT_BELOW, maxY: p.y + Math.max(3, p.len || 3) + 1.7, prop: true }; this.col.push(o.collider); }
     if (p.t === 'lager' && p.top) { // four posts and the spout: carts, belts and you pass underneath
       o.colliders = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => { const c = Math.cos(p.yaw), s = Math.sin(p.yaw), k = 0.88; const x = p.x + (a * c + b * s) * k, z = p.z + (b * c - a * s) * k; return { seg: [x, z, x, z + 0.02], r: 0.1, maxY: p.y + 2.4, prop: true }; }); // (the posts end at the ring beam)
       const q = siloLadder(p), at = (u, v) => [p.x + q.fx * u + q.fz * v, p.z + q.fz * u - q.fx * v]; // edge of the grid on three sides: walking on does not take you over it (a jump does)
       for (const [a, b] of [[[1.1, -1.1], [1.1, 1.1]], [[-1.1, 1.1], [1.1, 1.1]], [[-1.1, -1.1], [1.1, -1.1]]]) o.colliders.push({ seg: [...at(...a), ...at(...b)], r: 0.05, minY: p.y + TOWER.rim - 0.15, maxY: p.y + TOWER.rim + 0.6, prop: true });
       o.colliders.push({ seg: [p.x, p.z, p.x, p.z + 0.02], r: 1.0, maxY: p.y + TOWER.rim - 0.15, under: p.y + TOWER.shell, prop: true }); // the round body, felt on the ladder
       o.colliders.push({ seg: [p.x, p.z, p.x, p.z + 0.1], r: 0.3, minY: p.y - 2, maxY: p.y + 3, under: p.y + 1.5, prop: true }); for (const c of o.colliders) this.col.push(c);
-    } else if (['trichter', 'sieb', 'pumpe', 'luefter', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'].includes(p.t)) { o.collider = { x: p.x, z: p.z, r: p.t === 'brecher' ? 0.85 : p.t === 'lager' ? 1.5 : p.t === 'ofen1' ? 0.9 : p.t === 'ofen2' ? 1.2 : p.t === 'ofen3' ? 1.6 : 0.6, prop: true }; this.col.push(o.collider); }
+    } else if (['trichter', 'sieb', 'pumpe', 'luefter', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3', 'baustrahler'].includes(p.t)) { o.collider = deviceHit(p); this.col.push(o.collider); }
     if (p.t === 'band') {
       // the belt is an obstacle: walk around it, jump over it or crouch underneath where there is room (pieces of ≤ 1.5 m follow its slope)
       o.colliders = p.steil ? [] : beltColliders(p, J); for (const c of o.colliders) this.col.push(c);
@@ -178,7 +181,7 @@ export class Builder {
       const bl = Math.hypot(p.len || 2, p.h || 0), seed = Math.round((p.x + p.z) * 10);
       if (this.scene) { const Jl = { ...J, len: p.len || 2, h: p.h || 0 }; o.bed = makeBed(this.scene, !!p.heavy, bl, seed, Jl); if (o.bed.bow) { const w = o.bed.bow.mesh; w.parent = node; w.position.y = 0.005; w.isVisible = false; } o.bed.parent = lp; o.bed.position.y = 0.005; o.bed.isVisible = false; o.rocks = makeRocks(this.scene, !!p.heavy, bl, seed, Jl); o.rocks.mesh.parent = lp; }
     }
-    if (['generator', 'verteiler', 'strommast', 'windrad', 'solar', 'akku', 'geothermie'].includes(p.t)) { o.collider = { x: p.x, z: p.z, r: { generator: 0.55, verteiler: 0.18, strommast: 0.17, windrad: 0.5, solar: 0.7, akku: 0.5, geothermie: 1.6 }[p.t], prop: true }; this.col.push(o.collider); }
+    if (['generator', 'verteiler', 'strommast', 'windrad', 'solar', 'akku', 'geothermie'].includes(p.t)) { o.collider = deviceHit(p); this.col.push(o.collider); }
     if (p.t === 'aufzug') {
       o.lift = { p, y: Math.min(0, p.py || 0), bottom: this.scanBottom(p.x, p.y, p.z, p.yaw), target: null };
       o.lift.y = Math.max(o.lift.bottom, o.lift.y);

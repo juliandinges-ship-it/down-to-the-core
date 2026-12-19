@@ -27,6 +27,13 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.194 – Hitboxen geprüft und korrigiert
+- **Höhe für runde Hitboxen:** Geräte, Bäume, Felsen, Schubkarre, Becherwerk und TBM blockierten bisher in jeder Höhe – ein Generator hielt dich auch 30 m tiefer im Stollen auf, ein Windrad sogar auf einer Plattform 10 m darüber. Jetzt zählt die Höhe (Füße bis Kopf), und man kommt nicht mehr über niedrige Geräte hinweg (Mindesthöhe 1,7 m)
+- **Rechteckige Standflächen:** Trichter, Sieb, Brecher, Zusammenführer, Teiler, Sortierer, Pumpe, Lüfter, Öfen, Generator, Akku, Solarpanel und Geothermie blockieren jetzt genau ihre gemessene Fläche (auch gedreht) statt eines Kreises – lange Geräte wie das Sieb haben keine Geisterwand an den Seiten mehr und keine Lücke an den Enden
+- **Lücken geschlossen:** der hintere Mast der Tunnelbohrmaschine ist jetzt fest, der Baustrahler hat eine Hitbox
+- Bagger-Heck bleibt bewusst frei (Bedienposition), Stütze war schon richtig (ein Pfosten in der Mitte)
+- Neuer Test `hitbox_geraete` (21 Prüfungen); Messung mit dem echten Modell: Körper-Punkte aller Geräte liegen höchstens 5–18 cm außerhalb der Hitbox, Windrad-Flügel 35 cm
+
 ### 0.5.193 – Fähigkeiten, Ausrüstung und Werkzeug-Upgrades im Laden
 - Fähigkeiten-Tafel an der linken Wand: Alle 10 Fähigkeiten hängen als Felder an der Tafel. Feld anschauen → Karte mit Stufe, Wirkung und Preis der nächsten Stufe, E kauft.
 - Ausrüstungs-Tafel an der rechten Wand: Stirnlampe, Grundstück (jeweils die nächste Ausbaustufe) und Hitzeschutz (Kühlweste, danach Hitzeschutzanzug).

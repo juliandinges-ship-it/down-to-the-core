@@ -182,14 +182,14 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
       // photo trees: full crown within ~150 m of the valley, light crown version further out
       putThin(t.trunk, x, y - 0.1, z, s, s, s, ry);
       putThin(dv < 150 ? t.crown : t.far, x, y - 0.1, z, s, s, s, ry);
-      colliders.push({ x, z, r: t.r * s }); count++;
+      colliders.push({ x, z, r: t.r * s, minY: y - 0.5, maxY: y + 8 }); count++;
       continue;
     }
     const tr = t.trunk.createInstance('trunk'); tr.position.set(x, y - 0.1, z); tr.scaling.setAll(s); tr.rotation.y = ry;
     let cr = tr;
     if (t.crown) { cr = t.crown.createInstance('crown'); cr.position.set(x, y - 0.1, z); cr.scaling.setAll(s); cr.rotation.y = ry; tr.freezeWorldMatrix(); }
     sway.push({ m: cr, ph: rnd() * 10, a: models ? (conifer ? 0.006 : 0.009) : (conifer ? 0.008 : 0.014) });
-    colliders.push({ x, z, r: t.r * s });
+    colliders.push({ x, z, r: t.r * s, minY: y - 0.5, maxY: y + 8 });
     count++;
   }
 
@@ -225,7 +225,7 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
       const s = (dv > 60 ? 0.6 + rnd() * 2.2 : 0.25 + rnd() * 0.7) * rockK;
       if (terrainMat) putThin(rockSrc[i % 3], x, y - s * 0.15, z, s, s * (0.7 + rnd() * 0.5), s * (0.8 + rnd() * 0.4), rnd() * 6.28);
       else { const r = rockSrc[i % 3].createInstance('rock'); r.position.set(x, y - s * 0.15, z); r.scaling.set(s, s * (0.7 + rnd() * 0.5), s * (0.8 + rnd() * 0.4)); r.rotation.y = rnd() * 6.28; r.freezeWorldMatrix(); }
-      if (s > 0.5 * rockK) colliders.push({ x, z, r: s * 0.8 / rockK * 0.8 });
+      if (s > 0.5 * rockK) colliders.push({ x, z, r: s * 0.8 / rockK * 0.8, minY: y - 0.5, maxY: y + Math.max(1.7, s * 1.2) });
     } else {
       if (dv < 26) continue;
       const s = (0.6 + rnd() * 0.9) * bushK;
