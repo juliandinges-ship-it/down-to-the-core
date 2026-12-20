@@ -4,6 +4,8 @@
   "name": "down-to-the-core",
   "version": "0.1.0",
   "scripts": {
-    "test": "node tests/run.mjs"
+    "test": "node tests/run.mjs",
+    "langzeit": "DAYS=2 node tests/langzeit/langzeit.mjs",
+    "strategien": "HOURS=2 PROFIL=${PROFIL:-anfang} node tests/langzeit/strategien.mjs"
   }
 }

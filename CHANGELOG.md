@@ -27,6 +27,10 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.201 – Langzeit-Testskripte ins Projekt
+- **Neu im Repo (nur Entwicklung, nicht im Spiel):** `tests/langzeit/langzeit.mjs` (Bot spielt viele Spieltage, prüft Materialbilanz, Speicher, Autosave, Wasser/Luft), `tests/langzeit/strategien.mjs` (Bot mit Strategie-Profilen: anfang, nurhand, tbm, baggerfarm, bagger_tief, srad, srad_schwer, leerlauf) und `tests/langzeit/browser_dauerlauf.py` (echte Babylon-Engine im Browser).
+- Aufruf: `npm run langzeit` (2 Spieltage, ca. 10 s) bzw. `PROFIL=tbm npm run strategien`. Gehört **nicht** zu `npm test`.
+
 ### 0.5.200 – Einstürze und Holzstützen entfernt
 - **Keine Einstürze mehr:** Tunnel und Stollen halten, auch tief unten. Warnungen, Knarren, Staub, Kamerawackeln, die Decken-Anzeige beim Hinaufschauen und die Einstellung „Einstürze“ sind weg
 - **Holzstützen gibt es nicht mehr** (sie dienten nur dazu). Gebaute und eingelagerte Stützen in alten Spielständen werden beim Laden mit je 6 € erstattet. Alte Einsturz-Daten werden aus dem Spielstand entfernt
