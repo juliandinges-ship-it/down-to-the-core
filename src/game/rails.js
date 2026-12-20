@@ -13,13 +13,17 @@ export const RAIL = {
   sub: 4,                 // straights are split every ≤ 4 m to follow the ground
   gap: 1.85,              // centre distance of coupled vehicles
   cartCap: 500,           // kg per cart
+  bigCap: 2000,           // kg per big cart (0.5.208): only moved by the loco, never by hand
+  bigGap: 0.6,            // extra centre distance per big cart (it is longer)
   locoSpeed: 3,           // m/s
   dumpRate: 80,           // kg/s when tipping into a hopper/lift/drop pit
   maxSlope: 0.45,         // height change per piece
   waitIdle: 10,           // loco departs when carts stop filling for this long (and are not empty)
 };
 export const isTrack = (t) => t === 'gleis' || t === 'gleis_kurve';
-export const isVehicle = (t) => t === 'lore' || t === 'lok';
+export const isVehicle = (t) => t === 'lore' || t === 'lok' || t === 'lore_gross';
+export const capOfCart = (p) => (p && p.big ? RAIL.bigCap : RAIL.cartCap);
+export const gapOf = (a, b) => RAIL.gap + RAIL.bigGap * ((a && a.big ? 1 : 0) + (b && b.big ? 1 : 0));
 
 const curveA = (p) => (p.a === undefined ? Math.PI / 2 : p.a);
 export function pieceLen(p) { return p.t === 'gleis' ? (p.len || RAIL.len) : (p.r || RAIL.R) * Math.abs(curveA(p)); }
@@ -173,7 +177,7 @@ export class Rails {
         this.pos.set(v, r.pos); this.apply(v);
       }
       let bump = null;
-      for (const v of train) for (const w of others) if (Math.hypot(v.x - w.x, v.z - w.z) < RAIL.gap - 0.01 && Math.abs(v.y - w.y) < 1) bump = [v, w];
+      for (const v of train) for (const w of others) if (Math.hypot(v.x - w.x, v.z - w.z) < gapOf(v, w) - 0.01 && Math.abs(v.y - w.y) < 1) bump = [v, w];
       if (hit || bump) {
         for (const [v, q, x, y, z, yaw] of save) { this.pos.set(v, q); v.x = x; v.y = y; v.z = z; v.yaw = yaw; }
         if (bump) this.couple(bump[0], bump[1]);
@@ -242,7 +246,7 @@ export class Rails {
       if (!this.pos.has(v)) { v.st = 'noTrack'; continue; }
       const carts = this.consist(v).filter((w) => w.t === 'lore');
       if (!carts.length) { v.st = 'noCart'; continue; }
-      const load = carts.reduce((a, w) => a + loadOf(w.load), 0), cap = carts.length * RAIL.cartCap;
+      const load = carts.reduce((a, w) => a + loadOf(w.load), 0), cap = carts.reduce((a, w) => a + capOfCart(w), 0);
       if (v.st === 'wait' || v.st === 'noPower' || v.st === 'lowPower' || v.st === 'noCart' || v.st === 'noTrack') {
         if (Math.abs(load - v.last) > 0.01) { v.idle = 0; v.last = load; } else v.idle += dt;
         // the battery loco charges at its loading point (needs power there, 8 kW)

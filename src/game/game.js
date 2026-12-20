@@ -5,12 +5,12 @@ import { linkOk } from './netz.js';
 import { cableAt } from './kabel.js';
 import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, skillPrice, TOOL_UP, toolUpPrice, LOOSE, toolScoops, looseFactor } from '../data/catalog.js';
 import { LAYOUT } from '../world/generator.js';
-import { PERKS, shardsFor, isUpgradeGear } from '../data/catalog.js';
+import { PERKS, shardsFor, isUpgradeGear, afterOk } from '../data/catalog.js';
 import { ACHIEVEMENTS } from '../data/achievements.js';
 import { WERT, WERT_RATE, FINDS, FIND_RATE, RARITY, findById } from '../data/fundstuecke.js';
 import { Power, DEMAND, NODE_TYPES, sunAt } from './power.js';
 import { BULK, LOGI, BAGGER } from './logistics.js';
-import { RAIL } from './rails.js';
+import { RAIL, capOfCart } from './rails.js';
 import { dropPieceLoad, takeFromHeap, heapDominant, settleHeaps, addHeap } from './haufen.js';
 import { isSrad, SRAD, SR, sradTick, sradInit, fieldCheck, oldPit } from './srad.js';
 
@@ -202,9 +202,9 @@ export class Game {
     for (const p of this.s.placed) {
       if (p.t !== 'lore') continue;
       const d = Math.hypot(p.x - px, p.z - pz), ld = p.load ? Object.values(p.load).reduce((a, b) => a + b, 0) : 0;
-      if (d < cd && Math.abs(p.y - py) < 2.2 && ld < 499.9) { cd = d; cart = p; }
+      if (d < cd && Math.abs(p.y - py) < 2.2 && ld < capOfCart(p) - 0.1) { cd = d; cart = p; }
     }
-    if (cart) { if (!cart.load) cart.load = {}; return { c: null, cart, cap: 500, load: cart.load, name: { de: 'Lore', en: 'Mine cart' } }; }
+    if (cart) { if (!cart.load) cart.load = {}; return { c: null, cart, cap: capOfCart(cart), load: cart.load, name: cart.big ? { de: 'Große Lore', en: 'Big mine cart' } : { de: 'Lore', en: 'Mine cart' } }; }
     // and a conveyor belt you dig next to (distance to the belt line, anywhere along it)
     let belt = null, bld = 2.0;
     for (const p of this.s.placed) {
@@ -661,6 +661,7 @@ export class Game {
         if (!(cmd.type === 'buyItem' || (it && isUpgradeGear(it))) && !this.isOpen()) return this.fail('closed');
         if (!it || (cmd.type === 'buyGear' && s.gear.includes(it.id))) return this.fail('invalid');
         if (it.requires && !s.gear.includes(it.requires)) return this.fail('requires');
+        if (cmd.type !== 'buyGear' && !afterOk(it, s)) return this.fail('needLok');
         const qty = it.pack || 1, price = Math.round(it.price * qty * 100) / 100;
         if (s.money < price) return this.fail('money');
         s.money = Math.round((s.money - price) * 100) / 100;
@@ -707,9 +708,10 @@ export class Game {
           if (!srChk.ok) return this.fail(srChk.reason);
         }
         s.items[key] = Math.max(0, r1((s.items[key] || 0) - units));
-        const p = { t: cmd.item === 'steilband' || cmd.item === 'schwerband' ? 'band' : cmd.item === 'elektrokran' ? 'eimerzug' : cmd.item, x: r3(cmd.x), y: r3(cmd.y), z: r3(cmd.z), yaw: r3(cmd.yaw), h: r3(cmd.h || 0) };
+        const p = { t: cmd.item === 'steilband' || cmd.item === 'schwerband' ? 'band' : cmd.item === 'elektrokran' ? 'eimerzug' : cmd.item === 'lore_gross' ? 'lore' : cmd.item, x: r3(cmd.x), y: r3(cmd.y), z: r3(cmd.z), yaw: r3(cmd.yaw), h: r3(cmd.h || 0) };
         if (cmd.item === 'steilband') { p.steil = 1; p.len = r3(cmd.len || 0.5); }
         if (cmd.item === 'schwerband') p.heavy = 1; // heavy-duty belt: 60 kg/s, needs power
+        if (cmd.item === 'lore_gross') p.big = 1; // big cart: 2000 kg, only the loco moves it (0.5.208)
         if ((p.t === 'band' || p.t === 'gleis') && !p.steil && cmd.len && Math.abs(cmd.len - 2) > 1e-3) p.len = r3(cmd.len);
         if (p.t === 'gleis_kurve' && cmd.a !== undefined) { p.r = r3(cmd.r || 2); p.a = r3(cmd.a); }
         if ((p.t === 'band' || p.t === 'trichter') && cmd.lg > 0) p.lg = r3(cmd.lg);
@@ -751,7 +753,7 @@ export class Game {
         const fy = this.world.floorY ? (x, y, z) => this.world.floorY(x, y, z) : null;
         const heaps = dropPieceLoad(s, p, fy);
         s.placed.splice(cmd.index, 1);
-        const back = p.steil ? 'steilband' : p.heavy ? 'schwerband' : p.el ? 'elektrokran' : stockOf(p.t);
+        const back = p.steil ? 'steilband' : p.heavy ? 'schwerband' : p.el ? 'elektrokran' : p.big ? 'lore_gross' : stockOf(p.t);
         s.items[back] = r1((s.items[back] || 0) + unitsOf(p));
         this.emit({ type: 'unplaced', p, index: cmd.index, auto: !!cmd.auto });
         return { ok: true, heaps: heaps.map((h) => h.id) };
@@ -778,7 +780,7 @@ export class Game {
         if (!p.load) p.load = {};
         let inside = 0; for (const m in p.load) inside += p.load[m];
         // a belt takes a heap of up to 3× its running load (at least 60 kg) and carries it off at its normal rate
-        const room = (p.t === 'trichter' ? LOGI.hopperCap : p.t === 'band' ? beltHeap(p) : p.t === 'becherwerk' ? LOGI.becherCap : p.t === 'lore' ? RAIL.cartCap : LOGI.pitCap) - inside;
+        const room = (p.t === 'trichter' ? LOGI.hopperCap : p.t === 'band' ? beltHeap(p) : p.t === 'becherwerk' ? LOGI.becherCap : p.t === 'lore' ? capOfCart(p) : LOGI.pitCap) - inside;
         if (room <= 0.01) return this.fail('targetFull');
         const amt = Math.min(have, room);
         for (const m in src) {
@@ -823,11 +825,11 @@ export class Game {
         const [fx, fz] = kranFoot(p), near = (q) => Math.min(Math.hypot(q.x - p.x, q.z - p.z), Math.hypot(q.x - fx, q.z - fz));
         let target = null, td = 3.6;
         const inside = (q) => this.loadOf(q.load || {});
-        const cap = { trichter: LOGI.hopperCap, lore: 500 };
+        const cap = { trichter: LOGI.hopperCap };
         for (const q of s.placed) {
           if (!['trichter', 'band', 'lore'].includes(q.t)) continue;
           const d = near(q);
-          const room = (q.t === 'band' ? beltHeap(q) : cap[q.t]) - inside(q);
+          const room = (q.t === 'band' ? beltHeap(q) : q.t === 'lore' ? capOfCart(q) : cap[q.t]) - inside(q);
           if (d < td && Math.abs(q.y - p.y) < 2.5 && room > 0.01) { td = d; target = { load: q.load || (q.load = {}), room, into: q.t }; }
         }
         const pt = this.pit; if (pt && Math.hypot(pt.x - p.x, pt.z - p.z) < LAYOUT.sellPit.half + 2.4 && Math.abs(pt.y - p.y) < 2.5) { const room = LOGI.pitCap - inside(pt); if (room > 0.01 && (!target || Math.hypot(pt.x - p.x, pt.z - p.z) < td)) target = { load: pt.load || (pt.load = {}), room, into: 'abwurf' }; }

@@ -203,7 +203,7 @@ export function buildPlaceable(scene, type, opts = {}) {
   if (['generator', 'verteiler', 'strommast', 'windrad', 'solar', 'akku', 'geothermie'].includes(type)) { root.dispose(); return buildPowerPlaceable(scene, type, ghost, !!(opts.m || (opts.p && opts.p.m))); }
   if (type === 'pumpe' || type === 'luefter') { root.dispose(); return (type === 'pumpe' ? buildPump : buildFan)(scene, { ghostMat: ghost }); }
   if (['trichter', 'band', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'].includes(type)) { root.dispose(); return buildLogistics(scene, type, ghost, opts); }
-  if (type === 'gleis' || type === 'gleis_kurve' || type === 'lore' || type === 'lok') { root.dispose(); return buildRail(scene, type, ghost, opts.h || 0, opts); }
+  if (type === 'gleis' || type === 'gleis_kurve' || type === 'lore' || type === 'lore_gross' || type === 'lok') { root.dispose(); return buildRail(scene, type, ghost, opts.h || 0, opts); }
   if (type === 'srad_a' || type === 'srad_b') { root.dispose(); return ghost ? buildSradGhost(scene, type) : buildSrad(scene, opts.p); }
   if (type === 'bagger') {
     // tunnel excavator: crawler tracks, yellow body with cab, rotating cutter wheel at the front (+z), rear outlet chute (origin = ground, centre)
@@ -453,6 +453,7 @@ export function mergeUnder(root, cast) {
 // ---- mine railway: see bahn.js ----
 export function buildRail(scene, type, ghost, h = 0, opts = {}) {
   if (type === 'lore') return buildLore(scene, ghost);
+  if (type === 'lore_gross') return buildLore(scene, ghost, true);
   if (type === 'lok') return buildLok(scene, ghost);
   // track: placed pieces are drawn together (makeTrackLayer), the piece itself is only an empty node; the preview is a single piece
   const root = new BABYLON.TransformNode('pl_' + type, scene), p = { t: type, x: 0, y: 0, z: 0, yaw: 0, h, len: opts.len, r: opts.r, a: opts.a };

@@ -26,6 +26,7 @@
 - **Ducken** (C halten): niedrige Haltung, langsamer, kein Sprinten/Springen, Kamera tiefer; passt durch Tunnel ab ca. 1,2 m Höhe, Aufstehen nur mit genug Kopffreiheit
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
+- **0.5.208 – Große Lore:** Neues Bahnteil „Große Lore“ (4500 €): fasst **2000 kg** (= vier kleine Loren). Sie ist zu schwer zum Schieben – nur die **Grubenlok** bewegt sie (Hinweis „Zu schwer – nur die Grubenlok kann sie ziehen“); Kuppeln, Hineingraben, Auskippen von Hand und das automatische Auskippen am Trichter/Aufzug/Annahme funktionieren wie bei der kleinen Lore, gemischte Züge (groß + klein) sind möglich, die Lok wartet bis der ganze Zug zu 95 % voll ist. Im Shop/Baumenü erst **nach dem Kauf einer Grubenlok** sichtbar (vorher „Benötigt: Grubenlok“, Kaufversuch ergibt eine Meldung). Größerer Korpus (länger, höher, längerer Radstand, Ladung wächst mit), eigene Hitbox, größerer Kuppelabstand. Eine volle große Lore, die automatisch entfernt wird, lässt ihre Ladung als Haufen liegen. Neuer Test `tests/sim/lore_gross.test.mjs` (30 Prüfungen) und `tests/browser/smoke_lore_gross.py`.
 
 ### 0.5.207 – Haufen sinken auch bei Maschinen mit
 - Wenn **Tunnelbohrmaschine, Tunnelbagger oder Schaufelradbagger** den Boden unter einem Haufen wegfräsen, **sinkt der Haufen mit** und schwebt nicht mehr in der Luft (wie schon beim Graben von Hand). Dabei geht keine Masse verloren.

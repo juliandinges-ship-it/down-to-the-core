@@ -36,7 +36,7 @@ check(blocked([deviceHit(dev('trichter'))], 0.95, 0, 0) && blocked([deviceHit(de
 
 // --- jedes Gerät hat eine Hitbox oder ist bewusst ohne (Band-/Fahr-/Sonderfälle) ---
 // steilband: eigene Hitbox (steilColliders), getestet in hitbox_steilband.test.mjs
-const ohne = new Set(['leiter', 'grubenlampe', 'gleis', 'gleis_kurve', 'lore', 'lok', 'band', 'steilband', 'schwerband', 'bagger', 'srad_a', 'srad_b', 'tbm', 'eimerzug', 'elektrokran', 'becherwerk', 'aufzug']);
+const ohne = new Set(['leiter', 'grubenlampe', 'gleis', 'gleis_kurve', 'lore', 'lore_gross', 'lok', 'band', 'steilband', 'schwerband', 'bagger', 'srad_a', 'srad_b', 'tbm', 'eimerzug', 'elektrokran', 'becherwerk', 'aufzug']);
 const fehl = PLACEABLES.filter((p) => !p.hidden && !HIT[p.id] && !ohne.has(p.id)).map((p) => p.id);
 check(fehl.length === 0, 'jedes Gerät hat eine Hitbox oder steht bewusst auf der Ausnahmeliste (fehlt: ' + fehl.join(',') + ')');
 check(Object.values(HIT).every((d) => d.h > 0 && (d.box ? d.box[0] < d.box[1] && d.box[2] < d.box[3] : d.r > 0)), 'alle Maße gültig');

@@ -46,18 +46,18 @@ function wheelsetGeo(K) {
     for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + 0.4; cyl('tread', 0.014, 0.012, s * (W.x + 0.078), Math.cos(a) * 0.028, Math.sin(a) * 0.028, 6); }
   }
 }
-function addWheels(scene, root, ghost) {
+function addWheels(scene, root, ghost, zs = 1) {
   const K = kit(ghost); wheelsetGeo(K);
   const meshes = emit(scene, K.G, root, ghost, 'radsatz_');
   let angle = 0;
   const buf = new Float32Array(32);
   const place = () => {
     const c = Math.cos(angle), s = Math.sin(angle);
-    [-WHEEL.z, WHEEL.z].forEach((z, i) => buf.set([1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, WHEEL.y, z, 1], i * 16));
+    [-WHEEL.z * zs, WHEEL.z * zs].forEach((z, i) => buf.set([1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, WHEEL.y, z, 1], i * 16));
   };
   place();
   if (ghost) { // previews: plain copies
-    for (const m of meshes) { m.position.set(0, WHEEL.y, -WHEEL.z); const b = m.clone(m.name + 'b'); b.parent = root; b.position.set(0, WHEEL.y, WHEEL.z); }
+    for (const m of meshes) { m.position.set(0, WHEEL.y, -WHEEL.z * zs); const b = m.clone(m.name + 'b'); b.parent = root; b.position.set(0, WHEEL.y, WHEEL.z * zs); }
     return () => {};
   }
   for (const m of meshes) { m.thinInstanceSetBuffer('matrix', buf, 16, false); } // (no own shadow: they sit under the body)
@@ -127,11 +127,20 @@ function tub(K) {
   }
   for (const z of [-0.45, 0.45]) box('frame', 0.62, 0.05, 0.09, 0, 0.505, z, 0.008); // saddles under the trough
 }
-export function buildLore(scene, ghost) {
+// the big cart (0.5.208): the same tub, stretched – longer (x1.9), higher (x1.45), a little wider – on a longer wheelbase; the load is stretched with it
+export const BIG_LORE = { sx: 1.15, sy: 1.45, sz: 1.9, wz: 1.55 };
+export function buildLore(scene, ghost, big = false) {
   const K = kit(ghost);
   frame(K, 0.67, 'frame'); tub(K);
-  const root = finishVehicle(scene, K, 'lore', ghost), roll = addWheels(scene, root, ghost);
-  if (!ghost) root.metadata = { roll, load: makeLoad(scene, root) };
+  const root = finishVehicle(scene, K, big ? 'lore_gross' : 'lore', ghost);
+  let body = root;
+  if (big) { // everything built so far is the body: put it under a stretched node, the wheels stay on the rails
+    body = new BABYLON.TransformNode('lore_koerper', scene);
+    for (const c of root.getChildren()) c.parent = body;
+    body.parent = root; body.scaling.set(BIG_LORE.sx, BIG_LORE.sy, BIG_LORE.sz); body.position.y = 0.5 * (1 - BIG_LORE.sy);
+  }
+  const roll = addWheels(scene, root, ghost, big ? BIG_LORE.wz : 1);
+  if (!ghost) root.metadata = { roll, load: makeLoad(scene, body) };
   return root;
 }
 

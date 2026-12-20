@@ -17,7 +17,7 @@ import { NODE_TYPES, DEMAND } from './power.js';
 import { drawCables, makeAirCable } from '../render/kabel.js';
 import { AIR } from '../render/srad.js';
 import { isSrad, SRAD, fieldCheck, oldPit, fieldLoop, toWorld, toLocal, sradOut, fieldHalf } from './srad.js';
-import { RAIL, isTrack, isVehicle, openEnds, placeFrom, pieceLen, pointAt, nearest, connectedTrack, buildNet, railLeg, railLegTo } from './rails.js';
+import { RAIL, capOfCart, gapOf, isTrack, isVehicle, openEnds, placeFrom, pieceLen, pointAt, nearest, connectedTrack, buildNet, railLeg, railLegTo } from './rails.js';
 import { ports, beltMismatch, capOf, PIT_REACH, PIT_DOCK, HOPPER_REACH, HOPPER_DOCK, MERGE_REACH, MERGE_DOCK, LAGER_REACH, LAGER_DOCK, HOPPER_TOP, TOP_DOCK, liftDockDir } from './logistics.js';
 const LIFT_EDGE = 1.15; // a belt leaving a lift top starts this far from the shaft centre
 import { PLACEABLES as PL_ALL } from '../data/catalog.js';
@@ -50,7 +50,7 @@ export function baggerColliders(p) {
   return [-0.75, 0.75].map((side) => ({ seg: [...at(side, -1.1), ...at(side, 1.75)], r: 0.65, minY: p.y - 1.6, maxY: p.y + 2.4, prop: true }));
 }
 // height of the solid body over the track (measured: cart 1.06 m, loco 1.40 m)
-export const vehicleTop = (t) => (t === 'lok' ? 1.5 : 1.2);
+export const vehicleTop = (t, big) => (t === 'lok' ? 1.5 : big ? 1.75 : 1.2);
 export function beltColliders(p, J = {}) {
   const P = ports(p), l0 = p.len || 2, c = Math.sin(p.yaw || 0), d = Math.cos(p.yaw || 0), m = (p.h || 0) / l0, ci = J.cIn || 0, co = J.cOut || 0, out = [];
   const A = { x: P.in.x + c * ci, y: P.in.y + m * ci, z: P.in.z + d * ci }, E = { x: P.out.x - c * co, y: P.out.y - m * co, z: P.out.z - d * co }, L = Math.hypot(E.x - A.x, E.z - A.z), n = Math.max(1, Math.ceil(L / 1.5));
@@ -157,7 +157,7 @@ export class Builder {
   spawn(p) {
     const J = p.t === 'band' ? this.beltJoints(p) : {};
     const legs = p.t === 'band' && !p.steil ? this.beltLegs(p, J) : undefined;
-    const node = buildPlaceable(this.scene, p.t === 'eimerzug' && p.el ? 'elektrokran' : p.t, { h: p.t === 'band' ? (p.h || 0) + (J.eOut || 0) - (J.eIn || 0) : p.h, lg: p.lg, len: p.len, r: p.r, a: p.a, steil: p.steil, heavy: p.heavy, legs, p, low: !p.top, ...J });
+    const node = buildPlaceable(this.scene, p.t === 'eimerzug' && p.el ? 'elektrokran' : p.t === 'lore' && p.big ? 'lore_gross' : p.t, { h: p.t === 'band' ? (p.h || 0) + (J.eOut || 0) - (J.eIn || 0) : p.h, big: p.big, lg: p.lg, len: p.len, r: p.r, a: p.a, steil: p.steil, heavy: p.heavy, legs, p, low: !p.top, ...J });
     // static objects: parts merged per material (fewer draw calls), world matrix frozen
     const isStatic = STATIC_TYPES.has(p.t);
     if (isStatic) mergeUnder(node, true);
@@ -756,7 +756,7 @@ export class Builder {
         if (!pc.link[0]) sv = Math.max(sv, 0.9); if (!pc.link[1]) sv = Math.min(sv, pc.len - 0.9); // not over the buffer
         const P = pointAt(pc.p, sv);
         let yaw = P.yaw; if (Math.cos(camYaw - yaw) < 0) yaw += Math.PI; if (flip) yaw += Math.PI;
-        const busy = R.vehicles().some((v) => Math.hypot(v.x - P.x, v.z - P.z) < RAIL.gap && Math.abs(v.y - P.y) < 1);
+        const busy = R.vehicles().some((v) => Math.hypot(v.x - P.x, v.z - P.z) < gapOf(v, it.id === 'lore_gross' ? { big: 1 } : null) && Math.abs(v.y - P.y) < 1);
         const reach = Math.hypot(P.x - px, P.z - pz) < 5 && Math.abs(P.y - py) < 3.5;
         why = count <= 0 ? 'noItem' : busy ? 'occupied' : !reach ? 'tooFar' : '';
         target = { item: it.id, x: P.x, y: P.y, z: P.z, yaw, h: 0 };
@@ -798,11 +798,11 @@ export class Builder {
       o.node.rotation.x = pc ? -Math.atan((pc.p.h || 0) / pc.len * q.dir) : 0;
       // solid body along the cart (you can no longer walk through it)
       if (!o.collider) { o.collider = { seg: [0, 0, 0, 0], r: 0.5, maxY: 0, minY: 0, prop: true }; this.col.push(o.collider); }
-      const hx = Math.sin(p.yaw) * 0.55, hz = Math.cos(p.yaw) * 0.55;
-      o.collider.seg = [p.x - hx, p.z - hz, p.x + hx, p.z + hz]; o.collider.maxY = p.y + vehicleTop(p.t); o.collider.minY = p.y - 1.6;
+      const hl = p.big ? 1.0 : 0.55, hx = Math.sin(p.yaw) * hl, hz = Math.cos(p.yaw) * hl;
+      o.collider.seg = [p.x - hx, p.z - hz, p.x + hx, p.z + hz]; o.collider.maxY = p.y + vehicleTop(p.t, p.big); o.collider.minY = p.y - 1.6;
       o.collider.off = !!(this.pushing && this.pushing.has(p));
       const md = o.node.metadata;
-      if (md && md.load) md.load(p.load, RAIL.cartCap);
+      if (md && md.load) md.load(p.load, capOfCart(p));
       if (md && md.roll) { // wheels turn by the distance driven along the vehicle's heading
         const q = o.last || (o.last = [p.x, p.z]), d = (p.x - q[0]) * Math.sin(p.yaw) + (p.z - q[1]) * Math.cos(p.yaw);
         q[0] = p.x; q[1] = p.z; if (Math.abs(d) < 1) md.roll(d);

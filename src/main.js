@@ -35,7 +35,8 @@ import { carve, SRAD, isSrad, liftSpot, liftEnds, liftPath, safeSpot } from './g
 import { migrateLocal, listSlots, loadSlot, saveSlot, deleteSlot, exportSlot, importFile, lastSlot, SLOTS } from './core/storage.js';
 import { TOOLS, MATERIALS, PLACEABLES, CONTAINERS, GOALS, regionAt, REGIONS, LOOSE, toolScoops } from './data/catalog.js';
 import { Builder } from './game/building.js';
-import { Rails, RAIL, railLoad } from './game/rails.js';
+import { Rails, RAIL, railLoad, capOfCart } from './game/rails.js';
+const PLACEABLE_NAME = (id) => PLACEABLES.find((x) => x.id === id).name;
 import { OreScan, SCAN } from './render/scan.js';
 import { collectIssues, gridSummary } from './game/overview.js';
 import { makeStopWatch } from './game/meldung.js';
@@ -1089,8 +1090,8 @@ async function buildGame(state) {
       const train = rails.consist(railV), loco = train.find((w) => w.t === 'lok' && w.on);
       if (railV.t === 'lok') {
         pr.push([K('interact'), `${railV.on ? t('locoStop') : t('locoStart')} · ${t('loco_' + (railV.on ? railV.st || 'wait' : 'off'))}`]); railAct = 'loco';
-        const tl = train.filter((w) => w.t === 'lore').reduce((a, w) => a + railLoad(w.load), 0), n = train.length - 1;
-        if (n) pr.push(['ℹ', `${n} × ${tn(PLACEABLES.find((x) => x.id === 'lore').name)} · ${fmtKg(tl)} / ${fmtKg(n * RAIL.cartCap)}`]);
+        const cartsT = train.filter((w) => w.t === 'lore'), tl = cartsT.reduce((a, w) => a + railLoad(w.load), 0), n = train.length - 1;
+        if (n) pr.push(['ℹ', `${n} × ${tn(PLACEABLE_NAME(cartsT.some((w) => w.big) && !cartsT.some((w) => !w.big) ? 'lore_gross' : 'lore'))} · ${fmtKg(tl)} / ${fmtKg(cartsT.reduce((a, w) => a + capOfCart(w), 0))}`]);
       } else {
         const ld = railLoad(railV.load);
         // E = push / let go, Q = tip out (separate keys, nothing is tipped by accident)
@@ -1098,13 +1099,14 @@ async function buildGame(state) {
         else {
           // carrying something: E empties it into the cart, Shift+E pushes instead
           const src = game.held() ? game.held().load : s.carry; let carried = 0; for (const k in src) carried += src[k];
-          const fill = carried > 0.001 && ld < RAIL.cartCap - 0.01, push = !loco && rails.onTrack(railV) && !barrowHeld;
+          const heavyTrain = train.some((w) => w.big), fill = carried > 0.001 && ld < capOfCart(railV) - 0.01, push = !loco && rails.onTrack(railV) && !barrowHeld && !heavyTrain;
           if (fill) pr.push([K('interact'), `${t('dumpIntoCart')} (${fmtKg(carried)})`]);
           if (push) pr.push([fill ? K('sprint') + '+' + K('interact') : K('interact'), t('cartPush')]);
+          else if (heavyTrain && !loco && !barrowHeld) pr.push(['ℹ', t('cartTooHeavy')]);
           if (fill && !(push && input.down('sprint'))) railDump = railI; else if (push) railAct = 'push';
         }
         if (ld > 0.01 && rails.dumpTarget(railV)) { pr.push([K('action2'), t('cartTip')]); railTip = true; }
-        pr.push(['ℹ', `${tn(PLACEABLES.find((x) => x.id === 'lore').name)}: ${fmtKg(ld)} / ${fmtKg(RAIL.cartCap)}${ld >= RAIL.cartCap - 0.1 ? ' · ' + t('cartFull') : ''}`]);
+        pr.push(['ℹ', `${tn(PLACEABLE_NAME(railV.big ? 'lore_gross' : 'lore'))}: ${fmtKg(ld)} / ${fmtKg(capOfCart(railV))}${ld >= capOfCart(railV) - 0.1 ? ' · ' + t('cartFull') : ''}`]);
       }
       if ((railV.cp || []).length && !loco) pr.push([K('sprint') + '+' + K('action2'), t('cartUncouple')]);
     }

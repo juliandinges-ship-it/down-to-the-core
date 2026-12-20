@@ -4,7 +4,7 @@ import { icon } from './icons.js';
 import { WERT, FINDS, RARITY } from '../data/fundstuecke.js';
 import { ACHIEVEMENTS, ACH_SORTED, CATS, TIERS } from '../data/achievements.js';
 import { VERSION } from '../version.js';
-import { TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, BUILD_GROUPS, isUpgradeGear, skillPrice, TOOL_UP, toolUpPrice, PERKS, PRESTIGE_DEPTH, REGIONS, CORE_DEPTH, coreProgress } from '../data/catalog.js';
+import { afterOk, TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, BUILD_GROUPS, isUpgradeGear, skillPrice, TOOL_UP, toolUpPrice, PERKS, PRESTIGE_DEPTH, REGIONS, CORE_DEPTH, coreProgress } from '../data/catalog.js';
 import { SRAD, SR, planOf } from '../game/srad.js';
 import { prestigeDraft, buyPerk } from '../game/game.js';
 import { BINDING_ORDER, PAD_ORDER, PAD_BUTTONS } from '../core/input.js';
@@ -18,7 +18,7 @@ export const SHOP_SHORT = {
   band2: ['Bänder & Siebe 30 kg/s (×2)', 'Belts & sieves 30 kg/s (×2)'], band3: ['Bänder & Siebe 60 kg/s (×4)', 'Belts & sieves 60 kg/s (×4)'], band4: ['Bänder & Siebe 120 kg/s (×8)', 'Belts & sieves 120 kg/s (×8)'],
   winde2: ['Aufzug 3 m/s · 800 kg · 400 m', 'Lift 3 m/s · 800 kg · 400 m'], winde3: ['Aufzug 6 m/s · 2.000 kg · 1.200 m', 'Lift 6 m/s · 2,000 kg · 1,200 m'], winde4: ['Aufzug 12 m/s · 5.000 kg · bis zum Kern', 'Lift 12 m/s · 5,000 kg · to the core'], winde_e: ['Strom: +50 % Tempo & Ladung, 2 s Pause', 'Power: +50 % speed & load, 2 s pause'], korb2: ['+1 Korb · Dauerbetrieb', '+1 cage · continuous'],
   leiter: ['3 m zum Klettern', '3 m to climb'], baustrahler: ['leuchtet Gruben aus', 'lights up pits'], grubenlampe: ['Licht im Stollen, ca. 7 m', 'tunnel light, about 7 m'],
-  trichter: ['Sammelpunkt · 400 kg', 'collection point · 400 kg'], gleis: ['für Loren und Lok', 'for carts and loco'], lore: ['fasst 500 kg', 'holds 500 kg'], lok: ['zieht Loren automatisch · ⚡ 8 kW', 'pulls carts automatically · ⚡ 8 kW'],
+  trichter: ['Sammelpunkt · 400 kg', 'collection point · 400 kg'], gleis: ['für Loren und Lok', 'for carts and loco'], lore: ['fasst 500 kg', 'holds 500 kg'], lore_gross: ['fasst 2000 kg · nur mit Lok', 'holds 2000 kg · loco only'], lok: ['zieht Loren automatisch · ⚡ 8 kW', 'pulls carts automatically · ⚡ 8 kW'],
   band: ['15 kg/s', '15 kg/s'], steilband: ['12 kg/s · 30–80° steil', '12 kg/s · 30–80° steep'], schwerband: ['60 kg/s · ⚡ 5 kW je 20 m', '60 kg/s · ⚡ 5 kW per 20 m'],
   sieb: ['trennt Wertvolles vom Gestein', 'separates valuables from rock'], brecher: ['holt Resterz aus Gestein · ⚡ 10 kW', 'gets ore out of rock · ⚡ 10 kW'], lager: ['Puffer 5.000 kg · 60 kg/s', 'buffer 5,000 kg · 60 kg/s'], ofen1: ['100 kg Erz → 80 kg Barren · ⚡ 4 kW', '100 kg ore → 80 kg bars · ⚡ 4 kW'], ofen2: ['250 kg Erz → 200 kg Barren · ⚡ 10 kW', '250 kg ore → 200 kg bars · ⚡ 10 kW'], ofen3: ['600 kg Erz → 480 kg Barren · ⚡ 25 kW', '600 kg ore → 480 kg bars · ⚡ 25 kW'], zusammen: ['mehrere Bänder zu einem · 60 kg/s', 'merges belts into one · 60 kg/s'], teiler: ['ein Band zu zwei · 50/50, Filter, Überlauf', 'one belt into two · 50/50, filter, overflow'], sortierer2: ['2 Ausgänge · ⚡ 3 kW', '2 outputs · ⚡ 3 kW'], sortierer3: ['3 Ausgänge · ⚡ 4 kW', '3 outputs · ⚡ 4 kW'],
   pumpe: ['pumpt Wasser ab (ab ~250 m) · ⚡ 6 kW', 'pumps water out (from ~250 m) · ⚡ 6 kW'], luefter: ['frische Luft 40 m (ab ~450 m) · ⚡ 4 kW', 'fresh air 40 m (from ~450 m) · ⚡ 4 kW'], bagger: ['gräbt Stollen · Band optional', 'digs tunnels · optional belt'], srad_a: ['45 kg/s · Feld 14 × 18 m · ⚡ 35 kW', '45 kg/s · field 14 × 18 m · ⚡ 35 kW'], srad_b: ['100 kg/s · Feld 20 × 26 m · ⚡ 60 kW', '100 kg/s · field 20 × 26 m · ⚡ 60 kW'], tbm: ['bohrt bis 63 kg/s zum Kern · ⚡ 40 kW', 'drills up to 63 kg/s to the core · ⚡ 40 kW'],
@@ -284,6 +284,7 @@ export class UI {
         for (const id of grp ? grp.items : []) {
           const it = PLACEABLES.find((x) => x.id === id); if (!it || it.hidden) continue;
           if (it.requires && !s.gear.includes(it.requires) && !(s.items[it.id] > 0)) { locked.push({ id: it.id, name: tn(it.name), req: `${L('Benötigt', 'Requires')}: ${gearName(it.requires)}` }); continue; }
+          if (!afterOk(it, s)) { locked.push({ id: it.id, name: tn(it.name), req: `${L('Benötigt', 'Requires')}: ${tn(PLACEABLES.find((x) => x.id === it.after).name)}` }); continue; }
           const n = s.items[it.id] || 0, pk = it.pack || 1, pr = it.price * pk;
           const sh = SHOP_SHORT[it.id], stock = it.unit === 'm' ? `${num(n, 1)} m` : num(n);
           const eff = (sh ? (de ? sh[0] : sh[1]) : '') + (it.unit === 'm' ? `${sh ? ' · ' : ''}${money0(it.price)}/m` : '');
