@@ -190,7 +190,7 @@ export function setBucketFill(b, f, colorMat) {
 // ---------- placeable objects ----------
 export const LADDER = { height: 3.0, lean: 0.18 };
 
-// type: 'leiter' | 'stuetze' | 'baustrahler'. ghostMat: optional material override (no shadows).
+// type: 'leiter' | 'baustrahler'. ghostMat: optional material override (no shadows).
 export function buildPlaceable(scene, type, opts = {}) {
   const m = M();
   const ghost = opts.ghostMat;
@@ -231,18 +231,12 @@ export function buildPlaceable(scene, type, opts = {}) {
     for (const a of [0, Math.PI / 2]) box('glCage', 0.13, 0.13, 0.012, root, [0, 0.16, 0], mat(m.steelDark), [0, a, 0], false);
     return root;
   }
-  const lib = { leiter: 'bauteil_leiter', stuetze: 'bauteil_stuetze', baustrahler: 'bauteil_baustrahler' }[type];
+  const lib = { leiter: 'bauteil_leiter', baustrahler: 'bauteil_baustrahler' }[type];
   if (lib && hasModel(lib)) {
     const o = { cast, material: ghost || undefined };
     if (type === 'leiter') {
       const lean = new BABYLON.TransformNode('lean', scene); lean.parent = root; lean.rotation.x = LADDER.lean;
       place(lib, scene, { ...o, parent: lean });
-    } else if (type === 'stuetze') {
-      const h = opts.h || 2.4;
-      const c = place(lib, scene, { ...o, parent: root });
-      // model is 2.40 m: stretch the post, move the head beam to the requested height
-      if (c.nodes.Post) c.nodes.Post.scaling.y = Math.max(0.3, (h - 0.16) / 2.24);
-      if (c.nodes.Cap) c.nodes.Cap.position.y += h - 2.4;
     } else {
       const c = place(lib, scene, { ...o, parent: root });
       const head = c.nodes.Head;
@@ -264,12 +258,6 @@ export function buildPlaceable(scene, type, opts = {}) {
     box('railL', 0.07, H + 0.1, 0.05, lean, [-0.23, H / 2, 0], mat(m.wood), null, cast);
     box('railR', 0.07, H + 0.1, 0.05, lean, [0.23, H / 2, 0], mat(m.wood), null, cast);
     for (let y = 0.25; y < H; y += 0.3) cyl('rung', 0.035, 0.035, 0.46, lean, [0, y, 0], mat(m.woodDark), [0, 0, Math.PI / 2], 8, cast);
-  } else if (type === 'stuetze') {
-    const h = opts.h || 2.4;
-    box('foot', 0.32, 0.06, 0.32, root, [0, 0.03, 0], mat(m.woodDark), null, cast);
-    cyl('post', 0.17, 0.19, h - 0.2, root, [0, (h - 0.2) / 2 + 0.05, 0], mat(m.wood), null, 10, cast);
-    box('cap', 1.0, 0.16, 0.2, root, [0, h - 0.08, 0], mat(m.woodDark), null, cast);
-    box('wedge', 0.22, 0.06, 0.22, root, [0, h - 0.19, 0], mat(m.wood), null, cast);
   } else if (type === 'baustrahler') {
     for (let i = 0; i < 3; i++) {
       const a = i / 3 * Math.PI * 2;

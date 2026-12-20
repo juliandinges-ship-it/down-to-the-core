@@ -18,7 +18,7 @@ const X = 20, Z = 20, top = g.heightAt(X, Z);
   check(game.dispatch({ type: 'place', item: 'bagger', x: X, y: top, z: Z, yaw: 0 }).ok === false, 'ohne Bagger im Lager: kann nicht gestellt werden');
   s.items.bagger = 1; game.dispatch({ type: 'place', item: 'bagger', x: X, y: top, z: Z, yaw: 0 });
   const b = s.placed.find((p) => p.t === 'bagger');
-  check(b && b.len === 30 && b.band && b.prop && !b.on, 'Bagger steht mit Standard: 30 m, Band + Stützen an, aus');
+  check(b && b.len === 30 && b.band && !b.on, 'Bagger steht mit Standard: 30 m, Band an, aus');
   check(game.dispatch({ type: 'baggerSet', index: 0, len: 12, band: false }).ok && b.len === 12 && !b.band, 'Länge und Band lassen sich einstellen');
   check(game.dispatch({ type: 'baggerSet', index: 0, slope: -0.18 }).ok && b.slope === -0.18, 'Neigung einstellbar vor dem Start');
 }
@@ -28,7 +28,7 @@ const X = 20, Z = 20, top = g.heightAt(X, Z);
   const b = s.placed[0]; game.dispatch({ type: 'baggerToggle', index: 0 }); run(game, L, 10);
   check(b.on && (b.u || 0) === 0 && b.state === 'noPower', 'ohne Strom bewegt er sich nicht (' + b.state + ')');
 }
-{ // mit Strom, mit Band + Stützen, bergab
+{ // mit Strom, mit Band, bergab
   const { s, game, L } = mk();
   s.placed.push({ t: 'generator', x: X + 4, y: top, z: Z + 2, fuel: 50 }, { t: 'generator', x: X + 4.5, y: top, z: Z, fuel: 50 }, { t: 'generator', x: X + 4, y: top, z: Z - 2, fuel: 50 });
   s.items.bagger = 1; game.dispatch({ type: 'place', item: 'bagger', x: X, y: top, z: Z, yaw: 0 });
@@ -41,10 +41,10 @@ const X = 20, Z = 20, top = g.heightAt(X, Z);
   check(b.u > 8 && ['run', 'done'].includes(b.state), 'er gräbt vorwärts (' + b.u.toFixed(1) + ' m nach 60 s, ' + b.state + ')');
   check(Math.abs(b.y - (top + b.u * -0.18)) < 0.02, 'Bagger folgt der Neigung (y ' + b.y.toFixed(2) + ')');
   check(s.digs.length - digs0 >= 16, 'Grabungen werden für das Speichern vermerkt (' + (s.digs.length - digs0) + ')');
-  const bands = s.placed.filter((p) => p.t === 'band' && p.bg === b.id), props = s.placed.filter((p) => p.t === 'stuetze' && p.bg === b.id);
+  const bands = s.placed.filter((p) => p.t === 'band' && p.bg === b.id);
+  check(!s.placed.some((p) => p.t === 'stuetze'), 'setzt keine Holzstützen mehr');
   check(bands.length >= 3, 'legt Förderband dahinter (' + bands.length + ' Stück)');
-  check(props.length >= 1, 'setzt Holzstützen (' + props.length + ')');
-  const spent = s.stats.baggerSpent; check(Math.abs(spent - (bands.length * 60 + props.length * 6)) < 0.01, 'bezahlt 60 € je 2-m-Band + 6 € je Stütze (' + spent + ' €)');
+  const spent = s.stats.baggerSpent; check(Math.abs(spent - (bands.length * 60)) < 0.01, 'bezahlt 60 € je 2-m-Band (' + spent + ' €)');
   check(bands.every((q) => q.h > 0), 'Band steigt Richtung Ausgang (Stollen fällt)');
   // Ausbeute läuft aufs Band bis zum Ende (Band ohne Abnehmer → füllt sich), Puffer bleibt unter Grenze
   check(s.stats.dugKg > 150, 'gegrabene Menge wird gezählt (' + s.stats.dugKg.toFixed(0) + ' kg)');
@@ -56,7 +56,7 @@ const X = 20, Z = 20, top = g.heightAt(X, Z);
   const { s, game, L } = mk();
   s.placed.push({ t: 'generator', x: X + 4, y: top, z: Z + 2, fuel: 50 }, { t: 'generator', x: X + 4.5, y: top, z: Z, fuel: 50 }, { t: 'generator', x: X + 4, y: top, z: Z - 2, fuel: 50 });
   s.items.bagger = 1; game.dispatch({ type: 'place', item: 'bagger', x: X, y: top, z: Z, yaw: 0 });
-  const b = s.placed[3]; game.dispatch({ type: 'baggerSet', index: 3, len: 100, band: false, prop: false, slope: -0.18 }); game.dispatch({ type: 'baggerToggle', index: 3 });
+  const b = s.placed[3]; game.dispatch({ type: 'baggerSet', index: 3, len: 100, band: false, slope: -0.18 }); game.dispatch({ type: 'baggerToggle', index: 3 });
   const m0 = s.money; run(game, L, 200);
   check(b.state === 'full' && b.on, 'ohne Band: Puffer voll, wartet (' + b.state + ')');
   check(s.money === m0, 'ohne Band/Stützen kostet es nichts');
@@ -71,21 +71,21 @@ const X = 20, Z = 20, top = g.heightAt(X, Z);
   const { s, game, L } = mk(); s.money = 70;
   s.placed.push({ t: 'generator', x: X + 4, y: top, z: Z + 2, fuel: 50 }, { t: 'generator', x: X + 4.5, y: top, z: Z, fuel: 50 }, { t: 'generator', x: X + 4, y: top, z: Z - 2, fuel: 50 });
   s.items.bagger = 1; game.dispatch({ type: 'place', item: 'bagger', x: X, y: top, z: Z, yaw: 0 });
-  const b = s.placed[3]; game.dispatch({ type: 'baggerSet', index: 3, len: 60, prop: false }); game.dispatch({ type: 'baggerToggle', index: 3 }); run(game, L, 120, true);
+  const b = s.placed[3]; game.dispatch({ type: 'baggerSet', index: 3, len: 60, band: true }); game.dispatch({ type: 'baggerToggle', index: 3 }); run(game, L, 120, true);
   check(b.state === 'money' && s.money >= 0, 'Geld reicht nicht mehr: er hält an (' + b.state + ', ' + s.money + ' €, u ' + b.u + ')');
 }
-{ // Vorrat an Band/Stützen wird zuerst genutzt
-  const { s, game, L } = mk(); s.money = 0; s.items.band = 100; s.items.stuetze = 10;
+{ // Vorrat an Band wird zuerst genutzt
+  const { s, game, L } = mk(); s.money = 0; s.items.band = 100;
   s.placed.push({ t: 'generator', x: X + 4, y: top, z: Z + 2, fuel: 50 }, { t: 'generator', x: X + 4.5, y: top, z: Z, fuel: 50 }, { t: 'generator', x: X + 4, y: top, z: Z - 2, fuel: 50 });
   s.items.bagger = 1; game.dispatch({ type: 'place', item: 'bagger', x: X, y: top, z: Z, yaw: 0 });
   const b = s.placed[3]; game.dispatch({ type: 'baggerSet', index: 3, len: 12 }); game.dispatch({ type: 'baggerToggle', index: 3 }); run(game, L, 80, true);
-  check(b.u >= 12 - 1e-6 && s.money === 0 && s.items.band < 100, 'ohne Geld: nimmt Band und Stützen aus dem Lager (Band ' + s.items.band + ' m, Stützen ' + s.items.stuetze + ')');
+  check(b.u >= 12 - 1e-6 && s.money === 0 && s.items.band < 100, 'ohne Geld: nimmt Band aus dem Lager (Band ' + s.items.band + ' m)');
 }
 { // Gebautes im Weg
   const { s, game, L } = mk();
   s.placed.push({ t: 'generator', x: X + 4, y: top, z: Z + 2, fuel: 50 }, { t: 'generator', x: X + 4.5, y: top, z: Z, fuel: 50 }, { t: 'generator', x: X + 4, y: top, z: Z - 2, fuel: 50 }, { t: 'trichter', x: X, y: top, z: Z + 8, yaw: 0, load: {} });
   s.items.bagger = 1; game.dispatch({ type: 'place', item: 'bagger', x: X, y: top, z: Z, yaw: 0 });
-  const b = s.placed[4]; game.dispatch({ type: 'baggerSet', index: 4, len: 30, band: false, prop: false }); game.dispatch({ type: 'baggerToggle', index: 4 }); run(game, L, 120, true);
+  const b = s.placed[4]; game.dispatch({ type: 'baggerSet', index: 4, len: 30, band: false }); game.dispatch({ type: 'baggerToggle', index: 4 }); run(game, L, 120, true);
   check(b.state === 'blocked' && b.u < 8, 'Gebautes im Weg: er hält an (' + b.state + ', ' + b.u + ' m, ' + b.t + ')');
 }
 done();

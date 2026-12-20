@@ -36,7 +36,7 @@ export function newState(seed, name) {
     v: 1, seed: seed >>> 0, name: name || 'Meine Mine',
     money: 0, day: 1, minute: 8 * 60,
     tools: ['haende'], tool: 'haende', containers: ['haende'], container: null, gear: [],
-    items: { leiter: 0, stuetze: 0, baustrahler: 0 }, placed: [], metres: 1, // belts and tracks are counted in metres
+    items: { leiter: 0, baustrahler: 0 }, placed: [], metres: 1, // belts and tracks are counted in metres
     conts: [], held: null, nextUid: 1, toolUp: {},   // container instances: { uid, id, where: 'hand'|'world', x,y,z,yaw, load }
     skills: { kraft: 0, ausdauer: 0, tragkraft: 0, laufen: 0, handel: 0, grabtempo: 0, zaehigkeit: 0, erzgespuer: 0, technik: 0, geologe: 0 },
     carry: {}, stamina: 100, health: 100,
@@ -79,7 +79,7 @@ export function applyPerks(n) {
   if (eq >= 3) { n.tools.push('presslufthammer'); n.items.generator = (n.items.generator || 0) + 1; }
   if (P.grundstueck) n.gear.push('grund1');
   const v = P.vorraete || 0;
-  if (v) { n.items.leiter += 10 * v; n.items.stuetze += 6 * v; n.items.grubenlampe = (n.items.grubenlampe || 0) + 4 * v; }
+  if (v) { n.items.leiter += 10 * v; n.items.grubenlampe = (n.items.grubenlampe || 0) + 4 * v; }
   if (n.tools.includes('spitzhacke')) n.gear.push('taschenlampe');
 }
 
@@ -87,6 +87,7 @@ export function applyPerks(n) {
 // size of the hole a strike leaves, relative to the tool values in the catalog (kg per strike are not affected)
 export const DIG_SIZE = { radius: 1.2, depth: 2 };
 const STATION_REFUND = 1500; // price of the former transfer station
+const PROP_REFUND = 6;       // price of the former timber prop
 export function normalizeState(s) {
   const d = newState(s.seed, s.name);
   // before 0.5.82 belts and tracks were bought as 2 m pieces (curves: 90°, r = 2 m) – now the stock is in metres
@@ -104,6 +105,11 @@ export function normalizeState(s) {
     s.stationRefund = { n, money: n * STATION_REFUND };
   }
   delete s.items.station; if (s.known) delete s.known.station;
+  // 0.5.200: cave-ins and timber props are gone – built and stored props are refunded (6 € each), the old cave cells are dropped
+  { const n = (s.items.stuetze || 0) + s.placed.filter((p) => p.t === 'stuetze').length;
+    if (n) { s.placed = s.placed.filter((p) => p.t !== 'stuetze'); s.money = Math.round((s.money + n * PROP_REFUND) * 100) / 100; }
+    delete s.items.stuetze; if (s.known) delete s.known.stuetze; delete s.cave;
+    for (const p of s.placed) if (p.t === 'bagger') { delete p.prop; delete p.np; } }
   for (const k in d.items) if (s.items[k] === undefined) s.items[k] = 0;
   for (const k in d.skills) if (s.skills[k] === undefined) s.skills[k] = 0;
   if (!s.toolUp) s.toolUp = {};
@@ -131,8 +137,6 @@ export function normalizeState(s) {
 
 const r3 = (v) => Math.round(v * 1000) / 1000;
 
-// cave-ins (0.5.107): only from 35 m depth and only in tunnels; 8 s warning; rubble fills part of the tunnel, built things and the player are never buried
-export const CAVE = { minDepth: 35, warn: 8 };
 
 export class Game {
   constructor(state, world) {
@@ -249,7 +253,7 @@ export class Game {
       }
     }
   }
-  // ---- tunnel excavator (0.5.111): digs a level / gently sloping tunnel, optionally lays belt + props behind itself ----
+  // ---- tunnel excavator (0.5.111): digs a level / gently sloping tunnel, optionally lays belt behind itself ----
   // u = metres driven (horizontal), slope = rise per metre (negative = down). The cutter sits 2 m ahead of the centre.
   baggerTick(dt) {
     const s = this.s;
@@ -289,37 +293,29 @@ export class Game {
       if (q === p || q.bg === p.id) continue;
       if (Math.hypot(q.x - cx, q.z - cz) < BAGGER.R + 1.0 && q.y < cy + BAGGER.R && q.y + 2.5 > cy - BAGGER.R) return 'blocked';
     }
-    // what has to be laid behind: belt pieces (2 m) up to the rear outlet, props every 5 m
+    // what has to be laid behind: belt pieces (2 m) up to the rear outlet
     const q1 = u1 - BAGGER.rear, lays = [];
-    let nb = p.nb || 0, np = p.np || 0, cost = 0;
-    const stockBand = s.items.band || 0, stockProp = s.items.stuetze || 0;
-    let useBand = 0, useProp = 0;
+    let nb = p.nb || 0, cost = 0;
+    const stockBand = s.items.band || 0;
+    let useBand = 0;
     while (p.band && q1 >= 2 * nb) {
       const c = 2 * nb + 1;
       lays.push({ t: 'band', x: ox + dx * c, y: oy + sl * c, z: oz + dz * c, yaw: p.yaw + Math.PI, h: -2 * sl, len: 2 });
       if (stockBand - useBand >= 2 - 0.001) useBand += 2; else cost += BAGGER.beltPer * 2;
       nb++;
     }
-    while (p.prop && u1 >= BAGGER.propAt + BAGGER.propEvery * np) {
-      const c = BAGGER.propAt + BAGGER.propEvery * np;
-      lays.push({ t: 'stuetze', x: ox + dx * c + Math.cos(p.yaw) * BAGGER.propSide, y: oy + sl * c, z: oz + dz * c - Math.sin(p.yaw) * BAGGER.propSide, yaw: 0, h: 0 });
-      if (stockProp - useProp >= 1 - 0.001) useProp += 1; else cost += BAGGER.propPrice;
-      np++;
-    }
     if (cost > s.money + 1e-6) return 'money';
     s.money = Math.round((s.money - cost) * 100) / 100;
     if (useBand) s.items.band = r1(stockBand - useBand);
-    if (useProp) s.items.stuetze = r1(stockProp - useProp);
     s.stats.baggerSpent = Math.round(((s.stats.baggerSpent || 0) + cost) * 100) / 100;
     for (const L of lays) {
       const o = { t: L.t, x: r3(L.x), y: r3(L.y), z: r3(L.z), yaw: r3(L.yaw), h: r3(L.h), bg: p.id };
       if (L.t === 'band') { o.len = 2; o.load = {}; if (Math.abs(L.len - 2) > 1e-3) o.len = L.len; }
       s.placed.push(o); this.emit({ type: 'placed', p: o, index: s.placed.length - 1 });
     }
-    p.nb = nb; p.np = np;
+    p.nb = nb;
     // dig
     w.dig(cx, cy, cz, BAGGER.R, 3); s.digs.push([r3(cx), r3(cy), r3(cz), BAGGER.R, 3]);
-    this.caveDug(cx, cy, cz, 1.0, mat);
     const kg = r3(BAGGER.kgStep * du / BAGGER.step);
     p.load[mat] = r3((p.load[mat] || 0) + kg);
     if (!s.stats.found) s.stats.found = {};
@@ -529,7 +525,6 @@ export class Game {
         if (cableAt(this.cableRuns, this.cablePoles, x, y, z, R)) return this.fail('cable');
         if (!this.world.dig(x, y, z, R, A)) return this.fail('nothing');
         s.digs.push([r3(x), r3(y), r3(z), R, r3(A)]);
-        this.caveDug(x, y, z, t.radius, mat);
         tg.load[mat] = r3((tg.load[mat] || 0) + kg);
         if (!s.stats.found) s.stats.found = {};
         if (!s.stats.found[mat]) { s.stats.found[mat] = 1; this.emit({ type: 'found', mat }); }
@@ -661,7 +656,7 @@ export class Game {
         if (p.t === 'lore' || p.t === 'lok') { p.id = 1 + Math.floor(Math.random() * 1e9); p.cp = []; if (p.t === 'lore') p.load = {}; }
         if (p.t === 'eimerzug') { p.by = 0; p.load = {}; if (cmd.item === 'elektrokran') p.el = 1; }
         if (p.t === 'becherwerk') { p.len = r3(cmd.len || 3); p.load = {}; }
-        if (p.t === 'bagger') { p.id = 1 + Math.floor(Math.random() * 1e9); p.ox = p.x; p.oy = p.y; p.oz = p.z; p.u = 0; p.len = 30; p.slope = 0; p.band = true; p.prop = true; p.on = false; p.acc = 0; p.nb = 0; p.np = 0; p.load = {}; }
+        if (p.t === 'bagger') { p.id = 1 + Math.floor(Math.random() * 1e9); p.ox = p.x; p.oy = p.y; p.oz = p.z; p.u = 0; p.len = 30; p.slope = 0; p.band = true; p.on = false; p.acc = 0; p.nb = 0; p.load = {}; }
         if (isSrad(p.t)) { sradInit(p, srChk, srOld); if (srOld) s.srPits = s.srPits.filter((o) => o !== srOld); }
         if (p.t === 'tbm') { p.ox = p.x; p.oy = p.y; p.oz = p.z; p.on = false; p.acc = 0; p.load = {}; }
         if (pole) { p.m = 1; p.x = pole.x; p.y = pole.y; p.z = pole.z; }
@@ -798,14 +793,13 @@ export class Game {
         this.emit({ type: 'hopperGate', shut: !!p.shut }); return { ok: true, shut: !!p.shut };
       }
       case 'baggerSet': {
-        // settings of the excavator: length (m), slope (rise per metre, only before it started), heading, belt / props on or off
+        // settings of the excavator: length (m), slope (rise per metre, only before it started), heading, belt on or off
         const p = s.placed[cmd.index]; if (!p || p.t !== 'bagger') return this.fail('invalid');
         const fresh = !(p.u > 0);
         if (cmd.len !== undefined) p.len = Math.max(Math.ceil((p.u || 0) + 1), Math.min(BAGGER.maxLen, Math.round(cmd.len)));
         if (cmd.slope !== undefined && fresh) p.slope = Math.max(-0.4, Math.min(0.4, cmd.slope));
         if (cmd.yaw !== undefined && fresh) p.yaw = r3(cmd.yaw);
         if (cmd.band !== undefined) p.band = !!cmd.band;
-        if (cmd.prop !== undefined) p.prop = !!cmd.prop;
         if (p.on && (p.u || 0) < p.len) p.state = 'run';
         return { ok: true, p };
       }
@@ -857,63 +851,6 @@ export class Game {
   }
 
   fail(reason, extra) { const r = { ok: false, reason, ...extra }; this.emit({ type: 'fail', ...r }); return r; }
-
-  // ---- cave-ins ----
-  // Digging under a ceiling makes the rock around unstable (per 2.5 m cell). Timber props within 3.2 m
-  // secure it. Soft ground gives way early, hard rock holds much longer.
-  caveLimit(mat) { const h = (MATERIALS[mat] || {}).hardness || 1; return h <= 2 ? 7 : h <= 5 ? 14 : h <= 8 ? 24 : 40; }
-  caveSupported(x, y, z) {
-    return this.s.placed.some((p) => p.t === 'stuetze' && Math.hypot(p.x - x, p.z - z) < 3.2 && y - p.y > -1.5 && y - p.y < (p.h || 2.4) + 1.5);
-  }
-  caveDug(x, y, z, R, mat) {
-    if (this.caveOn === false) return; // switched off in the settings
-    const w = this.world;
-    if (!w.ceilingAbove || !w.depthAt || w.depthAt(x, y, z) < CAVE.minDepth) return; // only from about 35 m down
-    if (!w.ceilingAbove(x, y + R + 0.1, z, 6)) return; // open pit: nothing can fall on you
-    const s = this.s; if (!s.cave) s.cave = {};
-    const key = Math.floor(x / 2.5) + ',' + Math.floor(y / 2.5) + ',' + Math.floor(z / 2.5);
-    const c = s.cave[key] || (s.cave[key] = { v: 0, x, y, z, mat, t: 0 });
-    c.v = r3(c.v + (R / 0.6) * (R / 0.6)); // (0.6: tools dig wider since 0.5.72 – same risk per strike as before) c.x = r3(x); c.y = r3(y); c.z = r3(z); c.mat = mat;
-  }
-  caveRoofed(c) { const w = this.world; return !w.ceilingAbove || !!w.ceilingAbove(c.x, c.y + 1.0, c.z, 6); }
-  // ceiling risk 0..1+ at a position (worst unsupported cell nearby)
-  caveRisk(x, y, z) {
-    let r = 0;
-    for (const k in this.s.cave || {}) {
-      const c = this.s.cave[k];
-      if (Math.abs(c.x - x) > 3.5 || Math.abs(c.z - z) > 3.5 || Math.abs(c.y - y) > 3) continue;
-      if (this.caveSupported(c.x, c.y, c.z) || !this.caveRoofed(c)) continue;
-      r = Math.max(r, c.v / this.caveLimit(c.mat));
-    }
-    return r;
-  }
-  caveTick(dt) {
-    const cave = this.s.cave; if (!cave || this.caveOn === false) return;
-    for (const k in cave) {
-      const c = cave[k];
-      // the rock above was dug away meanwhile (open pit now): nothing left to fall down
-      if (!this.caveRoofed(c)) { delete cave[k]; continue; }
-      if (this.caveSupported(c.x, c.y, c.z)) { c.t = 0; continue; }
-      const lim = this.caveLimit(c.mat);
-      if (c.v < lim) { c.t = 0; continue; }
-      if (this.world.depthAt && this.world.depthAt(c.x, c.y, c.z) < CAVE.minDepth) { delete cave[k]; continue; } // old cells near the surface
-      if (c.t === 0) this.emit({ type: 'caveWarn', x: c.x, y: c.y, z: c.z });
-      c.t += dt;
-      if (c.t >= CAVE.warn) {
-        // collapse: the ceiling above the dug spot comes down and fills part of the tunnel again (rubble to dig out)
-        const R = (MATERIALS[c.mat] || {}).hardness <= 2 ? 1.5 : 1.15;
-        const cy = c.y + 0.8;
-        // nobody gets buried: while the player stands under it, it only keeps creaking
-        const P = this.player;
-        if (P && Math.hypot(P.x - c.x, P.z - c.z) < R + 1.0 && P.y < cy + R + 0.5 && P.y + 1.9 > cy - R - 0.5) { c.t = CAVE.warn; if (!c.held) { c.held = 1; this.emit({ type: 'caveHold', x: c.x, y: c.y, z: c.z }); } continue; }
-        // built things stay intact: no rubble where something stands (the ceiling still comes down around it)
-        const blocked = this.s.placed.some((p) => p.t !== 'stuetze' && Math.hypot(p.x - c.x, p.z - c.z) < R + 1.2 && p.y < cy + R && p.y + 2.5 > cy - R);
-        if (!blocked && this.world.dig(c.x, cy, c.z, R, -3)) this.s.digs.push([c.x, r3(cy), c.z, R, -3]);
-        delete cave[k];
-        this.emit({ type: 'cavein', x: c.x, y: cy, z: c.z, R, spared: blocked });
-      }
-    }
-  }
 
   // find pieces (0.5.119): chance per kg of dug material (not per strike) -> a spoon finds rarely, a drill / excavator / TBM often
   findRoll(kg, depth, by = 'hand') {

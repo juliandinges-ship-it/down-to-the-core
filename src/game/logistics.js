@@ -23,7 +23,7 @@ export const LOGI = {
 export const BULK = new Set(['erde', 'lehm', 'feldstein', 'sand', 'kies', 'sandstein', 'schiefer', 'kalkstein', 'erzgestein', 'quarzgestein', 'granit', 'basalt', 'mantelgestein', 'kernschlacke']);
 
 // tunnel excavator (0.5.111): speed in m/s of tunnel, dig step in m, kg per step, cutter radius / reach, outlet 'rear' m behind the centre
-export const BAGGER = { speed: 0.2, step: 0.5, kgStep: 90, R: 1.45, reach: 2.0, rear: 1.6, cap: 600, maxLen: 200, beltPer: 30, propPrice: 6, propAt: 2.5, propEvery: 5, propSide: 1.15 };
+export const BAGGER = { speed: 0.2, step: 0.5, kgStep: 90, R: 1.45, reach: 2.0, rear: 1.6, cap: 600, maxLen: 200, beltPer: 30 };
 
 const sum = (L) => { let s = 0; for (const k in L) s += L[k]; return s; };
 const r3 = (v) => Math.round(v * 1000) / 1000;

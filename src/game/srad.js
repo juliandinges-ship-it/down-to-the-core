@@ -158,7 +158,7 @@ export function carve(grid, d) {
 }
 
 // small things that are left standing in the field are packed up into the inventory instead of stopping the machine
-export const SMALL = ['leiter', 'stuetze', 'grubenlampe', 'baustrahler'];
+export const SMALL = ['leiter', 'grubenlampe', 'baustrahler'];
 // nothing small may hang in the air: once the excavator has dug the ground away from under it, it goes back into the inventory
 export function collectLoose(game) {
   const s = game.s, w = game.world; if (!w.solidAt) return;

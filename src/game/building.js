@@ -23,7 +23,7 @@ const LIFT_EDGE = 1.15; // a belt leaving a lift top starts this far from the sh
 import { PLACEABLES as PL_ALL } from '../data/catalog.js';
 import { PortView, PORT_COL } from '../render/portview.js';
 import { M } from '../render/materials.js';
-const STATIC_TYPES = new Set(['band', 'becherwerk', 'trichter', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3', 'pumpe', 'generator', 'verteiler', 'strommast', 'akku', 'geothermie', 'stuetze', 'leiter', 'grubenlampe']); // (baustrahler not: its light hangs on the lamp head part)
+const STATIC_TYPES = new Set(['band', 'becherwerk', 'trichter', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3', 'pumpe', 'generator', 'verteiler', 'strommast', 'akku', 'geothermie', 'leiter', 'grubenlampe']); // (baustrahler not: its light hangs on the lamp head part)
 // flat or small pieces: no shadow (each caster is drawn once more per shadow cascade)
 const CABLE_H = { generator: 0.6, windrad: 0.8, solar: 0.4, akku: 1.4, geothermie: 1.6 };
 const NO_SHADOW = new Set(['band', 'gleis', 'gleis_kurve', 'grubenlampe', 'leiter']);
@@ -167,7 +167,6 @@ export class Builder {
     if (NO_SHADOW.has(p.t)) for (const m of node.getChildMeshes(false)) removeCaster(m);
     const o = { node, light: null, collider: null, p, J, jSig: p.t === 'band' ? JSON.stringify(J) : '', legSig: legs ? legs.map((l) => l.len).join(',') : '' };
     for (const m of node.getChildMeshes(false)) m.dttcObj = o; // for aiming at placed objects
-    if (p.t === 'stuetze') { o.collider = deviceHit(p); this.col.push(o.collider); }
     if (p.t === 'tbm') { const y0 = p.oy ?? p.y; o.collider = { x: p.x, z: p.z, r: 1.4, minY: y0 - 0.5, maxY: y0 + 3.7, prop: true }; this.col.push(o.collider);
       const c = Math.cos(p.yaw), sn = Math.sin(p.yaw); // the legs of the start frame
       o.colliders = [[-1.75, -0.8], [1.75, -0.8], [-1.75, 0.8], [1.75, 0.8]].map(([a, b]) => ({ x: p.x + a * c + b * sn, z: p.z - a * sn + b * c, r: 0.12, minY: y0 - 0.5, maxY: y0 + 2.5, prop: true }));
@@ -302,10 +301,6 @@ export class Builder {
     if (ROUTE.has(it.id)) return this.updateRoute(it, aim, camYaw, px, py, pz);
     let h = 0;
     const crane = it.id === 'eimerzug' || it.id === 'elektrokran', el = it.id === 'elektrokran';
-    if (it.id === 'stuetze') {
-      const up = this.grid.raycast(aim.x, aim.y + 0.08, aim.z, 0, 1, 0, 3.2, 0.04);
-      h = up ? Math.max(1.0, up.t + 0.08) : 2.4;
-    }
     let yaw = it.id === 'leiter' ? camYaw : crane ? camYaw - Math.PI / 2 + this.rot : camYaw + this.rot;
     let onPole = null;
     if (it.id === 'verteiler') {
@@ -367,7 +362,7 @@ export class Builder {
     const need = it.id === 'becherwerk' ? 3 : 1;
     this.valid = floor && reach && own && free && count >= need - 0.051 && liftShaft && depthOk && legsOk && standOk && !bwFail && !windClose;
     this.reason = windClose ? 'windClose' : count <= 0 ? 'noItem' : count < need - 0.051 ? 'noMetres' : !own ? 'buildArea' : !liftShaft ? 'noShaft' : !depthOk ? ((it.id === 'windrad' || it.id === 'solar') ? 'onlySurface' : 'tooShallow') : !floor ? 'notFloor' : !legsOk ? 'noLegs' : !standOk ? 'noStand' : bwFail ? bwFail : !reach ? 'tooFar' : !free ? 'occupied' : '';
-    if (!this.ghost || this.ghostType !== it.id || !!this.ghostM !== !!onPole || ((it.id === 'stuetze' || it.id === 'becherwerk' || it.id === 'trichter') && Math.abs(this.ghostH - h) > 0.05)) {
+    if (!this.ghost || this.ghostType !== it.id || !!this.ghostM !== !!onPole || ((it.id === 'becherwerk' || it.id === 'trichter') && Math.abs(this.ghostH - h) > 0.05)) {
       this.clearGhost();
       this.ghost = buildPlaceable(this.scene, it.id, { ghostMat: this.ghostOk, h, lg: it.id === 'trichter' ? lgS : undefined, len: it.id === 'becherwerk' ? bwLen : undefined, m: onPole ? 1 : 0 });
       this.ghostType = it.id; this.ghostH = h; this.ghostM = !!onPole;

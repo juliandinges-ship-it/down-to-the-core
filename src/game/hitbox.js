@@ -31,7 +31,6 @@ export const HIT = {
   verteiler:  { r: 0.18, h: 1.34 },
   strommast:  { r: 0.17, h: 4.37 },
   windrad:    { r: 0.5, h: 10 },                   // Turm; die Rotorblätter hängen hoch darüber
-  stuetze:    { r: 0.12, h: 2.2 },                 // ein mittiger Pfosten mit Kappe oben
 };
 // Hitbox für ein platziertes Gerät p (oder null)
 export function deviceHit(p, y0 = p.y) {

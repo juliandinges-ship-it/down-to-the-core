@@ -97,8 +97,6 @@ export const samplesReady = (name) => !!sampleBuf[name];
 
 export const sfx = {
   drill() { if (playSample('drill', 0.6, 1, 0.08)) return; burst({ dur: 0.3, freq: 2400, q: 2.5, gain: 0.22, type: 'bandpass' }); burst({ dur: 0.25, freq: 600, q: 1, gain: 0.25 }); },
-  creak() { burst({ dur: 0.9, freq: 180, q: 6, gain: 0.35, type: 'bandpass', attack: 0.2, pitchDrop: 0.7 }); setTimeout(() => burst({ dur: 0.5, freq: 3000, q: 0.5, gain: 0.06, type: 'highpass', attack: 0.1 }), 400); },
-  rumble() { burst({ dur: 1.8, freq: 120, q: 0.7, gain: 0.9, attack: 0.05, pitchDrop: 0.5 }); burst({ dur: 1.2, freq: 900, q: 0.5, gain: 0.25, attack: 0.1 }); },
   liftClunk() { burst({ dur: 0.22, freq: 260, q: 1.4, gain: 0.4, pitchDrop: 0.6 }); tone(140, 0.12, 0.06, 'square'); },
   dig(mat) {
     if (playSample('dig', 0.7, mat === 'lehm' ? 0.9 : mat === 'feldstein' ? 1.1 : 1)) return;

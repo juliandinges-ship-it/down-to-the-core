@@ -30,7 +30,7 @@ import { loadDriver } from './render/fahrer.js';
 import { makeShadowFilter } from './render/schatten.js';
 import { skipDarkLights, drawOrder } from './render/spar.js';
 import { boardDeck, nearLadder } from './render/sraddeck.js';
-import { Game, newState, normalizeState, prestigeState, CAVE } from './game/game.js';
+import { Game, newState, normalizeState, prestigeState } from './game/game.js';
 import { carve, SRAD, isSrad, liftSpot, liftEnds, liftPath, safeSpot } from './game/srad.js';
 import { migrateLocal, listSlots, loadSlot, saveSlot, deleteSlot, exportSlot, importFile, lastSlot, SLOTS } from './core/storage.js';
 import { TOOLS, MATERIALS, PLACEABLES, CONTAINERS, GOALS, regionAt, REGIONS } from './data/catalog.js';
@@ -50,11 +50,10 @@ const smooth = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a
 
 // ---------- settings & saves ----------
 function loadSettings() {
-  const d = { v: 3, sens: 1, invertY: false, dynRes: true, shadows: true, quality: 'hoch', volume: 0.6, showFps: true, tutorial: true, lang: 'de', caveins: true, tips: true, view: 'fp', fov: 60, padSens: 1, padDead: 0.18, sfx: true, music: true };
+  const d = { v: 3, sens: 1, invertY: false, dynRes: true, shadows: true, quality: 'hoch', volume: 0.6, showFps: true, tutorial: true, lang: 'de', tips: true, view: 'fp', fov: 60, padSens: 1, padDead: 0.18, sfx: true, music: true };
   try {
     const o = JSON.parse(localStorage.getItem('dttc_settings') || '{}');
     if (!o.v) { delete o.quality; } // v0.1 defaulted to 'ultra' (too slow) -> new default 'hoch'
-    if ((o.v || 0) < 3 && o.v) { o.caveins = true; o.caveNews = 1; } // 0.5.107: reworked cave-ins are on again (switchable in the menu)
     Object.assign(d, o, { v: 3 });
   } catch (e) { /* ignore */ }
   d.save = () => { try { const { save, ...rest } = d; localStorage.setItem('dttc_settings', JSON.stringify(rest)); } catch (e) { /* ignore */ } };
@@ -368,7 +367,6 @@ async function buildGame(state) {
     insideProperty: (x, z) => gen.insideProperty(x, z),
     canBuild: (x, z) => Math.hypot(x, z) < 140, // building is allowed around the property too (digging only on it)
     depthAt: (x, y, z) => grid.heightAt(x, z) - y,
-    ceilingAbove: (x, y, z, max) => !!grid.raycast(x, y, z, 0, 1, 0, max, 0.1),
     undermines: (x, y, z, R, a) => builder.undermines(x, y, z, R, a),
     sellPit: { x: LAYOUT.sellPit.x, y: grid.heightAt(LAYOUT.sellPit.x, LAYOUT.sellPit.z), z: LAYOUT.sellPit.z },
   };
@@ -514,7 +512,7 @@ async function buildGame(state) {
   const storeLine = (p, nm) => { const whole = (v) => `${Math.round(v).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE')} kg`, L = p.load || {}, kg = loadSum(L), cap = capOf(p), top = Object.keys(L).filter((m) => L[m] >= 0.5).sort((a, b) => L[b] - L[a]);
     return `${nm}: ${whole(kg)} / ${whole(cap)} (${Math.round(kg / cap * 100)} %)${top.length ? ' · ' + top.slice(0, 3).map((m) => `${tn(MATERIALS[m] ? MATERIALS[m].name : { de: m, en: m })}${top.length > 1 ? ' ' + whole(L[m]) : ''}`).join(', ') + (top.length > 3 ? ' …' : '') : ''} · ${p.shut ? t('gateShut') : t('gateOpenState')}`; };
   // position in front of the player on the ground (for putting containers down)
-  let wasClimbing = false, darkNow = false, liftWasMoving = false, camShake = 0, caveT = 0, caveRiskNow = 0, cableT = 0, machSndT = 0, lastHz = null, hzWarnT = 0, waterPlane = null;
+  let wasClimbing = false, darkNow = false, liftWasMoving = false, cableT = 0, machSndT = 0, lastHz = null, hzWarnT = 0, waterPlane = null;
   const frontSpot = (dist) => {
     const x = ctrl.x + Math.sin(camera.yaw) * dist, z = ctrl.z + Math.cos(camera.yaw) * dist;
     return { x, y: contViews.groundY(x, ctrl.y + 0.6, z), z, yaw: camera.yaw };
@@ -522,8 +520,6 @@ async function buildGame(state) {
   const scaleNear = () => contViews.near(LAYOUT.buyerScale.x, LAYOUT.buyerScale.z, 7);
   let warnT = 0;
   let flashlight = false;
-  const caveWarns = []; // creaking ceilings (8 s warning): dust trickles down, it creaks every ~1.6 s
-  if (settings.caveNews) { delete settings.caveNews; settings.save(); setTimeout(() => ui.toast(t('caveNews'), 'good'), 5000); }
   game.on((ev) => {
     if (ev.type === 'placed') { builder.onPlaced(ev.p); sfx.click(); }
     if (ev.type === 'autoSold') { autoSoldAcc += ev.total; }
@@ -531,16 +527,6 @@ async function buildGame(state) {
     if (ev.type === 'refueled') { ui.toast(`${t('refuel')}: +${fmtKg(ev.kg)} → ${fmtKg(ev.fuel)}`, 'good'); sfx.click(); }
     if (ev.type === 'unplaced') { builder.onUnplaced(ev.index); const nm = tn(PLACEABLES.find((x) => x.id === ev.p.t).name); ui.toast(ev.auto ? `${nm} ${t('returned')}` : `${t('pickedUp')}: ${nm}`, ev.auto ? '' : 'good'); }
     if (ev.type === 'container') { const c = CONTAINERS.find((x) => x.id === ev.id); ui.toast(`${t('containerNow')}: ${tn(c.name)}`); }
-    if (ev.type === 'caveWarn') {
-      caveWarns.push({ x: ev.x, y: ev.y, z: ev.z, t: 0, k: 0 });
-      if (Math.hypot(ev.x - ctrl.x, ev.z - ctrl.z) < 14 && Math.abs(ev.y - ctrl.y) < 10) { ui.toast(t('caveWarn'), 'bad'); sfx.creak(); }
-    }
-    if (ev.type === 'caveHold' && Math.hypot(ev.x - ctrl.x, ev.z - ctrl.z) < 6) ui.toast(t('caveHold'), 'bad');
-    if (ev.type === 'cavein') {
-      for (let i = caveWarns.length - 1; i >= 0; i--) if (Math.hypot(caveWarns[i].x - ev.x, caveWarns[i].z - ev.z) < 0.5) caveWarns.splice(i, 1);
-      const d = Math.hypot(ev.x - ctrl.x, ev.y - (ctrl.y + 0.9), ev.z - ctrl.z);
-      if (d < 20) { sfx.rumble(); camShake = 0.6; ui.toast(ev.spared ? t('caveInSpared') : t('caveIn'), 'bad'); }
-    }
   });
   const act = (cmd) => {
     if (cmd.type === 'buyContainer') {
@@ -630,7 +616,7 @@ async function buildGame(state) {
       const a = mapAxis === 'x' ? p.x : p.z, d = grid.heightAt(p.x, p.z) - p.y;
       if (p.t === 'aufzug') objs.push({ t: 'aufzug', a, d, d2: d - (o.lift ? o.lift.bottom : 0) });
       else if (p.t === 'gleis' || p.t === 'gleis_kurve') objs.push({ t: 'gleis', a, d });
-      else if (!['leiter', 'stuetze', 'grubenlampe', 'baustrahler', 'verteiler', 'strommast'].includes(p.t)) objs.push({ t: p.t, a, d, c: ['generator', 'windrad', 'solar', 'akku', 'geothermie'].includes(p.t) ? '#7be07b' : '#e0a21a' });
+      else if (!['leiter', 'grubenlampe', 'baustrahler', 'verteiler', 'strommast'].includes(p.t)) objs.push({ t: p.t, a, d, c: ['generator', 'windrad', 'solar', 'akku', 'geothermie'].includes(p.t) ? '#7be07b' : '#e0a21a' });
     }
     input.unlock();
     ui.openMap({ dug, objs, regions: REGIONS, axis: mapAxis, player: { a: mapAxis === 'x' ? ctrl.x : ctrl.z, d: grid.heightAt(ctrl.x, ctrl.z) - ctrl.y }, swap: () => { mapAxis = mapAxis === 'x' ? 'z' : 'x'; openMap(); } }, relockAfterClose);
@@ -833,8 +819,6 @@ async function buildGame(state) {
       if (ev.land > 11.5) { s.health -= (ev.land - 11.5) * 9 * game.toughMul(); ui.toast(settings.lang === 'en' ? 'Ouch!' : 'Autsch!', 'bad'); }
     }
     s.health = Math.min(100, s.health + 1.5 * dt);
-    game.caveOn = !!settings.caveins;
-    if (playing) game.caveTick(dt);
     {
       const dNow = Math.max(0, grid.heightAt(ctrl.x, ctrl.z) - ctrl.y);
       lastHz = game.hazardTick(dt, ctrl.x, ctrl.y, ctrl.z, dNow);
@@ -854,22 +838,7 @@ async function buildGame(state) {
       waterPlane.isVisible = (s.haz && s.haz.water > 0.05);
       if (waterPlane.isVisible) waterPlane.position.y = lastHz.waterY;
     }
-    caveT -= dt; if (caveT <= 0) { caveT = 0.4; caveRiskNow = settings.caveins ? game.caveRisk(ctrl.x, ctrl.y + 1, ctrl.z) : 0; }
     game.player = { x: ctrl.x, y: ctrl.y, z: ctrl.z };
-    for (let i = caveWarns.length - 1; i >= 0; i--) {
-      const w = caveWarns[i]; w.t += dt;
-      if (w.t > 30) { caveWarns.splice(i, 1); continue; }
-      if (w.t >= w.k * 1.6) {
-        w.k++;
-        const dd = Math.hypot(w.x - ctrl.x, w.z - ctrl.z);
-        if (dd < 14 && Math.abs(w.y - ctrl.y) < 10) {
-          if (w.k > 1) sfx.creak();
-          const top = grid.raycast(w.x, w.y + 0.5, w.z, 0, 1, 0, 6, 0.1);
-          dust.emitter = V3(w.x, top ? top.y - 0.1 : w.y + 2, w.z); dust.color1 = new BABYLON.Color4(0.55, 0.5, 0.44, 0.35); dust.color2 = new BABYLON.Color4(0.5, 0.46, 0.4, 0.2); dust.colorDead = new BABYLON.Color4(0.5, 0.46, 0.4, 0);
-          dust.manualEmitCount = 10; if (dd < 6) camShake = Math.max(camShake, 0.12);
-        }
-      }
-    }
     if (s.health <= 0 || ctrl.y < -3010) {
       const items = { ...s.carry };
       game.dispatch({ type: 'die', x: ctrl.x, y: ctrl.y, z: ctrl.z });
@@ -905,7 +874,6 @@ async function buildGame(state) {
       rig.barrowDropReady = false; rig.barrowAnim = null;
     }
     camera.update(dt, ctrl.x, ctrl.y, ctrl.z);
-    if (camShake > 0) { camShake = Math.max(0, camShake - dt); const a = camShake * 0.12; camera.cam.position.x += (Math.random() - 0.5) * a; camera.cam.position.y += (Math.random() - 0.5) * a; }
 
     // --- aiming & digging ---
     const cp = camera.cam.position, fw = camera.fwd;
@@ -1218,14 +1186,6 @@ async function buildGame(state) {
       }
     }
     if (darkNow && !flashlight && !builder.active) pr.push([K('lamp'), s.gear.includes('taschenlampe') ? t('lampHint') : t('lampBuy')]);
-    // looking up at a tunnel ceiling: how stable is it?
-    if (settings.caveins && aim && aim.n && aim.n[1] < -0.6 && aim.dist < 7 && !builder.active && game.world.ceilingAbove) {
-      const deep = game.world.depthAt(aim.x, aim.y, aim.z) >= CAVE.minDepth;
-      const sup = game.caveSupported(aim.x, aim.y - 1.5, aim.z), risk = deep ? game.caveRisk(aim.x, aim.y - 1.2, aim.z) : 0;
-      const hard = (MATERIALS[aim.mat] || {}).hardness || 1;
-      const txt = !deep ? t('ceilShallow') : sup ? t('ceilSafe') : risk >= 1 ? t('ceilBad') : risk > 0.55 ? t('ceilWeak') : t('ceilOk') + ` · ${Math.round(100 - risk * 100)} %`;
-      pr.push([risk >= 1 && !sup ? '⚠' : '⛰', `${t('ceilAim')}: ${txt}${deep && !sup ? ` · ${tn(MATERIALS[aim.mat] ? MATERIALS[aim.mat].name : { de: aim.mat, en: aim.mat })} (${hard <= 2 ? (settings.lang === 'en' ? 'soft' : 'weich') : hard <= 5 ? (settings.lang === 'en' ? 'medium' : 'mittel') : (settings.lang === 'en' ? 'hard' : 'hart')})` : ''}`]);
-    }
     // aiming at a belt / merger / splitter / storage / furnace: throughput, fill level and what is wrong (0.5.110)
     if (!builder.active && !srDeck && builder.hoverIndex >= 0 && s.placed[builder.hoverIndex]) {
       const hp = s.placed[builder.hoverIndex];
@@ -1351,7 +1311,7 @@ async function buildGame(state) {
     if (hudT <= 0) {
       hudT = 0.1;
       ui.stopLines(stopWatch.active(state.placed).map(stopText));
-      ui.updateHUD({ name: s.name, money: s.money, minute: s.minute, day: s.day, depth, region: tn(regionAt(depth).name) + (lastHz && lastHz.inWater > 0 ? ` · ${t('water')}` : '') + (lastHz && lastHz.gasZone ? ` · ${t('air')} ${Math.round(lastHz.air * 100)} %` : '') + (lastHz && lastHz.hotZone ? ` · ${Math.round(lastHz.temp)} °C` : '') + (caveRiskNow > 0.05 ? ` · ${t('ceiling')} ${caveRiskNow >= 1 ? '⚠ ' + t('ceilingBad') : caveRiskNow > 0.65 ? t('ceilingWeak') : Math.round(100 - caveRiskNow * 100) + ' %'}` : ''), tool, container: cont, carried, capacity: tgCap, stamina: s.stamina, maxStamina: game.maxStamina(), health: s.health });
+      ui.updateHUD({ name: s.name, money: s.money, minute: s.minute, day: s.day, depth, region: tn(regionAt(depth).name) + (lastHz && lastHz.inWater > 0 ? ` · ${t('water')}` : '') + (lastHz && lastHz.gasZone ? ` · ${t('air')} ${Math.round(lastHz.air * 100)} %` : '') + (lastHz && lastHz.hotZone ? ` · ${Math.round(lastHz.temp)} °C` : ''), tool, container: cont, carried, capacity: tgCap, stamina: s.stamina, maxStamina: game.maxStamina(), health: s.health });
       { const g = game.goal(); const gi = s.goal + 1;
         ui.tutorial(settings.tutorial ? (g ? `${t('goal')} ${gi}/${GOALS.length}: ${tn(g.text)}${g.reward ? ` · ${t('reward')} ${eur(g.reward)}` : ''}` : t('goalsAllDone')) : null); }
     }

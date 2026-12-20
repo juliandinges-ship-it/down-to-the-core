@@ -5,7 +5,7 @@ import { addCaster } from './geo.js';
 export const MODEL_FILES = [
   'werkzeug_loeffel', 'werkzeug_kinderschaufel', 'werkzeug_gartenschaufel', 'werkzeug_schaufel', 'werkzeug_spaten', 'werkzeug_spitzhacke',
   'eimer_klein', 'eimer_gross',
-  'bauteil_leiter', 'bauteil_stuetze', 'bauteil_baustrahler',
+  'bauteil_leiter', 'bauteil_baustrahler',
   'deko_palette', 'deko_holzkiste', 'deko_sack', 'deko_sackstapel', 'deko_fass', 'deko_werkbank', 'deko_bauzaun', 'deko_plattformwaage',
 ];
 

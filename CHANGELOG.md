@@ -27,6 +27,13 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.200 – Einstürze und Holzstützen entfernt
+- **Keine Einstürze mehr:** Tunnel und Stollen halten, auch tief unten. Warnungen, Knarren, Staub, Kamerawackeln, die Decken-Anzeige beim Hinaufschauen und die Einstellung „Einstürze“ sind weg
+- **Holzstützen gibt es nicht mehr** (sie dienten nur dazu). Gebaute und eingelagerte Stützen in alten Spielständen werden beim Laden mit je 6 € erstattet. Alte Einsturz-Daten werden aus dem Spielstand entfernt
+- **Tunnelbagger** legt nur noch Förderband dahinter (30 €/m), die Einstellung „Holzstützen“ entfällt. Der Neustart-Bonus „Vorräte“ gibt jetzt 10 Leitern und 4 Grubenlampen je Stufe
+- Das macht lange Spielstände schneller: der Einsturz-Rechenaufwand wuchs vorher mit jeder gegrabenen Stelle (im Langzeittest nach 12 Spielstunden ca. 8 ms pro Bild)
+- Getestet: alle 97 Simulationstests, alle 25 Browser-Smoke-Tests (mit Attrappe statt echter Grafik). Neuer Test `einstuerze_weg.test.mjs` für die Umstellung alter Spielstände
+
 ### 0.5.199 – Förderband und Schwerlastband getrennt
 - **Bandtypen verbinden sich nicht mehr direkt:** Ein Förderband liefert nicht mehr in ein Schwerlastband und umgekehrt – dazwischen muss ein Trichter. Gleicher Typ verbindet sich wie bisher
 - Beim Bauen rastet der Start eines neuen Bands nur am Ende eines Bands **desselben Typs** ein, und beim Ziel dockt es nur an Bänder desselben Typs an. Die Nähte/Bögen zwischen verschiedenen Typen werden nicht mehr als verbunden gezeichnet
