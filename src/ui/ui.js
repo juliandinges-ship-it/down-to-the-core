@@ -4,7 +4,7 @@ import { icon } from './icons.js';
 import { WERT, FINDS, RARITY } from '../data/fundstuecke.js';
 import { ACHIEVEMENTS, ACH_SORTED, CATS, TIERS } from '../data/achievements.js';
 import { VERSION } from '../version.js';
-import { TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, BUILD_GROUPS, isUpgradeGear, skillPrice, TOOL_UP, toolUpPrice, PERKS, PRESTIGE_DEPTH } from '../data/catalog.js';
+import { TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, BUILD_GROUPS, isUpgradeGear, skillPrice, TOOL_UP, toolUpPrice, PERKS, PRESTIGE_DEPTH, REGIONS, CORE_DEPTH, coreProgress } from '../data/catalog.js';
 import { SRAD, SR, planOf } from '../game/srad.js';
 import { prestigeDraft, buyPerk } from '../game/game.js';
 import { BINDING_ORDER, PAD_ORDER, PAD_BUTTONS } from '../core/input.js';
@@ -70,7 +70,7 @@ export class UI {
     root.innerHTML = `
       <div id="hud" class="hidden">
         <div class="hud-tl"><div class="mine-name"></div><div class="money"></div></div>
-        <div class="hud-tr"><div class="clock"></div><div class="depth"></div></div>
+        <div class="hud-tr"><div class="clock"></div><div class="depth"></div><div class="coreprog hidden"><div class="cp-txt"></div><div class="cp-bar"><i></i></div></div></div>
         <div id="tutorial" class="hidden"></div>
         <div class="crosshair"><span></span></div>
         <div id="target"></div>
@@ -92,6 +92,8 @@ export class UI {
       <div id="tipcard" class="hidden"></div>
       <div id="overlay" class="hidden"></div>`;
     this.hud = $('#hud', root); this.overlay = $('#overlay', root);
+    // region borders as little ticks on the core progress bar
+    const cb = $('.cp-bar', this.hud); if (cb) for (const r of REGIONS.slice(0, -1)) { const k = document.createElement('b'); k.style.left = (r.to / CORE_DEPTH * 100) + '%'; cb.appendChild(k); }
   }
 
   showHUD(v) { this.hud.classList.toggle('hidden', !v); }
@@ -102,6 +104,7 @@ export class UI {
     const hh = Math.floor(d.minute / 60), mm = Math.floor(d.minute % 60);
     $('.clock', this.hud).innerHTML = `<b>${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}</b> · ${t('day')} ${d.day}`;
     $('.depth', this.hud).textContent = `${t('depth')} ${d.depth.toFixed(1).replace('.', getLang() === 'de' ? ',' : '.')} m${d.region ? ' · ' + d.region : ''}`;
+    this.coreProgress(d.maxDepth);
     if (this._tool !== d.tool.id) { this._tool = d.tool.id; $('.ticon', this.hud).innerHTML = icon(d.tool.id); $('.tname', this.hud).textContent = tn(d.tool.name); }
     $('.tsub', this.hud).textContent = `${tn(d.container.name)} · ${d.tool.kg.toLocaleString(getLang() === 'de' ? 'de-DE' : 'en-US')} ${t('perDig')}`;
     const bar = (cls, label, v, max, txt) => { const b = $('.bar.' + cls, this.hud); $('label', b).textContent = `${label} ${txt}`; $('i', b).style.width = Math.max(0, Math.min(100, v / max * 100)) + '%'; };
@@ -111,6 +114,17 @@ export class UI {
     $('.bar.carry', this.hud).classList.toggle('full', d.carried >= d.capacity - 0.001);
   }
 
+  // progress bar towards the earth's core (shows after the first metres of depth; best depth reached counts)
+  coreProgress(maxDepth) {
+    const box = $('.coreprog', this.hud); if (!box) return;
+    const show = (maxDepth || 0) >= 3; box.classList.toggle('hidden', !show); if (!show) return;
+    const P = coreProgress(maxDepth), de = getLang() === 'de', f = (v) => Math.round(v).toLocaleString(de ? 'de-DE' : 'en-US');
+    const key = Math.round(P.pct * 20) + (de ? 'd' : 'e') + (P.next ? P.next.name.de : '') + Math.round(P.depth);
+    if (this._cp === key) return; this._cp = key;
+    const pct = P.pct < 10 ? P.pct.toFixed(1).replace('.', de ? ',' : '.') : String(Math.round(P.pct));
+    $('.cp-txt', box).textContent = P.reached ? (de ? 'Erdkern erreicht!' : 'Core reached!') : `${de ? 'Erdkern' : 'Core'} ${pct} % · ${f(P.depth)} / ${f(CORE_DEPTH)} m` + (P.next && P.index < REGIONS.length - 1 ? ` · ${de ? 'nächste Schicht in' : 'next layer in'} ${f(P.next.left)} m` : '');
+    $('.cp-bar i', box).style.width = P.pct + '%';
+  }
   // build mode crosshair (0.5.129): a square frame with corners instead of the dot; 'ok' green, 'bad' red, 'idle' grey, 'dock' cyan
   crossBuild(mode) {
     const c = $('.crosshair', this.hud); if (!c || c.dataset.bm === String(mode)) return; c.dataset.bm = String(mode);

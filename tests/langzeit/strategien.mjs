@@ -28,7 +28,7 @@ const now = () => performance.now();
 // ---------- Welt wie im Spiel ----------
 const gen = makeGenerator(WORLD), grid = new VoxelGrid(gen), Y0 = grid.heightAt(0, 0);
 const world = {
-  dig: (x, y, z, R, a) => !!grid.dig(x, y, z, R, a), carve: (d) => carve(grid, d), solidAt: (x, y, z) => grid.solid(x, y, z),
+  dig: (x, y, z, R, a) => !!grid.dig(x, y, z, R, a), removedFrac: (x, y, z, R, a, st) => grid.removedFraction(x, y, z, R, a, st), carve: (d) => carve(grid, d), solidAt: (x, y, z) => grid.solid(x, y, z),
   groundAt: (x, z) => { const r = grid.raycast(x, 4.9, z, 0, -1, 0, 400, 0.25); return r ? r.y : grid.heightAt(x, z); },
   property: LAYOUT.property, materialAt: (x, y, z) => gen.materialAt(x, y, z, grid.heightAt(x, z)),
   insideProperty: (x, z) => gen.insideProperty(x, z), canBuild: (x, z) => Math.hypot(x, z) < 140,

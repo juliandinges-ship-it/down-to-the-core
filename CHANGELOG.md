@@ -27,6 +27,11 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.202 – Bagger zahlt nur für wirklich entfernten Fels + Fortschrittsanzeige zum Erdkern
+- **Tunnelbagger (Variante A):** Der Ertrag je Schritt hängt jetzt davon ab, wie viel **neuer** Fels wirklich entfernt wird (`VoxelGrid.removedFraction`). Erster Durchgang durch unberührten Fels: voller Ertrag (≈ 98 %), zweiter Durchgang durch denselben Stollen nur noch rund ein Drittel (er weitet nur auf), dritter nur noch wenig, ab dem fünften praktisch nichts. Ein neuer Stollen daneben zahlt wieder voll. Wer an der Oberfläche beginnt, bekommt am Anfang weniger, weil die Fräse dort teils Luft schneidet; steiler Start (Gefälle −0,4) lohnt sich also. Ohne Fels im Bereich (z. B. jenseits des Geländeblocks) gibt es nichts.
+- **Fortschrittsanzeige zum Erdkern** oben rechts im Bild: Balken mit Strichen an den Schichtgrenzen, Text „Erdkern 50 % · 1.500 / 3.000 m · nächste Schicht in 500 m“. Zählt die tiefste erreichte Stelle (nicht die aktuelle Position), erscheint ab 3 m Tiefe. Der Tipp-Kasten rutscht dafür etwas nach unten.
+- Tests: neu `bagger_ertrag.test.mjs`, `kernfortschritt.test.mjs`, `tests/browser/smoke_kern.py`; `bagger.test.mjs` auf steileren Stollen (−0,4) und anderen Startpunkt umgestellt.
+
 ### 0.5.201 – Langzeit-Testskripte ins Projekt
 - **Neu im Repo (nur Entwicklung, nicht im Spiel):** `tests/langzeit/langzeit.mjs` (Bot spielt viele Spieltage, prüft Materialbilanz, Speicher, Autosave, Wasser/Luft), `tests/langzeit/strategien.mjs` (Bot mit Strategie-Profilen: anfang, nurhand, tbm, baggerfarm, bagger_tief, srad, srad_schwer, leerlauf) und `tests/langzeit/browser_dauerlauf.py` (echte Babylon-Engine im Browser).
 - Aufruf: `npm run langzeit` (2 Spieltage, ca. 10 s) bzw. `PROFIL=tbm npm run strategien`. Gehört **nicht** zu `npm test`.

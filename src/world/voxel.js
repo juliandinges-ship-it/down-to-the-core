@@ -10,6 +10,8 @@ const EDGES = [0, 1, 2, 3, 4, 5, 6, 7, 0, 2, 1, 3, 4, 6, 5, 7, 0, 4, 1, 5, 2, 6,
 const P = 16, PM = 15;
 const b64 = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 4096) s += String.fromCharCode.apply(null, bytes.slice(i, i + 4096)); return (typeof btoa === 'function' ? btoa(s) : Buffer.from(s, 'binary').toString('base64')); };
 const unb64 = (str) => { const s = typeof atob === 'function' ? atob(str) : Buffer.from(str, 'base64').toString('binary'); const a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; };
+// how "solid" a density value counts for yield measuring (anything more than 0.25 m below a surface is fully solid)
+const occ = (v) => (v <= 0 ? 0 : v >= 0.25 ? 1 : v * 4);
 export class VoxelGrid {
   constructor(gen) {
     const R = REGION;
@@ -193,6 +195,40 @@ export class VoxelGrid {
       }
     }
     return changed ? { i0, i1, j0, j1, k0, k1 } : null;
+  }
+
+  // How much of a bucket-wheel/tunnel dig step is NEW rock (0..1)? 1 = as much as a step through untouched ground,
+  // 0 = the cutter only passes through already dug air. Measured before dig() on the same arguments.
+  // step = distance to the previous cutter position (the previous dig sphere overlaps the new one).
+  removedFraction(cx, cy, cz, R, amount, step) {
+    const vs = this.vs;
+    const i0 = Math.max(0, Math.floor((cx - R - this.x0) / vs)), i1 = Math.min(this.nx, Math.ceil((cx + R - this.x0) / vs));
+    const j0 = Math.max(this.coreJ + 1, Math.floor((cy - R - this.y0) / vs)), j1 = Math.min(this.ny, Math.ceil((cy + R - this.y0) / vs));
+    const k0 = Math.max(0, Math.floor((cz - R - this.z0) / vs)), k1 = Math.min(this.nz, Math.ceil((cz + R - this.z0) / vs));
+    let sum = 0;
+    for (let k = k0; k <= k1; k++) for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const f = 1 - Math.hypot(this.x0 + i * vs - cx, this.y0 + j * vs - cy, this.z0 + k * vs - cz) / R;
+      if (f <= 0) continue;
+      const old = this.pv(i, j, k), nv = Math.max(-1, old - amount * f * f * (3 - 2 * f));
+      sum += occ(old) - occ(nv);
+    }
+    const ref = VoxelGrid.refRemoval(R, amount, step);
+    return ref > 1e-9 ? Math.min(1, sum * vs * vs * vs / ref) : 1;
+  }
+  // Volume (occupancy units × m³) that one step removes in a long straight tunnel through untouched ground:
+  // the earlier steps lie `step` apart behind the new one and have already carved their share.
+  static refRemoval(R, amount, step) {
+    const key = R + '|' + amount + '|' + Math.round(step * 1000), c = VoxelGrid._ref || (VoxelGrid._ref = new Map());
+    if (c.has(key)) return c.get(key);
+    const h = 0.1, ss = (f) => (f <= 0 ? 0 : f * f * (3 - 2 * f)), back = Math.ceil(2 * R / Math.max(step, 0.05)); let sum = 0;
+    for (let z = -R; z <= R; z += h) for (let y = -R; y <= R; y += h) for (let x = -R; x <= R; x += h) {
+      const fb = 1 - Math.hypot(x, y, z) / R; if (fb <= 0) continue;
+      let v = 2;
+      for (let n = back; n >= 1; n--) { const fa = 1 - Math.hypot(x + n * step, y, z) / R; if (fa > 0) v = Math.max(-1, v - amount * ss(fa)); }
+      const nv = Math.max(-1, v - amount * ss(fb));
+      sum += occ(v) - occ(nv);
+    }
+    const r = sum * h * h * h; c.set(key, r); return r;
   }
 
   // Ray march against the density field.

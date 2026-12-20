@@ -248,6 +248,12 @@ export const GOALS = [
 
 // ---- Neustart-Bonus: dauerhafte Freischaltungen für Kernsplitter (bleiben über alle Durchgänge) ----
 export const PRESTIGE_DEPTH = 1000;
+// Progress towards the earth's core (0.5.202): the core starts where the last region ends (3,000 m)
+export const CORE_DEPTH = REGIONS[REGIONS.length - 1].to;
+export function coreProgress(maxDepth) {
+  const d = Math.max(0, maxDepth || 0), reg = REGIONS.find((r) => d < r.to) || null, i = reg ? REGIONS.indexOf(reg) : REGIONS.length;
+  return { depth: d, pct: Math.min(100, d / CORE_DEPTH * 100), left: Math.max(0, CORE_DEPTH - d), region: reg, next: reg ? { name: reg.name, to: reg.to, left: reg.to - d } : null, index: i, reached: d >= CORE_DEPTH };
+}
 export const PERKS = [
   { id: 'kapital',     name: { de: 'Startkapital', en: 'Starting capital' }, desc: { de: '+1.000 € zu Beginn jedes Durchgangs', en: '+1,000 € at the start of every run' }, max: 10, cost: (l) => 3 * (l + 1) },
   { id: 'ausruestung', name: { de: 'Startausrüstung', en: 'Starting gear' }, desc: { de: 'Stufe 1: Spitzhacke + Schubkarre · 2: Verbesserte Spitzhacke · 3: Presslufthammer + Generator', en: 'Level 1: pickaxe + wheelbarrow · 2: improved pickaxe · 3: jackhammer + generator' }, max: 3, cost: (l) => [5, 15, 40][l] },

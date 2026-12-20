@@ -25,7 +25,7 @@ const gen = makeGenerator(WORLD);
 let grid = new VoxelGrid(gen);
 const Y0 = grid.heightAt(0, 0);
 const mkWorld = (g) => ({
-  dig: (x, y, z, R, a) => !!g.dig(x, y, z, R, a),
+  dig: (x, y, z, R, a) => !!g.dig(x, y, z, R, a), removedFrac: (x, y, z, R, a, st) => g.removedFraction(x, y, z, R, a, st),
   carve: (d) => carve(g, d),
   solidAt: (x, y, z) => g.solid(x, y, z),
   groundAt: (x, z) => { const r = g.raycast(x, 4.9, z, 0, -1, 0, 400, 0.25); return r ? r.y : g.heightAt(x, z); },

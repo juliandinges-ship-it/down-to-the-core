@@ -357,6 +357,7 @@ async function buildGame(state) {
   // game state & commands
   let carveT = -1e9, carveG = -1e9, digT = -1e9;
   const world = {
+    removedFrac: (x, y, z, R, a, st) => grid.removedFraction(x, y, z, R, a, st),   // share of new rock in a bagger step
     dig: (x, y, z, R, a) => { const b = grid.dig(x, y, z, R, a); if (!b) return false; digT = performance.now(); terrain.markDirty(grid.chunksForBox(b)); nature && nature.grassDirty && nature.grassDirty(); return true; },
     // bucket-wheel excavator: one finished piece of its slice. Its chunks are rebuilt a few per frame (see terrain.update in the loop)
     carve: (d) => { const b = carve(grid, d); if (!b) return false; terrain.markDirty(grid.chunksForBox(b)); carveT = performance.now(); if (d.lay === 0 && nature && nature.grassDirty && carveT - carveG > 2500) { carveG = carveT; nature.grassDirty(); } return true; },
@@ -1311,7 +1312,7 @@ async function buildGame(state) {
     if (hudT <= 0) {
       hudT = 0.1;
       ui.stopLines(stopWatch.active(state.placed).map(stopText));
-      ui.updateHUD({ name: s.name, money: s.money, minute: s.minute, day: s.day, depth, region: tn(regionAt(depth).name) + (lastHz && lastHz.inWater > 0 ? ` · ${t('water')}` : '') + (lastHz && lastHz.gasZone ? ` · ${t('air')} ${Math.round(lastHz.air * 100)} %` : '') + (lastHz && lastHz.hotZone ? ` · ${Math.round(lastHz.temp)} °C` : ''), tool, container: cont, carried, capacity: tgCap, stamina: s.stamina, maxStamina: game.maxStamina(), health: s.health });
+      ui.updateHUD({ name: s.name, money: s.money, minute: s.minute, day: s.day, depth, region: tn(regionAt(depth).name) + (lastHz && lastHz.inWater > 0 ? ` · ${t('water')}` : '') + (lastHz && lastHz.gasZone ? ` · ${t('air')} ${Math.round(lastHz.air * 100)} %` : '') + (lastHz && lastHz.hotZone ? ` · ${Math.round(lastHz.temp)} °C` : ''), tool, container: cont, carried, capacity: tgCap, stamina: s.stamina, maxStamina: game.maxStamina(), health: s.health, maxDepth: s.stats.maxDepth || 0 });
       { const g = game.goal(); const gi = s.goal + 1;
         ui.tutorial(settings.tutorial ? (g ? `${t('goal')} ${gi}/${GOALS.length}: ${tn(g.text)}${g.reward ? ` · ${t('reward')} ${eur(g.reward)}` : ''}` : t('goalsAllDone')) : null); }
     }

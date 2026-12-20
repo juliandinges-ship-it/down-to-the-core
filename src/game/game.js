@@ -315,8 +315,10 @@ export class Game {
     }
     p.nb = nb;
     // dig
+    // only rock that is really removed pays: passing through an already dug tunnel yields (almost) nothing (0.5.202)
+    const frac = w.removedFrac ? w.removedFrac(cx, cy, cz, BAGGER.R, 3, Math.max(du, 0.05)) : 1;
     w.dig(cx, cy, cz, BAGGER.R, 3); s.digs.push([r3(cx), r3(cy), r3(cz), BAGGER.R, 3]);
-    const kg = r3(BAGGER.kgStep * du / BAGGER.step);
+    const kg = r3(BAGGER.kgStep * du / BAGGER.step * frac);
     p.load[mat] = r3((p.load[mat] || 0) + kg);
     if (!s.stats.found) s.stats.found = {};
     if (!s.stats.found[mat]) { s.stats.found[mat] = 1; this.emit({ type: 'found', mat }); }
