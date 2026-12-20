@@ -1,5 +1,7 @@
 // 0.5.205: Haufen auf dem Boden – was ein abgebautes Teil geladen hatte, bleibt als Haufen liegen und wird mit der Schaufel wieder aufgenommen
 import { check, done } from './_helpers.mjs';
+import { makeGenerator } from '../../src/world/generator.js';
+import { VoxelGrid } from '../../src/world/voxel.js';
 import { Game, newState, normalizeState } from '../../src/game/game.js';
 import { addHeap, dropPieceLoad, takeFromHeap, heapKg, heapSize, rayHeaps, settleHeaps, HEAP } from '../../src/game/haufen.js';
 
@@ -150,5 +152,41 @@ const mk = () => {
   check(copy.heaps.length === 1 && copy.heaps[0].load.lehm === 3 && copy.nextHeap === s.nextHeap, 'Haufen überstehen Speichern und Laden');
   const old = newState(3); delete old.heaps; delete old.nextHeap; normalizeState(old);
   check(Array.isArray(old.heaps) && old.heaps.length === 0 && old.nextHeap === 1, 'alter Spielstand ohne Haufen: wird leer ergänzt');
+}
+
+// --- Maschinen fräsen den Boden unter einem Haufen weg: der Haufen sinkt mit (echtes Gelände) ---
+{
+  Math.random = () => 0.5;
+  const gen = makeGenerator(2), g = new VoxelGrid(gen), top = g.heightAt(0, 0);
+  const floorY = (x, y, z) => { const r = g.raycast(x, y + 0.5, z, 0, -1, 0, 80, 0.1); return r ? (r.t > 0 ? r.y : null) : y; };
+  const mkw = () => ({ insideProperty: () => true, materialAt: (x, y, z) => gen.materialAt(x, y, z, g.heightAt(x, z)), dig: (x, y, z, R, a) => !!g.dig(x, y, z, R, a), depthAt: (x, y, z) => g.heightAt(x, z) - y, floorY });
+  const s = newState(2); s.money = 0; s.items.tbm = 1; s.items.bagger = 1;
+  const game = new Game(s, mkw());
+  s.placed.push({ t: 'generator', x: 4, y: top, z: 0, fuel: 50 }, { t: 'generator', x: 5, y: top, z: 0, fuel: 50 }, { t: 'generator', x: 6, y: top, z: 0, fuel: 50 });
+  game.dispatch({ type: 'place', item: 'tbm', x: 0, y: top, z: 0, yaw: 0 });
+  const tb = s.placed.find((p) => p.t === 'tbm'); game.dispatch({ type: 'tbmToggle', index: s.placed.indexOf(tb) });
+  const gy = floorY(0.6, top + 2, 0);
+  addHeap(s, 0.6, gy, 0, { erde: 30 }); addHeap(s, 30, floorY(30, top + 2, 0), 0, { erde: 30 });
+  const y0 = s.heaps[0].y, far0 = s.heaps[1].y;
+  for (let t = 0; t < 20; t += 0.25) { game.powerTick(0.25); game.tbmTick(0.25); tb.load = {}; }
+  check(s.digs.length > 5, 'die Tunnelbohrmaschine hat gebohrt (' + s.digs.length + ' Bohrschritte)');
+  check(s.heaps[0].y < y0 - 0.5, 'Haufen neben dem Bohrloch sinkt mit (y ' + y0.toFixed(2) + ' → ' + s.heaps[0].y.toFixed(2) + ')');
+  check(s.heaps[1].y === far0, 'ein Haufen 30 m weiter bleibt liegen');
+  check(Math.abs(s.heaps[0].load.erde - 30) < 1e-9, 'beim Sinken geht nichts verloren');
+}
+{
+  Math.random = () => 0.5;
+  const gen = makeGenerator(3), g = new VoxelGrid(gen), X = -5, Z = 0, top = g.heightAt(X, Z);
+  const floorY = (x, y, z) => { const r = g.raycast(x, y + 0.5, z, 0, -1, 0, 80, 0.1); return r ? (r.t > 0 ? r.y : null) : y; };
+  const s = newState(3); s.money = 1e5; s.items.bagger = 1;
+  const game = new Game(s, { insideProperty: () => true, materialAt: (x, y, z) => gen.materialAt(x, y, z, g.heightAt(x, z)), dig: (x, y, z, R, a) => !!g.dig(x, y, z, R, a), depthAt: () => 5, floorY });
+  game.dispatch({ type: 'place', item: 'bagger', x: X, y: top - 10, z: Z, yaw: 0 });
+  const b = s.placed.find((p) => p.t === 'bagger'); game.dispatch({ type: 'baggerSet', index: s.placed.indexOf(b), len: 8, slope: 0, band: false });
+  const pass = (dy) => { b.u = 0; b.x = X; b.z = Z; b.y = top - 10 - dy; b.ox = X; b.oy = top - 10 - dy; b.oz = Z; let r = 'ok', n = 0; while (r === 'ok' && b.u < b.len - 1e-6 && n++ < 300) r = game.baggerStep(b); };
+  pass(0);
+  const fl = floorY(X, top - 10, Z + 4); check(fl !== null && fl < top - 8, 'der erste Durchgang hat einen Stollen gegraben (Boden bei y ' + (fl === null ? '–' : fl.toFixed(2)) + ')');
+  addHeap(s, X, fl, Z + 4, { erde: 20 }); const y0 = s.heaps[0].y;
+  pass(1.5);
+  check(s.heaps[0].y < y0 - 0.3, 'Bagger: Haufen im Stollen sinkt mit (y ' + y0.toFixed(2) + ' → ' + s.heaps[0].y.toFixed(2) + ')');
 }
 done();

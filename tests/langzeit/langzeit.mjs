@@ -10,7 +10,7 @@ import { VoxelGrid } from '../../src/world/voxel.js';
 import { Game, newState, normalizeState, prestigeDraft, prestigeState, DAY_MINUTES, REAL_SECONDS_PER_DAY, beltHeap } from '../../src/game/game.js';
 import { Logistics, ports, capOf, loadSum } from '../../src/game/logistics.js';
 import { carve } from '../../src/game/srad.js';
-import { PLACEABLES, TOOLS, SKILLS, GEAR, CONTAINERS, MATERIALS, TOOL_UP, toolUpPrice, skillPrice } from '../../src/data/catalog.js';
+import { PLACEABLES, TOOLS, SKILLS, GEAR, CONTAINERS, MATERIALS, TOOL_UP, toolUpPrice, skillPrice, toolScoops } from '../../src/data/catalog.js';
 import { writeFileSync } from 'fs';
 
 const E = process.env;
@@ -28,6 +28,7 @@ const mkWorld = (g) => ({
   dig: (x, y, z, R, a) => !!g.dig(x, y, z, R, a), removedFrac: (x, y, z, R, a, st) => g.removedFraction(x, y, z, R, a, st),
   carve: (d) => carve(g, d),
   solidAt: (x, y, z) => g.solid(x, y, z),
+  floorY: (x, y, z) => { const r = g.raycast(x, y + 0.5, z, 0, -1, 0, 80, 0.1); return r ? (r.t > 0 ? r.y : null) : y; },
   groundAt: (x, z) => { const r = g.raycast(x, 4.9, z, 0, -1, 0, 400, 0.25); return r ? r.y : g.heightAt(x, z); },
   property: LAYOUT.property,
   materialAt: (x, y, z) => gen.materialAt(x, y, z, g.heightAt(x, z)),
@@ -97,7 +98,9 @@ const built0 = P().length;
 const bad = (v, path, out) => { if (typeof v === 'number') { if (!Number.isFinite(v)) out.push(path); } else if (v && typeof v === 'object') for (const k in v) bad(v[k], path + '.' + k, out); };
 const massIn = () => { // alle Ladungen im System (kg)
   let m = 0; for (const p of game.s.placed) if (p.load) m += loadSum(p.load); if (game.pit) m += loadSum(game.pit.load || {});
-  for (const c of game.s.conts) m += loadSum(c.load || {}); m += loadSum(game.s.carry || {}); return m;
+  for (const c of game.s.conts) m += loadSum(c.load || {}); m += loadSum(game.s.carry || {});
+  for (const q of game.s.heaps || []) m += loadSum(q.load);   // Haufen auf dem Boden (seit 0.5.205) gehören dazu
+  return m;
 };
 const tbmKg = () => { let k = 0; for (const p of game.s.placed) if (p.t === 'tbm') k += Math.max(0, ((p.oy ?? Y0) - p.y) / 0.3) * 54; return k; };
 const T = { tick: 0, power: 0, logi: 0, mach: 0, haz: 0, ach: 0, bot: 0, save: 0, n: 0 };
@@ -119,6 +122,21 @@ function botDig(dt) {
   if (bot.mode === 'shaft') y = bot.top - bot.depth - 0.3; else { x += bot.dir[0] * bot.hits * 1.3; z += bot.dir[1] * bot.hits * 1.3; y = bot.top - bot.depth - 0.3; }
   if (Math.abs(x) > 24 || Math.abs(z) > 24 || (x > -15 && x < 3 && z > -16 && z < 4) || (x < -12 && z > 8)) { newShaft(); return; }   // nicht ins Feld des Schaufelrads / der Bohrmaschine
   if (Y0 - y > 60 + 20 * (game.s.day - 1)) { if (bot.mode === 'shaft') { bot.mode = 'gallery'; bot.hits = 0; bot.dir = pick([[1, 0], [-1, 0], [0, 1], [0, -1]]); bot.depth -= 1.1; } else newShaft(); return; }
+  // seit 0.5.206: harter Fels wird nur gelöst (Haufen), dann mit Schaufel/Spaten aufgenommen – der Bot arbeitet in Runden
+  const st = game.s, owned = TOOLS.filter((t) => st.tools.includes(t.id)), best = (pred) => owned.filter(pred).sort((a, b) => b.kg - a.kg)[0];
+  const swap = (t) => { if (t && st.tool !== t.id) { game.dispatch({ type: 'equip', id: t.id }); bot.swUntil = tSim + 0.8; return true; } return false; };
+  if (tSim < (bot.swUntil || 0)) return;
+  const near = st.heaps.filter((q) => Math.hypot(q.x - x, q.z - z, (q.y - y) * 0.7) < 6);
+  const nearKg = near.reduce((a, q) => a + loadSum(q.load), 0);
+  bot.scoop = near.length > 0 && (bot.scoop || nearKg >= 40);
+  if (bot.scoop) {
+    if (swap(best((t) => toolScoops(t)))) return;
+    const q = near.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
+    const rr = game.dispatch({ type: 'dig', heap: q.id, x: q.x, y: q.y + 0.2, z: q.z, px: h.x, py: h.y, pz: h.z });
+    if (!rr.ok) digFail[rr.reason] = (digFail[rr.reason] || 0) + 1;
+    return;
+  }
+  if (swap(best((t) => t.hard >= MATERIALS[game.world.materialAt(x, y, z)].hardness))) return;
   const r = game.dispatch({ type: 'dig', x, y, z, px: h.x, py: h.y, pz: h.z });
   if (r.ok) { digOk++; handKg += r.kg; bot.noDig = 0; if (bot.mode === 'shaft') bot.depth += 1.1; else bot.hits++; }
   else {

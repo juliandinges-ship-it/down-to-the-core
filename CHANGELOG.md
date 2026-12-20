@@ -27,6 +27,10 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.207 – Haufen sinken auch bei Maschinen mit
+- Wenn **Tunnelbohrmaschine, Tunnelbagger oder Schaufelradbagger** den Boden unter einem Haufen wegfräsen, **sinkt der Haufen mit** und schwebt nicht mehr in der Luft (wie schon beim Graben von Hand). Dabei geht keine Masse verloren.
+- Test-Werkzeug: Der Langzeit-Bot `langzeit.mjs` arbeitet jetzt auch in Runden „lösen, aufnehmen“ und zählt die Haufen in der Materialbilanz mit (Lauf mit 15 von 15 Prüfungen). Neue Prüfungen in `tests/sim/haufen.test.mjs` (TBM und Bagger auf echtem Gelände, jetzt 49).
+
 ### 0.5.206 – Lösen und Aufnehmen: harter Fels ist zweistufige Arbeit
 - **Weicher Boden** (Erde, Lehm, Sand, Kies – Härte 1–2) gräbst du wie bisher direkt mit der Schaufel in Eimer, Trichter oder Band.
 - **Harter Fels ab Feldstein (Härte 3)** wird nur noch **gelöst**: Spitzhacke, Presslufthammer und Bohrer lockern das Gestein, es **fällt als Haufen nach unten** vor die Wand (nicht in Hände oder Eimer). Dafür muss nirgends Platz sein – ein voller Eimer stört das Lösen nicht.

@@ -224,6 +224,10 @@ export class Game {
     if (best) return { c: best, cap: this.capOf(best), load: best.load, name: CONTAINERS.find((x) => x.id === best.id).name };
     return { c: null, cap: this.handsCap(), load: this.s.carry, name: CONTAINERS[0].name };
   }
+  // the ground under heaps was dug away (by hand, TBM, excavator, bucket-wheel excavator): they sink to the new ground
+  settleHeapsAt(x, y, z, R) {
+    if (this.world.floorY && this.s.heaps && this.s.heaps.length) settleHeaps(this.s, (a, b, c) => this.world.floorY(a, b, c), x, y, z, R);
+  }
   // Shovel up a heap lying on the ground: the share of every material goes where fresh dirt would go (digTarget).
   // No find roll, no depth, no dug-kg statistics – the material was dug (and counted) once already.
   digHeap(cmd) {
@@ -274,6 +278,7 @@ export class Game {
         const mat = this.world.materialAt(p.x, by, p.z);
         if ((MATERIALS[mat] || {}).hardness >= 99) { p.on = false; p.state = 'core'; this.emit({ type: 'tbm', on: false, core: true }); break; }
         this.world.dig(p.x, by, p.z, 1.45, 3); s.digs.push([p.x, r3(by), p.z, 1.45, 3]);
+        this.settleHeapsAt(p.x, by, p.z, 1.45);
         p.load[mat] = r3((p.load[mat] || 0) + 54);
         if (this.world.depthAt) this.findRoll(54, this.world.depthAt(p.x, by, p.z), 'tbm');
         if (!s.stats.found) s.stats.found = {};
@@ -349,6 +354,7 @@ export class Game {
     // only rock that is really removed pays: passing through an already dug tunnel yields (almost) nothing (0.5.202)
     const frac = w.removedFrac ? w.removedFrac(cx, cy, cz, BAGGER.R, 3, Math.max(du, 0.05)) : 1;
     w.dig(cx, cy, cz, BAGGER.R, 3); s.digs.push([r3(cx), r3(cy), r3(cz), BAGGER.R, 3]);
+    this.settleHeapsAt(cx, cy, cz, BAGGER.R);
     const kg = r3(BAGGER.kgStep * du / BAGGER.step * frac);
     p.load[mat] = r3((p.load[mat] || 0) + kg);
     if (!s.stats.found) s.stats.found = {};
@@ -569,7 +575,7 @@ export class Game {
         if (cableAt(this.cableRuns, this.cablePoles, x, y, z, R)) return this.fail('cable');
         if (!this.world.dig(x, y, z, R, A)) return this.fail('nothing');
         s.digs.push([r3(x), r3(y), r3(z), R, r3(A)]);
-        if (this.world.floorY && s.heaps && s.heaps.length) settleHeaps(s, (a, b, c) => this.world.floorY(a, b, c), x, y, z, R);   // heaps sink with the ground
+        this.settleHeapsAt(x, y, z, R);   // heaps sink with the ground
         let heapId = null;
         if (loosen) {   // the loosened rock falls to the floor in front of the face, in reach of the shovel
           const px = cmd.px ?? x, pz = cmd.pz ?? z, dx = px - x, dz = pz - z, dd = Math.hypot(dx, dz) || 1, sh = Math.min(0.9, dd * 0.5);

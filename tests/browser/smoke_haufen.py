@@ -31,7 +31,9 @@ async def main():
           return JSON.stringify({un:un.ok, n1, kg1, ys, gy:gy(x,z)}); }''')
         print('abbau:', r)
         j = json.loads(r)
-        await pg.wait_for_timeout(1500)   # die Darstellung gleicht sich ab
+        for _ in range(30):   # die Darstellung gleicht sich ab (bis zu 6 s, je nach Rechner)
+            if await pg.evaluate('window.__dttc.heapViews.views.size') >= j['n1']: break
+            await pg.wait_for_timeout(200)
         r2 = await pg.evaluate('''() => { const d=window.__dttc, g=d.game, s=g.s;
           const views = d.heapViews.views.size;
           s.tools.push('schaufel'); s.tool='schaufel'; s.stamina=100; g.digCooldown=0;
