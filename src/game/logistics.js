@@ -56,6 +56,8 @@ export function ports(p) {
       return P;
     }
     case 'generator': return { in: { x: p.x, y: p.y, z: p.z, r: 1.0 } };
+    // clearing machine: no inlet (it takes heaps from the ground), outlet at the front
+    case 'raeumer': return { out: { x: p.x + dx * 1.0, y: p.y + 0.1, z: p.z + dz * 1.0 } };
     // Annahme (drop pit at the buyer): takes material from every side over its whole grate
     case 'abwurf': return { in: { x: p.x, y: p.y, z: p.z, r: PIT_REACH } };
     // the TBM's built-in vertical conveyor brings the yield up to where it started – a belt takes it from there
@@ -94,7 +96,9 @@ export function liftDockDir(yaw, ux, uz) {
 export const HOPPER_REACH = 1.25, HOPPER_DOCK = 0.8; // an output ending within 1.25 m of the hopper centre drops into its mouth; belts built to it stop 0.8 m short
 export const PIT_REACH = 2.0;   // a belt/output ending within 2 m of the pit centre drops onto its grate
 export const PIT_DOCK = 0.8;    // docked belts end 0.8 m from the centre, over the grate
-export const capOf = (p) => ({ trichter: LOGI.hopperCap, band: LOGI.beltCap * (p.len || 2) / 2 * (p.heavy ? 4 : 1), sieb: LOGI.sieveCap, abwurf: LOGI.pitCap, tbm: LOGI.tbmCap, bagger: BAGGER.cap, srad_a: SRAD.srad_a.cap, srad_b: SRAD.srad_b.cap, becherwerk: LOGI.becherCap, lore: p.big ? 2000 : 500, brecher: 150, sortierer2: 100, sortierer3: 100, zusammen: 100, teiler: 100, lager: 5000, ofen1: OFEN.ofen1.cap, ofen2: OFEN.ofen2.cap, ofen3: OFEN.ofen3.cap }[p.t] || 0);
+export const capOf = (p) => ({ trichter: LOGI.hopperCap, band: LOGI.beltCap * (p.len || 2) / 2 * (p.heavy ? 4 : 1), sieb: LOGI.sieveCap, abwurf: LOGI.pitCap, tbm: LOGI.tbmCap, bagger: BAGGER.cap, srad_a: SRAD.srad_a.cap, srad_b: SRAD.srad_b.cap, becherwerk: LOGI.becherCap, raeumer: RAEUMER.cap, lore: p.big ? 2000 : 500, brecher: 150, sortierer2: 100, sortierer3: 100, zusammen: 100, teiler: 100, lager: 5000, ofen1: OFEN.ofen1.cap, ofen2: OFEN.ofen2.cap, ofen3: OFEN.ofen3.cap }[p.t] || 0);
+// clearing machine (0.5.210): draws the heaps within `reach` into its own buffer and hands them to the belt at its front; works at belt speed x `rate`
+export const RAEUMER = { rate: 25, reach: 4.2, cap: 150 };
 export const MACHINES = new Set(['brecher', 'sortierer2', 'sortierer3', 'becherwerk']);
 // stone crusher: what it gets out of a host rock (share of the mass); loose soil becomes gravel
 export const CRUSH = {
@@ -139,7 +143,7 @@ export class Logistics {
   constructor(game, lifts) { this.game = game; this.lifts = lifts; this.sellT = 0; this.flow = new Map(); }
 
   nodes() {
-    const N = this.game.s.placed.filter((p) => ['trichter', 'band', 'sieb', 'abwurf', 'tbm', 'bagger', 'srad_a', 'srad_b', 'lore', 'brecher', 'sortierer2', 'sortierer3', 'generator', 'becherwerk', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'].includes(p.t));
+    const N = this.game.s.placed.filter((p) => ['trichter', 'band', 'sieb', 'abwurf', 'tbm', 'bagger', 'srad_a', 'srad_b', 'lore', 'raeumer', 'brecher', 'sortierer2', 'sortierer3', 'generator', 'becherwerk', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'].includes(p.t));
     if (this.game.pit) N.push(this.game.pit); // the fixed drop pit at the buyer (not a placed object)
     return N;
   }
@@ -373,6 +377,7 @@ export class Logistics {
         p.st = 'run';
         if (p.t === 'brecher') rate = LOGI.crushRate * this.beltMul() * dt;
       }
+      if (p.t === 'raeumer') rate = RAEUMER.rate * this.beltMul() * dt;
       let moved = 0;
       if (p.t === 'sieb') {
         // bulk material goes out of the side chute (to a crusher, belt …) – with nothing there it is thrown away

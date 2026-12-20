@@ -11,7 +11,7 @@ import { initMaterials, M, canvasTexture } from './render/materials.js';
 import { setWearQuality } from './render/wear.js';
 import { loadBarrowModels } from './render/models.js';
 import { loadModelLibrary } from './render/library.js';
-import { Logistics, loadSum, LOGI, ports, capOf } from './game/logistics.js';
+import { Logistics, loadSum, LOGI, RAEUMER, ports, capOf } from './game/logistics.js';
 import { POWER, sunAt, sunAngle } from './game/power.js';
 import { makeNightSky } from './render/nacht.js';
 import { updateMachineSounds, liftLoudness } from './core/maschinenton.js';
@@ -796,7 +796,7 @@ async function buildGame(state) {
       const onP = builder.liftAt(ctrl.x, ctrl.y, ctrl.z);
       for (const o of builder.lifts()) { if (o === onP) continue; const tgt = logi.autoTarget(o.lift, dt); if (tgt !== null) builder.callLift(o, tgt); }
     }
-    if (playing || !ui.isOpen()) { game.tbmTick(dt); game.baggerTick(dt); game.sradTick(dt); rails.tick(dt); achT += dt; if (achT >= 1) { achT = 0; game.achCheck(); } }
+    if (playing || !ui.isOpen()) { game.tbmTick(dt); game.raeumerTick(dt); game.baggerTick(dt); game.sradTick(dt); rails.tick(dt); achT += dt; if (achT >= 1) { achT = 0; game.achCheck(); } }
     builder.syncRail();
     builder.syncTbm(dt); builder.syncBagger(dt); builder.syncSrad(dt, camera.cam ? camera.cam.position : ctrl, lumpMat, ctrl);
     builder.animateBelts(dt, logi.flow, lumpMat);
@@ -1119,7 +1119,7 @@ async function buildGame(state) {
       if (Math.hypot(ctrl.x - pushCart.x, ctrl.z - pushCart.z) > 2.8 || Math.abs(ctrl.y - pushCart.y) > 1.5 || !s.placed.includes(pushCart) || barrowHeld || builder.active) { pushCart = null; pushPrev = null; }
     }
     let dumpI = railDump, gateI = -1;
-    const logiI = !lockE && !callLift && genI < 0 && tbmI < 0 && !railV && !builder.active ? siloAim ? builder.hoverIndex : builder.nearPlaced(['trichter', 'lager', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'teiler', 'zusammen', 'becherwerk', 'bagger'], ctrl.x, ctrl.y, ctrl.z) : -1;
+    const logiI = !lockE && !callLift && genI < 0 && tbmI < 0 && !railV && !builder.active ? siloAim ? builder.hoverIndex : builder.nearPlaced(['raeumer', 'trichter', 'lager', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'teiler', 'zusammen', 'becherwerk', 'bagger'], ctrl.x, ctrl.y, ctrl.z) : -1;
     // the excavator's ladder: up, down; its menu from anywhere on board
     const ladO = playing && !srRide && !srDeck && !builder.active && !lockE ? builder.objs.find((o) => o.p && isSrad(o.p.t) && o.node.metadata && o.node.metadata.frames && Math.hypot(o.p.x - ctrl.x, o.p.z - ctrl.z) < 7 && nearLadder(o.p.t, o.node.metadata.frames().sup, ctrl.x, ctrl.y, ctrl.z)) : null;
     if (ladO) { pr.push([K('interact'), t('srClimb')]); if (input.hitAction('interact')) { if (game.held()) ui.toast(t('srHands'), 'bad'); else { srDeck = { o: ladO, b: boardDeck(ladO.p.t, ladO.node.metadata.frames, [ctrl.x, ctrl.y, ctrl.z]) }; sfx.liftClunk(); } } }
@@ -1142,6 +1142,9 @@ async function buildGame(state) {
       } else if (lp.t === 'sortierer2' || lp.t === 'sortierer3') {
         const n = ((lp.sel || {}).L || []).length + ((lp.sel || {}).R || []).length;
         pr.push([K('interact'), `${nm} ${settings.lang === 'en' ? 'set up' : 'einstellen'} · ${n} ${settings.lang === 'en' ? 'ticked' : 'abgehakt'}${lp.st === 'noPower' ? ' · ⚡ ' + t('noPowerShort') : lp.st === 'lowPower' ? ' · ⚡ ' + t('lowPower') : ''}`]);
+      } else if (lp.t === 'raeumer') {
+        const nh = (s.heaps || []).filter((h) => Math.hypot(h.x - lp.x, h.z - lp.z) < RAEUMER.reach).length;
+        pr.push(['ℹ', `${nm}: ${fmtKg(amt)} / ${RAEUMER.cap} kg · ${nh ? nh + ' ' + (settings.lang === 'en' ? 'heaps in reach' : 'Haufen in Reichweite') : (settings.lang === 'en' ? 'nothing to clear' : 'nichts zu räumen')}${lp.st === 'noPower' ? ' · ⚡ ' + t('noPowerShort') : lp.st === 'lowPower' ? ' · ⚡ ' + t('lowPower') : ''}${lp.out ? '' : ' · ' + t('noOutput')}`]);
       } else if (lp.t === 'brecher') pr.push(['ℹ', `${nm}: ${fmtKg(amt)} / 150 kg${lp.st === 'noPower' ? ' · ⚡ ' + t('noPowerShort') : lp.st === 'lowPower' ? ' · ⚡ ' + t('lowPower') : ''}${lp.out ? '' : ' · ' + t('noOutput')}`]);
       else {
         // carrying something? E empties it into the hopper
@@ -1151,7 +1154,7 @@ async function buildGame(state) {
       }
       if (lp.t === 'becherwerk') pr.push(['ℹ', `${t('bechState')}: ${fmtKg(amt)} / ${LOGI.becherCap} kg · ${Math.round(lp.len || 0)} m${lp.st === 'noPower' ? ' · ⚡ ' + t('noPowerShort') : lp.st === 'lowPower' ? ' · ⚡ ' + t('lowPower') : ''}${lp.out ? '' : ' · ' + t('bechOut')}`]);
       else if (lp.t === 'lager') { if (builder.hoverIndex !== logiI) pr.push(['ℹ', storeLine(lp, nm)]); }
-      else if (lp.t !== 'sortierer2' && lp.t !== 'sortierer3' && lp.t !== 'teiler' && lp.t !== 'brecher' && lp.t !== 'bagger') pr.push(['ℹ', lp.t === 'trichter' ? `${nm}: ${fmtKg(amt)} / ${LOGI.hopperCap} kg · ${lp.shut ? t('gateShut') : t('gateOpenState')}${amt >= LOGI.hopperCap - 2 ? ' · ' + t('hopperFullShort') : ''}${lp.shut || lp.out ? '' : ' · ' + t('noOutput')}` : lp.t === 'sieb' ? `${nm}: ${t('sieved')} ${fmtKg(lp.sieved || 0)}${lp.out ? '' : ' · ' + t('noOutput')}` : nm]);
+      else if (lp.t !== 'sortierer2' && lp.t !== 'sortierer3' && lp.t !== 'teiler' && lp.t !== 'brecher' && lp.t !== 'raeumer' && lp.t !== 'bagger') pr.push(['ℹ', lp.t === 'trichter' ? `${nm}: ${fmtKg(amt)} / ${LOGI.hopperCap} kg · ${lp.shut ? t('gateShut') : t('gateOpenState')}${amt >= LOGI.hopperCap - 2 ? ' · ' + t('hopperFullShort') : ''}${lp.shut || lp.out ? '' : ' · ' + t('noOutput')}` : lp.t === 'sieb' ? `${nm}: ${t('sieved')} ${fmtKg(lp.sieved || 0)}${lp.out ? '' : ' · ' + t('noOutput')}` : nm]);
     }
     // standing at the Annahme next to the buyer's scale: tip what you carry in, it is sold at once
     if (dumpI < 0 && logiI < 0 && game.pit && !lockE && !railV && !builder.active && Math.hypot(ctrl.x - game.pit.x, ctrl.z - game.pit.z) < LAYOUT.sellPit.half + 1.2 && Math.abs(ctrl.y - game.pit.y) < 2) {

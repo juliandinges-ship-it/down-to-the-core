@@ -9,7 +9,7 @@ import { PERKS, shardsFor, isUpgradeGear, afterOk } from '../data/catalog.js';
 import { ACHIEVEMENTS } from '../data/achievements.js';
 import { WERT, WERT_RATE, FINDS, FIND_RATE, RARITY, findById } from '../data/fundstuecke.js';
 import { Power, DEMAND, NODE_TYPES, sunAt } from './power.js';
-import { BULK, LOGI, BAGGER } from './logistics.js';
+import { BULK, LOGI, BAGGER, RAEUMER } from './logistics.js';
 import { RAIL, capOfCart } from './rails.js';
 import { dropPieceLoad, takeFromHeap, heapDominant, settleHeaps, addHeap } from './haufen.js';
 import { isSrad, SRAD, SR, sradTick, sradInit, fieldCheck, oldPit } from './srad.js';
@@ -260,6 +260,30 @@ export class Game {
   capacity() { return this.handsCap(); }
   maxStamina() { return 100 + 15 * this.s.skills.ausdauer; }
   // ---- tunnel boring machine: bores straight down 0.35 m/s, 18 kg per 0.3 m into its buffer ----
+  // clearing machine (0.5.210): pulls heaps in reach into its buffer (needs power), the logistics carries them off at its front
+  raeumerTick(dt) {
+    const s = this.s;
+    for (const p of s.placed) {
+      if (p.t !== 'raeumer') continue;
+      if (!p.load) p.load = {};
+      const buf = this.loadOf(p.load);
+      if (buf >= RAEUMER.cap - 0.01) { p.st = 'full'; continue; }
+      const near = (s.heaps || []).filter((h) => Math.hypot(h.x - p.x, h.z - p.z) < RAEUMER.reach && h.y > p.y - 2.5 && h.y < p.y + 2.5);
+      if (!near.length) { p.st = 'idle'; continue; }
+      if (!this.powerUse(p, p.x, p.y, p.z, DEMAND.raeumer)) { p.st = this.power.fail || 'noPower'; continue; }
+      p.st = 'run';
+      near.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
+      let want = Math.min(RAEUMER.rate * this.beltMulOf() * dt, RAEUMER.cap - buf);
+      for (const h of near) {
+        if (want <= 0.0005) break;
+        const got = takeFromHeap(s, h.id, want);
+        if (got.kg <= 0) continue;
+        for (const m in got.taken) p.load[m] = r3((p.load[m] || 0) + got.taken[m]);
+        want -= got.kg;
+      }
+    }
+  }
+  beltMulOf() { return [1, 2, 4, 8][this.beltLevel()]; }
   tbmTick(dt) {
     const s = this.s;
     for (const p of s.placed) {
@@ -723,6 +747,7 @@ export class Game {
         if (p.t === 'becherwerk') { p.len = r3(cmd.len || 3); p.load = {}; }
         if (p.t === 'bagger') { p.id = 1 + Math.floor(Math.random() * 1e9); p.ox = p.x; p.oy = p.y; p.oz = p.z; p.u = 0; p.len = 30; p.slope = 0; p.band = true; p.on = false; p.acc = 0; p.nb = 0; p.load = {}; }
         if (isSrad(p.t)) { sradInit(p, srChk, srOld); if (srOld) s.srPits = s.srPits.filter((o) => o !== srOld); }
+        if (p.t === 'raeumer') p.load = {};
         if (p.t === 'tbm') { p.ox = p.x; p.oy = p.y; p.oz = p.z; p.on = false; p.acc = 0; p.load = {}; }
         if (pole) { p.m = 1; p.x = pole.x; p.y = pole.y; p.z = pole.z; }
         s.placed.push(p);

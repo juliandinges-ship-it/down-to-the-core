@@ -3,7 +3,7 @@ import { LOGI, ports } from './logistics.js';
 import { POWER } from './power.js';
 import { pointAt, pieceLen } from './rails.js';
 
-const cap = { trichter: LOGI.hopperCap, band: LOGI.beltCap, sieb: LOGI.sieveCap, brecher: 150, sortierer2: 100, sortierer3: 100, zusammen: 100, teiler: 100, lager: 5000, ofen1: 1000, ofen2: 2500, ofen3: 6000, becherwerk: LOGI.becherCap };
+const cap = { trichter: LOGI.hopperCap, band: LOGI.beltCap, sieb: LOGI.sieveCap, brecher: 150, sortierer2: 100, sortierer3: 100, zusammen: 100, teiler: 100, lager: 5000, ofen1: 1000, ofen2: 2500, ofen3: 6000, becherwerk: LOGI.becherCap, raeumer: 150 };
 const sum = (L) => { let s = 0; for (const k in L || {}) s += L[k]; return s; };
 
 // does a track run under this silo? then carts are its way out, and an empty spot under it is nothing to report
@@ -19,7 +19,7 @@ export function collectIssues(game, logi, rails) {
   for (const p of s.placed) {
     switch (p.t) {
       case 'generator': if ((p.fuel || 0) <= 0) add(p, 'genEmpty'); else if (p.fuel < 5) add(p, 'genLow'); break;
-      case 'trichter': case 'band': case 'sieb': case 'brecher': case 'sortierer2': case 'sortierer3': case 'zusammen': case 'teiler': case 'lager': case 'ofen1': case 'ofen2': case 'ofen3': case 'becherwerk': {
+      case 'trichter': case 'band': case 'sieb': case 'brecher': case 'sortierer2': case 'sortierer3': case 'zusammen': case 'teiler': case 'lager': case 'ofen1': case 'ofen2': case 'ofen3': case 'becherwerk': case 'raeumer': {
         const full = sum(p.load) >= (p.t === 'band' ? cap.band * (p.len || 2) / 2 * (p.heavy ? 4 : 1) : cap[p.t]) * 0.9;
         if ((p.t === 'trichter' || p.t === 'lager') && p.shut) { if (full) add(p, 'blocked'); break; } // gate closed on purpose: only collecting
         if (p.st === 'noPower') add(p, 'noPower'); else if (p.st === 'lowPower') add(p, 'lowPower');

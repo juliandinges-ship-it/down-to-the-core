@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.212 – Räumband: räumt Haufen automatisch auf
+- Neue Maschine **Räumband** (12.000 €, Fördergruppe im Baumenü, 6 kW): zieht alle **Haufen im Umkreis von etwa 4,2 m** selbstständig in ihren Puffer (150 kg) und gibt sie vorne auf ein angeschlossenes Band ab – ohne dass du schaufelst. Tempo 25 kg/s, mit den Band-Upgrades ×2/×4/×8.
+- Stellst du sie dort auf, wo du Fels löst, genügt das Lösen; das Aufräumen übernimmt die Maschine. Ohne Strom oder ohne angeschlossenes Band bleibt alles liegen bzw. der Puffer füllt sich (Hinweis „kein Ausgang“ / „kein Strom“ wie bei anderen Geräten).
+- Abgebaut lässt sie ihren Pufferinhalt als Haufen liegen. Eigenes Modell (breite Räumschaufel, Stollenband mit Mitnehmern, Motor), Hitbox, Icon, Übersicht und Bedienhinweis.
+- Neu: `tests/sim/raeumer.test.mjs` (14 Prüfungen: Reichweite, Strom, Puffer, Masse bleibt erhalten, Tempo, Upgrade, Abbau) und `tests/browser/smoke_raeumer.py`.
+
 ### 0.5.210 – Sauger: Haufen schnell aufnehmen
 - Zwei neue Elektrowerkzeuge, die **nur Haufen aufnehmen** (Schaufel-Ersatz für den Fels): **Sauger** (15.000 €, 5 kW, ca. 55 kg/s, Reichweite 4 m) und **Industriesauger** (200.000 €, 12 kW, ca. 150 kg/s, Reichweite 4,5 m). Sie brauchen Strom wie Bohrer und liefern in den Eimer, Trichter, das Band oder die Lore neben dir; die Mischung bleibt erhalten.
 - Auf Boden gerichtet sagt der Sauger „saugt nur Haufen auf“ – gegraben wird damit nichts, und es zählt auch nicht als gegrabene Menge.

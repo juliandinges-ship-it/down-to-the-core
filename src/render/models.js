@@ -11,7 +11,7 @@ import { M, pbr } from './materials.js';
 import { wear } from './wear.js';
 import { hasModel, place, localPoint } from './library.js';
 import { pieceLen, pointAt } from '../game/rails.js';
-import { buildLore, buildLok, buildTrackMeshes } from './bahn.js';
+import { buildLore, buildLok, buildRaeumer, buildTrackMeshes } from './bahn.js';
 import { buildStrom } from './strom.js';
 
 // Tool node: grip at origin, tool extends along local -y.
@@ -213,6 +213,7 @@ export function buildPlaceable(scene, type, opts = {}) {
   if (type === 'eimerzug' || type === 'elektrokran') { root.dispose(); return newKran(scene, ghost, type === 'elektrokran' ? 'b' : 'a'); }
   if (type === 'becherwerk') { root.dispose(); return buildBecherwerk(scene, { ghostMat: ghost, len: opts.len }); }
   if (['generator', 'verteiler', 'strommast', 'windrad', 'solar', 'akku', 'geothermie'].includes(type)) { root.dispose(); return buildPowerPlaceable(scene, type, ghost, !!(opts.m || (opts.p && opts.p.m))); }
+  if (type === 'raeumer') { root.dispose(); return buildRaeumer(scene, ghost); }
   if (type === 'pumpe' || type === 'luefter') { root.dispose(); return (type === 'pumpe' ? buildPump : buildFan)(scene, { ghostMat: ghost }); }
   if (['trichter', 'band', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'].includes(type)) { root.dispose(); return buildLogistics(scene, type, ghost, opts); }
   if (type === 'gleis' || type === 'gleis_kurve' || type === 'lore' || type === 'lore_gross' || type === 'lok') { root.dispose(); return buildRail(scene, type, ghost, opts.h || 0, opts); }

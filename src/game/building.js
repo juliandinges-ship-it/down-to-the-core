@@ -32,7 +32,7 @@ export const ROUTE_MAX = 60; // metres per click
 export const STEIL_MIN_DEG = 30, STEIL_MAX_DEG = 80; // steep belt: angle range
 const ROUTE = new Set(['gleis', 'band', 'schwerband', 'steilband']); // built as a route: click start, click target
 const BECHER_MAX = 60;
-const FLOW_TYPES = new Set(['trichter', 'band', 'becherwerk', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3', 'tbm', 'bagger', 'srad_a', 'srad_b']);
+const FLOW_TYPES = new Set(['raeumer', 'trichter', 'band', 'becherwerk', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3', 'tbm', 'bagger', 'srad_a', 'srad_b']);
 
 // lamp normal packed into the placed object's h field (keeps the save format unchanged)
 const encodeNormal = (n) => Math.round((n[0] + 1) * 50) * 10201 + Math.round((n[1] + 1) * 50) * 101 + Math.round((n[2] + 1) * 50);
@@ -182,7 +182,7 @@ export class Builder {
       for (const [a, b] of [[[1.1, -1.1], [1.1, 1.1]], [[-1.1, 1.1], [1.1, 1.1]], [[-1.1, -1.1], [1.1, -1.1]]]) o.colliders.push({ seg: [...at(...a), ...at(...b)], r: 0.05, minY: p.y + TOWER.rim - 0.15, maxY: p.y + TOWER.rim + 0.6, prop: true });
       o.colliders.push({ seg: [p.x, p.z, p.x, p.z + 0.02], r: 1.0, maxY: p.y + TOWER.rim - 0.15, under: p.y + TOWER.shell, prop: true }); // the round body, felt on the ladder
       o.colliders.push({ seg: [p.x, p.z, p.x, p.z + 0.1], r: 0.3, minY: p.y - 2, maxY: p.y + 3, under: p.y + 1.5, prop: true }); for (const c of o.colliders) this.col.push(c);
-    } else if (['trichter', 'sieb', 'pumpe', 'luefter', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3', 'baustrahler'].includes(p.t)) { o.collider = deviceHit(p); this.col.push(o.collider); }
+    } else if (['raeumer', 'trichter', 'sieb', 'pumpe', 'luefter', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3', 'baustrahler'].includes(p.t)) { o.collider = deviceHit(p); this.col.push(o.collider); }
     if (p.t === 'band') {
       // the belt is an obstacle: walk around it, jump over it or crouch underneath where there is room (pieces of ≤ 1.5 m follow its slope)
       o.colliders = p.steil ? steilColliders(p) : beltColliders(p, J); for (const c of o.colliders) this.col.push(c);
