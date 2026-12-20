@@ -82,7 +82,13 @@ const money = () => game.s.money;
 const can = (c) => money() >= c;
 const priceOf = (id) => PLACEABLES.find((x) => x.id === id).price;
 const built = {};                                    // Name -> Objekt
-function buildHopper() { if (built.hopper) return; const h = put('trichter', HX, HZ); if (!h) return; built.hopper = h; const o = ports(h).out; if (o) beltTo(o, PIT, 1.2); mark('trichter + Band zur Annahme'); }
+function buildHopper() {
+  if (built.hopper) return;
+  if (E.NURBAND) {   // ohne Trichter: Band beginnt am Grabepunkt, man gräbt direkt daneben aufs Band (Abstand ≤ 2 m)
+    const n0 = P().length; beltTo({ x: HX, z: HZ }, PIT, 1.2); if (P().length === n0) return;
+    built.hopper = { t: 'nurband', x: HX, y: Y0, z: HZ }; mark('nur Band zur Annahme (ohne Trichter)'); return;
+  }
+  const h = put('trichter', HX, HZ); if (!h) return; built.hopper = h; const o = ports(h).out; if (o) beltTo(o, PIT, 1.2); mark('trichter + Band zur Annahme'); }
 function buildTbm() {
   if (built.tbm) return; if (!built.mast_tbm) { buildPlant(8, false); built.mast_tbm = mast(-15, 14); mast(6, -6); }
   const t = put('tbm', -18, 14); if (!t) return; built.tbm = t; beltTo(ports(t).out, PIT, 1.2); mark('TBM gebaut');

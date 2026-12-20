@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.204 – Ziel „Band zur Annahme“: Trichter nicht mehr nötig
+- Das Ziel nach den 5 m verlangt jetzt **nur noch ein Förderband** (mindestens 12 m insgesamt, sonst könnte man mit einem Mini-Stück die 300 € abholen) statt Trichter + Band. Man gräbt direkt neben dem Band, der Aushub fährt von selbst zur Annahme. Ein Trichter bleibt als Tipp für einen größeren Puffer; wer einen Trichter benutzt und liefert, erfüllt das Ziel ebenfalls.
+- Text: „Spare auf rund 500 €“ statt 1.000 €.
+- Messung mit dem Langzeit-Bot (Profil „anfang“, Band an der Ostseite nahe der Annahme): **Band ab 1,8–2,1 Spielstunden** statt 2,9 h mit Trichter (8,5 h früher). Einnahmen danach 23–29k €/h in Stunde 3, 55–63k in Stunde 4, Presslufthammer ab 3,1–3,3 h statt 4,1 h.
+- Strategie-Bot: neue Einstellung `NURBAND=1` (nur Band, kein Trichter).
+
 ### 0.5.203 – Weniger Ziele, kleine Anfangsschritte, Trichter + Band früh
 - **Ziele von 27 auf 16 gekürzt.** Entfallen sind: Stirnlampe, 50 € verdienen, Schubkarre, Fähigkeit, 12 m, 1.000 € verdienen, Aufzug, verbesserte Spitzhacke, Kohle finden, Generator (steckt jetzt im Presslufthammer-Ziel).
 - **Neuer Anfang** mit sofortigem Geld: „Grabe zweimal“ (+2 €), „Verkaufe deine erste Ladung“ (+3 €), „Kaufe deinen ersten Eimer oder ein besseres Werkzeug“ (+4 €), „5 m tief“ (+8 €). Die ersten beiden Belohnungen plus der Verkaufserlös reichen für den ersten kleinen Eimer.

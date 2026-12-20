@@ -4,10 +4,10 @@ import { Game, newState, normalizeState } from '../../src/game/game.js';
 import { GOALS } from '../../src/data/catalog.js';
 const ids = GOALS.map((g) => g.id);
 check(GOALS.length <= 16, `höchstens 16 Ziele (jetzt ${GOALS.length})`);
-check(ids.slice(0, 5).join() === 'dig2,sell1,upgrade1,depth5,belt', 'Reihenfolge am Anfang: 2× graben, verkaufen, erster Kauf, 5 m, Trichter + Band (' + ids.slice(0, 5) + ')');
+check(ids.slice(0, 5).join() === 'dig2,sell1,upgrade1,depth5,belt', 'Reihenfolge am Anfang: 2× graben, verkaufen, erster Kauf, 5 m, Band zur Annahme (' + ids.slice(0, 5) + ')');
 check(new Set(ids).size === ids.length, 'Ziel-IDs sind eindeutig');
 check(GOALS.every((g) => g.text.de && g.text.en && g.reward >= 0), 'alle Ziele haben deutschen und englischen Text');
-check(GOALS.find((g) => g.id === 'belt').reward >= 300, 'Trichter + Band zahlt mindestens 300 €');
+check(GOALS.find((g) => g.id === 'belt').reward >= 300, 'das Band zur Annahme zahlt mindestens 300 €');
 const s0 = newState(1); check(s0.goalVer === 2 && Array.isArray(s0.goalDone) && s0.goalDone.length === 0, 'neuer Spielstand: Zielversion 2, nichts erledigt');
 check(GOALS.every((g) => { try { return typeof g.check(s0) === 'boolean'; } catch (e) { return false; } }), 'jede Zielprüfung läuft auf einem leeren Spielstand');
 
@@ -22,14 +22,16 @@ g.dispatch({ type: 'sell' }); g.tutorialCheck(); check(ev.includes('sell1') && s
 check(s.money >= 4, 'das Geld reicht für den ersten kleinen Eimer (4 €)');
 const r = g.dispatch({ type: 'buyContainer', id: 'eimer_klein' }); g.tutorialCheck();
 check(r.ok && ev.includes('upgrade1'), 'Eimer gekauft: Ziel „erster Kauf“ erfüllt');
-// Trichter + Band
-s.stats.maxDepth = 6; s.placed.push({ t: 'trichter', x: 0, y: 0, z: 0 }, { t: 'band', x: 1, y: 0, z: 0 }); const m0 = s.money; g.tutorialCheck();
-check(ev.includes('depth5') && ev.includes('belt') && s.money - m0 >= 308 - 1e-6, 'Tiefe 5 m und Trichter + Band zahlen zusammen ≥ 308 €');
+// Band zur Annahme (ohne Trichter): ein kurzes Stück zählt nicht, erst ab 12 m
+s.stats.maxDepth = 6; s.placed.push({ t: 'band', x: 1, y: 0, z: 0, len: 4 }); let m0 = s.money; g.tutorialCheck();
+check(ev.includes('depth5') && !ev.includes('belt') && Math.abs(s.money - m0 - 8) < 1e-6, 'ein 4-m-Stück Band zählt noch nicht (nur die 5 m zahlen +8 €)');
+s.placed.push({ t: 'band', x: 5, y: 0, z: 0, len: 10 }); m0 = s.money; g.tutorialCheck();
+check(ev.includes('belt') && Math.abs(s.money - m0 - 300) < 1e-6, '14 m Band insgesamt: +300 €, auch ohne Trichter');
 
 // alter Spielstand: nichts doppelt belohnen, Fortschritt neu bestimmen
 const old = newState(2); old.goalVer = undefined; delete old.goalDone; old.goal = 9; old.money = 123;
 old.tools = ['haende', 'loeffel', 'spaten', 'spitzhacke']; old.containers = ['haende', 'eimer_klein', 'schubkarre']; old.stats.dugKg = 500; old.stats.soldKg = 400; old.stats.maxDepth = 40;
-old.placed.push({ t: 'trichter', x: 0, y: 0, z: 0 }, { t: 'band', x: 1, y: 0, z: 0 }); old.stats.pitKg = 10;
+old.placed.push({ t: 'trichter', x: 0, y: 0, z: 0 }, { t: 'band', x: 1, y: 0, z: 0, len: 14 }); old.stats.pitKg = 10;
 normalizeState(old);
 check(old.goalVer === 2 && old.goalDone.includes('belt') && old.goalDone.includes('pick'), 'alter Spielstand: erfüllte Ziele (auch spätere) sind erledigt');
 check(GOALS[old.goal].id === 'depth80', 'alter Spielstand startet beim ersten offenen Ziel (' + GOALS[old.goal].id + ')');
