@@ -99,6 +99,8 @@ export const PIT_DOCK = 0.8;    // docked belts end 0.8 m from the centre, over 
 export const capOf = (p) => ({ trichter: LOGI.hopperCap, band: LOGI.beltCap * (p.len || 2) / 2 * (p.heavy ? 4 : 1), sieb: LOGI.sieveCap, abwurf: LOGI.pitCap, tbm: LOGI.tbmCap, bagger: BAGGER.cap, srad_a: SRAD.srad_a.cap, srad_b: SRAD.srad_b.cap, becherwerk: LOGI.becherCap, raeumer: RAEUMER.cap, lore: p.big ? 2000 : 500, brecher: 150, sortierer2: 100, sortierer3: 100, zusammen: 100, teiler: 100, lager: 5000, ofen1: OFEN.ofen1.cap, ofen2: OFEN.ofen2.cap, ofen3: OFEN.ofen3.cap }[p.t] || 0);
 // clearing machine (0.5.210): draws the heaps within `reach` into its own buffer and hands them to the belt at its front; works at belt speed x `rate`
 export const RAEUMER = { rate: 25, reach: 4.2, cap: 150 };
+// the bucket elevator also takes heaps lying within `reach` of its foot (0.5.212): no extra power, its own rate and 200 kg buffer
+export const BECHER_PICK = { reach: 3.0 };
 export const MACHINES = new Set(['brecher', 'sortierer2', 'sortierer3', 'becherwerk']);
 // stone crusher: what it gets out of a host rock (share of the mass); loose soil becomes gravel
 export const CRUSH = {

@@ -27,6 +27,11 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.213 – Becherwerk nimmt Haufen auf
+- Das **Becherwerk** zieht an seinem Fuß jetzt selbstständig **Haufen im Umkreis von 3 m** (und auf seiner Ebene, ±2,5 m Höhe) in seinen 200-kg-Puffer und fördert sie nach oben. Tempo wie sein Förderer (22 kg/s, mit den Band-Upgrades mehr), kein zusätzlicher Strom für die Aufnahme – der Motor läuft wie bisher am Kopf.
+- Der Haufen darf also einfach neben dem Becherwerk liegen, Räumband und Band zum Fuß sind im Schacht nicht mehr nötig. Das Bedienfeld zeigt „x Haufen in Reichweite“, der Shop-Text nennt es.
+- Neu: `tests/sim/becher_haufen.test.mjs` (9 Prüfungen: Reichweite, andere Ebene, Tempo, Puffer, Masse bleibt erhalten, Band-Upgrade).
+
 ### 0.5.212 – Räumband: räumt Haufen automatisch auf
 - Neue Maschine **Räumband** (12.000 €, Fördergruppe im Baumenü, 6 kW): zieht alle **Haufen im Umkreis von etwa 4,2 m** selbstständig in ihren Puffer (150 kg) und gibt sie vorne auf ein angeschlossenes Band ab – ohne dass du schaufelst. Tempo 25 kg/s, mit den Band-Upgrades ×2/×4/×8.
 - Stellst du sie dort auf, wo du Fels löst, genügt das Lösen; das Aufräumen übernimmt die Maschine. Ohne Strom oder ohne angeschlossenes Band bleibt alles liegen bzw. der Puffer füllt sich (Hinweis „kein Ausgang“ / „kein Strom“ wie bei anderen Geräten).

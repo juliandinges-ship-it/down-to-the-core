@@ -9,7 +9,7 @@ import { PERKS, shardsFor, isUpgradeGear, afterOk } from '../data/catalog.js';
 import { ACHIEVEMENTS } from '../data/achievements.js';
 import { WERT, WERT_RATE, FINDS, FIND_RATE, RARITY, findById } from '../data/fundstuecke.js';
 import { Power, DEMAND, NODE_TYPES, sunAt } from './power.js';
-import { BULK, LOGI, BAGGER, RAEUMER } from './logistics.js';
+import { BULK, LOGI, BAGGER, RAEUMER, BECHER_PICK } from './logistics.js';
 import { RAIL, capOfCart } from './rails.js';
 import { dropPieceLoad, takeFromHeap, heapDominant, settleHeaps, addHeap } from './haufen.js';
 import { isSrad, SRAD, SR, sradTick, sradInit, fieldCheck, oldPit } from './srad.js';
@@ -260,20 +260,24 @@ export class Game {
   capacity() { return this.handsCap(); }
   maxStamina() { return 100 + 15 * this.s.skills.ausdauer; }
   // ---- tunnel boring machine: bores straight down 0.35 m/s, 18 kg per 0.3 m into its buffer ----
-  // clearing machine (0.5.210): pulls heaps in reach into its buffer (needs power), the logistics carries them off at its front
+  // clearing machine (0.5.210) and bucket elevator foot (0.5.212): pull heaps in reach into the buffer, the logistics carries them off
   raeumerTick(dt) {
     const s = this.s;
     for (const p of s.placed) {
-      if (p.t !== 'raeumer') continue;
+      const rae = p.t === 'raeumer';
+      if (!rae && p.t !== 'becherwerk') continue;
       if (!p.load) p.load = {};
+      const cap = rae ? RAEUMER.cap : LOGI.becherCap, reach = rae ? RAEUMER.reach : BECHER_PICK.reach;
       const buf = this.loadOf(p.load);
-      if (buf >= RAEUMER.cap - 0.01) { p.st = 'full'; continue; }
-      const near = (s.heaps || []).filter((h) => Math.hypot(h.x - p.x, h.z - p.z) < RAEUMER.reach && h.y > p.y - 2.5 && h.y < p.y + 2.5);
-      if (!near.length) { p.st = 'idle'; continue; }
-      if (!this.powerUse(p, p.x, p.y, p.z, DEMAND.raeumer)) { p.st = this.power.fail || 'noPower'; continue; }
-      p.st = 'run';
+      if (buf >= cap - 0.01) { if (rae) p.st = 'full'; continue; }
+      const near = (s.heaps || []).filter((h) => Math.hypot(h.x - p.x, h.z - p.z) < reach && h.y > p.y - 2.5 && h.y < p.y + 2.5);
+      if (!near.length) { if (rae) p.st = 'idle'; continue; }
+      if (rae) { // the clearing conveyor needs power to pull; the elevator foot only fills its buffer (its motor runs at the head)
+        if (!this.powerUse(p, p.x, p.y, p.z, DEMAND.raeumer)) { p.st = this.power.fail || 'noPower'; continue; }
+        p.st = 'run';
+      }
       near.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
-      let want = Math.min(RAEUMER.rate * this.beltMulOf() * dt, RAEUMER.cap - buf);
+      let want = Math.min((rae ? RAEUMER.rate : LOGI.becherRate) * this.beltMulOf() * dt, cap - buf);
       for (const h of near) {
         if (want <= 0.0005) break;
         const got = takeFromHeap(s, h.id, want);
