@@ -41,7 +41,7 @@ export function newState(seed, name) {
     skills: { kraft: 0, ausdauer: 0, tragkraft: 0, laufen: 0, handel: 0, grabtempo: 0, zaehigkeit: 0, erzgespuer: 0, technik: 0, geologe: 0 },
     carry: {}, stamina: 100, health: 100,
     digs: [], stats: { dugKg: 0, soldKg: 0, earned: 0, maxDepth: 0 },
-    tutorial: { enabled: true, step: 0 }, goal: 0,
+    tutorial: { enabled: true, step: 0 }, goal: 0, goalVer: 2, goalDone: [],
     pos: null, yaw: 0, created: Date.now(),
     meta: { shards: 0, runs: 1, perks: {}, best: { depth: 0, earned: 0 }, ach: {}, finds: {}, wert: {} },   // survives a restart with bonus
     orders: [], orderDay: 0, nextOrder: 1, known: {},   // known: building pieces ever owned
@@ -89,6 +89,7 @@ export const DIG_SIZE = { radius: 1.2, depth: 2 };
 const STATION_REFUND = 1500; // price of the former transfer station
 const PROP_REFUND = 6;       // price of the former timber prop
 export function normalizeState(s) {
+  const goalsOld = (s.goalVer || 0) < 2;      // saved before the goals rework (0.5.203)
   const d = newState(s.seed, s.name);
   // before 0.5.82 belts and tracks were bought as 2 m pieces (curves: 90°, r = 2 m) – now the stock is in metres
   if (s.metres === undefined && s.items) {
@@ -122,6 +123,9 @@ export function normalizeState(s) {
   for (const k in s.items) if (s.items[k] > 0) s.known[k] = 1;
   for (const p of s.placed) s.known[p.t] = 1;
   if (!s.meta.best) s.meta.best = { depth: 0, earned: 0 };
+  // goals were reworked in 0.5.203 (fewer, new order): everything already fulfilled counts as done, without a second reward
+  if (goalsOld) { s.goalDone = GOALS.filter((g) => g.check(s)).map((g) => g.id); s.goal = 0; s.goalVer = 2; }
+  if (!s.goalDone) s.goalDone = [];
   // goals: older saves skip goals they already fulfil (no reward for those)
   while (s.goal < GOALS.length && GOALS[s.goal].check(s)) s.goal++;
   // v0.2 -> v0.3: containers become real objects; old ones wait in front of the shop
@@ -531,6 +535,7 @@ export class Game {
         if (!s.stats.found) s.stats.found = {};
         if (!s.stats.found[mat]) { s.stats.found[mat] = 1; this.emit({ type: 'found', mat }); }
         s.stamina = Math.max(0, s.stamina - t.stamina);
+        s.stats.hits = (s.stats.hits || 0) + 1;
         s.stats.dugKg = r3(s.stats.dugKg + kg);
         if (this.world.depthAt) this.findRoll(kg, this.world.depthAt(x, y, z), 'hand');
         if (this.world.depthAt) s.stats.maxDepth = Math.max(s.stats.maxDepth || 0, r3(this.world.depthAt(x, y, z)));
@@ -919,8 +924,9 @@ export class Game {
   goalCheck() {
     const s = this.s;
     let g;
-    while ((g = GOALS[s.goal]) && g.check(s)) {
+    while ((g = GOALS[s.goal]) && (g.check(s) || (s.goalDone || []).includes(g.id))) {
       s.goal++;
+      if ((s.goalDone || []).includes(g.id)) continue;      // already done before the rework: no reward, no message
       if (g.reward) s.money = Math.round((s.money + g.reward) * 100) / 100;
       this.emit({ type: 'goal', goal: g, next: GOALS[s.goal] || null });
     }

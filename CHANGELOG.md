@@ -27,6 +27,13 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.203 – Weniger Ziele, kleine Anfangsschritte, Trichter + Band früh
+- **Ziele von 27 auf 16 gekürzt.** Entfallen sind: Stirnlampe, 50 € verdienen, Schubkarre, Fähigkeit, 12 m, 1.000 € verdienen, Aufzug, verbesserte Spitzhacke, Kohle finden, Generator (steckt jetzt im Presslufthammer-Ziel).
+- **Neuer Anfang** mit sofortigem Geld: „Grabe zweimal“ (+2 €), „Verkaufe deine erste Ladung“ (+3 €), „Kaufe deinen ersten Eimer oder ein besseres Werkzeug“ (+4 €), „5 m tief“ (+8 €). Die ersten beiden Belohnungen plus der Verkaufserlös reichen für den ersten kleinen Eimer.
+- **„Trichter + Band“ rückt direkt hinter die 5 m** (vorher erst nach dem Presslufthammer) und zahlt 300 € statt 150 €. Der Text sagt, dass man auf rund 1.000 € sparen und den Trichter nahe an die Annahme setzen soll (kurzes Band). Laut Langzeit-Bot kommt dieser Schritt dadurch nach ca. 3 statt 8,5 Spielstunden.
+- **Alte Spielstände:** Alles, was schon erfüllt ist, gilt als erledigt, es gibt keine Belohnung nachträglich. Das Ziel zeigt das erste noch offene.
+- Neu: Statistik „Schläge“ (`stats.hits`), Test `goals_neu.test.mjs`, Strategie-Bot kann Trichter-Position und Sparschwelle per Umgebungsvariable testen (`HX`, `HZ`, `HOPPER_AT`, `SPAREN`, `REGEN`).
+
 ### 0.5.202 – Bagger zahlt nur für wirklich entfernten Fels + Fortschrittsanzeige zum Erdkern
 - **Tunnelbagger (Variante A):** Der Ertrag je Schritt hängt jetzt davon ab, wie viel **neuer** Fels wirklich entfernt wird (`VoxelGrid.removedFraction`). Erster Durchgang durch unberührten Fels: voller Ertrag (≈ 98 %), zweiter Durchgang durch denselben Stollen nur noch rund ein Drittel (er weitet nur auf), dritter nur noch wenig, ab dem fünften praktisch nichts. Ein neuer Stollen daneben zahlt wieder voll. Wer an der Oberfläche beginnt, bekommt am Anfang weniger, weil die Fräse dort teils Luft schneidet; steiler Start (Gefälle −0,4) lohnt sich also. Ohne Fels im Bereich (z. B. jenseits des Geländeblocks) gibt es nichts.
 - **Fortschrittsanzeige zum Erdkern** oben rechts im Bild: Balken mit Strichen an den Schichtgrenzen, Text „Erdkern 50 % · 1.500 / 3.000 m · nächste Schicht in 500 m“. Zählt die tiefste erreichte Stelle (nicht die aktuelle Position), erscheint ab 3 m Tiefe. Der Tipp-Kasten rutscht dafür etwas nach unten.

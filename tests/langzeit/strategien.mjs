@@ -39,6 +39,7 @@ const s = newState(WORLD, 'Strategietest'); s.tutorial.enabled = false;
 const game = new Game(s, world), L = new Logistics(game, () => []);
 const syncProperty = () => setPropertyLevel(game.propertyLevel());   // Grundstücksgröße folgt den gekauften Erweiterungen (32 → 48 m)
 const HANDMAX = +E.HANDMAX || 35;                                    // so tief gräbt der Bot von Hand (ohne Aufzug/Becherwerk)
+const HX = +E.HX || 12, HZ = E.HZ !== undefined ? +E.HZ : 12;   // Trichter-Position (Standard: hintere Ecke; HZ=-12 nahe der Annahme)
 const PIT = game.pit, P = () => game.s.placed;
 const events = {}; game.on((e) => { events[e.type] = (events[e.type] || 0) + 1; });
 const failReasons = {}; const D = (cmd) => { const r = game.dispatch(cmd); if (r && r.ok === false) { const k = cmd.type + ':' + (r.reason || '?'); failReasons[k] = (failReasons[k] || 0) + 1; } return r; };
@@ -81,7 +82,7 @@ const money = () => game.s.money;
 const can = (c) => money() >= c;
 const priceOf = (id) => PLACEABLES.find((x) => x.id === id).price;
 const built = {};                                    // Name -> Objekt
-function buildHopper() { if (built.hopper) return; const h = put('trichter', 12, 12); if (!h) return; built.hopper = h; const o = ports(h).out; if (o) beltTo(o, PIT, 1.2); mark('trichter + Band zur Annahme'); }
+function buildHopper() { if (built.hopper) return; const h = put('trichter', HX, HZ); if (!h) return; built.hopper = h; const o = ports(h).out; if (o) beltTo(o, PIT, 1.2); mark('trichter + Band zur Annahme'); }
 function buildTbm() {
   if (built.tbm) return; if (!built.mast_tbm) { buildPlant(8, false); built.mast_tbm = mast(-15, 14); mast(6, -6); }
   const t = put('tbm', -18, 14); if (!t) return; built.tbm = t; beltTo(ports(t).out, PIT, 1.2); mark('TBM gebaut');
@@ -119,7 +120,7 @@ function layoutConts() {
 }                                   // Weg zum Verkäufer und zurück
 function handDig(dt) {
   const st = game.s;
-  bot.regenDelay -= dt; if (bot.regenDelay <= 0) st.stamina = Math.min(game.maxStamina(), st.stamina + 16 * dt);   // wie im Spiel: erst nach 0,8 s Pause
+  bot.regenDelay -= dt; if (bot.regenDelay <= 0) st.stamina = Math.min(game.maxStamina(), st.stamina + (+E.REGEN || 16) * dt);   // wie im Spiel: erst nach 0,8 s Pause
   game.player.x = 30; game.player.y = Y0; game.player.z = 20;
   if (tSim < bot.tripUntil || game.digCooldown > 0) return;
   layoutConts();
@@ -128,7 +129,7 @@ function handDig(dt) {
   if (barrowStage && bot.mode === 'shaft' && bot.depth > 2.3) newShaft();
   let x = bot.x, z = bot.z, y;
   if (bot.mode === 'shaft') y = bot.top - bot.depth - 0.3; else { x += bot.dir[0] * bot.hits * 1.3; z += bot.dir[1] * bot.hits * 1.3; y = bot.top - bot.depth - 0.3; }
-  if (!world.insideProperty(x, z) || (x > -15 && x < 3 && z > -16 && z < 4) || (x < -12 && z > 8) || (x > 3 && x < 14 && z < -2 && z > -26) || (Math.hypot(x - 12, z - 12) < 1.6)) { newShaft(); return; }
+  if (!world.insideProperty(x, z) || (x > -15 && x < 3 && z > -16 && z < 4) || (x < -12 && z > 8) || (x > 3 && x < 14 && z < -2 && z > -26) || (Math.hypot(x - HX, z - HZ) < 1.6)) { newShaft(); return; }
   if (Y0 - y > HANDMAX) { if (bot.mode === 'shaft') { bot.mode = 'gallery'; bot.hits = 0; bot.dir = pick([[1, 0], [-1, 0], [0, 1], [0, -1]]); bot.depth -= 1.1; } else newShaft(); return; }
   const r = game.dispatch({ type: 'dig', x, y, z, ...(h ? { px, py, pz } : {}) });
   if (r.ok) { hand.hits++; hand.kg += r.kg; bot.noDig = 0; bot.regenDelay = 0.8; if (bot.mode === 'shaft') bot.depth += 1.1; else bot.hits++; return; }
@@ -155,6 +156,7 @@ function shop(dt, allowMachines) {
   cand.sort((a, b) => a[0] - b[0]);
   for (const [price, cmd, name] of cand) {
     if (price > st.money * 0.6) break;
+    if (E.SPAREN && !built.hopper && price > 30 && st.money - price < +E.SPAREN) continue;   // erst auf Trichter + Band sparen
     // Starkstrom-Werkzeuge brauchen ein Aggregat in der Nähe des Trichters
     if (cmd.type === 'buyTool' && TOOLS.find((t) => t.id === cmd.id).power && !(built.gen1)) { if (st.money < price + priceOf('generator') + 200) continue; }
     const r = D(cmd); if (r.ok) {
@@ -188,8 +190,8 @@ function rebuildBaggers(slots, len = 24) {          // fertige Bagger einsammeln
 if (PROFIL === 'anfang' || PROFIL === 'nurhand') {
   const withMachines = PROFIL === 'anfang';
   machinesPolicy = () => {
-    if (!can(1500)) return;
-    if (!built.hopper && can(priceOf('trichter') + 30 * 32 + 300)) buildHopper();
+    if (!can(+E.HOPPER_AT || 1500)) return;
+    if (!built.hopper && can(+E.HOPPER_AT || (priceOf('trichter') + 30 * 32 + 300))) buildHopper();
     if (!withMachines) return;
     const depth = game.s.stats.maxDepth || 0;
     if (depth > 240 && !built.pump && can(priceOf('pumpe') + priceOf('luefter') + 4000)) buildPumpFan();
