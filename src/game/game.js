@@ -242,6 +242,7 @@ export class Game {
     if (tg.blocked) return this.fail(tg.blocked);
     const free = tg.cap - this.loadOf(tg.load);
     if (free <= 0.0005) return this.fail('full');
+    if (t.power) { this.toolUseT = 0.7; if (!this.powerUse('tool', cmd.px ?? h.x, cmd.py ?? h.y, cmd.pz ?? h.z, t.kw || 5)) return this.fail(this.power.fail); } // the vacuum needs power
     const per = t.kg * LOOSE.scoopKg * (1 + 0.12 * s.skills.kraft) * (1 + 0.05 * this.perk('bergmann')) * (1 + TOOL_UP.kgPer * this.toolLvl(t.id));
     const mat = heapDominant(h.load);
     const got = takeFromHeap(s, h.id, Math.min(free, per));
@@ -540,6 +541,7 @@ export class Game {
         if (this.digCooldown > 0) return { ok: false, reason: 'cooldown' };
         if (cmd.heap !== undefined && cmd.heap !== null) return this.digHeap(cmd);   // shovelling up a heap from the ground
         const t = this.tool();
+        if (t.sucks) return this.fail('suckOnly');   // a vacuum only takes up heaps
         const { x, y, z } = cmd;
         if (!this.world.insideProperty(x, z)) return this.fail('outside');
         const mat = this.world.materialAt(x, y, z);

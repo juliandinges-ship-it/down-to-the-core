@@ -7,7 +7,7 @@ import * as cat from '../../src/data/catalog.js';
 const { TOOLS } = cat, NEW = !!cat.toolScoops, E = process.env;
 const SECS = +E.SECS || 600, SWITCH = +(E.SWITCH ?? 0.8), BATCH = +E.BATCH || 40, BELT = +(E.BELT ?? 15), DT = 0.02;
 const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
-function run(toolId, mat, scoopId = 'spaten') {
+function run(toolId, mat, scoopId = E.SCOOP || 'spaten') {
   const s = newState(1); for (const t of [toolId, scoopId]) if (!s.tools.includes(t)) s.tools.push(t);
   s.tool = toolId; s.stamina = 100;
   const w = { insideProperty: () => true, materialAt: () => mat, dig: () => true, depthAt: () => 100, floorY: () => 0, undermines: () => null };

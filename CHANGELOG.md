@@ -26,6 +26,12 @@
 - **Ducken** (C halten): niedrige Haltung, langsamer, kein Sprinten/Springen, Kamera tiefer; passt durch Tunnel ab ca. 1,2 m Höhe, Aufstehen nur mit genug Kopffreiheit
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
+
+### 0.5.209 – Sauger: Haufen schnell aufnehmen
+- Zwei neue Elektrowerkzeuge, die **nur Haufen aufnehmen** (Schaufel-Ersatz für den Fels): **Sauger** (15.000 €, 5 kW, ca. 55 kg/s, Reichweite 4 m) und **Industriesauger** (200.000 €, 12 kW, ca. 150 kg/s, Reichweite 4,5 m). Sie brauchen Strom wie Bohrer und liefern in den Eimer, Trichter, das Band oder die Lore neben dir; die Mischung bleibt erhalten.
+- Auf Boden gerichtet sagt der Sauger „saugt nur Haufen auf“ – gegraben wird damit nichts, und es zählt auch nicht als gegrabene Menge.
+- Warum: Beim Industriebohrer kamen nur etwa 20 kg/s an, weil das Aufnehmen mit der Schaufel bremste, das Lösen allein schafft ein Vielfaches. Mit dem Industriesauger sind es in der Messung rund 43 kg/s, Rest bremst der Werkzeugwechsel.
+- Neu: Modell in der Hand, Icon, Shop-Text mit kg/s, Tasten 1–9 wie bei allen Werkzeugen. Test `tests/sim/sauger.test.mjs` (10 Prüfungen); `handrate.mjs` kennt `SCOOP=sauger_industrie`.
 ### 0.5.208 – Große Lore (nur mit Grubenlok)
 - Neues Bahnteil „Große Lore“ (4500 €): fasst **2000 kg** (= vier kleine Loren).
 - Sie ist zu schwer zum Schieben – nur die **Grubenlok** bewegt sie (Hinweis „Zu schwer – nur die Grubenlok kann sie ziehen“); Kuppeln, Hineingraben, Auskippen von Hand und das automatische Auskippen am Trichter/Aufzug/Annahme funktionieren wie bei der kleinen Lore, gemischte Züge (groß + klein) sind möglich, die Lok wartet bis der ganze Zug zu 95 % voll ist.

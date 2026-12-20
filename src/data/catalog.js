@@ -83,6 +83,9 @@ export const TOOLS = [
   { id: 'spitzhacke',     name: { de: 'Spitzhacke', en: 'Pickaxe' },            price: 420, kg: 8.8, depth: 0.59,  radius: 0.78, interval: 0.85, hard: 3, reach: 3.0, stamina: 9 },
   // Elektrowerkzeuge: brauchen Strom (Generator mit Kohle, ggf. Stromverteiler); fuel = kg Kohle pro Grabung
   { id: 'presslufthammer', power: true, kw: 4, name: { de: 'Presslufthammer', en: 'Jackhammer' },        price: 6000,   kg: 24,  depth: 0.81, radius: 0.9, interval: 0.35, hard: 6,  reach: 2.6, stamina: 4 },
+  // 0.5.209: vacuum tools – they only take up heaps (fast, electric); kg/pulse x scoopKg / (interval x scoopInterval) = 59 and 164 kg/s on paper, about 55 and 150 at 50 fps
+  { id: 'sauger',          power: true, sucks: true, kw: 5,  name: { de: 'Sauger', en: 'Vacuum' },                          price: 15000,  kg: 5,  depth: 0.3, radius: 0.5, interval: 0.16, hard: 1, reach: 4.0, stamina: 1 },
+  { id: 'sauger_industrie', power: true, sucks: true, kw: 12, name: { de: 'Industriesauger', en: 'Industrial vacuum' },    price: 200000, kg: 14, depth: 0.3, radius: 0.5, interval: 0.16, hard: 1, reach: 4.5, stamina: 1 },
   { id: 'bohrmaschine',    power: true, kw: 6, name: { de: 'Elektrische Bohrmaschine', en: 'Electric drill' }, price: 30000, kg: 36,  depth: 0.99, radius: 1.02, interval: 0.32, hard: 7,  reach: 2.8, stamina: 4 },
   { id: 'bohrer_profi',    power: true, kw: 8, name: { de: 'Professioneller Bohrer', en: 'Professional drill' }, price: 150000, kg: 60, depth: 1.17, radius: 1.14, interval: 0.3, hard: 8, reach: 3.0, stamina: 4 },
   { id: 'bohrer_industrie', power: true, kw: 12, name: { de: 'Industrieller Bohrer', en: 'Industrial drill' }, price: 350000, kg: 104, depth: 1.44, radius: 1.38, interval: 0.28, hard: 10, reach: 3.2, stamina: 5 },
@@ -103,7 +106,7 @@ export const LOOSE = {
   scoopStamina: 0.5,  // stamina per scoop, relative to digging
   scoopInterval: 0.8, // time per scoop, relative to digging
 };
-export const toolScoops = (t) => !t.power && t.hard <= 2;     // can take up a heap
+export const toolScoops = (t) => !!t.sucks || (!t.power && t.hard <= 2);     // can take up a heap (shovels, hands, and the vacuum tools)
 export const toolLoosens = (t) => t.hard >= LOOSE.from;        // pickaxes, jackhammer, drills
 export const looseFactor = (toolHard, matHard) => Math.min(LOOSE.cap, LOOSE.base + LOOSE.per * Math.max(0, toolHard / matHard - 1));
 

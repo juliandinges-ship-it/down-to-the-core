@@ -9,7 +9,7 @@ import { removeCaster } from '../render/geo.js';
 export const VM_GROUP = 1;
 const LONG = ['schaufel', 'spaten'];
 const PICK = ['spitzhacke', 'spitzhacke_plus'];
-const POWER = ['presslufthammer', 'bohrmaschine', 'bohrer_profi', 'bohrer_industrie', 'thermobohrer'];
+const POWER = ['presslufthammer', 'bohrmaschine', 'bohrer_profi', 'bohrer_industrie', 'thermobohrer', 'sauger', 'sauger_industrie'];
 const SMALL = ['loeffel', 'kinderschaufel', 'gartenschaufel'];
 export function toolKind(id) {
   if (!id || id === 'haende') return 'hands';

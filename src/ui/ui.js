@@ -4,7 +4,7 @@ import { icon } from './icons.js';
 import { WERT, FINDS, RARITY } from '../data/fundstuecke.js';
 import { ACHIEVEMENTS, ACH_SORTED, CATS, TIERS } from '../data/achievements.js';
 import { VERSION } from '../version.js';
-import { afterOk, TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, BUILD_GROUPS, isUpgradeGear, skillPrice, TOOL_UP, toolUpPrice, PERKS, PRESTIGE_DEPTH, REGIONS, CORE_DEPTH, coreProgress } from '../data/catalog.js';
+import { afterOk, TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, BUILD_GROUPS, isUpgradeGear, skillPrice, TOOL_UP, toolUpPrice, LOOSE, PERKS, PRESTIGE_DEPTH, REGIONS, CORE_DEPTH, coreProgress } from '../data/catalog.js';
 import { SRAD, SR, planOf } from '../game/srad.js';
 import { prestigeDraft, buyPerk } from '../game/game.js';
 import { BINDING_ORDER, PAD_ORDER, PAD_BUTTONS } from '../core/input.js';
@@ -261,7 +261,7 @@ export class UI {
       // item: { id, name, eff, desc, price, can, onBuy, btn }
       if (tab === 'tools') {
         for (const it of TOOLS) {
-          const eff = `${it.power ? '⚡ ' + (it.kw || 5) + ' kW · ' : ''}${num(it.kg, 1)} kg ${L('pro Schlag', 'per strike')} · ${L('Härte', 'hardness')} ${it.hard} · ${L('Reichweite', 'reach')} ${num(it.reach, 1)} m`;
+          const eff = it.sucks ? `⚡ ${it.kw} kW · ${L('saugt Haufen auf', 'takes up heaps')}: ${num(LOOSE.scoopKg * it.kg / (it.interval * LOOSE.scoopInterval), 0)} kg/s · ${L('Reichweite', 'reach')} ${num(it.reach, 1)} m` : `${it.power ? '⚡ ' + (it.kw || 5) + ' kW · ' : ''}${num(it.kg, 1)} kg ${L('pro Schlag', 'per strike')} · ${L('Härte', 'hardness')} ${it.hard} · ${L('Reichweite', 'reach')} ${num(it.reach, 1)} m`;
           if (s.tools.includes(it.id)) owned.push({ id: it.id, name: tn(it.name), act: s.tool === it.id ? null : () => act({ type: 'equip', id: it.id }), actTxt: s.tool === it.id ? t('equipped') : t('equip') });
           else buy.push({ id: it.id, name: tn(it.name), eff, desc: eff, price: it.price, onBuy: () => act({ type: 'buyTool', id: it.id }) });
         }

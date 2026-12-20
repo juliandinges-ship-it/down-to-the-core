@@ -78,11 +78,22 @@ export function buildTool(id, scene, name = 'tool') {
       bit.metadata = { spin: true };
       break;
     }
+    case 'sauger': case 'sauger_industrie': {
+      // vacuum: handle, round motor housing, hose curling up to the back and a wide nozzle pointing down; the industrial one is larger
+      const k = id === 'sauger' ? 1 : 1.35, col = id === 'sauger' ? vacMat() : m.steelDark;
+      box('grip3', 0.34 * k, 0.04, 0.04, root, [0, 0.02, 0], m.steelDark);
+      cyl('motor', 0.2 * k, 0.2 * k, 0.34 * k, root, [0, -0.2 * k, 0], col);
+      cyl('flange', 0.12 * k, 0.12 * k, 0.07, root, [0, -0.4 * k, 0], m.steelDark);
+      cyl('hose', 0.07 * k, 0.07 * k, 0.5 * k, root, [0, -0.66 * k, 0], m.steelDark);
+      cyl('nozzle', 0.09 * k, 0.16 * k, 0.14 * k, root, [0, -0.96 * k, 0], m.toolMetal);
+      cyl('cable', 0.025, 0.025, 0.5, root, [0, 0.2, -0.18], m.steelDark, [0.5, 0, 0]);
+      break;
+    }
     default: break;
   }
   return root;
 }
-let pwrMatC = null, thermMatC = null;
+let pwrMatC = null, thermMatC = null, vacMatC = null;
 const thermMat = () => thermMatC || (thermMatC = wear(pbr('thermoPaint', { color: '#8a2a1c', metallic: 0.35, roughness: 0.45 }), 'paintLight'));
 // crusher paint (signal orange, like the concept art); the hopper gets its own material that is drawn on both sides
 let crushPaintC = null, crushPaintInC = null;
@@ -95,6 +106,7 @@ let furnMatC = null;
 const furnMat = () => furnMatC || (furnMatC = wear(pbr('furnaceBrick', { color: '#6b3a2b', metallic: 0.05, roughness: 0.9 }), 'paint'));
 const glassMat = () => glassMatC || (glassMatC = pbr('sorterGlass', { color: '#20313a', metallic: 0.1, roughness: 0.08 }));
 const sortLampMat = () => sLampMatC || (sLampMatC = (() => { const x = pbr('sorterLamp', { color: '#bfe8ff', roughness: 0.5 }); x.emissiveColor = new BABYLON.Color3(0.55, 0.85, 1.0); return x; })());
+const vacMat = () => vacMatC || (vacMatC = wear(pbr('vacuumPaint', { color: '#3f7aa8', metallic: 0.25, roughness: 0.5 }), 'paint'));
 const pwrMat = () => pwrMatC || (pwrMatC = wear(pbr('powerToolPaint', { color: '#e0a21a', metallic: 0.2, roughness: 0.5 }), 'paint'));
 
 // Generator and power junction (procedural)
