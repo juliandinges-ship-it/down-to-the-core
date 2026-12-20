@@ -27,6 +27,16 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.206 – Lösen und Aufnehmen: harter Fels ist zweistufige Arbeit
+- **Weicher Boden** (Erde, Lehm, Sand, Kies – Härte 1–2) gräbst du wie bisher direkt mit der Schaufel in Eimer, Trichter oder Band.
+- **Harter Fels ab Feldstein (Härte 3)** wird nur noch **gelöst**: Spitzhacke, Presslufthammer und Bohrer lockern das Gestein, es **fällt als Haufen nach unten** vor die Wand (nicht in Hände oder Eimer). Dafür muss nirgends Platz sein – ein voller Eimer stört das Lösen nicht.
+- **Aufnehmen** darfst du nur mit Hände, Löffel, Kinderschaufel, Gartenschaufel, Schaufel und Spaten (die „Aufnehm-Werkzeuge“). Spitzhacken und Elektrowerkzeuge lösen nur; auf einen Haufen gezielt sagt dir die Anzeige „mit Schaufel oder Händen aufnehmen“, ein Schlag meldet es per Hinweis.
+- **Lösen bringt mehr pro Schlag als bisher** (doppelt so viel wie früher, wo das Laden noch dabei war), und **je härter dein Werkzeug gegenüber dem Gestein, desto mehr trägt es ab** (Presslufthammer in Sandstein mehr als in Kalkstein; bis zum 2,2-fachen). Das Loch wird in weicherem Fels etwas größer. Funde, gegrabene Menge und Tiefe zählen beim Lösen.
+- **Aufnehmen ist leichter als Graben:** 1,5-fache Schaufelmenge, halbe Ausdauer, 20 % schneller.
+- **Werkzeugwechsel:** Die Tasten 1–9 (und das Mausrad) wechseln wie bisher durch deine Werkzeuge, jetzt nach Preis geordnet (Spitzhacke vor der verbesserten Spitzhacke, Elektrowerkzeuge zuletzt).
+- Gemessen mit dem Test-Bot (Trichter + Band mit 15 kg/s, 10 Minuten): **Spitzhacke in Feldstein 3,3 → 5,1 kg/s, verbesserte Spitzhacke in Sandstein 4,8 → 7,1, Presslufthammer in Kalkstein 12,0 → 14,2; Bohrer bleiben bei der Band-Grenze von 15.** Auch mit 2 s je Werkzeugwechsel bleibt die Spitzhacke über dem alten Wert. Ohne Trichter und Band (Eimer-Wege) nicht gemessen.
+- Ziel „Spitzhacke“ erklärt jetzt, dass sie löst und die Schaufel aufnimmt. Neu: Test `tests/sim/loesen.test.mjs` (33 Prüfungen), `tests/langzeit/handrate.mjs` (Messung), der Strategie-Bot arbeitet in Runden „lösen, aufnehmen“.
+
 ### 0.5.205 – Haufen auf dem Boden: nichts geht mehr verloren
 - Wenn du ein **Teil mit Ladung abbaust** (Band, Trichter, Becherwerk, Sieb, Aufzüge, Tunnelbohrmaschine, Bagger …), verschwindet die Ladung nicht mehr, sondern **fällt als Haufen auf den Boden unter dem Teil**. Die Kohle im Tank eines Generators auch. Das Teil selbst kommt wie bisher ins Lager.
 - Ein **langes Band** lässt die Ladung entlang seiner Länge fallen (etwa alle 4 m ein Haufen). Haufen, die nah beieinander liegen, verschmelzen; die **Mischung** (z. B. Erde und Sand) bleibt erhalten. Höchstens 150 Haufen, darüber werden die kleinsten zusammengelegt (die Masse bleibt gleich).

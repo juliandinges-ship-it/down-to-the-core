@@ -16,7 +16,7 @@ import { VoxelGrid } from '../../src/world/voxel.js';
 import { Game, newState, DAY_MINUTES, REAL_SECONDS_PER_DAY } from '../../src/game/game.js';
 import { Logistics, ports, loadSum } from '../../src/game/logistics.js';
 import { carve } from '../../src/game/srad.js';
-import { PLACEABLES, TOOLS, SKILLS, GEAR, CONTAINERS, MATERIALS, TOOL_UP, toolUpPrice, skillPrice } from '../../src/data/catalog.js';
+import { PLACEABLES, TOOLS, SKILLS, GEAR, CONTAINERS, MATERIALS, TOOL_UP, toolUpPrice, skillPrice, toolScoops } from '../../src/data/catalog.js';
 import { writeFileSync } from 'fs';
 
 const E = process.env;
@@ -30,6 +30,7 @@ const gen = makeGenerator(WORLD), grid = new VoxelGrid(gen), Y0 = grid.heightAt(
 const world = {
   dig: (x, y, z, R, a) => !!grid.dig(x, y, z, R, a), removedFrac: (x, y, z, R, a, st) => grid.removedFraction(x, y, z, R, a, st), carve: (d) => carve(grid, d), solidAt: (x, y, z) => grid.solid(x, y, z),
   groundAt: (x, z) => { const r = grid.raycast(x, 4.9, z, 0, -1, 0, 400, 0.25); return r ? r.y : grid.heightAt(x, z); },
+  floorY: (x, y, z) => { const r = grid.raycast(x, y + 0.5, z, 0, -1, 0, 80, 0.1); return r ? (r.t > 0 ? r.y : null) : y; },
   property: LAYOUT.property, materialAt: (x, y, z) => gen.materialAt(x, y, z, grid.heightAt(x, z)),
   insideProperty: (x, z) => gen.insideProperty(x, z), canBuild: (x, z) => Math.hypot(x, z) < 140,
   depthAt: (x, y, z) => grid.heightAt(x, z) - y, undermines: () => null,
@@ -124,6 +125,14 @@ function layoutConts() {
     for (const c of cs) { if (st.held === c.uid) D({ type: 'dropCont', x: bot.x + 0.6, y: bot.top, z: bot.z }); if (c === best) Object.assign(c, { where: 'world', x: bot.x + 0.6, y: bot.top, z: bot.z }); else Object.assign(c, { where: 'world', x: 40, y: Y0, z: 40 }); }
   } else if (st.held !== best.uid) { for (const c of cs) if (c !== best) Object.assign(c, { where: 'world', x: 40, y: Y0, z: 40 }); if (st.held) D({ type: 'dropCont', x: 40, y: Y0, z: 40 }); D({ type: 'takeCont', uid: best.uid, drop: { x: 40, y: Y0, z: 40 } }); }
 }                                   // Weg zum Verkäufer und zurück
+// Seit 0.5.206: Fels ab Härte 3 wird nur gelöst (Haufen), danach mit Schaufel/Händen aufgenommen. Der Bot arbeitet in Runden wie ein Spieler:
+// mehrmals lösen, bis am Arbeitsplatz BATCH kg Haufen liegen, dann auf die beste Schaufel wechseln und aufnehmen, dann zurückwechseln.
+// Jeder Werkzeugwechsel kostet SWITCH Sekunden (Tasten 1-9). Danach sieht man, wie viel länger harter Fels dadurch dauert.
+const SWITCH = E.SWITCH !== undefined ? +E.SWITCH : 0.8, BATCH = +E.BATCH || 40;
+hand.looseHits = 0; hand.looseKg = 0; hand.scoopHits = 0; hand.scoopKg = 0; hand.switches = 0;
+const ownedTools = () => TOOLS.filter((t) => game.s.tools.includes(t.id));
+const bestFor = (pred) => ownedTools().filter(pred).sort((a, b) => b.kg - a.kg)[0];
+function equipBest(tool) { if (tool && game.s.tool !== tool.id) { D({ type: 'equip', id: tool.id }); hand.switches++; bot.tripUntil = tSim + SWITCH; return true; } return false; }
 function handDig(dt) {
   const st = game.s;
   bot.regenDelay -= dt; if (bot.regenDelay <= 0) st.stamina = Math.min(game.maxStamina(), st.stamina + (+E.REGEN || 16) * dt);   // wie im Spiel: erst nach 0,8 s Pause
@@ -137,8 +146,24 @@ function handDig(dt) {
   if (bot.mode === 'shaft') y = bot.top - bot.depth - 0.3; else { x += bot.dir[0] * bot.hits * 1.3; z += bot.dir[1] * bot.hits * 1.3; y = bot.top - bot.depth - 0.3; }
   if (!world.insideProperty(x, z) || (x > -15 && x < 3 && z > -16 && z < 4) || (x < -12 && z > 8) || (x > 3 && x < 14 && z < -2 && z > -26) || (Math.hypot(x - HX, z - HZ) < 1.6)) { newShaft(); return; }
   if (Y0 - y > HANDMAX) { if (bot.mode === 'shaft') { bot.mode = 'gallery'; bot.hits = 0; bot.dir = pick([[1, 0], [-1, 0], [0, 1], [0, -1]]); bot.depth -= 1.1; } else newShaft(); return; }
+  // --- Haufen am Arbeitsplatz aufnehmen? ---
+  const near = st.heaps.filter((q) => Math.hypot(q.x - x, q.z - z, (q.y - y) * 0.7) < 6);
+  const nearKg = near.reduce((a, q) => a + Object.values(q.load).reduce((u, v) => u + v, 0), 0);
+  const need = MATERIALS[world.materialAt(x, y, z)].hardness;
+  if (near.length && (bot.scoop || nearKg >= BATCH)) bot.scoop = true; else bot.scoop = false;
+  if (bot.scoop) {
+    if (equipBest(bestFor((t) => toolScoops(t)))) return;
+    const q = near.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
+    const r = game.dispatch({ type: 'dig', heap: q.id, x: q.x, y: q.y + 0.2, z: q.z, ...(h ? { px, py, pz } : {}) });
+    if (r.ok) { hand.scoopHits++; hand.scoopKg += r.kg; bot.regenDelay = 0.8; return; }
+    digFail[r.reason] = (digFail[r.reason] || 0) + 1;
+    if (r.reason === 'full') { if (!h) { const qq = D({ type: 'sell', near: game.s.conts.map((c) => c.uid) }); if (qq.ok) { hand.trips++; hand.tripKg += qq.kg; bot.tripUntil = tSim + TRIP_S; } } return; }
+    return;
+  }
+  // --- sonst graben bzw. lösen mit dem besten Werkzeug, das dieses Material schafft ---
+  if (equipBest(bestFor((t) => t.hard >= need))) return;
   const r = game.dispatch({ type: 'dig', x, y, z, ...(h ? { px, py, pz } : {}) });
-  if (r.ok) { hand.hits++; hand.kg += r.kg; bot.noDig = 0; bot.regenDelay = 0.8; if (bot.mode === 'shaft') bot.depth += 1.1; else bot.hits++; return; }
+  if (r.ok) { hand.hits++; hand.kg += r.kg; if (r.loose) { hand.looseHits++; hand.looseKg += r.kg; } bot.noDig = 0; bot.regenDelay = 0.8; if (bot.mode === 'shaft') bot.depth += 1.1; else bot.hits++; return; }
   digFail[r.reason] = (digFail[r.reason] || 0) + 1;
   if (r.reason === 'full') { if (!h) { const q = D({ type: 'sell', near: game.s.conts.map((c) => c.uid) }); if (q.ok) { hand.trips++; hand.tripKg += q.kg; bot.tripUntil = tSim + TRIP_S; } } return; }
   if (r.reason === 'tired' || r.reason === 'cooldown' || r.reason === 'lowPower') return;
@@ -275,6 +300,7 @@ if (bought.length) { log('Käufe:'); for (const b of bought) log(`  ${String(b[0
 log('\nMessreihe je Spielstunde:'); log('  h     Tag  Geld        +/h         verk.kg    Tiefe  Werkzeug         TBM        SR        Bagger                Teile Strom     Tank  µs/Tick');
 for (const r of rows) log(`  ${String(r.h).padEnd(5)} ${String(r.day).padEnd(4)} ${String(r.money).padEnd(11)} ${String(r.earnedPerH).padEnd(11)} ${String(r.soldKg).padEnd(10)} ${String(r.maxDepth).padEnd(6)} ${String(r.tool).padEnd(16)} ${String(r.tbm).padEnd(10)} ${String(r.srad).padEnd(9)} ${String(r.bagger).padEnd(21)} ${String(r.placed).padEnd(5)} ${String(r.grid).padEnd(9)} ${String(r.fuelAvg).padEnd(5)} ${r.usGame}`);
 log(`\nHandarbeit: ${hand.hits} Schläge, ${Math.round(hand.kg)} kg gegraben, ${hand.trips} Verkaufswege (${Math.round(hand.tripKg)} kg); abgelehnt: ` + Object.entries(digFail).map(([k, v]) => k + ' ' + v).join(', '));
+log(`Lösen/Aufnehmen: ${hand.looseHits} Löse-Schläge (${Math.round(hand.looseKg)} kg), ${hand.scoopHits} Aufnahme-Schläge (${Math.round(hand.scoopKg)} kg), ${hand.switches} Werkzeugwechsel, liegengebliebene Haufen ${Math.round(st.heaps.reduce((a, q) => a + Object.values(q.load).reduce((u, v) => u + v, 0), 0))} kg in ${st.heaps.length} Haufen`);
 log('Fehlschläge bei Befehlen (Top): ' + Object.entries(failReasons).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => k + ' ' + v).join(', '));
 log('Ereignisse: ' + Object.entries(events).sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, v]) => k + ' ' + v).join(', '));
 if (baggerPass.length) log('Bagger-Durchgänge: ' + baggerPass.length);

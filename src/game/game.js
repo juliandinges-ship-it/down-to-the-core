@@ -3,7 +3,7 @@
 import { kranFoot, kranCap } from './kran.js';
 import { linkOk } from './netz.js';
 import { cableAt } from './kabel.js';
-import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, skillPrice, TOOL_UP, toolUpPrice } from '../data/catalog.js';
+import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, skillPrice, TOOL_UP, toolUpPrice, LOOSE, toolScoops, looseFactor } from '../data/catalog.js';
 import { LAYOUT } from '../world/generator.js';
 import { PERKS, shardsFor, isUpgradeGear } from '../data/catalog.js';
 import { ACHIEVEMENTS } from '../data/achievements.js';
@@ -11,7 +11,7 @@ import { WERT, WERT_RATE, FINDS, FIND_RATE, RARITY, findById } from '../data/fun
 import { Power, DEMAND, NODE_TYPES, sunAt } from './power.js';
 import { BULK, LOGI, BAGGER } from './logistics.js';
 import { RAIL } from './rails.js';
-import { dropPieceLoad, takeFromHeap, heapDominant, settleHeaps } from './haufen.js';
+import { dropPieceLoad, takeFromHeap, heapDominant, settleHeaps, addHeap } from './haufen.js';
 import { isSrad, SRAD, SR, sradTick, sradInit, fieldCheck, oldPit } from './srad.js';
 
 export const DAY_MINUTES = 1440;
@@ -230,19 +230,21 @@ export class Game {
     const s = this.s, t = this.tool();
     const h = (s.heaps || []).find((q) => q.id === cmd.heap);
     if (!h) return this.fail('nothing');
-    if (s.stamina < t.stamina) return this.fail('tired');
+    if (!toolScoops(t)) return this.fail('notScoop');   // pickaxes, jackhammers and drills loosen only
+    const cost = t.stamina * LOOSE.scoopStamina;
+    if (s.stamina < cost) return this.fail('tired');
     if (this.underwater) return this.fail('underwater');
     const tg = this.digTarget(cmd.px ?? h.x, cmd.py ?? h.y, cmd.pz ?? h.z);
     if (tg.blocked) return this.fail(tg.blocked);
     const free = tg.cap - this.loadOf(tg.load);
     if (free <= 0.0005) return this.fail('full');
-    const per = t.kg * (1 + 0.12 * s.skills.kraft) * (1 + 0.05 * this.perk('bergmann')) * (1 + TOOL_UP.kgPer * this.toolLvl(t.id));
+    const per = t.kg * LOOSE.scoopKg * (1 + 0.12 * s.skills.kraft) * (1 + 0.05 * this.perk('bergmann')) * (1 + TOOL_UP.kgPer * this.toolLvl(t.id));
     const mat = heapDominant(h.load);
     const got = takeFromHeap(s, h.id, Math.min(free, per));
     if (got.kg <= 0) return this.fail('nothing');
     for (const m in got.taken) tg.load[m] = r3((tg.load[m] || 0) + got.taken[m]);
-    s.stamina = Math.max(0, s.stamina - t.stamina);
-    this.digCooldown = this.digInterval(t);
+    s.stamina = Math.max(0, s.stamina - cost);
+    this.digCooldown = this.digInterval(t) * LOOSE.scoopInterval;
     const res = { ok: true, heap: true, mat, kg: got.kg, x: h.x, y: h.y, z: h.z, into: tg.c ? tg.c.uid : null };
     this.emit({ type: 'heapTaken', ...res });
     return res;
@@ -541,14 +543,24 @@ export class Game {
         if (this.underwater) return this.fail('underwater');
         let gen = null;
         if (t.power) { this.toolUseT = 0.7; gen = this.powerUse('tool', cmd.px ?? x, cmd.py ?? y, cmd.pz ?? z, t.kw || 5); if (!gen) return this.fail(this.power.fail); }
-        const tg = this.digTarget(cmd.px ?? x, cmd.py ?? y, cmd.pz ?? z);
-        if (tg.blocked) return this.fail(tg.blocked);
-        const free = tg.cap - this.loadOf(tg.load);
-        if (free <= 0.0005) return this.fail('full');
-        const hf = M.hardness === 1 ? 1 : M.hardness === 2 ? 0.7 : 0.5;
+        // hard rock (field stone and up) is only loosened: it falls down as a heap, nothing is loaded (0.5.206)
+        const loosen = M.hardness >= LOOSE.from;
+        let tg = null, kg, amount;
         const sense = BULK.has(mat) || mat === 'erde' || mat === 'lehm' || mat === 'sand' || mat === 'kies' ? 1 : 1 + 0.03 * (s.skills.erzgespuer || 0);
-        const kg = r3(Math.min(free, t.kg * hf * (1 + 0.12 * s.skills.kraft) * (1 + 0.05 * this.perk('bergmann')) * (1 + TOOL_UP.kgPer * this.toolLvl(t.id)) * sense));
-        const amount = t.depth * Math.min(1, kg / (t.kg * hf * (1 + 0.12 * s.skills.kraft) * (1 + 0.05 * this.perk('bergmann')) * (1 + TOOL_UP.kgPer * this.toolLvl(t.id))));
+        if (loosen) {
+          if (this.holdingBarrow()) return this.fail('barrowHands');
+          const f = looseFactor(t.hard, M.hardness);   // a jackhammer in soft rock takes off more than a pickaxe at its limit
+          kg = r3(t.kg * f * (1 + 0.12 * s.skills.kraft) * (1 + 0.05 * this.perk('bergmann')) * (1 + TOOL_UP.kgPer * this.toolLvl(t.id)) * sense);
+          amount = t.depth * Math.min(LOOSE.hole, Math.sqrt(f / LOOSE.base));
+        } else {
+          tg = this.digTarget(cmd.px ?? x, cmd.py ?? y, cmd.pz ?? z);
+          if (tg.blocked) return this.fail(tg.blocked);
+          const free = tg.cap - this.loadOf(tg.load);
+          if (free <= 0.0005) return this.fail('full');
+          const hf = M.hardness === 1 ? 1 : 0.7;
+          kg = r3(Math.min(free, t.kg * hf * (1 + 0.12 * s.skills.kraft) * (1 + 0.05 * this.perk('bergmann')) * (1 + TOOL_UP.kgPer * this.toolLvl(t.id)) * sense));
+          amount = t.depth * Math.min(1, kg / (t.kg * hf * (1 + 0.12 * s.skills.kraft) * (1 + 0.05 * this.perk('bergmann')) * (1 + TOOL_UP.kgPer * this.toolLvl(t.id))));
+        }
         // hole per strike (0.5.90: bigger – the yield in kg stays the same, you just get down faster)
         const R = r3(t.radius * DIG_SIZE.radius), A = amount * DIG_SIZE.depth * (M.hardness === 3 ? 0.8 : 1);
         // built things never vanish: a dig that would take the ground from under one is refused
@@ -558,7 +570,16 @@ export class Game {
         if (!this.world.dig(x, y, z, R, A)) return this.fail('nothing');
         s.digs.push([r3(x), r3(y), r3(z), R, r3(A)]);
         if (this.world.floorY && s.heaps && s.heaps.length) settleHeaps(s, (a, b, c) => this.world.floorY(a, b, c), x, y, z, R);   // heaps sink with the ground
-        tg.load[mat] = r3((tg.load[mat] || 0) + kg);
+        let heapId = null;
+        if (loosen) {   // the loosened rock falls to the floor in front of the face, in reach of the shovel
+          const px = cmd.px ?? x, pz = cmd.pz ?? z, dx = px - x, dz = pz - z, dd = Math.hypot(dx, dz) || 1, sh = Math.min(0.9, dd * 0.5);
+          const fl = (a, b) => (this.world.floorY ? this.world.floorY(a, y - 0.4, b) : null);
+          let hx = x + dx / dd * sh, hz = z + dz / dd * sh, hy = fl(hx, hz);
+          if (hy === null || hy === undefined) { hx = x; hz = z; hy = fl(hx, hz); }
+          if (hy === null || hy === undefined) hy = y - R * 0.8;   // no ground found: lies low in the fresh hole
+          const hp = addHeap(s, hx, hy, hz, { [mat]: kg });
+          heapId = hp ? hp.id : null;
+        } else tg.load[mat] = r3((tg.load[mat] || 0) + kg);
         if (!s.stats.found) s.stats.found = {};
         if (!s.stats.found[mat]) { s.stats.found[mat] = 1; this.emit({ type: 'found', mat }); }
         s.stamina = Math.max(0, s.stamina - t.stamina);
@@ -569,7 +590,7 @@ export class Game {
         s.stats.minY = Math.min(s.stats.minY ?? 1e9, r3(y - R * 0.6));
         this.digCooldown = this.digInterval(t);
         this.tutorialCheck();
-        const res = { ok: true, mat, kg, x, y, z, into: tg.c ? tg.c.uid : null };
+        const res = { ok: true, mat, kg, x, y, z, into: tg && tg.c ? tg.c.uid : null, loose: loosen, heapId };
         this.emit({ type: 'dug', ...res });
         return res;
       }

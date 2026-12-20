@@ -42,6 +42,20 @@ async def main():
         print('aufnehmen:', r2)
         k = json.loads(r2)
         ok = j['un'] and j['n1'] >= 2 and abs(j['kg1']-75) < 0.01 and all(abs(y-j['gy'])<1.5 for y in j['ys']) and k['views'] == j['n1'] and k['ok'] and k['kg'] > 0 and k['saved'] == j['n1']
+        r3 = await pg.evaluate('''() => { const d=window.__dttc, g=d.game, s=g.s, c=d.ctrl;
+          s.tools.push('spitzhacke'); s.tool='spitzhacke'; s.stamina=100; g.digCooldown=0;
+          const was = g.world.materialAt, wasIn = g.world.insideProperty; g.world.materialAt = () => 'feldstein'; g.world.insideProperty = () => true; const wasDig = g.world.dig; g.world.dig = () => true;
+          const n0 = s.heaps.length, carry0 = Object.values(s.carry).reduce((a,v)=>a+v,0);
+          const x=c.x+3, z=c.z, y=c.y-0.5;
+          const r = g.dispatch({type:'dig', x, y, z, px:c.x, py:c.y, pz:c.z});
+          g.world.materialAt = was; g.world.insideProperty = wasIn; g.world.dig = wasDig;
+          const carry1 = Object.values(s.carry).reduce((a,v)=>a+v,0);
+          const last = s.heaps[s.heaps.length-1];
+          return JSON.stringify({ok:r.ok, reason:r.reason, loose:r.loose, n0, n1:s.heaps.length, carry0, carry1, hy:last?last.y:null, cy:c.y, kg:r.kg}); }''')
+        print('loesen:', r3)
+        l = json.loads(r3)
+        await pg.wait_for_timeout(1000)
+        ok = ok and l['ok'] and l['loose'] and l['n1'] >= l['n0'] and l['carry1'] == l['carry0'] and l['kg'] > 0
         errs = await pg.evaluate("window.__errs")
         bad = [l for l in logs if 'PAGEERROR' in l]
         for e in (errs or [])[:5]: print('ERR', e[:600])

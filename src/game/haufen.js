@@ -51,7 +51,7 @@ export function compact(s) {
 // the load of a piece you take down falls to the ground. floorY(x, y, z) says where the ground below is (default: where the piece hung).
 // A long belt drops its load along its length. The fuel of a generator (coal) comes down too.
 export function dropPieceLoad(s, p, floorY) {
-  const fy = floorY || ((x, y) => y);
+  const fy0 = floorY || ((x, y) => y), fy = (x, y, z) => { const v = fy0(x, y, z); return v === null || v === undefined ? y : v; };
   const load = {};
   if (p.load) for (const m in p.load) if (p.load[m] > 0) load[m] = p.load[m];
   if (p.t === 'generator' && p.fuel > 0) load.kohle = r3((load.kohle || 0) + p.fuel);
@@ -120,7 +120,7 @@ export function settleHeaps(s, floorY, x, y, z, R) {
   for (const h of s.heaps || []) {
     if (Math.hypot(h.x - x, h.z - z) > R + 1.2 || Math.abs(h.y - y) > R + 2.5) continue;
     const f = floorY(h.x, h.y + 0.4, h.z);
-    if (f < h.y - 0.1) { h.y = r3(f); n++; }
+    if (f !== null && f !== undefined && f < h.y - 0.1) { h.y = r3(f); n++; }
   }
   return n;
 }

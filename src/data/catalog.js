@@ -89,6 +89,24 @@ export const TOOLS = [
   { id: 'thermobohrer', power: true, kw: 18, name: { de: 'Thermischer Kernbohrer', en: 'Thermal core drill' }, price: 2000000, kg: 152, depth: 1.62, radius: 1.5, interval: 0.28, hard: 11, reach: 3.3, stamina: 5 },
 ];
 
+// Loosening vs. scooping (0.5.206): material from hardness 3 up (field stone and harder) is only loosened by a strike –
+// it falls to the ground as a heap that a scooping tool (hands, spoon, shovels, spade) takes up afterwards.
+// Soft ground (soil, clay, sand, gravel) is dug and loaded in one go, as before.
+export const LOOSE = {
+  from: 3,        // material hardness from which a strike only loosens
+  base: 1,        // kg factor of a strike whose tool is exactly as hard as the material (was 0.5 when it still had to load as well)
+  per: 0.35,      // ... plus this much for every step of (tool hardness / material hardness) above 1
+  cap: 2.2,       // ... at most
+  hole: 1.4,      // the hole of a strike grows with sqrt(factor) up to this
+  // taking up a heap is easier than digging: loose material, no resistance
+  scoopKg: 1.5,       // kg per scoop, relative to the tool's kg
+  scoopStamina: 0.5,  // stamina per scoop, relative to digging
+  scoopInterval: 0.8, // time per scoop, relative to digging
+};
+export const toolScoops = (t) => !t.power && t.hard <= 2;     // can take up a heap
+export const toolLoosens = (t) => t.hard >= LOOSE.from;        // pickaxes, jackhammer, drills
+export const looseFactor = (toolHard, matHard) => Math.min(LOOSE.cap, LOOSE.base + LOOSE.per * Math.max(0, toolHard / matHard - 1));
+
 export const CONTAINERS = [
   { id: 'haende',      name: { de: 'Hände', en: 'Hands' },               price: 0,  cap: 1.0 },
   { id: 'eimer_klein', name: { de: 'Kleiner Eimer', en: 'Small bucket' }, price: 4,  cap: 5 },
@@ -204,7 +222,7 @@ export const GOALS = [
   { id: 'pit',      reward: 200, check: (s) => (s.stats.pitKg || 0) > 0,
     text: { de: 'Liefere Material in die Annahme neben der Waage (Förderband, Lore oder Schubkarre) – sie verkauft sofort.', en: 'Deliver material into the drop pit next to the scale (belt, cart or wheelbarrow) – it sells at once.' } },
   { id: 'pick',     reward: 60, check: (s) => s.tools.includes('spitzhacke'),
-    text: { de: 'Kaufe die Spitzhacke, um Feldsteine abzubauen (ab ca. 12 m Tiefe).', en: 'Buy the pickaxe to mine fieldstone (from about 12 m depth).' } },
+    text: { de: 'Kaufe die Spitzhacke: Sie löst Feldsteine (ab ca. 12 m Tiefe), die Brocken nimmst du danach mit der Schaufel auf.', en: 'Buy the pickaxe: it loosens fieldstone (from about 12 m depth), then you pick the pieces up with the shovel.' } },
   { id: 'depth35',  reward: 100, check: (s) => (s.stats.maxDepth || 0) >= 35,
     text: { de: 'Grabe 35 m tief bis in die Sand- und Kiesregion.', en: 'Dig 35 m deep into the sand & gravel region.' } },
   { id: 'depth80',  reward: 250, check: (s) => (s.stats.maxDepth || 0) >= 80,

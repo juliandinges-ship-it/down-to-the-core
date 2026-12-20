@@ -33,7 +33,7 @@ import { boardDeck, nearLadder } from './render/sraddeck.js';
 import { Game, newState, normalizeState, prestigeState } from './game/game.js';
 import { carve, SRAD, isSrad, liftSpot, liftEnds, liftPath, safeSpot } from './game/srad.js';
 import { migrateLocal, listSlots, loadSlot, saveSlot, deleteSlot, exportSlot, importFile, lastSlot, SLOTS } from './core/storage.js';
-import { TOOLS, MATERIALS, PLACEABLES, CONTAINERS, GOALS, regionAt, REGIONS } from './data/catalog.js';
+import { TOOLS, MATERIALS, PLACEABLES, CONTAINERS, GOALS, regionAt, REGIONS, LOOSE, toolScoops } from './data/catalog.js';
 import { Builder } from './game/building.js';
 import { Rails, RAIL, railLoad } from './game/rails.js';
 import { OreScan, SCAN } from './render/scan.js';
@@ -364,7 +364,7 @@ async function buildGame(state) {
     // bucket-wheel excavator: one finished piece of its slice. Its chunks are rebuilt a few per frame (see terrain.update in the loop)
     carve: (d) => { const b = carve(grid, d); if (!b) return false; terrain.markDirty(grid.chunksForBox(b)); carveT = performance.now(); if (d.lay === 0 && nature && nature.grassDirty && carveT - carveG > 2500) { carveG = carveT; nature.grassDirty(); } return true; },
     solidAt: (x, y, z) => grid.solid(x, y, z),
-    floorY: (x, y, z) => { const r = grid.raycast(x, y + 0.5, z, 0, -1, 0, 80, 0.1); return r && r.t > 0 ? r.y : y; },   // ground below a point (for heaps)
+    floorY: (x, y, z) => { const r = grid.raycast(x, y + 0.5, z, 0, -1, 0, 80, 0.1); return r ? (r.t > 0 ? r.y : null) : y; },   // ground below a point (for heaps); null = the start lies inside rock
     groundAt: (x, z) => { const r = grid.raycast(x, 4.9, z, 0, -1, 0, 400, 0.25); return r ? r.y : grid.heightAt(x, z); },
     property: LAYOUT.property,
     materialAt: (x, y, z) => gen.materialAt(x, y, z, grid.heightAt(x, z)),
@@ -694,7 +694,7 @@ async function buildGame(state) {
     // --- look & tool switching ---
     if (playing) {
       camera.rotate(input.dx, input.dy, 0.0022 * settings.sens, settings.invertY);
-      const owned = TOOLS.filter((x) => s.tools.includes(x.id));
+      const owned = TOOLS.filter((x) => s.tools.includes(x.id)).sort((a, b) => (a.power ? 1 : 0) - (b.power ? 1 : 0) || a.price - b.price);   // keys 1–9 and the wheel: cheap to expensive
       if (input.hitAction('build')) {
         // building only with free hands and when not doing anything else
         if (!builder.active && (srDeck || game.held() || rig.digT >= 0 || wasClimbing || rig.barrowAnim)) ui.toast(t('buildBusy'), 'bad');
@@ -951,12 +951,12 @@ async function buildGame(state) {
     if (!builder.active && aim && aim.inReach) {
       const own = aim.heap ? true : gen.insideProperty(aim.x, aim.z);
       const M_ = MATERIALS[aim.mat];
-      const ok = aim.heap ? true : own && M_.hardness <= tool.hard;
+      const ok = aim.heap ? toolScoops(tool) : own && M_.hardness <= tool.hard;
       if (aim.heap) {
         const en = settings.lang === 'en', ld = aim.heap.load, nk = (v) => v.toLocaleString(en ? 'en-US' : 'de-DE', { maximumFractionDigits: v < 10 ? 1 : 0 });
         const parts = Object.keys(ld).sort((a, b) => ld[b] - ld[a]).slice(0, 3).map((m) => `${nk(ld[m])} kg ${tn(MATERIALS[m].name)}`);
-        ui.target(`${en ? 'Heap' : 'Haufen'} · ${parts.join(' · ')}${Object.keys(ld).length > 3 ? ' …' : ''}`, true);
-      } else ui.target(own ? `${tn(M_.name)} · ${t('hardness')} ${M_.hardness < 99 ? M_.hardness : '∞'}${M_.hardness > tool.hard ? ' – ' + t('fail_tooHard') : ''}` : t('fail_outside'), ok);
+        ui.target(`${en ? 'Heap' : 'Haufen'} · ${parts.join(' · ')}${Object.keys(ld).length > 3 ? ' …' : ''}${toolScoops(tool) ? '' : en ? ' – needs shovel or hands' : ' – mit Schaufel oder Händen aufnehmen'}`, ok);
+      } else ui.target(own ? `${tn(M_.name)} · ${t('hardness')} ${M_.hardness < 99 ? M_.hardness : '∞'}${M_.hardness > tool.hard ? ' – ' + t('fail_tooHard') : M_.hardness >= LOOSE.from ? (settings.lang === 'en' ? ' – loosens (heap)' : ' – löst (Haufen)') : ''}` : t('fail_outside'), ok);
       marker.isVisible = true;
       marker.position.set(aim.x + aim.n[0] * 0.03, aim.y + aim.n[1] * 0.03, aim.z + aim.n[2] * 0.03);
       BABYLON.Quaternion.FromUnitVectorsToRef(BABYLON.Vector3.Up(), V3(aim.n[0], aim.n[1], aim.n[2]), marker.rotationQuaternion);
