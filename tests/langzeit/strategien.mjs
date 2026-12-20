@@ -8,6 +8,7 @@
 //   bagger_tief  Start mit 1.000.000 €: ein Tunnelbagger, der sich Stollen für Stollen mit 0,4 Gefälle nach unten arbeitet
 //   srad         Start mit 400.000 €: nur Schaufelradbagger SR 45 mit normalem Band; srad_schwer: dasselbe mit Schwerlastband
 //   leerlauf     Start mit 150.000 €, Anlage steht, der Spieler tut nichts (kein Auftanken): wie lange läuft sie?
+//   Zusatz: SAUGER=1 lässt den Bot Sauger (15.000 €) und Industriesauger (200.000 €) kaufen und zum Aufnehmen nutzen.
 // Umgebung: HOURS (Spielstunden, Standard 6), DT (Standard 0,1), SEED, WORLD (7), OUT=Pfad (JSON), LIVE=1 (Zeile je Stunde).
 // Der Bot ist KEIN echter Spieler: Wege zum Laden/Verkäufer werden pauschal als Wartezeit gerechnet, Kohle zum Tanken kommt umsonst.
 import { check, done } from '../sim/_helpers.mjs';
@@ -152,7 +153,7 @@ function handDig(dt) {
   const need = MATERIALS[world.materialAt(x, y, z)].hardness;
   if (near.length && (bot.scoop || nearKg >= BATCH)) bot.scoop = true; else bot.scoop = false;
   if (bot.scoop) {
-    if (equipBest(bestFor((t) => toolScoops(t)))) return;
+    if (equipBest(bestFor((t) => t.sucks) || bestFor((t) => toolScoops(t)))) return;
     const q = near.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
     const r = game.dispatch({ type: 'dig', heap: q.id, x: q.x, y: q.y + 0.2, z: q.z, ...(h ? { px, py, pz } : {}) });
     if (r.ok) { hand.scoopHits++; hand.scoopKg += r.kg; bot.regenDelay = 0.8; return; }
@@ -184,6 +185,7 @@ function shop(dt, allowMachines) {
   for (const g of GEAR) if (!st.gear.includes(g.id) && ['taschenlampe', 'grund1', 'grund2', 'grund3', 'band2', 'band3'].includes(g.id) && !(g.requires && !st.gear.includes(g.requires))) cand.push([g.price, { type: 'buyGear', id: g.id }, 'Ausrüstung ' + g.id]);
   for (const t of TOOLS) if (st.tools.includes(t.id) && t.id === st.tool && game.toolLvl(t.id) < TOOL_UP.max) cand.push([toolUpPrice(t, game.toolLvl(t.id)), { type: 'buyToolUp', id: t.id }, 'Werkzeug-Upgrade ' + t.id]);
   for (const c of CONTAINERS) if (c.price > 0 && c.id !== 'eimer_klein' && !st.containers.includes(c.id) && (!sortedConts().length || c.cap > game.capOf(sortedConts()[0])) && !built.hopper) cand.push([c.price, { type: 'buyContainer', id: c.id }, 'Behälter ' + c.id]);
+  if (E.SAUGER) for (const id of ['sauger', 'sauger_industrie']) { const t = TOOLS.find((q) => q.id === id); if (!st.tools.includes(id) && built.hopper && built.gen1 && st.money >= t.price * 1.3 && (id === 'sauger' || st.tools.includes('sauger'))) { const r = D({ type: 'buyTool', id }); if (r.ok) { bought.push([+(tSim / 3600).toFixed(2), 'Werkzeug ' + id, t.price]); mark('Werkzeug ' + id); } } }
   cand.sort((a, b) => a[0] - b[0]);
   for (const [price, cmd, name] of cand) {
     if (price > st.money * 0.6) break;
