@@ -27,6 +27,14 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.205 – Haufen auf dem Boden: nichts geht mehr verloren
+- Wenn du ein **Teil mit Ladung abbaust** (Band, Trichter, Becherwerk, Sieb, Aufzüge, Tunnelbohrmaschine, Bagger …), verschwindet die Ladung nicht mehr, sondern **fällt als Haufen auf den Boden unter dem Teil**. Die Kohle im Tank eines Generators auch. Das Teil selbst kommt wie bisher ins Lager.
+- Ein **langes Band** lässt die Ladung entlang seiner Länge fallen (etwa alle 4 m ein Haufen). Haufen, die nah beieinander liegen, verschmelzen; die **Mischung** (z. B. Erde und Sand) bleibt erhalten. Höchstens 150 Haufen, darüber werden die kleinsten zusammengelegt (die Masse bleibt gleich).
+- Haufen **bleiben liegen** und werden mitgespeichert. Du **nimmst sie mit der Schaufel wieder auf**: Zielen und graben wie sonst. Der Inhalt geht dahin, wohin frisch gegrabene Erde geht (Eimer, Trichter, Band neben dir, Hände). Pro Schlag so viel, wie das Werkzeug trägt, das Mischverhältnis bleibt. Aufnehmen gibt **keine Funde und zählt nicht** als gegrabene Menge oder Tiefe.
+- Beim Zielen zeigt die Anzeige **„Haufen · 120 kg Erde · 8 kg Sand“**. Wer unter einem Haufen weggräbt, lässt ihn mit absinken. Volle Loren, laufende Loks und volle Eimerzüge lassen sich weiter nicht abbauen.
+- Der Haufen ist erst einmal eine flache Kuppel in der Farbe des häufigsten Materials (wie die Haufen in Eimern); ein gemischtes Aussehen kommt später.
+- Neu: `src/game/haufen.js` (Logik), `src/render/haufen.js` (Darstellung), Test `tests/sim/haufen.test.mjs` (43 Prüfungen), Browser-Test `smoke_haufen.py`. Alte Spielstände bekommen eine leere Haufenliste.
+
 ### 0.5.204 – Ziel „Band zur Annahme“: Trichter nicht mehr nötig
 - Das Ziel nach den 5 m verlangt jetzt **nur noch ein Förderband** (mindestens 12 m insgesamt, sonst könnte man mit einem Mini-Stück die 300 € abholen) statt Trichter + Band. Man gräbt direkt neben dem Band, der Aushub fährt von selbst zur Annahme. Ein Trichter bleibt als Tipp für einen größeren Puffer; wer einen Trichter benutzt und liefert, erfüllt das Ziel ebenfalls.
 - Text: „Spare auf rund 500 €“ statt 1.000 €.

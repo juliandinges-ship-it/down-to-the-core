@@ -41,6 +41,8 @@ import { collectIssues, gridSummary } from './game/overview.js';
 import { makeStopWatch } from './game/meldung.js';
 import { TIPS } from './data/tips.js';
 import { ContainerViews, loadMat } from './game/containers.js';
+import { HeapViews } from './render/haufen.js';
+import { rayHeaps, heapDominant } from './game/haufen.js';
 import { icon } from './ui/icons.js';
 import { UI, eur, kg as fmtKg, wareInfo } from './ui/ui.js';
 import { setKeyResolver, t, tn, setLang } from './ui/i18n.js';
@@ -362,6 +364,7 @@ async function buildGame(state) {
     // bucket-wheel excavator: one finished piece of its slice. Its chunks are rebuilt a few per frame (see terrain.update in the loop)
     carve: (d) => { const b = carve(grid, d); if (!b) return false; terrain.markDirty(grid.chunksForBox(b)); carveT = performance.now(); if (d.lay === 0 && nature && nature.grassDirty && carveT - carveG > 2500) { carveG = carveT; nature.grassDirty(); } return true; },
     solidAt: (x, y, z) => grid.solid(x, y, z),
+    floorY: (x, y, z) => { const r = grid.raycast(x, y + 0.5, z, 0, -1, 0, 80, 0.1); return r && r.t > 0 ? r.y : y; },   // ground below a point (for heaps)
     groundAt: (x, z) => { const r = grid.raycast(x, 4.9, z, 0, -1, 0, 400, 0.25); return r ? r.y : grid.heightAt(x, z); },
     property: LAYOUT.property,
     materialAt: (x, y, z) => gen.materialAt(x, y, z, grid.heightAt(x, z)),
@@ -431,6 +434,7 @@ async function buildGame(state) {
   builder.checkSupport(game); // hoppers from older saves get their stand down to the ground
   const oreScan = new OreScan(scene);
   const contViews = new ContainerViews(scene, grid, game, colliders);
+  const heapViews = new HeapViews(scene, game);
   const logi = new Logistics(game, () => builder.lifts().map((o) => o.lift));
   // railway: carts tip into hoppers, the Annahme at the buyer and lift platforms
   const rails = new Rails(game, () => {
@@ -540,7 +544,7 @@ async function buildGame(state) {
     else game.dispatch(cmd);
     ui.refresh();
   };
-  window.__dttc = { game, ui, act, ctrl, camera, vm, terrain, setView: (m) => setView(m), openShop: () => ui.openShop(game, act, relockAfterClose), openBuyer: () => ui.openBuyer(game, act, relockAfterClose, scaleNear), openMenu: () => openMenu(), state, rails, builder, grid, save: (q) => doSave(q), overview: () => openOverview(), map: () => openMap(), report: () => buildReport(), perfTest: () => startPerfTest(), perfResult: () => ({ lastPerf, perfRun }), camera, input, handbook: () => openHandbook(), tips: () => ({ seen: [...seenTips], queue: tipQueue.slice() }) };
+  window.__dttc = { game, heapViews, ui, act, ctrl, camera, vm, terrain, setView: (m) => setView(m), openShop: () => ui.openShop(game, act, relockAfterClose), openBuyer: () => ui.openBuyer(game, act, relockAfterClose, scaleNear), openMenu: () => openMenu(), state, rails, builder, grid, save: (q) => doSave(q), overview: () => openOverview(), map: () => openMap(), report: () => buildReport(), perfTest: () => startPerfTest(), perfResult: () => ({ lastPerf, perfRun }), camera, input, handbook: () => openHandbook(), tips: () => ({ seen: [...seenTips], queue: tipQueue.slice() }) };
 
   // interaction & menus
   let menuOpen = false;
@@ -880,7 +884,14 @@ async function buildGame(state) {
     const cp = camera.cam.position, fw = camera.fwd;
     const hit = srDeck ? null : grid.raycast(cp.x, cp.y, cp.z, fw.x, fw.y, fw.z, camera.cur + (builder.active ? 12 : tool.reach + 1.5), 0.05);
     aim = null;
-    if (hit) {
+    // a heap on the ground in front of you (not while building): the shovel can take it up
+    let hHit = null;
+    if (!srDeck && !builder.active) { hHit = rayHeaps(game.s, cp.x, cp.y, cp.z, fw.x, fw.y, fw.z, tool.reach + 1.5); if (hHit && hit && hHit.t > hit.t + 0.05) hHit = null; }
+    if (hHit) {
+      const dist = Math.hypot(hHit.x - ctrl.x, hHit.y - (ctrl.y + 1.15), hHit.z - ctrl.z);
+      const ahead = (hHit.x - ctrl.x) * sy + (hHit.z - ctrl.z) * cy > -0.2;
+      aim = { x: hHit.x, y: hHit.y, z: hHit.z, dist, inReach: dist <= tool.reach && ahead, n: hHit.n, mat: heapDominant(hHit.heap.load), heap: hHit.heap };
+    } else if (hit) {
       const chest = [ctrl.x, ctrl.y + 1.15, ctrl.z];
       const dist = Math.hypot(hit.x - chest[0], hit.y - chest[1], hit.z - chest[2]);
       const ahead = (hit.x - ctrl.x) * sy + (hit.z - ctrl.z) * cy > -0.2;
@@ -938,16 +949,20 @@ async function buildGame(state) {
       ui.buildbar(`${slots}<div class="binfo">${why}${rt}${bt}${dk}${mv}${hov}</div><div class="help">${t('buildHelp')}</div>`);
     } else ui.buildbar(null);
     if (!builder.active && aim && aim.inReach) {
-      const own = gen.insideProperty(aim.x, aim.z);
+      const own = aim.heap ? true : gen.insideProperty(aim.x, aim.z);
       const M_ = MATERIALS[aim.mat];
-      const ok = own && M_.hardness <= tool.hard;
-      ui.target(own ? `${tn(M_.name)} · ${t('hardness')} ${M_.hardness < 99 ? M_.hardness : '∞'}${M_.hardness > tool.hard ? ' – ' + t('fail_tooHard') : ''}` : t('fail_outside'), ok);
+      const ok = aim.heap ? true : own && M_.hardness <= tool.hard;
+      if (aim.heap) {
+        const en = settings.lang === 'en', ld = aim.heap.load, nk = (v) => v.toLocaleString(en ? 'en-US' : 'de-DE', { maximumFractionDigits: v < 10 ? 1 : 0 });
+        const parts = Object.keys(ld).sort((a, b) => ld[b] - ld[a]).slice(0, 3).map((m) => `${nk(ld[m])} kg ${tn(MATERIALS[m].name)}`);
+        ui.target(`${en ? 'Heap' : 'Haufen'} · ${parts.join(' · ')}${Object.keys(ld).length > 3 ? ' …' : ''}`, true);
+      } else ui.target(own ? `${tn(M_.name)} · ${t('hardness')} ${M_.hardness < 99 ? M_.hardness : '∞'}${M_.hardness > tool.hard ? ' – ' + t('fail_tooHard') : ''}` : t('fail_outside'), ok);
       marker.isVisible = true;
       marker.position.set(aim.x + aim.n[0] * 0.03, aim.y + aim.n[1] * 0.03, aim.z + aim.n[2] * 0.03);
       BABYLON.Quaternion.FromUnitVectorsToRef(BABYLON.Vector3.Up(), V3(aim.n[0], aim.n[1], aim.n[2]), marker.rotationQuaternion);
       markerMat.emissiveColor.set(ok ? 1 : 1, ok ? 0.65 : 0.25, ok ? 0.25 : 0.2);
       if (playing && input.mouseDown && game.digCooldown <= 0) {
-        const res = game.dispatch({ type: 'dig', x: aim.x + fw.x * 0.1, y: aim.y + fw.y * 0.1, z: aim.z + fw.z * 0.1, px: ctrl.x, py: ctrl.y, pz: ctrl.z });
+        const res = game.dispatch({ type: 'dig', heap: aim.heap ? aim.heap.id : undefined, x: aim.x + fw.x * 0.1, y: aim.y + fw.y * 0.1, z: aim.z + fw.z * 0.1, px: ctrl.x, py: ctrl.y, pz: ctrl.z });
         if (res.ok) {
           startDig(rig, game.digInterval(tool) * 0.95);
           vmDig = 0; vmDigDur = Math.max(0.3, game.digInterval(tool) * 0.95);
@@ -1263,6 +1278,7 @@ async function buildGame(state) {
     if (rig.tool && rig.tool.setEnabled) rig.tool.setEnabled(!game.holdingBarrow());
     if (heldC) updateBucket(rig, game.loadOf(heldC.load) / game.capOf(heldC), loadMat(heldC.load));
     contViews.update();
+    heapViews.update(dt, ctrl.x, ctrl.z);
     // HUD shows where the next shovel load goes
     const tg = game.digTarget(ctrl.x, ctrl.y, ctrl.z);
     const tgLoad = tg.blocked ? heldC.load : tg.load, tgCap = tg.blocked ? game.capOf(heldC) : tg.cap;

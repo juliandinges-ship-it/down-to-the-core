@@ -11,6 +11,7 @@ import { WERT, WERT_RATE, FINDS, FIND_RATE, RARITY, findById } from '../data/fun
 import { Power, DEMAND, NODE_TYPES, sunAt } from './power.js';
 import { BULK, LOGI, BAGGER } from './logistics.js';
 import { RAIL } from './rails.js';
+import { dropPieceLoad, takeFromHeap, heapDominant, settleHeaps } from './haufen.js';
 import { isSrad, SRAD, SR, sradTick, sradInit, fieldCheck, oldPit } from './srad.js';
 
 export const DAY_MINUTES = 1440;
@@ -45,6 +46,7 @@ export function newState(seed, name) {
     pos: null, yaw: 0, created: Date.now(),
     meta: { shards: 0, runs: 1, perks: {}, best: { depth: 0, earned: 0 }, ach: {}, finds: {}, wert: {} },   // survives a restart with bonus
     orders: [], orderDay: 0, nextOrder: 1, known: {},   // known: building pieces ever owned
+    heaps: [], nextHeap: 1,   // heaps on the ground (what a removed piece carried), see haufen.js
   };
 }
 
@@ -221,6 +223,29 @@ export class Game {
     }
     if (best) return { c: best, cap: this.capOf(best), load: best.load, name: CONTAINERS.find((x) => x.id === best.id).name };
     return { c: null, cap: this.handsCap(), load: this.s.carry, name: CONTAINERS[0].name };
+  }
+  // Shovel up a heap lying on the ground: the share of every material goes where fresh dirt would go (digTarget).
+  // No find roll, no depth, no dug-kg statistics – the material was dug (and counted) once already.
+  digHeap(cmd) {
+    const s = this.s, t = this.tool();
+    const h = (s.heaps || []).find((q) => q.id === cmd.heap);
+    if (!h) return this.fail('nothing');
+    if (s.stamina < t.stamina) return this.fail('tired');
+    if (this.underwater) return this.fail('underwater');
+    const tg = this.digTarget(cmd.px ?? h.x, cmd.py ?? h.y, cmd.pz ?? h.z);
+    if (tg.blocked) return this.fail(tg.blocked);
+    const free = tg.cap - this.loadOf(tg.load);
+    if (free <= 0.0005) return this.fail('full');
+    const per = t.kg * (1 + 0.12 * s.skills.kraft) * (1 + 0.05 * this.perk('bergmann')) * (1 + TOOL_UP.kgPer * this.toolLvl(t.id));
+    const mat = heapDominant(h.load);
+    const got = takeFromHeap(s, h.id, Math.min(free, per));
+    if (got.kg <= 0) return this.fail('nothing');
+    for (const m in got.taken) tg.load[m] = r3((tg.load[m] || 0) + got.taken[m]);
+    s.stamina = Math.max(0, s.stamina - t.stamina);
+    this.digCooldown = this.digInterval(t);
+    const res = { ok: true, heap: true, mat, kg: got.kg, x: h.x, y: h.y, z: h.z, into: tg.c ? tg.c.uid : null };
+    this.emit({ type: 'heapTaken', ...res });
+    return res;
   }
   // legacy helpers used by HUD
   container() { const h = this.held(); return h ? CONTAINERS.find((x) => x.id === h.id) : CONTAINERS[0]; }
@@ -505,6 +530,7 @@ export class Game {
     switch (cmd.type) {
       case 'dig': {
         if (this.digCooldown > 0) return { ok: false, reason: 'cooldown' };
+        if (cmd.heap !== undefined && cmd.heap !== null) return this.digHeap(cmd);   // shovelling up a heap from the ground
         const t = this.tool();
         const { x, y, z } = cmd;
         if (!this.world.insideProperty(x, z)) return this.fail('outside');
@@ -531,6 +557,7 @@ export class Game {
         if (cableAt(this.cableRuns, this.cablePoles, x, y, z, R)) return this.fail('cable');
         if (!this.world.dig(x, y, z, R, A)) return this.fail('nothing');
         s.digs.push([r3(x), r3(y), r3(z), R, r3(A)]);
+        if (this.world.floorY && s.heaps && s.heaps.length) settleHeaps(s, (a, b, c) => this.world.floorY(a, b, c), x, y, z, R);   // heaps sink with the ground
         tg.load[mat] = r3((tg.load[mat] || 0) + kg);
         if (!s.stats.found) s.stats.found = {};
         if (!s.stats.found[mat]) { s.stats.found[mat] = 1; this.emit({ type: 'found', mat }); }
@@ -693,11 +720,14 @@ export class Game {
         }
         if (p.cp) for (const q of s.placed) if (q.cp) q.cp = q.cp.filter((id) => id !== p.id);
         if (isSrad(p.t) && (p.lay > 0 || p.si > 0)) { if (!s.srPits) s.srPits = []; s.srPits.push({ t: p.t, ox: p.ox, oz: p.oz, oy: p.oy, ry: p.ry, yaw: p.yaw, lay: p.lay, q: p.q, si: p.si, goal: p.goal }); }
+        // what the piece carried falls to the ground below it and stays there as a heap (0.5.205)
+        const fy = this.world.floorY ? (x, y, z) => this.world.floorY(x, y, z) : null;
+        const heaps = dropPieceLoad(s, p, fy);
         s.placed.splice(cmd.index, 1);
         const back = p.steil ? 'steilband' : p.heavy ? 'schwerband' : p.el ? 'elektrokran' : stockOf(p.t);
         s.items[back] = r1((s.items[back] || 0) + unitsOf(p));
         this.emit({ type: 'unplaced', p, index: cmd.index, auto: !!cmd.auto });
-        return { ok: true };
+        return { ok: true, heaps: heaps.map((h) => h.id) };
       }
       case 'refuel': {
         // put coal from the held container (or bare hands) into a generator

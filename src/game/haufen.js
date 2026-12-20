@@ -1,0 +1,126 @@
+// Heaps on the ground (0.5.205): whatever a piece carried when you take it down does not vanish – it falls to the ground below as a heap,
+// stays there (and in the save) until you pick it up again with the shovel. Pure logic, no graphics; the game core and the tests use it.
+// A heap is { id, x, y, z, load: { material: kg } } in s.heaps; y is the ground it lies on.
+export const HEAP = {
+  mergeR: 1.6,    // loads dropped this close to an existing heap (horizontally) join it
+  mergeDy: 1.6,   // ... and not further apart than this in height
+  max: 150,       // more than that: the smallest heaps are merged into their neighbours (the save stays slim)
+  minKg: 0.02,    // dust below this is not worth a heap
+  seg: 4,         // a long belt drops its load in a heap about every 4 m
+};
+const r3 = (v) => Math.round(v * 1000) / 1000;
+export const sumKg = (load) => { let t = 0; for (const k in load) t += load[k]; return r3(t); };
+export const heapKg = (h) => sumKg(h.load);
+// size of the heap on the ground: radius and height grow with the cube root of the mass (a dome)
+export function heapSize(kg) { const r = Math.min(3.2, 0.3 + 0.25 * Math.cbrt(Math.max(0, kg))); return { r, h: 0.6 * r }; }
+export const heapDominant = (load) => { let dom = 'erde', best = -1; for (const k in load) if (load[k] > best) { best = load[k]; dom = k; } return dom; };
+
+function join(into, load) { for (const m in load) if (load[m] > 0) into.load[m] = r3((into.load[m] || 0) + load[m]); }
+
+// put a load on the ground at (x, y, z): joins a heap nearby or starts a new one. Returns the heap (or null for dust).
+export function addHeap(s, x, y, z, load) {
+  if (!s.heaps) s.heaps = [];
+  if (!s.nextHeap) s.nextHeap = 1;
+  if (sumKg(load) < HEAP.minKg) return null;
+  let best = null, bd = 1e9;
+  for (const h of s.heaps) {
+    const d = Math.hypot(h.x - x, h.z - z), reach = Math.max(HEAP.mergeR, heapSize(heapKg(h)).r + 0.4);
+    if (d < reach && Math.abs(h.y - y) < HEAP.mergeDy && d < bd) { bd = d; best = h; }
+  }
+  if (best) { join(best, load); return best; }
+  const h = { id: s.nextHeap++, x: r3(x), y: r3(y), z: r3(z), load: {} };
+  join(h, load);
+  s.heaps.push(h);
+  if (s.heaps.length > HEAP.max) compact(s);
+  return h;
+}
+
+// too many heaps: the smallest one is poured onto the nearest other one (repeat until the limit holds)
+export function compact(s) {
+  while (s.heaps.length > HEAP.max) {
+    let si = 0, sk = 1e18;
+    s.heaps.forEach((h, i) => { const k = heapKg(h); if (k < sk) { sk = k; si = i; } });
+    const small = s.heaps[si];
+    let near = null, nd = 1e18;
+    for (const h of s.heaps) { if (h === small) continue; const d = Math.hypot(h.x - small.x, h.z - small.z, (h.y - small.y) * 2); if (d < nd) { nd = d; near = h; } }
+    if (near) join(near, small.load);
+    s.heaps.splice(si, 1);
+  }
+}
+
+// the load of a piece you take down falls to the ground. floorY(x, y, z) says where the ground below is (default: where the piece hung).
+// A long belt drops its load along its length. The fuel of a generator (coal) comes down too.
+export function dropPieceLoad(s, p, floorY) {
+  const fy = floorY || ((x, y) => y);
+  const load = {};
+  if (p.load) for (const m in p.load) if (p.load[m] > 0) load[m] = p.load[m];
+  if (p.t === 'generator' && p.fuel > 0) load.kohle = r3((load.kohle || 0) + p.fuel);
+  if (sumKg(load) < HEAP.minKg) { return []; }
+  const out = [];
+  const len = p.t === 'band' ? (p.len || 2) : 0;
+  if (len > HEAP.seg * 1.25) {
+    const n = Math.ceil(len / HEAP.seg), ux = Math.sin(p.yaw || 0), uz = Math.cos(p.yaw || 0), hl = len / 2;
+    for (let i = 0; i < n; i++) {
+      const t = -hl + (i + 0.5) * len / n, part = {};
+      for (const m in load) part[m] = load[m] / n;
+      const x = p.x + ux * t, z = p.z + uz * t, y = p.y + (p.h || 0) * t / (2 * hl);
+      const h = addHeap(s, x, fy(x, y, z), z, part); if (h && !out.includes(h)) out.push(h);
+    }
+  } else {
+    const h = addHeap(s, p.x, fy(p.x, p.y, p.z), p.z, load); if (h) out.push(h);
+  }
+  if (p.load) p.load = {};
+  if (p.t === 'generator') p.fuel = 0;
+  return out;
+}
+
+// take up to `kg` from a heap (every material in the share it has in the heap). Returns { taken, kg }; an empty heap is removed.
+export function takeFromHeap(s, id, kg) {
+  const i = s.heaps.findIndex((h) => h.id === id);
+  if (i < 0) return { taken: {}, kg: 0 };
+  const h = s.heaps[i], tot = heapKg(h), want = Math.min(kg, tot), taken = {};
+  if (want <= 0) return { taken, kg: 0 };
+  if (want >= tot - 0.001) { Object.assign(taken, h.load); s.heaps.splice(i, 1); return { taken, kg: tot }; }
+  const f = want / tot;
+  for (const m in h.load) { const k = r3(h.load[m] * f); if (k > 0) taken[m] = k; h.load[m] = r3(h.load[m] - k); if (h.load[m] <= 0.0005) delete h.load[m]; }
+  if (heapKg(h) < 0.001) s.heaps.splice(i, 1);
+  return { taken, kg: sumKg(taken) };
+}
+
+// ray (unit direction) against the heaps (domes): the nearest one hit within maxDist, or null.
+// Returns { heap, t, x, y, z, n } with the surface normal at the hit.
+export function rayHeaps(s, ox, oy, oz, dx, dy, dz, maxDist) {
+  let best = null;
+  for (const h of s.heaps || []) {
+    const { r, h: hh } = heapSize(heapKg(h));
+    if (Math.hypot(h.x - ox, h.z - oz) > maxDist + r + 1) continue;
+    // ellipsoid -> unit sphere
+    const px = (ox - h.x) / r, py = (oy - h.y) / hh, pz = (oz - h.z) / r, vx = dx / r, vy = dy / hh, vz = dz / r;
+    const a = vx * vx + vy * vy + vz * vz, b = 2 * (px * vx + py * vy + pz * vz), c = px * px + py * py + pz * pz - 1;
+    const disc = b * b - 4 * a * c;
+    if (disc < 0) continue;
+    const sq = Math.sqrt(disc);
+    for (const t of [(-b - sq) / (2 * a), (-b + sq) / (2 * a)]) {
+      if (t < 0 || t > maxDist) continue;
+      const x = ox + dx * t, y = oy + dy * t, z = oz + dz * t;
+      if (y < h.y - 0.05) continue;                       // only the part above the ground counts
+      if (!best || t < best.t) {
+        const nx = (x - h.x) / (r * r), ny = (y - h.y) / (hh * hh), nz = (z - h.z) / (r * r), l = Math.hypot(nx, ny, nz) || 1;
+        best = { heap: h, t, x, y, z, n: [nx / l, ny / l, nz / l] };
+      }
+      break;
+    }
+  }
+  return best;
+}
+
+// the ground under heaps changed (you dug away beneath them): they sink down to the new ground
+export function settleHeaps(s, floorY, x, y, z, R) {
+  let n = 0;
+  for (const h of s.heaps || []) {
+    if (Math.hypot(h.x - x, h.z - z) > R + 1.2 || Math.abs(h.y - y) > R + 2.5) continue;
+    const f = floorY(h.x, h.y + 0.4, h.z);
+    if (f < h.y - 0.1) { h.y = r3(f); n++; }
+  }
+  return n;
+}

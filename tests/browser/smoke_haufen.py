@@ -1,0 +1,52 @@
+# 0.5.205: Haufen im echten Spielablauf (Babylon-Attrappe): Band mit Ladung abbauen -> Haufen entsteht, wird gezeichnet, aufgenommen, gespeichert
+import asyncio, sys, os, json
+D = os.path.dirname(os.path.abspath(__file__)) + '/'
+from playwright.async_api import async_playwright
+STUB=open(D + 'stub.js').read()
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch(args=['--use-gl=swiftshader','--enable-unsafe-swiftshader'])
+        pg = await b.new_page(viewport={'width':1280,'height':800})
+        logs=[]
+        pg.on('console', lambda m: logs.append(m.type+': '+m.text))
+        pg.on('pageerror', lambda e: logs.append('PAGEERROR: '+str(e)))
+        async def route(r):
+            if 'babylon.js' in r.request.url: await r.fulfill(body=STUB, content_type='application/javascript')
+            else: await r.fulfill(body='', content_type='application/javascript')
+        await pg.route('https://cdn.babylonjs.com/**', route)
+        await pg.goto('http://localhost:8765/index.html?dev')
+        await pg.wait_for_selector('.newg', timeout=20000)
+        await pg.click('.newg')
+        await pg.wait_for_timeout(6000)
+        await pg.click('.clickplay')
+        await pg.wait_for_timeout(800)
+        r = await pg.evaluate('''() => { const d=window.__dttc, g=d.game, s=d.state||g.s, c=d.ctrl;
+          const gy=(x,z)=>{const r=d.grid.raycast(x,80,z,0,-1,0,200,0.03); return r?r.y:d.grid.heightAt(x,z);};
+          const x=c.x+6, z=c.z;
+          s.placed.push({t:'band', x, y:gy(x,z)+0.2, z, yaw:0, len:12, h:0, load:{erde:60, sand:15}});
+          const total0 = 75;
+          const un = g.dispatch({type:'unplace', index:s.placed.length-1});
+          const n1 = s.heaps.length, kg1 = s.heaps.reduce((a,h)=>a+Object.values(h.load).reduce((q,v)=>q+v,0),0);
+          const ys = s.heaps.map(h=>h.y);
+          return JSON.stringify({un:un.ok, n1, kg1, ys, gy:gy(x,z)}); }''')
+        print('abbau:', r)
+        j = json.loads(r)
+        await pg.wait_for_timeout(1500)   # die Darstellung gleicht sich ab
+        r2 = await pg.evaluate('''() => { const d=window.__dttc, g=d.game, s=g.s;
+          const views = d.heapViews.views.size;
+          s.tools.push('schaufel'); s.tool='schaufel'; s.stamina=100; g.digCooldown=0;
+          const h = s.heaps[0], before = Object.values(h.load).reduce((a,v)=>a+v,0);
+          const r = g.dispatch({type:'dig', heap:h.id, x:h.x, y:h.y+0.2, z:h.z, px:h.x, py:h.y, pz:h.z-1.5});
+          const save = JSON.parse(JSON.stringify(s));
+          return JSON.stringify({views, ok:r.ok, kg:r.kg, before, saved: save.heaps.length}); }''')
+        print('aufnehmen:', r2)
+        k = json.loads(r2)
+        ok = j['un'] and j['n1'] >= 2 and abs(j['kg1']-75) < 0.01 and all(abs(y-j['gy'])<1.5 for y in j['ys']) and k['views'] == j['n1'] and k['ok'] and k['kg'] > 0 and k['saved'] == j['n1']
+        errs = await pg.evaluate("window.__errs")
+        bad = [l for l in logs if 'PAGEERROR' in l]
+        for e in (errs or [])[:5]: print('ERR', e[:600])
+        for l in bad: print(l[:800])
+        print('RESULT', 'OK' if ok and not errs and not bad else 'FAIL')
+        if not ok or errs or bad: sys.exit(1)
+        await b.close()
+asyncio.run(main())
