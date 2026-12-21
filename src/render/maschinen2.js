@@ -171,9 +171,9 @@ function arrowMats(scene) {
 // two flat chevrons on the lid, pointing to the outlet in direction a
 function arrow(scene, a, parent) {
   const T = rotY(a), pos = [], ind = [], nor = [];
-  for (const z of [0.36, 0.455]) {
+  for (const z of [0.37, 0.47]) {
     const b = pos.length / 3;
-    for (const [x, dz] of [[-0.12, 0], [0, 0.07], [0.12, 0], [0.12, 0.04], [0, 0.11], [-0.12, 0.04]]) { pos.push(...T([x, 1.096, z + dz])); nor.push(0, 1, 0); }
+    for (const [x, dz] of [[-0.18, 0], [0, 0.075], [0.18, 0], [0.18, 0.05], [0, 0.125], [-0.18, 0.05]]) { pos.push(...T([x, 1.096, z + dz])); nor.push(0, 1, 0); }
     ind.push(b, b + 1, b + 5, b + 1, b + 4, b + 5, b + 1, b + 2, b + 4, b + 2, b + 3, b + 4);
   }
   const m = new BABYLON.Mesh('splitArrow', scene), vd = new BABYLON.VertexData(); Object.assign(vd, { positions: pos, normals: nor, indices: ind }); vd.applyToMesh(m);

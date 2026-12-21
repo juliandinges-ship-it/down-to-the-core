@@ -27,6 +27,10 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.226 – Feinschliff Mischfarben und Teiler
+- Sandbrocken in Mischungen sind etwas **dunkler** und stechen weniger heraus.
+- Die **Pfeile am Teiler** sind deutlich größer.
+
 ### 0.5.225 – Haufen weichen Wagen aus
 - **Fix:** Haufen stecken nicht mehr in Loren und Loks. Das Material liegt seitlich daneben, der Hügel bleibt unter dem Wagenboden. Nur Optik; Menge und Spielstand bleiben gleich.
 

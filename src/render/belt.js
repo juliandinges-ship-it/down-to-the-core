@@ -207,13 +207,14 @@ export const rockThin = (dist) => (dist < 16 ? 1 : dist < 26 ? 0.55 : 0.3);
 // lumps riding along: thin instances of one stone (one draw call per piece), only their place changes while the belt runs
 // colour of a lump of material m on a belt whose surface material is dom: factor on top of that surface (linear colours)
 const SURFACE = { erde: '#5c4129', lehm: '#9a5f38', feldstein: '#8d8a84' }; // as their heap materials (materials.js)
+const LUMP = { sand: '#ab9466' }; // as a lump between darker ones the catalog colour of sand glares
 const tints = new Map(), ONE = [1, 1, 1];
 function tint(m, dom) {
   if (!m || !dom || m === dom) return ONE;
   let f = tints.get(m + '/' + dom);
   if (!f) {
     const lin = (hex) => BABYLON.Color3.FromHexString(hex || '#8d8a84').toLinearSpace(), own = (k) => SURFACE[k] || (MATERIALS[k] && MATERIALS[k].color);
-    const a = lin(own(m)), b = lin(own(dom));
+    const a = lin(LUMP[m] || own(m)), b = lin(own(dom));
     tints.set(m + '/' + dom, (f = ['r', 'g', 'b'].map((c) => Math.max(0.08, Math.min(12, a[c] / Math.max(0.01, b[c]))))));
   }
   return f;
