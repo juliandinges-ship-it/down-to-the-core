@@ -1,11 +1,19 @@
 // What is SEEN on a belt (0.5.218), only looks, the game logic is untouched: the logic passes material on in bursts and much
 // faster than the eye can follow, so a piece flashed full / empty. Here every piece keeps covered stretches [a, b] (metres
 // from its start) that travel forward. Belt pieces in a row hand the stretch on, so a line fills and runs empty from the back.
-export const FLOW = { speed: 1.2, hold: 2.5, jam: 0.8 };
+// ramp: the layer rises / falls over this length at its edges, so an edge glides instead of jumping (0.5.221)
+export const FLOW = { speed: 1.2, hold: 2.5, jam: 0.8, ramp: 0.2 };
 
 export const newFlow = () => ({ segs: [], ups: [], mix: {}, mat: null, init: false, ever: false, since: 99, hold: 0, still: 0, lvl: 0, len: 0 });
-export const covered = (st, s) => st.segs.some((g) => s >= g.a && s <= g.b && g.b > g.a);
-export const coversEnd = (st) => st.segs.some((g) => g.b >= st.len - 0.05 && g.a < st.len - 0.05);
+// how much of the layer lies s metres from the start (0 … 1); stretches may reach past both ends by one ramp
+export function weight(st, s) {
+  let w = 0;
+  for (const g of st.segs) w = Math.max(w, Math.min(1, (g.b - s) / FLOW.ramp, (s - g.a) / FLOW.ramp));
+  return Math.max(0, w);
+}
+export const covered = (st, s) => weight(st, s) > 0;
+export const coversEnd = (st) => st.segs.some((g) => g.b >= st.len && g.a < st.len - FLOW.ramp);
+const full = (len) => ({ a: -FLOW.ramp, b: len + FLOW.ramp, open: true });
 
 // is anything still on its way further up the line? Then this piece waits for its front, however far back that is.
 export function travelling(ups) {
@@ -29,12 +37,12 @@ export function colourOf(st, load, dt) {
 export function flowStep(st, dt, len, fill, moving, stopped, ups = []) {
   const has = fill > 0.001;
   st.len = len; st.ever = st.ever || has; st.since = has ? 0 : st.since + dt;
-  if (!st.init) { st.init = true; if (has) { st.segs = [{ a: 0, b: len, open: true }]; st.lvl = Math.min(1.6, fill); } }
+  if (!st.init) { st.init = true; if (has) { st.segs = [full(len)]; st.lvl = Math.min(1.6, fill); } }
   st.hold = has ? FLOW.hold : Math.max(0, st.hold - dt);
   st.still = has && !moving ? st.still + dt : 0;
   if (has) st.lvl = st.lvl ? st.lvl + (Math.min(1.6, fill) - st.lvl) * Math.min(1, dt / 2) : Math.min(1.6, fill);
   // jammed or without power: what lies there is shown lying over the whole piece
-  if (st.still > FLOW.jam) { st.segs = [{ a: 0, b: len, open: true }]; return st; }
+  if (st.still > FLOW.jam) { st.segs = [full(len)]; return st; }
   if (stopped) return st;
   st.ups = ups;
   let feed = st.hold > 0;
@@ -46,10 +54,10 @@ export function flowStep(st, dt, len, fill, moving, stopped, ups = []) {
     if (from && from.direct) st.lvl = from.st.lvl; // same height as the piece before: no step at the seam
   }
   let open = st.segs.find((g) => g.open);
-  if (feed && !open) st.segs.push((open = { a: 0, b: 0, open: true }));
+  if (feed && !open) st.segs.push((open = { a: -FLOW.ramp, b: 0, open: true }));
   else if (!feed && open) open.open = false;
-  for (const g of st.segs) { g.b = Math.min(len, g.b + FLOW.speed * dt); if (!g.open) g.a += FLOW.speed * dt; }
-  st.segs = st.segs.filter((g) => g.open || g.a < g.b);
+  for (const g of st.segs) { g.b = Math.min(len + FLOW.ramp, g.b + FLOW.speed * dt); if (!g.open) g.a += FLOW.speed * dt; }
+  st.segs = st.segs.filter((g) => g.open || (g.a < g.b && g.a < len));
   if (!st.segs.length) st.lvl = 0;
   return st;
 }

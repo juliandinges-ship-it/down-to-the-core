@@ -1,6 +1,6 @@
 // Sichtbarer Fluss auf dem Band (0.5.218): stoßweiser Nachschub wird ein ruhiger Strom, leer läuft es von hinten
 import { check, done } from './_helpers.mjs';
-import { newFlow, flowStep, colourOf, covered, coversEnd, FLOW } from '../../src/render/bandfluss.js';
+import { newFlow, flowStep, colourOf, covered, coversEnd, weight, FLOW } from '../../src/render/bandfluss.js';
 
 const dt = 0.05, L = 4, A = newFlow(), B = newFlow();
 const run = (sec, fill) => { let t = 0; const gaps = { n: 0 }; while (t < sec) { const f = fill(t); flowStep(A, dt, L, f, f > 0, false); flowStep(B, dt, L, f, f > 0, false, [{ st: A, direct: true }]); t += dt; if (A.segs.length && !covered(A, 0.01)) gaps.n++; } return gaps.n; };
@@ -37,4 +37,15 @@ check(Math.abs(E.lvl - F.lvl) < 1e-9, 'gleiche Schichthöhe an der Nahtstelle');
 const U = newFlow(), D = newFlow(); let hole = 0;
 for (let i = 0; i < 600; i++) { const f = i < 160 ? 1 : 0; flowStep(U, dt, L, f, f > 0, false); flowStep(D, dt, L, f, f > 0, false, [{ st: U, direct: false }]); if (U.segs.length && coversEnd(U) && D.segs.length && !covered(D, 0.05)) hole++; }
 check(hole === 0 && !U.segs.length && !D.segs.length, `über den Zusammenführer ohne Lücke (${hole})`);
+// weiche Kanten (0.5.221): voll belegt ist auch ganz am Ende voll, an der Front steigt die Schicht gleitend
+const G = newFlow(); flowStep(G, dt, 3.35, 1, true, false);
+check(weight(G, 0) === 1 && weight(G, 3.35) === 1 && weight(G, 3.3500000001) > 0.999, 'volles Stück: beide Enden ganz bedeckt, keine Kerbe an der Naht');
+const H = newFlow(); flowStep(H, dt, L, 0, false, false); let prev = 0, jump = 0, back = 0;
+for (let i = 0; i < 200; i++) { flowStep(H, dt, L, 1, true, false); const w = weight(H, 2); jump = Math.max(jump, w - prev); if (w < prev - 1e-9) back++; prev = w; }
+check(prev === 1 && back === 0 && jump <= FLOW.speed * dt / FLOW.ramp + 1e-9, `die Kante gleitet vorwärts (größter Schritt ${jump.toFixed(2)})`);
+// Naht: das Stück davor und das dahinter haben dort zur selben Zeit fast dieselbe Höhe
+const I = newFlow(), K = newFlow(); let edge = 0;
+flowStep(I, dt, L, 0, false, false); flowStep(K, dt, L, 0, false, false);
+for (let i = 0; i < 400; i++) { const f = i < 200 ? 1 : 0; flowStep(I, dt, L, f, f > 0, false); flowStep(K, dt, L, f, f > 0, false, [{ st: I, direct: true }]); edge = Math.max(edge, Math.abs(weight(I, L) - weight(K, 0))); }
+check(edge < 0.4, `keine Stufe an der Naht (größter Unterschied ${edge.toFixed(2)})`);
 done();

@@ -6,7 +6,7 @@ import { addCaster, removeCaster } from '../render/geo.js';
 import { PLACEABLES, BUILD_GROUPS } from '../data/catalog.js';
 export { BUILD_GROUPS };
 import { makeBed, makeRocks, arcOf, beltSize, ARC, BED_FLAT, rockThin } from '../render/belt.js';
-import { newFlow, flowStep, colourOf, covered, layer, FLOW } from '../render/bandfluss.js';
+import { newFlow, flowStep, colourOf, weight, layer, FLOW } from '../render/bandfluss.js';
 import { makeHoverFrame } from '../render/markierung.js';
 import { makeTrackLayer } from '../render/bahn.js';
 import { TOWER } from '../render/maschinen2.js';
@@ -861,10 +861,10 @@ export class Builder {
       if (!has) continue;
       const sc = layer(st);
       o.bed.scaling.y = sc * BED_FLAT; if (o.bed.bow) o.bed.bow.set(sc * BED_FLAT); if (mat && o.bed.material !== mat) { o.bed.material = mat; rk.material = mat; if (o.bed.bow) o.bed.bow.mesh.material = mat; }
-      const mark = st.segs.map((g) => Math.round(g.a * 10) + '-' + Math.round(g.b * 10)).join();
-      o.bed.cover(mark, (z) => covered(st, z - s0));
+      const mark = st.segs.map((g) => Math.round(g.a * 50) + '_' + Math.round(g.b * 50)).join() + ':' + Math.round(sc * 50);
+      o.bed.cover(mark, (z) => weight(st, z - s0));
       const runs = !stopped && st.still <= FLOW.jam, thin = e ? rockThin(Math.max(0, Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z) - (p.len || 2) / 2)) : 1;
-      if (near && (runs || Math.abs((o.rkSc || 0) - sc) > 0.03 || o.rkThin !== thin || o.rkMark !== mark)) { o.rkSc = sc; o.rkThin = thin; o.rkMark = mark; o.rocks.step(runs ? dt * FLOW.speed : 0, sc, thin, (u) => covered(st, u)); }
+      if (near && (runs || Math.abs((o.rkSc || 0) - sc) > 0.03 || o.rkThin !== thin || o.rkMark !== mark)) { o.rkSc = sc; o.rkThin = thin; o.rkMark = mark; o.rocks.step(runs ? dt * FLOW.speed : 0, sc, thin, (u) => weight(st, u)); }
     }
   }
   // bucket-wheel excavator: the whole field is shown in front of the player (turns in 90° steps, slides back inside the property)

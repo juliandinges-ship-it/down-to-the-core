@@ -27,6 +27,10 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.221 – Band: weiche Kanten, keine Querlinien
+- **Fix:** An manchen Verbindungsstellen lag eine **Querlinie** im Material (letzte Reihe sackte ab, Oberfläche an den Stückenden anders).
+- **Fix:** Anfang und Ende des Materials **zitterten hin und her**. Die Kanten gleiten jetzt weich, Brocken wachsen und schrumpfen dort, statt aufzuploppen.
+
 ### 0.5.220 – Band: langsamer, ruhiger, flüssigere Übergänge
 - **Tempo:** Das Material läuft auf den Bändern fast halb so schnell (1,2 statt 2,2 m/s, nur Darstellung).
 - **Fix:** Bei abwechselnden Schüben verschiedener Materialien **färbte sich das Band ständig um**. Jetzt zählt, was überwiegend kommt.
