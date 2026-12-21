@@ -2,10 +2,20 @@
 // so the number of draw calls depends on the kinds of material, not on the number of heaps.
 import { loadMat } from '../game/containers.js';
 import { heapKg, heapSize } from '../game/haufen.js';
-import { heapChunks, chunkMatrix, coreHeight, HEAP_CHUNKS } from './haufenform.js';
+import { heapChunks, chunkMatrix, coreHeight, fallChunks, HEAP_CHUNKS } from './haufenform.js';
 
 export class HeapViews {
-  constructor(scene, game) { this.scene = scene; this.game = game; this.views = new Map(); this.meshes = new Map(); this.t = 0; this.sig = ''; }
+  constructor(scene, game) { this.scene = scene; this.game = game; this.views = new Map(); this.meshes = new Map(); this.t = 0; this.sig = ''; this.falls = new Map(); }
+  // piece p was taken down, its load went into these heaps: [{ id, share }]
+  fall(p, list) {
+    for (const { id, share } of list) {
+      let f = this.falls.get(id);
+      if (!f) this.falls.set(id, (f = { t: 0, parts: [] }));
+      else { for (const q of f.parts) q.share *= 1 - share; f.t = 0; }
+      f.parts.push({ p, share });
+    }
+    this.t = 0;
+  }
   // one stone with uneven corners, the same for all materials
   stone(mat) {
     const mesh = BABYLON.MeshBuilder.CreateIcoSphere('heapLump_' + mat, { radius: 1, subdivisions: 1, flat: true }, this.scene);
@@ -46,9 +56,11 @@ export class HeapViews {
       return (at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b;
     };
   }
-  // called every frame; the heaps are only compared a few times a second
+  // called every frame; the heaps are only compared a few times a second, but drawn every frame while something falls
   update(dt, px, pz) {
-    this.t -= dt; if (this.t > 0) return; this.t = 0.2;
+    const falling = this.falls.size > 0;
+    for (const f of this.falls.values()) f.t += Math.min(0.05, dt);
+    this.t -= dt; if (this.t > 0 && !falling) return; this.t = 0.2;
     const hs = this.game.s.heaps || [], seen = new Set();
     let sig = '';
     for (const h of hs) {
@@ -56,17 +68,26 @@ export class HeapViews {
       const d = Math.hypot(h.x - px, h.z - pz), thin = d > 90 ? 0 : d > 30 ? 0.45 : 1;
       const kg = heapKg(h), key = `${Math.round(kg * 2)}|${h.y}|${thin}|${Object.keys(h.load).length}`;
       let v = this.views.get(h.id);
-      if (!v || v.key !== key) { v = { key, chunks: thin ? heapChunks(h, thin, this.ground(h)) : [] }; this.views.set(h.id, v); }
+      if (!v || v.key !== key) { v = { key, kg, chunks: thin ? heapChunks(h, thin, this.ground(h)) : [] }; this.views.set(h.id, v); }
       sig += h.id + ':' + key + ';';
     }
     for (const id of this.views.keys()) if (!seen.has(id)) this.views.delete(id);
-    if (sig === this.sig) return;
+    for (const id of this.falls.keys()) if (!seen.has(id)) this.falls.delete(id);
+    if (sig === this.sig && !falling) return;
     this.sig = sig;
+    const shown = [];
+    for (const [id, v] of this.views) {
+      const f = this.falls.get(id);
+      if (!f) { shown.push(v.chunks); continue; }
+      const r = fallChunks(v.chunks, f.parts, f.t, v.kg);
+      shown.push(r.chunks);
+      if (r.done) this.falls.delete(id);
+    }
     let want = 0;
-    for (const v of this.views.values()) want += v.chunks.length;
+    for (const c of shown) want += c.length;
     const keep = Math.min(1, HEAP_CHUNKS.total / Math.max(1, want));   // too much at once: every heap gets thinner
     const by = new Map();
-    for (const v of this.views.values()) for (const c of v.chunks.slice(0, Math.ceil(v.chunks.length * keep))) { const k = (c.core ? 'core:' : '') + c.m; let a = by.get(k); if (!a) by.set(k, (a = [])); a.push(c); }
+    for (const list of shown) for (const c of list.slice(0, Math.ceil(list.length * keep))) { const k = (c.core ? 'core:' : '') + c.m; let a = by.get(k); if (!a) by.set(k, (a = [])); a.push(c); }
     for (const m of by.keys()) if (!this.meshes.has(m)) this.meshes.set(m, m.startsWith('core:') ? this.core(m.slice(5)) : this.stone(m));
     for (const [m, mesh] of this.meshes) {
       const list = by.get(m);

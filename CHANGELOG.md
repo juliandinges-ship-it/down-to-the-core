@@ -27,6 +27,9 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.223 – Fallende Ladung
+- **Neu:** Baust du ein beladenes Teil ab, **plumpsen die Brocken herunter** und türmen sich zum Haufen auf (beim Band auf ganzer Länge). Nur Optik, Menge und Spielstand bleiben gleich.
+
 ### 0.5.222 – Das Förderband läuft
 - **Neu:** Der Gurt hat **Querrippen, die mitlaufen** – im selben Tempo wie das Material, auch durch Kurven und wenn das Band leer ist. Bei Stau oder ohne Strom steht alles. Gezeigt bis etwa 30 m Entfernung; Steilbänder noch ohne.
 

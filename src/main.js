@@ -531,7 +531,7 @@ async function buildGame(state) {
     if (ev.type === 'autoSold') { autoSoldAcc += ev.total; }
     if (ev.type === 'hopperFull') { ui.toast(ev.t === 'lager' ? t('siloFull') : ev.shut ? t('hopperFullShut') : t('hopperFull'), 'bad'); }
     if (ev.type === 'refueled') { ui.toast(`${t('refuel')}: +${fmtKg(ev.kg)} → ${fmtKg(ev.fuel)}`, 'good'); sfx.click(); }
-    if (ev.type === 'unplaced') { builder.onUnplaced(ev.index); const nm = tn(PLACEABLES.find((x) => x.id === ev.p.t).name); ui.toast(ev.auto ? `${nm} ${t('returned')}` : `${t('pickedUp')}: ${nm}`, ev.auto ? '' : 'good'); }
+    if (ev.type === 'unplaced') { builder.onUnplaced(ev.index); if (ev.falls && ev.falls.length) heapViews.fall(ev.p, ev.falls); const nm = tn(PLACEABLES.find((x) => x.id === ev.p.t).name); ui.toast(ev.auto ? `${nm} ${t('returned')}` : `${t('pickedUp')}: ${nm}`, ev.auto ? '' : 'good'); }
     if (ev.type === 'container') { const c = CONTAINERS.find((x) => x.id === ev.id); ui.toast(`${t('containerNow')}: ${tn(c.name)}`); }
   });
   const act = (cmd) => {

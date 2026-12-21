@@ -11,7 +11,7 @@ import { WERT, WERT_RATE, FINDS, FIND_RATE, RARITY, findById } from '../data/fun
 import { Power, DEMAND, NODE_TYPES, sunAt } from './power.js';
 import { BULK, LOGI, BAGGER, RAEUMER, BECHER_PICK } from './logistics.js';
 import { RAIL, capOfCart } from './rails.js';
-import { dropPieceLoad, takeFromHeap, heapDominant, settleHeaps, addHeap } from './haufen.js';
+import { dropPieceLoad, takeFromHeap, heapDominant, heapKg, settleHeaps, addHeap } from './haufen.js';
 import { isSrad, SRAD, SR, sradTick, sradInit, fieldCheck, oldPit } from './srad.js';
 
 export const DAY_MINUTES = 1440;
@@ -782,11 +782,13 @@ export class Game {
         if (isSrad(p.t) && (p.lay > 0 || p.si > 0)) { if (!s.srPits) s.srPits = []; s.srPits.push({ t: p.t, ox: p.ox, oz: p.oz, oy: p.oy, ry: p.ry, yaw: p.yaw, lay: p.lay, q: p.q, si: p.si, goal: p.goal }); }
         // what the piece carried falls to the ground below it and stays there as a heap (0.5.205)
         const fy = this.world.floorY ? (x, y, z) => this.world.floorY(x, y, z) : null;
+        const had = new Map((s.heaps || []).map((h) => [h.id, heapKg(h)]));
         const heaps = dropPieceLoad(s, p, fy);
+        const falls = heaps.map((h) => ({ id: h.id, share: 1 - (had.get(h.id) || 0) / heapKg(h) }));
         s.placed.splice(cmd.index, 1);
         const back = p.steil ? 'steilband' : p.heavy ? 'schwerband' : p.el ? 'elektrokran' : p.big ? 'lore_gross' : stockOf(p.t);
         s.items[back] = r1((s.items[back] || 0) + unitsOf(p));
-        this.emit({ type: 'unplaced', p, index: cmd.index, auto: !!cmd.auto });
+        this.emit({ type: 'unplaced', p, index: cmd.index, auto: !!cmd.auto, falls });
         return { ok: true, heaps: heaps.map((h) => h.id) };
       }
       case 'refuel': {

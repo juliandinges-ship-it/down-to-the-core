@@ -47,6 +47,32 @@ export function heapChunks(h, thin = 1, ground = null) {
   return out;
 }
 
+// Falling load (0.5.223): when you take a loaded piece down, the pieces drop from where it was onto the heap. Only looks.
+export const FALL = { g: 9.81, spread: 0.3, grow: 0.6 };
+const LIFT = { band: 0.75, lore: 0.9, lore_gross: 1.1, silo: 2.2, trichter: 1.3 };
+// where the load of piece p was: a point for the u-th bit (u = 0..1), a belt along its whole length
+export function fallSource(p, u, v) {
+  const len = p.t === 'band' ? p.len || 2 : 0.8, f = u - 0.5, side = (v - 0.5) * 0.45, sn = Math.sin(p.yaw || 0), cs = Math.cos(p.yaw || 0);
+  return [p.x + sn * f * len + cs * side, p.y + (LIFT[p.t] || 1.2) + (p.t === 'band' ? (p.h || 0) * f : 0), p.z + cs * f * len - sn * side];
+}
+// the chunks of one heap t seconds after the drop. parts = [{ p, share }]: which piece, and which part of the heap is new from it.
+export function fallChunks(chunks, parts, t, kg) {
+  const share = Math.min(1, parts.reduce((a, q) => a + q.share, 0)), was = share > 0.999 ? { r: 0, h: 0 } : heapSize(kg * (1 - share));
+  const g = Math.max(0, Math.min(1, (t - FALL.spread) / FALL.grow)), e = g * g * (3 - 2 * g);
+  let done = g >= 1;
+  const out = chunks.map((c, i) => {
+    if (c.core) return { ...c, sx: was.r + (c.sx - was.r) * e, sz: was.r + (c.sz - was.r) * e, sy: was.h + (c.sy - was.h) * e };
+    let pick = rnd(i, 11) - 0, q = null;
+    for (const part of parts) { if (pick < part.share) { q = part; break; } pick -= part.share; }
+    if (!q) return c;                                   // lay there before
+    const [x, y, z] = fallSource(q.p, rnd(i, 12), rnd(i, 13)), top = Math.max(y, c.y + 0.1);
+    const u = Math.max(0, Math.min(1, (t - rnd(i, 14) * FALL.spread) / Math.sqrt(2 * (top - c.y) / FALL.g)));
+    if (u < 1) done = false; else return c;
+    return { ...c, x: x + (c.x - x) * u, y: top + (c.y - top) * u * u, z: z + (c.z - z) * u, ax: c.ax + (1 - u) * 4, az: c.az + (1 - u) * 3 };
+  });
+  return { chunks: out, done };
+}
+
 // 4x4 matrix (Babylon layout) of one chunk: scale, then turn (x, z, y), then place
 export function chunkMatrix(c, buf, o) {
   const cx = Math.cos(c.ax), sx = Math.sin(c.ax), cy = Math.cos(c.ay), sy = Math.sin(c.ay), cz = Math.cos(c.az), sz = Math.sin(c.az);
