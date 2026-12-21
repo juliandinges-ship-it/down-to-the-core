@@ -14,4 +14,7 @@ check(stay > 0.4 && stay < 0.6, `auf einen vorhandenen Haufen fällt nur der neu
 check(half[0].sx > 0, 'der alte Hügel bleibt stehen');
 const a = fallSource(p, 0, 0.5), b = fallSource(p, 1, 0.5);
 check(Math.abs(b[2] - a[2] - 4) < 1e-9, 'ein Band verliert seine Ladung auf ganzer Länge');
+const tip = [3, 1.4, 0], e0 = fallChunks(C, [{ p, share: 0.1, at: tip }], 0, 300).chunks, falling = e0.slice(1).filter((c, i) => c !== C[i + 1]);
+check(falling.length > 5 && falling.every((c) => Math.abs(c.x - 3) < 0.26 && Math.abs(c.y - 1.4) < 1e-9), 'Bandende: wenige Brocken fallen von der Endkante');
+check(Math.abs(e0[0].sx - C[0].sx) < C[0].sx * 0.1, 'der Haufen schrumpft dabei nicht sichtbar');
 done();

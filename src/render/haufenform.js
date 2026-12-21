@@ -79,7 +79,8 @@ export function heapChunks(h, thin = 1, ground = null, cars = []) {
 export const FALL = { g: 9.81, spread: 0.3, grow: 0.6 };
 const LIFT = { band: 0.75, lore: 0.9, lore_gross: 1.1, silo: 2.2, trichter: 1.3 };
 // where the load of piece p was: a point for the u-th bit (u = 0..1), a belt along its whole length
-export function fallSource(p, u, v) {
+export function fallSource(p, u, v, at = null) {
+  if (at) return [at[0] + (u - 0.5) * 0.5, at[1], at[2] + (v - 0.5) * 0.5];   // open belt end: a point
   const len = p.t === 'band' ? p.len || 2 : 0.8, f = u - 0.5, side = (v - 0.5) * 0.45, sn = Math.sin(p.yaw || 0), cs = Math.cos(p.yaw || 0);
   return [p.x + sn * f * len + cs * side, p.y + (LIFT[p.t] || 1.2) + (p.t === 'band' ? (p.h || 0) * f : 0), p.z + cs * f * len - sn * side];
 }
@@ -93,7 +94,7 @@ export function fallChunks(chunks, parts, t, kg) {
     let pick = rnd(i, 11) - 0, q = null;
     for (const part of parts) { if (pick < part.share) { q = part; break; } pick -= part.share; }
     if (!q) return c;                                   // lay there before
-    const [x, y, z] = fallSource(q.p, rnd(i, 12), rnd(i, 13)), top = Math.max(y, c.y + 0.1);
+    const [x, y, z] = fallSource(q.p, rnd(i, 12), rnd(i, 13), q.at), top = Math.max(y, c.y + 0.1);
     const u = Math.max(0, Math.min(1, (t - rnd(i, 14) * FALL.spread) / Math.sqrt(2 * (top - c.y) / FALL.g)));
     if (u < 1) done = false; else return c;
     return { ...c, x: x + (c.x - x) * u, y: top + (c.y - top) * u * u, z: z + (c.z - z) * u, ax: c.ax + (1 - u) * 4, az: c.az + (1 - u) * 3 };

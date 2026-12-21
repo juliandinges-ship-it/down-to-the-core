@@ -27,6 +27,9 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.228 – Brocken fallen vom Bandende
+- **Neu:** Wirft ein offenes Bandende Material ab, **regnen Brocken von der Kante** auf den Haufen (in Schüben, ohne dass der Haufen flackert). Nur Optik.
+
 ### 0.5.227 – Offenes Bandende wirft ab
 - **Neu:** Hat ein Band (nicht Steilband) am Ende **keinen Anschluss**, fällt das Material auf den Boden und türmt sich zum Haufen (Mischung bleibt). Ab **500 kg** am selben Haufen staut das Band wie bisher. Nichts geht verloren; aufnehmen mit Schaufel, Sauger oder Räumband.
 - Endet das Band an einem Schacht/Aufzug, ändert sich nichts.

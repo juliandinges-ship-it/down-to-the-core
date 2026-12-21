@@ -8,11 +8,11 @@ export class HeapViews {
   constructor(scene, game) { this.scene = scene; this.game = game; this.views = new Map(); this.meshes = new Map(); this.t = 0; this.sig = ''; this.falls = new Map(); }
   // piece p was taken down, its load went into these heaps: [{ id, share }]
   fall(p, list) {
-    for (const { id, share } of list) {
+    for (const { id, share, at } of list) {
       let f = this.falls.get(id);
       if (!f) this.falls.set(id, (f = { t: 0, parts: [] }));
       else { for (const q of f.parts) q.share *= 1 - share; f.t = 0; }
-      f.parts.push({ p, share });
+      f.parts.push({ p, share, at });
     }
     this.t = 0;
   }

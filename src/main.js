@@ -435,7 +435,7 @@ async function buildGame(state) {
   builder.checkSupport(game); // hoppers from older saves get their stand down to the ground
   const oreScan = new OreScan(scene);
   const contViews = new ContainerViews(scene, grid, game, colliders);
-  const heapViews = new HeapViews(scene, game);
+  const heapViews = new HeapViews(scene, game), beltAcc = new Map();
   const logi = new Logistics(game, () => builder.lifts().map((o) => o.lift));
   // railway: carts tip into hoppers, the Annahme at the buyer and lift platforms
   const rails = new Rails(game, () => {
@@ -531,6 +531,13 @@ async function buildGame(state) {
     if (ev.type === 'autoSold') { autoSoldAcc += ev.total; }
     if (ev.type === 'hopperFull') { ui.toast(ev.t === 'lager' ? t('siloFull') : ev.shut ? t('hopperFullShut') : t('hopperFull'), 'bad'); }
     if (ev.type === 'refueled') { ui.toast(`${t('refuel')}: +${fmtKg(ev.kg)} → ${fmtKg(ev.fuel)}`, 'good'); sfx.click(); }
+    if (ev.type === 'beltDrop') {   // open belt end: now and then a shower of pieces falls (the heap itself grows on its own)
+      const h = game.s.heaps.find((q) => q.id === ev.heap), acc = (beltAcc.get(ev.heap) || 0) + ev.kg;
+      if (h && !heapViews.falls.has(h.id)) {
+        const tot = Object.values(h.load).reduce((a, b) => a + b, 0), sh = Math.min(0.5, acc / Math.max(1, tot));
+        if (sh >= 0.04) { const o = ports(ev.p).out; heapViews.fall(ev.p, [{ id: h.id, share: sh, at: [o.x, o.y, o.z] }]); beltAcc.set(ev.heap, 0); } else beltAcc.set(ev.heap, acc);
+      } else beltAcc.set(ev.heap, acc);
+    }
     if (ev.type === 'unplaced') { builder.onUnplaced(ev.index); if (ev.falls && ev.falls.length) heapViews.fall(ev.p, ev.falls); const nm = tn(PLACEABLES.find((x) => x.id === ev.p.t).name); ui.toast(ev.auto ? `${nm} ${t('returned')}` : `${t('pickedUp')}: ${nm}`, ev.auto ? '' : 'good'); }
     if (ev.type === 'container') { const c = CONTAINERS.find((x) => x.id === ev.id); ui.toast(`${t('containerNow')}: ${tn(c.name)}`); }
   });
