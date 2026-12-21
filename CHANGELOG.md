@@ -27,6 +27,9 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.225 – Haufen weichen Wagen aus
+- **Fix:** Haufen stecken nicht mehr in Loren und Loks. Das Material liegt seitlich daneben, der Hügel bleibt unter dem Wagenboden. Nur Optik; Menge und Spielstand bleiben gleich.
+
 ### 0.5.224 – Mischfarben auf dem Band, Leuchtpfeile am Teiler
 - **Neu:** Liegt eine **Mischung** auf dem Band, haben die Brocken die Farben der Materialien, ungefähr im richtigen Anteil. Ein Brocken behält seine Farbe unterwegs.
 - **Neu:** Der **Teiler** hat Leuchtpfeile auf dem Deckel: offene Ausgänge leuchten (bei 50/50 abwechselnd), gesperrte sind dunkel.

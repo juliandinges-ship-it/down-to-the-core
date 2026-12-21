@@ -16,10 +16,31 @@ export const heapProfile = (rho) => Math.max(0, 1 - Math.pow(Math.min(1, rho), 1
 export const CORE_H = 0.9;
 export const coreHeight = (rho) => CORE_H * heapProfile(rho);
 
+// Wagons (0.5.225): a heap does not stick into a cart or loco standing in it. Only looks: the pieces make room to both sides.
+export const CAR = { lore: { w: 0.6, l: 0.75 }, lore_gross: { w: 0.7, l: 1.4 }, lok: { w: 0.65, l: 1.0 }, floor: 0.4 };
+// the wagons (from the placed pieces) that stand in heap h
+export function carsAt(h, placed) {
+  const { r, h: hh } = heapSize(heapKg(h)), out = [];
+  for (const p of placed) {
+    if (p.t !== 'lore' && p.t !== 'lok') continue;
+    const s = CAR[p.t === 'lore' && p.big ? 'lore_gross' : p.t], floor = p.y + CAR.floor;
+    if (Math.hypot(p.x - h.x, p.z - h.z) > r * 1.3 + s.l || floor > h.y + hh + 0.3 || p.y + 1.2 < h.y) continue;
+    out.push({ x: p.x, z: p.z, sin: Math.sin(p.yaw || 0), cos: Math.cos(p.yaw || 0), w: s.w, l: s.l, floor });
+  }
+  return out;
+}
+// across / along the wagon
+const local = (c, x, z) => [(x - c.x) * c.cos - (z - c.z) * c.sin, (x - c.x) * c.sin + (z - c.z) * c.cos];
+
 // chunks of one heap: [{ m, x, y, z (world), sx, sy, sz, ax, ay, az, tint }]. thin < 1 = fewer pieces (far away).
-export function heapChunks(h, thin = 1, ground = null) {
+export function heapChunks(h, thin = 1, ground = null, cars = []) {
   const floor = (x, z) => { const y = ground && ground(x, z); return Number.isFinite(y) ? Math.max(h.y - 2.5, Math.min(h.y + 0.4, y)) : h.y; };
-  const kg = heapKg(h), { r, h: hh } = heapSize(kg), out = [];
+  const kg = heapKg(h), { r, h: full } = heapSize(kg), out = [];
+  let hh = full;   // under a wagon the mound stays below its floor
+  for (const c of cars) {
+    const [u, v] = local(c, h.x, h.z), near = Math.hypot(Math.max(0, Math.abs(u) - c.w), Math.max(0, Math.abs(v) - c.l)) / r;
+    if (near < 1) hh = Math.min(hh, Math.max(0.05, c.floor - h.y) / Math.max(0.05, coreHeight(near)));
+  }
   const mats = Object.keys(h.load).filter((m) => h.load[m] > 0).sort((a, b) => h.load[b] - h.load[a]);
   if (!mats.length) return out;
   const matAt = (v) => { let t = 0; for (const m of mats) { t += h.load[m] / kg; if (v <= t) return m; } return mats[0]; };
@@ -35,9 +56,16 @@ export function heapChunks(h, thin = 1, ground = null) {
     const stray = i % 13 === 12;                       // a few pieces that rolled down and lie around the foot
     const rho = stray ? 1 + rnd(k, 2) * 0.22 : Math.sqrt(rnd(k, 2)), a = rnd(k, 3) * Math.PI * 2;
     const m = matAt(rnd(k, 1)), s = size(m) * (0.6 + rnd(k, 4) ** 2 * 1.2), sy = s * (hard(m) ? 0.72 : 0.7);
-    const x = h.x + Math.cos(a) * rho * r, z = h.z + Math.sin(a) * rho * r;
+    let x = h.x + Math.cos(a) * rho * r, z = h.z + Math.sin(a) * rho * r;
+    for (const c of cars) {   // inside a wagon: aside, next to its long wall
+      const [u, v] = local(c, x, z);
+      if (Math.abs(u) >= c.w + s || Math.abs(v) >= c.l + s) continue;
+      const to = (u < 0 ? -1 : 1) * (c.w + s + rnd(k, 11) * 0.25);
+      x += (to - u) * c.cos; z -= (to - u) * c.sin;
+    }
     // height of what is underneath: the mound (it stands flat on the ground of its middle), at the foot the ground itself
-    const on = rho < 0.9 ? Math.max(floor(x, z), h.y + hh * coreHeight(rho)) : floor(x, z) + hh * coreHeight(rho);
+    const at = cars.length ? Math.hypot(x - h.x, z - h.z) / r : rho;
+    const on = at < 0.9 ? Math.max(floor(x, z), h.y + hh * coreHeight(at)) : floor(x, z) + hh * coreHeight(at);
     out.push({
       m, x, z, y: on + sy * 0.3,                        // the lower half sits in the pile
       sx: s * (0.85 + rnd(k, 6) * 0.45), sy, sz: s,
