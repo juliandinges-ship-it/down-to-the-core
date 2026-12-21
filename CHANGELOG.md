@@ -27,6 +27,11 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.220 – Band: langsamer, ruhiger, flüssigere Übergänge
+- **Tempo:** Das Material läuft auf den Bändern fast halb so schnell (1,2 statt 2,2 m/s, nur Darstellung).
+- **Fix:** Bei abwechselnden Schüben verschiedener Materialien **färbte sich das Band ständig um**. Jetzt zählt, was überwiegend kommt.
+- **Übergänge:** Gleiche Schichthöhe an den Nahtstellen; die Front läuft auch über Zusammenführer, Teiler und Sortierer weiter. Deren Deckel blinkt nicht mehr.
+
 ### 0.5.219 – Ruhiger Fluss auf den Bändern
 - **Fix:** Bänder mit stoßweisem Nachschub **blinkten** (ganzes Stück voll / leer). Jetzt läuft das Material als durchgehender Strom: Es schiebt sich von hinten ins Band, hintereinander liegende Bandstücke füllen sich nacheinander, und ohne Nachschub läuft die Strecke von hinten leer.
 - Bei Stau oder ohne Strom bleibt das Material liegen. Nur die Darstellung ist geändert, die Spiellogik nicht.

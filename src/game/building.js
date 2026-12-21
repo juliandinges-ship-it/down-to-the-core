@@ -6,7 +6,7 @@ import { addCaster, removeCaster } from '../render/geo.js';
 import { PLACEABLES, BUILD_GROUPS } from '../data/catalog.js';
 export { BUILD_GROUPS };
 import { makeBed, makeRocks, arcOf, beltSize, ARC, BED_FLAT, rockThin } from '../render/belt.js';
-import { newFlow, flowStep, covered, layer, FLOW } from '../render/bandfluss.js';
+import { newFlow, flowStep, colourOf, covered, layer, FLOW } from '../render/bandfluss.js';
 import { makeHoverFrame } from '../render/markierung.js';
 import { makeTrackLayer } from '../render/bahn.js';
 import { TOWER } from '../render/maschinen2.js';
@@ -811,27 +811,48 @@ export class Builder {
     }
   }
   // animate material on belts (flow map from Logistics: node → kg/s); matFor(material id) → render material in that colour
-  // which belt piece hands over to which (0.5.218): its outlet lies at the other one's inlet
+  // which belt piece hands over to which (0.5.220), straight on or through a merger / splitter / sorter
   linkBelts() {
-    const belts = this.objs.filter((o) => o.rocks && o.p), key = belts.length + ':' + belts.reduce((a, o) => a + o.p.x * 3 + o.p.z * 7 + o.p.yaw, 0).toFixed(2);
-    if (key === this.beltKey) return;
+    const belts = this.objs.filter((o) => o.rocks && o.p), key = this.objs.length + ':' + this.objs.reduce((a, o) => a + (o.p ? o.p.x * 3 + o.p.z * 7 + (o.p.yaw || 0) : 0), 0).toFixed(2);
+    if (key === this.beltKey || !this.logi) return;
     this.beltKey = key;
-    const ends = belts.map((o) => ports(o.p));
-    belts.forEach((o, i) => { const a = ends[i].in; const k = ends.findIndex((e, j) => j !== i && Math.hypot(e.out.x - a.x, e.out.y - a.y, e.out.z - a.z) < 0.6); o.upBelt = k < 0 ? null : belts[k]; });
+    const nodes = this.logi.nodes(), byP = new Map(belts.map((o) => [o.p, o])), PASS = ['zusammen', 'teiler', 'sortierer2', 'sortierer3'];
+    for (const o of belts) { o.flow || (o.flow = newFlow()); o.ups = []; }
+    for (const from of belts) {
+      const walk = (p, direct, depth) => {
+        for (const k of direct ? ['out'] : ['out', 'R', 'L']) {
+          const t = this.logi.targetOf(p, nodes, k), q = t && t.node;
+          if (!q) continue;
+          const to = byP.get(q);
+          if (to) { if (to !== from) to.ups.push({ st: from.flow, direct }); }
+          else if (depth < 3 && PASS.includes(q.t)) walk(q, false, depth + 1);
+        }
+      };
+      walk(from.p, true, 0);
+    }
   }
   animateBelts(dt, flow, matFor) {
     this.linkBelts();
     const cam = this.scene && this.scene.activeCamera, e = cam && cam.globalPosition;
     for (const o of this.objs) {
       if (o.buckets) { const p = o.p; let main = null, best = 0; for (const k in p.load || {}) if (p.load[k] > best) { best = p.load[k]; main = k; } o.buckets.step(dt, !!flow && flow.get(p) > 0, main && best > 0.5 && matFor ? matFor(main) : null, e); continue; }
-      if (o.mover) { const p = o.p; let main = null, best = 0, kg = 0; for (const k in p.load || {}) { kg += p.load[k]; if (p.load[k] > best) { best = p.load[k]; main = k; } } o.mover.step(dt, !!flow && flow.get(p) > 0, main && best > 0.5 && matFor ? matFor(main) : null, kg / Math.max(1, capOf(p)), p, e); continue; }
+      if (o.mover) { // merger, splitter …: bursts pass within a moment, so what is shown stays a little (no blinking lid)
+        const p = o.p, h = o.held || (o.held = { mix: {}, mat: null, t: 0, kg: 0, run: 0 }); let kg = 0; for (const k in p.load || {}) kg += p.load[k];
+        h.t = kg > 0.5 ? FLOW.hold : Math.max(0, h.t - dt); if (kg > 0.5) h.kg = kg; h.run = flow && flow.get(p) > 0 ? FLOW.hold : Math.max(0, h.run - dt);
+        const main = colourOf(h, p.load || {}, Math.min(0.1, dt));
+        o.mover.step(dt, h.run > 0, h.t > 0 && main && matFor ? matFor(main) : null, h.t > 0 ? h.kg / Math.max(1, capOf(p)) : 0, p, e); continue;
+      }
       if (!o.rocks) continue;
       const p = o.p, rk = o.rocks.mesh;
       let main = null, best = 0, kg = 0; for (const k in (p && p.load) || {}) { kg += p.load[k]; if (p.load[k] > best) { best = p.load[k]; main = k; } }
       // what is seen follows the logic calmly: stretches that travel along the line (bandfluss.js)
       const st = o.flow || (o.flow = newFlow()), W = o.rocks.len, s0 = o.rocks.s0, stopped = p.st === 'noPower' || p.st === 'lowPower';
-      flowStep(st, Math.min(0.1, dt), W, kg / Math.max(1, capOf(p)), !!(flow && flow.get(p) > 0), stopped, o.upBelt && o.upBelt.flow);
-      if (main && matFor) o.mat = matFor(main); // the colour stays while the tail runs out
+      flowStep(st, Math.min(0.1, dt), W, kg / Math.max(1, capOf(p)), !!(flow && flow.get(p) > 0), stopped, o.ups);
+      // the colour stays while the tail runs out; straight behind another belt it takes that one's colour
+      const before = o.ups && o.ups.length === 1 && o.ups[0].direct ? o.ups[0].st : null;
+      let colour = colourOf(st, p.load || {}, Math.min(0.1, dt));
+      if (before && before.segs.length && before.mat) colour = st.mat = before.mat;
+      if (colour && matFor) o.mat = matFor(colour);
       const has = st.segs.length > 0, mat = o.mat || null;
       o.bed.isVisible = has; if (o.bed.bow) o.bed.bow.mesh.isVisible = has;
       // the lumps only near you: further away the heap alone is enough
