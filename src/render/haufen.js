@@ -1,8 +1,8 @@
 // Heaps on the ground: a pile of single chunks (0.5.214). All heaps together share one mesh per material (thin instances),
 // so the number of draw calls depends on the kinds of material, not on the number of heaps.
 import { loadMat } from '../game/containers.js';
-import { heapKg } from '../game/haufen.js';
-import { heapChunks, chunkMatrix, HEAP_CHUNKS } from './haufenform.js';
+import { heapKg, heapSize } from '../game/haufen.js';
+import { heapChunks, chunkMatrix, coreHeight, HEAP_CHUNKS } from './haufenform.js';
 
 export class HeapViews {
   constructor(scene, game) { this.scene = scene; this.game = game; this.views = new Map(); this.meshes = new Map(); this.t = 0; this.sig = ''; }
@@ -22,6 +22,30 @@ export class HeapViews {
     mesh.material = loadMat({ [mat]: 1 }); mesh.isPickable = false; mesh.receiveShadows = true; mesh.alwaysSelectAsActiveMesh = true;
     return mesh;
   }
+  // the solid mound under the pieces: radius 1, height 1, with a skirt that reaches into the ground (slopes, edges)
+  core(mat) {
+    const mesh = new BABYLON.Mesh('heapLumpCore_' + mat, this.scene);
+    const seg = 20, rings = [0, 0.2, 0.4, 0.55, 0.7, 0.83, 0.93, 1], pos = [], uv = [], ind = [], nor = [];
+    const all = [...rings.map((r) => [r, coreHeight(r)]), [1.02, -0.6]];
+    for (const [r, y] of all) for (let j = 0; j <= seg; j++) { const a = (j % seg) / seg * Math.PI * 2; pos.push(Math.cos(a) * r, y, Math.sin(a) * r); uv.push(Math.cos(a) * r, Math.sin(a) * r); }
+    for (let i = 0; i < all.length - 1; i++) for (let j = 0; j < seg; j++) { const p = i * (seg + 1) + j, q = p + seg + 1; ind.push(p, q, p + 1, p + 1, q, q + 1); }
+    BABYLON.VertexData.ComputeNormals(pos, ind, nor);
+    const vd = new BABYLON.VertexData(); vd.positions = pos; vd.indices = ind; vd.normals = nor; vd.uvs = uv; vd.applyToMesh(mesh);
+    mesh.material = loadMat({ [mat]: 1 }); mesh.isPickable = false; mesh.receiveShadows = true; mesh.alwaysSelectAsActiveMesh = true;
+    return mesh;
+  }
+  // the ground around a heap, sampled on a small grid and smoothed between the points
+  ground(h) {
+    const g = this.game.world && this.game.world.floorY;
+    if (!g) return null;
+    const R = heapSize(heapKg(h)).r * 1.3, N = 6, v = [];
+    for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) { const y = g.call(this.game.world, h.x - R + 2 * R * i / N, h.y + 0.6, h.z - R + 2 * R * j / N); v.push(Number.isFinite(y) ? y : h.y - 2.5); }
+    return (x, z) => {
+      const u = Math.max(0, Math.min(N - 1e-6, (x - h.x + R) / (2 * R) * N)), w = Math.max(0, Math.min(N - 1e-6, (z - h.z + R) / (2 * R) * N));
+      const i = Math.floor(u), j = Math.floor(w), a = u - i, b = w - j, at = (p, q) => v[p * (N + 1) + q];
+      return (at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b;
+    };
+  }
   // called every frame; the heaps are only compared a few times a second
   update(dt, px, pz) {
     this.t -= dt; if (this.t > 0) return; this.t = 0.2;
@@ -32,7 +56,7 @@ export class HeapViews {
       const d = Math.hypot(h.x - px, h.z - pz), thin = d > 90 ? 0 : d > 30 ? 0.45 : 1;
       const kg = heapKg(h), key = `${Math.round(kg * 2)}|${h.y}|${thin}|${Object.keys(h.load).length}`;
       let v = this.views.get(h.id);
-      if (!v || v.key !== key) { v = { key, chunks: thin ? heapChunks(h, thin) : [] }; this.views.set(h.id, v); }
+      if (!v || v.key !== key) { v = { key, chunks: thin ? heapChunks(h, thin, this.ground(h)) : [] }; this.views.set(h.id, v); }
       sig += h.id + ':' + key + ';';
     }
     for (const id of this.views.keys()) if (!seen.has(id)) this.views.delete(id);
@@ -42,8 +66,8 @@ export class HeapViews {
     for (const v of this.views.values()) want += v.chunks.length;
     const keep = Math.min(1, HEAP_CHUNKS.total / Math.max(1, want));   // too much at once: every heap gets thinner
     const by = new Map();
-    for (const v of this.views.values()) for (const c of v.chunks.slice(0, Math.ceil(v.chunks.length * keep))) { let a = by.get(c.m); if (!a) by.set(c.m, (a = [])); a.push(c); }
-    for (const m of by.keys()) if (!this.meshes.has(m)) this.meshes.set(m, this.stone(m));
+    for (const v of this.views.values()) for (const c of v.chunks.slice(0, Math.ceil(v.chunks.length * keep))) { const k = (c.core ? 'core:' : '') + c.m; let a = by.get(k); if (!a) by.set(k, (a = [])); a.push(c); }
+    for (const m of by.keys()) if (!this.meshes.has(m)) this.meshes.set(m, m.startsWith('core:') ? this.core(m.slice(5)) : this.stone(m));
     for (const [m, mesh] of this.meshes) {
       const list = by.get(m);
       mesh.setEnabled(!!list);

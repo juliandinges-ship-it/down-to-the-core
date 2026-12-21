@@ -27,6 +27,9 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.216 – Haufen liegen auf (Erdanziehung)
+- **Fix:** Bei großen Haufen (z. B. nach dem Abbau eines vollen Silos) **schwebten Brocken in der Luft**. Jetzt liegt unter ihnen ein fester Hügel, und jeder Brocken liegt darauf oder auf dem Boden, auch an Kanten und Mulden.
+
 ### 0.5.215 – Haufen aus einzelnen Brocken
 - Jeder **Haufen** besteht jetzt aus vielen **einzelnen Brocken** statt aus einer glatten Kuppel. Fels bricht gröber als Erde, ein paar Stücke liegen am Rand, Mischungen sieht man an den Farben. Die Spiellogik ist unverändert (nur harter Fels ab Härte 3 wird erst gelöst).
 - **Fix:** Sand (und vermutlich weitere Materialien außer Erde, Lehm, Feldstein) wurde im Testsystem als Haufen **gar nicht gezeichnet**; die Farbe war außerdem zu hell. Das gilt auch für die Ladung in Eimern und Karren.

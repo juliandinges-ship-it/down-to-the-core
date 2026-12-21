@@ -12,8 +12,13 @@ export const HEAP_CHUNKS = { perHeap: 1400, total: 12000 };
 // height of the heap at distance rho (0 = middle, 1 = rim): a poured cone with a round top, not a ball
 export const heapProfile = (rho) => Math.max(0, 1 - Math.pow(Math.min(1, rho), 1.5));
 
+// Gravity (0.5.216): the solid core has exactly this height, and every piece lies on it or on the ground – nothing hangs in the air.
+export const CORE_H = 0.9;
+export const coreHeight = (rho) => CORE_H * heapProfile(rho);
+
 // chunks of one heap: [{ m, x, y, z (world), sx, sy, sz, ax, ay, az, tint }]. thin < 1 = fewer pieces (far away).
-export function heapChunks(h, thin = 1) {
+export function heapChunks(h, thin = 1, ground = null) {
+  const floor = (x, z) => { const y = ground && ground(x, z); return Number.isFinite(y) ? Math.max(h.y - 2.5, Math.min(h.y + 0.4, y)) : h.y; };
   const kg = heapKg(h), { r, h: hh } = heapSize(kg), out = [];
   const mats = Object.keys(h.load).filter((m) => h.load[m] > 0).sort((a, b) => h.load[b] - h.load[a]);
   if (!mats.length) return out;
@@ -23,19 +28,20 @@ export function heapChunks(h, thin = 1) {
   const size = (m) => (hard(m) ? 0.078 : 0.042) * Math.min(1.4, 0.6 + r * 0.35);
   const s0 = size(mats[0]);
   const n = Math.max(24, Math.round(Math.min(HEAP_CHUNKS.perHeap, (hard(mats[0]) ? 2.2 : 1) * r * r / (s0 * s0)) * thin));
-  // the core closes the gaps under the pieces; it lies deep and dark
-  out.push({ m: mats[0], x: h.x, y: h.y - hh * 0.15, z: h.z, sx: r * 0.66, sy: hh * 0.6, sz: r * 0.66, ax: 0, ay: h.id * 2.4, az: 0, tint: 0.55 });
+  // the core: a solid mound, the pieces lie on its surface
+  out.push({ core: true, m: mats[0], x: h.x, y: h.y, z: h.z, sx: r, sy: hh, sz: r, ax: 0, ay: h.id * 2.4, az: 0, tint: 0.7 });
   for (let i = 0; i < n; i++) {
     const k = h.id * 4099 + i;
-    const under = i % 4 === 3;                         // a layer of bigger lumps below the surface, so the core never shows
     const stray = i % 13 === 12;                       // a few pieces that rolled down and lie around the foot
-    const rho = stray ? 1 + rnd(k, 2) * 0.28 : Math.sqrt(rnd(k, 2)) * (under ? 0.86 : 1), a = rnd(k, 3) * Math.PI * 2;
-    const m = matAt(rnd(k, 1)), s = size(m) * (under ? 2 : 0.5 + rnd(k, 4) ** 2 * 1.2);
+    const rho = stray ? 1 + rnd(k, 2) * 0.22 : Math.sqrt(rnd(k, 2)), a = rnd(k, 3) * Math.PI * 2;
+    const m = matAt(rnd(k, 1)), s = size(m) * (0.6 + rnd(k, 4) ** 2 * 1.2), sy = s * (hard(m) ? 0.72 : 0.7);
+    const x = h.x + Math.cos(a) * rho * r, z = h.z + Math.sin(a) * rho * r;
+    // height of what is underneath: the mound (it stands flat on the ground of its middle), at the foot the ground itself
+    const on = rho < 0.9 ? Math.max(floor(x, z), h.y + hh * coreHeight(rho)) : floor(x, z) + hh * coreHeight(rho);
     out.push({
-      m, x: h.x + Math.cos(a) * rho * r, z: h.z + Math.sin(a) * rho * r,
-      y: h.y + (stray ? s * 0.35 : hh * heapProfile(rho) * (under ? 0.68 : 0.86 + rnd(k, 5) * 0.16) + s * 0.1),
-      sx: s * (0.85 + rnd(k, 6) * 0.45), sy: s * (hard(m) ? 0.72 : 0.7), sz: s,
-      ax: (rnd(k, 7) - 0.5) * 1.6, ay: rnd(k, 8) * 6.28, az: (rnd(k, 9) - 0.5) * 1.6, tint: (under ? 0.7 : 0.75) + rnd(k, 10) * (under ? 0.2 : 0.5),
+      m, x, z, y: on + sy * 0.3,                        // the lower half sits in the pile
+      sx: s * (0.85 + rnd(k, 6) * 0.45), sy, sz: s,
+      ax: (rnd(k, 7) - 0.5) * 1.6, ay: rnd(k, 8) * 6.28, az: (rnd(k, 9) - 0.5) * 1.6, tint: 0.75 + rnd(k, 10) * 0.5,
     });
   }
   return out;
