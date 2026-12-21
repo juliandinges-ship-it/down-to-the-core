@@ -27,6 +27,11 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.215 – Haufen aus einzelnen Brocken
+- Jeder **Haufen** besteht jetzt aus vielen **einzelnen Brocken** statt aus einer glatten Kuppel. Fels bricht gröber als Erde, ein paar Stücke liegen am Rand, Mischungen sieht man an den Farben. Die Spiellogik ist unverändert (nur harter Fels ab Härte 3 wird erst gelöst).
+- **Fix:** Sand (und vermutlich weitere Materialien außer Erde, Lehm, Feldstein) wurde im Testsystem als Haufen **gar nicht gezeichnet**; die Farbe war außerdem zu hell. Das gilt auch für die Ladung in Eimern und Karren.
+- Technik: `src/render/haufenform.js` (Form), ein Mesh je Material für alle Haufen, höchstens 12.000 Brocken insgesamt, ab 30 m weniger. Test `haufenform.test.mjs`. FPS auf echter Hardware nicht gemessen.
+
 ### 0.5.213 – Becherwerk nimmt Haufen auf
 - Das **Becherwerk** zieht an seinem Fuß jetzt selbstständig **Haufen im Umkreis von 3 m** (und auf seiner Ebene, ±2,5 m Höhe) in seinen 200-kg-Puffer und fördert sie nach oben. Tempo wie sein Förderer (22 kg/s, mit den Band-Upgrades mehr), kein zusätzlicher Strom für die Aufnahme – der Motor läuft wie bisher am Kopf.
 - Der Haufen darf also einfach neben dem Becherwerk liegen, Räumband und Band zum Fuß sind im Schacht nicht mehr nötig. Das Bedienfeld zeigt „x Haufen in Reichweite“, der Shop-Text nennt es.

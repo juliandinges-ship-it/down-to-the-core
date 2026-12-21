@@ -1,0 +1,57 @@
+// Shape of a heap (0.5.214): which chunks lie where. Pure numbers, no graphics – render/haufen.js draws them, the tests check them.
+import { MATERIALS } from '../data/catalog.js';
+import { heapKg, heapSize } from '../game/haufen.js';
+
+const rnd = (a, b) => {   // integer hash: the values for different b must not depend on each other
+  let v = Math.imul(a + 1, 0x27d4eb2d) ^ Math.imul(b + 1, 0x165667b1);
+  v = Math.imul(v ^ (v >>> 15), 0x2c1b3c6d); v = Math.imul(v ^ (v >>> 12), 0x297a2d39);
+  return ((v ^ (v >>> 15)) >>> 0) / 4294967296;
+};
+// limits, so that many big heaps stay affordable: pieces per heap and for all heaps together
+export const HEAP_CHUNKS = { perHeap: 1400, total: 12000 };
+// height of the heap at distance rho (0 = middle, 1 = rim): a poured cone with a round top, not a ball
+export const heapProfile = (rho) => Math.max(0, 1 - Math.pow(Math.min(1, rho), 1.5));
+
+// chunks of one heap: [{ m, x, y, z (world), sx, sy, sz, ax, ay, az, tint }]. thin < 1 = fewer pieces (far away).
+export function heapChunks(h, thin = 1) {
+  const kg = heapKg(h), { r, h: hh } = heapSize(kg), out = [];
+  const mats = Object.keys(h.load).filter((m) => h.load[m] > 0).sort((a, b) => h.load[b] - h.load[a]);
+  if (!mats.length) return out;
+  const matAt = (v) => { let t = 0; for (const m of mats) { t += h.load[m] / kg; if (v <= t) return m; } return mats[0]; };
+  const hard = (m) => ((MATERIALS[m] || {}).hardness || 1) >= 3;
+  // rock breaks into bigger pieces than soil; a small heap has smaller pieces than a big one
+  const size = (m) => (hard(m) ? 0.078 : 0.042) * Math.min(1.4, 0.6 + r * 0.35);
+  const s0 = size(mats[0]);
+  const n = Math.max(24, Math.round(Math.min(HEAP_CHUNKS.perHeap, (hard(mats[0]) ? 2.2 : 1) * r * r / (s0 * s0)) * thin));
+  // the core closes the gaps under the pieces; it lies deep and dark
+  out.push({ m: mats[0], x: h.x, y: h.y - hh * 0.15, z: h.z, sx: r * 0.66, sy: hh * 0.6, sz: r * 0.66, ax: 0, ay: h.id * 2.4, az: 0, tint: 0.55 });
+  for (let i = 0; i < n; i++) {
+    const k = h.id * 4099 + i;
+    const under = i % 4 === 3;                         // a layer of bigger lumps below the surface, so the core never shows
+    const stray = i % 13 === 12;                       // a few pieces that rolled down and lie around the foot
+    const rho = stray ? 1 + rnd(k, 2) * 0.28 : Math.sqrt(rnd(k, 2)) * (under ? 0.86 : 1), a = rnd(k, 3) * Math.PI * 2;
+    const m = matAt(rnd(k, 1)), s = size(m) * (under ? 2 : 0.5 + rnd(k, 4) ** 2 * 1.2);
+    out.push({
+      m, x: h.x + Math.cos(a) * rho * r, z: h.z + Math.sin(a) * rho * r,
+      y: h.y + (stray ? s * 0.35 : hh * heapProfile(rho) * (under ? 0.68 : 0.86 + rnd(k, 5) * 0.16) + s * 0.1),
+      sx: s * (0.85 + rnd(k, 6) * 0.45), sy: s * (hard(m) ? 0.72 : 0.7), sz: s,
+      ax: (rnd(k, 7) - 0.5) * 1.6, ay: rnd(k, 8) * 6.28, az: (rnd(k, 9) - 0.5) * 1.6, tint: (under ? 0.7 : 0.75) + rnd(k, 10) * (under ? 0.2 : 0.5),
+    });
+  }
+  return out;
+}
+
+// 4x4 matrix (Babylon layout) of one chunk: scale, then turn (x, z, y), then place
+export function chunkMatrix(c, buf, o) {
+  const cx = Math.cos(c.ax), sx = Math.sin(c.ax), cy = Math.cos(c.ay), sy = Math.sin(c.ay), cz = Math.cos(c.az), sz = Math.sin(c.az);
+  const rot = (x, y, z) => {
+    const y1 = y * cx - z * sx, z1 = y * sx + z * cx;
+    const x2 = x * cz - y1 * sz, y2 = x * sz + y1 * cz;
+    return [x2 * cy + z1 * sy, y2, -x2 * sy + z1 * cy];
+  };
+  const X = rot(c.sx, 0, 0), Y = rot(0, c.sy, 0), Z = rot(0, 0, c.sz);
+  buf[o] = X[0]; buf[o + 1] = X[1]; buf[o + 2] = X[2]; buf[o + 3] = 0;
+  buf[o + 4] = Y[0]; buf[o + 5] = Y[1]; buf[o + 6] = Y[2]; buf[o + 7] = 0;
+  buf[o + 8] = Z[0]; buf[o + 9] = Z[1]; buf[o + 10] = Z[2]; buf[o + 11] = 0;
+  buf[o + 12] = c.x; buf[o + 13] = c.y; buf[o + 14] = c.z; buf[o + 15] = 1;
+}

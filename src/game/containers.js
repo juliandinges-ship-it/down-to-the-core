@@ -12,7 +12,8 @@ export function loadMat(load) {
   // other materials: rock-textured heap tinted with the material colour (cached per material)
   if (!heapCache[dom]) {
     const m = M().gravelHeap.clone('heap_' + dom);
-    m.albedoColor = BABYLON.Color3.FromHexString((MATERIALS[dom] && MATERIALS[dom].color) || '#8d8a84');
+    m.bumpTexture = M().gravelHeap.bumpTexture;   // 0.5.214: a cloned canvas texture never gets ready, the material stayed invisible
+    m.albedoColor = BABYLON.Color3.FromHexString((MATERIALS[dom] && MATERIALS[dom].color) || '#8d8a84').toLinearSpace();
     heapCache[dom] = m;
   }
   return heapCache[dom];
