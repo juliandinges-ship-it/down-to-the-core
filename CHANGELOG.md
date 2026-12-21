@@ -27,6 +27,9 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.222 – Das Förderband läuft
+- **Neu:** Der Gurt hat **Querrippen, die mitlaufen** – im selben Tempo wie das Material, auch durch Kurven und wenn das Band leer ist. Bei Stau oder ohne Strom steht alles. Gezeigt bis etwa 30 m Entfernung; Steilbänder noch ohne.
+
 ### 0.5.221 – Band: weiche Kanten, keine Querlinien
 - **Fix:** An manchen Verbindungsstellen lag eine **Querlinie** im Material (letzte Reihe sackte ab, Oberfläche an den Stückenden anders).
 - **Fix:** Anfang und Ende des Materials **zitterten hin und her**. Die Kanten gleiten jetzt weich, Brocken wachsen und schrumpfen dort, statt aufzuploppen.

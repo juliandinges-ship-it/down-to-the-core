@@ -6,6 +6,7 @@ import { addCaster, removeCaster } from '../render/geo.js';
 import { PLACEABLES, BUILD_GROUPS } from '../data/catalog.js';
 export { BUILD_GROUPS };
 import { makeBed, makeRocks, arcOf, beltSize, ARC, BED_FLAT, rockThin } from '../render/belt.js';
+import { BeltRibs, beltPath, RIB } from '../render/bandgurt.js';
 import { newFlow, flowStep, colourOf, weight, layer, FLOW } from '../render/bandfluss.js';
 import { makeHoverFrame } from '../render/markierung.js';
 import { makeTrackLayer } from '../render/bahn.js';
@@ -190,7 +191,7 @@ export class Builder {
       // material on the belt: one continuous bed (grows with the load) and many lumps riding along
       const lp = (node.metadata && node.metadata.tilt) || node;
       const bl = Math.hypot(p.len || 2, p.h || 0), seed = Math.round((p.x + p.z) * 10);
-      if (this.scene) { const Jl = { ...J, len: p.len || 2, h: p.h || 0 }; o.bed = makeBed(this.scene, !!p.heavy, bl, seed, Jl); if (o.bed.bow) { const w = o.bed.bow.mesh; w.parent = node; w.position.y = 0.005; w.isVisible = false; } o.bed.parent = lp; o.bed.position.y = 0.005; o.bed.isVisible = false; o.rocks = makeRocks(this.scene, !!p.heavy, bl, seed, Jl); o.rocks.mesh.parent = lp; }
+      if (this.scene) { const Jl = { ...J, len: p.len || 2, h: p.h || 0 }; o.bed = makeBed(this.scene, !!p.heavy, bl, seed, Jl); if (o.bed.bow) { const w = o.bed.bow.mesh; w.parent = node; w.position.y = 0.005; w.isVisible = false; } o.bed.parent = lp; o.bed.position.y = 0.005; o.bed.isVisible = false; o.rocks = makeRocks(this.scene, !!p.heavy, bl, seed, Jl); o.rocks.mesh.parent = lp; if (!p.steil) { o.path = beltPath(bl, Jl); o.tilt = lp; o.run = 0; } }
     }
     if (['generator', 'verteiler', 'strommast', 'windrad', 'solar', 'akku', 'geothermie'].includes(p.t)) { o.collider = deviceHit(p); this.col.push(o.collider); }
     if (p.t === 'aufzug') {
@@ -833,6 +834,8 @@ export class Builder {
   }
   animateBelts(dt, flow, matFor) {
     this.linkBelts();
+    const ribs = this.ribs || (this.ribs = new BeltRibs(this.scene));
+    ribs.begin();
     const cam = this.scene && this.scene.activeCamera, e = cam && cam.globalPosition;
     for (const o of this.objs) {
       if (o.buckets) { const p = o.p; let main = null, best = 0; for (const k in p.load || {}) if (p.load[k] > best) { best = p.load[k]; main = k; } o.buckets.step(dt, !!flow && flow.get(p) > 0, main && best > 0.5 && matFor ? matFor(main) : null, e); continue; }
@@ -853,7 +856,12 @@ export class Builder {
       let colour = colourOf(st, p.load || {}, Math.min(0.1, dt));
       if (before && before.segs.length && before.mat) colour = st.mat = before.mat;
       if (colour && matFor) o.mat = matFor(colour);
-      const has = st.segs.length > 0, mat = o.mat || null;
+      const has = st.segs.length > 0, mat = o.mat || null, runs = !stopped && st.still <= FLOW.jam;
+      // the belt itself runs too, loaded or empty, at the speed of the material
+      if (o.path && o.node.isEnabled() && !(e && Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z) > RIB.near + (p.len || 2) / 2)) {
+        if (runs) o.run = (o.run + Math.min(0.1, dt) * FLOW.speed / RIB.spacing) % 1;
+        ribs.add(!!p.heavy, o.path, o.run, o.world || (o.world = o.tilt.computeWorldMatrix(true).m.slice()));
+      }
       o.bed.isVisible = has; if (o.bed.bow) o.bed.bow.mesh.isVisible = has;
       // the lumps only near you: further away the heap alone is enough
       const near = !e || !(Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z) > 34 + (p.len || 2) / 2);
@@ -863,9 +871,10 @@ export class Builder {
       o.bed.scaling.y = sc * BED_FLAT; if (o.bed.bow) o.bed.bow.set(sc * BED_FLAT); if (mat && o.bed.material !== mat) { o.bed.material = mat; rk.material = mat; if (o.bed.bow) o.bed.bow.mesh.material = mat; }
       const mark = st.segs.map((g) => Math.round(g.a * 50) + '_' + Math.round(g.b * 50)).join() + ':' + Math.round(sc * 50);
       o.bed.cover(mark, (z) => weight(st, z - s0));
-      const runs = !stopped && st.still <= FLOW.jam, thin = e ? rockThin(Math.max(0, Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z) - (p.len || 2) / 2)) : 1;
+      const thin = e ? rockThin(Math.max(0, Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z) - (p.len || 2) / 2)) : 1;
       if (near && (runs || Math.abs((o.rkSc || 0) - sc) > 0.03 || o.rkThin !== thin || o.rkMark !== mark)) { o.rkSc = sc; o.rkThin = thin; o.rkMark = mark; o.rocks.step(runs ? dt * FLOW.speed : 0, sc, thin, (u) => weight(st, u)); }
     }
+    ribs.end();
   }
   // bucket-wheel excavator: the whole field is shown in front of the player (turns in 90° steps, slides back inside the property)
   updateSrad(it, count, camYaw, px, pz) {
