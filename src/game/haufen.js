@@ -6,6 +6,7 @@ export const HEAP = {
   mergeDy: 1.6,   // ... and not further apart than this in height
   max: 150,       // more than that: the smallest heaps are merged into their neighbours (the save stays slim)
   minKg: 0.02,    // dust below this is not worth a heap
+  beltCap: 500,   // an open belt end drops its load into a heap up to this size, then the belt backs up (0.5.227)
   seg: 4,         // a long belt drops its load in a heap about every 4 m
 };
 const r3 = (v) => Math.round(v * 1000) / 1000;
@@ -16,6 +17,18 @@ export function heapSize(kg) { const r = Math.min(3.2, 0.3 + 0.25 * Math.cbrt(Ma
 export const heapDominant = (load) => { let dom = 'erde', best = -1; for (const k in load) if (load[k] > best) { best = load[k]; dom = k; } return dom; };
 
 function join(into, load) { for (const m in load) if (load[m] > 0) into.load[m] = r3((into.load[m] || 0) + load[m]); }
+
+// the heap that a load dropped at (x, y, z) would join (same rule as addHeap), or null
+export function heapNear(s, x, y, z) {
+  let best = null, bd = 1e9;
+  for (const h of s.heaps || []) {
+    const d = Math.hypot(h.x - x, h.z - z), reach = Math.max(HEAP.mergeR, heapSize(heapKg(h)).r + 0.4);
+    if (d < reach && Math.abs(h.y - y) < HEAP.mergeDy && d < bd) { bd = d; best = h; }
+  }
+  return best;
+}
+// room left for a belt end at this spot (kg)
+export const endRoom = (s, x, y, z) => { const h = heapNear(s, x, y, z); return Math.max(0, HEAP.beltCap - (h ? heapKg(h) : 0)); };
 
 // put a load on the ground at (x, y, z): joins a heap nearby or starts a new one. Returns the heap (or null for dust).
 export function addHeap(s, x, y, z, load) {

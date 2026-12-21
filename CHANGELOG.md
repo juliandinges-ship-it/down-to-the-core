@@ -27,6 +27,11 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.227 – Offenes Bandende wirft ab
+- **Neu:** Hat ein Band (nicht Steilband) am Ende **keinen Anschluss**, fällt das Material auf den Boden und türmt sich zum Haufen (Mischung bleibt). Ab **500 kg** am selben Haufen staut das Band wie bisher. Nichts geht verloren; aufnehmen mit Schaufel, Sauger oder Räumband.
+- Endet das Band an einem Schacht/Aufzug, ändert sich nichts.
+- Ein Fallanimation gibt es dafür noch nicht, der Haufen wächst einfach.
+
 ### 0.5.226 – Feinschliff Mischfarben und Teiler
 - Sandbrocken in Mischungen sind etwas **dunkler** und stechen weniger heraus.
 - Die **Pfeile am Teiler** sind deutlich größer.

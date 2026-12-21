@@ -2,6 +2,7 @@
 // Pure logic (no rendering), runs on the placed objects in the game state, so it is saved automatically.
 // Every node has a buffer `p.load` {material: kg}. Connections are found by proximity: a node's output
 // point must be close to the next node's input point.
+import { addHeap, endRoom } from './haufen.js';
 import { bandFeeds, carries } from './bandstrom.js';
 import { pointAt as railPoint } from './rails.js';
 import { DEMAND, NODE_TYPES } from './power.js';
@@ -270,6 +271,14 @@ export class Logistics {
     const out = transform(tmp); for (const m in out) q.load[m] = r3((q.load[m] || 0) + out[m]);
     return k;
   }
+  dropEnd(p, rate) {
+    const g = this.game, s = g.s, o = ports(p).out, fy = g.world && g.world.floorY ? g.world.floorY(o.x, o.y, o.z) : null, y = fy === null || fy === undefined ? o.y : fy;
+    if (this.lifts().some((L) => Math.hypot(L.p.x - o.x, L.p.z - o.z) < 3)) return 0;   // ends at a shaft: the lift finds it itself
+    const room = endRoom(s, o.x, y, o.z); if (room <= 0.01) return 0;
+    const tmp = {}, k = this.move(p.load, tmp, room, rate);
+    if (k > 0) { const h = addHeap(s, o.x, y, o.z, tmp); if (g.emit && h) g.emit({ type: 'beltDrop', p, heap: h.id, kg: k }); }
+    return k;
+  }
   // furnace: waits for a full charge of one ore, then melts it (needs power while melting)
   smelt(p, dt) {
     const M = OFEN[p.t]; if (!p.load) p.load = {};
@@ -422,6 +431,8 @@ export class Logistics {
       } else if (tgt) {
         moved = this.deliver(p, tgt, rate, null, p.t === 'brecher' ? crush : null);
       }
+      // open end of a belt: the load falls to the ground and piles up (up to HEAP.beltCap, then the belt backs up as before)
+      if (p.t === 'band' && !tgt && moved === 0 && !p.steil) moved += this.dropEnd(p, rate);
       if (moved > 0) this.flow.set(p, moved / dt);
     }
     // a full hopper warns once (again only after it has emptied to 80 %)

@@ -1,0 +1,22 @@
+// Offenes Bandende (0.5.227): Ladung fällt als Haufen auf den Boden, bis 500 kg, dann staut das Band
+import { check, done } from './_helpers.mjs';
+import { newState, Game } from '../../src/game/game.js';
+import { Logistics } from '../../src/game/logistics.js';
+import { heapKg, HEAP } from '../../src/game/haufen.js';
+Math.random = () => 0.5;
+const s = newState(7), game = new Game(s, { insideProperty: () => true, canBuild: () => true, materialAt: () => 'erde', dig: () => true, undermines: () => null, depthAt: () => 0, floorY: () => 0 });
+const L = new Logistics(game, () => []); game.powerUse = () => ({});
+const sum = (o) => Object.values(o || {}).reduce((a, b) => a + b, 0), run = (n) => { for (let i = 0; i < n; i++) L.tick(0.25); };
+const b = { t: 'band', x: 0, y: 0.5, z: 0, yaw: 0, len: 4, load: { erde: 100, sand: 50 } }; s.placed.push(b);
+const ev = []; game.on((e) => e.type === 'beltDrop' && ev.push(e));
+run(40);
+check(sum(b.load) < 0.01, 'Band mit offenem Ende läuft leer');
+const hk = s.heaps.reduce((a, h) => a + heapKg(h), 0);
+check(s.heaps.length === 1 && Math.abs(hk - 150) < 0.1, `alles liegt als ein Haufen am Ende (${hk.toFixed(1)} kg)`);
+check(Math.abs(s.heaps[0].z - 2) < 1 && s.heaps[0].load.sand > 0, 'am Ende des Bandes, Mischung bleibt');
+check(ev.length > 0, 'Ereignis für die Darstellung');
+b.load = { erde: 900 }; run(200);
+const h2 = s.heaps.reduce((a, h) => a + heapKg(h), 0);
+check(Math.abs(heapKg(s.heaps[0]) - HEAP.beltCap) < 1 && sum(b.load) > 500, `bei ${HEAP.beltCap} kg staut das Band (Haufen ${Math.round(heapKg(s.heaps[0]))}, Band ${Math.round(sum(b.load))})`);
+check(Math.abs(h2 + sum(b.load) - 1050) < 0.5, 'nichts geht verloren');
+done();
