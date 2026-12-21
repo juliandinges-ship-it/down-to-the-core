@@ -7,7 +7,7 @@ import { PLACEABLES, BUILD_GROUPS } from '../data/catalog.js';
 export { BUILD_GROUPS };
 import { makeBed, makeRocks, arcOf, beltSize, ARC, BED_FLAT, rockThin } from '../render/belt.js';
 import { BeltRibs, beltPath, RIB } from '../render/bandgurt.js';
-import { newFlow, flowStep, colourOf, weight, layer, FLOW } from '../render/bandfluss.js';
+import { newFlow, flowStep, colourOf, mixShares, weight, layer, FLOW } from '../render/bandfluss.js';
 import { makeHoverFrame } from '../render/markierung.js';
 import { makeTrackLayer } from '../render/bahn.js';
 import { TOWER } from '../render/maschinen2.js';
@@ -854,7 +854,8 @@ export class Builder {
       // the colour stays while the tail runs out; straight behind another belt it takes that one's colour
       const before = o.ups && o.ups.length === 1 && o.ups[0].direct ? o.ups[0].st : null;
       let colour = colourOf(st, p.load || {}, Math.min(0.1, dt));
-      if (before && before.segs.length && before.mat) colour = st.mat = before.mat;
+      if (before && before.segs.length && before.mat) { colour = st.mat = before.mat; st.mix = { ...before.mix }; }
+      else if (!Object.keys(st.mix).length) { const up = o.ups && o.ups.find((u) => u.st.segs.length && Object.keys(u.st.mix).length); if (up) st.mix = { ...up.st.mix }; }
       if (colour && matFor) o.mat = matFor(colour);
       const has = st.segs.length > 0, mat = o.mat || null, runs = !stopped && st.still <= FLOW.jam;
       // the belt itself runs too, loaded or empty, at the speed of the material
@@ -872,7 +873,7 @@ export class Builder {
       const mark = st.segs.map((g) => Math.round(g.a * 50) + '_' + Math.round(g.b * 50)).join() + ':' + Math.round(sc * 50);
       o.bed.cover(mark, (z) => weight(st, z - s0));
       const thin = e ? rockThin(Math.max(0, Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z) - (p.len || 2) / 2)) : 1;
-      if (near && (runs || Math.abs((o.rkSc || 0) - sc) > 0.03 || o.rkThin !== thin || o.rkMark !== mark)) { o.rkSc = sc; o.rkThin = thin; o.rkMark = mark; o.rocks.step(runs ? dt * FLOW.speed : 0, sc, thin, (u) => weight(st, u)); }
+      if (near && (runs || Math.abs((o.rkSc || 0) - sc) > 0.03 || o.rkThin !== thin || o.rkMark !== mark || o.rkDom !== colour)) { o.rkSc = sc; o.rkThin = thin; o.rkMark = mark; o.rkDom = colour; o.rocks.step(runs ? dt * FLOW.speed : 0, sc, thin, (u) => weight(st, u), colour ? { dom: colour, shares: mixShares(st.mix) } : null); }
     }
     ribs.end();
   }

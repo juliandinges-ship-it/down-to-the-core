@@ -32,6 +32,16 @@ export function colourOf(st, load, dt) {
   return st.mat;
 }
 
+// Mixed loads (0.5.224): every lump stands for one material, as often as that material makes up the mix.
+// Fixed order, so a small change of the shares only turns the few lumps at the borders.
+export function mixShares(mix) {
+  let tot = 0; for (const m in mix) tot += mix[m];
+  const list = Object.keys(mix).filter((m) => mix[m] > tot * 0.04).sort();
+  let sum = 0, acc = 0; for (const m of list) sum += mix[m];
+  return list.map((m) => [m, (acc += mix[m] / sum)]);
+}
+export const lumpMaterial = (shares, u) => { for (const [m, top] of shares) if (u < top) return m; return shares.length ? shares[shares.length - 1][0] : null; };
+
 // fill: share of the capacity the logic holds right now · moving: the logic passes it on · stopped: belt without power
 // ups: what feeds this piece – [{ st, direct }], direct = belt straight onto belt (else through a merger, splitter …)
 export function flowStep(st, dt, len, fill, moving, stopped, ups = []) {

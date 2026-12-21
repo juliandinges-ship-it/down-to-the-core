@@ -2,6 +2,8 @@
 // carrying idlers in sets of three, big end drums, dark legs. Everything of one piece goes straight into a few vertex lists
 // (colour = vertex colour), so a piece is only one mesh per material family – cheap to build and to draw.
 // Local frame: +z = flow, belt surface at y 0.5 (the ports), origin on the ground in the middle of the piece.
+import { lumpMaterial } from './bandfluss.js';
+import { MATERIALS } from '../data/catalog.js';
 import { pbr } from './materials.js';
 import { wear } from './wear.js';
 import { sradMats, FAM } from './srad.js';
@@ -203,6 +205,19 @@ export const ROCKS = { perMetre: 150, heavyPerMetre: 130, max: 600 };
 export const rockThin = (dist) => (dist < 16 ? 1 : dist < 26 ? 0.55 : 0.3);
 
 // lumps riding along: thin instances of one stone (one draw call per piece), only their place changes while the belt runs
+// colour of a lump of material m on a belt whose surface material is dom: factor on top of that surface (linear colours)
+const SURFACE = { erde: '#5c4129', lehm: '#9a5f38', feldstein: '#8d8a84' }; // as their heap materials (materials.js)
+const tints = new Map(), ONE = [1, 1, 1];
+function tint(m, dom) {
+  if (!m || !dom || m === dom) return ONE;
+  let f = tints.get(m + '/' + dom);
+  if (!f) {
+    const lin = (hex) => BABYLON.Color3.FromHexString(hex || '#8d8a84').toLinearSpace(), own = (k) => SURFACE[k] || (MATERIALS[k] && MATERIALS[k].color);
+    const a = lin(own(m)), b = lin(own(dom));
+    tints.set(m + '/' + dom, (f = ['r', 'g', 'b'].map((c) => Math.max(0.08, Math.min(12, a[c] / Math.max(0.01, b[c]))))));
+  }
+  return f;
+}
 export function makeRocks(scene, heavy, L, seed, J = {}) {
   // way of a lump: along the straight part, through the round bends this piece carries (s = metres along the belt)
   const ca = J.len ? J.len / L : 1, sa = (J.h || 0) / L, A0 = J.len && arcOf(J, 0, J.len, J.h || 0), A1 = J.len && arcOf(J, 1, J.len, J.h || 0), za = -L / 2 + (J.cIn || 0) / ca, zb = L / 2 - (J.cOut || 0) / ca, s0 = za - (A0 ? A0.len : 0), s1 = zb + (A1 ? A1.len : 0), W = s1 - s0;
@@ -214,11 +229,20 @@ export function makeRocks(scene, heavy, L, seed, J = {}) {
     // golden-ratio places: any first part of the lumps is spread over the whole belt, so fewer lumps never leave a gap
     xs[i] = x * S.W; at0[i] = ((i * 0.6180339887 + seed * 0.137) % 1 + 1) % 1 * W; top[i] = S.rise * 0.6 + Math.cos(x / 0.45 * Math.PI / 2) ** 0.7 * S.W * 0.2; floor[i] = Math.max(0, (Math.abs(x) * S.W - S.f / 2) / half) * S.rise; up[i] = r * 0.15;
     BABYLON.Quaternion.RotationYawPitchRollToRef(rnd(i, 4) * 6, rnd(i, 5) * 6, rnd(i, 6) * 6, q); BABYLON.Matrix.ComposeToRef(V(r * 1.15, r * 0.75, r), q, V(x * S.W, 0, s0 + at0[i]), mt); mt.copyToArray(buf, i * 16); col[i * 4] = col[i * 4 + 1] = col[i * 4 + 2] = t; col[i * 4 + 3] = 1; }
-  m.thinInstanceSetBuffer('color', col, 4, true);
+  m.thinInstanceSetBuffer('color', col, 4, false);
   m.thinInstanceSetBuffer('matrix', buf, 16, false); m.isPickable = false; m.alwaysSelectAsActiveMesh = false; m.isVisible = false;
   let run = 0;
   const shape = buf.slice(); // turn and size of every lump, to bring a hidden one back
-  const set = (fill, count, seen) => { for (let i = 0; i < count; i++) { const s = (at0[i] + run) % W, w = seen ? +seen(s) : 1; for (let k = 0; k < 12; k++) buf[i * 16 + k] = shape[i * 16 + k] * w; put(i, s0 + s, xs[i], Math.max(floor[i], top[i] * fill * BED_FLAT) + up[i]); } m.thinInstanceBufferUpdated('matrix'); };
+  // mixed load: a lump takes its material where it enters (or while it cannot be seen) and keeps it on its way
+  const kind = new Array(n), last = new Float32Array(n), shade = col.slice(); let dom = null;
+  const paint = (i, s, w, tone) => {
+    const fresh = !kind[i] || !(w > 0) || s < last[i] - W / 2; last[i] = s;
+    if (fresh) kind[i] = lumpMaterial(tone.shares, ((i * 0.7548776662 + seed * 0.31) % 1 + 1) % 1) || tone.dom;
+    const f = tint(kind[i], tone.dom); let changed = false;
+    for (let k = 0; k < 3; k++) { const c = Math.fround(shade[i * 4 + k] * f[k]); if (col[i * 4 + k] !== c) { col[i * 4 + k] = c; changed = true; } }
+    return changed;
+  };
+  const set = (fill, count, seen, tone) => { let dirty = false; for (let i = 0; i < count; i++) { const s = (at0[i] + run) % W, w = seen ? +seen(s) : 1; if (tone && paint(i, s, w, tone)) dirty = true; for (let k = 0; k < 12; k++) buf[i * 16 + k] = shape[i * 16 + k] * w; put(i, s0 + s, xs[i], Math.max(floor[i], top[i] * fill * BED_FLAT) + up[i]); } m.thinInstanceBufferUpdated('matrix'); if (dirty) m.thinInstanceBufferUpdated('color'); };
   set(1, n); if (m.thinInstanceRefreshBoundingInfo) m.thinInstanceRefreshBoundingInfo(true);
-  return { mesh: m, n, s0, len: W, step: (dz, fill, thin = 1, seen = null) => { run = (run + dz) % W; const count = Math.max(3, Math.round(n * Math.min(1, 0.35 + fill * 0.65) * thin)); set(fill, count, seen); m.thinInstanceCount = count; } };
+  return { mesh: m, n, s0, len: W, step: (dz, fill, thin = 1, seen = null, tone = null) => { run = (run + dz) % W; const count = Math.max(3, Math.round(n * Math.min(1, 0.35 + fill * 0.65) * thin)); set(fill, count, seen, tone); m.thinInstanceCount = count; } };
 }

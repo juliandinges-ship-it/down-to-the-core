@@ -27,6 +27,10 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.224 – Mischfarben auf dem Band, Leuchtpfeile am Teiler
+- **Neu:** Liegt eine **Mischung** auf dem Band, haben die Brocken die Farben der Materialien, ungefähr im richtigen Anteil. Ein Brocken behält seine Farbe unterwegs.
+- **Neu:** Der **Teiler** hat Leuchtpfeile auf dem Deckel: offene Ausgänge leuchten (bei 50/50 abwechselnd), gesperrte sind dunkel.
+
 ### 0.5.223 – Fallende Ladung
 - **Neu:** Baust du ein beladenes Teil ab, **plumpsen die Brocken herunter** und türmen sich zum Haufen auf (beim Band auf ganzer Länge). Nur Optik, Menge und Spielstand bleiben gleich.
 

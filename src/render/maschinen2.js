@@ -151,6 +151,34 @@ const FLOW = {
   zusammen: [[0, 0.62, 1.02, 0.58, 0.555, 0.27, 0.05]], lager: [[0, 0.5, 1.48, 0.61, 0.555, 0.28, 0.05], ...[PI / 2, PI, -PI / 2].map((a) => [a, 0.98, 0.2, 0.8, 0.63, 0.42, 0.1])], ofen1: [[PI, 1.24, 0.6, 0.5, 0.49, 0.35, 0.07]], ofen2: [[PI, 1.24, 0.68, 0.5, 0.49, 0.35, 0.07]], ofen3: [[PI, 1.24, 0.95, 0.5, 0.49, 0.35, 0.07]],
 };
 FLOW.sortierer3 = [...FLOW.sortierer2, [-PI / 2, 0.36, 1.0, 0.575, 0.55, 0.2, 0.04]];
+// splitter arrows (0.5.224): what each outlet shows, [straight on, to the side]. 0 = off, 1 = lit, 2 = bright (running)
+export function splitterLights(mode, on, t) {
+  const open = [mode !== 2, mode !== 1];
+  return open.map((o, i) => {
+    if (!o) return 0;
+    if (!on) return 1;
+    if (mode === 4 && i === 1) return 1;                                   // overflow: the side only waits
+    const phase = (t * 1.6 + (mode === 0 ? i * 0.5 : 0)) % 1;              // 50/50 takes turns
+    return phase < 0.5 ? 2 : 1;
+  });
+}
+let lamps = null;
+function arrowMats(scene) {
+  if (lamps && lamps[0].getScene && lamps[0].getScene() === scene) return lamps;
+  const mk = (n, r, g, b) => { const m = new BABYLON.StandardMaterial(n, scene); m.disableLighting = true; m.emissiveColor = new BABYLON.Color3(r, g, b); m.backFaceCulling = false; return m; };
+  return (lamps = [mk('arrowOff', 0.07, 0.09, 0.07), mk('arrowLit', 0.18, 0.85, 0.32), mk('arrowBright', 0.6, 1.3, 0.7)]);
+}
+// two flat chevrons on the lid, pointing to the outlet in direction a
+function arrow(scene, a, parent) {
+  const T = rotY(a), pos = [], ind = [], nor = [];
+  for (const z of [0.36, 0.455]) {
+    const b = pos.length / 3;
+    for (const [x, dz] of [[-0.12, 0], [0, 0.07], [0.12, 0], [0.12, 0.04], [0, 0.11], [-0.12, 0.04]]) { pos.push(...T([x, 1.096, z + dz])); nor.push(0, 1, 0); }
+    ind.push(b, b + 1, b + 5, b + 1, b + 4, b + 5, b + 1, b + 2, b + 4, b + 2, b + 3, b + 4);
+  }
+  const m = new BABYLON.Mesh('splitArrow', scene), vd = new BABYLON.VertexData(); Object.assign(vd, { positions: pos, normals: nor, indices: ind }); vd.applyToMesh(m);
+  m.parent = parent; m.isPickable = false; return m;
+}
 // soft grey puffs from the chimney, only while ore is really being melted
 export const CHIMNEY = { ofen1: [0.3, 2.72, -0.28, 1], ofen2: [0.48, 3.55, -0.5, 1.3], ofen3: [0, 4.6, 0, 2] };
 let puffTex = null;
@@ -184,12 +212,14 @@ export function makeMover2(scene, type, p0 = null) {
     for (let i = 0; i < 2; i++) bars.push(lit('bar', 0.26, 0.05, 0.1, 0, 0.6, furn.w + 0.1, hot)); for (const b of bars) b.isVisible = false; }
   let v = 0, t = rnd(type.length, 4) * 9, last = null, lvl = -1, ang = 0;
   if (furn && root.onDisposeObservable && root.onDisposeObservable.add) root.onDisposeObservable.add(() => { if (smoke) smoke.dispose(); });
+  const arrows = type === 'teiler' ? [arrow(scene, 0, root), arrow(scene, PI / 2, root)] : null;
   return { root, step(dt, on, mat, fill, p, eye) {
     t = (t + dt) % 600; const work = furn ? melting(p) : on; v += ((work ? 1 : 0) - v) * Math.min(1, dt * 2); if (!work && v < 0.004) v = 0;
     if (stream) { stream.isVisible = !!mat && on; stream.rotation.y = t * 9 % (2 * PI); heap.isVisible = !!mat; if (mat && mat !== last) stream.material = heap.material = mat; }
     if (flow) flow.isVisible = !!mat && (on || !!furn || type === 'teiler'); if (dish) dish.isVisible = !!mat; if (mat && mat !== last) { last = mat; if (flow) flow.material = mat; if (dish) dish.material = mat; }
     if (type === 'zusammen' && v > 0) { ang = (ang + dt * v * 1.1) % (2 * PI); turn.rotation.y = ang; }
-    if (type === 'teiler') { const m = (p && p.mode) || 0, want = m === 1 ? 0 : m === 2 ? PI / 2 : m === 0 && v > 0.1 ? (Math.sin(t * 1.6) > 0 ? 0 : PI / 2) : PI / 4; ang += (want - ang) * Math.min(1, dt * 6); turn.rotation.y = ang; }
+    if (type === 'teiler') { const m = (p && p.mode) || 0, want = m === 1 ? 0 : m === 2 ? PI / 2 : m === 0 && v > 0.1 ? (Math.sin(t * 1.6) > 0 ? 0 : PI / 2) : PI / 4; ang += (want - ang) * Math.min(1, dt * 6); turn.rotation.y = ang;
+      const M2 = arrowMats(scene), lit = splitterLights(m, on && !(p && p.st === 'noPower'), t); arrows.forEach((q, i) => { if (q.material !== M2[lit[i]]) q.material = M2[lit[i]]; }); }
     if (bar) { const f = Math.max(0, Math.min(1, fill)); if (Math.abs(f - lvl) > 0.002) { lvl = f; bar.scaling.y = Math.max(0.01, (open ? TOWER.rim - TOWER.shell - 0.38 : 1.06) * f); if (heap) heap.position.y = TOWER.shell + 0.22 + (TOWER.rim - TOWER.shell - 0.45) * f; } }
     if (scan) { scan.isVisible = v > 0.1; scan.position.z = -0.31 + Math.sin(t * 5) * 0.2; }
     if (furn) { const d = eye && p ? Math.hypot(eye.x - p.x, eye.y - p.y, eye.z - p.z) : 0; if (!smoke && work && d < 70 && p) smoke = makeSmoke(scene, type, root); if (smoke) smoke.set(work && d < 80 ? 1 : 0);
