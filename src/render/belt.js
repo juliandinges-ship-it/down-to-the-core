@@ -186,17 +186,28 @@ export function makeBed(scene, heavy, L, seed, J = {}) {
   return m;
 }
 
-// lumps riding along: thin instances of one stone (one draw call per piece), only their z changes while the belt runs
+// The heap on the belt is a flat mound (BED_FLAT of the full height) with many lumps lying on it (0.5.217).
+export const BED_FLAT = 0.85;
+export const ROCKS = { perMetre: 150, heavyPerMetre: 130, max: 600 };
+// share of the lumps that is drawn, by distance to the camera (further than about 35 m building.js hides them)
+export const rockThin = (dist) => (dist < 16 ? 1 : dist < 26 ? 0.55 : 0.3);
+
+// lumps riding along: thin instances of one stone (one draw call per piece), only their place changes while the belt runs
 export function makeRocks(scene, heavy, L, seed, J = {}) {
   // way of a lump: along the straight part, through the round bends this piece carries (s = metres along the belt)
   const ca = J.len ? J.len / L : 1, sa = (J.h || 0) / L, A0 = J.len && arcOf(J, 0, J.len, J.h || 0), A1 = J.len && arcOf(J, 1, J.len, J.h || 0), za = -L / 2 + (J.cIn || 0) / ca, zb = L / 2 - (J.cOut || 0) / ca, s0 = za - (A0 ? A0.len : 0), s1 = zb + (A1 ? A1.len : 0), W = s1 - s0;
   const put = (i, s, x, y) => { let q = [x, y, s]; const A = s < za ? A0 : s > zb ? A1 : null; if (A) { const r = A.at(Math.max(0, Math.min(1, A === A0 ? (s - s0) / A.len : (s - zb) / A.len)))([x, y, 0]), d = r[1] - 0.5; q = [r[0], d * ca - r[2] * sa, r[2] * ca + d * sa]; } buf[i * 16 + 12] = q[0]; buf[i * 16 + 13] = q[1]; buf[i * 16 + 14] = q[2]; };
-  const S = beltSize(heavy), n = Math.min(140, Math.max(6, Math.round(W * (heavy ? 13 : 9)))), xs = new Float32Array(n), m = BABYLON.MeshBuilder.CreateIcoSphere('beltRock', { radius: 1, subdivisions: 1, flat: true }, scene), buf = new Float32Array(n * 16), z = new Float32Array(n), hy = new Float32Array(n);
+  const S = beltSize(heavy), n = Math.min(ROCKS.max, Math.max(12, Math.round(W * (heavy ? ROCKS.heavyPerMetre : ROCKS.perMetre)))), xs = new Float32Array(n), m = BABYLON.MeshBuilder.CreateIcoSphere('beltRock', { radius: 1, subdivisions: 1, flat: true }, scene), buf = new Float32Array(n * 16), col = new Float32Array(n * 4);
+  const at0 = new Float32Array(n), top = new Float32Array(n), floor = new Float32Array(n), up = new Float32Array(n), half = (S.W - S.f) / 2;
   const rnd = (i, k) => { const v = Math.sin((i + 1) * 127.1 + k * 311.7 + seed * 5.3) * 43758.5; return v - Math.floor(v); }, q = new BABYLON.Quaternion(), mt = new BABYLON.Matrix(), V = (x, y, w) => new BABYLON.Vector3(x, y, w);
-  for (let i = 0; i < n; i++) { const r = (heavy ? 0.052 : 0.036) * (0.6 + rnd(i, 1) ** 2 * 1.5), x = (rnd(i, 2) - 0.5) * 0.66; xs[i] = x * S.W; z[i] = s0 + (i + rnd(i, 3)) * W / n; hy[i] = Math.cos(x / 0.45 * Math.PI / 2) ** 0.7 * S.W * 0.2;
-    BABYLON.Quaternion.RotationYawPitchRollToRef(rnd(i, 4) * 6, rnd(i, 5) * 6, rnd(i, 6) * 6, q); BABYLON.Matrix.ComposeToRef(V(r * 1.15, r * 0.8, r), q, V(x * S.W, 0, z[i]), mt); mt.copyToArray(buf, i * 16); }
+  for (let i = 0; i < n; i++) { const r = (heavy ? 0.05 : 0.034) * (0.6 + rnd(i, 1) ** 2 * 1.3), x = (rnd(i, 2) - 0.5) * 0.86, t = 0.75 + rnd(i, 7) * 0.5;
+    // golden-ratio places: any first part of the lumps is spread over the whole belt, so fewer lumps never leave a gap
+    xs[i] = x * S.W; at0[i] = ((i * 0.6180339887 + seed * 0.137) % 1 + 1) % 1 * W; top[i] = S.rise * 0.6 + Math.cos(x / 0.45 * Math.PI / 2) ** 0.7 * S.W * 0.2; floor[i] = Math.max(0, (Math.abs(x) * S.W - S.f / 2) / half) * S.rise; up[i] = r * 0.15;
+    BABYLON.Quaternion.RotationYawPitchRollToRef(rnd(i, 4) * 6, rnd(i, 5) * 6, rnd(i, 6) * 6, q); BABYLON.Matrix.ComposeToRef(V(r * 1.15, r * 0.75, r), q, V(x * S.W, 0, s0 + at0[i]), mt); mt.copyToArray(buf, i * 16); col[i * 4] = col[i * 4 + 1] = col[i * 4 + 2] = t; col[i * 4 + 3] = 1; }
+  m.thinInstanceSetBuffer('color', col, 4, true);
   m.thinInstanceSetBuffer('matrix', buf, 16, false); m.isPickable = false; m.alwaysSelectAsActiveMesh = false; m.isVisible = false;
-  const set = (fill) => { for (let i = 0; i < n; i++) put(i, z[i], xs[i], S.rise * 0.5 * fill + hy[i] * fill * 0.95 + 0.012); m.thinInstanceBufferUpdated('matrix'); };
-  set(1); if (m.thinInstanceRefreshBoundingInfo) m.thinInstanceRefreshBoundingInfo(true);
-  return { mesh: m, n, step: (dz, fill) => { for (let i = 0; i < n; i++) { z[i] += dz; if (z[i] > s1) z[i] -= W; } set(fill); m.thinInstanceCount = Math.max(3, Math.round(n * Math.min(1, 0.35 + fill * 0.65))); } };
+  let run = 0;
+  const set = (fill, count) => { for (let i = 0; i < count; i++) put(i, s0 + (at0[i] + run) % W, xs[i], Math.max(floor[i], top[i] * fill * BED_FLAT) + up[i]); m.thinInstanceBufferUpdated('matrix'); };
+  set(1, n); if (m.thinInstanceRefreshBoundingInfo) m.thinInstanceRefreshBoundingInfo(true);
+  return { mesh: m, n, step: (dz, fill, thin = 1) => { run = (run + dz) % W; const count = Math.max(3, Math.round(n * Math.min(1, 0.35 + fill * 0.65) * thin)); set(fill, count); m.thinInstanceCount = count; } };
 }

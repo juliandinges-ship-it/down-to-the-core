@@ -27,6 +27,10 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.217 – Brocken auf dem Band
+- **Neu:** Auf den Förderbändern liegt das Material jetzt als **viele lose Brocken** auf einem flachen Wulst, passend zu den Haufen. Fels gröber eingefärbt wie bisher, die Brocken fahren mit (auch durch Kurven).
+- Ab etwa 16 m Entfernung werden weniger Brocken gezeichnet, ab etwa 35 m nur noch der Wulst.
+
 ### 0.5.216 – Haufen liegen auf (Erdanziehung)
 - **Fix:** Bei großen Haufen (z. B. nach dem Abbau eines vollen Silos) **schwebten Brocken in der Luft**. Jetzt liegt unter ihnen ein fester Hügel, und jeder Brocken liegt darauf oder auf dem Boden, auch an Kanten und Mulden.
 

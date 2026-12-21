@@ -5,7 +5,7 @@ import { buildPlaceable, LADDER, LIFT, setLiftGeometry, setEimerGeometry, EIMER,
 import { addCaster, removeCaster } from '../render/geo.js';
 import { PLACEABLES, BUILD_GROUPS } from '../data/catalog.js';
 export { BUILD_GROUPS };
-import { makeBed, makeRocks, arcOf, beltSize, ARC } from '../render/belt.js';
+import { makeBed, makeRocks, arcOf, beltSize, ARC, BED_FLAT, rockThin } from '../render/belt.js';
 import { makeHoverFrame } from '../render/markierung.js';
 import { makeTrackLayer } from '../render/bahn.js';
 import { TOWER } from '../render/maschinen2.js';
@@ -826,8 +826,9 @@ export class Builder {
       if (!has) continue;
       const f = Math.min(1.6, kg / Math.max(1, capOf(p))); // a heap shovelled on can be bigger than the running load
       const sc = 0.3 + 0.7 * Math.min(1, f) + 0.25 * Math.max(0, f - 1);
-      o.bed.scaling.y = sc; if (o.bed.bow) o.bed.bow.set(sc); if (mat && o.bed.material !== mat) { o.bed.material = mat; rk.material = mat; if (o.bed.bow) o.bed.bow.mesh.material = mat; }
-      if (near && ((flow && flow.get(p) > 0) || Math.abs((o.rkSc || 0) - sc) > 0.03)) { o.rkSc = sc; o.rocks.step(flow && flow.get(p) > 0 ? dt * 1.6 : 0, sc); }
+      o.bed.scaling.y = sc * BED_FLAT; if (o.bed.bow) o.bed.bow.set(sc * BED_FLAT); if (mat && o.bed.material !== mat) { o.bed.material = mat; rk.material = mat; if (o.bed.bow) o.bed.bow.mesh.material = mat; }
+      const thin = e ? rockThin(Math.max(0, Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z) - (p.len || 2) / 2)) : 1;
+      if (near && ((flow && flow.get(p) > 0) || Math.abs((o.rkSc || 0) - sc) > 0.03 || o.rkThin !== thin)) { o.rkSc = sc; o.rkThin = thin; o.rocks.step(flow && flow.get(p) > 0 ? dt * 1.6 : 0, sc, thin); }
     }
   }
   // bucket-wheel excavator: the whole field is shown in front of the player (turns in 90° steps, slides back inside the property)
