@@ -6,6 +6,7 @@ import { addCaster, removeCaster } from '../render/geo.js';
 import { PLACEABLES, BUILD_GROUPS } from '../data/catalog.js';
 export { BUILD_GROUPS };
 import { makeBed, makeRocks, arcOf, beltSize, ARC, BED_FLAT, rockThin } from '../render/belt.js';
+import { newFlow, flowStep, covered, layer, FLOW } from '../render/bandfluss.js';
 import { makeHoverFrame } from '../render/markierung.js';
 import { makeTrackLayer } from '../render/bahn.js';
 import { TOWER } from '../render/maschinen2.js';
@@ -810,7 +811,16 @@ export class Builder {
     }
   }
   // animate material on belts (flow map from Logistics: node → kg/s); matFor(material id) → render material in that colour
+  // which belt piece hands over to which (0.5.218): its outlet lies at the other one's inlet
+  linkBelts() {
+    const belts = this.objs.filter((o) => o.rocks && o.p), key = belts.length + ':' + belts.reduce((a, o) => a + o.p.x * 3 + o.p.z * 7 + o.p.yaw, 0).toFixed(2);
+    if (key === this.beltKey) return;
+    this.beltKey = key;
+    const ends = belts.map((o) => ports(o.p));
+    belts.forEach((o, i) => { const a = ends[i].in; const k = ends.findIndex((e, j) => j !== i && Math.hypot(e.out.x - a.x, e.out.y - a.y, e.out.z - a.z) < 0.6); o.upBelt = k < 0 ? null : belts[k]; });
+  }
   animateBelts(dt, flow, matFor) {
+    this.linkBelts();
     const cam = this.scene && this.scene.activeCamera, e = cam && cam.globalPosition;
     for (const o of this.objs) {
       if (o.buckets) { const p = o.p; let main = null, best = 0; for (const k in p.load || {}) if (p.load[k] > best) { best = p.load[k]; main = k; } o.buckets.step(dt, !!flow && flow.get(p) > 0, main && best > 0.5 && matFor ? matFor(main) : null, e); continue; }
@@ -818,17 +828,22 @@ export class Builder {
       if (!o.rocks) continue;
       const p = o.p, rk = o.rocks.mesh;
       let main = null, best = 0, kg = 0; for (const k in (p && p.load) || {}) { kg += p.load[k]; if (p.load[k] > best) { best = p.load[k]; main = k; } }
-      const has = !!main, mat = has && matFor ? matFor(main) : null;
+      // what is seen follows the logic calmly: stretches that travel along the line (bandfluss.js)
+      const st = o.flow || (o.flow = newFlow()), W = o.rocks.len, s0 = o.rocks.s0, stopped = p.st === 'noPower' || p.st === 'lowPower';
+      flowStep(st, Math.min(0.1, dt), W, kg / Math.max(1, capOf(p)), !!(flow && flow.get(p) > 0), stopped, o.upBelt && o.upBelt.flow);
+      if (main && matFor) o.mat = matFor(main); // the colour stays while the tail runs out
+      const has = st.segs.length > 0, mat = o.mat || null;
       o.bed.isVisible = has; if (o.bed.bow) o.bed.bow.mesh.isVisible = has;
       // the lumps only near you: further away the heap alone is enough
       const near = !e || !(Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z) > 34 + (p.len || 2) / 2);
       rk.isVisible = has && near;
       if (!has) continue;
-      const f = Math.min(1.6, kg / Math.max(1, capOf(p))); // a heap shovelled on can be bigger than the running load
-      const sc = 0.3 + 0.7 * Math.min(1, f) + 0.25 * Math.max(0, f - 1);
+      const sc = layer(st);
       o.bed.scaling.y = sc * BED_FLAT; if (o.bed.bow) o.bed.bow.set(sc * BED_FLAT); if (mat && o.bed.material !== mat) { o.bed.material = mat; rk.material = mat; if (o.bed.bow) o.bed.bow.mesh.material = mat; }
-      const thin = e ? rockThin(Math.max(0, Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z) - (p.len || 2) / 2)) : 1;
-      if (near && ((flow && flow.get(p) > 0) || Math.abs((o.rkSc || 0) - sc) > 0.03 || o.rkThin !== thin)) { o.rkSc = sc; o.rkThin = thin; o.rocks.step(flow && flow.get(p) > 0 ? dt * 1.6 : 0, sc, thin); }
+      const mark = st.segs.map((g) => Math.round(g.a * 10) + '-' + Math.round(g.b * 10)).join();
+      o.bed.cover(mark, (z) => covered(st, z - s0));
+      const runs = !stopped && st.still <= FLOW.jam, thin = e ? rockThin(Math.max(0, Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z) - (p.len || 2) / 2)) : 1;
+      if (near && (runs || Math.abs((o.rkSc || 0) - sc) > 0.03 || o.rkThin !== thin || o.rkMark !== mark)) { o.rkSc = sc; o.rkThin = thin; o.rkMark = mark; o.rocks.step(runs ? dt * FLOW.speed : 0, sc, thin, (u) => covered(st, u)); }
     }
   }
   // bucket-wheel excavator: the whole field is shown in front of the player (turns in 90° steps, slides back inside the property)

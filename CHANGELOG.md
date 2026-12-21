@@ -27,6 +27,10 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.219 – Ruhiger Fluss auf den Bändern
+- **Fix:** Bänder mit stoßweisem Nachschub **blinkten** (ganzes Stück voll / leer). Jetzt läuft das Material als durchgehender Strom: Es schiebt sich von hinten ins Band, hintereinander liegende Bandstücke füllen sich nacheinander, und ohne Nachschub läuft die Strecke von hinten leer.
+- Bei Stau oder ohne Strom bleibt das Material liegen. Nur die Darstellung ist geändert, die Spiellogik nicht.
+
 ### 0.5.217 – Brocken auf dem Band
 - **Neu:** Auf den Förderbändern liegt das Material jetzt als **viele lose Brocken** auf einem flachen Wulst, passend zu den Haufen. Farbe je nach Material wie bisher, die Brocken fahren mit (auch durch Kurven).
 - Ab etwa 16 m Entfernung werden weniger Brocken gezeichnet, ab etwa 35 m nur noch der Wulst.

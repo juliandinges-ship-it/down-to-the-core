@@ -163,26 +163,34 @@ export function buildBelt(scene, ghost, opts = {}) {
 // heap on the belt: one mound following the trough, scaled by how full it is
 export function makeBed(scene, heavy, L, seed, J = {}) {
   const S = beltSize(heavy), X = [-0.45, -0.34, -0.2, -0.07, 0.07, 0.2, 0.34, 0.45], H = S.W * 0.2;
-  let pos = [], uv = [], ind = [];
+  let pos = [], uv = [], ind = [], along = [], so = (i, j, p) => p[2];
   const rnd = (i, k) => { const v = Math.sin((i + 1) * 12.9898 + k * 78.233 + seed * 3.7) * 43758.5453; return v - Math.floor(v); };
   // k = 0 at the ends and corner seams: there every piece has the same height, so neighbouring heaps meet without a step
   const high = (x, i, j, k = 1) => (Math.abs(x) > 0.44 ? S.rise * 0.7 : S.rise * 0.6 + Math.cos(x / 0.45 * Math.PI / 2) ** 0.7 * H * (0.97 + (rnd(i, j) - 0.5) * 0.5 * k));
   // a sheet of rows × columns; at(i, j) → [x, y, z]
-  const sheet = (rows, nj, at, flip) => { const b = pos.length / 3; for (let i = 0; i <= rows; i++) for (let j = 0; j < nj; j++) { const p = at(i, j); pos.push(...p); uv.push(p[0] * 2, p[2] * 2); }
+  const sheet = (rows, nj, at, flip) => { const b = pos.length / 3; for (let i = 0; i <= rows; i++) for (let j = 0; j < nj; j++) { const p = at(i, j); pos.push(...p); uv.push(p[0] * 2, p[2] * 2); along.push(so(i, j, p)); }
     for (let i = 0; i < rows; i++) for (let j = 0; j < nj - 1; j++) { const a = b + i * nj + j, c = a + nj; ind.push(...(flip ? [a, c, a + 1, a + 1, c, c + 1] : [a, a + 1, c, a + 1, c + 1, c])); } };
   const ca = J.len ? J.len / L : 1, ci = (J.cIn || 0) / ca, co = (J.cOut || 0) / ca, nz = Math.max(2, Math.round((L - ci - co) / 0.11)), mit = (b, x) => (b * x > 0 ? Math.abs(x) * S.W * Math.min(2.4, Math.tan(Math.min(2.5, Math.abs(b)) / 2)) : 0), bi = J.bendIn || 0, bo = J.bendOut || 0;
   sheet(nz, X.length, (i, j) => { const k = i && i < nz ? 1 : 0, x = X[j], a = -L / 2 + (ci || mit(bi, x)), e = L / 2 - (co || mit(bo, x)); return [x * S.W * (1 + (j && j < 7 ? (rnd(i, j + 9) - 0.5) * 0.1 * k : 0)), high(x, i, j, k), a + (e - a) * i / nz]; });
   // outside of a bend: the heap goes round the corner
   for (const [hub, b, z, end] of [[J.hubIn, bi, -L / 2, 0], [J.hubOut, bo, L / 2, 1]]) if (hub && Math.abs(b) > 0.03 && !(end ? co : ci)) { const A = -Math.sign(b) * Math.PI / 2, B = end ? A + b : A - b, n = Math.max(2, Math.ceil(Math.abs(b) / 0.18)), R = [0, 0.07, 0.2, 0.34, 0.45];
-    sheet(n, R.length, (i, j) => { const w = A + (B - A) * i / n; return [Math.sin(w) * R[j] * S.W, high(R[j], i + 50, j, j && i && i < n ? 1 : 0), z + Math.cos(w) * R[j] * S.W]; }, B > A); }
+    so = () => z;
+    sheet(n, R.length, (i, j) => { const w = A + (B - A) * i / n; return [Math.sin(w) * R[j] * S.W, high(R[j], i + 50, j, j && i && i < n ? 1 : 0), z + Math.cos(w) * R[j] * S.W]; }, B > A); so = (i, j, p) => p[2]; }
   // round bends: level ones belong to the same mesh; climbing ones get their own (its heap height is written into the points, not scaled)
-  const slope = [], make = (name, upd) => { const m = new BABYLON.Mesh(name, scene), vd = new BABYLON.VertexData(), nr = []; vd.positions = pos; vd.indices = ind; vd.uvs = uv; BABYLON.VertexData.ComputeNormals(pos, ind, nr); vd.normals = nr; vd.applyToMesh(m, upd); m.isPickable = false; return m; };
-  const arcs = [0, 1].map((e) => J.len && arcOf(J, e, J.len, J.h || 0)).filter(Boolean), bow = (A, f, off) => { const n = Math.max(3, Math.ceil(A.B / 0.12)); sheet(n, X.length, (i, j) => { const k = i && i < n ? 1 : 0, x = X[j] * S.W * (1 + (j && j < 7 ? (rnd(i + 70, j + 9) - 0.5) * 0.1 * k : 0)), q = A.at(i / n)([x, high(X[j], i + 70, j, k) * f, 0]); return [q[0], q[1] - off, q[2]]; }); };
+  const slope = [], make = (name, upd) => { const m = new BABYLON.Mesh(name, scene), vd = new BABYLON.VertexData(), nr = []; vd.positions = pos; vd.indices = ind; vd.uvs = uv; BABYLON.VertexData.ComputeNormals(pos, ind, nr); vd.normals = nr; vd.applyToMesh(m, true); m.isPickable = false; return m; };
+  const arcs = [0, 1].map((e) => { const A = J.len && arcOf(J, e, J.len, J.h || 0); if (A) A.end = e; return A; }).filter(Boolean), bow = (A, f, off) => { const n = Math.max(3, Math.ceil(A.B / 0.12)); so = (i) => (A.end ? L / 2 - co + i / n * A.len : -L / 2 + ci - A.len + i / n * A.len); sheet(n, X.length, (i, j) => { const k = i && i < n ? 1 : 0, x = X[j] * S.W * (1 + (j && j < 7 ? (rnd(i + 70, j + 9) - 0.5) * 0.1 * k : 0)), q = A.at(i / n)([x, high(X[j], i + 70, j, k) * f, 0]); return [q[0], q[1] - off, q[2]]; }); };
   for (const A of arcs) if (A.flat) bow(A, 1, 0.5); else slope.push(A);
-  const m = make('beltBed', false); if (!slope.length) return m;
-  const fill = (f) => { pos = []; ind = []; uv = []; for (const A of slope) bow(A, f, 0); };
-  fill(1); const sm = make('beltBedBow', true); let was = 1;
-  m.bow = { mesh: sm, set(f) { if (Math.abs(f - was) < 0.02) return; was = f; fill(f); sm.updateVerticesData('position', new Float32Array(pos)); } };
+  // covering (0.5.218): points outside the covered stretches sink into the belt, so the mound can end anywhere
+  const parts = [], part = (mesh, full, low) => { const it = { mesh, full, low, along: along.slice(), buf: new Float32Array(full) }; parts.push(it); return it; };
+  let seen = null, shown = null;
+  const paint = (it) => { for (let i = 0; i < it.along.length; i++) it.buf[i * 3 + 1] = !seen || seen(it.along[i]) ? it.full[i * 3 + 1] : it.low[i * 3 + 1] - 0.012; it.mesh.updateVerticesData('position', it.buf); };
+  const m = make('beltBed', false);
+  const main = part(m, pos.slice(), pos.map((v, i) => (i % 3 === 1 ? 0 : v)));
+  m.cover = (key, fn) => { if (key === shown) return; shown = key; seen = fn; for (const it of parts) paint(it); };
+  if (!slope.length) return m;
+  const fill = (f) => { pos = []; ind = []; uv = []; along = []; for (const A of slope) bow(A, f, 0); };
+  fill(0); const low = pos.slice(); fill(1); const sm = make('beltBedBow', true), up = part(sm, pos.slice(), low); let was = 1;
+  m.bow = { mesh: sm, set(f) { if (Math.abs(f - was) < 0.02) return; was = f; fill(f); up.full = pos.slice(); up.buf = new Float32Array(pos); if (main) paint(up); } };
   return m;
 }
 
@@ -207,7 +215,8 @@ export function makeRocks(scene, heavy, L, seed, J = {}) {
   m.thinInstanceSetBuffer('color', col, 4, true);
   m.thinInstanceSetBuffer('matrix', buf, 16, false); m.isPickable = false; m.alwaysSelectAsActiveMesh = false; m.isVisible = false;
   let run = 0;
-  const set = (fill, count) => { for (let i = 0; i < count; i++) put(i, s0 + (at0[i] + run) % W, xs[i], Math.max(floor[i], top[i] * fill * BED_FLAT) + up[i]); m.thinInstanceBufferUpdated('matrix'); };
+  const shape = buf.slice(); // turn and size of every lump, to bring a hidden one back
+  const set = (fill, count, seen) => { for (let i = 0; i < count; i++) { const s = (at0[i] + run) % W, on = !seen || seen(s); for (let k = 0; k < 12; k++) buf[i * 16 + k] = on ? shape[i * 16 + k] : 0; put(i, s0 + s, xs[i], Math.max(floor[i], top[i] * fill * BED_FLAT) + up[i]); } m.thinInstanceBufferUpdated('matrix'); };
   set(1, n); if (m.thinInstanceRefreshBoundingInfo) m.thinInstanceRefreshBoundingInfo(true);
-  return { mesh: m, n, step: (dz, fill, thin = 1) => { run = (run + dz) % W; const count = Math.max(3, Math.round(n * Math.min(1, 0.35 + fill * 0.65) * thin)); set(fill, count); m.thinInstanceCount = count; } };
+  return { mesh: m, n, s0, len: W, step: (dz, fill, thin = 1, seen = null) => { run = (run + dz) % W; const count = Math.max(3, Math.round(n * Math.min(1, 0.35 + fill * 0.65) * thin)); set(fill, count, seen); m.thinInstanceCount = count; } };
 }
