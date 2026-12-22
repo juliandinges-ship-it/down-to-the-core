@@ -47,7 +47,7 @@ const door = () => liftSegs(sh)[3];
 check(open2(door()), 'Korbtür offen an der Haltestelle');
 const drive = (y) => { check(sendCage(sh, y), 'fährt los'); let t = 0, vmax = 0; while (sh.go != null && t < 60) { const y0 = sh.cage; tickCages(s.shafts, 0.05); vmax = Math.max(vmax, Math.abs(sh.cage - y0) / 0.05); t += 0.05; } return { t, vmax }; };
 let r = drive(top - 100);
-check(cageY(sh) === top - 100 && r.t < 15, '100 m in ' + r.t.toFixed(1) + ' s (Leiter vorher 25 s)');
+check(cageY(sh) === top - 100 && r.t < 7, '100 m in ' + r.t.toFixed(1) + ' s');
 check(r.vmax <= SCHACHT.speed + 0.01, 'höchstens ' + SCHACHT.speed + ' m/s');
 check(inCage(s.shafts, [cx, top - 100, cz]) === sh && !inCage(s.shafts, [cx, top, cz]), 'Korb ist unten');
 const call = atLanding(s.shafts, [lx, top - 40, lz]);

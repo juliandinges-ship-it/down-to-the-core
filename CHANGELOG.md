@@ -27,6 +27,9 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.245 – Aufzug schneller
+- Schachtaufzug bis **50 m/s** statt 15 (550 m in etwa 15 s, Kern-Sohle bei 2750 m in knapp 60 s), schnelleres Anfahren.
+
 ### 0.5.244 – Schachtaufzug statt Leiter
 - **Aufzug** im Schacht der Bohrmaschine: Korb mit Gitterboden, Führungsschienen, Seil und Fördergerüst oben. Bis 15 m/s (600 m in etwa 45 s statt 2,5 min).
 - **E im Korb:** Haltestelle wählen (oben, jede Sohle, Bohrkopf). **E am Gitter:** Korb rufen.

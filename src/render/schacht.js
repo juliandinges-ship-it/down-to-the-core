@@ -101,11 +101,11 @@ export function makeShaftLayer(scene) {
         let V = views.get(sh.id);
         const near = Math.hypot(sh.x - px, sh.z - pz) < 70;
         if (!V) { if (!near) continue; V = view(sh); views.set(sh.id, V); }
-        const sig = near ? Math.round(py / 8) + ':' + Math.floor(sh.lb / 2) + ':' + Math.floor(sh.bottom / 4) + ':' + sh.soles.join() + ':' + (sh.go == null ? Math.round(cageY(sh) * 10) : 'go') : 'far';
+        const sig = near ? Math.round(py / 16) + ':' + Math.floor(sh.lb / 2) + ':' + Math.floor(sh.bottom / 4) + ':' + sh.soles.join() + ':' + (sh.go == null ? Math.round(cageY(sh) * 10) : 'go') : 'far';
         drive(V, sh, near);
         if (sig === V.sig) continue;
         V.sig = sig;
-        if (near) fill(V, sh, Math.round(py / 8) * 8); else for (const k in V.meshes) V.meshes[k].setEnabled(false);
+        if (near) fill(V, sh, Math.round(py / 16) * 16); else for (const k in V.meshes) V.meshes[k].setEnabled(false);
       }
     },
   };

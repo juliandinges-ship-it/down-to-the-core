@@ -1,7 +1,7 @@
 // 0.5.243: the shaft of the boring machine – walkable, with a lift (0.5.244), rings, lamps and side chambers ("Sohlen").
 // Pure logic. A shaft is stored on its own in state.shafts, so it stays when the machine is taken down.
 // shaft: { id, x, z, yaw, top, bottom, lb (lowest point of the lift), soles: [depths built], cage (height of the cage floor), go (where it drives to) }
-export const SCHACHT = { R: 2.3, S: 1.6, sump: 6, ladderTop: 5.6, speed: 15, acc: 4, cageAt: 1.35, cageHalf: 0.75, lampStep: 8, ringStep: 4 };
+export const SCHACHT = { R: 2.3, S: 1.6, sump: 6, ladderTop: 5.6, speed: 50, acc: 15, cageAt: 1.35, cageHalf: 0.75, lampStep: 8, ringStep: 4 };
 export const SOHLEN = [
   { d: 40, de: 'Sand und Kies', en: 'sand and gravel' }, { d: 100, de: 'Kohle', en: 'coal' }, { d: 200, de: 'Kupfer', en: 'copper' },
   { d: 350, de: 'Eisen und Metalle', en: 'iron and metals' }, { d: 550, de: 'Silber', en: 'silver' }, { d: 850, de: 'Gold', en: 'gold' },
