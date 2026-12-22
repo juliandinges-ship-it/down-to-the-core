@@ -1,5 +1,6 @@
 // Authoritative game state. Every change goes through dispatch(cmd) so that a host
 // can later validate and broadcast the same commands in co-op (host-authoritative).
+import { SCHACHT, SOHLEN, roomSpec } from './schacht.js';
 import { kranFoot, kranCap } from './kran.js';
 import { linkOk } from './netz.js';
 import { cableAt } from './kabel.js';
@@ -43,7 +44,7 @@ export function newState(seed, name) {
     conts: [], held: null, nextUid: 1, toolUp: {},   // container instances: { uid, id, where: 'hand'|'world', x,y,z,yaw, load }
     skills: { kraft: 0, ausdauer: 0, tragkraft: 0, laufen: 0, handel: 0, grabtempo: 0, zaehigkeit: 0, erzgespuer: 0, technik: 0, geologe: 0 },
     carry: {}, stamina: 100, health: 100,
-    digs: [], stats: { dugKg: 0, soldKg: 0, earned: 0, maxDepth: 0 },
+    digs: [], shafts: [], stats: { dugKg: 0, soldKg: 0, earned: 0, maxDepth: 0 },
     tutorial: { enabled: true, step: 0 }, goal: 0, goalVer: 2, goalDone: [],
     pos: null, yaw: 0, created: Date.now(),
     meta: { shards: 0, runs: 1, perks: {}, best: { depth: 0, earned: 0 }, ach: {}, finds: {}, wert: {} },   // survives a restart with bonus
@@ -299,8 +300,11 @@ export class Game {
   tbmTick(dt) {
     const s = this.s;
     for (const p of s.placed) {
-      if (p.t !== 'tbm' || !p.on) continue;
+      if (p.t !== 'tbm') continue;
       if (!p.load) p.load = {};
+      const sh = this.shaftOf(p);
+      if (!p.on) continue;
+      if (p.soles.length && (p.oy ?? p.y) - p.y >= Math.max(...p.soles) + SCHACHT.sump - 1e-6) { p.on = false; p.state = 'done'; this.emit({ type: 'tbm', on: false, done: true }); continue; }
       // built-in vertical conveyor: the yield comes up at the start point – a belt there carries it off (logistics); nothing is sold without a belt
       const buf = Object.values(p.load).reduce((a, b) => a + b, 0);
       if (buf >= 600) { p.state = 'full'; continue; }
@@ -314,17 +318,54 @@ export class Game {
         const by = p.y - 1.1;
         const mat = this.world.materialAt(p.x, by, p.z);
         if ((MATERIALS[mat] || {}).hardness >= 99) { p.on = false; p.state = 'core'; this.emit({ type: 'tbm', on: false, core: true }); break; }
-        this.world.dig(p.x, by, p.z, 1.45, 3); s.digs.push([p.x, r3(by), p.z, 1.45, 3]);
-        this.settleHeapsAt(p.x, by, p.z, 1.45);
+        this.carveShaft(sh, p.y - 0.7, p.y + 0.3);
+        this.settleHeapsAt(p.x, by, p.z, SCHACHT.R);
         p.load[mat] = r3((p.load[mat] || 0) + 54);
-        if (this.world.depthAt) this.findRoll(54, this.world.depthAt(p.x, by, p.z), 'tbm');
+        this.findRoll(54, (p.oy ?? p.y) - by, 'tbm');
         if (!s.stats.found) s.stats.found = {};
         if (!s.stats.found[mat]) { s.stats.found[mat] = 1; this.emit({ type: 'found', mat }); }
         p.y = r3(p.y - 0.3);
-        if (this.world.depthAt) s.stats.maxDepth = Math.max(s.stats.maxDepth || 0, r3(this.world.depthAt(p.x, p.y, p.z)));
+        s.stats.maxDepth = Math.max(s.stats.maxDepth || 0, r3((p.oy ?? p.y) - p.y));
+        this.shaftGrow(sh, p);
         s.stats.minY = Math.min(s.stats.minY ?? 1e9, r3(p.y - 1.5));
       }
     }
+  }
+  // ---- the shaft of a boring machine (0.5.243, see schacht.js) ----
+  // the shaft that belongs to machine p; machines from older saves get theirs here (their narrow hole is widened in one go)
+  shaftOf(p) {
+    const s = this.s; if (!s.shafts) s.shafts = [];
+    if (!p.soles) p.soles = [];
+    let sh = p.sid && s.shafts.find((q) => q.id === p.sid);
+    if (sh) return sh;
+    const top = p.oy ?? p.y;
+    sh = s.shafts.find((q) => Math.hypot(q.x - p.x, q.z - p.z) < 0.5); // put back over an existing shaft
+    if (!sh) {
+      sh = { id: 1 + Math.floor(Math.random() * 1e9), x: p.x, z: p.z, yaw: p.yaw || 0, top, bottom: top, lb: top, soles: [] };
+      s.shafts.push(sh);
+      this.carveShaft(sh, Math.min(p.y, top) - 0.7, top + 2);
+      if (p.y < top - 0.5) this.shaftGrow(sh, p);
+    } else { p.y = sh.bottom; p.x = sh.x; p.z = sh.z; p.oy = sh.top; p.ox = sh.x; p.oz = sh.z; p.yaw = sh.yaw; }
+    p.sid = sh.id;
+    return sh;
+  }
+  carveShaft(sh, y0, y1) {
+    if (this.world.shaft) this.world.shaft(sh.x, sh.z, SCHACHT.R, y0, y1); else this.world.dig(sh.x, (y0 + y1) / 2, sh.z, SCHACHT.R, 3);
+    this.s.digs.push({ sh: [r3(sh.x), r3(sh.z), SCHACHT.R, r3(y0), r3(y1)] });
+  }
+  // the machine went deeper: ladder follows just above it, soles it has passed are cut into the wall
+  shaftGrow(sh, p) {
+    sh.bottom = r3(Math.min(sh.bottom, p.y));
+    const deep = sh.top - p.y;
+    for (const d of p.soles) if (deep >= d + SCHACHT.sump - 1e-6 && !sh.soles.includes(d)) this.buildSole(sh, d);
+    sh.lb = r3(Math.min(sh.lb, sh.top, sh.bottom + SCHACHT.ladderTop));
+  }
+  buildSole(sh, d) {
+    const R = roomSpec(sh, d);
+    if (this.world.room) this.world.room(R);
+    this.s.digs.push({ rm: R });
+    sh.soles.push(d); sh.soles.sort((a, b) => a - b);
+    this.emit({ type: 'sole', d });
   }
   // ---- tunnel excavator (0.5.111): digs a level / gently sloping tunnel, optionally lays belt behind itself ----
   // u = metres driven (horizontal), slope = rise per metre (negative = down). The cutter sits 2 m ahead of the centre.
@@ -736,6 +777,10 @@ export class Game {
         if (!(this.world.canBuild ? this.world.canBuild(cmd.x, cmd.z) : this.world.insideProperty(cmd.x, cmd.z))) return this.fail('outside');
         // turbines keep 7 m apart so the blades never touch; a ground junction may be bolted to a pole
         if (cmd.item === 'windrad' && s.placed.some((q) => q.t === 'windrad' && Math.hypot(q.x - cmd.x, q.z - cmd.z) < 7)) return this.fail('windClose');
+        if (cmd.item === 'tbm') { // a 4.6 m hole: on the property and clear of everything built
+          for (const [a, b] of [[2.6, 0], [-2.6, 0], [0, 2.6], [0, -2.6]]) if (!this.world.insideProperty(cmd.x + a, cmd.z + b)) return this.fail('outside');
+          if (s.placed.some((q) => Math.hypot(q.x - cmd.x, q.z - cmd.z) < 3 && Math.abs(q.y - cmd.y) < 2.5)) return this.fail('occupied');
+        }
         let pole = null;
         if (cmd.item === 'verteiler' && cmd.m) {
           pole = s.placed.find((q) => q.t === 'strommast' && Math.hypot(q.x - cmd.x, q.z - cmd.z) < 0.3 && Math.abs(q.y - cmd.y) < 0.5);
@@ -764,7 +809,7 @@ export class Game {
         if (p.t === 'bagger') { p.id = 1 + Math.floor(Math.random() * 1e9); p.ox = p.x; p.oy = p.y; p.oz = p.z; p.u = 0; p.len = 30; p.slope = 0; p.band = true; p.on = false; p.acc = 0; p.nb = 0; p.load = {}; }
         if (isSrad(p.t)) { sradInit(p, srChk, srOld); if (srOld) s.srPits = s.srPits.filter((o) => o !== srOld); }
         if (p.t === 'raeumer') p.load = {};
-        if (p.t === 'tbm') { p.ox = p.x; p.oy = p.y; p.oz = p.z; p.on = false; p.acc = 0; p.load = {}; }
+        if (p.t === 'tbm') { p.ox = p.x; p.oy = p.y; p.oz = p.z; p.on = false; p.acc = 0; p.load = {}; p.soles = []; }
         if (pole) { p.m = 1; p.x = pole.x; p.y = pole.y; p.z = pole.z; }
         s.placed.push(p);
         this.emit({ type: 'placed', p, index: s.placed.length - 1 });
@@ -928,6 +973,16 @@ export class Game {
       case 'sradToggle': {
         const p = s.placed[cmd.index]; if (!p || !isSrad(p.t) || p.state === 'hard') return this.fail('invalid');
         p.on = !p.on; p.state = p.on ? 'run' : 'off'; this.emit({ type: 'srad', on: p.on, p }); return { ok: true, on: p.on };
+      }
+      case 'tbmSoles': {
+        const p = s.placed[cmd.index]; if (!p || p.t !== 'tbm') return this.fail('invalid');
+        const sh = this.shaftOf(p), d = cmd.d;
+        if (!SOHLEN.some((q) => q.d === d)) return this.fail('invalid');
+        if (sh.soles.includes(d)) return this.fail('invalid');
+        p.soles = p.soles.includes(d) ? p.soles.filter((q) => q !== d) : [...p.soles, d].sort((a, b) => a - b);
+        if (sh.top - p.y >= d + SCHACHT.sump && p.soles.includes(d)) this.buildSole(sh, d); // already passed: cut it now
+        if (p.state === 'done') p.state = 'off';
+        return { ok: true, soles: p.soles };
       }
       case 'tbmToggle': {
         const p = s.placed[cmd.index]; if (!p || p.t !== 'tbm') return this.fail('invalid');

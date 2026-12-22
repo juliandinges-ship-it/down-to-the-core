@@ -37,7 +37,7 @@ export function footprint(p) {
     case 'eimerzug': return kranOf(p).solid.map(([a, b, r]) => { const [px, pz] = kranAt(x, z, yaw, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); return circle(px, pz, r + Math.hypot(a[0] - b[0], a[1] - b[1]) / 2, y - 0.3, y + 1.6); });
     case 'aufzug': return [rect(x, z, yaw, -0.75, 0.75, -0.75, 1.65, y - 0.3, y + 3)];
     case 'becherwerk': return [circle(x, z, 0.6, y - 0.3, y + (p.len || 3) + 1.7)];
-    case 'tbm': return [rect(p.ox ?? x, p.oz ?? z, yaw, -2.38, 1.87, -1.4, 1.4, (p.oy ?? y) - 0.3, (p.oy ?? y) + 4)];
+    case 'tbm': return [rect(p.ox ?? x, p.oz ?? z, yaw, -3.8, 3, -2.5, 2.5, (p.oy ?? y) - 0.3, (p.oy ?? y) + 7)];
     case 'bagger': return [rect(x, z, yaw, -1.4, 1.4, -1.75, 2.4, y - 0.3, y + 2.4)];
     case 'leiter': return [rect(x, z, yaw, -0.27, 0.27, -0.04, 0.55, y - 0.1, y + 2.9)];
     case 'grubenlampe': return [circle(x, z, 0.12, y - 0.2, y + 0.2)];

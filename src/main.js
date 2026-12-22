@@ -32,6 +32,7 @@ import { makeShadowFilter } from './render/schatten.js';
 import { skipDarkLights, drawOrder } from './render/spar.js';
 import { boardDeck, nearLadder } from './render/sraddeck.js';
 import { findClimb, climbDown, CLIMB } from './game/ladderclimb.js';
+import { nearShaft, startClimb, stepClimb, shaftFloors } from './game/schacht.js';
 import { Game, newState, normalizeState, prestigeState } from './game/game.js';
 import { shopFloors, nearShopFloor } from './world/laden.js';
 import { scaleFloors, nearScale, onScale } from './world/waage.js';
@@ -193,7 +194,7 @@ async function buildGame(state) {
   const grid = new VoxelGrid(gen);
   // dug world: compact pages (new saves) plus any single strikes recorded since (old saves: all of them)
   if (state.vox) { grid.importPages(state.vox); delete state.vox; }
-  for (const d of state.digs) { if (d.c) carve(grid, d); else grid.dig(d[0], d[1], d[2], d[3], d[4]); }
+  for (const d of state.digs) { if (d.c) carve(grid, d); else if (d.sh) grid.shaft(...d.sh); else if (d.rm) grid.room(d.rm); else grid.dig(d[0], d[1], d[2], d[3], d[4]); }
   const terrain = new TerrainRenderer(scene, grid, gen, shadow);
   terrain.buildAll();
   setLoading('Gebäude …', 0.55); await nextFrame();
@@ -299,10 +300,10 @@ async function buildGame(state) {
   };
   // (the spot in front of the shop may lie in the field of a big excavator: then the nearest firm ground is used)
   const groundAt0 = (x, z) => { const r = grid.raycast(x, 4.9, z, 0, -1, 0, 400, 0.25); return r ? r.y : grid.heightAt(x, z); };
-  let srRide = null, srDeck = null, climb = null, stuckT = 0, dayNow = 1;
+  let shaftC = null, shaftN = null, srRide = null, srDeck = null, climb = null, stuckT = 0, dayNow = 1;
   // firm ground to stand on at this spot (stepping off the excavator), or null
   const standAt = (x, y, z) => { const r = grid.raycast(x, y + 2.2, z, 0, -1, 0, 5, 0.1); return r && !ctrl.blockedBody(x, r.y + 0.05, z) && !grid.solid(x, r.y + 1.7, z) ? r.y + 0.05 : null; };
-  const spawn = () => { srRide = null; srDeck = null; climb = null; const [sx, sz] = safeSpot(LAYOUT.spawn, (x, z) => grid.heightAt(x, z), groundAt0, state.placed, (x, y, z) => ctrl.blockedBody(x, y, z)); ctrl.setPos(sx, grid.heightAt(sx, sz) + 0.05, sz); camera.yaw = LAYOUT.spawnYaw || 0; camera.pitch = 0.15; };
+  const spawn = () => { shaftC = null; srRide = null; srDeck = null; climb = null; const [sx, sz] = safeSpot(LAYOUT.spawn, (x, z) => grid.heightAt(x, z), groundAt0, state.placed, (x, y, z) => ctrl.blockedBody(x, y, z)); ctrl.setPos(sx, grid.heightAt(sx, sz) + 0.05, sz); camera.yaw = LAYOUT.spawnYaw || 0; camera.pitch = 0.15; };
   if (state.pos) { ctrl.setPos(state.pos[0], state.pos[1] + 0.05, state.pos[2]); camera.yaw = state.yaw || 0; } else spawn();
   if (grid.solid(ctrl.x, ctrl.y + 0.5, ctrl.z)) spawn();
   const headLamp = new BABYLON.SpotLight('headLamp', V3(0, 0, 0), V3(0, 0, 1), 0.9, 6, scene);
@@ -369,6 +370,8 @@ async function buildGame(state) {
     removedFrac: (x, y, z, R, a, st) => grid.removedFraction(x, y, z, R, a, st),   // share of new rock in a bagger step
     dig: (x, y, z, R, a) => { const b = grid.dig(x, y, z, R, a); if (!b) return false; digT = performance.now(); terrain.markDirty(grid.chunksForBox(b)); nature && nature.grassDirty && nature.grassDirty(); return true; },
     // bucket-wheel excavator: one finished piece of its slice. Its chunks are rebuilt a few per frame (see terrain.update in the loop)
+    shaft: (...a) => { const b = grid.shaft(...a); if (!b) return false; digT = performance.now(); terrain.markDirty(grid.chunksForBox(b)); return true; },
+    room: (o) => { const b = grid.room(o); if (!b) return false; digT = performance.now(); terrain.markDirty(grid.chunksForBox(b)); return true; },
     carve: (d) => { const b = carve(grid, d); if (!b) return false; terrain.markDirty(grid.chunksForBox(b)); carveT = performance.now(); if (d.lay === 0 && nature && nature.grassDirty && carveT - carveG > 2500) { carveG = carveT; nature.grassDirty(); } return true; },
     solidAt: (x, y, z) => grid.solid(x, y, z),
     floorY: (x, y, z) => { const r = grid.raycast(x, y + 0.5, z, 0, -1, 0, 80, 0.1); return r ? (r.t > 0 ? r.y : null) : y; },   // ground below a point (for heaps); null = the start lies inside rock
@@ -424,6 +427,8 @@ async function buildGame(state) {
     if (ev.type === 'srad' && ev.done) ui.toast(t('srDone'), 'good');
     if (ev.type === 'srad' && ev.hard) ui.toast(t('srHard'), 'good');
     if (ev.type === 'tbm' && ev.core) ui.toast(t('tbmCore'), 'good');
+    if (ev.type === 'tbm' && ev.done) ui.toast(t('tbmDone'), 'good');
+    if (ev.type === 'sole') ui.toast(`${t('soleDone')}: ${ev.d} m`, 'good');
     if (ev.type === 'fund') { const R = RARITY[ev.find.r], L = settings.lang === 'en' ? 'en' : 'de'; ui.toast(`${ev.find.ic} ${t('fundDone')}: ${ev.find.name[L]} (${R.name[L]}${ev.isNew ? ' · ' + t('fundNew') : ''}) · ${eur(ev.find.v)}${ev.by !== 'hand' ? ' · ' + (ev.by === 'bagger' ? t('bagger') : 'TBM') : ''}`, 'good'); sfx.fund(ev.find.r === 'rare' || ev.find.r === 'legend'); }
     if (ev.type === 'wert') { const R = RARITY[ev.w.r], L = settings.lang === 'en' ? 'en' : 'de'; ui.toast(`${ev.w.ic} ${ev.w.name[L]} (${R.name[L]}) · +${eur(ev.w.v)}${ev.by !== 'hand' ? ' · ' + (ev.by === 'bagger' ? t('bagger') : 'TBM') : ''}`, 'good'); sfx.coins(); }
     if (ev.type === 'fundSold') { ui.toast(`${t('fundSold')}: ${ev.n} → ${eur(ev.sum)}`, 'good'); sfx.coins(); }
@@ -786,6 +791,7 @@ async function buildGame(state) {
     // ladders: one press of E takes you all the way up or down (see game/ladderclimb.js)
     if (climb && !s.placed.includes(climb.ladder.p)) climb = null; // taken down under you: you drop
     if (climb) { mx = 0; mz = 0; climb.t += dt; }
+    if (shaftC) { mx = 0; mz = 0; }
     wasClimbing = !!climb;
     game.player.x = ctrl.x; game.player.y = ctrl.y; game.player.z = ctrl.z;
     if (playing || !ui.isOpen()) game.powerTick(dt);
@@ -805,18 +811,21 @@ async function buildGame(state) {
     builder.tickEimer(dt, eimerCmd.o, eimerCmd.dir, s.stamina);
     builder.tickFans(dt);
     if (eimerCmd.dir > 0 && eimerCmd.o && !eimerCmd.o.eimer.p.el && eimerCmd.o.eimer.moving) { s.stamina = Math.max(0, s.stamina - 3 * dt); regenDelay = 0.6; }
-    ctrl.floors = builder.tickLifts(dt, ctrl); ctrl.floors.push(...trackFloors(s.placed, ctrl.x, ctrl.y, ctrl.z)); if (nearScale(ctrl.x, ctrl.z)) ctrl.floors.push(...scaleFloors(B.buyerY)); if (nearShopFloor(ctrl.x, ctrl.z)) ctrl.floors.push(...shopFloors(B.shopY)); contViews.floors = ctrl.floors; // (tracks are walkable like a path)
+    ctrl.floors = builder.tickLifts(dt, ctrl); ctrl.floors.push(...trackFloors(s.placed, ctrl.x, ctrl.y, ctrl.z), ...shaftFloors(s.shafts, ctrl.x, ctrl.y, ctrl.z)); builder.eye = ctrl; builder.syncShafts(ctrl.x, ctrl.y, ctrl.z); if (nearScale(ctrl.x, ctrl.z)) ctrl.floors.push(...scaleFloors(B.buyerY)); if (nearShopFloor(ctrl.x, ctrl.z)) ctrl.floors.push(...shopFloors(B.shopY)); contViews.floors = ctrl.floors; // (tracks are walkable like a path)
     if (builder.moving !== liftWasMoving) { sfx.liftClunk(); liftWasMoving = builder.moving; }
     { let lv = 0; if (builder.moving) for (const o of builder.lifts()) { if (o.lift.target === null) continue; const lp = o.lift.p; lv = Math.max(lv, liftLoudness(Math.hypot(lp.x - ctrl.x, lp.y + o.lift.y - ctrl.y, lp.z - ctrl.z), builder.liftAt(ctrl.x, ctrl.y, ctrl.z) === o)); }
       setLiftHum(builder.moving && lv > 0.01, builder.movingSpeed || 1, lv); }
     if (srDeck && !builder.objs.includes(srDeck.o)) srDeck = null; // it was taken down: you drop to the ground
     const wish = [mx, mz]; if (srRide) srRide.t += dt; if (srRide || srDeck) { mx = 0; mz = 0; }
-    const ev = ctrl.update(dt, { mx, mz, jump: playing && !srDeck && !climb && !barrowHeld && !ctrl.crouch && input.hitAction('jump') && s.stamina > 5, jumpSpeed: 6.2, }, speed);
+    const ev = ctrl.update(dt, { mx, mz, jump: playing && !srDeck && !climb && !shaftC && !barrowHeld && !ctrl.crouch && input.hitAction('jump') && s.stamina > 5, jumpSpeed: 6.2, }, speed);
     // trying to walk but nothing moves in any direction: set the player free after a moment
     if (moving && !climb && !srRide && !srDeck && !rig.barrowAnim && Math.hypot(ctrl.x - px0, ctrl.z - pz0) < 0.25 * speed * dt) { stuckT += dt; if (stuckT > 0.8) { stuckT = 0; if (ctrl.wedged() && ctrl.freeSelf()) ui.toast(t('freed'), 'good'); } } else stuckT = 0;
     if (srRide) { const q = srRide.path.at(srRide.t); ctrl.setPos(q[0], q[1], q[2]); ctrl.vx = ctrl.vz = ctrl.vy = 0; ctrl.grounded = true; delete ev.land; if (srRide.t >= srRide.path.T) srRide = null; }
     if (climb) { const q = climb.path.at(climb.t); ctrl.setPos(q[0], q[1], q[2]); ctrl.grounded = !climb.hang && climb.t >= climb.path.T; delete ev.land;
       if (climb.t < climb.path.T) { climb.snd = (climb.snd || 0) - dt; if (climb.snd <= 0) { climb.snd = 0.42; sfx.step('path'); } } else if (!climb.hang) climb = null; }
+    if (shaftC) { const q = stepClimb(shaftC, dt); ctrl.setPos(q.pos[0], q.pos[1], q.pos[2]); ctrl.grounded = q.done; delete ev.land;
+      if (!q.done && !shaftC.stop) { shaftC.snd = (shaftC.snd || 0) - dt; if (shaftC.snd <= 0) { shaftC.snd = 0.3; sfx.step('path'); } }
+      if (q.done) shaftC = null; }
     if (srDeck) { const q = srDeck.b.step(dt, wish[0], wish[1], speed, playing && !ctrl.crouch && s.stamina > 5 && input.hitAction('jump')); if (q.jumped) ev.jump = true; ctrl.setPos(q.x, q.y, q.z); ctrl.grounded = true; delete ev.land; camera.yaw += q.dyaw; // it carries you along and turns you with it
       if (moving && !srDeck.b.climbing) { ctrl.vx = wish[0] * q.v; ctrl.vz = wish[1] * q.v; } if (srDeck.b.climbing) { srDeck.snd = (srDeck.snd || 0) - dt; if (srDeck.snd <= 0) { srDeck.snd = 0.42; sfx.step('path'); } } if (q.off) srDeck = null; }
     if (ev.jump) s.stamina = Math.max(0, s.stamina - 5);
@@ -1078,10 +1087,10 @@ async function buildGame(state) {
     const lockE = onLift || ez || srDeck;
     const callLift = !lockE && !builder.active ? builder.liftNear(ctrl.x, ctrl.y, ctrl.z) : null;
     const genI = !lockE && !callLift && !builder.active ? builder.generatorNear(ctrl.x, ctrl.y, ctrl.z) : -1;
-    const tbmI = !lockE && !callLift && genI < 0 && !builder.active ? builder.nearPlaced(['tbm'], ctrl.x, ctrl.y, ctrl.z, 3.2) : -1;
+    const tbmI = !lockE && !callLift && genI < 0 && !builder.active && !shaftC && !shaftN ? builder.nearTbm(ctrl.x, ctrl.y, ctrl.z) : -1;
     if (tbmI >= 0) {
       const tp = s.placed[tbmI], st = tp.state || 'off';
-      pr.push([K('interact'), `${tp.on ? t('tbmStop') : t('tbmStart')} · ${Math.round(grid.heightAt(tp.x, tp.z) - tp.y)} m · ${t('tbm_' + (tp.on ? st : 'off'))}`]);
+      pr.push([K('interact'), `${tn(PLACEABLE_NAME('tbm'))} · ${Math.round((tp.oy ?? tp.y) - tp.y)} m · ${t('tbm_' + (tp.on ? st : (st === 'done' ? 'done' : 'off')))}`]);
     }
     // railway: push / tip / uncouple carts, switch the loco
     // at the shop/buyer counter E belongs to the counter (unless you are pushing a cart)
@@ -1123,6 +1132,19 @@ async function buildGame(state) {
     }
     let dumpI = railDump, gateI = -1;
     const logiI = !lockE && !callLift && genI < 0 && tbmI < 0 && !railV && !builder.active ? siloAim ? builder.hoverIndex : builder.nearPlaced(['raeumer', 'trichter', 'lager', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'teiler', 'zusammen', 'becherwerk', 'bagger'], ctrl.x, ctrl.y, ctrl.z) : -1;
+    // the shaft ladder of the boring machine: E climbs, E stops, E goes on (looking down = downwards)
+    shaftN = playing && !shaftC && !climb && !srRide && !srDeck && !builder.active && !lockE && !pushCart ? nearShaft(s.shafts, [ctrl.x, ctrl.y, ctrl.z]) : null;
+    if (shaftC || shaftN) {
+      const depth = Math.round((shaftC || { sh: shaftN }).sh.top - ctrl.y);
+      pr.push([K('interact'), `${shaftC ? (shaftC.stop ? t('shaftGo') : t('shaftStop')) : t(ctrl.y > shaftN.top - 1 ? 'ladderDown' : ctrl.y < shaftN.lb + 0.6 ? 'ladderUp' : 'shaftGo')} · ${Math.max(0, depth)} m`]);
+      if (input.hitAction('interact')) {
+        const down = camera.pitch > 0.25;
+        if (shaftN) { if (game.holdingBarrow()) ui.toast(t('noClimbBarrow'), 'bad'); else { shaftC = startClimb(shaftN, [ctrl.x, ctrl.y, ctrl.z], down); sfx.liftClunk(); } }
+        else if (!shaftC.stop) shaftC.stop = true;
+        else { shaftC.stop = false; shaftC.dir = shaftC.y <= shaftC.sh.lb + 0.1 ? 1 : down ? -1 : camera.pitch < -0.25 ? 1 : shaftC.dir; }
+        input.pressed.delete(input.bind.interact); input.padHit.delete('interact');
+      }
+    }
     // ladders (wooden, silo): E climbs; it takes over E from everything else
     const climbEnv = { ground: (x, y, z) => { const h = grid.raycast(x, y, z, 0, -1, 0, 8, 0.03); return h ? h.y : null; }, free: (x, y, z) => !ctrl.blockedBody(x, y, z) };
     const ladN = playing && !climb && !srRide && !srDeck && !builder.active && !lockE && !pushCart ? findClimb(s.placed, [ctrl.x, ctrl.y, ctrl.z], climbEnv) : null;
@@ -1273,7 +1295,7 @@ async function buildGame(state) {
     else if (playing && sortI >= 0 && input.hitAction('interact')) { (s.placed[sortI].t === 'teiler' ? ui.openSplitter : s.placed[sortI].t === 'bagger' ? ui.openBagger : ui.openSorter).call(ui, game, s.placed[sortI], relockAfterClose); input.unlock(); }
     else if (playing && ridePrio && input.hitAction('interact')) rideSrad(s.placed[liftI]);
     else if (playing && sradI >= 0 && input.hitAction('interact')) { ui.openSrad(game, s.placed[sradI], relockAfterClose, { up: ctrl.y < s.placed[sradI].ry - 1.2, go: () => rideSrad(s.placed[sradI]) }); input.unlock(); }
-    else if (playing && tbmI >= 0 && input.hitAction('interact')) { game.dispatch({ type: 'tbmToggle', index: tbmI }); sfx.liftClunk(); }
+    else if (playing && tbmI >= 0 && input.hitAction('interact')) { ui.openTbm(game, s.placed[tbmI], relockAfterClose); input.unlock(); }
     else if (playing && genI >= 0 && s.placed[genI].t === 'generator' && input.hitAction('interact')) game.dispatch({ type: 'refuel', index: genI });
     else if (playing && callLift && input.hitAction('interact')) { builder.callLift(callLift.o, callLift.rel); sfx.click(); }
     else if (playing && ez && (input.hitAction('interact') || input.hitAction('action2'))) { /* bucket hoist: handled above */ }

@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.243 – Die Bohrmaschine baut einen begehbaren Schacht
+- **Breiter Schacht** (ca. 4,6 m), rund und glatt, mit Geländer am Loch. Die Maschine ist entsprechend größer.
+- **Leiter, Stahlringe und Lampen** entstehen beim Bohren von selbst. E: klettern, E: anhalten, E: weiter (Blick runter/hoch bestimmt die Richtung).
+- **Sohlen wählbar** (E an der Maschine): 40 m bis 2750 m. Dort entsteht eine ausgebaute Kammer mit Gitterrost; bei der tiefsten Sohle hält sie an. Ohne Auswahl bohrt sie bis zum Kern.
+- Der Schacht bleibt, wenn die Maschine abgebaut wird. Alte schmale Bohrlöcher werden beim Laden geweitet.
+
 ### 0.5.242 – Lore und Lok im richtigen Größenverhältnis
 - **Grubenlok größer:** 2,5 m lang statt 1,9 m, etwas breiter und höher.
 - **Große Lore kompakter:** 2,8 m lang statt 3,6 m, etwas niedriger. Fassungsvermögen unverändert (2000 kg), Kapazität und Preise gleich.

@@ -1,4 +1,5 @@
 // DOM user interface: HUD, panels (shop, buyer), menus, toasts.
+import { SOHLEN, SCHACHT } from '../game/schacht.js';
 import { t, tn, setLang, getLang } from './i18n.js';
 import { icon } from './icons.js';
 import { WERT, FINDS, RARITY } from '../data/fundstuecke.js';
@@ -584,6 +585,31 @@ export class UI {
       b.appendChild(h('p', 'hint', `${de ? 'Geschätzte Kosten bis zum Ende' : 'Estimated cost to the end'}: ${Math.round(belt).toLocaleString(de ? 'de-DE' : 'en-US')} € · ${de ? 'Strom: 30 kW am Startpunkt' : 'Power: 30 kW at the start point'}`));
       const btns = h('div', 'menubtns');
       const go = h('button', 'buy big', p.on ? t('bgStop') : t('bgStart')); go.onclick = () => { game.dispatch({ type: 'baggerToggle', index: idx }); this.refresh(); };
+      const ok = h('button', 'buy big ghost', 'OK'); ok.onclick = () => this.close();
+      btns.append(go, ok); b.appendChild(btns);
+    }, onClose);
+  }
+
+  // boring machine (0.5.243): choose the soles, start / stop
+  openTbm(game, p, onClose) {
+    const de = getLang() === 'de', idx = game.s.placed.indexOf(p);
+    this.openPanel('sorter', tn(PLACEABLES.find((x) => x.id === 'tbm').name), de ? 'Hake die Sohlen an: Dort baut sie eine Kammer. Bei der tiefsten hält sie an. Ohne Haken bohrt sie bis zum Kern.' : 'Tick the levels: it cuts a chamber there and stops at the deepest one. Without ticks it bores to the core.', (b) => {
+      const sh = game.shaftOf(p), deep = Math.max(0, Math.round(sh.top - p.y));
+      b.appendChild(h('p', 'hint', `${de ? 'Tiefe' : 'Depth'}: <b>${deep} m</b> · ${t('tbm_' + (p.on ? (p.state || 'run') : (p.state === 'done' ? 'done' : 'off')))}`));
+      const r = h('div', 'menubtns');
+      for (const S of SOHLEN) {
+        const built = sh.soles.includes(S.d), on = built || p.soles.includes(S.d);
+        const bt = h('button', 'buy' + (on ? '' : ' ghost'), `${built ? '✓ ' : ''}${S.d} m · ${de ? S.de : S.en}`);
+        if (built) bt.disabled = true; else bt.onclick = () => { game.dispatch({ type: 'tbmSoles', index: idx, d: S.d }); this.refresh(); };
+        r.appendChild(bt);
+      }
+      b.appendChild(r);
+      const goal = p.soles.length ? Math.max(...p.soles) + SCHACHT.sump : null;
+      const min = goal === null ? null : Math.max(0, Math.round((goal - deep) / 0.35 / 60));
+      b.appendChild(h('p', 'hint', de ? 'Sie braucht Strom und ein Förderband zur Annahme – ohne Band ist ihr Speicher nach wenigen Metern voll.' : 'It needs power and a belt to the drop pit – without a belt its buffer is full after a few metres.'));
+      b.appendChild(h('p', 'hint', goal === null ? (de ? 'Ziel: Erdkern' : 'Goal: the core') : min ? `${de ? 'Noch etwa' : 'About'} ${min} ${de ? 'Minuten bis' : 'minutes to'} ${goal} m` : (de ? 'Ziel erreicht' : 'Goal reached')));
+      const btns = h('div', 'menubtns');
+      const go = h('button', 'buy big', p.on ? t('tbmStop') : t('tbmStart')); go.onclick = () => { game.dispatch({ type: 'tbmToggle', index: idx }); this.refresh(); };
       const ok = h('button', 'buy big ghost', 'OK'); ok.onclick = () => this.close();
       btns.append(go, ok); b.appendChild(btns);
     }, onClose);

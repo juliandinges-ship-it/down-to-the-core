@@ -60,7 +60,7 @@ export function ports(p) {
     // Annahme (drop pit at the buyer): takes material from every side over its whole grate
     case 'abwurf': return { in: { x: p.x, y: p.y, z: p.z, r: PIT_REACH } };
     // the TBM's built-in vertical conveyor brings the yield up to where it started – a belt takes it from there
-    case 'tbm': { const ox = p.ox ?? p.x, oy = p.oy ?? p.y, oz = p.oz ?? p.z; return { out: { x: ox + dx * 1.6, y: oy, z: oz + dz * 1.6 } }; }
+    case 'tbm': { const ox = p.ox ?? p.x, oy = p.oy ?? p.y, oz = p.oz ?? p.z; return { out: { x: ox + dx * 2.56, y: oy, z: oz + dz * 2.56 } }; }
     // the excavator drops its yield out of the rear onto whatever belt lies there (its own belt, or one you laid)
     case 'bagger': return { out: { x: p.x - dx * BAGGER.rear, y: p.y, z: p.z - dz * BAGGER.rear } };
     // bucket-wheel excavator: its own conveyor brings the yield up to the rim of the field

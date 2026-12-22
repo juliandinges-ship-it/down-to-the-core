@@ -1,5 +1,7 @@
 // Build mode: placing ladders, timber props and work lights; ladder climbing helper.
 import { setTbm } from '../render/tbm.js';
+import { makeShaftLayer } from '../render/schacht.js';
+import { SCHACHT, railSegs, lampsOf } from './schacht.js';
 import { KRAN, kranOf, kranAt, kranFoot, kranFromFoot, kranCap } from './kran.js';
 import { buildPlaceable, LADDER, LIFT, setLiftGeometry, setEimerGeometry, EIMER, mergeUnder, setBeltSlope } from '../render/models.js';
 import { addCaster, removeCaster } from '../render/geo.js';
@@ -185,10 +187,10 @@ export class Builder {
     if (NO_SHADOW.has(p.t)) for (const m of node.getChildMeshes(false)) removeCaster(m);
     const o = { node, light: null, collider: null, p, J, jSig: p.t === 'band' ? JSON.stringify(J) : '', legSig: legs ? legs.map((l) => l.len).join(',') : '' };
     for (const m of node.getChildMeshes(false)) m.dttcObj = o; // for aiming at placed objects
-    if (p.t === 'tbm') { const y0 = p.oy ?? p.y; o.collider = { x: p.x, z: p.z, r: 1.4, minY: y0 - 0.5, maxY: y0 + 3.7, prop: true }; this.col.push(o.collider);
+    if (p.t === 'tbm') { const y0 = p.oy ?? p.y, S = SCHACHT.S; node.scaling.setAll(S); o.collider = { x: p.x, z: p.z, r: 2.05, minY: p.y - 0.5, maxY: p.y + 5.4, prop: true }; this.col.push(o.collider);
       const c = Math.cos(p.yaw), sn = Math.sin(p.yaw); // the legs of the start frame
-      o.colliders = [[-1.75, -0.8], [1.75, -0.8], [-1.75, 0.8], [1.75, 0.8]].map(([a, b]) => ({ x: p.x + a * c + b * sn, z: p.z - a * sn + b * c, r: 0.12, minY: y0 - 0.5, maxY: y0 + 2.5, prop: true }));
-      o.colliders.push({ obb: true, x: p.x, z: p.z, c, s: sn, x0: -2.38, x1: -0.37, z0: -0.33, z1: 0.25, minY: y0 - 0.5, maxY: y0 + 4.9, prop: true }); // the mast behind the drum
+      o.colliders = [[-1.75, -0.8], [1.75, -0.8], [-1.75, 0.8], [1.75, 0.8]].map(([a, b]) => ({ x: p.x + (a * c + b * sn) * S, z: p.z + (-a * sn + b * c) * S, r: 0.2, minY: y0 - 0.5, maxY: y0 + 4, prop: true }));
+      o.colliders.push({ obb: true, x: p.x, z: p.z, c, s: sn, x0: -2.38 * S, x1: -0.37 * S, z0: -0.33 * S, z1: 0.25 * S, minY: y0 - 0.5, maxY: y0 + 7.8, prop: true }); // the mast behind the drum
       this.col.push(...o.colliders); }
     if (isSrad(p.t)) { o.collider = { seg: [p.x, p.z, p.x, p.z + 0.1], r: SRAD[p.t].half, maxY: 0, minY: 0, prop: true }; const u = sradOut(p), T = toWorld(p, SRAD[p.t].beltV - 0.2, SRAD[p.t].zT); o.colliders = [{ seg: [T[0], T[1], u.x, u.z], r: 0.6, maxY: p.ry + 1, minY: -1e6, prop: true }]; this.col.push(o.collider, ...o.colliders); }
     if (MOVING.has(p.t) && this.scene) { o.mover = makeMover(this.scene, p.t, p); o.mover.root.parent = node; }
@@ -978,11 +980,23 @@ export class Builder {
     }
   }
   // follow the boring machines down their holes, spin the cutter head while running
+  // ladder, lamps, railing of all shafts; the railing is solid
+  syncShafts(px, py, pz) {
+    const list = this.game.s.shafts || [];
+    if (this.scene) { this.shaftLayer = this.shaftLayer || makeShaftLayer(this.scene); this.shaftLayer.sync(list, px, py, pz); }
+    if (!this.railed) this.railed = new Set();
+    for (const sh of list) if (!this.railed.has(sh.id)) { this.railed.add(sh.id); this.col.push(...railSegs(sh)); }
+  }
+  // the boring machine you can operate from here: at its start frame or next to it down below
+  nearTbm(x, y, z) {
+    return this.game.s.placed.findIndex((p) => p.t === 'tbm' && Math.hypot(p.x - x, p.z - z) < 4.6 && (Math.abs((p.oy ?? p.y) - y) < 2 || Math.abs(p.y - y) < 7));
+  }
   syncTbm(dt) {
     for (const o of this.objs) {
       if (!o.p || o.p.t !== 'tbm') continue;
       o.node.position.y = o.p.y;
-      if (o.node.metadata && o.node.metadata.top) setTbm(o.node, (o.p.oy ?? o.p.y) - o.p.y, o.p.on && o.p.state === 'run' ? dt : 0);
+      if (o.collider) { o.collider.minY = o.p.y - 0.5; o.collider.maxY = o.p.y + 5.4; }
+      if (o.node.metadata && o.node.metadata.top) setTbm(o.node, ((o.p.oy ?? o.p.y) - o.p.y) / SCHACHT.S, o.p.on && o.p.state === 'run' ? dt : 0);
       if (o.p.on && o.p.state === 'run' && o.node.metadata && o.node.metadata.head) o.node.metadata.head.rotation.y += dt * 2.5;
     }
   }
@@ -1014,7 +1028,7 @@ export class Builder {
     const users = s.placed.filter((p) => (DEMAND[p.t] || (p.t === 'eimerzug' && p.el)) && p.t !== 'lok');
     const machines = users.map((p) => {
       // same point the power rule looks at (game.js, logistics.js, srad.js)
-      if (p.t === 'tbm') { const c = Math.cos(p.yaw), sn = Math.sin(p.yaw); return { t: 'tbm', x: p.x - 2.05 * c, y: p.oy ?? p.y, z: p.z + 2.05 * sn, h: 0.9 }; } // power goes in at the winch
+      if (p.t === 'tbm') { const c = Math.cos(p.yaw), sn = Math.sin(p.yaw); return { t: 'tbm', x: p.x - 2.05 * SCHACHT.S * c, y: p.oy ?? p.y, z: p.z + 2.05 * SCHACHT.S * sn, h: 0.9 * SCHACHT.S }; } // power goes in at the winch
       if (p.el && p.t === 'eimerzug') { const [x, z] = kranFoot(p); return { t: p.t, x, y: p.y, z, h: 0.5 }; }
       if (!isSrad(p.t)) return { t: p.t, x: p.ox ?? p.x, y: (p.oy ?? p.y) + (p.t === 'becherwerk' ? p.len || 0 : 0), z: p.oz ?? p.z, h: 0.5 };
       // excavator: tall mast at the field edge, on the side away from the belt
@@ -1255,6 +1269,7 @@ export class Builder {
   // light points of placed mine lamps (a little in front of the surface)
   lampPoints(night = 0) {
     const ex = []; for (const o of this.objs) if (o.p && isSrad(o.p.t) && o.node.metadata) { const dark = sradDark(o.p, night); if (dark > 0.08) ex.push(...o.node.metadata.glows(dark, night)); }
+    for (const sh of this.game.s.shafts || []) if (this.eye && Math.hypot(sh.x - this.eye.x, sh.z - this.eye.z) < 20 && this.eye.y < sh.top - 0.5) ex.push(...lampsOf(sh, this.eye.y));
     return ex.concat(this.game.s.placed.filter((p) => p.t === 'grubenlampe').map((p) => { const n = decodeNormal(p.h); return { x: p.x + n[0] * 0.25, y: p.y + n[1] * 0.25, z: p.z + n[2] * 0.25 }; }));
   }
   // the lift whose platform the player is standing on

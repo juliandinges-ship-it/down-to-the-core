@@ -197,6 +197,35 @@ export class VoxelGrid {
     return changed ? { i0, i1, j0, j1, k0, k1 } : null;
   }
 
+  // remove everything where sdf(x, y, z) < 0 (metres, signed distance) – exact round shafts and flat-floored rooms
+  carveField(x0, y0, z0, x1, y1, z1, sdf) {
+    const vs = this.vs;
+    const i0 = Math.max(0, Math.floor((x0 - this.x0) / vs) - 1), i1 = Math.min(this.nx, Math.ceil((x1 - this.x0) / vs) + 1);
+    const j0 = Math.max(this.coreJ + 1, Math.floor((y0 - this.y0) / vs) - 1), j1 = Math.min(this.ny, Math.ceil((y1 - this.y0) / vs) + 1);
+    const k0 = Math.max(0, Math.floor((z0 - this.z0) / vs) - 1), k1 = Math.min(this.nz, Math.ceil((z1 - this.z0) / vs) + 1);
+    if (i0 > i1 || j0 > j1 || k0 > k1) return null;
+    let changed = false;
+    for (let k = k0; k <= k1; k++) for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const d = Math.max(-1, sdf(this.x0 + i * vs, this.y0 + j * vs, this.z0 + k * vs));
+      if (d >= this.vs) continue;
+      const old = this.pv(i, j, k);
+      if (d < old) { this.setPv(i, j, k, d); changed = true; }
+    }
+    return changed ? { i0, i1, j0, j1, k0, k1 } : null;
+  }
+  // round shaft between the heights y0 and y1
+  shaft(cx, cz, r, y0, y1) {
+    return this.carveField(cx - r, y0, cz - r, cx + r, y1, cz + r, (x, y, z) => Math.max(Math.hypot(x - cx, z - cz) - r, y0 - y, y - y1));
+  }
+  // box-shaped room: floor at o.y, height o.h, half width o.hw, half length o.hl along o.yaw
+  room(o) {
+    const s = Math.sin(o.yaw), c = Math.cos(o.yaw), e = o.hw + o.hl;
+    return this.carveField(o.x - e, o.y, o.z - e, o.x + e, o.y + o.h, o.z + e, (x, y, z) => {
+      const dx = x - o.x, dz = z - o.z;
+      return Math.max(Math.abs(dx * c - dz * s) - o.hw, Math.abs(dx * s + dz * c) - o.hl, o.y - y, y - o.y - o.h);
+    });
+  }
+
   // How much of a bucket-wheel/tunnel dig step is NEW rock (0..1)? 1 = as much as a step through untouched ground,
   // 0 = the cutter only passes through already dug air. Measured before dig() on the same arguments.
   // step = distance to the previous cutter position (the previous dig sphere overlaps the new one).
