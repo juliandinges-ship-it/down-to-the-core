@@ -27,6 +27,14 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.239 – Offene Ankaufshalle mit wachsenden Haufen
+- **Neue Halle** (Entwurf 2): offene Stahlhalle mit orangen Rahmen, drei Boxen, Brückenkran mit Greifer, kleinem Büro, Licht und zwei Silos. Begehbar.
+- **Haufen wachsen mit den Verkäufen** (Waage, Band, Loren): Jede Box zeigt Rohstoff und Menge. Schon eine Schubkarre ist zu sehen, voll ist sie bei 50 t. Verkaufst du deutlich mehr von etwas anderem, übernimmt es die leerste Box. Jede Nacht wird die Hälfte abgefahren.
+- **Schrägband** von der Annahme in die Halle: läuft mit Brocken, solange dort verkauft wird.
+- Bäume und Felsen stehen wie vor 0.5.236 (feste Liste der alten Umrisse, `natureBlocks`).
+- Rund 30 Zeichenaufrufe mehr vor der Halle, 45 mehr in der Halle.
+- Code: `src/world/halle.js`, `src/game/boxen.js`; Test: `tests/sim/halle.test.mjs`.
+
 ### 0.5.238 – Neue Waage am Rohstoffankauf
 - **Fahrzeugwaage** (Entwurf 2): große Riffelblech-Platte im Betonrahmen mit Rampe, Warnstreifen und Geländer. Platte und Rampe sind begehbar, darauf wächst kein Gras.
 - **Große Anzeige** auf einem Mast, zeigt Gewicht und Betrag; lange Zahlen werden automatisch kleiner geschrieben. Sie steht auf der Seite zur Annahme, damit die Tafel frei bleibt.

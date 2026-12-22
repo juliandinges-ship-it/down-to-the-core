@@ -5,6 +5,7 @@ import { paintSign } from '../render/textures.js';
 import { buildTool, buildPlaceable, buildWheelbarrow } from '../render/models.js';
 import { place, hasModel } from '../render/library.js';
 import { LAYOUT } from './generator.js';
+import { buildHall, HalleLive } from './halle.js';
 import { buildScale, SCALE_SOLIDS } from './waage.js';
 import { SKILLS } from '../data/catalog.js';
 import { buildBoard, BOARD_POS } from '../render/tafel.js';
@@ -225,38 +226,13 @@ export function buildWorldBuildings(scene, gen, lights) {
   }
 
   // ---------------- Rohstoffankauf (0.5.184: Industriehalle, Stahlbau mit dunklen Paneelen, Oberlichtband, Sektionaltor, Silos) ----------------
-  let scaleScreen = null, board = null, buyerY = 0;
+  let scaleScreen = null, board = null, buyerY = 0, halle = null, blocks = (all) => all;
   {
     const L = LAYOUT.buyer, y = gen.height(L.x, L.z); buyerY = y;
-    const r = root(scene, 'buyer', L.x, y, L.z, L.rot);
-    box('plinth', 12.6, 1.4, 14.6, r, [0, -0.55, 0], m.concrete);
-    box('base', 12.1, 1.0, 14.1, r, [0, 0.65, 0], m.concrete);
-    prism('hall', [[-6, 0.15], [6, 0.15], [6, 5.0], [0, 6.2], [-6, 5.0]], 14, r, [0, 0, 0], m.corrDark);
-    const a = Math.atan2(1.2, 6), len = Math.hypot(6, 1.2) + 0.5;
-    for (const sgn of [1, -1]) box('roof', len, 0.14, 14.8, r, [sgn * (3 + Math.cos(a) * 0.25) + sgn * Math.sin(a) * 0.07, 5.6 - Math.sin(a) * 0.25 + 0.07, 0], m.corrugated, [0, 0, -sgn * a]);
-    // skylight band along the ridge
-    box('monitorGlass', 2.6, 0.9, 12.4, r, [0, 6.6, 0], m.glass, null, false);
-    box('monitorCap', 3.0, 0.12, 13.0, r, [0, 7.1, 0], m.steelDark);
-    for (let i = 0; i <= 6; i++) box('monitorBar', 2.64, 0.94, 0.08, r, [0, 6.6, -6 + i * 2], m.steelDark, null, false);
-    // steel frame pillars on the front and the sides
-    for (let i = 0; i <= 3; i++) for (const sx of [-1, 1]) box('pillar', 0.25, 4.9, 0.25, r, [sx * 6.05, 2.65, -6.6 + i * 4.4], m.steelDark);
-    for (let i = 0; i <= 2; i++) box('beamLong', 0.3, 0.3, 14.1, r, [(i - 1) * 6.05, 5.0, 0], m.steelDark, null, false);
-    // sectional door with grooves and window strip, orange frame
-    box('doorFrameL', 0.25, 4.6, 0.3, r, [-4.8, 2.45, 7.05], m.orange); box('doorFrameR', 0.25, 4.6, 0.3, r, [0.2, 2.45, 7.05], m.orange);
-    box('doorFrameT', 5.25, 0.35, 0.3, r, [-2.3, 4.75, 7.05], m.orange);
-    box('rollDoor', 4.75, 4.4, 0.08, r, [-2.3, 2.35, 7.02], m.steel);
-    for (let k = 1; k <= 5; k++) box('doorGroove', 4.75, 0.04, 0.1, r, [-2.3, 0.15 + k * 0.73, 7.03], m.steelDark, null, false);
-    box('doorWindow', 4.3, 0.4, 0.1, r, [-2.3, 3.95, 7.04], m.window, null, false);
-    for (const bx of [-4.2, -0.4]) box('bumper', 0.45, 0.5, 0.3, r, [bx, 0.5, 7.2], m.anthracite, null, false);
-    // personnel door with awning, office window
-    box('pDoor', 1.0, 2.1, 0.08, r, [2.2, 1.2, 7.05], m.steel); box('pDoorFrame', 1.15, 2.2, 0.05, r, [2.2, 1.25, 7.02], m.orange);
-    box('awning', 1.8, 0.08, 1.0, r, [2.2, 2.65, 7.5], m.steelDark);
-    for (const sx of [-0.8, 0.8]) box('awningBrace', 0.05, 0.05, 1.1, r, [2.2 + sx, 2.4, 7.45], m.steel, [0.6, 0, 0]);
-    box('offWinFrame', 2.5, 1.3, 0.05, r, [4.6, 1.9, 7.03], m.anthracite, null, false);
-    box('offWin', 2.3, 1.1, 0.06, r, [4.6, 1.9, 7.05], m.window, null, false);
-    // sign on a steel frame, fits the gable
-    box('signFrame', 6.6, 1.25, 0.1, r, [0, 5.05, 7.06], m.steelDark);
-    plane('sign', 6.3, 1.0, r, [0, 5.05, 7.14], signMat('buyerSign', 'ROHSTOFFANKAUF', 'Erde · Gestein · Metalle', '#e8eaec', '#23303b', '#4a5560'), [0, Math.PI, 0]);
+    const r = root(scene, 'buyer', L.x, y, L.z, L.rot); const c0 = colliders.length;
+    // 0.5.239: open hall (halle.js); the heaps in it grow with the sales
+    const H = buildHall(scene, r, m, prop); for (const q of H.solids) colliders.push(aabb(r, ...q));
+    const hr = { position: r.position.clone(), rotation: { y: L.rot } }; halle = new HalleLive(scene, y, (x0, x1, z0, z1, top) => aabb(hr, x0, x1, z0, z1, top)); colliders.push(...halle.cols);
     const scr = new BABYLON.DynamicTexture('scaleScreen', { width: 512, height: 256 }, scene, false);
     const scrMat = pbr('scaleScreenMat', { color: '#000000', roughness: 0.3 }); scrMat.emissiveTexture = scr; scrMat.emissiveColor = new BABYLON.Color3(1, 1, 1);
     buildScale(scene, r, m, scrMat); for (const q of SCALE_SOLIDS) colliders.push(aabb(r, ...q));
@@ -264,41 +240,11 @@ export function buildWorldBuildings(scene, gen, lights) {
     // 0.5.236: prices and orders on a board next to the scale (the window at the counter is gone)
     board = buildBoard(scene, r, m.steelDark);
     for (const q of [-1, 1]) { const px = BOARD_POS.x + Math.cos(BOARD_POS.rot) * q * BOARD_POS.post, pz = BOARD_POS.z - Math.sin(BOARD_POS.rot) * q * BOARD_POS.post; colliders.push(aabb(r, px - 0.12, px + 0.12, pz - 0.12, pz + 0.12, 3.3)); }
-    // material bays with heaps
-    const heaps = [m.dirtHeap, m.clayHeap, m.gravelHeap];
-    for (let b = 0; b < 3; b++) {
-      const bz = -4 + b * 4;
-      box('bayBack', 0.8, 1.6, 3.6, r, [-10.2, 0.8, bz], m.concrete);
-      box('bayWall', 3.2, 1.6, 0.8, r, [-8.2, 0.8, bz - 2.0], m.concrete);
-      const heap = BABYLON.MeshBuilder.CreateSphere('heap', { diameter: 3.0, segments: 14 }, scene);
-      heap.parent = r; heap.position.set(-8.5, -0.25, bz + 0.1); heap.scaling.set(0.95, 0.55, 1); heap.material = heaps[b]; heap.receiveShadows = true;
-    }
-    box('bayWallEnd', 3.2, 1.6, 0.8, r, [-8.2, 0.8, 8.0], m.concrete);
-    // two storage silos behind the office container
-    for (const sz of [-1.6, -5.2]) {
-      cyl('silo', 2.6, 2.6, 5.6, r, [8.4, 4.0, sz], m.corrugated, null, 20);
-      cyl('siloCone', 2.6, 0.5, 1.4, r, [8.4, 0.5, sz], m.corrugated, null, 20);
-      cyl('siloRoof', 0.3, 2.7, 0.7, r, [8.4, 7.15, sz], m.steelDark, null, 20);
-      for (const [lx, lz] of [[-1.1, -1.1], [1.1, -1.1], [-1.1, 1.1], [1.1, 1.1]]) box('siloLeg', 0.16, 1.7, 0.16, r, [8.4 + lx * 0.7, 0.9, sz + lz * 0.7], m.steelDark);
-      box('siloLadder', 0.4, 6.0, 0.05, r, [7.1, 3.9, sz], m.yellow, null, false);
-      colliders.push(aabb(r, 7.0, 9.8, sz - 1.4, sz + 1.4, 7));
-    }
-    prop('deko_fass', r, 6.1, 6.3, 0, 0.3, 0.3, 0.9);
-    prop('deko_fass', r, 6.75, 6.0, 0, 0.3, 0.3, 0.9);
-    prop('deko_palette', r, 6.4, 8.6, 0, 0.6, 0.4, 0.15);
-    prop('deko_holzkiste', r, 6.4, 8.6, 0, 0, 0, 1, 0.144);
     prop('deko_bauzaun', r, -9.3, 10.6, 0, 1.8, 0.3, 2);
-    // office container
-    box('office', 3.0, 2.6, 2.4, r, [8.0, 1.45, 4.5], m.corrDark);
-    box('officeWin', 1.4, 0.8, 0.05, r, [8.0, 1.7, 5.72], m.window, null, false);
-    box('officeStep', 1.2, 0.2, 0.6, r, [8.0, 0.25, 5.95], m.steel);
-    const lamp = box('hallLamp', 0.6, 0.12, 0.3, r, [-2.3, 5.25, 7.3], m.lampOn, null, false);
-    const lamp2 = box('hallLamp2', 0.4, 0.1, 0.25, r, [2.2, 2.9, 7.3], m.lampOn, null, false);
-    const pl = new BABYLON.PointLight('buyerLight', BABYLON.Vector3.Zero(), scene); pl.parent = r; pl.position.set(-2.3, 4.8, 9.5); pl.range = 20; pl.diffuse = new BABYLON.Color3(1, 0.9, 0.75);
-    lights.push({ light: pl, power: 16, mesh: lamp }, { light: null, mesh: lamp2, always: true });
-    colliders.push(aabb(r, -6.3, 6.3, -7.3, 7.3, 7));
-    colliders.push(aabb(r, -10.6, -6.6, -6.4, 8.4, 1.6));
-    colliders.push(aabb(r, 6.5, 9.5, 3.3, 5.7, 2.8));
+    const pl = new BABYLON.PointLight('buyerLight', BABYLON.Vector3.Zero(), scene); pl.parent = r; pl.position.set(0, 4.1, 3.2); pl.range = 20; pl.diffuse = new BABYLON.Color3(1, 0.9, 0.75);
+    lights.push({ light: pl, power: 24, day: 9, mesh: H.lamps, always: true });
+    // trees, rocks and bushes were placed around the buildings as they stood before 0.5.236; they must not move when a building changes
+    blocks = (all) => [...all.slice(0, c0), ...[[7.0, 9.8, -3.0, -0.2], [7.0, 9.8, -6.6, -3.8], [-6.3, 6.3, -7.3, 7.3], [-10.6, -6.6, -6.4, 8.4], [6.5, 9.5, 3.3, 5.7], [0.45, 0.75, 10.25, 10.55], [5.8, 6.4, 6.0, 6.6], [6.45, 7.05, 5.7, 6.3], [5.8, 7.0, 8.2, 9.0], [-10.4, -6.8, 10.3, 10.9]].map((q) => aabb(r, ...q, 1)), ...all.slice(c1)]; const c1 = colliders.length;
     interact.push({ id: 'buyer', x: LAYOUT.buyerScale.x, z: LAYOUT.buyerScale.z, r: 2.6 });
   }
 
@@ -351,5 +297,5 @@ export function buildWorldBuildings(scene, gen, lights) {
     console.info('buildings merged', st);
   } catch (e) { console.warn('merge failed', e); }
   const wares = shopWaresWorld(gen.height(LAYOUT.shop.x, LAYOUT.shop.z));
-  return { colliders, interact, scaleScreen, board, buyerY, wares };
+  return { colliders, natureBlocks: blocks(colliders), interact, scaleScreen, board, buyerY, halle, wares };
 }

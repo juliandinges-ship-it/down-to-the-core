@@ -444,7 +444,7 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
   return {
     lightLimited,
     grassDirty() { grassDirty = true; },
-    setNoGrass(fn) { noGrass = fn; grassDirty = true; },
+    setNoGrass(fn) { noGrass = fn; cells.clear(); grassDirty = true; },
     update(t, camPos, player) {
       const gp = player || camPos;
       if (grassDirty || Math.abs(gp.x - gcx) > 4 || Math.abs(gp.z - gcz) > 4) rebuildGrass(gp.x, gp.z);

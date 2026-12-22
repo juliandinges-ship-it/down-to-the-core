@@ -13,6 +13,7 @@ import { BULK, LOGI, beltCapOf, BAGGER, RAEUMER, BECHER_PICK } from './logistics
 import { RAIL, capOfCart, isTrack } from './rails.js';
 import { onRails, railObstacle } from './gleisabstand.js';
 import { dropPieceLoad, takeFromHeap, heapDominant, heapKg, settleHeaps, addHeap } from './haufen.js';
+import { bayAdd, bayNight, BAY_START } from './boxen.js';
 import { isSrad, SR, sliceH, pitDepth, sradTick, sradInit, fieldCheck, oldPit } from './srad.js';
 
 export const DAY_MINUTES = 1440;
@@ -46,7 +47,7 @@ export function newState(seed, name) {
     tutorial: { enabled: true, step: 0 }, goal: 0, goalVer: 2, goalDone: [],
     pos: null, yaw: 0, created: Date.now(),
     meta: { shards: 0, runs: 1, perks: {}, best: { depth: 0, earned: 0 }, ach: {}, finds: {}, wert: {} },   // survives a restart with bonus
-    orders: [], orderDay: 0, nextOrder: 1, known: {},   // known: building pieces ever owned
+    bays: {}, bayMats: [...BAY_START], orders: [], orderDay: 0, nextOrder: 1, known: {},   // known: building pieces ever owned
     heaps: [], nextHeap: 1,   // heaps on the ground (what a removed piece carried), see haufen.js
   };
 }
@@ -503,6 +504,7 @@ export class Game {
   }
   // ---- sales log (income rate) and trader orders ----
   recordSale(m, kg, euro, auto) {
+    bayAdd(this.s, m, kg); if (auto) { this.pitT = this.clock || 0; this.pitMat = m; } // heaps in the buyer's hall
     if (!this.sales) this.sales = [];
     this.sales.push([this.clock || 0, euro, auto ? 1 : 0]);
     while (this.sales.length && this.sales[0][0] < (this.clock || 0) - 900) this.sales.shift();
@@ -557,7 +559,7 @@ export class Game {
     const before = s.minute;
     s.minute += dt * DAY_MINUTES / REAL_SECONDS_PER_DAY;
     if (before < OPEN_TO - 60 && s.minute >= OPEN_TO - 60) this.emit({ type: 'closingSoon' }); // one in-game hour before the shop shuts
-    if (s.minute >= DAY_MINUTES) { s.minute -= DAY_MINUTES; s.day++; this.emit({ type: 'newDay', day: s.day }); }
+    if (s.minute >= DAY_MINUTES) { s.minute -= DAY_MINUTES; s.day++; bayNight(s); this.emit({ type: 'newDay', day: s.day }); }
     this.clock = (this.clock || 0) + dt;
     if (this.orderT === undefined || (this.orderT -= dt) <= 0) { this.orderT = 5; this.orderTick(); }
     this.digCooldown = Math.max(0, this.digCooldown - dt);

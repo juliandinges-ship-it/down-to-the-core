@@ -205,7 +205,7 @@ async function buildGame(state) {
   let natureModels = null;
   try { natureModels = await loadNatureModels(scene); } catch (e) { console.warn('nature models failed, using procedural trees', e); }
   const meshesBeforeNature = new Set(scene.meshes);
-  const nature = buildNature(scene, gen, colliders, B.colliders, settings.quality, natureModels, terrain.mat, grid);
+  const nature = buildNature(scene, gen, colliders, B.natureBlocks, settings.quality, natureModels, terrain.mat, grid);
   if (nature.setNoGrass) nature.setNoGrass((x, z) => onTrack(state.placed, x, z) || onScale(x, z));
   // building lights don't reach grass/trees (saves per-pixel light work; those materials use max. 3 lights: sun, sky, head lamp)
   for (const l of lights) if (l.light && nature.lightLimited) l.light.excludedMeshes.push(...nature.lightLimited);
@@ -1357,6 +1357,7 @@ async function buildGame(state) {
       { const g = game.goal(); const gi = s.goal + 1;
         ui.tutorial(settings.tutorial ? (g ? `${t('goal')} ${gi}/${GOALS.length}: ${tn(g.text)}${g.reward ? ` · ${t('reward')} ${eur(g.reward)}` : ''}` : t('goalsAllDone')) : null); }
     }
+    if (B.halle) B.halle.update(dt, game, ctrl.x, ctrl.z, settings.lang);
     scaleT -= dt;
     if (scaleT <= 0 && B.scaleScreen) {
       scaleT = 0.25;
@@ -1431,7 +1432,7 @@ async function buildGame(state) {
     const night = 1 - day;
     nightSky.update(night, sunDir);
     for (const l of lights) {
-      if (l.light) l.light.intensity = l.power * night;
+      if (l.light) l.light.intensity = Math.max(l.power * night, l.day || 0);
       if (l.mesh) l.mesh.material.emissiveColor.set(night * 1.6 + (l.always ? 0.9 : 0), night * 1.45 + (l.always ? 0.85 : 0), night * 1.05 + (l.always ? 0.7 : 0));
     }
     M().window.emissiveColor.set(night * 0.75, night * 0.55, night * 0.3);
