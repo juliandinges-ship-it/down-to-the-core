@@ -468,7 +468,7 @@ export class Builder {
     let best = null, bd = 2.2;
     if (this.logi) {
       const nodes = this.logi.nodes();
-      for (const q of nodes) for (const key of q.two ? ['out', 'R'] : ['out']) { const o = ports(q)[key]; if (!o || this.logi.targetOf(q, nodes, key)) continue; const d = Math.hypot(o.x - aim.x, o.z - aim.z) + Math.max(0, Math.abs(o.y - aim.y) - 1); if (d < bd) { bd = d; best = { x: o.x, y: o.y, z: o.z, fixed: true, dock: q.t }; } }
+      for (const q of nodes) for (const key of isSrad(q.t) && !q.two ? ['out'] : ['out', 'R', 'L']) { const o = ports(q)[key]; if (!o || this.logi.targetOf(q, nodes, key)) continue; const d = Math.hypot(o.x - aim.x, o.z - aim.z) + Math.max(0, Math.abs(o.y - aim.y) - 1); if (d < bd) { bd = d; best = { x: o.x, y: o.y, z: o.z, fixed: true, dock: q.t }; } }
       // top of a lift: the belt starts right at the shaft edge on the side you aim at – the lift unloads onto it
       for (const L of this.logi.lifts ? this.logi.lifts() : []) {
         if (this.logi.liftBelt(L, nodes)) continue;

@@ -86,7 +86,7 @@ export class Power {
       // coal
       if (rem > 0 && gens.length) {
         const per = Math.min(POWER.gen * this.tech(), rem / gens.length);
-        for (const n of gens) n.fuel = Math.max(0, r3(n.fuel - per * dt * POWER.coalPerKWs / this.tech()));
+        for (const n of gens) n.fuel = Math.max(0, n.fuel - per * dt * POWER.coalPerKWs / this.tech()); // not rounded: one frame burns less than half a gram
       }
       // surplus free power charges the batteries
       let sur = Math.max(0, free - U);

@@ -457,6 +457,7 @@ export class Logistics {
       // open end of a belt: the load falls to the ground and piles up (up to HEAP.beltCap, then the belt backs up as before)
       if (p.t === 'band' && !tgt && moved === 0 && !p.steil) moved += this.dropEnd(way.src, rate);
       if (way) { this._settle(p, way); if (moved <= 0) this.rolling.delete(p); } // (what has arrived cannot get off: it backs up)
+      if (moved > 0 && p.t === 'band' && tgt && tgt.node && tgt.node.t === 'abwurf') this.beltFed = true;
       if (moved > 0) { this.flow.set(p, moved / dt); if (main) this.passed.set(p, main); }
     }
     // a full hopper warns once (again only after it has emptied to 80 %)
@@ -486,7 +487,7 @@ export class Logistics {
       this.sellT = 0;
       let kg = 0;
       for (const st of nodes) if (st.t === 'abwurf') kg += autoSell(this.game, st.load);
-      if (kg > 0) { s.stats.pitKg = r3((s.stats.pitKg || 0) + kg); this.game.goalCheck(); }
+      if (kg > 0) { s.stats.pitKg = r3((s.stats.pitKg || 0) + kg); if (this.beltFed) s.stats.beltPit = 1; this.beltFed = false; this.game.goalCheck(); } // beltPit: a belt really delivers here (goal 5)
     }
   }
 

@@ -2,6 +2,7 @@ import { check, done } from './_helpers.mjs';
 import { makeGenerator } from '../../src/world/generator.js';
 import { VoxelGrid } from '../../src/world/voxel.js';
 import { Game, newState } from '../../src/game/game.js';
+Math.random = () => 0.5; // no random finds: they would change the money checked below
 import { Logistics, BAGGER } from '../../src/game/logistics.js';
 const gen = makeGenerator(3), g = new VoxelGrid(gen);
 const mk = () => {

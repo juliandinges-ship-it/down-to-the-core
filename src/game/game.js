@@ -4,7 +4,7 @@ import { SCHACHT, SOHLEN, ROOM, roomSpec, partsOf } from './schacht.js';
 import { kranFoot, kranCap } from './kran.js';
 import { linkOk } from './netz.js';
 import { cableAt } from './kabel.js';
-import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, skillPrice, TOOL_UP, toolUpPrice, LOOSE, toolScoops, looseFactor } from '../data/catalog.js';
+import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, beltMetres, skillPrice, TOOL_UP, toolUpPrice, LOOSE, toolScoops, looseFactor } from '../data/catalog.js';
 import { LAYOUT } from '../world/generator.js';
 import { PERKS, shardsFor, isUpgradeGear, afterOk } from '../data/catalog.js';
 import { ACHIEVEMENTS } from '../data/achievements.js';
@@ -44,7 +44,7 @@ export function newState(seed, name) {
     conts: [], held: null, nextUid: 1, toolUp: {},   // container instances: { uid, id, where: 'hand'|'world', x,y,z,yaw, load }
     skills: { kraft: 0, ausdauer: 0, tragkraft: 0, laufen: 0, handel: 0, grabtempo: 0, zaehigkeit: 0, erzgespuer: 0, technik: 0, geologe: 0 },
     carry: {}, stamina: 100, health: 100,
-    digs: [], shafts: [], stats: { dugKg: 0, soldKg: 0, earned: 0, maxDepth: 0 },
+    digs: [], shafts: [], stats: { dugKg: 0, soldKg: 0, earned: 0, maxDepth: 0, beltPit: 0 },
     tutorial: { enabled: true, step: 0 }, goal: 0, goalVer: 2, goalDone: [],
     pos: null, yaw: 0, created: Date.now(),
     meta: { shards: 0, runs: 1, perks: {}, best: { depth: 0, earned: 0 }, ach: {}, finds: {}, wert: {} },   // survives a restart with bonus
@@ -126,6 +126,7 @@ export function normalizeState(s) {
   for (const k in d.skills) if (s.skills[k] === undefined) s.skills[k] = 0;
   if (!s.toolUp) s.toolUp = {};
   if (s.stats.maxDepth === undefined) s.stats.maxDepth = 0;
+  if (s.stats.beltPit === undefined) s.stats.beltPit = (s.stats.pitKg || 0) > 0 && beltMetres(s) >= 8 ? 1 : 0; // before 0.5.247 not recorded
   if (!s.meta.perks) s.meta.perks = {};
   if (!s.meta.ach) s.meta.ach = {};
   if (!s.meta.finds) s.meta.finds = {};
@@ -890,13 +891,14 @@ export class Game {
         const room = (p.t === 'trichter' ? LOGI.hopperCap : p.t === 'band' ? beltHeap(p) : p.t === 'becherwerk' ? LOGI.becherCap : p.t === 'lore' ? capOfCart(p) : LOGI.pitCap) - inside;
         if (room <= 0.01) return this.fail('targetFull');
         const amt = Math.min(have, room);
+        let worth = 0; if (cmd.pit) for (const m in src) worth += src[m] * amt / have * this.sellPrice(m);
         for (const m in src) {
           const part = src[m] * amt / have;
           p.load[m] = r3((p.load[m] || 0) + part); src[m] = r3(src[m] - part);
           if (src[m] <= 0.001) delete src[m];
         }
         this.emit({ type: 'dumped', kg: amt, into: p.t });
-        return { ok: true, kg: amt };
+        return { ok: true, kg: amt, worth: Math.round(worth * 100) / 100 };
       }
       case 'pourCont': {
         // between what you carry (container or hands) and a container standing next to you; take = the other way round

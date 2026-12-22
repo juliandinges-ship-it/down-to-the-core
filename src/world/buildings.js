@@ -180,7 +180,8 @@ export function buildWorldBuildings(scene, gen, lights) {
     const L = LAYOUT.buyer, y = gen.height(L.x, L.z); buyerY = y;
     const r = root(scene, 'buyer', L.x, y, L.z, L.rot); const c0 = colliders.length;
     // 0.5.239: open hall (halle.js); the heaps in it grow with the sales
-    const H = buildHall(scene, r, m, prop); buildPit(scene, r, m); // (hall, and the Annahme in front of it) for (const q of H.solids) colliders.push(aabb(r, ...q));
+    const H = buildHall(scene, r, m, prop); buildPit(scene, r, m); // (hall, and the Annahme in front of it)
+    for (const q of H.solids) colliders.push(aabb(r, ...q));
     const hr = { position: r.position.clone(), rotation: { y: L.rot } }; halle = new HalleLive(scene, y, (x0, x1, z0, z1, top) => aabb(hr, x0, x1, z0, z1, top)); colliders.push(...halle.cols);
     const scr = new BABYLON.DynamicTexture('scaleScreen', { width: 512, height: 256 }, scene, false);
     const scrMat = pbr('scaleScreenMat', { color: '#000000', roughness: 0.3 }); scrMat.emissiveTexture = scr; scrMat.emissiveColor = new BABYLON.Color3(1, 1, 1);
@@ -210,7 +211,7 @@ export function buildWorldBuildings(scene, gen, lights) {
     // property sign at the east edge, next to the path
     const sp = root(scene, 'propSign', P.x1 + 0.6, gen.height(P.x1 + 0.6, 1.4), 1.4, -Math.PI / 2);
     cyl('sp1', 0.08, 0.08, 1.7, sp, [-0.55, 0.85, 0], m.woodDark); cyl('sp2', 0.08, 0.08, 1.7, sp, [0.55, 0.85, 0], m.woodDark);
-    plane('spBoard', 1.4, 0.55, sp, [0, 1.45, 0.05], signMat('propSignMat', 'GRUNDSTÜCK', `${Math.round(P.x1 - P.x0)} × ${Math.round(P.z1 - P.z0)} m`, '#5b4430', '#f3e6c8'), [0, Math.PI, 0]);
+    plane('spBoard', 1.4, 0.55, sp, [0, 1.45, -0.05], signMat('propSignMat', 'GRUNDSTÜCK', `${Math.round(P.x1 - P.x0)} × ${Math.round(P.z1 - P.z0)} m`, '#5b4430', '#f3e6c8'), [0, 0, 0]); // readable from the path (0.5.247)
   }
 
   // fewer draw calls: merge the many small static parts per material

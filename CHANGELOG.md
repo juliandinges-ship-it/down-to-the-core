@@ -27,6 +27,15 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.247 – Reparaturpaket aus dem Gesamttest
+- **Ankaufshalle:** Wände, Trennwände der Boxen und die Silos daneben sind wieder fest.
+- **Generatoren verbrauchen jetzt wirklich Kohle** (volle Last: 50 kg in rund 80 min). Vorher wurde der Verbrauch je Bild weggerundet. Leere Generatoren müssen nachgefüllt werden.
+- **Seitenausgänge** von Sieb, Teiler und Sortieranlagen: Das Band rastet dort ein, wohin man zielt.
+- **Ziele:** Die verbesserte Spitzhacke und die Bohrer zählen für Ziel 7 und 10. Ziel 5 ist erst erfüllt, wenn ein Band wirklich in die Annahme liefert.
+- **Annahme:** Beim Ausschütten steht sofort der Betrag dabei.
+- **Schild „Grundstück“** ist vom Weg aus lesbar, die **Bauleiste** bricht um, statt über den Rand zu laufen.
+- Falsche und veraltete Texte berichtigt, Tipp zur Bohrmaschine erklärt Sohlen, Füllort und Bunker, Komma statt Punkt in den Hinweisen.
+
 ### 0.5.246 – Die Sohlen sind nutzbar: Strom, Füllort und Becherband
 - **Strom** an jeder Sohle: ein fester Verteiler, versorgt durch das Kabel im Schacht. Oben muss dein Stromnetz bis an den Schacht reichen (10 m).
 - **Füllort** (Trichter) an jeder Sohle: alles, was per Band, Lore, Schubkarre oder Hand hineinkommt, trägt das **Becherband** im Schacht nach oben in den **Bunker** am Fördergerüst. Dort einmal ein Band zur Annahme anschließen.

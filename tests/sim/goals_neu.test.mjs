@@ -26,12 +26,17 @@ check(r.ok && ev.includes('upgrade1'), 'Eimer gekauft: Ziel „erster Kauf“ er
 s.stats.maxDepth = 6; s.placed.push({ t: 'band', x: 1, y: 0, z: 0, len: 4 }); let m0 = s.money; g.tutorialCheck();
 check(ev.includes('depth5') && !ev.includes('belt') && Math.abs(s.money - m0 - 8) < 1e-6, 'ein 4-m-Stück Band zählt noch nicht (nur die 5 m zahlen +8 €)');
 s.placed.push({ t: 'band', x: 5, y: 0, z: 0, len: 10 }); m0 = s.money; g.tutorialCheck();
-check(ev.includes('belt') && Math.abs(s.money - m0 - 300) < 1e-6, '14 m Band insgesamt: +300 €, auch ohne Trichter');
+s.stats.pitKg = 12; s.placed.push({ t: 'trichter', x: 9, y: 0, z: 0 }); g.tutorialCheck();
+check(!ev.includes('belt'), 'loses Band, Trichter und ein Eimer in der Annahme reichen nicht (0.5.247)');
+s.stats.beltPit = 1; m0 = s.money; g.tutorialCheck();
+check(ev.includes('belt') && Math.abs(s.money - m0 - 500) < 1e-6, 'das Band liefert in die Annahme: +300 € und gleich das nächste Ziel (+200 €)');
+check(['spitzhacke', 'spitzhacke_plus'].every((id) => GOALS.find((q) => q.id === 'pick').check({ tools: [id] })), 'Ziel Spitzhacke zählt auch die verbesserte');
+check(['presslufthammer', 'bohrmaschine', 'thermobohrer'].every((id) => GOALS.find((q) => q.id === 'hammer').check({ tools: [id] })), 'Ziel Presslufthammer zählt auch Bohrer');
 
 // alter Spielstand: nichts doppelt belohnen, Fortschritt neu bestimmen
 const old = newState(2); old.goalVer = undefined; delete old.goalDone; old.goal = 9; old.money = 123;
 old.tools = ['haende', 'loeffel', 'spaten', 'spitzhacke']; old.containers = ['haende', 'eimer_klein', 'schubkarre']; old.stats.dugKg = 500; old.stats.soldKg = 400; old.stats.maxDepth = 40;
-old.placed.push({ t: 'trichter', x: 0, y: 0, z: 0 }, { t: 'band', x: 1, y: 0, z: 0, len: 14 }); old.stats.pitKg = 10;
+old.placed.push({ t: 'trichter', x: 0, y: 0, z: 0 }, { t: 'band', x: 1, y: 0, z: 0, len: 14 }); old.stats.pitKg = 10; delete old.stats.beltPit;
 normalizeState(old);
 check(old.goalVer === 2 && old.goalDone.includes('belt') && old.goalDone.includes('pick'), 'alter Spielstand: erfüllte Ziele (auch spätere) sind erledigt');
 check(GOALS[old.goal].id === 'depth80', 'alter Spielstand startet beim ersten offenen Ziel (' + GOALS[old.goal].id + ')');

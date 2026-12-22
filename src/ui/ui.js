@@ -574,7 +574,7 @@ export class UI {
     this.openPanel('sorter', tn(PLACEABLES.find((x) => x.id === 'bagger').name), de ? 'Richtung, Länge und Neigung festlegen – dann starten.' : 'Set heading, length and slope – then start.', (b) => {
       const started = (p.u || 0) > 0, set = (c) => { game.dispatch({ type: 'baggerSet', index: idx, ...c }); this.refresh(); };
       const row = (label, btns) => { const r = h('div', 'menubtns'); r.appendChild(h('p', 'hint', label)); for (const [txt, fn, on] of btns) { const bt = h('button', 'buy' + (on ? '' : ' ghost'), txt); bt.onclick = fn; r.appendChild(bt); } b.appendChild(r); };
-      b.appendChild(h('p', 'hint', `${de ? 'Gegraben' : 'Dug'}: ${(p.u || 0).toFixed(1)} / ${p.len} m · ${de ? 'Zustand' : 'State'}: ${t('bg_' + (p.on ? (p.state || 'run') : (p.state === 'done' ? 'done' : 'off')))}`));
+      b.appendChild(h('p', 'hint', `${de ? 'Gegraben' : 'Dug'}: ${(p.u || 0).toFixed(1).replace('.', de ? ',' : '.')} / ${p.len} m · ${de ? 'Zustand' : 'State'}: ${t('bg_' + (p.on ? (p.state || 'run') : (p.state === 'done' ? 'done' : 'off')))}`));
       row(`${de ? 'Länge' : 'Length'}: ${p.len} m`, [[' −10 ', () => set({ len: p.len - 10 }), false], [' −5 ', () => set({ len: p.len - 5 }), false], [' +5 ', () => set({ len: p.len + 5 }), false], [' +10 ', () => set({ len: p.len + 10 }), false]]);
       if (!started) {
         row(de ? 'Neigung' : 'Slope', SLOPES.map(([v, n]) => [n, () => set({ slope: v }), Math.abs((p.slope || 0) - v) < 0.01]));
