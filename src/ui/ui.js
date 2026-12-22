@@ -150,7 +150,7 @@ export class UI {
   }
   // 0.5.185: the bar is rewritten only when its text changed (it used to be rebuilt, icons included, every frame)
   buildbar(html) { const e = $('#buildbar', this.hud); e.classList.toggle('hidden', !html); if (html && html !== this._bbHtml) { e.innerHTML = html; this._bbHtml = html; } else if (!html) this._bbHtml = null; }
-  tutorial(text) { const e = $('#tutorial', this.hud); e.classList.toggle('hidden', !text); if (text) e.textContent = text; }
+  tutorial(text, head = '') { const e = $('#tutorial', this.hud); e.classList.toggle('hidden', !text); const k = head + '|' + text; if (!text || this.goalKey === k) return; this.goalKey = k; e.textContent = ''; if (head) e.appendChild(h('b', 'ghead', head)); e.appendChild(h('span', '', text)); }
   fps(v, show) { const e = $('#fps', this.hud); e.classList.toggle('hidden', !show); if (show) e.textContent = v; }
 
   // result of the performance test

@@ -433,6 +433,7 @@ async function buildGame(state) {
     if (ev.type === 'wert') { const R = RARITY[ev.w.r], L = settings.lang === 'en' ? 'en' : 'de'; ui.toast(`${ev.w.ic} ${ev.w.name[L]} (${R.name[L]}) · +${eur(ev.w.v)}${ev.by !== 'hand' ? ' · ' + (ev.by === 'bagger' ? t('bagger') : 'TBM') : ''}`, 'good'); sfx.coins(); }
     if (ev.type === 'fundSold') { ui.toast(`${t('fundSold')}: ${ev.n} → ${eur(ev.sum)}`, 'good'); sfx.coins(); }
     if (ev.type === 'ach') { ui.toast(`🏆 ${t('achDone')}: ${ev.ach.name[settings.lang === 'en' ? 'en' : 'de']}${ev.ach.money ? ' · +' + eur(ev.ach.money) : ''}${ev.ach.shards ? ' · +' + ev.ach.shards + ' ' + t('shards') : ''}`, 'good'); sfx.achievement(); }
+    if (ev.type === 'goal' && ev.next && ev.next.id === 'belt') wantTip('erstesband');
     if (ev.type === 'goal') { ui.toast(`✓ ${t('goalDone')}${ev.goal.reward ? ' · +' + eur(ev.goal.reward) : ''}`, 'good'); sfx.coins(); }
   });
   const builder = new Builder(scene, grid, game, colliders);
@@ -709,7 +710,7 @@ async function buildGame(state) {
       if (input.hitAction('build')) {
         // building only with free hands and when not doing anything else
         if (!builder.active && (srDeck || game.held() || rig.digT >= 0 || wasClimbing || rig.barrowAnim)) ui.toast(t('buildBusy'), 'bad');
-        else { builder.toggle(); ui.toast(builder.active ? t('buildMode') : t('buildMode') + ' ✕'); }
+        else { builder.toggle(); if (builder.active && !s.stats.build) { s.stats.build = 1; game.goalCheck(); } ui.toast(builder.active ? t('buildMode') : t('buildMode') + ' ✕'); }
       }
       if (playing && input.hitAction('move') && !builder.moving && builder.hoverIndex >= 0 && s.placed[builder.hoverIndex] && s.placed[builder.hoverIndex].t === 'trichter') {
         // move a hopper: works from normal play too (switches into build mode) – only with free hands
@@ -1381,7 +1382,7 @@ async function buildGame(state) {
       ui.stopLines(stopWatch.active(state.placed).map(stopText));
       ui.updateHUD({ name: s.name, money: s.money, minute: s.minute, day: s.day, depth, region: tn(regionAt(depth).name) + (lastHz && lastHz.inWater > 0 ? ` · ${t('water')}` : '') + (lastHz && lastHz.gasZone ? ` · ${t('air')} ${Math.round(lastHz.air * 100)} %` : '') + (lastHz && lastHz.hotZone ? ` · ${Math.round(lastHz.temp)} °C` : ''), tool, container: cont, carried, capacity: tgCap, stamina: s.stamina, maxStamina: game.maxStamina(), health: s.health, maxDepth: s.stats.maxDepth || 0 });
       { const g = game.goal(); const gi = s.goal + 1;
-        ui.tutorial(settings.tutorial ? (g ? `${t('goal')} ${gi}/${GOALS.length}: ${tn(g.text)}${g.reward ? ` · ${t('reward')} ${eur(g.reward)}` : ''}` : t('goalsAllDone')) : null); }
+        ui.tutorial(settings.tutorial ? (g ? tn(g.text) : t('goalsAllDone')) : null, g ? `${t('goal')} ${gi}/${GOALS.length}${g.reward ? ` · ${t('reward')} ${g.reward.toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE')} €` : ''}` : ''); }
     }
     if (B.halle) B.halle.update(dt, game, ctrl.x, ctrl.z, settings.lang);
     scaleT -= dt;

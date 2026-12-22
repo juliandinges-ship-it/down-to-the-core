@@ -28,7 +28,7 @@ check(Math.abs(s.money - want) < 0.02 && !loadSum(game.pit.load), 'verkauft zum 
 const loadRef = game.pit.load;
 game.pit.load.erde = 1; for (let i = 0; i < 25; i++) logi.tick(0.1);
 check(game.pit.load === loadRef, 'Ladung bleibt dasselbe Objekt (Loren kippen weiter hinein)');
-check(GOALS.find((x) => x.id === 'pit').check(s), 'Ziel „in die Annahme liefern“ ist erfüllt');
+check((s.stats.pitKg || 0) > 0, 'die Lieferung in die Annahme wird gezählt');
 
 // wheelbarrow / hands: E tips it in
 s.carry = { lehm: 0.8 };

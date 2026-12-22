@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.249 – Neue Ziele für die erste Stunde (Julian: Variante A)
+- **Kleine Schritte statt „Grabe 5 m tief“:** Fähigkeit lernen, großer Eimer, Gartenschaufel, 200 kg verkaufen, Schubkarre, Baumodus, Band bis in die Annahme, 1.000 kg über das Band. Jeder Schritt zahlt sofort etwas.
+- **Neue Ziele nach dem Band:** Aufzug oder Steilband, Generator, Sieb oder Brecher, Bandmotor, Schmelzofen, Schaufelradbagger, erste Sohle. Höhere Belohnungen ab der Spitzhacke.
+- **Anzeige:** Nummer und Belohnung stehen in einer eigenen Zeile, der Text hat höchstens zwei Zeilen. Neuer Tipp erklärt das erste Förderband.
+- Alte Spielstände werden umgestellt: Erreichtes ist abgehakt und wird nicht noch einmal bezahlt.
+
 ### 0.5.248 – Nie mehr feststecken
 - **Leitern passen ins Loch:** Die Holzleiter sucht sich in einer Grube selbst Standplatz, Richtung und Länge, auch auf unebenem Boden. Die Bauleiste sagt, wie viele Leitern bis nach oben nötig sind.
 - **Leitern verlängern:** Mit einer Leiter auf eine stehende zielen und klicken (bis 12 Teile, 36 m). Abbauen gibt alle Teile zurück. E klettert die ganze Länge.

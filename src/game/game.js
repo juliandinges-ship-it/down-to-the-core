@@ -45,8 +45,8 @@ export function newState(seed, name) {
     conts: [], held: null, nextUid: 1, toolUp: {},   // container instances: { uid, id, where: 'hand'|'world', x,y,z,yaw, load }
     skills: { kraft: 0, ausdauer: 0, tragkraft: 0, laufen: 0, handel: 0, grabtempo: 0, zaehigkeit: 0, erzgespuer: 0, technik: 0, geologe: 0 },
     carry: {}, stamina: 100, health: 100,
-    digs: [], shafts: [], stats: { dugKg: 0, soldKg: 0, earned: 0, maxDepth: 0, beltPit: 0 },
-    tutorial: { enabled: true, step: 0 }, goal: 0, goalVer: 2, goalDone: [],
+    digs: [], shafts: [], stats: { dugKg: 0, soldKg: 0, earned: 0, maxDepth: 0, beltPit: 0, beltKg: 0 },
+    tutorial: { enabled: true, step: 0 }, goal: 0, goalVer: 3, goalDone: [],
     pos: null, yaw: 0, created: Date.now(),
     meta: { shards: 0, runs: 1, perks: {}, best: { depth: 0, earned: 0 }, ach: {}, finds: {}, wert: {} },   // survives a restart with bonus
     bays: {}, bayMats: [...BAY_START], orders: [], orderDay: 0, nextOrder: 1, known: {},   // known: building pieces ever owned
@@ -95,8 +95,10 @@ export const DIG_SIZE = { radius: 1.2, depth: 2 };
 const STATION_REFUND = 1500; // price of the former transfer station
 const HEAVY_REFUND = 60;     // per metre: price of the former heavy-duty belt (90 €) minus the belt it became (30 €)
 const PROP_REFUND = 6;       // price of the former timber prop
+const GOALS_V2 = ['dig2', 'sell1', 'upgrade1', 'depth5', 'belt', 'pit', 'pick', 'depth35', 'depth80', 'hammer', 'depth150', 'pump', 'depth450', 'depth1000', 'tbm', 'core']; // order from 0.5.203 to 0.5.248
 export function normalizeState(s) {
-  const goalsOld = (s.goalVer || 0) < 2;      // saved before the goals rework (0.5.203)
+  const goalsOld = (s.goalVer || 0) < 3;      // saved before the last goals rework (0.5.203: version 2, 0.5.249: version 3)
+  const goalWas = s.goalVer === 2 ? GOALS_V2.slice(0, s.goal || 0).concat(s.goalDone || []) : [];
   const d = newState(s.seed, s.name);
   // before 0.5.82 belts and tracks were bought as 2 m pieces (curves: 90°, r = 2 m) – now the stock is in metres
   if (s.metres === undefined && s.items) {
@@ -128,6 +130,7 @@ export function normalizeState(s) {
   if (!s.toolUp) s.toolUp = {};
   if (s.stats.maxDepth === undefined) s.stats.maxDepth = 0;
   if (s.stats.beltPit === undefined) s.stats.beltPit = (s.stats.pitKg || 0) > 0 && beltMetres(s) >= 8 ? 1 : 0; // before 0.5.247 not recorded
+  if (s.stats.beltKg === undefined) s.stats.beltKg = s.stats.beltPit ? s.stats.pitKg || 0 : 0; // before 0.5.249 not recorded
   if (!s.meta.perks) s.meta.perks = {};
   if (!s.meta.ach) s.meta.ach = {};
   if (!s.meta.finds) s.meta.finds = {};
@@ -137,7 +140,12 @@ export function normalizeState(s) {
   for (const p of s.placed) s.known[p.t] = 1;
   if (!s.meta.best) s.meta.best = { depth: 0, earned: 0 };
   // goals were reworked in 0.5.203 (fewer, new order): everything already fulfilled counts as done, without a second reward
-  if (goalsOld) { s.goalDone = GOALS.filter((g) => g.check(s)).map((g) => g.id); s.goal = 0; s.goalVer = 2; }
+  // 0.5.249: more and smaller goals; whoever already had the belt goal is not sent back to the first steps
+  if (goalsOld) {
+    const had = new Set(goalWas), belt = GOALS.findIndex((g) => g.id === 'belt'), past = had.has('belt') || GOALS[belt].check(s);
+    s.goalDone = GOALS.filter((g, i) => had.has(g.id) || (past && i <= belt) || g.check(s)).map((g) => g.id); s.goal = 0; s.goalVer = 3;
+    while (s.goal < GOALS.length && s.goalDone.includes(GOALS[s.goal].id)) s.goal++;
+  }
   if (!s.goalDone) s.goalDone = [];
   // goals: older saves skip goals they already fulfil (no reward for those)
   while (s.goal < GOALS.length && GOALS[s.goal].check(s)) s.goal++;

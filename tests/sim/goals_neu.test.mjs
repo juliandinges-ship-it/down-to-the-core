@@ -1,47 +1,50 @@
-// 0.5.203: überarbeitete Zielliste (weniger Ziele, kleine Anfangsschritte, Trichter + Band früh)
+// 0.5.249: Ziele der ersten Stunde (Julian: Variante A) – kleine Schritte bis zum Band, kurze Texte, alte Spielstände
 import { check, done } from './_helpers.mjs';
 import { Game, newState, normalizeState } from '../../src/game/game.js';
 import { GOALS } from '../../src/data/catalog.js';
-const ids = GOALS.map((g) => g.id);
-check(GOALS.length <= 16, `höchstens 16 Ziele (jetzt ${GOALS.length})`);
-check(ids.slice(0, 5).join() === 'dig2,sell1,upgrade1,depth5,belt', 'Reihenfolge am Anfang: 2× graben, verkaufen, erster Kauf, 5 m, Band zur Annahme (' + ids.slice(0, 5) + ')');
-check(new Set(ids).size === ids.length, 'Ziel-IDs sind eindeutig');
-check(GOALS.every((g) => g.text.de && g.text.en && g.reward >= 0), 'alle Ziele haben deutschen und englischen Text');
-check(GOALS.find((g) => g.id === 'belt').reward >= 300, 'das Band zur Annahme zahlt mindestens 300 €');
-const s0 = newState(1); check(s0.goalVer === 2 && Array.isArray(s0.goalDone) && s0.goalDone.length === 0, 'neuer Spielstand: Zielversion 2, nichts erledigt');
-check(GOALS.every((g) => { try { return typeof g.check(s0) === 'boolean'; } catch (e) { return false; } }), 'jede Zielprüfung läuft auf einem leeren Spielstand');
+import { TIPS } from '../../src/data/tips.js';
+const ids = GOALS.map((g) => g.id), G = (id) => GOALS.find((g) => g.id === id);
+check(ids.slice(0, 11).join() === 'dig2,sell1,upgrade1,skill1,bucket2,trowel,sold200,barrow,build1,belt,belt1000', 'Reihenfolge der ersten Stunde: ' + ids.slice(0, 11));
+check([2, 3, 4, 5, 6, 10, 15, 25, 10, 200, 300].every((v, i) => GOALS[i].reward === v), 'Belohnungen wie in Variante A');
+check(new Set(ids).size === ids.length && !ids.includes('depth5'), 'Ziel-IDs sind eindeutig, „5 m tief“ gibt es nicht mehr');
+const len = (x) => x.replace(/\{k:\w+\}/g, 'E').length;
+check(GOALS.every((g) => g.text.de && g.text.en && g.reward >= 0 && len(g.text.de) <= 90 && len(g.text.en) <= 90), 'alle Texte deutsch und englisch, höchstens 90 Zeichen');
+const r = GOALS.slice(11, -1).map((g) => g.reward); check(G('depth35').reward >= 400 && G('depth1000').reward > G('depth450').reward && r.every((v) => v >= 150), 'nach dem Band spürbare Belohnungen');
+check(TIPS.some((x) => x.id === 'erstesband'), 'Anleitung zum ersten Band steht im Handbuch');
+const s0 = newState(1); check(s0.goalVer === 3 && s0.goalDone.length === 0, 'neuer Spielstand: Zielversion 3, nichts erledigt');
+check(GOALS.every((g) => g.check(s0) === false), 'auf einem leeren Spielstand ist jedes Ziel offen');
 
-// Spielverlauf vom ersten Schlag bis zum Kauf
+// Spielverlauf bis zum Band
 const s = newState(1), g = new Game(s, { insideProperty: () => true, materialAt: () => 'erde', dig: () => true, depthAt: () => 1 });
-const ev = []; g.on((e) => { if (e.type === 'goal') ev.push(e.goal.id); });
-s.minute = 10 * 60;
+const ev = []; g.on((e) => { if (e.type === 'goal') ev.push(e.goal.id); }); s.minute = 10 * 60;
 const hit = () => { g.digCooldown = 0; s.stamina = 100; g.dispatch({ type: 'dig', x: 0, y: -1, z: 0 }); g.tutorialCheck(); };
+const act = (cmd) => { const q = g.dispatch(cmd); g.tutorialCheck(); return q; };
 hit(); check(s.goal === 0 && s.money === 0, 'ein Schlag reicht noch nicht');
-hit(); check(ev[0] === 'dig2' && s.money === 2, 'zweiter Schlag: Ziel erfüllt, +2 €');
-g.dispatch({ type: 'sell' }); g.tutorialCheck(); check(ev.includes('sell1') && s.money >= 5, 'erste Ladung verkauft: +3 € (Geld ' + s.money.toFixed(2) + ')');
-check(s.money >= 4, 'das Geld reicht für den ersten kleinen Eimer (4 €)');
-const r = g.dispatch({ type: 'buyContainer', id: 'eimer_klein' }); g.tutorialCheck();
-check(r.ok && ev.includes('upgrade1'), 'Eimer gekauft: Ziel „erster Kauf“ erfüllt');
-// Band zur Annahme (ohne Trichter): ein kurzes Stück zählt nicht, erst ab 12 m
-s.stats.maxDepth = 6; s.placed.push({ t: 'band', x: 1, y: 0, z: 0, len: 4 }); let m0 = s.money; g.tutorialCheck();
-check(ev.includes('depth5') && !ev.includes('belt') && Math.abs(s.money - m0 - 8) < 1e-6, 'ein 4-m-Stück Band zählt noch nicht (nur die 5 m zahlen +8 €)');
-s.placed.push({ t: 'band', x: 5, y: 0, z: 0, len: 10 }); m0 = s.money; g.tutorialCheck();
-s.stats.pitKg = 12; s.placed.push({ t: 'trichter', x: 9, y: 0, z: 0 }); g.tutorialCheck();
-check(!ev.includes('belt'), 'loses Band, Trichter und ein Eimer in der Annahme reichen nicht (0.5.247)');
-s.stats.beltPit = 1; m0 = s.money; g.tutorialCheck();
-check(ev.includes('belt') && Math.abs(s.money - m0 - 500) < 1e-6, 'das Band liefert in die Annahme: +300 € und gleich das nächste Ziel (+200 €)');
-check(['spitzhacke', 'spitzhacke_plus'].every((id) => GOALS.find((q) => q.id === 'pick').check({ tools: [id] })), 'Ziel Spitzhacke zählt auch die verbesserte');
-check(['presslufthammer', 'bohrmaschine', 'thermobohrer'].every((id) => GOALS.find((q) => q.id === 'hammer').check({ tools: [id] })), 'Ziel Presslufthammer zählt auch Bohrer');
+hit(); check(ev[0] === 'dig2' && s.money === 2, 'zweiter Schlag: +2 €');
+act({ type: 'sell' }); check(ev.includes('sell1') && s.money >= 5, 'erste Ladung verkauft: +3 €');
+check(act({ type: 'buyContainer', id: 'eimer_klein' }).ok && ev.includes('upgrade1'), 'das Geld reicht für den ersten Eimer');
+check(s.money >= 5, 'danach reicht es sofort für die Fähigkeit Kraft (' + s.money.toFixed(2) + ' €)');
+check(act({ type: 'buySkill', id: 'kraft' }).ok && ev.includes('skill1'), 'Fähigkeit gelernt: +5 €');
+s.money = 500; act({ type: 'buyContainer', id: 'eimer_gross' }); act({ type: 'buyTool', id: 'gartenschaufel' }); check(ev.includes('bucket2') && ev.includes('trowel'), 'großer Eimer und Gartenschaufel zählen');
+s.stats.soldKg = 200; g.tutorialCheck(); act({ type: 'buyContainer', id: 'schubkarre' }); check(ev.includes('sold200') && ev.includes('barrow') && !ev.includes('build1'), '200 kg und Schubkarre zählen, Baumodus noch offen');
+s.stats.build = 1; g.tutorialCheck(); check(ev.at(-1) === 'build1', 'Baumodus geöffnet');
+s.placed.push({ t: 'band', x: 5, y: 0, z: 0, len: 14 }); s.stats.pitKg = 12; g.tutorialCheck(); check(!ev.includes('belt'), 'loses Band und ein Eimer in der Annahme reichen nicht');
+let m0 = s.money; s.stats.beltPit = 1; s.stats.beltKg = 30; g.tutorialCheck(); check(ev.includes('belt') && !ev.includes('belt1000') && Math.abs(s.money - m0 - 200) < 1e-6, 'das Band liefert: +200 €');
+m0 = s.money; s.stats.beltKg = 1000; g.tutorialCheck(); check(ev.includes('belt1000') && Math.abs(s.money - m0 - 300) < 1e-6, '1.000 kg über das Band: +300 €');
+// wer die Schubkarre auslässt und gleich ein Band baut, bleibt nicht hängen
+check(G('barrow').check({ conts: [], stats: { beltPit: 1 } }) && G('bucket2').check({ conts: [], stats: { beltPit: 1 } }), 'mit fertigem Band sind Eimer und Schubkarre kein Muss mehr');
+check(['spitzhacke', 'spitzhacke_plus'].every((id) => G('pick').check({ tools: [id] })) && ['presslufthammer', 'bohrmaschine', 'thermobohrer'].every((id) => G('hammer').check({ tools: [id] })), 'besseres Werkzeug zählt mit');
+check(G('sole').check({ shafts: [{ soles: [40] }] }) && !G('sole').check({ shafts: [{ soles: [] }] }), 'erste Sohle');
 
-// alter Spielstand: nichts doppelt belohnen, Fortschritt neu bestimmen
-const old = newState(2); old.goalVer = undefined; delete old.goalDone; old.goal = 9; old.money = 123;
-old.tools = ['haende', 'loeffel', 'spaten', 'spitzhacke']; old.containers = ['haende', 'eimer_klein', 'schubkarre']; old.stats.dugKg = 500; old.stats.soldKg = 400; old.stats.maxDepth = 40;
-old.placed.push({ t: 'trichter', x: 0, y: 0, z: 0 }, { t: 'band', x: 1, y: 0, z: 0, len: 14 }); old.stats.pitKg = 10; delete old.stats.beltPit;
-normalizeState(old);
-check(old.goalVer === 2 && old.goalDone.includes('belt') && old.goalDone.includes('pick'), 'alter Spielstand: erfüllte Ziele (auch spätere) sind erledigt');
-check(GOALS[old.goal].id === 'depth80', 'alter Spielstand startet beim ersten offenen Ziel (' + GOALS[old.goal].id + ')');
-const go = new Game(old, { insideProperty: () => true, materialAt: () => 'erde', dig: () => true, depthAt: () => 1 }); go.goalCheck();
-check(old.money === 123, 'alter Spielstand bekommt keine Belohnung nachträglich (Geld ' + old.money + ')');
-// Speichern und Laden verliert die Zielliste nicht
-const copy = JSON.parse(JSON.stringify(old)); normalizeState(copy); check(copy.goal === old.goal && copy.goalDone.length === old.goalDone.length, 'Speichern/Laden behält Ziel-Fortschritt');
+// alte Spielstände (Version 2, Reihenfolge bis 0.5.248): nichts doppelt bezahlt, kein Rücksprung an den Anfang
+const load = (goal, f) => { const o = newState(2); o.goalVer = 2; o.goal = goal; o.goalDone = []; o.money = 123; delete o.stats.beltKg; f(o); normalizeState(o); new Game(o, { insideProperty: () => true, materialAt: () => 'erde', dig: () => true, depthAt: () => 1 }).goalCheck(); return o; };
+const a = load(8, (o) => { o.tools = ['haende', 'spaten', 'spitzhacke']; o.stats.maxDepth = 40; o.stats.soldKg = 4000; o.stats.pitKg = 3500; o.stats.beltPit = 1; o.placed.push({ t: 'band', x: 1, y: 0, z: 0, len: 14 }); });
+check(GOALS[a.goal].id === 'lift' && a.money === 123 && a.goalVer === 3, 'Spielstand mit Band: weiter beim ersten neuen offenen Ziel, ohne Nachzahlung (' + GOALS[a.goal].id + ')');
+const b = load(8, (o) => { o.tools = ['haende', 'spitzhacke']; o.stats.maxDepth = 40; }); // Band wieder abgebaut
+check(b.goalDone.includes('belt') && b.goalDone.includes('skill1') && b.goal > ids.indexOf('belt') && b.money === 123, 'Band wieder abgebaut: kein Rücksprung');
+const c = load(3, (o) => { o.tools = ['haende', 'kinderschaufel']; o.stats.soldKg = 60; o.stats.hits = 9; o.conts.push({ uid: 9, id: 'eimer_klein', where: 'hand', load: {} }); });
+check(GOALS[c.goal].id === 'skill1' && c.money === 123, 'wer bei „5 m tief“ stand, ist jetzt bei der ersten Fähigkeit');
+const d = load(15, (o) => { o.stats.maxDepth = 2900; o.shafts = [{ soles: [40] }]; o.stats.soldKg = 1e6; }); check(!d.goalDone.includes('core') && d.goalDone.includes('tbm') && d.goalDone.includes('sole') && d.money === 123, 'später Spielstand: Erreichtes ist abgehakt');
+const copy = JSON.parse(JSON.stringify(a)); normalizeState(copy); check(copy.goal === a.goal && copy.goalDone.length === a.goalDone.length, 'Speichern und Laden behält den Fortschritt');
+const v1 = newState(3); v1.goalVer = undefined; delete v1.goalDone; v1.goal = 9; v1.stats.soldKg = 5; normalizeState(v1); check(v1.goalVer === 3 && v1.goalDone.includes('sell1'), 'sehr alte Spielstände werden auch umgestellt');
 done();

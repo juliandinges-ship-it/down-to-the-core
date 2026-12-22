@@ -487,7 +487,7 @@ export class Logistics {
       this.sellT = 0;
       let kg = 0;
       for (const st of nodes) if (st.t === 'abwurf') kg += autoSell(this.game, st.load);
-      if (kg > 0) { s.stats.pitKg = r3((s.stats.pitKg || 0) + kg); if (this.beltFed) s.stats.beltPit = 1; this.beltFed = false; this.game.goalCheck(); } // beltPit: a belt really delivers here (goal 5)
+      if (kg > 0) { s.stats.pitKg = r3((s.stats.pitKg || 0) + kg); if (this.beltFed) { s.stats.beltPit = 1; s.stats.beltKg = r3((s.stats.beltKg || 0) + kg); } this.beltFed = false; this.game.goalCheck(); } // beltPit: a belt really delivers here (goal 5)
     }
   }
 
