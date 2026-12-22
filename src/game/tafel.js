@@ -1,0 +1,14 @@
+// 0.5.236: what the board next to the buyer's scale shows (pure data, no rendering): prices of everything found so far and the open orders.
+import { MATERIALS } from '../data/catalog.js';
+const START = ['erde', 'lehm', 'feldstein'];
+export const BOARD_MAX = 24; // rows (2 columns of 12); more finds: the cheapest ones make room, ordered materials always stay
+export function boardData(game) {
+  const s = game.s, found = s.stats.found || {}, want = new Set(s.orders.map((o) => o.mat));
+  let ids = Object.keys(MATERIALS).filter((m) => MATERIALS[m].price > 0 && (START.includes(m) || found[m]));
+  for (const m of want) if (!ids.includes(m)) ids.push(m);
+  if (ids.length > BOARD_MAX) { const keep = new Set([...ids].sort((a, b) => (want.has(b) - want.has(a)) || MATERIALS[b].price - MATERIALS[a].price).slice(0, BOARD_MAX)); ids = ids.filter((m) => keep.has(m)); }
+  return { prices: ids.map((m) => ({ mat: m, price: game.sellPrice(m), want: want.has(m) })), orders: s.orders.slice(0, 3).map((o) => ({ mat: o.mat, kg: o.kg, done: o.done, reward: o.reward, left: o.until - s.day })), day: s.day };
+}
+export const boardKey = (d, lang) => lang + d.day + d.prices.map((p) => p.mat + p.price).join() + d.orders.map((o) => o.mat + o.kg + '/' + Math.floor(o.done) + '/' + o.left).join();
+// what one press of E at the scale would bring
+export function scaleOffer(game, near) { let kg = 0, eur = 0; for (const L of game.sellLoads(near)) for (const m in L) { kg += L[m]; eur += L[m] * game.sellPrice(m); } return { kg, eur }; }

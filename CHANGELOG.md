@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.236 – Tafel an der Waage, Verkauf mit einem Druck auf E
+- **Verkauf direkt mit E:** Auf der Waage verkauft E sofort alles Getragene samt Behältern und Loren daneben, ohne Fenster. Hinweiszeile und Waage zeigen vorher Gewicht und Betrag.
+- **Preis- und Auftragstafel** neben der Waage: Preise aller gefundenen Rohstoffe (höchstens 24, gesuchte bleiben immer stehen, gelb markiert), dazu die Aufträge mit Fortschritt, Frist und Bonus. Wird nur neu gemalt, wenn sich etwas ändert.
+- Der Bauzaun daneben steht 70 cm weiter links.
+- Code: `src/game/tafel.js`, `src/render/tafel.js`; Test: `tests/sim/tafel.test.mjs`. Das alte Ankaufsfenster (`openBuyer`) ist entfernt.
+
 ### 0.5.235 – Schaufelradbagger: größeres Rad, höhere Schichten
 - **Schaufelrad 1,5-mal so groß** (Variante A): SR 45 von 2,8 auf 4,2 m, SR 100 von 3,8 auf 5,7 m Durchmesser, 10 bzw. 12 Schaufeln.
 - **Höhere Schichten:** SR 45 von 1,6 auf 2,0 m, SR 100 von 2,2 auf 2,8 m. Fördermenge (45 / 100 kg/s), Strom, Preis und 80 € je Meter Grubenband bleiben gleich.

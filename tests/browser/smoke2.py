@@ -29,7 +29,7 @@ async def main():
           d.openShop(); const n1=document.querySelectorAll('.panel .scard:not(.lock)').length; document.querySelectorAll('.panel .scard .buy')[1]?.click();
           const t1=d.state.tool; document.querySelectorAll('.shoptabs button')[1].click(); const n2=document.querySelectorAll('.panel .scard:not(.lock)').length;
           document.querySelectorAll('.panel .scard .buy')[1]?.click(); document.querySelectorAll('.shoptabs button')[2].click(); document.querySelectorAll('.panel .scard .buy')[2]?.click();
-          d.ui.close(); d.openBuyer(); const n3=document.querySelectorAll('.panel .scard:not(.lock)').length; document.querySelector('.foot button').click(); const m=d.state.money;
+          d.ui.close(); const n3=0; d.act({type:'sell'}); const m=d.state.money;
           d.ui.close(); d.state.money=500; d.openShop(); document.querySelectorAll('.shoptabs button')[2].click(); const nb=document.querySelectorAll('.panel .scard:not(.lock)').length; document.querySelectorAll('.panel .scard .buy')[0]?.click(); document.querySelectorAll('.panel .scard .buy')[0]?.click(); document.querySelectorAll('.shoptabs button')[1].click(); document.querySelectorAll('.panel .scard .buy')[3]?.click(); document.querySelectorAll('.shoptabs button')[0].click(); const lastBtn=[...document.querySelectorAll('.panel .scard .buy')].pop(); lastBtn?.click(); window.__b=[nb, d.state.items.leiter, JSON.stringify(d.state.containers), JSON.stringify(d.state.gear)];
           d.ui.close(); d.openMenu(); const n4=document.querySelectorAll('.settings [data-k]').length; d.ui.close();
           return [window.__b, n1,t1,n2,n3,m,JSON.stringify(d.state.containers),JSON.stringify(d.state.skills),n4]; }''')

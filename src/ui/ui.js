@@ -367,30 +367,6 @@ export class UI {
     this.openPanel('shop', cat ? L('Baumenü · Katalog', 'Build menu · catalog') : t('shop'), '', build, () => { removeEventListener('keydown', keyH, true); onClose && onClose(); });
   }
 
-  openBuyer(game, act, onClose, nearFn) {
-    this.openPanel('buyer', t('buyer'), t('buyerOpen'), (b) => {
-      const sum = {};
-      for (const L of game.sellLoads(nearFn ? nearFn() : [])) for (const m in L) sum[m] = (sum[m] || 0) + L[m];
-      const mats = Object.keys(sum).filter((m) => sum[m] > 0);
-      if (!mats.length) { b.appendChild(h('p', 'empty', t('nothingCarried'))); }
-      let total = 0;
-      const list = h('div', 'items'); b.appendChild(list);
-      for (const m of mats) {
-        const p = game.sellPrice(m), sub = sum[m] * p; total += sub;
-        const r = h('div', 'item');
-        r.innerHTML = `<div class="ico">${icon(m)}</div><div class="info"><div class="nm">${tn(MATERIALS[m].name)}</div><div class="st">${kg(sum[m])} × ${p.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 3 })} ${t('pricePerKg')}</div></div><div class="pr">${eur(sub)}</div>`;
-        list.appendChild(r);
-      }
-      const od = h('div', 'ovsec'); od.innerHTML = `<h3>${getLang() === 'de' ? 'Aufträge' : 'Orders'}</h3>${this.ordersHtml(game)}`; b.appendChild(od);
-      const prices = h('div', 'prices', Object.keys(MATERIALS).filter((m) => MATERIALS[m].price > 0 && (['erde', 'lehm', 'feldstein'].includes(m) || (game.s.stats.found || {})[m])).map((m) => `${tn(MATERIALS[m].name)} ${game.sellPrice(m).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 3 })} €/kg`).join(' · '));
-      b.appendChild(prices);
-      const foot = h('div', 'foot');
-      foot.innerHTML = `<div>${t('total')}: <b>${eur(total)}</b></div>`;
-      const bt = h('button', 'buy big', t('sellAll')); bt.disabled = !mats.length; bt.onclick = () => act({ type: 'sell' });
-      foot.appendChild(bt); b.appendChild(foot);
-    }, onClose);
-  }
-
   // ---------- menus ----------
   // start screen: 3 save slots (load / new / export / delete), import from file
   // main menu (0.5.115): main view + sub views (saves, achievements, settings, credits); view = 'main' | 'slots' | 'ach' | 'settings' | 'credits'

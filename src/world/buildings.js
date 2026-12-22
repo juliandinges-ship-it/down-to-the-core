@@ -6,6 +6,7 @@ import { buildTool, buildPlaceable, buildWheelbarrow } from '../render/models.js
 import { place, hasModel } from '../render/library.js';
 import { LAYOUT } from './generator.js';
 import { SKILLS } from '../data/catalog.js';
+import { buildBoard, BOARD_POS } from '../render/tafel.js';
 
 const ROOTS = [];
 function root(scene, name, x, y, z, rot) {
@@ -223,7 +224,7 @@ export function buildWorldBuildings(scene, gen, lights) {
   }
 
   // ---------------- Rohstoffankauf (0.5.184: Industriehalle, Stahlbau mit dunklen Paneelen, Oberlichtband, Sektionaltor, Silos) ----------------
-  let scaleScreen = null;
+  let scaleScreen = null, board = null;
   {
     const L = LAYOUT.buyer, y = gen.height(L.x, L.z);
     const r = root(scene, 'buyer', L.x, y, L.z, L.rot);
@@ -272,6 +273,9 @@ export function buildWorldBuildings(scene, gen, lights) {
       plane('scaleDisp', 0.78, 0.4, r, [0.6, 1.75, 10.5], scrMat, [0, Math.PI, 0]);
     }
     scaleScreen = scr;
+    // 0.5.236: prices and orders on a board next to the scale (the window at the counter is gone)
+    board = buildBoard(scene, r, m.steelDark);
+    for (const q of [-1, 1]) { const px = BOARD_POS.x + Math.cos(BOARD_POS.rot) * q * BOARD_POS.post, pz = BOARD_POS.z - Math.sin(BOARD_POS.rot) * q * BOARD_POS.post; colliders.push(aabb(r, px - 0.12, px + 0.12, pz - 0.12, pz + 0.12, 3.3)); }
     // material bays with heaps
     const heaps = [m.dirtHeap, m.clayHeap, m.gravelHeap];
     for (let b = 0; b < 3; b++) {
@@ -295,7 +299,7 @@ export function buildWorldBuildings(scene, gen, lights) {
     prop('deko_fass', r, 6.75, 6.0, 0, 0.3, 0.3, 0.9);
     prop('deko_palette', r, 6.4, 8.6, 0, 0.6, 0.4, 0.15);
     prop('deko_holzkiste', r, 6.4, 8.6, 0, 0, 0, 1, 0.144);
-    prop('deko_bauzaun', r, -8.6, 10.6, 0, 1.8, 0.3, 2);
+    prop('deko_bauzaun', r, -9.3, 10.6, 0, 1.8, 0.3, 2);
     // office container
     box('office', 3.0, 2.6, 2.4, r, [8.0, 1.45, 4.5], m.corrDark);
     box('officeWin', 1.4, 0.8, 0.05, r, [8.0, 1.7, 5.72], m.window, null, false);
@@ -360,5 +364,5 @@ export function buildWorldBuildings(scene, gen, lights) {
     console.info('buildings merged', st);
   } catch (e) { console.warn('merge failed', e); }
   const wares = shopWaresWorld(gen.height(LAYOUT.shop.x, LAYOUT.shop.z));
-  return { colliders, interact, scaleScreen, wares };
+  return { colliders, interact, scaleScreen, board, wares };
 }

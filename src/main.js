@@ -33,6 +33,7 @@ import { skipDarkLights, drawOrder } from './render/spar.js';
 import { boardDeck, nearLadder } from './render/sraddeck.js';
 import { findClimb, climbDown, CLIMB } from './game/ladderclimb.js';
 import { Game, newState, normalizeState, prestigeState } from './game/game.js';
+import { boardData, boardKey, scaleOffer } from './game/tafel.js';
 import { carve, pitDepth, isSrad, liftSpot, liftEnds, liftPath, safeSpot } from './game/srad.js';
 import { migrateLocal, listSlots, loadSlot, saveSlot, deleteSlot, exportSlot, importFile, lastSlot, SLOTS } from './core/storage.js';
 import { TOOLS, MATERIALS, PLACEABLES, CONTAINERS, GOALS, regionAt, REGIONS, LOOSE, toolScoops } from './data/catalog.js';
@@ -545,7 +546,7 @@ async function buildGame(state) {
     else game.dispatch(cmd);
     ui.refresh();
   };
-  window.__dttc = { game, heapViews, ui, act, ctrl, camera, vm, terrain, setView: (m) => setView(m), openShop: () => ui.openShop(game, act, relockAfterClose), openBuyer: () => ui.openBuyer(game, act, relockAfterClose, scaleNear), openMenu: () => openMenu(), state, rails, builder, grid, save: (q) => doSave(q), overview: () => openOverview(), map: () => openMap(), report: () => buildReport(), perfTest: () => startPerfTest(), perfResult: () => ({ lastPerf, perfRun }), camera, input, handbook: () => openHandbook(), tips: () => ({ seen: [...seenTips], queue: tipQueue.slice() }) };
+  window.__dttc = { game, heapViews, ui, act, ctrl, camera, vm, terrain, setView: (m) => setView(m), openShop: () => ui.openShop(game, act, relockAfterClose), openMenu: () => openMenu(), state, rails, builder, grid, save: (q) => doSave(q), overview: () => openOverview(), map: () => openMap(), report: () => buildReport(), perfTest: () => startPerfTest(), perfResult: () => ({ lastPerf, perfRun }), camera, input, handbook: () => openHandbook(), tips: () => ({ seen: [...seenTips], queue: tipQueue.slice() }) };
 
   // interaction & menus
   let menuOpen = false;
@@ -671,7 +672,7 @@ async function buildGame(state) {
   let curScale = q.scale(), dynT = 0, slowT = 0, fastT = 0, lastUpFps = 0, upCheck = 0, noGainT = 0, sharpT = 0, sharpFps = 0, lowT = 0;
   let perf = null;
   if (DEV) { try { perf = new BABYLON.SceneInstrumentation(scene); perf.captureFrameTime = true; perf.captureRenderTime = true; perf.captureActiveMeshesEvaluationTime = true; } catch (e) { perf = null; } }
-  let time = 0, hudT = 0, fpsT = 0, saveT = 0, stepAcc = 0, regenDelay = 0, envT = 0, lastDay = -1, scaleT = 0, aim = null, failT = 0;
+  let time = 0, hudT = 0, fpsT = 0, saveT = 0, stepAcc = 0, regenDelay = 0, envT = 0, lastDay = -1, scaleT = 0, scaleKey = '', boardSeen = '', aim = null, failT = 0;
   const ctx = {
     setShadows,
     dispose() {
@@ -1203,7 +1204,8 @@ async function buildGame(state) {
     if (onLift || ez || callLift || genI >= 0 || tbmI >= 0 || railAct || sortI >= 0 || sradI >= 0 || ridePrio || dumpI !== -1 || gateI >= 0 || pourC || takeC) { /* lift / generator / TBM / railway prompts only */ }
     else if (nearPile) pr.push([K('interact'), settings.lang === 'en' ? 'Pick up load' : 'Ladung aufsammeln']);
     else if (look && look.can) pr.push([K('interact'), `${look.inf.name} ${settings.lang === 'en' ? 'buy' : 'kaufen'}`]);
-    else if (near) pr.push([K('interact'), near.id === 'shop' ? t('shop') : near.id === 'buyer' ? t('buyer') : t('houseAction')]);
+    else if (near && near.id === 'buyer') { const o = scaleOffer(game, scaleNear()); pr.push(o.kg > 0.001 ? [K('interact'), `${t('sellAll')} (${fmtKg(o.kg)} → ${eur(o.eur)})`] : ['ℹ', t('scaleEmpty')]); }
+    else if (near) pr.push([K('interact'), near.id === 'shop' ? t('shop') : t('houseAction')]);
     const heldNow = game.held();
     if (heldNow) pr.push([K('container'), `${contName(heldNow)} ${t('putDownShort')}`]);
     else if (nearCont) pr.push([K('container'), `${contName(nearCont)} ${t('take').toLowerCase()} · ${game.loadOf(nearCont.load).toFixed(1)} / ${game.capOf(nearCont).toFixed(0)} kg`]);
@@ -1283,9 +1285,9 @@ async function buildGame(state) {
       if (nearPile) { game.dispatch({ type: 'pickup', items: nearPile.items }); nearPile.mesh.dispose(); piles.splice(piles.indexOf(nearPile), 1); ui.toast(t('pickup'), 'good'); }
       else if (look && look.can) { const m0 = s.money; act({ ...look.inf.cmd }); if (s.money < m0) { sfx.click(); ui.toast(`${look.inf.label || look.inf.name} ${settings.lang === 'en' ? 'bought' : 'gekauft'}`, 'good'); } }
       else if (near && near.id === 'shop') { ui.openShop(game, act, relockAfterClose); input.unlock(); }
-      else if (near && near.id === 'buyer') { ui.openBuyer(game, act, relockAfterClose, scaleNear); input.unlock(); }
+      else if (near && near.id === 'buyer') act({ type: 'sell' }); // 0.5.236: at once, without a window
       else if (near && near.id === 'save') doSave();
-    } else if (!playing && ui.isOpen() && (ui.panel.kind === 'shop' || ui.panel.kind === 'buyer') && input.hitAction('interact')) ui.close();
+    } else if (!playing && ui.isOpen() && ui.panel.kind === 'shop' && input.hitAction('interact')) ui.close();
     else if (!playing && ui.isOpen() && ((ui.panel.kind === 'overview' && input.hitAction('inventory')) || (ui.panel.kind === 'minemap' && input.hitAction('map')) || (ui.panel.kind === 'handbook' && input.hitAction('handbook'))) && performance.now() - (ui.openedAt || 0) > 250) ui.close();
 
     // --- character animation & held items ---
@@ -1357,8 +1359,10 @@ async function buildGame(state) {
     scaleT -= dt;
     if (scaleT <= 0 && B.scaleScreen) {
       scaleT = 0.25;
-      const onScale = near && near.id === 'buyer';
-      B.scaleScreen.drawText(onScale ? game.sellLoads(scaleNear()).reduce((a, L) => a + game.loadOf(L), 0).toFixed(2) + ' kg' : '0.00 kg', 18, 84, 'bold 56px monospace', '#7dff9a', '#061008', true, true);
+      const o = near && near.id === 'buyer' ? scaleOffer(game, scaleNear()) : { kg: 0, eur: 0 }, key = o.kg.toFixed(2) + o.eur.toFixed(2);
+      if (key !== scaleKey) { scaleKey = key; B.scaleScreen.drawText(o.kg.toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' kg', 14, 56, 'bold 46px monospace', '#7dff9a', '#061008', true, false); B.scaleScreen.drawText(eur(o.eur), 14, 112, 'bold 40px monospace', '#ffd27a', null, true, true); }
+      // price and order board: painted anew only when something on it has changed and somebody is there to see it
+      if (B.board && Math.hypot(ctrl.x - LAYOUT.buyerScale.x, ctrl.z - LAYOUT.buyerScale.z) < 60) { const d = boardData(game), k = boardKey(d, settings.lang); if (k !== boardSeen) { boardSeen = k; B.board.draw(d, settings.lang); } }
     }
     // dynamic resolution: keep ~45+ FPS by lowering render resolution a little when needed
     dynT -= dt;
