@@ -20,7 +20,7 @@ import { VERSION, BUILD_TIME } from './version.js';
 import { initGeo } from './render/geo.js';
 import * as TX from './render/textures.js';
 import { buildCharacter, animate, setTool, setBucket, updateBucket, startDig } from './player/character.js';
-import { Controller } from './player/controller.js';
+import { Controller, BARROW_LIFT } from './player/controller.js';
 import { loadSkinned, SkinnedRig } from './player/skinned.js';
 import { ShoulderCamera } from './player/camera.js';
 import { ViewModel, toolKind } from './player/viewmodel.js';
@@ -32,7 +32,7 @@ import { makeShadowFilter } from './render/schatten.js';
 import { skipDarkLights, drawOrder } from './render/spar.js';
 import { boardDeck, nearLadder } from './render/sraddeck.js';
 import { findClimb, climbDown, CLIMB } from './game/ladderclimb.js';
-import { inCage, atLanding, sendCage, tickCages, cageY, shaftFloors } from './game/schacht.js';
+import { barrowInCage, inCage, atLanding, sendCage, tickCages, cageY, shaftFloors } from './game/schacht.js';
 import { Game, newState, normalizeState, prestigeState } from './game/game.js';
 import { shopFloors, nearShopFloor } from './world/laden.js';
 import { scaleFloors, nearScale, onScale } from './world/waage.js';
@@ -537,6 +537,7 @@ async function buildGame(state) {
   let flashlight = false;
   game.on((ev) => {
     if (ev.type === 'placed') { builder.onPlaced(ev.p); sfx.click(); }
+    if (ev.type === 'ladderUp') { builder.onLadderUp(ev.index); sfx.click(); }
     if (ev.type === 'autoSold') { autoSoldAcc += ev.total; }
     if (ev.type === 'hopperFull') { ui.toast(ev.t === 'lager' ? t('siloFull') : ev.shut ? t('hopperFullShut') : t('hopperFull'), 'bad'); }
     if (ev.type === 'refueled') { ui.toast(`${t('refuel')}: +${fmtKg(ev.kg)} → ${fmtKg(ev.fuel)}`, 'good'); sfx.click(); }
@@ -785,10 +786,10 @@ async function buildGame(state) {
     if (ctrl.crouch) speed = Math.min(speed, 1.6 * game.speedMul());
     if (pushCart) speed = Math.min(speed, (rig.skinned ? 1.5 : 3.0) * game.speedMul());
     const barrowHeld = game.holdingBarrow();
-    ctrl.maxStep = barrowHeld ? 0.22 : 0.5;
+    ctrl.maxStep = 0.5; // (0.5.248: the same with the wheelbarrow – it gets you out of trenches up to about 1.4 m)
     // the wheelbarrow you push has its own footprint in front of you
     const heldB = barrowHeld && !rig.barrowAnim ? game.held() : null, bsize = heldB ? BARROW[(CONTAINERS.find((c) => c.id === heldB.id) || {}).barrow] : null;
-    ctrl.barrow = bsize ? { hw: bsize.hit[0], z0: bsize.hit[1], z1: bsize.hit[2], d: 0.98, fx: sy, fz: cy } : null;
+    ctrl.barrow = bsize ? { hw: bsize.hit[0], z0: bsize.hit[1], z1: bsize.hit[2], d: 0.98, fx: sy, fz: cy, lift: BARROW_LIFT } : null;
     // ladders: one press of E takes you all the way up or down (see game/ladderclimb.js)
     if (climb && !s.placed.includes(climb.ladder.p)) climb = null; // taken down under you: you drop
     if (climb) { mx = 0; mz = 0; climb.t += dt; }
@@ -812,7 +813,7 @@ async function buildGame(state) {
     builder.animateBelts(dt, logi.flow, lumpMat);
     builder.tickEimer(dt, eimerCmd.o, eimerCmd.dir, s.stamina);
     builder.tickFans(dt);
-    if (playing || !ui.isOpen()) { for (const sh of tickCages(s.shafts, dt)) if (Math.hypot(sh.x - ctrl.x, sh.z - ctrl.z) < 20) sfx.liftClunk(); }
+    if (playing || !ui.isOpen()) { for (const sh of tickCages(s.shafts, dt, s.conts)) if (Math.hypot(sh.x - ctrl.x, sh.z - ctrl.z) < 20) sfx.liftClunk(); }
     if (eimerCmd.dir > 0 && eimerCmd.o && !eimerCmd.o.eimer.p.el && eimerCmd.o.eimer.moving) { s.stamina = Math.max(0, s.stamina - 3 * dt); regenDelay = 0.6; }
     ctrl.floors = builder.tickLifts(dt, ctrl); ctrl.floors.push(...trackFloors(s.placed, ctrl.x, ctrl.y, ctrl.z), ...shaftFloors(s.shafts, ctrl.x, ctrl.y, ctrl.z)); builder.eye = ctrl; builder.syncShafts(ctrl.x, ctrl.y, ctrl.z); if (nearScale(ctrl.x, ctrl.z)) ctrl.floors.push(...scaleFloors(B.buyerY)); if (nearShopFloor(ctrl.x, ctrl.z)) ctrl.floors.push(...shopFloors(B.shopY)); contViews.floors = ctrl.floors; // (tracks are walkable like a path)
     if (builder.moving !== liftWasMoving) { sfx.liftClunk(); liftWasMoving = builder.moving; }
@@ -937,7 +938,7 @@ async function buildGame(state) {
           if (r === 'start') sfx.click();
           else if (r === 'place') { const res = game.dispatch({ type: 'place', ...builder.target }); if (res.ok) { builder.bechFoot = null; sfx.click(); } else { ui.toast(t('fail_' + res.reason) || '', 'bad'); sfx.error(); } }
           else { ui.toast(t('fail_' + builder.reason) || '', 'bad'); sfx.error(); }
-        } else if (builder.valid) game.dispatch({ type: 'place', ...builder.target });
+        } else if (builder.valid) game.dispatch(builder.target.extend !== undefined ? { type: 'ladderUp', index: builder.target.extend, k: builder.target.k } : { type: 'place', ...builder.target });
         else { ui.toast(t('fail_' + builder.reason) || '', 'bad'); sfx.error(); }
       }
       if (playing && (builder.route || builder.bechFoot || builder.moving) && (input.rightHit || input.hitAction('action2'))) { builder.cancelRoute(); sfx.click(); }
@@ -959,9 +960,10 @@ async function buildGame(state) {
       const hov = hp ? `<span class="help"><b>${K('pickup')}</b> ${tn(PLACEABLES.find((x) => x.id === hp.t).name)} ${t('pickUpHint').replace(/^X: ?/, '')}${lineable ? ` · <b>${K('sprint')}+${K('pickup')}</b> ${t('removeLine')}` : ''}</span>` : '';
       const rt = routeItem ? `<span class="help">${builder.route ? `${t('routeTarget')} · ${(builder.routeLen || 0).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 1 })} m${builder.selId === 'band' && builder.routeSlope >= 1 ? ` · ${t('slope')} ${Math.round(builder.routeSlope)}°` : ''}${builder.routeCost > 0 ? ' · ' + t('routeBuy') + ' ' + eur(builder.routeCost) : ''}${builder.routeDock ? ` · <b class="dock">⚓ ${t('dockOn')} ${dockName(builder.routeDock)}</b>` : ''} · <b>${t('rightClick')}/${K('action2')}</b> ${t('routeEnd')}` : `${builder.routeDock ? `<b class="dock">⚓ ${t('dockFrom')} ${dockName(builder.routeDock)}</b> · ` : ''}${t('routeStartHint')}`}</span>` : '';
       const bt = it && it.id === 'becherwerk' ? `<span class="help">${builder.bechFoot ? `${t('bechTop')} · ${(builder.bechLen || 0).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 1 })} m · <b>${t('rightClick')}/${K('action2')}</b> ${t('routeEnd')}` : t('bechFootHint')}</span>` : '';
+      const ln = it && it.id === 'leiter' && builder.target && builder.note ? `<span class="help">${t(['ladderNeed', 'ladderMore', 'ladderLonger'][builder.note[2] || 0]).replace('{n}', builder.note[0]).replace('{m}', builder.note[0] * 3)}${builder.note[1] < builder.note[0] ? ' ' + t('ladderShort').replace('{n}', builder.note[0] - Math.max(0, builder.note[1])) : ''}</span>` : '';
       const dk = (it && it.id === 'trichter' || builder.moving) && builder.snapDock ? `<span class="help"><b class="dock">⚓ ${t('dockOn')} ${dockName(builder.snapDock)}</b></span>` : '';
       const mv = builder.moving ? `<span class="help">${t('moveBar')}</span>` : (hp && hp.t === 'trichter' ? `<span class="help"><b>${K('move')}</b> ${t('moveHint')}</span>` : '');
-      ui.buildbar(`${slots}<div class="binfo">${why}${rt}${bt}${dk}${mv}${hov}</div><div class="help">${t('buildHelp')}</div>`);
+      ui.buildbar(`${slots}<div class="binfo">${why}${rt}${bt}${ln}${dk}${mv}${hov}</div><div class="help">${t('buildHelp')}</div>`);
     } else ui.buildbar(null);
     if (!builder.active && aim && aim.inReach) {
       const own = aim.heap ? true : gen.insideProperty(aim.x, aim.z);
@@ -1140,18 +1142,19 @@ async function buildGame(state) {
       const sh = liftN.sh, depth = Math.max(0, Math.round(sh.top - cageY(sh))), moving = sh.go != null;
       pr.push(moving ? ['ℹ', `${t('shaftRide')} · ${depth} m`] : [K('interact'), liftC ? `${t('shaftPick')} · ${depth} m` : `${t('liftCall')} (${depth} m)`]);
       if (!moving && input.hitAction('interact')) {
-        if (liftC) { ui.openLift(sh, (y) => { if (sendCage(sh, y)) sfx.liftClunk(); }, relockAfterClose); input.unlock(); }
+        if (liftC && ctrl.barrow && !barrowInCage(sh, [ctrl.x, ctrl.y, ctrl.z], ctrl.barrow)) ui.toast(t('cageBarrow'), 'bad');
+        else if (liftC) { ui.openLift(sh, (y) => { if (sendCage(sh, y)) sfx.liftClunk(); }, relockAfterClose); input.unlock(); }
         else if (sendCage(sh, liftN.stop.y)) sfx.liftClunk();
         input.pressed.delete(input.bind.interact); input.padHit.delete('interact');
       }
     }
     // ladders (wooden, silo): E climbs; it takes over E from everything else
-    const climbEnv = { ground: (x, y, z) => { const h = grid.raycast(x, y, z, 0, -1, 0, 8, 0.03); return h ? h.y : null; }, free: (x, y, z) => !ctrl.blockedBody(x, y, z) };
+    const climbEnv = { ground: (x, y, z) => { const h = grid.raycast(x, y, z, 0, -1, 0, 8, 0.03); return h ? h.y : null; }, free: (x, y, z) => !ctrl.blockedBody(x, y, z), solid: (x, y, z) => grid.sample(x, y, z) > 0 };
     const ladN = playing && !climb && !srRide && !srDeck && !builder.active && !lockE && !pushCart ? findClimb(s.placed, [ctrl.x, ctrl.y, ctrl.z], climbEnv) : null;
     if (ladN || climb) {
       pr.length = 0;
       if (ladN) pr.push([K('interact'), t(ladN.up ? 'ladderUp' : 'ladderDown')]);
-      else if (climb.hang && climb.t >= climb.path.T) pr.push([K('interact'), t('ladderDown')]);
+      else if (climb.hang && climb.t >= climb.path.T) { pr.push([K('interact'), t('ladderDown')]); if (!climb.ladder.silo) pr.push(['ℹ', t('ladderHang')]); }
       if (input.hitAction('interact')) {
         if (ladN) { if (game.holdingBarrow()) ui.toast(t('noClimbBarrow'), 'bad'); else { climb = ladN; sfx.liftClunk(); } }
         else if (climb.hang && climb.t >= climb.path.T) climb = climbDown(climb.ladder, [ctrl.x, ctrl.y, ctrl.z], climbEnv);

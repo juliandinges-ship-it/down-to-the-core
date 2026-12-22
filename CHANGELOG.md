@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.248 – Nie mehr feststecken
+- **Leitern passen ins Loch:** Die Holzleiter sucht sich in einer Grube selbst Standplatz, Richtung und Länge, auch auf unebenem Boden. Die Bauleiste sagt, wie viele Leitern bis nach oben nötig sind.
+- **Leitern verlängern:** Mit einer Leiter auf eine stehende zielen und klicken (bis 12 Teile, 36 m). Abbauen gibt alle Teile zurück. E klettert die ganze Länge.
+- **Schubkarre:** kommt ohne Rampe aus rund 1,2 m tiefen Gräben (vorher rund 0,6 m).
+- **Schachtaufzug:** Der Korb ist tiefer, alle Schubkarren passen samt Spieler hinein. Abgestellte Karren und Eimer fahren mit. Das Stromkabel der Bohrmaschine hängt jetzt neben dem Korb.
+
 ### 0.5.247 – Reparaturpaket aus dem Gesamttest
 - **Ankaufshalle:** Wände, Trennwände der Boxen und die Silos daneben sind wieder fest.
 - **Generatoren verbrauchen jetzt wirklich Kohle** (volle Last: 50 kg in rund 80 min). Vorher wurde der Verbrauch je Bild weggerundet. Leere Generatoren müssen nachgefüllt werden.

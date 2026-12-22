@@ -1,13 +1,13 @@
 // 0.5.229: ladders are climbed with one press of E – all the way up or down, the same for every ladder
 // (wooden ladder and silo ladder; the excavator ladder works with E as before). Pure logic, tested in node.
-import { LADDER } from '../render/models.js';
+import { ladderLine, ladderLanding, ladderStand } from './leiter.js';
 import { TOWER } from '../render/maschinen2.js';
 import { siloLadder } from './building.js';
 
 export const CLIMB = { speed: 2.2, walk: 1.7, back: 0.4 };
 
 function ladderOf(p) {
-  if (p.t === 'leiter') return { p, x: p.x, y: p.y, z: p.z, fx: Math.sin(p.yaw), fz: Math.cos(p.yaw), H: LADDER.height, k: Math.tan(LADDER.lean), silo: false };
+  if (p.t === 'leiter') return ladderLine(p);
   if (p.t === 'lager' && p.top) { const q = siloLadder(p); return { p, x: q.x, y: p.y, z: q.z, fx: q.fx, fz: q.fz, H: TOWER.rim, k: 0, silo: true }; }
   return null;
 }
@@ -17,14 +17,7 @@ const at = (L, h, back = CLIMB.back) => { const d = h * L.k - back; return [L.x 
 // a place to step off at the top: { pos } or null. env: { ground(x, fromY, z) -> y | null, free(x, y, z) -> bool }
 function landing(L, env) {
   if (L.silo) return [L.p.x - L.fx * 1.2, L.y + L.H + 0.02, L.p.z - L.fz * 1.2];
-  for (const d of [0.4, 0.6, 0.8, 1.0, 1.25, 1.5]) {
-    for (const h of [L.H, 2.4, 1.8, 1.2]) {
-      const x = L.x + L.fx * (h * L.k + d), z = L.z + L.fz * (h * L.k + d), gy = env.ground(x, L.y + L.H + 0.9, z);
-      if (gy === null || gy < L.y + 0.8 || gy > L.y + L.H + 0.7) continue;
-      if (env.free(x, gy + 0.03, z)) return [x, gy + 0.02, z];
-    }
-  }
-  return null;
+  return ladderLanding(L, env);
 }
 
 function path(points) {
@@ -41,7 +34,8 @@ function path(points) {
 // climb down from wherever you are on this ladder to its foot
 export function climbDown(L, pos, env) {
   const h = Math.max(0, Math.min(L.H, pos[1] - L.y)), top = at(L, h), foot = at(L, 0, 0.45);
-  const gy = env.ground(foot[0], L.y + 0.6, foot[2]); foot[1] = gy === null || gy > L.y + 0.7 ? L.y : gy;
+  const st = !L.silo && ladderStand(L, env), gy = env.ground(foot[0], L.y + 0.6, foot[2]); foot[1] = gy === null || gy > L.y + 0.7 ? L.y : gy;
+  if (st) foot.splice(0, 3, ...st.pos); // (0.5.248: never into the wall of a narrow hole)
   const pts = [pos, [top[0], pos[1], top[2]], top, at(L, 0), foot];
   return { up: false, ladder: L, hang: false, t: 0, path: path(pts) };
 }

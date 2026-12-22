@@ -1,4 +1,5 @@
 // Procedural props: hand tools and buckets (placeholders until real models are imported).
+import { ladderDims } from '../game/leiter.js';
 import { buildTbm } from './tbm.js';
 import { buildLift, buildSolar, buildGeo, buildKran, buildPump, buildFan } from './anlagen.js';
 import { buildBelt } from './belt.js';
@@ -204,6 +205,7 @@ export const LADDER = { height: 3.0, lean: 0.18 };
 
 // type: 'leiter' | 'baustrahler'. ghostMat: optional material override (no shadows).
 export function buildPlaceable(scene, type, opts = {}) {
+  const LD = type === 'leiter' ? ladderDims({ n: opts.n || (opts.p && opts.p.n) }) : null; // several sections on top of each other (0.5.248)
   const m = M();
   const ghost = opts.ghostMat;
   const cast = !ghost;
@@ -248,8 +250,8 @@ export function buildPlaceable(scene, type, opts = {}) {
   if (lib && hasModel(lib)) {
     const o = { cast, material: ghost || undefined };
     if (type === 'leiter') {
-      const lean = new BABYLON.TransformNode('lean', scene); lean.parent = root; lean.rotation.x = LADDER.lean;
-      place(lib, scene, { ...o, parent: lean });
+      const lean = new BABYLON.TransformNode('lean', scene); lean.parent = root; lean.rotation.x = LD.lean;
+      for (let i = 0; i < LD.n; i++) { const sec = new BABYLON.TransformNode('section', scene); sec.parent = lean; sec.position.y = i * LADDER.height; place(lib, scene, { ...o, parent: sec }); }
     } else {
       const c = place(lib, scene, { ...o, parent: root });
       const head = c.nodes.Head;
@@ -266,8 +268,8 @@ export function buildPlaceable(scene, type, opts = {}) {
     return root;
   }
   if (type === 'leiter') {
-    const lean = new BABYLON.TransformNode('lean', scene); lean.parent = root; lean.rotation.x = LADDER.lean;
-    const H = LADDER.height;
+    const lean = new BABYLON.TransformNode('lean', scene); lean.parent = root; lean.rotation.x = LD.lean;
+    const H = LD.H;
     box('railL', 0.07, H + 0.1, 0.05, lean, [-0.23, H / 2, 0], mat(m.wood), null, cast);
     box('railR', 0.07, H + 0.1, 0.05, lean, [0.23, H / 2, 0], mat(m.wood), null, cast);
     for (let y = 0.25; y < H; y += 0.3) cyl('rung', 0.035, 0.035, 0.46, lean, [0, y, 0], mat(m.woodDark), [0, 0, Math.PI / 2], 8, cast);

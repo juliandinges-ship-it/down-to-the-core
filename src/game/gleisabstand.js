@@ -39,7 +39,7 @@ export function footprint(p) {
     case 'becherwerk': return [circle(x, z, 0.6, y - 0.3, y + (p.len || 3) + 1.7)];
     case 'tbm': return [rect(p.ox ?? x, p.oz ?? z, yaw, -3.8, 3, -2.5, 2.5, (p.oy ?? y) - 0.3, (p.oy ?? y) + 7)];
     case 'bagger': return [rect(x, z, yaw, -1.4, 1.4, -1.75, 2.4, y - 0.3, y + 2.4)];
-    case 'leiter': return [rect(x, z, yaw, -0.27, 0.27, -0.04, 0.55, y - 0.1, y + 2.9)];
+    case 'leiter': return [rect(x, z, yaw, -0.27, 0.27, -0.04, 0.55, y - 0.1, y + 3 * Math.max(1, p.n || 1) - 0.1)];
     case 'grubenlampe': return [circle(x, z, 0.12, y - 0.2, y + 0.2)];
     default: break;
   }

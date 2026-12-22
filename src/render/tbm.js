@@ -70,6 +70,7 @@ function gripper(K) {
   lift(G, -PI / 2, 0.8, 0.62, 3.35);
   bar(G, 'rust', [-0.8, 3.3, 0.14], [-0.34, 1.55, 0.86], 0.16); // spout into the kibble
 }
+const CABLE_X = 0.97; // the power cable hangs beside the lift cage, not through it (0.5.248)
 // start frame at the top of the shaft; the discharge chute ends over a belt at 1.6 m in front
 function frame(K) {
   const { G, box, foot } = K;
@@ -79,11 +80,11 @@ function frame(K) {
   // jib with the pulley of the kibble rope, a small one for the power cable
   for (const x of [-0.09, 0.09]) box('paint', 0.07, 0.14, 1.35, x, 4.56, 0.4, 0.008);
   G.cyl('frame', 0.44, 0.09, 0, 4.78, 0.95, id, 24, ALONG); G.cyl('steel', 0.1, 0.24, 0, 4.78, 0.95, id, 10, ALONG);
-  G.cyl('frame', 0.3, 0.08, -0.3, 4.72, -0.3, id, 18, ALONG);
+  G.cyl('frame', 0.3, 0.08, CABLE_X, 4.72, 0, id, 18, ALONG);
   // winch with drum on the left side
   G.cyl('wheelPaint', 0.95, 0.06, -2.05, 0.7, -0.28, id, 24, ALONG); G.cyl('wheelPaint', 0.95, 0.06, -2.05, 0.7, 0.28, id, 24, ALONG); G.cyl('black', 0.66, 0.5, -2.05, 0.7, 0, id, 24, ALONG);
   box('frame', 0.7, 0.2, 0.75, -2.05, 0.1, 0, 0.02);
-  bar(G, 'black', [-2.05, 1.03, 0], [-0.4, 4.85, -0.3], 0.06);
+  bar(G, 'black', [-2.05, 1.03, 0], [CABLE_X - 0.1, 4.87, 0], 0.06);
   // discharge box and chute
   box('paint', 0.62, 0.34, 0.4, 0, 2.85, 1.52, 0.04);
   for (const x of [-1.68, 1.68]) bar(G, 'frame', [x, 2.75, 0.45], [x * 0.17, 2.75, 1.52], 0.07);
@@ -105,7 +106,7 @@ export function buildTbm(scene, opts = {}) {
   const top = new BABYLON.TransformNode('tbTop', scene); top.parent = root; // stays at the start height
   part(scene, 'tbFrame', top, ghost, frame);
   const kib = part(scene, 'tbKibble', top, ghost, kibble); kib.position.z = 0.95;
-  const rope = line(scene, 'tbRope', top, ghost, 0, 0.95, 0.03), cable = line(scene, 'tbCable', top, ghost, -0.3, -0.3, 0.07);
+  const rope = line(scene, 'tbRope', top, ghost, 0, 0.95, 0.03), cable = line(scene, 'tbCable', top, ghost, CABLE_X, 0, 0.07);
   root.metadata = { head: h, top, kib, rope, cable, t: 0 };
   setTbm(root, 0, 0);
   return root;

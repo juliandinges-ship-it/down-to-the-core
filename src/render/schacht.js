@@ -23,14 +23,15 @@ export function makeShaftLayer(scene) {
   };
   // the cage, built once around its own floor centre; only its position changes while it drives
   function buildCage(meshes, cable) {
-    const B = { paint: [], steel: [], glow: [], wood: [], dark: [] }, h = SCHACHT.cageHalf, box = (k, x, y, z, w, hh, d) => M4(x, y, z, 0, w, hh, d, B[k]);
-    for (let u = -h + 0.08; u < h; u += 0.14) box('dark', u, -0.03, 0, 0.09, 0.05, 2 * h); // grating floor
-    for (const sx of [-h, h]) for (const sz of [-h, h]) box('paint', sx, 1.15, sz, 0.08, 2.3, 0.08);
-    for (const y of [-0.06, 2.3]) { for (const sz of [-h, h]) box('paint', 0, y, sz, 2 * h + 0.08, 0.1, 0.08); for (const sx of [-h, h]) box('paint', sx, y, 0, 0.08, 0.1, 2 * h + 0.08); }
-    box('steel', 0, 2.36, 0, 2 * h - 0.1, 0.04, 2 * h - 0.1); // roof
-    for (const y of [0.55, 1.1]) { box('paint', 0, y, -h, 2 * h, 0.05, 0.05); for (const sx of [-h, h]) box('paint', sx, y, 0, 0.05, 0.05, 2 * h); } // (+z is the open door side)
-    for (let u = -h + 0.19; u < h; u += 0.19) { box('steel', u, 0.55, -h, 0.02, 1.1, 0.02); for (const sx of [-h, h]) box('steel', sx, 0.55, u, 0.02, 1.1, 0.02); }
-    box('dark', 0, 2.2, -h + 0.1, 0.24, 0.08, 0.12); box('glow', 0, 2.12, -h + 0.1, 0.18, 0.08, 0.08);
+    const B = { paint: [], steel: [], glow: [], wood: [], dark: [] }, h = SCHACHT.cageHalf, e = SCHACHT.cageDeep, box = (k, x, y, z, w, hh, d) => M4(x, y, z, 0, w, hh, d, B[k]);
+    for (let u = -h + 0.08; u < h; u += 0.14) box('dark', u, -0.03, 0, 0.09, 0.05, 2 * e); // grating floor
+    for (const sx of [-h, h]) for (const sz of [-e, e]) box('paint', sx, 1.15, sz, 0.08, 2.3, 0.08);
+    for (const y of [-0.06, 2.3]) { for (const sz of [-e, e]) box('paint', 0, y, sz, 2 * h + 0.08, 0.1, 0.08); for (const sx of [-h, h]) box('paint', sx, y, 0, 0.08, 0.1, 2 * e + 0.08); }
+    box('steel', 0, 2.36, 0, 2 * h - 0.1, 0.04, 2 * e - 0.1); // roof
+    for (const y of [0.55, 1.1]) { box('paint', 0, y, -e, 2 * h, 0.05, 0.05); for (const sx of [-h, h]) box('paint', sx, y, 0, 0.05, 0.05, 2 * e); } // (+z is the open door side)
+    for (let u = -h + 0.19; u < h; u += 0.19) box('steel', u, 0.55, -e, 0.02, 1.1, 0.02);
+    for (let u = -e + 0.19; u < e; u += 0.19) for (const sx of [-h, h]) box('steel', sx, 0.55, u, 0.02, 1.1, 0.02);
+    box('dark', 0, 2.2, -e + 0.1, 0.24, 0.08, 0.12); box('glow', 0, 2.12, -e + 0.1, 0.18, 0.08, 0.08);
     for (const k in B) { const m = meshes[k]; if (B[k].length) m.thinInstanceSetBuffer('matrix', new Float32Array(B[k]), 16, true); else m.setEnabled(false); }
     return { meshes, cable, used: Object.keys(B).filter((k) => B[k].length) };
   }
@@ -94,7 +95,7 @@ export function makeShaftLayer(scene) {
     // stops: a bridge from the cage to the ground
     for (const q of stopsOf(sh)) {
       if (q.kind === 'bottom' || !built || Math.abs(q.y - py) > 45) continue;
-      for (let u = -0.93; u < 1; u += 0.16) { const [x, z] = liftPoint(sh, u, c + h + 0.25); box('dark', x, q.y - 0.03, z, yaw, 0.1, 0.05, 0.7); }
+      for (let u = -0.93; u < 1; u += 0.16) { const [x, z] = liftPoint(sh, u, c + SCHACHT.cageDeep + 0.25); box('dark', x, q.y - 0.03, z, yaw, 0.1, 0.05, 0.7); }
     }
     // soles: timber frames in the chamber
     for (const d of sh.soles) {

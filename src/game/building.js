@@ -3,7 +3,8 @@ import { setTbm } from '../render/tbm.js';
 import { makeShaftLayer } from '../render/schacht.js';
 import { SCHACHT, railSegs, liftSegs, lampsOf } from './schacht.js';
 import { KRAN, kranOf, kranAt, kranFoot, kranFromFoot, kranCap } from './kran.js';
-import { buildPlaceable, LADDER, LIFT, setLiftGeometry, setEimerGeometry, EIMER, mergeUnder, setBeltSlope } from '../render/models.js';
+import { ladderDims, ladderInView, ladderFoot, fitLadder, reachesTop, SECTION } from './leiter.js';
+import { buildPlaceable, LIFT, setLiftGeometry, setEimerGeometry, EIMER, mergeUnder, setBeltSlope } from '../render/models.js';
 import { addCaster, removeCaster } from '../render/geo.js';
 import { PLACEABLES, BUILD_GROUPS } from '../data/catalog.js';
 export { BUILD_GROUPS };
@@ -82,8 +83,8 @@ export function steilColliders(p) {
 
 // 0.5.229: a wooden ladder is solid – three slices following its lean (the ledge at its top stays free)
 export function ladderColliders(p) {
-  const c = Math.cos(p.yaw), s = Math.sin(p.yaw), k = Math.tan(LADDER.lean);
-  return [[0, 1], [1, 2], [2, 2.75]].map(([a, b]) => ({ obb: true, x: p.x, z: p.z, c, s, x0: -0.27, x1: 0.27, z0: a * k - 0.04, z1: b * k + 0.04, minY: p.y + a - 0.05, maxY: p.y + b }));
+  const c = Math.cos(p.yaw), s = Math.sin(p.yaw), { n, k } = ladderDims(p), cuts = []; for (let i = 0; i < 3 * n; i++) cuts.push([i, i === 3 * n - 1 ? i + 0.75 : i + 1]);
+  return cuts.map(([a, b]) => ({ obb: true, x: p.x, z: p.z, c, s, x0: -0.27, x1: 0.27, z0: a * k - 0.04, z1: b * k + 0.04, minY: p.y + a - 0.05, maxY: p.y + b }));
 }
 
 // ladder on the corner of a silo (0.5.142): foot and climbing direction; on top you stand on the steel grid over the mouth
@@ -320,11 +321,13 @@ export class Builder {
     if (it.id !== 'becherwerk') this.bechFoot = null;
     if (it.id !== 'trichter') this.snapDock = null;
     if (isSrad(it.id)) return this.updateSrad(it, count, camYaw, px, pz); // (shows its field in front of you, wherever you look)
+    this.note = ''; let lad = null;
+    if (it.id === 'leiter') { const q = this.ladderExtend(count, px, py, pz, aim); if (q) return q; if (aim) { lad = this.ladderSpot(aim, camYaw, px, py, pz, count); aim = lad.aim; } }
     if (!aim) { if (this.ghost) this.ghost.setEnabled(false); this.hidePool(); return; }
     if (ROUTE.has(it.id)) return this.updateRoute(it, aim, camYaw, px, py, pz);
     let h = 0;
     const crane = it.id === 'eimerzug' || it.id === 'elektrokran', el = it.id === 'elektrokran';
-    let yaw = it.id === 'leiter' ? camYaw : crane ? camYaw - Math.PI / 2 + this.rot : camYaw + this.rot;
+    let yaw = lad ? lad.yaw : crane ? camYaw - Math.PI / 2 + this.rot : camYaw + this.rot;
     let onPole = null;
     if (it.id === 'verteiler') {
       const taken = (m) => this.game.s.placed.some((q) => q.m && q.t === 'verteiler' && Math.hypot(q.x - m.x, q.z - m.z) < 0.3);
@@ -353,7 +356,7 @@ export class Builder {
     let floor = aim.n[1] > 0.55;
     let reach = Math.hypot(aim.x - px, aim.z - pz) < 4.2 && Math.abs(aim.y - py) < 3.5;
     let liftTop = null, liftShaft = true;
-    if (it.id === 'grubenlampe') floor = true; // walls and ceilings are fine
+    if (it.id === 'grubenlampe' || (lad && lad.ok)) floor = true; // walls and ceilings are fine; a ladder has found its own footing
     if (it.id === 'aufzug') {
       // headframe: top = highest ground just outside the footprint. No shaft needed beforehand –
       // dig it underneath (also standing on the platform); the lift always goes down as far as it is dug
@@ -387,10 +390,10 @@ export class Builder {
     const rails = !onPole && onRails({ t: crane ? 'eimerzug' : it.id, el: el ? 1 : 0, top: 1, x: aim.x, y: liftTop !== null ? liftTop : aim.y, z: aim.z, yaw, lg: lgS, len: bwLen || undefined }, this.game.s.placed);
     this.valid = !rails && floor && reach && own && free && count >= need - 0.051 && liftShaft && depthOk && legsOk && standOk && !bwFail && !windClose;
     this.reason = windClose ? 'windClose' : count <= 0 ? 'noItem' : count < need - 0.051 ? 'noMetres' : !own ? 'buildArea' : !liftShaft ? 'noShaft' : !depthOk ? ((it.id === 'windrad' || it.id === 'solar') ? 'onlySurface' : 'tooShallow') : !floor ? 'notFloor' : !legsOk ? 'noLegs' : !standOk ? 'noStand' : bwFail ? bwFail : !reach ? 'tooFar' : rails ? 'onRails' : !free ? 'occupied' : '';
-    if (!this.ghost || this.ghostType !== it.id || !!this.ghostM !== !!onPole || ((it.id === 'becherwerk' || it.id === 'trichter') && Math.abs(this.ghostH - h) > 0.05)) {
+    if (!this.ghost || this.ghostType !== it.id || !!this.ghostM !== !!onPole || ((it.id === 'becherwerk' || it.id === 'trichter') && Math.abs(this.ghostH - h) > 0.05) || (lad && this.ghostN !== lad.n)) {
       this.clearGhost();
-      this.ghost = buildPlaceable(this.scene, it.id, { ghostMat: this.ghostOk, h, lg: it.id === 'trichter' ? lgS : undefined, len: it.id === 'becherwerk' ? bwLen : undefined, m: onPole ? 1 : 0 });
-      this.ghostType = it.id; this.ghostH = h; this.ghostM = !!onPole;
+      this.ghost = buildPlaceable(this.scene, it.id, { ghostMat: this.ghostOk, h, lg: it.id === 'trichter' ? lgS : undefined, len: it.id === 'becherwerk' ? bwLen : undefined, m: onPole ? 1 : 0, n: lad ? lad.n : undefined });
+      this.ghostN = lad ? lad.n : 0; this.ghostType = it.id; this.ghostH = h; this.ghostM = !!onPole;
     }
     this.ghost.setEnabled(true);
     const gy = liftTop !== null ? liftTop : aim.y - 0.02;
@@ -399,8 +402,40 @@ export class Builder {
     if (it.id === 'grubenlampe') { orientToNormal(this.ghost, aim.n); this.ghost.position.set(aim.x, aim.y, aim.z); }
     const gm = this.valid ? this.ghostOk : this.ghostBad;
     this.paintGhost(this.ghost, gm);
-    this.target = { item: it.id, ...(onPole ? { m: 1 } : {}), x: aim.x, y: it.id === 'grubenlampe' ? aim.y : onPole ? onPole.y : gy, z: aim.z, yaw, h: it.id === 'grubenlampe' ? encodeNormal(aim.n) : h, ...(it.id === 'becherwerk' ? { len: bwLen, h: 0 } : {}), ...(it.id === 'trichter' && lgS > 0 ? { lg: lgS, h: 0 } : {}) };
+    this.target = { item: it.id, ...(onPole ? { m: 1 } : {}), ...(lad ? { n: lad.n } : {}), x: aim.x, y: it.id === 'grubenlampe' ? aim.y : onPole ? onPole.y : gy, z: aim.z, yaw, h: it.id === 'grubenlampe' ? encodeNormal(aim.n) : h, ...(it.id === 'becherwerk' ? { len: bwLen, h: 0 } : {}), ...(it.id === 'trichter' && lgS > 0 ? { lg: lgS, h: 0 } : {}) };
   }
+
+  // ladders (0.5.248): what the pure logic in leiter.js needs to know about the ground
+  ladderEnv() {
+    const g = this.grid, eye = this.eye;
+    return { ground: (x, y, z) => { const h = g.raycast(x, y, z, 0, -1, 0, 40, 0.08); return h ? h.y : null; }, top: (x, z) => g.heightAt(x, z), solid: (x, y, z) => g.sample(x, y, z) > 0,
+      free: (x, y, z) => !(eye && eye.blockedBody && eye.blockedBody(x, y, z)) };
+  }
+  // in a hole it finds footing, direction and length by itself; on open ground it stands where you aim, facing away from you
+  ladderSpot(aim, camYaw, px, py, pz, count) {
+    const key = [aim.x, aim.y, aim.z, px, py, pz].map((v) => Math.round(v * 20)).join() + ',' + Math.round(camYaw * 15) + ',' + count + ',' + this.game.s.placed.length, C = this.ladCache;
+    const own = count + ':' + this.game.s.placed.length, age = C ? performance.now() - C.t : 1e9;
+    if (C && C.own === own && age < (C.key === key ? 400 : 120)) { this.note = C.note; return C.r; } // (the search takes a few ms: at most 8 times a second while you look around)
+    const env = this.ladderEnv(), fit = fitLadder(env, aim, camYaw, px, py, pz); let r, note = '';
+    if (fit) { const n = Math.max(1, Math.min(fit.n, Math.floor(count) || fit.n)); r = { ok: true, n, yaw: fit.yaw, aim: { ...aim, x: fit.x, y: fit.y, z: fit.z, n: [0, 1, 0] } }; if (fit.n > 1 || count < fit.n) note = [fit.n, Math.floor(count)]; }
+    else { const f = aim.n[1] > 0.55 ? null : ladderFoot(env, aim, px, py, pz); r = { ok: !!f || aim.n[1] > 0.55, n: 1, yaw: camYaw, aim: f ? { ...aim, ...f, n: [0, 1, 0] } : aim }; }
+    this.ladCache = { key, own, t: performance.now(), r, note }; this.note = note; return r;
+  }
+  // aiming at a standing ladder: put more sections on top of it
+  ladderExtend(count, px, py, pz, aim) {
+    const seen = ladderInView(this.game.s.placed, this.pickRay, aim && aim.t); if (seen >= 0) this.hoverIndex = seen; // (also between the rungs)
+    const i = this.hoverIndex, p = this.game.s.placed[i]; if (!p || p.t !== 'leiter') return null;
+    const D = ladderDims(p), env = this.ladderEnv(), need = Math.ceil((env.top(p.x + Math.sin(p.yaw) * 1.3, p.z + Math.cos(p.yaw) * 1.3) - p.y - D.H - 0.5) / SECTION.h), up = Math.max(1, Math.min(SECTION.max - D.n, need)), k = Math.max(1, Math.min(up, Math.floor(count)));
+    const reach = Math.hypot(p.x - px, p.z - pz) < 4.2 && py > p.y - 2 && py < p.y + D.H + 2, done = reachesTop(p, env);
+    this.reason = D.n >= SECTION.max ? 'ladderMax' : done ? 'ladderTop' : count < 1 ? 'noItem' : !reach ? 'tooFar' : ''; this.valid = !this.reason;
+    const n = Math.min(SECTION.max, D.n + (done ? 0 : k)); if (!done && D.n < SECTION.max) this.note = [D.n + up, D.n + Math.floor(count), need > 0 ? 1 : 2];
+    if (!this.ghost || this.ghostType !== 'leiter' || this.ghostN !== n) { this.clearGhost(); this.ghost = buildPlaceable(this.scene, 'leiter', { ghostMat: this.ghostOk, n }); this.ghostType = 'leiter'; this.ghostN = n; this.ghostM = false; }
+    this.ghost.setEnabled(true); this.ghost.position.set(p.x, p.y, p.z); this.ghost.rotation.y = p.yaw; this.paintGhost(this.ghost, this.valid ? this.ghostOk : this.ghostBad);
+    this.target = { extend: i, k, x: p.x, y: p.y, z: p.z, yaw: p.yaw };
+    return this.target;
+  }
+  // it has grown: build model and collision anew
+  onLadderUp(index) { const o = this.objs[index]; if (!o) return; this.despawn(o); this.objs[index] = this.spawn(o.p); }
 
   // which placed object is aimed at (for picking up) → this.hoverIndex
   computeHover(aim, px, py, pz, maxReach = Infinity, near = 1.0) {
@@ -1443,10 +1478,10 @@ export class Builder {
       if (p.t === 'lager' && p.top) { const q = siloLadder(p), t = py - p.y, ex = px - q.x, ez = pz - q.z, l = ex * q.fx + ez * q.fz, w = ex * q.fz - ez * q.fx; if (t > -0.4 && t < TOWER.rim + 0.04 && Math.abs(w) < 0.5 && l > (t > 1.5 ? -1.5 : -0.95) && l < 0.3) return { p, fx: q.fx, fz: q.fz, pull: 2, hold: true }; continue; }
       if (p.t !== 'leiter') continue;
       const t = py - p.y;
-      if (t < -0.4 || t > LADDER.height + 0.1) continue;
+      const LD = ladderDims(p); if (t < -0.4 || t > LD.H + 0.1) continue;
       const dx = px - p.x, dz = pz - p.z, sy = Math.sin(p.yaw), cy = Math.cos(p.yaw);
       const lz = dx * sy + dz * cy, lx = dx * cy - dz * sy;
-      const zl = Math.max(0, t) * Math.tan(LADDER.lean);
+      const zl = Math.max(0, t) * LD.k;
       if (Math.abs(lx) < 0.5 && lz > zl - 0.95 && lz < zl + 0.3) return { p, fx: sy, fz: cy };
     }
     return null;

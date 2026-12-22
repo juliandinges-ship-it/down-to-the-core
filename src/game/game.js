@@ -33,6 +33,7 @@ export function unitsOf(p) {
   if (p.t === 'band' || p.t === 'gleis') return r1(p.len || 2);
   if (p.t === 'becherwerk') return r1(p.len || 3); // bucket elevator: paid by the metre of height
   if (p.t === 'gleis_kurve') return r1((p.r || 2) * Math.abs(p.a === undefined ? Math.PI / 2 : p.a));
+  if (p.t === 'leiter') return Math.max(1, Math.min(12, Math.round(p.n || 1))); // 3 m sections (0.5.248)
   return 1;
 }
 export function newState(seed, name) {
@@ -820,6 +821,7 @@ export class Game {
         if (p.t === 'trichter' || p.t === 'lager') p.top = 1; // filled from above (0.5.141)
         if (p.t === 'lore' || p.t === 'lok') { p.id = 1 + Math.floor(Math.random() * 1e9); p.cp = []; if (p.t === 'lore') p.load = {}; }
         if (p.t === 'eimerzug') { p.by = 0; p.load = {}; if (cmd.item === 'elektrokran') p.el = 1; }
+        if (p.t === 'leiter' && units > 1) p.n = units;
         if (p.t === 'becherwerk') { p.len = r3(cmd.len || 3); p.load = {}; }
         if (p.t === 'bagger') { p.id = 1 + Math.floor(Math.random() * 1e9); p.ox = p.x; p.oy = p.y; p.oz = p.z; p.u = 0; p.len = 30; p.slope = 0; p.band = true; p.on = false; p.acc = 0; p.nb = 0; p.load = {}; }
         if (isSrad(p.t)) { sradInit(p, srChk, srOld); if (srOld) s.srPits = s.srPits.filter((o) => o !== srOld); }
@@ -829,6 +831,13 @@ export class Game {
         s.placed.push(p);
         this.emit({ type: 'placed', p, index: s.placed.length - 1 });
         return { ok: true, p };
+      }
+      case 'ladderUp': { // another 3 m section on a standing ladder
+        const p = s.placed[cmd.index]; if (!p || p.t !== 'leiter') return this.fail('invalid');
+        if (unitsOf(p) >= 12) return this.fail('ladderMax');
+        const k = Math.min(12 - unitsOf(p), Math.max(1, Math.round(cmd.k || 1)), Math.floor(s.items.leiter || 0)); if (k < 1) return this.fail('noItem');
+        s.items.leiter -= k; p.n = unitsOf(p) + k;
+        this.emit({ type: 'ladderUp', p, index: cmd.index }); return { ok: true, p };
       }
       case 'moveObj': {
         // move a hopper (keeps its load): new place, heading and stand height

@@ -1,4 +1,6 @@
 // Character movement against the voxel density field + simple building/tree colliders.
+// how far you can lift the wheelbarrow over a bank in front of you (lower edge at your hands; 0.5.248, before: 0.35)
+export const BARROW_LIFT = 0.8;
 export class Controller {
   constructor(grid, colliders) {
     this.grid = grid; this.col = colliders;
@@ -127,7 +129,7 @@ export class Controller {
       for (const u of [-(b.hw - 0.08), 0, b.hw - 0.08]) {
         const px = x + b.fx * w + b.fz * u, pz = z + b.fz * w - b.fx * u;
         // the ground may rise towards the front (ramps), walls and banks do not pass
-        if (this.solidAt(px, this.y + 0.35 + 0.6 * w, pz) || this.blockedColliders(px, this.y, pz)) n++;
+        if (this.solidAt(px, this.y + (b.lift ?? BARROW_LIFT) + 0.6 * w, pz) || this.blockedColliders(px, this.y, pz)) n++;
       }
     }
     [this.radius, this.topOverride] = keep;
