@@ -127,18 +127,22 @@ function tub(K) {
   }
   for (const z of [-0.45, 0.45]) box('frame', 0.62, 0.05, 0.09, 0, 0.505, z, 0.008); // saddles under the trough
 }
-// the big cart (0.5.208): the same tub, stretched – longer (x1.9), higher (x1.45), a little wider – on a longer wheelbase; the load is stretched with it
-export const BIG_LORE = { sx: 1.15, sy: 1.45, sz: 1.9, wz: 1.55 };
+// the big cart (0.5.208): the same tub, stretched on a longer wheelbase; the load is stretched with it.
+// 0.5.242 (size ratio): big cart shorter and lower, locomotive bigger – both measured against the small cart and a 1.80 m figure
+export const BIG_LORE = { sx: 1.1, sy: 1.23, sz: 1.52, wz: 1.52 };
+export const BIG_LOK = { sx: 1.1, sy: 1.12, sz: 1.32, wz: 1.32 };
+// everything built so far is the body: put it under a stretched node, the wheels stay on the rails
+function stretchBody(scene, root, S) {
+  const body = new BABYLON.TransformNode('fahrzeug_koerper', scene);
+  for (const c of root.getChildren()) if (c !== body) c.parent = body;
+  body.parent = root; body.scaling.set(S.sx, S.sy, S.sz); body.position.y = 0.5 * (1 - S.sy);
+  return body;
+}
 export function buildLore(scene, ghost, big = false) {
   const K = kit(ghost);
   frame(K, 0.67, 'frame'); tub(K);
   const root = finishVehicle(scene, K, big ? 'lore_gross' : 'lore', ghost);
-  let body = root;
-  if (big) { // everything built so far is the body: put it under a stretched node, the wheels stay on the rails
-    body = new BABYLON.TransformNode('lore_koerper', scene);
-    for (const c of root.getChildren()) c.parent = body;
-    body.parent = root; body.scaling.set(BIG_LORE.sx, BIG_LORE.sy, BIG_LORE.sz); body.position.y = 0.5 * (1 - BIG_LORE.sy);
-  }
+  const body = big ? stretchBody(scene, root, BIG_LORE) : root;
   const roll = addWheels(scene, root, ghost, big ? BIG_LORE.wz : 1);
   if (!ghost) root.metadata = { roll, load: makeLoad(scene, body) };
   return root;
@@ -259,7 +263,9 @@ function lokA(K) {
 }
 export function buildLok(scene, ghost) {
   const K = kit(ghost); lokA(K);
-  const root = finishVehicle(scene, K, 'lok', ghost), roll = addWheels(scene, root, ghost);
+  const root = finishVehicle(scene, K, 'lok', ghost);
+  stretchBody(scene, root, BIG_LOK);
+  const roll = addWheels(scene, root, ghost, BIG_LOK.wz);
   if (!ghost) root.metadata = { roll };
   return root;
 }

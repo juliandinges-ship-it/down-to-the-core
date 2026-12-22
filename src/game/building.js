@@ -54,7 +54,7 @@ export function baggerColliders(p) {
   return [-0.75, 0.75].map((side) => ({ seg: [...at(side, -1.1), ...at(side, 1.75)], r: 0.65, minY: p.y - 1.6, maxY: p.y + 2.4, prop: true }));
 }
 // height of the solid body over the track (measured: cart 1.06 m, loco 1.40 m)
-export const vehicleTop = (t, big) => (t === 'lok' ? 1.5 : big ? 1.75 : 1.2);
+export const vehicleTop = (t, big) => (t === 'lok' ? 1.65 : big ? 1.55 : 1.2);
 export function beltColliders(p, J = {}) {
   const P = ports(p), l0 = p.len || 2, c = Math.sin(p.yaw || 0), d = Math.cos(p.yaw || 0), m = (p.h || 0) / l0, ci = J.cIn || 0, co = J.cOut || 0, out = [];
   const A = { x: P.in.x + c * ci, y: P.in.y + m * ci, z: P.in.z + d * ci }, E = { x: P.out.x - c * co, y: P.out.y - m * co, z: P.out.z - d * co }, L = Math.hypot(E.x - A.x, E.z - A.z), n = Math.max(1, Math.ceil(L / 1.5));
@@ -796,7 +796,7 @@ export class Builder {
         if (!pc.link[0]) sv = Math.max(sv, 0.9); if (!pc.link[1]) sv = Math.min(sv, pc.len - 0.9); // not over the buffer
         const P = pointAt(pc.p, sv);
         let yaw = P.yaw; if (Math.cos(camYaw - yaw) < 0) yaw += Math.PI; if (flip) yaw += Math.PI;
-        const busy = R.vehicles().some((v) => Math.hypot(v.x - P.x, v.z - P.z) < gapOf(v, it.id === 'lore_gross' ? { big: 1 } : null) && Math.abs(v.y - P.y) < 1);
+        const busy = R.vehicles().some((v) => Math.hypot(v.x - P.x, v.z - P.z) < gapOf(v, it.id === 'lore_gross' ? { big: 1 } : { t: it.id }) && Math.abs(v.y - P.y) < 1);
         const reach = Math.hypot(P.x - px, P.z - pz) < 5 && Math.abs(P.y - py) < 3.5;
         why = count <= 0 ? 'noItem' : busy ? 'occupied' : !reach ? 'tooFar' : '';
         target = { item: it.id, x: P.x, y: P.y, z: P.z, yaw, h: 0 };
@@ -838,7 +838,7 @@ export class Builder {
       o.node.rotation.x = pc ? -Math.atan((pc.p.h || 0) / pc.len * q.dir) : 0;
       // solid body along the cart (you can no longer walk through it)
       if (!o.collider) { o.collider = { seg: [0, 0, 0, 0], r: 0.5, maxY: 0, minY: 0, prop: true }; this.col.push(o.collider); }
-      const hl = p.big ? 1.0 : 0.55, hx = Math.sin(p.yaw) * hl, hz = Math.cos(p.yaw) * hl;
+      const hl = p.big ? 0.8 : p.t === 'lok' ? 0.75 : 0.55, hx = Math.sin(p.yaw) * hl, hz = Math.cos(p.yaw) * hl;
       o.collider.seg = [p.x - hx, p.z - hz, p.x + hx, p.z + hz]; o.collider.maxY = p.y + vehicleTop(p.t, p.big); o.collider.minY = p.y - 1.6;
       o.collider.off = !!(this.pushing && this.pushing.has(p));
       const md = o.node.metadata;

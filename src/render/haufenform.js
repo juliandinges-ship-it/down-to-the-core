@@ -17,7 +17,7 @@ export const CORE_H = 0.9;
 export const coreHeight = (rho) => CORE_H * heapProfile(rho);
 
 // Wagons (0.5.225): a heap does not stick into a cart or loco standing in it. Only looks: the pieces make room to both sides.
-export const CAR = { lore: { w: 0.6, l: 0.75 }, lore_gross: { w: 0.7, l: 1.4 }, lok: { w: 0.65, l: 1.0 }, floor: 0.4 };
+export const CAR = { lore: { w: 0.6, l: 0.75 }, lore_gross: { w: 0.68, l: 1.12 }, lok: { w: 0.7, l: 1.3 }, floor: 0.4 };
 // the wagons (from the placed pieces) that stand in heap h
 export function carsAt(h, placed) {
   const { r, h: hh } = heapSize(heapKg(h)), out = [];

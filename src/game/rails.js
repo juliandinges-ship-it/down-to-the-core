@@ -14,7 +14,8 @@ export const RAIL = {
   gap: 1.85,              // centre distance of coupled vehicles
   cartCap: 500,           // kg per cart
   bigCap: 2000,           // kg per big cart (0.5.208): only moved by the loco, never by hand
-  bigGap: 0.6,            // extra centre distance per big cart (it is longer)
+  bigGap: 0.48,           // extra centre distance per big cart (it is longer)
+  lokGap: 0.32,           // the same for the locomotive (0.5.242)
   locoSpeed: 3,           // m/s
   dumpRate: 80,           // kg/s when tipping into a hopper/lift/drop pit
   maxSlope: 0.45,         // height change per piece
@@ -23,7 +24,8 @@ export const RAIL = {
 export const isTrack = (t) => t === 'gleis' || t === 'gleis_kurve';
 export const isVehicle = (t) => t === 'lore' || t === 'lok' || t === 'lore_gross';
 export const capOfCart = (p) => (p && p.big ? RAIL.bigCap : RAIL.cartCap);
-export const gapOf = (a, b) => RAIL.gap + RAIL.bigGap * ((a && a.big ? 1 : 0) + (b && b.big ? 1 : 0));
+const extraGap = (v) => (!v ? 0 : v.big ? RAIL.bigGap : v.t === 'lok' ? RAIL.lokGap : 0);
+export const gapOf = (a, b) => RAIL.gap + extraGap(a) + extraGap(b);
 
 const curveA = (p) => (p.a === undefined ? Math.PI / 2 : p.a);
 export function pieceLen(p) { return p.t === 'gleis' ? (p.len || RAIL.len) : (p.r || RAIL.R) * Math.abs(curveA(p)); }
@@ -163,6 +165,43 @@ export class Rails {
       this.apply(v);
     }
     void old;
+    this.respace();
+  }
+  // coupled vehicles that stand closer than their length allows (saves from before the bigger locomotive) are pushed apart
+  // along the track, starting at the locomotive; vehicles already far enough apart stay where they are
+  respace() {
+    const seen = new Set(), all = this.vehicles().filter((v) => this.pos.has(v));
+    for (const start of [...all.filter((v) => v.t === 'lok'), ...all]) {
+      if (seen.has(start)) continue;
+      seen.add(start);
+      const queue = [start];
+      for (let i = 0; i < queue.length; i++) {
+        const a = queue[i];
+        for (const id of a.cp || []) {
+          const b = this.byId(id); if (!b || seen.has(b) || !this.pos.has(b)) continue;
+          seen.add(b); queue.push(b);
+          this.pushApart(a, b);
+        }
+      }
+    }
+  }
+  pushApart(a, b) {
+    const need = gapOf(a, b), dist = () => Math.hypot(a.x - b.x, a.z - b.z);
+    if (dist() >= need - 0.02) return;
+    // which way along the track leads away from a?
+    const q0 = this.pos.get(b), from = dist();
+    let sg = 0, best = from;
+    for (const s of [1, -1]) {
+      const P = posPoint(this.net, move(this.net, q0, s * 0.1).pos), d = Math.hypot(a.x - P.x, a.z - P.z);
+      if (d > best + 1e-4) { best = d; sg = s; }
+    }
+    let q = q0;
+    for (let i = 0; sg && i < 60 && dist() < need; i++) {
+      const r = move(this.net, q, sg * 0.02); if (r.blocked) break;
+      // a curve or switch of direction: keep going the way that still increases the distance
+      const before = dist(); q = r.pos; this.pos.set(b, q); this.apply(b);
+      if (dist() < before - 1e-3) break;
+    }
   }
   apply(v) { const q = this.pos.get(v); if (!q) return; const P = posPoint(this.net, q); v.x = Math.round(P.x * 1000) / 1000; v.y = Math.round(P.y * 1000) / 1000; v.z = Math.round(P.z * 1000) / 1000; v.yaw = Math.round(P.yaw * 1000) / 1000; }
   onTrack(v) { return this.pos.has(v); }

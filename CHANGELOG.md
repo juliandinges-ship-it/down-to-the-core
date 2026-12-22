@@ -27,6 +27,11 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.242 – Lore und Lok im richtigen Größenverhältnis
+- **Grubenlok größer:** 2,5 m lang statt 1,9 m, etwas breiter und höher.
+- **Große Lore kompakter:** 2,8 m lang statt 3,6 m, etwas niedriger. Fassungsvermögen unverändert (2000 kg), Kapazität und Preise gleich.
+- Kupplungsabstände und Kollision angepasst; angekuppelte Züge aus alten Spielständen werden auf dem Gleis auseinandergerückt.
+
 ### 0.5.241 – Goldgräber-Laden
 - **Laden neu** (Entwurf 4): Bretterwände, hohe Blendfassade mit gut sichtbarem Schild, Veranda mit Geländer, Laternen, Wagenrad und Ofenrohr.
 - **Innen:** Dielenboden, Bretterwände, Hängelampen, Schilder über den Regalen, echte Waren statt bunter Klötze. Tische, Theke, Tafeln und Kaufstellen unverändert. (Inneneinrichtung wird später noch angepasst.)
