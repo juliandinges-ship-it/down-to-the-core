@@ -21,7 +21,7 @@ async def main():
           o.steht = g.dispatch({type:'place', ...T}).ok; B.toggle(false); const p = st.placed[0]; g.powerUse = () => ({});
           d.ui.openSrad(g, p, () => {}); o.menue = document.querySelector('.panel, .window, #ui')?.textContent.includes('Scheibe 1') || document.body.textContent.includes('Scheibe 1');
           [...document.querySelectorAll('button')].find((b) => b.textContent.includes('Bagger starten')).click(); o.an = p.on; d.ui.close();
-          for (let i = 0; i < 3200; i++) { g.sradTick(0.1); p.load = {}; } B.syncSrad(0.1, {x:0,y:2,z:0}, null, d.ctrl); o.lay = p.lay; o.q = p.q; o.y = d.grid.raycast(p.ox, 4, p.oz + 4, 0, -1, 0, 20).y;
+          for (let i = 0; i < 3600; i++) { g.sradTick(0.1); p.load = {}; } B.syncSrad(0.1, {x:0,y:2,z:0}, null, d.ctrl); o.lay = p.lay; o.q = p.q; o.y = d.grid.raycast(p.ox, 4, p.oz + 4, 0, -1, 0, 20).y;
           // eine Leiter, unter der der Boden weggegraben ist, darf nicht in der Luft hängen bleiben
           st.placed.push({ t: 'leiter', x: p.ox, y: -0.2, z: p.oz + 4, yaw: 0 }); B.onPlaced(st.placed[st.placed.length - 1]); g.sradTick(0.05); o.leiter = st.placed.some((q) => q.t === 'leiter') ? 'haengt' : 'weg';
           return o; }''')
@@ -46,6 +46,6 @@ async def main():
         await pg.evaluate("() => { const d=window.__dttc, p=d.state.placed.find((q)=>q.t==='srad_a'); p.ox=27.2; p.oz=11; d.ctrl.setPos(27.2, -1, 11); d.openMenu(); }"); await pg.wait_for_timeout(500); await pg.evaluate("() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('Zurück zum Laden')).click()"); await pg.wait_for_timeout(800)
         home = await pg.evaluate("() => { const c=window.__dttc.ctrl; return [c.x, c.y, c.z, Math.hypot(c.x-27.2, c.z-11)]; }")
         print(r, r2, lift, home, errs[:5])
-        ok = r['leiter'] == 'weg' and 'Schaufelradbagger' in meld and 'Puffer voll' in meld and r['gesperrt'] == 'requires' and r['kauf'] and r['vorschau'][0] and r['steht'] and r['menue'] and r['an'] and r['lay'] == 1 and r['y'] < -1.4 and r2 and r2['lay'] == 1 and r2['y'] < -1.4 and not errs and lift['unten'] < -1 and lift['oben'] > -0.6 and home[3] > 5
+        ok = r['leiter'] == 'weg' and 'Schaufelradbagger' in meld and 'Puffer voll' in meld and r['gesperrt'] == 'requires' and r['kauf'] and r['vorschau'][0] and r['steht'] and r['menue'] and r['an'] and r['lay'] == 1 and r['y'] < -1.8 and r2 and r2['lay'] == 1 and r2['y'] < -1.8 and not errs and lift['unten'] < -1 and lift['oben'] > -0.6 and home[3] > 5
         print('RESULT', 'ok' if ok else 'FEHLER'); await b.close(); sys.exit(0 if ok else 1)
 asyncio.run(main())

@@ -19,7 +19,7 @@ const put = (o, t = 'srad_a') => { o.s.items[t] = 1; const r = o.game.dispatch({
 for (const t of ['srad_a', 'srad_b']) {
   const S = SRAD[t], P = planOf(t);
   check(Math.abs(P.kg / P.T - S.rate) < 0.5, `${t}: im Schnitt ${S.rate} kg/s über eine ganze Scheibe (${Math.round(P.T)} s)`);
-  let ok = true, jump = 0, wall = 1e9; const p = { t, ox: 0, oy: 0, oz: 0, yaw: 0, lay: 0, q: 0, si: 0 }; let last = null;
+  let ok = true, jump = 0, wall = 1e9; const p = { t, g: 1, ox: 0, oy: 0, oz: 0, yaw: 0, lay: 0, q: 0, si: 0 }; let last = null;
   for (let lay = 0; lay < 2; lay++) for (let i = 0; i < P.steps.length; i++) for (let f = 0; f < 1; f += 0.05) {
     const st = P.steps[i]; Object.assign(p, { lay, si: i, q: st.t0 + (st.t1 - st.t0) * f }); const A = poseOf(p);
     if (last) jump = Math.max(jump, Math.hypot(A.z - last.z, A.y - last.y) + Math.abs(A.yaw - last.yaw) * 2); last = A;
@@ -42,11 +42,11 @@ for (const t of ['srad_a', 'srad_b']) {
 { // Strom, Geld, Graben
   const o = mk(), p = put(o); o.game.dispatch({ type: 'sradToggle', index: 0 }); run(o, 2);
   check(p.state === 'noPower' && p.q === 0, 'ohne Strom steht er');
-  power(o.game); const m0 = o.s.money; run(o, 30); check(p.state === 'run' && Math.abs(m0 - o.s.money - 1.6 * 80) < 0.01, 'Grubenband kostet 80 € je Meter (1,6 m = 128 €)');
+  power(o.game); const m0 = o.s.money; run(o, 30); check(p.state === 'run' && Math.abs(m0 - o.s.money - 2.0 * 80) < 0.01, 'Grubenband kostet 80 € je Meter (2 m = 160 €)');
   run(o, planOf('srad_a').T - 20); check(p.lay === 1, 'nach einer Scheibe geht es eine Ebene tiefer');
   let lo = 1e9, hi = -1e9; for (let v = -6; v <= 6; v++) for (let z = -8; z <= 8; z++) if (inField('srad_a', v, z) > 0.8) { const y = o.ground(v, z) - p.oy; lo = Math.min(lo, y); hi = Math.max(hi, y); }
   // (die nächste Scheibe hat evtl. schon begonnen, deshalb zählt nur: nichts steht höher als die erste Sohle)
-  check(hi < -1.55, `die erste Scheibe ist überall abgetragen (höchster Punkt ${hi.toFixed(2)} m)`);
+  check(hi < -1.95, `die erste Scheibe ist überall abgetragen (höchster Punkt ${hi.toFixed(2)} m)`);
   check(Math.abs(o.got - planOf('srad_a').kg) < planOf('srad_a').kg * 0.12, `Ausbeute stimmt mit dem Plan überein (${Math.round(o.got)} kg)`);
   check(o.ground(0, 12) > p.oy - 1.2 && o.ground(-9, 0) > p.oy - 1.2, 'außerhalb des Feldes bleibt der Boden unberührt');
   o.s.money = 10; run(o, planOf('srad_a').T + 5); check(p.state === 'money' && p.lay === 2, 'ohne Geld für das Grubenband wartet er vor der nächsten Scheibe');
@@ -77,7 +77,7 @@ for (const t of ['srad_a', 'srad_b']) {
   check(builtInField(p, [{ t: 'generator', x: 0, y: -60, z: 0 }], -10) === null, 'Stollen tief darunter stören noch nicht');
 }
 for (const kind of ['srad_a', 'srad_b']) for (const yaw of [0, Math.PI / 2]) { // Weg aus der Grube (0.5.132)
-  const o = mk(), S = SRAD[kind]; o.s.items[kind] = 1; const p = o.game.dispatch({ type: 'place', item: kind, x: 0, y: 0, z: 0, yaw }).p; for (let l = 0; l < 3; l++) carve(o.g, { t: kind, ox: p.ox, oy: p.oy, oz: p.oz, yaw, lay: l, si: -1 }); p.lay = 3;
+  const o = mk(), S = SRAD[kind]; o.s.items[kind] = 1; const p = o.game.dispatch({ type: 'place', item: kind, x: 0, y: 0, z: 0, yaw }).p; for (let l = 0; l < 3; l++) carve(o.g, { t: kind, g: 1, ox: p.ox, oy: p.oy, oz: p.oz, yaw, lay: l, si: -1 }); p.lay = 3;
   const E = liftEnds(p, o.game.world); let ok = true;
   for (const l of [-S.zE, 0, S.zE]) { const [x, z] = toWorld(p, S.beltV + 1.5, l), y = o.ground(x, z); if (!liftSpot(p, x, y, z)) ok = false; }
   check(ok && !liftSpot(p, E.up[0], E.up[1], E.up[2]), `${kind}: Aufzug überall am Grubenband erreichbar, aber nicht von oben`);
@@ -95,7 +95,7 @@ for (const kind of ['srad_a', 'srad_b']) for (const yaw of [0, Math.PI / 2]) { /
   const o = mk(), p = put(o); power(o.game); o.s.money = 1e6; p.on = true; let coal = 0; const P = planOf('srad_a');
   o.game.world.carve = () => {}; o.game.world.solidAt = null; o.s.digs = { push() {} };
   for (let i = 0; i < 4e5 && p.on; i++) { o.game.sradTick(1); coal += p.load.kohle || 0; for (const m in p.load) delete p.load[m]; }
-  check(p.state === 'hard' || p.state === 'done', `Ende bei ${(p.lay * 1.6).toFixed(0)} m (${p.state})`); check(p.lay * 1.6 > 135 && coal > 50000, `unterwegs ${Math.round(coal / 1000)} t Kohle gefördert`);
+  check(p.state === 'hard' || p.state === 'done', `Ende bei ${(p.lay * SRAD.srad_a.h).toFixed(0)} m (${p.state})`); check(p.lay * SRAD.srad_a.h > 135 && coal > 50000, `unterwegs ${Math.round(coal / 1000)} t Kohle gefördert`);
 }
 
 done();

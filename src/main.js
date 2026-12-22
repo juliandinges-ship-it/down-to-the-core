@@ -33,7 +33,7 @@ import { skipDarkLights, drawOrder } from './render/spar.js';
 import { boardDeck, nearLadder } from './render/sraddeck.js';
 import { findClimb, climbDown, CLIMB } from './game/ladderclimb.js';
 import { Game, newState, normalizeState, prestigeState } from './game/game.js';
-import { carve, SRAD, isSrad, liftSpot, liftEnds, liftPath, safeSpot } from './game/srad.js';
+import { carve, pitDepth, isSrad, liftSpot, liftEnds, liftPath, safeSpot } from './game/srad.js';
 import { migrateLocal, listSlots, loadSlot, saveSlot, deleteSlot, exportSlot, importFile, lastSlot, SLOTS } from './core/storage.js';
 import { TOOLS, MATERIALS, PLACEABLES, CONTAINERS, GOALS, regionAt, REGIONS, LOOSE, toolScoops } from './data/catalog.js';
 import { Builder } from './game/building.js';
@@ -1143,7 +1143,7 @@ async function buildGame(state) {
     const ridePrio = liftI >= 0 && (liftSpot(s.placed[liftI], ctrl.x, ctrl.y, ctrl.z, 2) || builder.nearSrad(ctrl.x, ctrl.y, ctrl.z) < 0);
     if (ridePrio) pr.push([K('interact'), t('srUp')]);
     const sradI = !ridePrio && !srRide && !ladO && logiI < 0 && !lockE && !callLift && genI < 0 && tbmI < 0 && !railV && !builder.active ? builder.nearSrad(ctrl.x, ctrl.y, ctrl.z) : -1;
-    if (sradI >= 0) { const sp = s.placed[sradI]; pr.push([K('interact'), `${t('srSet')} · ${(sp.lay * SRAD[sp.t].h).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 1 })} / ${sp.goal} m · ${t('sr_' + (sp.on || sp.state === 'done' || sp.state === 'hard' ? sp.state : 'off'))}`]); }
+    if (sradI >= 0) { const sp = s.placed[sradI]; pr.push([K('interact'), `${t('srSet')} · ${pitDepth(sp).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 1 })} / ${sp.goal} m · ${t('sr_' + (sp.on || sp.state === 'done' || sp.state === 'hard' ? sp.state : 'off'))}`]); }
     if (logiI >= 0) {
       const lp = s.placed[logiI], amt = loadSum(lp.load || {});
       const nm = tn(PLACEABLES.find((x) => x.id === lp.t).name);

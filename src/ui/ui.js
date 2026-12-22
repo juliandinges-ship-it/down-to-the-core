@@ -5,7 +5,7 @@ import { WERT, FINDS, RARITY } from '../data/fundstuecke.js';
 import { ACHIEVEMENTS, ACH_SORTED, CATS, TIERS } from '../data/achievements.js';
 import { VERSION } from '../version.js';
 import { afterOk, TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, BUILD_GROUPS, isUpgradeGear, skillPrice, TOOL_UP, toolUpPrice, LOOSE, PERKS, PRESTIGE_DEPTH, REGIONS, CORE_DEPTH, coreProgress } from '../data/catalog.js';
-import { SRAD, SR, planOf } from '../game/srad.js';
+import { SRAD, SR, planOf, pitDepth } from '../game/srad.js';
 import { prestigeDraft, buyPerk } from '../game/game.js';
 import { BINDING_ORDER, PAD_ORDER, PAD_BUTTONS } from '../core/input.js';
 
@@ -616,7 +616,7 @@ export class UI {
   openSrad(game, p, onClose, ride = null) {
     const de = getLang() === 'de', idx = game.s.placed.indexOf(p), S = SRAD[p.t], n1 = (v) => v.toLocaleString(de ? 'de-DE' : 'en-US', { maximumFractionDigits: 1 }), n0 = (v) => Math.round(v).toLocaleString(de ? 'de-DE' : 'en-US');
     this.openPanel('sorter', tn(PLACEABLES.find((x) => x.id === p.t).name), de ? 'Er gräbt sein Feld Scheibe für Scheibe ab. Abgabe oben am Grubenrand: dort ein Band anschließen.' : 'It strips its field slice by slice. It unloads at the rim of the pit: connect a belt there.', (b) => {
-      const P = planOf(p.t), state = p.on || p.state === 'done' || p.state === 'hard' ? p.state : 'off', dep = p.lay * S.h, set = (c) => { game.dispatch({ type: 'sradSet', index: idx, ...c }); this.refresh(); };
+      const P = planOf(p), state = p.on || p.state === 'done' || p.state === 'hard' ? p.state : 'off', dep = pitDepth(p), set = (c) => { game.dispatch({ type: 'sradSet', index: idx, ...c }); this.refresh(); };
       b.appendChild(h('p', 'hint', `${de ? 'Zustand' : 'State'}: <b>${t('sr_' + state)}</b>${state === 'blocked' && p.blk ? ` (${tn((PLACEABLES.find((q) => q.id === p.blk[0]) || { name: { de: p.blk[0], en: p.blk[0] } }).name)}, ${Math.round(Math.hypot(p.blk[1] - game.player.x, p.blk[2] - game.player.z))} m ${de ? 'von dir' : 'from you'})` : ''}`));
       b.appendChild(h('p', 'hint', `${de ? 'Tiefe' : 'Depth'}: ${n1(dep)} m · ${de ? 'Scheibe' : 'Slice'} ${p.lay + 1}: ${Math.floor(100 * p.q / P.T)} % · ${de ? 'bisher' : 'so far'} ${n0((p.kg || 0) / 1000)} t · ${de ? 'Puffer' : 'Buffer'} ${n0(game.loadOf(p.load || {}))} / ${n0(S.cap)} kg`));
       const r = h('div', 'menubtns'); r.appendChild(h('p', 'hint', `${de ? 'Graben bis' : 'Dig down to'}: ${p.goal} m`));

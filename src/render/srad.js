@@ -5,12 +5,12 @@ import { TURM, BucketLoad, Trail, filledHeights } from './turmlast.js';
 import { pbr } from './materials.js';
 import { wear } from './wear.js';
 import { shadowGen } from './geo.js';
-import { SRAD, planOf, poseOf, sradDark, floorY, fieldLoop, toWorld } from '../game/srad.js';
+import { SRAD, sliceH, planOf, poseOf, sradDark, floorY, fieldLoop, toWorld } from '../game/srad.js';
 // Knoten: base (Raupen) · sup (Oberwagen, dreht) · boom (Radausleger) · wheel · disc/arm (Abwurfausleger)
 // Feinteile (Geländer, Schrauben, Rollen …) liegen in eigenen Meshes und können ab einer Entfernung ausgeblendet werden (fine).
 export const SPECS = {
-  srad_a: { key: 'A', no: '45', L: 5.6, D: 2.8, n: 9, bw: 0.62, th: 1.0, tl: 4.4, tw: 0.8, gap: 1.35, deckW: 3.1, deckL: 4.8, mast: 0, cb: 1.5, dl: 4.55, hs: 0.62, mh: 1.2 },
-  srad_b: { key: 'B', no: '100', L: 8.6, D: 3.8, n: 11, bw: 0.8, th: 1.25, tl: 5.8, tw: 1.0, gap: 1.75, deckW: 3.8, deckL: 5.8, mast: 4.6, cb: 3.1, dl: 7.2, hs: 0.8, mh: 1.85 },
+  srad_a: { key: 'A', no: '45', L: 5.6, D: 4.2, n: 10, bw: 0.62, th: 1.0, tl: 4.4, tw: 0.8, gap: 1.35, deckW: 3.1, deckL: 4.8, mast: 0, cb: 1.5, dl: 4.55, hs: 0.62, mh: 1.2 },
+  srad_b: { key: 'B', no: '100', L: 8.6, D: 5.7, n: 12, bw: 0.8, th: 1.25, tl: 5.8, tw: 1.0, gap: 1.75, deckW: 3.8, deckL: 5.8, mast: 4.6, cb: 3.1, dl: 7.2, hs: 0.8, mh: 1.85 },
 };
 // height of the cable mast on the machine: the cable comes in from above (game/kabel.js)
 export const AIR = { srad_a: 6.0, srad_b: 10.8 };
@@ -346,7 +346,8 @@ export function buildSrad(scene, p) {
   // 0.5.231: the same belt as everywhere else, its surface 0.5 m above the pit floor (band.position.y = surface)
   const BB = 0.6, own = (par, o, x, y, z, yaw = 0) => { const q = buildBelt(scene, null, { noDrive: true, legs: [], ...o }); q.parent = par; q.position.set(x, y, z); q.rotation.y = yaw; return q; };
   own(band, { len: lb }, 0, -0.5, zm);
-  const legs = N('srLegs', root), lp = []; for (let z = z0 + 0.4; z < z1; z += 2.4) for (const s of [-1, 1]) { lp.push(bx('eisen', G, 0.08, 1, 0.08, s * 0.355, -0.5, z)); } merged(legs, 'srLegs_', lp);
+  const legs = N('srLegs', root), lp = []; for (let z = z0 + 0.4; z < z1; z += 2.4) for (const s of [-1, 1]) { lp.push(bx('eisen', G, 0.08, 1, 0.08, s * 0.355, -0.5, z)); } // 0.5.235: posts under the tower too: it stays standing when the wheel has dug the ground away beneath it
+  for (const x of [-1, 1]) for (const z of [-1, 1]) lp.push(bx('eisen', G, 0.1, 1, 0.1, x * bw * 0.62, -0.5, S.zT + z * 0.5)); merged(legs, 'srLegs_', lp);
   // Förderturm: 2-m-Module (Taschengurt senkrecht), so viele wie nötig
   const tower = N('srTower', root), tp = [], H = 2; for (const x of [-1, 1]) for (const z of [-1, 1]) tp.push(bx('lack', Y, 0.12, H, 0.12, x * bw * 0.62, H / 2, z * 0.5));
   for (const z of [-1, 1]) { tp.push(bx('lack', Y, bw * 1.24, 0.08, 0.08, 0, 0.04, z * 0.5)); } for (const x of [-1, 1]) { tp.push(bx('lack', Y, 0.07, 0.08, 1, x * bw * 0.62, 0.04, 0), bx('lack', Y, 0.05, Math.hypot(H, 1) - 0.1, 0.05, x * bw * 0.62, H / 2, 0, Math.atan2(1, H))); }
@@ -411,7 +412,7 @@ export function buildSrad(scene, p) {
     const seen = eye < 150; if (m.root.isEnabled() !== seen) m.root.setEnabled(seen); m.fine(eye < 42);
     // Band auf der Sohle sinkt am Ende jeder Scheibe mit
     const by = fl + 0.5; if (st.lay !== p.lay) { if (st.lay < 0) st.by = by; st.lay = p.lay; } st.by += Math.max(-dt * 0.5, Math.min(dt * 0.5, by - st.by)); if (Math.abs(by - st.by) > 4) st.by = by;
-    band.position.y = st.by; legs.position.y = st.by - 0.16; legs.scaling.y = Math.max(0.3, st.by - 0.16 - (fl - S.h)); setTower(st.by - 0.5); boot.position.y = st.by - 0.5; flood.position.y = Math.min(p.ry + 1.45, st.by + 6);
+    band.position.y = st.by; legs.position.y = st.by - 0.16; legs.scaling.y = Math.max(0.3, st.by - 0.16 - (fl - sliceH(p))); setTower(st.by - 0.5); boot.position.y = st.by - 0.5; flood.position.y = Math.min(p.ry + 1.45, st.by + 6);
     if (matOf && p.lm && p.lm !== st.lm) { st.lm = p.lm; rock.material = fill.material = m.load.material = matOf(p.lm); }
     if (!seen && Math.hypot(cam.x - p.ox, cam.y - p.ry, cam.z - p.oz) > 90) return;
     st.t += dt * st.run; m.spin(dt * st.run * 0.63, st.flow); 

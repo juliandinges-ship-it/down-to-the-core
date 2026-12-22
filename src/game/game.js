@@ -13,7 +13,7 @@ import { BULK, LOGI, beltCapOf, BAGGER, RAEUMER, BECHER_PICK } from './logistics
 import { RAIL, capOfCart, isTrack } from './rails.js';
 import { onRails, railObstacle } from './gleisabstand.js';
 import { dropPieceLoad, takeFromHeap, heapDominant, heapKg, settleHeaps, addHeap } from './haufen.js';
-import { isSrad, SRAD, SR, sradTick, sradInit, fieldCheck, oldPit } from './srad.js';
+import { isSrad, SR, sliceH, pitDepth, sradTick, sradInit, fieldCheck, oldPit } from './srad.js';
 
 export const DAY_MINUTES = 1440;
 export const REAL_SECONDS_PER_DAY = 1800;      // 30 real minutes per in-game day
@@ -790,7 +790,7 @@ export class Game {
           if (j >= 0) { this._dispatch({ type: 'unplace', index: j, auto: true }); cmd = { ...cmd, index: s.placed.indexOf(p) }; }
         }
         if (p.cp) for (const q of s.placed) if (q.cp) q.cp = q.cp.filter((id) => id !== p.id);
-        if (isSrad(p.t) && (p.lay > 0 || p.si > 0)) { if (!s.srPits) s.srPits = []; s.srPits.push({ t: p.t, ox: p.ox, oz: p.oz, oy: p.oy, ry: p.ry, yaw: p.yaw, lay: p.lay, q: p.q, si: p.si, goal: p.goal }); }
+        if (isSrad(p.t) && (p.lay > 0 || p.si > 0)) { if (!s.srPits) s.srPits = []; s.srPits.push({ t: p.t, ox: p.ox, oz: p.oz, oy: p.oy, ry: p.ry, yaw: p.yaw, lay: p.lay, q: p.q, si: p.si, goal: p.goal, g: p.g, up: p.up }); }
         // what the piece carried falls to the ground below it and stays there as a heap (0.5.205)
         const fy = this.world.floorY ? (x, y, z) => this.world.floorY(x, y, z) : null;
         const had = new Map((s.heaps || []).map((h) => [h.id, heapKg(h)]));
@@ -920,7 +920,7 @@ export class Game {
       }
       case 'sradSet': {
         const p = s.placed[cmd.index]; if (!p || !isSrad(p.t)) return this.fail('invalid');
-        if (cmd.goal !== undefined) { p.goal = Math.max(Math.ceil((p.lay + 1) * SRAD[p.t].h), Math.min(SR.maxDepth, Math.round(cmd.goal))); if (p.state === 'done') p.state = 'off'; }
+        if (cmd.goal !== undefined) { p.goal = Math.max(Math.ceil(pitDepth(p) + sliceH(p)), Math.min(SR.maxDepth, Math.round(cmd.goal))); if (p.state === 'done') p.state = 'off'; }
         return { ok: true, p };
       }
       case 'sradToggle': {

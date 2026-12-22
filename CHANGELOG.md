@@ -27,6 +27,14 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.235 – Schaufelradbagger: größeres Rad, höhere Schichten
+- **Schaufelrad 1,5-mal so groß** (Variante A): SR 45 von 2,8 auf 4,2 m, SR 100 von 3,8 auf 5,7 m Durchmesser, 10 bzw. 12 Schaufeln.
+- **Höhere Schichten:** SR 45 von 1,6 auf 2,0 m, SR 100 von 2,2 auf 2,8 m. Fördermenge (45 / 100 kg/s), Strom, Preis und 80 € je Meter Grubenband bleiben gleich.
+- **Rad frei von Band und Turm:** Bisher schwenkte es in rund 8 % der Zeit durch das Band auf der Sohle und manchmal durch den Förderturm. Jetzt hält es Abstand; der Streifen daneben fällt mit dem letzten Schnitt.
+- **Förderturm mit Stützen:** Er schwebt nicht mehr, wenn der Boden unter ihm abgetragen ist.
+- **Alte Spielstände:** Eine angefangene Schicht läuft mit den alten Maßen zu Ende, danach geht es mit den neuen weiter (`g: 1`, `up`). Die Sohle bleibt, wo sie ist.
+- Test: `tests/sim/schaufelrad_gross.test.mjs`.
+
 ### 0.5.234 – Licht am Schaufelradbagger, offene Gruben heller
 - **Bagger leuchtet auch tagsüber:** Ab 1,5 m Grubentiefe gehen seine Lampen an, ab 7 m voll. Nachts wie bisher immer.
 - **Flutlicht am Förderturm** etwa 6 m über der Sohle, auf Maschine, Band und Boden gerichtet, dazu kleine Lampen am Turm (alle 6 m). Keine zusätzlichen Echtlichter: das bisherige Kabinenlicht ist jetzt das Flutlicht, der Rest läuft über die vorhandenen Lampen im Bodenshader.

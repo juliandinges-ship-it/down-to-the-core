@@ -5,8 +5,8 @@ const found = (s, id) => !!(s.stats.found && s.stats.found[id]);
 const beltM = (s) => s.placed.reduce((a, p) => a + (p.t === 'band' && !p.steil ? (p.len || 2) : 0), 0);
 const baggerM = (s) => s.placed.reduce((a, p) => a + (p.t === 'bagger' ? (p.u || 0) : 0), 0);
 // deepest pit of a bucket-wheel excavator, also of one that has been taken down again
-const pitM = (s) => [...s.placed, ...(s.srPits || [])].reduce((a, p) => (SRAD[p.t] ? Math.max(a, (p.lay || 0) * SRAD[p.t].h) : a), 0);
-import { SRAD } from '../game/srad.js';
+const pitM = (s) => [...s.placed, ...(s.srPits || [])].reduce((a, p) => (SRAD[p.t] ? Math.max(a, pitDepth(p)) : a), 0);
+import { SRAD, pitDepth } from '../game/srad.js';
 import { FINDS } from './fundstuecke.js';
 const nFinds = (s) => Object.values((s.meta && s.meta.finds) || {}).filter((e) => e && e.ever).length;
 const D = (s) => s.stats.maxDepth || 0;
