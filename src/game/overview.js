@@ -25,6 +25,7 @@ export function collectIssues(game, logi, rails) {
         if (p.st === 'noPower') add(p, 'noPower'); else if (p.st === 'lowPower') add(p, 'lowPower');
         else if (ports(p).out && !logi.targetOf(p, nodes)) {
           if (p.t === 'lager' && overTrack(s.placed, p.x, p.y, p.z)) { if (full) add(p, 'blocked'); } // waiting for a cart: only worth a word when full
+          else if (p.t === 'band' && logi.waitsForCart && logi.waitsForCart(p)) { /* waits for the next cart */ }
           else if (sum(p.load) > 0) add(p, 'noOutput');
         }
         else if (full) add(p, 'blocked');

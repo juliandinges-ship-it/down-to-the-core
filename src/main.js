@@ -457,7 +457,7 @@ async function buildGame(state) {
       T.push({ x: L.p.x, y: L.p.y + L.y, z: L.p.z, r: 1.9, load: L.p.load, cap: logi.liftCap(L), fed: () => { L.fedAt = L.y; L.lastFeed = 0; } });
     }
     return T;
-  });
+  }, (near) => logi.feeders(near));
   builder.rails = rails; builder.logi = logi;
   let pushCart = null, pushPrev = null, cullT = 0;
   let eimerCmd = { o: null, dir: 0 }, eimerHoldE = 0, eimerHoldQ = 0, eimerSnd = 0, eimerSticky = null; // bucket hoist: what the player is cranking right now
@@ -1108,6 +1108,7 @@ async function buildGame(state) {
         pr.push([K('interact'), `${railV.on ? t('locoStop') : t('locoStart')} · ${t('loco_' + (railV.on ? railV.st || 'wait' : 'off'))}`]); railAct = 'loco';
         const cartsT = train.filter((w) => w.t === 'lore'), tl = cartsT.reduce((a, w) => a + railLoad(w.load), 0), n = train.length - 1;
         if (n) pr.push(['ℹ', `${n} × ${tn(PLACEABLE_NAME(cartsT.some((w) => w.big) && !cartsT.some((w) => !w.big) ? 'lore_gross' : 'lore'))} · ${fmtKg(tl)} / ${fmtKg(cartsT.reduce((a, w) => a + capOfCart(w), 0))}`]);
+        if (railV.on && railV.short > 0 && n > 1) pr.push(['ℹ', t('locoShort').replace('{m}', railV.short)]);
       } else {
         const ld = railLoad(railV.load);
         // E = push / let go, Q = tip out (separate keys, nothing is tipped by accident)

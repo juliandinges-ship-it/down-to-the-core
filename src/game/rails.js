@@ -19,6 +19,7 @@ export const RAIL = {
   locoSpeed: 3,           // m/s
   dumpRate: 80,           // kg/s when tipping into a hopper/lift/drop pit
   maxSlope: 0.45,         // height change per piece
+  shuntSpeed: 1.5,        // m/s while the next cart is moved under the loading point (0.5.250)
   waitIdle: 10,           // loco departs when carts stop filling for this long (and are not empty)
 };
 export const isTrack = (t) => t === 'gleis' || t === 'gleis_kurve';
@@ -145,7 +146,8 @@ const loadOf = (L) => { let s = 0; for (const k in L || {}) s += L[k]; return s;
 
 export class Rails {
   // targets(): dump targets [{ x, y, z, r, load, cap }] (hoppers, the drop pit, lift platforms)
-  constructor(game, targets = () => []) { this.game = game; this.targets = targets; this.net = { pcs: [] }; this.pos = new Map(); this.sig = ''; }
+  // feeders(near): places where material drops onto the track [{ x, y, z }] (silo, hopper, belt end …); near(x, y, z) -> is there track?
+  constructor(game, targets = () => [], feeders = () => []) { this.game = game; this.targets = targets; this.feeders = feeders; this.mem = new WeakMap(); this.net = { pcs: [] }; this.pos = new Map(); this.sig = ''; }
 
   vehicles() { return this.game.s.placed.filter((p) => isVehicle(p.t)); }
   sync() {
@@ -212,14 +214,7 @@ export class Rails {
     return out;
   }
   fwd(v) { return [Math.sin(v.yaw), Math.cos(v.yaw)]; }
-  // move a whole coupled train by d (in `lead`'s forward direction); bumping into another vehicle couples it
-  moveConsist(lead, d) {
-    if (!this.pos.has(lead)) return { moved: 0, blocked: true };
-    const train = this.consist(lead).filter((v) => this.pos.has(v));
-    const others = this.vehicles().filter((v) => !train.includes(v) && this.pos.has(v));
-    let done = 0, blocked = false;
-    // each vehicle's facing relative to the lead, compared link by link (neighbours are < 2 m apart,
-    // so even in a curve their headings never differ by more than ~55°)
+  signs(lead, train) {
     const sign = new Map([[lead, 1]]), queue = [lead];
     while (queue.length) {
       const a = queue.shift(), fa = this.fwd(a);
@@ -228,6 +223,17 @@ export class Rails {
         const fb = this.fwd(b); sign.set(b, sign.get(a) * (fa[0] * fb[0] + fa[1] * fb[1] >= 0 ? 1 : -1)); queue.push(b);
       }
     }
+    return sign;
+  }
+  // move a whole coupled train by d (in `lead`'s forward direction); bumping into another vehicle couples it
+  moveConsist(lead, d) {
+    if (!this.pos.has(lead)) return { moved: 0, blocked: true };
+    const train = this.consist(lead).filter((v) => this.pos.has(v));
+    const others = this.vehicles().filter((v) => !train.includes(v) && this.pos.has(v));
+    let done = 0, blocked = false;
+    // each vehicle's facing relative to the lead, compared link by link (neighbours are < 2 m apart,
+    // so even in a curve their headings never differ by more than ~55°)
+    const sign = this.signs(lead, train);
     const steps = Math.max(1, Math.ceil(Math.abs(d) / 0.05)), sd = d / steps;
     for (let i = 0; i < steps; i++) {
       const save = train.map((v) => [v, this.pos.get(v), v.x, v.y, v.z, v.yaw]);
@@ -297,39 +303,124 @@ export class Rails {
       const ahead = this.consist(v).some((w) => w !== v && (w.x - v.x) * f[0] + (w.z - v.z) * f[1] > 0.2);
       const behind = this.consist(v).some((w) => w !== v && (w.x - v.x) * f[0] + (w.z - v.z) * f[1] < -0.2);
       v.go = ahead && !behind ? -1 : 1;
-      v.st = 'wait'; v.idle = 0; v.last = -1;
+      v.st = 'wait'; v.idle = 0; v.last = -1; v.lp = null; v.short = 0; this.mem.delete(v); // (a loading point near the train is found again)
     } else v.st = 'off';
     return v.on;
+  }
+  // carts of the train, the one furthest ahead in the direction of the loaded trip first
+  frontFirst(v, train) {
+    const ends = train.filter((w) => train.filter((q) => (w.cp || []).includes(q.id)).length <= 1), seq = [], seen = new Set();
+    let w = ends[0] || v;
+    while (w) { seen.add(w); seq.push(w); const c = w; w = train.find((q) => !seen.has(q) && (c.cp || []).includes(q.id)); }
+    const k = seq.indexOf(v), n = seq[k + 1] || seq[k - 1];
+    if (n) { // is the neighbour ahead of the loco?
+      const f = this.fwd(v), ahead = ((n.x - v.x) * f[0] + (n.z - v.z) * f[1]) * v.go > 0;
+      if (ahead === (seq[k + 1] === n)) seq.reverse();
+    }
+    return seq.filter((q) => q.t === 'lore');
+  }
+  // signed way along the track (in w's own forward direction) until w stands at P, or null
+  wayTo(w, P, max = 200) {
+    const q0 = this.pos.get(w); if (!q0) return null;
+    const off = (q) => { const c = posPoint(this.net, q); return Math.abs(c.y - P.y) > 1.6 ? 9 : Math.hypot(c.x - P.x, c.z - P.z); };
+    let best = null;
+    for (const sg of [1, -1]) {
+      let q = q0, near = null;
+      for (let d = 0; d <= max; d += 0.2) {
+        const e = off(q); if (e < 1 && (!near || e < near.e)) near = { e, d }; else if (near && e > near.e + 0.3) break;
+        const r = move(this.net, q, sg * 0.2); if (r.blocked) break; q = r.pos;
+      }
+      if (!near) continue;
+      for (const h of [0.1, 0.05, 0.02]) for (const t of [-h, h]) { const d = near.d + t; if (d < 0) continue; const e = off(move(this.net, q0, sg * d).pos); if (e < near.e) near = { e, d }; }
+      if (!best || near.d < Math.abs(best)) best = sg * near.d;
+    }
+    return best;
+  }
+  byTrack(x, y, z) {
+    for (const pc of this.net.pcs) {
+      if (Math.abs(pc.p.x - x) > pc.len + 1 || Math.abs(pc.p.z - z) > pc.len + 1) continue;
+      for (let s = 0; s <= pc.len + 0.19; s += 0.2) { const P = pointAt(pc.p, Math.min(s, pc.len)); if (Math.hypot(P.x - x, P.z - z) < 0.95 && Math.abs(P.y - y) < 1) return true; }
+    }
+    return false;
+  }
+  // the loading point of this train: remembered (v.lp) as long as something still feeds there, otherwise the nearest one on its track
+  loadPoint(v, M, carts) {
+    if (!M.f || (M.ft -= M.dt) <= 0) { M.ft = 1; M.f = this.feeders((x, y, z) => this.byTrack(x, y, z)); }
+    if (!M.f.length) return null;
+    if (v.lp) { const k = M.f.find((P) => Math.hypot(P.x - v.lp[0], P.z - v.lp[2]) < 0.6); if (k) return k; v.lp = null; M.skip.clear(); M.job = null; }
+    let best = null;
+    for (const P of M.f) {
+      const near = Math.min(...carts.map((w) => Math.hypot(w.x - P.x, w.z - P.z)));
+      const d = near < 1 ? near : Math.abs(this.wayTo(carts[0], P) ?? 1e9); if (d < 1e8 && (!best || d < best.d)) best = { P, d };
+    }
+    if (best) v.lp = [best.P.x, best.P.y, best.P.z];
+    return best && best.P;
+  }
+  // order the loco to put cart w under P; way in the loco's own forward direction
+  jobFor(v, train, w, P) { const d = this.wayTo(w, P); return d === null ? null : { w, rem: d * (this.signs(v, train).get(w) || 1) }; }
+  drive(v, M, speed, dt) {
+    const J = M.job, d = Math.sign(J.rem) * Math.min(Math.abs(J.rem), speed * dt), r = this.moveConsist(v, d);
+    J.rem -= Math.sign(d) * r.moved;
+    return r.blocked ? 'blocked' : Math.abs(J.rem) < 0.01 ? 'there' : 'driving';
   }
   tick(dt) {
     this.sync();
     for (const v of this.vehicles()) {
       if (v.t !== 'lok' || !v.on) continue;
       if (!this.pos.has(v)) { v.st = 'noTrack'; continue; }
-      const carts = this.consist(v).filter((w) => w.t === 'lore');
-      if (!carts.length) { v.st = 'noCart'; continue; }
-      const load = carts.reduce((a, w) => a + loadOf(w.load), 0), cap = carts.reduce((a, w) => a + capOfCart(w), 0);
+      const train = this.consist(v), carts0 = train.filter((w) => w.t === 'lore');
+      if (!carts0.length) { v.st = 'noCart'; continue; }
+      const load = carts0.reduce((a, w) => a + loadOf(w.load), 0), cap = carts0.reduce((a, w) => a + capOfCart(w), 0);
+      let M = this.mem.get(v); if (!M || M.n !== train.length) { this.mem.set(v, M = { n: train.length, skip: new Set(), job: null, chg: false, f: null, ft: 0 }); }
+      M.dt = dt;
       if (v.st === 'wait' || v.st === 'noPower' || v.st === 'lowPower' || v.st === 'noCart' || v.st === 'noTrack') {
         if (Math.abs(load - v.last) > 0.01) { v.idle = 0; v.last = load; } else v.idle += dt;
-        // the battery loco charges at its loading point (needs power there, 8 kW)
-        const g = this.game.powerUse ? this.game.powerUse(v, v.x, v.y, v.z, 8) : true;
-        if (!g) { v.st = this.game.power ? (this.game.power.fail === 'lowPower' ? 'lowPower' : 'noPower') : 'noPower'; continue; }
-        v.st = 'wait';
-        if (load >= cap * 0.95 || (load > 0.5 && v.idle >= RAIL.waitIdle)) {
-          v.st = 'go';
+        // the battery loco charges somewhere during its stop (needs power there, 8 kW)
+        const g = this.game.powerUse ? this.game.powerUse(v, v.x, v.y, v.z, 8) : true; if (g) M.chg = true;
+        const no = !g && !M.chg ? (this.game.power && this.game.power.fail === 'lowPower' ? 'lowPower' : 'noPower') : null;
+        v.st = no || 'wait';
+        // 0.5.250: at a loading point every cart gets its turn, the one furthest ahead first
+        const carts = this.frontFirst(v, train), P = this.loadPoint(v, M, carts);
+        let ready = load >= cap * 0.95;
+        if (P) {
+          if (M.job) {
+            const r = this.drive(v, M, RAIL.shuntSpeed, dt); v.idle = 0;
+            if (r === 'driving') continue;
+            if (r === 'blocked') { M.skip.add(M.job.w.id); v.short = Math.max(v.short || 0, Math.ceil(Math.abs(M.job.rem) + 0.05)); }
+            M.job = null; continue;
+          }
+          const open = carts.filter((w) => !M.skip.has(w.id) && loadOf(w.load) < capOfCart(w) * 0.99);
+          if (open.length) {
+            const J = this.jobFor(v, train, open[0], P);
+            if (!J) M.skip.add(open[0].id); else if (Math.abs(J.rem) > 0.12) { M.job = J; continue; }
+          }
+          ready = !open.length && load > 0.5;
+        }
+        if (ready || (load > 0.5 && v.idle >= RAIL.waitIdle)) {
+          if (!M.chg) { v.st = no || 'noPower'; continue; }
+          if (!M.skip.size) v.short = 0;
+          v.st = 'go'; M.job = null;
         }
       } else if (v.st === 'go' || v.st === 'back') {
-        const r = this.moveConsist(v, (v.st === 'go' ? v.go : -v.go) * RAIL.locoSpeed * dt);
-        if (r.blocked) { if (v.st === 'go') { v.st = 'unload'; v.idle = 0; } else { v.st = 'wait'; v.idle = 0; v.last = -1; } }
+        let r;
+        if (v.st === 'back') {
+          if (M.job === null && v.lp) { // straight back to the loading point, not to the end of the track
+            M.skip.clear(); v.short = 0; const carts = this.frontFirst(v, train), P = this.loadPoint(v, M, carts), J = P && this.jobFor(v, train, carts[0], P);
+            M.job = J && J.rem * v.go < 0 ? J : false;
+          }
+          if (M.job) { const q = this.drive(v, M, RAIL.locoSpeed, dt); r = { blocked: q !== 'driving' }; if (q === 'blocked') { M.skip.add(M.job.w.id); v.short = Math.ceil(Math.abs(M.job.rem) + 0.05); } }
+          else r = this.moveConsist(v, -v.go * RAIL.locoSpeed * dt);
+        } else r = this.moveConsist(v, v.go * RAIL.locoSpeed * dt);
+        if (r.blocked) { if (v.st === 'go') { v.st = 'unload'; v.idle = 0; } else { v.st = 'wait'; v.idle = 0; v.last = -1; M.job = null; M.chg = false; } }
       } else if (v.st === 'unload' || v.st === 'noTarget') {
         // tipping point: a hopper / lift / drop pit next to any vehicle of the train takes every cart's load
         let moved = 0, T = null;
-        for (const w of this.consist(v)) { T = this.dumpTarget(w, 0.7); if (T) break; }
-        if (!T) { v.st = load > 0.01 ? 'noTarget' : 'back'; continue; } // waits at the end until a hopper/lift/drop pit is there
+        for (const w of train) { T = this.dumpTarget(w, 0.7); if (T) break; }
+        if (!T) { v.st = load > 0.01 ? 'noTarget' : 'back'; M.job = null; continue; } // waits at the end until a hopper/lift/drop pit is there
         v.st = 'unload';
-        for (const w of carts) moved += this.dump(w, RAIL.dumpRate * dt, T);
+        for (const w of carts0) moved += this.dump(w, RAIL.dumpRate * dt, T);
         v.idle = moved > 0 ? 0 : v.idle + dt;
-        if (load <= 0.01 || v.idle > 4) v.st = 'back';
+        if (load <= 0.01 || v.idle > 4) { v.st = 'back'; M.job = null; }
       }
     }
   }

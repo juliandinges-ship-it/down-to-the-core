@@ -3,7 +3,7 @@
 // Every node has a buffer `p.load` {material: kg}. Connections are found by proximity: a node's output
 // point must be close to the next node's input point.
 import { addHeap, endRoom } from './haufen.js';
-import { pointAt as railPoint } from './rails.js';
+import { pointAt as railPoint, pieceLen as railLen, isTrack } from './rails.js';
 import { DEMAND, NODE_TYPES } from './power.js';
 import { isSrad, sradSpec, sradRate, sradOut } from './srad.js';
 
@@ -303,6 +303,27 @@ export class Logistics {
     w.dirty = false;
     for (const m in p.load) { const v = r3((w.ready[m] || 0) + (w.transit[m] || 0)); if (v > 5e-4) p.load[m] = w.known[m] = v; else { delete p.load[m]; w.known[m] = 0; } }
   }
+  // where material drops onto a track (loading points of the locomotive): outlets near track that feed nothing but carts
+  feeders(near) {
+    const nodes = this.nodes().filter((q) => q.t !== 'lore'), out = [];
+    for (const p of nodes) {
+      if (p.t === 'abwurf' || p.t === 'generator' || (p.shut && (p.t === 'trichter' || p.t === 'lager'))) continue;
+      const P = ports(p); for (const key of ['out', 'R', 'L']) { const o = P[key]; if (o && near(o.x, o.y, o.z) && !this.targetOf(p, nodes, key)) out.push({ x: o.x, y: o.y, z: o.z }); }
+    }
+    return out;
+  }
+  // does this belt end over a track with carts on it? then it waits for the next cart instead of tipping onto the rails (0.5.250)
+  waitsForCart(p) {
+    if (!this._wfc) this._wfc = new WeakMap();
+    const c = this._wfc.get(p); if (c && this.clock - c.t < 1) return c.v;
+    const o = ports(p).out, pl = this.game.s.placed; let v = false;
+    if (pl.some((q) => q.t === 'lore')) for (const q of pl) {
+      if (!isTrack(q.t) || Math.hypot(q.x - o.x, q.z - o.z) > railLen(q) + 1.5) continue;
+      const L = railLen(q); for (let s = 0; s <= L + 0.01 && !v; s += 0.25) { const a = railPoint(q, Math.min(s, L)); v = Math.hypot(a.x - o.x, a.z - o.z) < 0.95 && Math.abs(a.y - o.y) < 0.8; }
+      if (v) break;
+    }
+    this._wfc.set(p, { t: this.clock, v }); return v;
+  }
   dropEnd(p, rate) {
     const g = this.game, s = g.s, o = ports(p).out, fy = g.world && g.world.floorY ? g.world.floorY(o.x, o.y, o.z) : null, y = fy === null || fy === undefined ? o.y : fy;
     if (this.lifts().some((L) => Math.hypot(L.p.x - o.x, L.p.z - o.z) < 3)) return 0;   // ends at a shaft: the lift finds it itself
@@ -455,7 +476,7 @@ export class Logistics {
         moved = this.deliver(way ? way.src : p, tgt, rate, null, p.t === 'brecher' ? crush : null);
       }
       // open end of a belt: the load falls to the ground and piles up (up to HEAP.beltCap, then the belt backs up as before)
-      if (p.t === 'band' && !tgt && moved === 0 && !p.steil) moved += this.dropEnd(way.src, rate);
+      if (p.t === 'band' && !tgt && moved === 0 && !p.steil && !this.waitsForCart(p)) moved += this.dropEnd(way.src, rate);
       if (way) { this._settle(p, way); if (moved <= 0) this.rolling.delete(p); } // (what has arrived cannot get off: it backs up)
       if (moved > 0 && p.t === 'band' && tgt && tgt.node && tgt.node.t === 'abwurf') this.beltFed = true;
       if (moved > 0) { this.flow.set(p, moved / dt); if (main) this.passed.set(p, main); }

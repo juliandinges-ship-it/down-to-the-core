@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.250 – Die Bahn lädt richtig
+- **Alle Loren werden voll:** Unter Silo, Trichter oder Bandende rückt der Zug Lore für Lore nach. Drei Loren schaffen im Test 30 statt 10 kg/s.
+- **Zurück zum Ladepunkt:** Die Lok merkt sich, wo beladen wird, und hält genau dort statt am Gleisende.
+- **Band wartet auf den Zug:** Endet ein Band über einem Gleis mit Loren, kippt es nicht mehr auf die Schienen.
+- Ist hinter dem Ladepunkt zu wenig Gleis, steht an der Lok, wie viele Meter fehlen. Strom braucht sie nur an einer Stelle des Halts.
+
 ### 0.5.249 – Neue Ziele für die erste Stunde (Julian: Variante A)
 - **Kleine Schritte statt „Grabe 5 m tief“:** Fähigkeit lernen, großer Eimer, Gartenschaufel, 200 kg verkaufen, Schubkarre, Baumodus, Band bis in die Annahme, 1.000 kg über das Band. Jeder Schritt zahlt sofort etwas.
 - **Neue Ziele nach dem Band:** Aufzug oder Steilband, Generator, Sieb oder Brecher, Bandmotor, Schmelzofen, Schaufelradbagger, erste Sohle. Höhere Belohnungen ab der Spitzhacke.
