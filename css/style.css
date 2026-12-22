@@ -256,3 +256,5 @@ select, select option { background-color: #1b2128; color: #e6edf3; } select { co
 #warecard .wp { font-size: 13px; font-weight: 600; color: #f5c26b; }
 #warecard.own .wp { color: #7fdc8c; }
 #warecard.bad .wp { color: var(--bad); }
+
+.lwarn { color: #7a1500; font-size: 12px; font-weight: 700; }

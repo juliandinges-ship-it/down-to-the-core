@@ -1,5 +1,6 @@
 // Operations overview: what is earning money, how the power grids are doing and which machines are stuck.
-import { beltCapOf, LOGI, ports } from './logistics.js';
+import { beltCapOf, LOGI, ports, BARS } from './logistics.js';
+import { slowWay } from './hinweise.js';
 import { POWER } from './power.js';
 import { pointAt, pieceLen } from './rails.js';
 
@@ -14,27 +15,30 @@ export function overTrack(placed, x, y, z) {
 }
 // problems: [{ p, kind }] – kind is an i18n key suffix (issue_*)
 export function collectIssues(game, logi, rails) {
-  const s = game.s, out = [], add = (p, kind) => out.push({ p, kind });
+  const s = game.s, out = [], add = (p, kind) => out.push({ p, kind }), fullWhy = (p) => (logi.beltMul && slowWay(logi, p, true) ? 'slowBelt' : 'tbmFull');
   const nodes = logi.nodes();
   for (const p of s.placed) {
     switch (p.t) {
       case 'generator': if ((p.fuel || 0) <= 0) add(p, 'genEmpty'); else if (p.fuel < 5) add(p, 'genLow'); break;
       case 'trichter': case 'band': case 'sieb': case 'brecher': case 'sortierer2': case 'sortierer3': case 'zusammen': case 'teiler': case 'lager': case 'ofen1': case 'ofen2': case 'ofen3': case 'becherwerk': case 'raeumer': {
-        const full = sum(p.load) >= (p.t === 'band' ? beltCapOf(p) : cap[p.t]) * 0.9;
+        // furnaces: a big ore store is no problem as long as it melts and its bars get away (0.5.252)
+        if (/^ofen/.test(p.t) && p.st !== 'noPower' && p.st !== 'lowPower') { let bars = 0; for (const m in p.load || {}) if (BARS.has(m)) bars += p.load[m]; if (bars > 0.5) { if (!logi.targetOf(p, nodes)) add(p, 'noOutput'); else if (!logi.jammed || logi.jammed(p)) add(p, 'blocked'); } break; }
+        const full = (!logi.jammed || logi.jammed(p)) && sum(p.load) >= (p.t === 'band' ? beltCapOf(p) : cap[p.t]) * 0.9;
         if ((p.t === 'trichter' || p.t === 'lager') && p.shut) { if (full) add(p, 'blocked'); break; } // gate closed on purpose: only collecting
         if (p.st === 'noPower') add(p, 'noPower'); else if (p.st === 'lowPower') add(p, 'lowPower');
         else if (ports(p).out && !logi.targetOf(p, nodes)) {
           if (p.t === 'lager' && overTrack(s.placed, p.x, p.y, p.z)) { if (full) add(p, 'blocked'); } // waiting for a cart: only worth a word when full
           else if (p.t === 'band' && logi.waitsForCart && logi.waitsForCart(p)) { /* waits for the next cart */ }
+          else if (p.t === 'teiler' && p.mode !== 1 && logi.targetOf(p, nodes, 'R')) { if (full) add(p, 'blocked'); } // only its side is connected: fine
           else if (sum(p.load) > 0) add(p, 'noOutput');
         }
         else if (full) add(p, 'blocked');
         break;
       }
-      case 'pumpe': case 'luefter': if (p.pw === false) add(p, 'noPower'); break;
-      case 'tbm': if (p.on && ['noPower', 'lowPower', 'full'].includes(p.state)) add(p, p.state === 'full' ? 'tbmFull' : p.state); break;
-      case 'bagger': if (p.on && ['noPower', 'lowPower', 'full', 'money', 'blocked'].includes(p.state)) add(p, p.state === 'full' ? 'tbmFull' : p.state === 'money' ? 'bgMoney' : p.state === 'blocked' ? 'bgBlocked' : p.state); break;
-      case 'srad_a': case 'srad_b': if (p.on && ['noPower', 'lowPower', 'full', 'money', 'blocked'].includes(p.state)) add(p, p.state === 'full' ? 'tbmFull' : p.state === 'money' ? 'srMoney' : p.state === 'blocked' ? 'srBlocked' : p.state); break;
+      case 'pumpe': case 'luefter': if (p.pw === false) add(p, p.pf === 'lowPower' ? 'lowPower' : 'noPower'); break;
+      case 'tbm': if (p.on && ['noPower', 'lowPower', 'full'].includes(p.state)) add(p, p.state === 'full' ? fullWhy(p) : p.state); break;
+      case 'bagger': if (p.on && ['noPower', 'lowPower', 'full', 'money', 'blocked'].includes(p.state)) add(p, p.state === 'full' ? fullWhy(p) : p.state === 'money' ? 'bgMoney' : p.state === 'blocked' ? 'bgBlocked' : p.state); break;
+      case 'srad_a': case 'srad_b': if (p.on && ['noPower', 'lowPower', 'full', 'money', 'blocked'].includes(p.state)) add(p, p.state === 'full' ? fullWhy(p) : p.state === 'money' ? 'srMoney' : p.state === 'blocked' ? 'srBlocked' : p.state); break;
       case 'lok': if (p.on && ['noPower', 'lowPower', 'noTarget', 'noCart', 'noTrack'].includes(p.st)) add(p, 'loco_' + p.st); break;
       default: break;
     }

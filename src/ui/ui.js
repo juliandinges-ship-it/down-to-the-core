@@ -591,7 +591,7 @@ export class UI {
   }
 
   // boring machine (0.5.243): choose the soles, start / stop
-  openLift(sh, onPick, onClose) {
+  openLift(sh, onPick, onClose, warn = () => '') {
     const de = getLang() === 'de';
     this.openPanel('sorter', de ? 'Schachtaufzug' : 'Shaft lift', de ? 'Wohin?' : 'Where to?', (b) => {
       const r = h('div', 'menubtns');
@@ -599,6 +599,7 @@ export class UI {
         const S = SOHLEN.find((x) => x.d === q.d), here = Math.abs(cageY(sh) - q.y) < 0.05;
         const name = q.kind === 'top' ? (de ? 'Oben' : 'Surface') : q.kind === 'bottom' ? `${q.d} m · ${de ? 'Bohrkopf' : 'boring head'}` : `${q.d} m${S ? ' · ' + (de ? S.de : S.en) : ''}`;
         const btn = h('button', 'buy' + (here ? ' ghost' : ''), `${name}${here ? (de ? ' (hier)' : ' (here)') : ''}`);
+        const w = q.kind === 'top' ? '' : warn(q.d); if (w) btn.appendChild(h('small', 'lwarn', ' ⚠ ' + w)); // (what you need down there, 0.5.252)
         btn.disabled = here; btn.onclick = () => { this.close(); onPick(q.y); };
         r.appendChild(btn);
       }
@@ -606,11 +607,11 @@ export class UI {
     }, onClose);
   }
 
-  openTbm(game, p, onClose) {
+  openTbm(game, p, onClose, slow = () => '') {
     const de = getLang() === 'de', idx = game.s.placed.indexOf(p);
     this.openPanel('sorter', tn(PLACEABLES.find((x) => x.id === 'tbm').name), de ? 'Hake die Sohlen an: Dort baut sie eine Kammer. Bei der tiefsten hält sie an. Ohne Haken bohrt sie bis zum Kern.' : 'Tick the levels: it cuts a chamber there and stops at the deepest one. Without ticks it bores to the core.', (b) => {
       const sh = game.shaftOf(p), deep = Math.max(0, Math.round(sh.top - p.y));
-      b.appendChild(h('p', 'hint', `${de ? 'Tiefe' : 'Depth'}: <b>${deep} m</b> · ${t('tbm_' + (p.on ? (p.state || 'run') : (p.state === 'done' ? 'done' : 'off')))}`));
+      b.appendChild(h('p', 'hint', `${de ? 'Tiefe' : 'Depth'}: <b>${deep} m</b> · ${slow() || t('tbm_' + (p.on ? (p.state || 'run') : (p.state === 'done' ? 'done' : 'off')))}`));
       const r = h('div', 'menubtns');
       for (const S of SOHLEN) {
         const built = sh.soles.includes(S.d), on = built || p.soles.includes(S.d);

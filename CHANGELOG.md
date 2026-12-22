@@ -27,6 +27,14 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.252 – Hinweise direkt an der Maschine
+- Wasserpumpe, Grubenlüfter und Schmelzöfen zeigen beim Danebenstehen, was sie tun oder was fehlt: kein Bodenverteiler in der Nähe, Generator leer oder zu wenig Strom (mit kW). Der Ofen zeigt „wartet auf Erz: 60 / 100 kg“ oder die Restzeit.
+- Tunnelbohrmaschine, Tunnelbagger und Schaufelradbagger sagen „Band zu langsam: schafft 15 von 63 kg/s“, wenn ein Band dran ist, es aber nicht nachkommt. „Förderband anschließen“ steht nur noch da, wenn wirklich keins da ist.
+- Füllort und Bunker am Schacht heißen jetzt auch so, erklären den Weg nach oben und zeigen keine Tasten zum Aufheben oder Verschieben mehr (sie gehören fest zum Schacht).
+- Aufzugmenü: Tiefe Haltestellen warnen vorher, wenn Grubenlüfter, Kühlweste oder Hitzeschutzanzug fehlt oder die Sohle unter Wasser steht.
+- Übersicht ohne Fehlalarm: Ein arbeitender Ofen, ein voller Trichter, der abfließt, und ein Teiler, an dem nur die Seite angeschlossen ist, gelten nicht mehr als Störung.
+- Leerer Generator sagt, dass Kohle fehlt. Nach einem Unfall ohne Ladung ist nicht mehr von einer Ladung die Rede.
+
 ### 0.5.251 – Bauregeln (Julian: Variante B)
 - **Nichts steht mehr ineinander:** Maschinen brauchen ihren eigenen Platz, dicht nebeneinander geht weiter. Bänder laufen nicht mehr mitten durch Öfen, Brecher, Generatoren, Masten oder Pumpen.
 - **Sperrzonen:** Laden, Ladentür, Speicherpult, Startpunkt, Halle, Waage, Preistafel und das Gitter des Schachtaufzugs bleiben frei. Zur Annahme dürfen Bänder und Gleise.

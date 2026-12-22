@@ -478,7 +478,7 @@ export class Game {
     const s = this.s; if (!s.haz) s.haz = { water: 0, air: 1 };
     const H = s.haz, deep = s.stats.maxDepth || 0;
     // pumps and fans draw power all the time; each remembers whether it got some (p.pw)
-    for (const p of s.placed) if (p.t === 'pumpe' || p.t === 'luefter') p.pw = !!this.powerUse(p, p.x, p.y, p.z, DEMAND[p.t]);
+    for (const p of s.placed) if (p.t === 'pumpe' || p.t === 'luefter') { p.pw = !!this.powerUse(p, p.x, p.y, p.z, DEMAND[p.t]); if (p.pw) delete p.pf; else p.pf = this.power ? this.power.fail : 'noPower'; }
     const pumps = s.placed.filter((p) => p.t === 'pumpe' && p.pw);
     const inflow = deep > 250 ? 0.3 * (1 + (deep - 250) / 750) : 0; // m per minute
     H.water = Math.max(0, Math.min(30, H.water + (inflow - pumps.length * 0.8) * dt / 60));

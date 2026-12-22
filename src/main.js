@@ -46,6 +46,8 @@ import { BARROW } from './render/models.js';
 const PLACEABLE_NAME = (id) => PLACEABLES.find((x) => x.id === id).name;
 import { OreScan, SCAN } from './render/scan.js';
 import { collectIssues, gridSummary } from './game/overview.js';
+import { hintFor, slowWay, powerWhy, soleWarn } from './game/hinweise.js';
+import { DEMAND } from './game/power.js';
 import { makeStopWatch } from './game/meldung.js';
 import { TIPS } from './data/tips.js';
 import { ContainerViews, loadMat } from './game/containers.js';
@@ -387,6 +389,9 @@ async function buildGame(state) {
   const game = new Game(state, world);
   const piles = [];
   const stopWatch = makeStopWatch();
+  const isDe = () => settings.lang !== 'en';
+  // state of a digging machine in words: names a belt that is too slow and the reason for missing power
+  const digState = (p, key) => { const st = p.state || 'run', de = isDe(); if (!p.on) return t(key + (st === 'done' || (st === 'hard' && key === 'sr_') ? st : 'off')); if (st === 'noPower' || st === 'lowPower') return powerWhy(game, p, DEMAND[p.t], de); const slow = slowWay(logi, p, de); return slow && (st === 'run' || st === 'full') ? `${st === 'run' ? t(key + 'run') + ' · ' : ''}⚠ ${slow}` : t(key + st); };
   // why does a full excavator not get rid of its load? follow the belts from its outlet
   const beltTrouble = (p) => {
     const nodes = logi.nodes();
@@ -401,6 +406,7 @@ async function buildGame(state) {
   const stopText = ({ p, reason }) => {
     const find = (id) => PLACEABLES.find((q) => q.id === id), nameOf = (id) => (find(id) ? tn(find(id).name) : id), en = settings.lang === 'en';
     const why = /^srad/.test(p.t) ? t('sr_' + reason) : p.t === 'bagger' ? t('bg_' + reason) : t('issue_' + (reason === 'full' ? 'tbmFull' : reason));
+    const slow = reason === 'full' ? slowWay(logi, p, !en) : ''; if (slow) return `⚠ ${nameOf(p.t)}: ${slow}`;
     let what = '';
     if (/^srad/.test(p.t) && /full/i.test(reason)) what = beltTrouble(p);
     if (reason === 'blocked' && p.blk && /^srad/.test(p.t)) { // say what it is, how far away and how deep
@@ -713,7 +719,7 @@ async function buildGame(state) {
         if (!builder.active && (srDeck || game.held() || rig.digT >= 0 || wasClimbing || rig.barrowAnim)) ui.toast(t('buildBusy'), 'bad');
         else { builder.toggle(); if (builder.active && !s.stats.build) { s.stats.build = 1; game.goalCheck(); } ui.toast(builder.active ? t('buildMode') : t('buildMode') + ' ✕'); }
       }
-      if (playing && input.hitAction('move') && !builder.moving && builder.hoverIndex >= 0 && s.placed[builder.hoverIndex] && s.placed[builder.hoverIndex].t === 'trichter') {
+      if (playing && input.hitAction('move') && !builder.moving && builder.hoverIndex >= 0 && s.placed[builder.hoverIndex] && s.placed[builder.hoverIndex].t === 'trichter' && !s.placed[builder.hoverIndex].fixed) {
         // move a hopper: works from normal play too (switches into build mode) – only with free hands
         const hi = builder.hoverIndex;
         if (!builder.active && (srDeck || game.held() || rig.digT >= 0 || wasClimbing || rig.barrowAnim)) ui.toast(t('buildBusy'), 'bad');
@@ -863,14 +869,14 @@ async function buildGame(state) {
     }
     game.player = { x: ctrl.x, y: ctrl.y, z: ctrl.z };
     if (s.health <= 0 || ctrl.y < -3010) {
-      const items = { ...s.carry };
+      const items = { ...s.carry }, heldThen = game.held();
       game.dispatch({ type: 'die', x: ctrl.x, y: ctrl.y, z: ctrl.z });
       if (Object.keys(items).length && ctrl.y > -3005) {
         const heap = BABYLON.MeshBuilder.CreateSphere('pile', { diameter: 0.8, segments: 10 }, scene);
         heap.scaling.y = 0.45; heap.position.set(ctrl.x, ctrl.y, ctrl.z); heap.material = M().dirtHeap;
         piles.push({ mesh: heap, items, x: ctrl.x, y: ctrl.y, z: ctrl.z });
       }
-      ui.toast(t('died'), 'bad'); spawn();
+      ui.toast(t(Object.keys(items).length || heldThen ? 'died' : 'diedEmpty'), 'bad'); spawn();
     }
     // footsteps
     const hs = Math.hypot(ctrl.vx, ctrl.vz);
@@ -1094,8 +1100,8 @@ async function buildGame(state) {
     const genI = !lockE && !callLift && !builder.active ? builder.generatorNear(ctrl.x, ctrl.y, ctrl.z) : -1;
     const tbmI = !lockE && !callLift && genI < 0 && !builder.active && !liftN && !inCage(s.shafts, [ctrl.x, ctrl.y, ctrl.z]) ? builder.nearTbm(ctrl.x, ctrl.y, ctrl.z) : -1;
     if (tbmI >= 0) {
-      const tp = s.placed[tbmI], st = tp.state || 'off';
-      pr.push([K('interact'), `${tn(PLACEABLE_NAME('tbm'))} · ${Math.round((tp.oy ?? tp.y) - tp.y)} m · ${t('tbm_' + (tp.on ? st : (st === 'done' ? 'done' : 'off')))}`]);
+      const tp = s.placed[tbmI];
+      pr.push([K('interact'), `${tn(PLACEABLE_NAME('tbm'))} · ${Math.round((tp.oy ?? tp.y) - tp.y)} m · ${digState(tp, 'tbm_')}`]);
     }
     // railway: push / tip / uncouple carts, switch the loco
     // at the shop/buyer counter E belongs to the counter (unless you are pushing a cart)
@@ -1146,7 +1152,7 @@ async function buildGame(state) {
       pr.push(moving ? ['ℹ', `${t('shaftRide')} · ${depth} m`] : [K('interact'), liftC ? `${t('shaftPick')} · ${depth} m` : `${t('liftCall')} (${depth} m)`]);
       if (!moving && input.hitAction('interact')) {
         if (liftC && ctrl.barrow && !barrowInCage(sh, [ctrl.x, ctrl.y, ctrl.z], ctrl.barrow)) ui.toast(t('cageBarrow'), 'bad');
-        else if (liftC) { ui.openLift(sh, (y) => { if (sendCage(sh, y)) sfx.liftClunk(); }, relockAfterClose); input.unlock(); }
+        else if (liftC) { ui.openLift(sh, (y) => { if (sendCage(sh, y)) sfx.liftClunk(); }, relockAfterClose, (d) => soleWarn(game, sh, d, isDe())); input.unlock(); }
         else if (sendCage(sh, liftN.stop.y)) sfx.liftClunk();
         input.pressed.delete(input.bind.interact); input.padHit.delete('interact');
       }
@@ -1167,22 +1173,22 @@ async function buildGame(state) {
     // the excavator's ladder: up, down; its menu from anywhere on board
     const ladO = playing && !srRide && !srDeck && !builder.active && !lockE ? builder.objs.find((o) => o.p && isSrad(o.p.t) && o.node.metadata && o.node.metadata.frames && Math.hypot(o.p.x - ctrl.x, o.p.z - ctrl.z) < 7 && nearLadder(o.p.t, o.node.metadata.frames().sup, ctrl.x, ctrl.y, ctrl.z)) : null;
     if (ladO) { pr.push([K('interact'), t('srClimb')]); if (input.hitAction('interact')) { if (game.held()) ui.toast(t('srHands'), 'bad'); else { srDeck = { o: ladO, b: boardDeck(ladO.p.t, ladO.node.metadata.frames, [ctrl.x, ctrl.y, ctrl.z]) }; sfx.liftClunk(); } } }
-    else if (srDeck && playing && !srDeck.b.climbing) { const down = srDeck.b.atLadder(), dp = srDeck.o.p; pr.push([K('interact'), down ? t('srDownLad') : `${t('srSet')} · ${t('sr_' + (dp.on || dp.state === 'done' || dp.state === 'hard' ? dp.state : 'off'))}`]);
+    else if (srDeck && playing && !srDeck.b.climbing) { const down = srDeck.b.atLadder(), dp = srDeck.o.p; pr.push([K('interact'), down ? t('srDownLad') : `${t('srSet')} · ${digState(dp, 'sr_')}`]);
       if (input.hitAction('interact')) { if (!down) { ui.openSrad(game, dp, relockAfterClose); input.unlock(); } else if (srDeck.b.leave(standAt)) sfx.liftClunk(); else ui.toast(t('srNoExit'), 'bad'); } }
     if ((ladO || srDeck) && input.hitAction('interact')) { input.pressed.delete(input.bind.interact); input.padHit.delete('interact'); } // (one key press, one action)
     const liftI = playing && !srRide && !ladO && !builder.active && !lockE ? s.placed.findIndex((p) => isSrad(p.t) && liftSpot(p, ctrl.x, ctrl.y, ctrl.z)) : -1;
     const ridePrio = liftI >= 0 && (liftSpot(s.placed[liftI], ctrl.x, ctrl.y, ctrl.z, 2) || builder.nearSrad(ctrl.x, ctrl.y, ctrl.z) < 0);
     if (ridePrio) pr.push([K('interact'), t('srUp')]);
     const sradI = !ridePrio && !srRide && !ladO && logiI < 0 && !lockE && !callLift && genI < 0 && tbmI < 0 && !railV && !builder.active ? builder.nearSrad(ctrl.x, ctrl.y, ctrl.z) : -1;
-    if (sradI >= 0) { const sp = s.placed[sradI]; pr.push([K('interact'), `${t('srSet')} · ${pitDepth(sp).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 1 })} / ${sp.goal} m · ${t('sr_' + (sp.on || sp.state === 'done' || sp.state === 'hard' ? sp.state : 'off'))}`]); }
+    if (sradI >= 0) { const sp = s.placed[sradI]; pr.push([K('interact'), `${t('srSet')} · ${pitDepth(sp).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 1 })} / ${sp.goal} m · ${digState(sp, 'sr_')}`]); }
     if (logiI >= 0) {
       const lp = s.placed[logiI], amt = loadSum(lp.load || {});
-      const nm = tn(PLACEABLES.find((x) => x.id === lp.t).name);
+      const nm = lp.shaft && lp.t === 'trichter' ? (lp.sole ? `${t('fillPoint')} (${lp.sole} m)` : t('headBunker')) : tn(PLACEABLES.find((x) => x.id === lp.t).name);
       if (lp.t === 'teiler') {
         const MODES = settings.lang === 'en' ? ['50/50', 'straight only', 'side only', 'by material', 'overflow'] : ['50/50', 'nur geradeaus', 'nur zur Seite', 'nach Material', 'Überlauf'];
         pr.push([K('interact'), `${nm} ${settings.lang === 'en' ? 'set up' : 'einstellen'} · ${MODES[lp.mode || 0]}${lp.out || (lp.sides && lp.sides[1]) ? '' : ' · ' + t('noOutput')}`]);
       } else if (lp.t === 'bagger') {
-        pr.push([K('interact'), `${t('bgSet')} · ${(lp.u || 0).toFixed(0)} / ${lp.len} m · ${t('bg_' + (lp.on ? (lp.state || 'run') : (lp.state === 'done' ? 'done' : 'off')))}`]);
+        pr.push([K('interact'), `${t('bgSet')} · ${(lp.u || 0).toFixed(0)} / ${lp.len} m · ${digState(lp, 'bg_')}`]);
       } else if (lp.t === 'sortierer2' || lp.t === 'sortierer3') {
         const n = ((lp.sel || {}).L || []).length + ((lp.sel || {}).R || []).length;
         pr.push([K('interact'), `${nm} ${settings.lang === 'en' ? 'set up' : 'einstellen'} · ${n} ${settings.lang === 'en' ? 'ticked' : 'abgehakt'}${lp.st === 'noPower' ? ' · ⚡ ' + t('noPowerShort') : lp.st === 'lowPower' ? ' · ⚡ ' + t('lowPower') : ''}`]);
@@ -1198,7 +1204,7 @@ async function buildGame(state) {
       }
       if (lp.t === 'becherwerk') pr.push(['ℹ', `${t('bechState')}: ${fmtKg(amt)} / ${LOGI.becherCap} kg · ${Math.round(lp.len || 0)} m${lp.st === 'noPower' ? ' · ⚡ ' + t('noPowerShort') : lp.st === 'lowPower' ? ' · ⚡ ' + t('lowPower') : ''}${lp.out ? '' : ' · ' + t('bechOut')}${(() => { const nh = (s.heaps || []).filter((h) => Math.hypot(h.x - lp.x, h.z - lp.z) < BECHER_PICK.reach).length; return nh ? ' · ' + nh + ' ' + (settings.lang === 'en' ? 'heaps in reach' : 'Haufen in Reichweite') : ''; })()}`]);
       else if (lp.t === 'lager') { if (builder.hoverIndex !== logiI) pr.push(['ℹ', storeLine(lp, nm)]); }
-      else if (lp.t !== 'sortierer2' && lp.t !== 'sortierer3' && lp.t !== 'teiler' && lp.t !== 'brecher' && lp.t !== 'raeumer' && lp.t !== 'bagger') pr.push(['ℹ', lp.t === 'trichter' ? `${nm}: ${fmtKg(amt)} / ${LOGI.hopperCap} kg · ${lp.shut ? t('gateShut') : t('gateOpenState')}${amt >= LOGI.hopperCap - 2 ? ' · ' + t('hopperFullShort') : ''}${lp.shut || lp.out ? '' : ' · ' + t('noOutput')}` : lp.t === 'sieb' ? `${nm}: ${t('sieved')} ${fmtKg(lp.sieved || 0)}${lp.out ? '' : ' · ' + t('noOutput')}` : nm]);
+      else if (lp.t !== 'sortierer2' && lp.t !== 'sortierer3' && lp.t !== 'teiler' && lp.t !== 'brecher' && lp.t !== 'raeumer' && lp.t !== 'bagger') pr.push(['ℹ', lp.t === 'trichter' ? `${nm}: ${fmtKg(amt)} / ${LOGI.hopperCap} kg · ${lp.shut ? t('gateShut') : t('gateOpenState')}${amt >= LOGI.hopperCap - 2 ? ' · ' + t('hopperFullShort') : ''}${lp.shut || lp.out ? '' : ' · ' + t('noOutput')}${!lp.sole ? '' : lp.st === 'noPower' || lp.st === 'lowPower' ? ' · ⚡ ' + powerWhy(game, lp, DEMAND.becherwerk, isDe()) : ' · ' + t('fillUp')}` : lp.t === 'sieb' ? `${nm}: ${t('sieved')} ${fmtKg(lp.sieved || 0)}${lp.out ? '' : ' · ' + t('noOutput')}` : nm]);
     }
     // standing at the Annahme next to the buyer's scale: tip what you carry in, it is sold at once
     if (dumpI < 0 && logiI < 0 && game.pit && !lockE && !railV && !builder.active && Math.hypot(ctrl.x - game.pit.x, ctrl.z - game.pit.z) < LAYOUT.sellPit.half + 1.2 && Math.abs(ctrl.y - game.pit.y) < 2) {
@@ -1222,7 +1228,7 @@ async function buildGame(state) {
     if (genI >= 0) {
       const gp = s.placed[genI], src = game.held() ? game.held().load : s.carry, gr = game.powerGridAt(gp.x, gp.y, gp.z);
       const nm = tn(PLACEABLES.find((x) => x.id === gp.t).name);
-      if (gp.t === 'generator') pr.push([(src.kohle || 0) > 0 ? K('interact') : '⚡', `${nm}: ${fmtKg(gp.fuel || 0)} / 50 kg${(src.kohle || 0) > 0 ? ' · ' + t('refuel') : ''}`]);
+      if (gp.t === 'generator') pr.push([(src.kohle || 0) > 0 ? K('interact') : '⚡', `${nm}: ${fmtKg(gp.fuel || 0)} / 50 kg${(src.kohle || 0) > 0 ? ' · ' + t('refuel') : (gp.fuel || 0) <= 0 ? ' · ' + t('genNeedsCoal') : ''}`]);
       else if (gp.t === 'windrad') pr.push(['⚡', `${nm}: ${Math.round(game.power.wind * 20)} kW · ${t('windNow')} ${Math.round(game.power.wind * 100)} %`]);
       else if (gp.t === 'solar') pr.push(['⚡', `${nm}: ${num1(POWER.solar * sunAt(s.minute))} kW · ${settings.lang === 'en' ? 'sun' : 'Sonne'} ${Math.round(sunAt(s.minute) * 100)} %`]);
       else if (gp.t === 'akku') pr.push(['⚡', `${nm}: ${Math.round((gp.e || 0) / 36)} %`]);
@@ -1242,9 +1248,9 @@ async function buildGame(state) {
     if (!builder.active && !srDeck && builder.hoverIndex >= 0) {
       const hp = s.placed[builder.hoverIndex], nm = tn(PLACEABLES.find((x) => x.id === (hp.steil ? 'steilband' : hp.el ? 'elektrokran' : hp.t)).name) + (hp.heavy && hp.st && hp.st !== 'run' ? ' · ⚡ ' + t('noPowerShort') : '');
       const lineable = hp.t === 'band' || hp.t === 'gleis' || hp.t === 'gleis_kurve';
-      if (hp.t === 'trichter') pr.push([K('move'), t('moveHint')]);
-      pr.push([K('pickup'), `${nm} ${t('pickUpHint').replace(/^X: ?/, '')}${lineable ? ` · ${K('sprint')}+${K('pickup')} ${t('removeLine')}` : ''}`]);
-      if (playing && input.hitAction('pickup')) {
+      if (hp.t === 'trichter' && !hp.fixed) pr.push([K('move'), t('moveHint')]);
+      if (!hp.fixed) pr.push([K('pickup'), `${nm} ${t('pickUpHint').replace(/^X: ?/, '')}${lineable ? ` · ${K('sprint')}+${K('pickup')} ${t('removeLine')}` : ''}`]);
+      if (playing && !hp.fixed && input.hitAction('pickup')) {
         const idx = lineable && input.down('sprint') ? builder.lineOf(builder.hoverIndex) : [builder.hoverIndex];
         let n = 0; for (const i of idx.sort((a, b) => b - a)) { const r = game.dispatch({ type: 'unplace', index: i }); if (r.ok) n++; else if (idx.length === 1) { ui.toast(t('fail_' + r.reason) || '', 'bad'); sfx.error(); } }
         if (idx.length > 1) ui.toast(`${n} ${t('routeRemoved')}`, 'good');
@@ -1252,6 +1258,7 @@ async function buildGame(state) {
       }
     }
     if (darkNow && !flashlight && !builder.active) pr.push([K('lamp'), s.gear.includes('taschenlampe') ? t('lampHint') : t('lampBuy')]);
+    let hintP = null;
     // aiming at a belt / merger / splitter / storage / furnace: throughput, fill level and what is wrong (0.5.110)
     if (!builder.active && !srDeck && builder.hoverIndex >= 0 && s.placed[builder.hoverIndex]) {
       const hp = s.placed[builder.hoverIndex];
@@ -1259,11 +1266,14 @@ async function buildGame(state) {
         const nmid = hp.steil ? 'steilband' : hp.el ? 'elektrokran' : hp.t, def = PLACEABLES.find((x) => x.id === nmid);
         const cap = capOf(hp), fill = cap > 0 ? Math.min(100, Math.round(loadSum(hp.load || {}) / cap * 100)) : 0, fl = logi.flow.get(hp) || 0;
         const en = settings.lang === 'en';
-        const why = hp.t === 'lager' && hp.shut ? '' : hp.st === 'noPower' ? ` · ⚡ ${t('noPowerShort')}` : hp.st === 'lowPower' ? ` · ⚡ ${t('lowPower')}` : (ports(hp).out && !logi.targetOf(hp, logi.nodes()) && loadSum(hp.load || {}) > 0) ? ` · ${t('noOutput')}` : fill >= 90 ? ` · ${en ? 'backed up' : 'staut sich'}` : '';
+        const why = hp.t === 'lager' && hp.shut ? '' : hp.st === 'noPower' ? ` · ⚡ ${t('noPowerShort')}` : hp.st === 'lowPower' ? ` · ⚡ ${t('lowPower')}` : (ports(hp).out && !logi.targetOf(hp, logi.nodes()) && loadSum(hp.load || {}) > 0) ? ` · ${t('noOutput')}` : fill >= 90 && logi.jammed(hp) ? ` · ${en ? 'backed up' : 'staut sich'}` : '';
         if (hp.t === 'lager') pr.push(['⇄', `${storeLine(hp, tn(def.name))} · ${fl.toLocaleString(en ? 'en-US' : 'de-DE', { maximumFractionDigits: 1 })} kg/s${why}`]);
+        else if (/^ofen/.test(hp.t)) { const hn = hintFor(game, logi, hp, isDe()); hintP = hp; pr.push([hn.bad ? '⚠' : 'ℹ', `${tn(def.name)}: ${hn.txt} · ${en ? 'filled' : 'gefüllt'} ${fill} %`]); }
         else pr.push(['⇄', `${def ? tn(def.name) : hp.t}: ${num1(fl)} kg/s · ${en ? 'filled' : 'gefüllt'} ${fill} %${why}`]);
       }
     }
+    // pump, fan, furnace next to you: what it does or what is missing (0.5.252)
+    if (!builder.active && !srDeck && !onLift && !railV) { const i = builder.nearPlaced(['pumpe', 'luefter', 'ofen1', 'ofen2', 'ofen3'], ctrl.x, ctrl.y, ctrl.z, 2.4), q = i >= 0 ? s.placed[i] : null, hn = q && q !== hintP ? hintFor(game, logi, q, isDe()) : null; if (hn) pr.push([hn.bad ? '⚠' : 'ℹ', `${tn(PLACEABLE_NAME(q.t))}: ${hn.txt}`]); }
     ui.prompt(pr.length ? pr : null);
     // which tips are due (checked twice a second)
     tipStartT += dt; tipCheckT -= dt;
@@ -1301,7 +1311,7 @@ async function buildGame(state) {
     else if (playing && sortI >= 0 && input.hitAction('interact')) { (s.placed[sortI].t === 'teiler' ? ui.openSplitter : s.placed[sortI].t === 'bagger' ? ui.openBagger : ui.openSorter).call(ui, game, s.placed[sortI], relockAfterClose); input.unlock(); }
     else if (playing && ridePrio && input.hitAction('interact')) rideSrad(s.placed[liftI]);
     else if (playing && sradI >= 0 && input.hitAction('interact')) { ui.openSrad(game, s.placed[sradI], relockAfterClose, { up: ctrl.y < s.placed[sradI].ry - 1.2, go: () => rideSrad(s.placed[sradI]) }); input.unlock(); }
-    else if (playing && tbmI >= 0 && input.hitAction('interact')) { ui.openTbm(game, s.placed[tbmI], relockAfterClose); input.unlock(); }
+    else if (playing && tbmI >= 0 && input.hitAction('interact')) { ui.openTbm(game, s.placed[tbmI], relockAfterClose, () => slowWay(logi, s.placed[tbmI], isDe())); input.unlock(); }
     else if (playing && genI >= 0 && s.placed[genI].t === 'generator' && input.hitAction('interact')) game.dispatch({ type: 'refuel', index: genI });
     else if (playing && callLift && input.hitAction('interact')) { builder.callLift(callLift.o, callLift.rel); sfx.click(); }
     else if (playing && ez && (input.hitAction('interact') || input.hitAction('action2'))) { /* bucket hoist: handled above */ }

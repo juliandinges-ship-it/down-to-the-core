@@ -143,7 +143,7 @@ export function autoSell(game, load) {
 
 export class Logistics {
   // lifts(): [{ p, y (platform rel. to top), bottom, target, auto }]
-  constructor(game, lifts) { this.game = game; this.lifts = lifts; this.sellT = 0; this.passed = new WeakMap(); this.flow = new Map();
+  constructor(game, lifts) { this.game = game; this.lifts = lifts; this.sellT = 0; this.passed = new WeakMap(); this.lastMove = new WeakMap(); this.flow = new Map();
     this.clock = 0; this.way = new WeakMap(); // belt piece → what is on its way (see onTheWay)
     this.rolling = new Set(); this.fed = new Set(); } // belts whose load is still travelling / that got something this tick
 
@@ -340,7 +340,7 @@ export class Logistics {
       for (const m in p.load) if (SMELT[m] && p.load[m] >= M.charge && p.load[m] > bk) { best = m; bk = p.load[m]; }
       // the buffer is almost full and no ore has a full charge: melt the biggest heap anyway (min. 10 kg), so nothing jams
       if (!best && sum(p.load) >= M.cap * 0.95) for (const m in p.load) if (SMELT[m] && p.load[m] >= 10 && p.load[m] > bk) { best = m; bk = p.load[m]; }
-      if (!best) { if (p.st !== 'noPower' && p.st !== 'lowPower') p.st = undefined; return; }
+      if (!best) { p.st = undefined; return; } // (nothing to melt: it asks for no power)
       const amt = Math.min(p.load[best], M.charge);
       p.load[best] = r3(p.load[best] - amt); if (p.load[best] <= 0.0005) delete p.load[best];
       p.melt = { m: best, kg: amt, left: M.time * amt / M.charge };
@@ -357,6 +357,8 @@ export class Logistics {
       p.melt = null; p.st = undefined;
     }
   }
+  // nothing has left this piece for 3 s (a full machine that still passes material on is working, not jammed; 0.5.252)
+  jammed(p) { return this.clock - (this.lastMove.get(p) ?? -9) > 3; }
   beltMul() { return [1, 2, 4, 8][this.game.beltLevel ? this.game.beltLevel() : 0]; }
   // electric continuous drive (0.5.109): +50 % load while the lift has power
   liftCap(L) { return LOGI.liftCap[this.game.liftLevel ? this.game.liftLevel() : 0] * (L && this.game.liftElectric && this.game.liftElectric() && L.epow !== false ? 1.5 : 1); }
@@ -479,7 +481,7 @@ export class Logistics {
       if (p.t === 'band' && !tgt && moved === 0 && !p.steil && !this.waitsForCart(p)) moved += this.dropEnd(way.src, rate);
       if (way) { this._settle(p, way); if (moved <= 0) this.rolling.delete(p); } // (what has arrived cannot get off: it backs up)
       if (moved > 0 && p.t === 'band' && tgt && tgt.node && tgt.node.t === 'abwurf') this.beltFed = true;
-      if (moved > 0) { this.flow.set(p, moved / dt); if (main) this.passed.set(p, main); }
+      if (moved > 0) { this.lastMove.set(p, this.clock); this.flow.set(p, moved / dt); if (main) this.passed.set(p, main); }
     }
     // a full hopper warns once (again only after it has emptied to 80 %)
     if (!this.fullW) this.fullW = new WeakSet();
