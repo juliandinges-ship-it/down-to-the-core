@@ -398,7 +398,7 @@ export class Logistics {
         if (p.t === 'brecher') rate = LOGI.crushRate * this.beltMul() * dt;
       }
       if (p.t === 'raeumer') rate = RAEUMER.rate * this.beltMul() * dt;
-      let moved = 0, main = null; if (way) for (const m in way.ready) if (main === null || way.ready[m] > way.ready[main]) main = m;
+      let moved = 0, main = null; if (way || p.t === 'becherwerk') { const have = way ? way.ready : p.load; for (const m in have) if (main === null || have[m] > have[main]) main = m; }
       if (p.t === 'sieb') {
         // bulk material goes out of the side chute (to a crusher, belt …) – with nothing there it is thrown away
         const side = this.targetOf(p, nodes, 'R');

@@ -885,7 +885,12 @@ export class Builder {
     ribs.begin();
     const cam = this.scene && this.scene.activeCamera, e = cam && cam.globalPosition;
     for (const o of this.objs) {
-      if (o.buckets) { const p = o.p; let main = null, best = 0; for (const k in p.load || {}) if (p.load[k] > best) { best = p.load[k]; main = k; } o.buckets.step(dt, !!flow && flow.get(p) > 0, main && best > 0.5 && matFor ? matFor(main) : null, e); continue; }
+      if (o.buckets) { const p = o.p; let main = null, best = 0; for (const k in p.load || {}) if (p.load[k] > best) { best = p.load[k]; main = k; } 
+        // 0.5.233: it often hands on what it gets within one moment and then holds nothing when we look – the buckets still show what they carry
+        const runs = !!flow && flow.get(p) > 0, now = best > 0.5 ? main : (runs && this.logi && this.logi.passed && this.logi.passed.get(p)) || null;
+        if (now) { o.bMat = now; o.bHold = 1.5; } else o.bHold = Math.max(0, (o.bHold || 0) - dt);
+        o.bRun = runs ? 1 : Math.max(0, (o.bRun || 0) - dt);
+        o.buckets.step(dt, o.bRun > 0, o.bHold > 0 && matFor ? matFor(o.bMat) : null, e); continue; }
       if (o.mover) { // merger, splitter …: bursts pass within a moment, so what is shown stays a little (no blinking lid)
         const p = o.p, h = o.held || (o.held = { mix: {}, mat: null, t: 0, kg: 0, run: 0 }); let kg = 0; for (const k in p.load || {}) kg += p.load[k];
         h.t = kg > 0.5 ? FLOW.hold : Math.max(0, h.t - dt); if (kg > 0.5) h.kg = kg; h.run = flow && flow.get(p) > 0 ? FLOW.hold : Math.max(0, h.run - dt);

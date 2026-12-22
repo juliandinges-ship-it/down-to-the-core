@@ -1,5 +1,7 @@
 // Schaufelradbagger (0.5.130), 3D-Modell. Ursprung = Boden unter der Drehmitte, +z = Arbeitsrichtung.
 import { buildBelt } from './belt.js';
+import { bucketRun } from './becher.js';
+import { TURM, BucketLoad, Trail, filledHeights } from './turmlast.js';
 import { pbr } from './materials.js';
 import { wear } from './wear.js';
 import { shadowGen } from './geo.js';
@@ -340,37 +342,57 @@ export function buildSrad(scene, p) {
   const cy = (fam, hex, d, h, x, y, z, rx = 0, rz = 0) => { const q = MB.CreateCylinder('c', { diameter: d, height: h, tessellation: 16 }, scene); q.position.set(x, y, z); q.rotation.set(rx, 0, rz); return [fam, tintMesh(q, hex)]; };
   const Y = '#e0a21a', G = '#34383b', ST = '#8d9297', BE = '#2b2c2d', bw = t === 'srad_b' ? 1.1 : 0.85, HP = Math.PI / 2;
   // Band auf der Sohle (Höhe wird je Scheibe gesetzt)
-  const band = N('srBand', root), z0 = -S.zE - 0.7, z1 = S.zT - 0.2, lb = z1 - z0, zm = (z0 + z1) / 2;
+  const band = N('srBand', root), z0 = -S.zE - 0.7, z1 = S.zT - 0.44, lb = z1 - z0, zm = (z0 + z1) / 2;
   // 0.5.231: the same belt as everywhere else, its surface 0.5 m above the pit floor (band.position.y = surface)
   const BB = 0.6, own = (par, o, x, y, z, yaw = 0) => { const q = buildBelt(scene, null, { noDrive: true, legs: [], ...o }); q.parent = par; q.position.set(x, y, z); q.rotation.y = yaw; return q; };
   own(band, { len: lb }, 0, -0.5, zm);
   const legs = N('srLegs', root), lp = []; for (let z = z0 + 0.4; z < z1; z += 2.4) for (const s of [-1, 1]) { lp.push(bx('eisen', G, 0.08, 1, 0.08, s * 0.355, -0.5, z)); } merged(legs, 'srLegs_', lp);
   // Förderturm: 2-m-Module (Taschengurt senkrecht), so viele wie nötig
-  const tower = N('srTower', root), tp = [], cl = [], H = 2; for (const x of [-1, 1]) for (const z of [-1, 1]) tp.push(bx('lack', Y, 0.12, H, 0.12, x * bw * 0.62, H / 2, z * 0.5));
+  const tower = N('srTower', root), tp = [], H = 2; for (const x of [-1, 1]) for (const z of [-1, 1]) tp.push(bx('lack', Y, 0.12, H, 0.12, x * bw * 0.62, H / 2, z * 0.5));
   for (const z of [-1, 1]) { tp.push(bx('lack', Y, bw * 1.24, 0.08, 0.08, 0, 0.04, z * 0.5)); } for (const x of [-1, 1]) { tp.push(bx('lack', Y, 0.07, 0.08, 1, x * bw * 0.62, 0.04, 0), bx('lack', Y, 0.05, Math.hypot(H, 1) - 0.1, 0.05, x * bw * 0.62, H / 2, 0, Math.atan2(1, H))); }
-  tp.push(bx('eisen', BE, bw * 0.95, H, 0.03, 0, H / 2, 0.06), bx('eisen', BE, bw * 0.95, H, 0.03, 0, H / 2, -0.3)); const tw = merged(tower, 'srTower_', tp);
-  for (let i = 0; i < 4; i++) cl.push(bx('eisen', '#3a3b3d', bw * 0.9, 0.05, 0.26, 0, i * 0.5 + 0.1, 0.2, -0.35)); const pockets = merged(tower, 'srPocket_', cl);
+  // 0.5.233: a real bucket belt. The rising buckets (open side up) hang on the +x side, the empty ones come down upside down on −x,
+  // the side the material leaves to. Both belts are part of the modules; the buckets are modules of their own that slide by one pitch.
+  const RB = 0.22, HB = t === 'srad_b' ? 0.38 : 0.3, YD = 2.0; // belt distance from the middle, half bucket width, height of the upper drum
+  for (const x of [-1, 1]) tp.push(bx('eisen', BE, 0.02, H, HB * 2 + 0.08, x * RB, H / 2, 0)); const tw = merged(tower, 'srTower_', tp);
+  const lane = (n) => { const q = N(n, tower); q.rotation.y = -HP; return q; }, upN = lane('srUp'), dnN = lane('srDown'), per = H / TURM.pitch; // (turned: the runs of becher.js lie at −z / +z)
+  const buckets = [...bucketRun(scene, upN, 1, per, TURM.pitch, RB, HB, 'srUp_'), ...bucketRun(scene, dnN, -1, per, TURM.pitch, RB, HB, 'srDn_')];
+  const fill = (() => { const L = []; for (let i = 0; i < 7; i++) { const r = (k) => { const v = Math.sin(i * 12.99 + k * 78.2) * 43758.5; return v - Math.floor(v); }, q = MB.CreateIcoSphere('f', { radius: 1, subdivisions: 1, flat: true }, scene), a = 0.055 + r(1) * 0.035; q.scaling.set(a * 1.3, a * 0.8, a); q.rotation.set(r(2) * 6, r(3) * 6, 0); q.position.set((i / 6 - 0.5) * (2 * HB - 0.16), 0.155 + r(4) * 0.05, -(RB + 0.075 + r(5) * 0.05)); L.push(q); }
+    const q = MB.CreateBox('f', { width: 2 * HB - 0.03, height: 0.03, depth: 0.14 }, scene); q.position.set(0, 0.145, -(RB + 0.085)); L.push(q); const m1 = BABYLON.Mesh.MergeMeshes(L, true, true); m1.name = 'srFill'; m1.parent = upN; m1.material = M.load; m1.isPickable = false; m1.alwaysSelectAsActiveMesh = true; m1.isVisible = false; return m1; })();
+  // boot on the pit floor (y 0 = floor): the pit belt drops into it, the buckets scoop it out
+  const boot = N('srBoot', root); { const o = [], B = 0.5; o.push(bx('lack', Y, 2 * B, 0.24, 0.05, 0, 0.12, -0.5), bx('lack', Y, 2 * B, 0.62, 0.05, 0, 0.31, 0.5), bx('eisen', G, 2 * B, 0.04, 1, 0, 0.02, 0)); for (const x of [-1, 1]) o.push(bx('lack', Y, 0.05, 0.62, 0.62, x * B, 0.31, 0.2), bx('lack', Y, 0.05, 0.24, 0.4, x * B, 0.12, -0.3), bx('eisen', G, 0.1, 0.2, 0.2, x * (B + 0.03), 0.3, 0.2)); o.push(bx('eisen', G, 2 * B + 0.06, 0.05, 0.08, 0, 0.63, 0.5)); merged(boot, 'srBoot_', o); }
   // Kopf am Grubenrand: Umlenkung, kurzes Band nach außen, Schaltkasten
   const head = N('srHead', root), w = S.beltV - S.outV, hp = []; // w = Weg bis zur Abgabe
-  hp.push(cy('blank', ST, 0.55, bw, 0, 1.15, -0.12, 0, HP), cy('lack', '#3d6073', 0.4, 0.6, bw * 0.62 + 0.4, 1.15, -0.12, 0, HP), bx('lack', Y, bw * 1.4, 0.12, 1.3, 0, 1.62, 0), bx('lack', '#b9bcb8', bw * 1.3, 0.5, 1.1, 0, 1.9, 0));
+  // the belts run on above the rim, over the drum under a hood; there the buckets tip over and a steep chute leads down to the discharge belt
+  for (const x of [-1, 1]) hp.push(bx('eisen', BE, 0.02, YD, HB * 2 + 0.08, x * RB, YD / 2, 0));
+  hp.push(cy('blank', ST, 2 * RB, HB * 2 + 0.1, 0, YD, 0, HP), cy('blank', ST, 0.1, 1.24, 0, YD, 0, HP), cy('lack', '#3d6073', 0.34, 0.5, 0, YD, -0.92, HP), bx('lack', '#b9bcb8', 0.3, 0.36, 0.22, 0, YD, -0.62));
+  { const g = '#b9bcb8', hx = 0.56, hz = 0.53, y0 = 1.62, y1 = 2.62, ym = (y0 + y1) / 2, h = y1 - y0; for (const z of [-1, 1]) hp.push(bx('lack', g, 2 * hx, h, 0.03, 0, ym, z * hz)); hp.push(bx('lack', g, 0.03, h, 2 * hz, hx, ym, 0), bx('lack', g, 0.03, h * 0.55, 2 * hz, -hx, y1 - h * 0.275, 0), bx('lack', g, 2 * hx + 0.08, 0.04, 2 * hz + 0.08, 0, y1, 0));
+    for (const z of [-1, 1]) hp.push(bx('lack', Y, 2 * hx + 0.06, 0.09, 0.06, 0, y0, z * hz)); hp.push(bx('lack', Y, 0.06, 0.09, 2 * hz, hx, y0, 0)); }
+  const CH = [[-0.44, 1.84], [-1.02, 0.78]], cl = Math.hypot(CH[1][0] - CH[0][0], CH[1][1] - CH[0][1]), ca = Math.atan2(CH[1][1] - CH[0][1], CH[1][0] - CH[0][0]), cx0 = (CH[0][0] + CH[1][0]) / 2, cy0 = (CH[0][1] + CH[1][1]) / 2;
+  hp.push(bx('blank', ST, cl, 0.025, 0.66, cx0, cy0, 0, 0, 0, ca)); for (const z of [-1, 1]) hp.push(bx('lack', Y, cl, 0.26, 0.03, cx0 - 0.09, cy0 + 0.05, z * 0.34, 0, 0, ca));
   for (const x of [-1, 1]) for (const z of [-1, 1]) hp.push(bx('lack', Y, 0.12, 1.75, 0.12, x * bw * 0.62, 0.8, z * 0.5));
   // discharge belt: level with the belts outside; the one that joins runs straight on, otherwise it ends round its own drum
-  const hl = w + 0.15, hd = (nOut) => own(head, { len: hl, nOut, legs: [{ s: hl / 2 - 0.5, len: 0.33 }] }, -w + hl / 2, 0, 0, -HP), ends = [hd(false), hd(true)]; ends[1].setEnabled(false);
-  hp.push(bx('lack', '#b9bcb8', 0.4, 0.95, 0.7, -w + 0.8, 0.55, -bw * 0.45 - 0.75), bx('lack', Y, 0.3, 0.5, 0.5, -w + 0.8, 0.02, -bw * 0.45 - 0.75), bx('glow', '#58e07a', 0.06, 0.07, 0.07, -w + 0.58, 0.85, -bw * 0.45 - 0.85), bx('glow', '#ff9a20', 0.16, 0.16, 0.16, 0, 2.25, 0));
+  const hl = w - 0.66, hd = (nOut) => own(head, { len: hl, nOut, legs: [{ s: hl / 2 - 0.5, len: 0.33 }] }, -w + hl / 2, 0, 0, -HP), ends = [hd(false), hd(true)]; ends[1].setEnabled(false);
+  hp.push(bx('lack', '#b9bcb8', 0.4, 0.95, 0.7, -w + 0.8, 0.55, -bw * 0.45 - 0.75), bx('lack', Y, 0.3, 0.5, 0.5, -w + 0.8, 0.02, -bw * 0.45 - 0.75), bx('glow', '#58e07a', 0.06, 0.07, 0.07, -w + 0.58, 0.85, -bw * 0.45 - 0.85), bx('glow', '#ff9a20', 0.16, 0.16, 0.16, 0, 2.72, 0));
   merged(head, 'srHead_', hp);
   // Brocken auf allen Bändern
   const rock = MB.CreateIcoSphere('srRock', { radius: 1, subdivisions: 1, flat: true }, scene); rock.parent = root; rock.material = M.load; rock.isPickable = false; rock.alwaysSelectAsActiveMesh = true;
   const rnd = (i, k) => { const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5; return s - Math.floor(s); }, cs = t === 'srad_b' ? 0.15 : 0.11, rocks = [], I = m.info;
-  for (const [k, n] of [['boom', 40], ['arm', 34], ['fall', 10], ['band', 44], ['up', 36], ['head', 14]]) for (let i = 0; i < n; i++) rocks.push({ k, f: (i + rnd(i, 7) * 0.6) / n, o: rnd(i, 3) - 0.5, s: cs * (0.6 + rnd(i, 5) * 0.75), r: rnd(i, 9) * 6 });
+  for (const [k, n] of [['boom', 40], ['arm', 34], ['fall', 10], ['band', 150], ['boot', 14], ['chute', 26], ['head', 44]]) for (let i = 0; i < n; i++) rocks.push({ k, f: (i + rnd(i, 7) * 0.6) / n, o: rnd(i, 3) - 0.5, s: cs * (['band', 'chute', 'head'].includes(k) ? 0.62 : 1) * (0.6 + rnd(i, 5) * 0.75), r: rnd(i, 9) * 6 });
   const buf = new Float32Array(rocks.length * 16); rock.thinInstanceSetBuffer('matrix', buf, 16, false);
-  const st = { t: 0, w: 0, run: 0, n: -1, lay: -1, by: 0, flow: 0 }, q = new BABYLON.Quaternion(), mt = new BABYLON.Matrix(), sc = V(0, 0, 0), pv = V(0, 0, 0);
+  const st = { t: 0, w: 0, run: 0, n: -1, lay: -1, by: 0, flow: 0, out: 0, eye: 1e9 }, load = new BucketLoad(), trail = new Trail(), q = new BABYLON.Quaternion(), mt = new BABYLON.Matrix(), sc = V(0, 0, 0), pv = V(0, 0, 0);
   const setTower = (bottom) => { // Module von der Sohle bis zum Rand
     const n = Math.max(1, Math.ceil((p.ry - bottom) / 2)); tower.position.y = p.ry + 0.02; if (n === st.n) return; st.n = n;
     const b = new Float32Array(n * 16); for (let i = 0; i < n; i++) { BABYLON.Matrix.TranslationToRef(0, -2 * (i + 1), 0, mt); mt.copyToArray(b, i * 16); }
-    for (const x of [...tw, ...pockets]) { x.thinInstanceSetBuffer('matrix', b, 16, true); x.alwaysSelectAsActiveMesh = true; } };
+    for (const x of tw) { x.thinInstanceSetBuffer('matrix', b, 16, true); x.alwaysSelectAsActiveMesh = true; } st.eye = 1e9; };
+  // bucket modules and filled buckets around the eye (one module more than the lattice: it runs up into the hood)
+  const setBuckets = (eyeY) => {
+    if (Math.abs(eyeY - st.eye) > 4 || st.nb !== st.n) { st.eye = eyeY; st.nb = st.n; const ys = []; for (let k = 0; k <= st.n; k++) { const y = -2 * k; if (Math.abs(y + 1 - eyeY) < TURM.near) ys.push(y); }
+      for (const [list, off] of [[buckets.filter((x) => x.parent === upN), 0], [buckets.filter((x) => x.parent === dnN), 2]]) for (const x of list) { const b = new Float32Array(Math.max(1, ys.length) * 16); ys.forEach((y, i) => { BABYLON.Matrix.TranslationToRef(0, y + off, 0, mt); mt.copyToArray(b, i * 16); }); x.thinInstanceSetBuffer('matrix', b, 16, true); x.thinInstanceCount = ys.length; x.isVisible = ys.length > 0; x.alwaysSelectAsActiveMesh = true; } st.dirty = true; }
+    if (st.dirty) { st.dirty = false; const ys = filledHeights(load.full, H - TURM.pitch, eyeY); fill.isVisible = ys.length > 0; if (ys.length) { const b = new Float32Array(ys.length * 16); ys.forEach((y, i) => { BABYLON.Matrix.TranslationToRef(0, y, 0, mt); mt.copyToArray(b, i * 16); }); fill.thinInstanceSetBuffer('matrix', b, 16, true); } }
+  };
   // p.x/p.y/p.z wandern mit der Maschine, der Knoten selbst bleibt in der Feldmitte auf Geländehöhe
   const place = () => { root.position.set(p.ox, 0, p.oz); root.rotation.y = p.yaw; };
-  place(); for (const x of [band, legs, tower, head]) x.position.x = S.beltV; tower.position.z = head.position.z = S.zT; head.position.y = p.ry;
+  place(); for (const x of [band, legs, tower, head, boot]) x.position.x = S.beltV; tower.position.z = head.position.z = boot.position.z = S.zT; head.position.y = p.ry;
   const sync = (dt, cam, matOf) => {
     place(); const run = p.on && p.state === 'run', A = poseOf(p), fl = floorY(p), eye = cam ? Math.hypot(cam.x - p.x, cam.y - p.y, cam.z - p.z) : 0;
     st.run += ((run ? 1 : 0) - st.run) * Math.min(1, dt * (run ? 0.9 : 0.6)); if (!run && st.run < 0.004) st.run = 0; // läuft langsam an und aus
@@ -385,21 +407,28 @@ export function buildSrad(scene, p) {
     const seen = eye < 150; if (m.root.isEnabled() !== seen) m.root.setEnabled(seen); m.fine(eye < 42);
     // Band auf der Sohle sinkt am Ende jeder Scheibe mit
     const by = fl + 0.5; if (st.lay !== p.lay) { if (st.lay < 0) st.by = by; st.lay = p.lay; } st.by += Math.max(-dt * 0.5, Math.min(dt * 0.5, by - st.by)); if (Math.abs(by - st.by) > 4) st.by = by;
-    band.position.y = st.by; legs.position.y = st.by - 0.16; legs.scaling.y = Math.max(0.3, st.by - 0.16 - (fl - S.h)); setTower(st.by - 0.5);
-    if (matOf && p.lm && p.lm !== st.lm) { st.lm = p.lm; rock.material = m.load.material = matOf(p.lm); }
+    band.position.y = st.by; legs.position.y = st.by - 0.16; legs.scaling.y = Math.max(0.3, st.by - 0.16 - (fl - S.h)); setTower(st.by - 0.5); boot.position.y = st.by - 0.5;
+    if (matOf && p.lm && p.lm !== st.lm) { st.lm = p.lm; rock.material = fill.material = m.load.material = matOf(p.lm); }
     if (!seen && Math.hypot(cam.x - p.ox, cam.y - p.ry, cam.z - p.oz) > 90) return;
-    st.t += dt * st.run; m.spin(dt * st.run * 0.63, st.flow); for (const x of pockets) x.position.y = (st.t * 1.6) % 0.5;
+    st.t += dt * st.run; m.spin(dt * st.run * 0.63, st.flow); 
+    { // the buckets: full ones travel up with the belt, tip out under the hood
+      const nb = (st.n + 1) * per, first = !load.full.length; load.size(nb, false); if (first && work && p.lay > 0) load.size(nb, true); if (first) st.dirty = true;
+      // what the wheel dug travels along the pit belt first (2.2 m/s) and only then reaches the buckets
+      if (first && work) trail.fill(st.flow = 1); trail.push(dt * st.run, st.flow);
+      if (load.step(dt * st.run * TURM.speed, trail.at((z1 - A.z) / 2.2) > 0.3)) st.dirty = true;
+      upN.position.y = load.ph; dnN.position.y = -load.ph; st.out += (load.out - st.out) * Math.min(1, dt * 3); setBuckets((cam ? cam.y : p.ry) - tower.position.y); }
     // Brocken
     m.root.computeWorldMatrix(true); for (const n of [m.sup, m.boom, m.disc, m.arm]) n.computeWorldMatrix(true); root.computeWorldMatrix(true);
     const inv = BABYLON.Matrix.Invert(root.getWorldMatrix()), Wb = m.boom.getWorldMatrix().multiply(inv), Wa = m.arm.getWorldMatrix().multiply(inv), tip = BABYLON.Vector3.TransformCoordinates(V(0, 0, -SPECS[t].dl - 0.3), Wa);
-    const any = Math.max(st.flow, st.run * 0.0), hT = Math.max(0.5, p.ry + 1.1 - st.by), TC = BABYLON.Vector3.TransformCoordinatesToRef;
-    rocks.forEach((c, i) => { let s = c.s * (c.k === 'boom' ? st.flow : any); const v = st.t * 2.2;
+    const any = Math.max(st.flow, st.run * 0.0) , TC = BABYLON.Vector3.TransformCoordinatesToRef;
+    rocks.forEach((c, i) => { let s = c.s * (c.k === 'boom' ? st.flow : c.k === 'chute' || c.k === 'head' ? st.out : c.k === 'band' ? 1 : c.k === 'boot' ? Math.min(1, trail.at((z1 - A.z) / 2.2) * 1.5) : any); const v = st.t * 2.2;
       if (s > 0.01) { if (c.k === 'boom') { const f = (c.f + v / I.ze) % 1; pv.set(c.o * I.beltW * 0.6, I.beltY, I.ze * (1 - f)); TC(pv, Wb, pv); }
         else if (c.k === 'arm') { const f = (c.f + v / SPECS[t].dl) % 1; pv.set(c.o * I.beltW * 0.6, I.armY, 1 - (SPECS[t].dl + 1.2) * f); TC(pv, Wa, pv); }
         else if (c.k === 'fall') { const f = (c.f + st.t * 1.5) % 1; pv.set(tip.x + c.o * 0.4, tip.y - f * f * Math.max(0, tip.y - st.by), tip.z + c.o * 0.3); }
-        else if (c.k === 'band') { const len = S.zT - A.z, f = (c.f + v / 12) % 1; if (f * 12 > len) s = 0; pv.set(S.beltV + c.o * BB * 0.6, st.by + 0.09, A.z + f * 12); }
-        else if (c.k === 'up') { const len = Math.min(hT, 18), f = (c.f + st.t * 1.6 / 18) % 1; if (f * 18 > len) s = 0; pv.set(S.beltV + c.o * bw * 0.6, p.ry + 1.1 - len + f * 18, S.zT + 0.2); }
-        else { const f = (c.f + v / w) % 1; pv.set(S.beltV - w * f, p.ry + 0.59, S.zT + c.o * BB * 0.6); } }
+        else if (c.k === 'band') { const len = z1 - 0.1 - A.z, f = (c.f + v / 12) % 1, d = f * 12 - len; s = d > 0.4 ? 0 : c.s * Math.min(1, trail.at(f * 12 / 2.2) * 1.5); pv.set(S.beltV + c.o * BB * 0.75, st.by + 0.04 + Math.abs(c.o) * 0.08 - (d > 0 ? 3.4 * d * d : 0), A.z + f * 12); } // over the end drum into the boot
+        else if (c.k === 'boot') { const a = c.f * 6.28 * 3; s *= 1.5; pv.set(S.beltV + c.o * 0.8, st.by - 0.4 + (0.5 - Math.abs(c.o)) * 0.22 + Math.sin(st.t * 5 + a) * 0.012, S.zT - 0.12 + Math.cos(a) * 0.26); }
+        else if (c.k === 'chute') { const f = (c.f + st.t * 1.7) % 1, g = f * (0.35 + 0.65 * f); pv.set(S.beltV + CH[0][0] + (CH[1][0] - CH[0][0]) * g - 0.05, p.ry + CH[0][1] + (CH[1][1] - CH[0][1]) * g + 0.05, S.zT + c.o * 0.5); }
+        else { const L = w - 0.95, f = (c.f + v * 0.55 / L) % 1; pv.set(S.beltV - 0.95 - L * f, p.ry + 0.54 + Math.abs(c.o) * 0.08, S.zT + c.o * BB * 0.75); } }
       BABYLON.Quaternion.RotationYawPitchRollToRef(c.r, c.r * 2, c.r * 3, q); sc.set(s, s * 0.8, s); BABYLON.Matrix.ComposeToRef(sc, q, pv, mt); mt.copyToArray(buf, i * 16); });
     rock.thinInstanceBufferUpdated('matrix');
   };

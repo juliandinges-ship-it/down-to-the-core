@@ -27,6 +27,13 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.233 – Förderturm am Schaufelradbagger neu
+- **Der Turm ist ein richtiges Becherwerk:** Volle Becher fahren hoch, leere kommen kopfüber herunter. Unten fällt das Material vom Grubenband in einen Fuß, oben kippt es unter einer Haube aus und rutscht über eine Schurre auf das Abgabeband. Keine Brocken mehr, die durch die Luft fliegen.
+- **Material bleibt unterwegs:** Bei einer Grabpause läuft weiter, was schon auf Grubenband und in den Bechern liegt. Steht der Bagger, bleibt es liegen.
+- **Becherwerk (Baumenü):** zeigt sein Material jetzt auch dann, wenn es alles sofort weitergibt (sah vorher oft leer aus).
+- Gezeichnet werden nur Becher im Umkreis von 40 m Höhe.
+- Test: `tests/sim/turmlast.test.mjs`.
+
 ### 0.5.232 – Material läuft mit echtem Bandtempo
 - **Laufzeit:** Material braucht auf dem Band jetzt so lange, wie man es sieht (1,2 m/s): 10 m gut 8 s, 50 m gut 40 s. Vorher war es in unter einer Sekunde am Ende. Haufen, Trichter und Verkauf beginnen mit der sichtbaren Ladung.
 - **Menge pro Sekunde unverändert** (15 / 30 / 60 / 120 kg/s je Upgrade). Ein Band fasst dafür mit jedem Motor-Upgrade entsprechend mehr; Steigungen zählen mit ihrer echten Länge.

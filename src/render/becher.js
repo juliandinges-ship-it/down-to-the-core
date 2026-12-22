@@ -87,20 +87,26 @@ export function buildBecherwerk(scene, opts = {}) {
   return root;
 }
 
-// The moving part: the rising buckets (behind, open side up) and the returning ones (in front, upside down). Each run is one mesh that
-// shifts by less than one spacing and jumps back – the jump is hidden inside the boot and the head.
-export function makeBuckets(scene, len) {
-  const L = Math.max(3, len || 3), root = new BABYLON.TransformNode('bwRun', scene), n = Math.floor((L + HEAD - Y0) / STEP), hw = BW / 2;
+// n buckets on one run of a belt, `step` apart: dir 1 = rising (at −z, open side up), −1 = returning (at +z, upside down, built downwards).
+// r = distance of the belt from the middle, hw = half the bucket width. Also used by the excavator's hoist tower.
+export function bucketRun(scene, parent, dir, n, step, r, hw, name) {
   const prof = [[0.008, 0.2], [0.008, 0.02], [0.05, 0], [0.12, 0.03], [0.185, 0.15]], lip = prof[prof.length - 1]; // [away from the belt, up]
-  const run = (dir) => { const G = collector(), tf = (q) => [q[0], q[1] * dir, q[2]]; // dir 1 = rising
-    for (let i = 0; i < n; i++) { const y = i * STEP, P = (p, x, o = 0) => [x, p[1] + y, -dir * (R + p[0] + o)], Tn = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [0, (a[0] - b[0]) / l, -dir * ((b[1] - a[1]) / l)]; };
+  const G = collector(), tf = (q) => [q[0], q[1] * dir, q[2]]; // dir 1 = rising
+    for (let i = 0; i < n; i++) { const y = i * step, P = (p, x, o = 0) => [x, p[1] + y, -dir * (r + p[0] + o)], Tn = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [0, (a[0] - b[0]) / l, -dir * ((b[1] - a[1]) / l)]; };
       for (let k = 0; k < prof.length - 1; k++) { const a = prof[k], b = prof[k + 1], N = Tn(a, b); // the sheet from outside and inside
         const out = k === 0 ? [0, 0, dir] : [0, -Math.abs(N[1]), -dir * Math.abs(N[2])];
         G.face('bucket', [P(a, -hw), P(a, hw), P(b, hw), P(b, -hw)], out, tf); G.face('bucket', [P(a, -hw), P(a, hw), P(b, hw), P(b, -hw)].map((q) => [q[0], q[1] - out[1] * 0.006, q[2] - out[2] * 0.006]), out.map((v) => -v), tf); }
       for (const s of [-1, 1]) for (const e of [1, -1]) G.face('bucket', prof.map((p) => P(p, s * (hw - (e > 0 ? 0 : 0.006)))), [s * e, 0, 0], tf);
-      const Q = P(lip, 0); G.box('bucketEdge', BW + 0.02, 0.04, 0.014, 0, Q[1] - 0.012, Q[2], tf, 0.004);
-      for (const x of [-0.16, 0.16]) G.cyl('steel', 0.035, 0.02, x, P([0, 0.12], 0)[1], -dir * (R + 0.018), tf, 6, ALONG); }
-    const node = new BABYLON.TransformNode('bwRunN', scene); node.parent = root; node.position.y = dir > 0 ? Y0 : L + HEAD; return { node, meshes: emit(scene, G, node, null, 'bwB_') }; };
+      const Q = P(lip, 0); G.box('bucketEdge', 2 * hw + 0.02, 0.04, 0.014, 0, Q[1] - 0.012, Q[2], tf, 0.004);
+      for (const x of [-0.16, 0.16]) G.cyl('steel', 0.035, 0.02, x, P([0, 0.12], 0)[1], -dir * (r + 0.018), tf, 6, ALONG); }
+  return emit(scene, G, parent, null, name);
+}
+
+// The moving part: the rising buckets (behind, open side up) and the returning ones (in front, upside down). Each run is one mesh that
+// shifts by less than one spacing and jumps back – the jump is hidden inside the boot and the head.
+export function makeBuckets(scene, len) {
+  const L = Math.max(3, len || 3), root = new BABYLON.TransformNode('bwRun', scene), n = Math.floor((L + HEAD - Y0) / STEP), hw = BW / 2;
+  const run = (dir) => { const node = new BABYLON.TransformNode('bwRunN', scene); node.parent = root; node.position.y = dir > 0 ? Y0 : L + HEAD; return { node, meshes: bucketRun(scene, node, dir, n, STEP, R, hw, 'bwB_') }; };
   const up = run(1), down = run(-1); let fill = null;
   { // heap in the rising buckets
     const pos = [], ind = [], nor = [], uv = [], ring = [[-hw + 0.02, 0.012], [hw - 0.02, 0.012], [hw - 0.02, 0.17], [-hw + 0.02, 0.17]];
