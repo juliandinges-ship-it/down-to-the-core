@@ -3,8 +3,8 @@ import { check, done } from './_helpers.mjs';
 import { Game, newState } from '../../src/game/game.js';
 import { Builder } from '../../src/game/building.js';
 import { beltSize, buildBelt } from '../../src/render/belt.js';
-const N = beltSize(false), H = beltSize(true);
-check(N.W === 0.6 && H.W === 0.95 && H.out > N.out, 'Gurtbreite unverändert (0,6 / 0,95 m)');
+const N = beltSize();
+check(N.W === 0.6, 'ein Band für alles: 0,6 m breit');
 check(N.bot < 0 && N.top > 0 && N.top < N.rise + 0.05, 'Träger reicht über und unter den Gurt, verdeckt aber die Mulde nicht');
 const s = newState(1), game = new Game(s, { insideProperty: () => true, materialAt: () => 'erde' }), B = new Builder(null, null, game, []);
 const b = (x, z, yaw, len = 2, o = {}) => ({ t: 'band', x, y: 0, z, yaw, len, h: 0, load: {}, ...o });
@@ -19,7 +19,7 @@ class V2 { applyToMesh(m) { got.push({ m, p: this.positions, n: this.normals, i:
 globalThis.BABYLON = new Proxy({}, { get: (t, k) => (k === 'VertexData' ? V2 : real[k]) });
 globalThis.document ||= { createElement: () => ({ getContext: () => real.any }) };
 const build = (o) => { got.length = 0; buildBelt({}, null, o); return got.slice(); };
-const cases = [['gerade', { len: 6, legs: [{ s: -2, len: 0.33 }, { s: 2, len: 3 }] }], ['Kurve', { len: 3, hubIn: true, nIn: true, bendIn: 1.57, nOut: true, bendOut: -0.8 }], ['Kehre, ganz kurz', { len: 0.4, hubIn: true, nIn: true, bendIn: 3, hubOut: true, nOut: true, bendOut: -3 }], ['schwer', { len: 10, heavy: 1, h: 2, legs: [] }], ['steil', { len: 4, steil: 1, h: 3 }]];
+const cases = [['gerade', { len: 6, legs: [{ s: -2, len: 0.33 }, { s: 2, len: 3 }] }], ['Kurve', { len: 3, hubIn: true, nIn: true, bendIn: 1.57, nOut: true, bendOut: -0.8 }], ['Kehre, ganz kurz', { len: 0.4, hubIn: true, nIn: true, bendIn: 3, hubOut: true, nOut: true, bendOut: -3 }], ['lang, bergauf', { len: 10, h: 2, legs: [] }], ['steil', { len: 4, steil: 1, h: 3 }]];
 for (const [name, o] of cases) { const q = build(o); let ok = true, tri = 0, lo = 9, hi = -9;
   for (const x of q) { tri += x.i.length / 3; for (const v of [...x.p, ...x.n, ...x.u]) if (!Number.isFinite(v)) ok = false; if (x.p.length !== x.n.length || x.c.length / 4 !== x.p.length / 3 || Math.max(...x.i) >= x.p.length / 3) ok = false; for (let i = 2; i < x.p.length; i += 3) { lo = Math.min(lo, x.p[i]); hi = Math.max(hi, x.p[i]); } }
   const l = o.len / 2 + 0.65; check(ok && q.length > 0 && q.length <= 6 && tri < 900 * (o.len + 3) && lo > -l && hi < l, `${name}: ${q.length} Netze, ${tri} Dreiecke, alles innerhalb des Stücks`); }

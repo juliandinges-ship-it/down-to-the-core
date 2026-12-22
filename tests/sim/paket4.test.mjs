@@ -5,32 +5,7 @@ const { Builder } = await import('../../src/game/building.js');
 const { Game, newState } = await import('../../src/game/game.js');
 const { Logistics, loadSum, LOGI } = await import('../../src/game/logistics.js');
 const { PLACEABLES } = await import('../../src/data/catalog.js');
-// 0.5.107: Schwerlastband (60 kg/s, 90 €/m, Strom) und Aufzug mit zweitem Förderkorb (Dauerbetrieb)
-{
-  const s = newState(2); s.money = 10000;
-  const game = new Game(s, { insideProperty: () => true, canBuild: () => true });
-  let power = true; game.powerUse = () => (power ? {} : null); game.power = { fail: 'noPower' };
-  const it = PLACEABLES.find((x) => x.id === 'schwerband');
-  check(it && it.price === 90 && it.unit === 'm', 'Schwerlastband im Katalog: 90 € pro Meter');
-  const r = game.dispatch({ type: 'placeMany', pieces: [{ item: 'schwerband', x: 0, y: 0, z: 2, yaw: 0, h: 0, len: 4 }, { item: 'schwerband', x: 0, y: 0, z: 6, yaw: 0, h: 0, len: 4 }] });
-  const [a, b] = s.placed;
-  check(r.ok && r.cost === 720 && s.money === 9280, 'Strecke 8 m kostet 720 €');
-  check(a.t === 'band' && a.heavy === 1 && b.heavy === 1, 'liegt als Band mit Markierung „schwer“');
-  const sink = { t: 'trichter', x: 0, y: 0, z: 8.8, yaw: 0, load: {} }; s.placed.push(sink);
-  const L = new Logistics(game, () => []); game.pit = null;
-  a.load = { erde: 1000 };
-  L.tick(1); L.tick(1);
-  const moved = loadSum(sink.load);
-  check(moved > 55 && moved <= 61, 'fördert ca. 60 kg/s (' + moved.toFixed(1) + ' kg in die Senke nach 2 Takten)');
-  check(loadSum(a.load) + loadSum(b.load) + moved > 999.9, 'nichts geht verloren');
-  const cap = { band: LOGI.beltCap };
-  check(Math.abs((a.heavy ? 4 : 1) * cap.band * 4 / 2 - 240) < 1e-6, 'fasst viermal so viel wie ein normales Band');
-  power = false; const before = loadSum(sink.load);
-  for (let i = 0; i < 5; i++) L.tick(1);
-  check(loadSum(sink.load) === before && a.st === 'noPower', 'ohne Strom steht es still (Zustand „kein Strom“)');
-  const u = game.dispatch({ type: 'unplace', index: 0 });
-  check(u.ok && s.items.schwerband === 4, 'Abbau legt 4 m Schwerlastband ins Lager zurück');
-}
+// Aufzug mit zweitem Förderkorb (Dauerbetrieb)
 {
   // second cage
   const gen = makeGenerator(5), g = new VoxelGrid(gen);

@@ -28,7 +28,7 @@ export const beltHeap = (p) => Math.max(60, LOGI.beltCap * (p.len || 2) / 2 * 3)
 export const stockOf = (t) => (t === 'gleis_kurve' ? 'gleis' : t);
 export function unitsOf(p) {
   if (p.t === 'steilband' || (p.t === 'band' && p.steil)) return r1(Math.hypot(p.len || 2, p.h || 0)); // steep belt: paid by its real length
-  if (p.t === 'band' || p.t === 'gleis' || p.t === 'schwerband') return r1(p.len || 2);
+  if (p.t === 'band' || p.t === 'gleis') return r1(p.len || 2);
   if (p.t === 'becherwerk') return r1(p.len || 3); // bucket elevator: paid by the metre of height
   if (p.t === 'gleis_kurve') return r1((p.r || 2) * Math.abs(p.a === undefined ? Math.PI / 2 : p.a));
   return 1;
@@ -90,6 +90,7 @@ export function applyPerks(n) {
 // size of the hole a strike leaves, relative to the tool values in the catalog (kg per strike are not affected)
 export const DIG_SIZE = { radius: 1.2, depth: 2 };
 const STATION_REFUND = 1500; // price of the former transfer station
+const HEAVY_REFUND = 60;     // per metre: price of the former heavy-duty belt (90 €) minus the belt it became (30 €)
 const PROP_REFUND = 6;       // price of the former timber prop
 export function normalizeState(s) {
   const goalsOld = (s.goalVer || 0) < 2;      // saved before the goals rework (0.5.203)
@@ -114,6 +115,11 @@ export function normalizeState(s) {
     if (n) { s.placed = s.placed.filter((p) => p.t !== 'stuetze'); s.money = Math.round((s.money + n * PROP_REFUND) * 100) / 100; }
     delete s.items.stuetze; if (s.known) delete s.known.stuetze; delete s.cave;
     for (const p of s.placed) if (p.t === 'bagger') { delete p.prop; delete p.np; } }
+  // 0.5.231: only one belt left – heavy-duty belts (built and stored) become normal ones, the difference in price is paid back
+  { let m = s.items.schwerband || 0; if (m) s.items.band = r1((s.items.band || 0) + m);
+    for (const p of s.placed) if (p.t === 'band' && p.heavy) { m += p.len || 2; delete p.heavy; delete p.st; }
+    if (m > 0) { const money = Math.round(m * HEAVY_REFUND * 100) / 100; s.money = Math.round((s.money + money) * 100) / 100; s.beltRefund = { m: r1(m), money }; }
+    delete s.items.schwerband; if (s.known) delete s.known.schwerband; }
   for (const k in d.items) if (s.items[k] === undefined) s.items[k] = 0;
   for (const k in d.skills) if (s.skills[k] === undefined) s.skills[k] = 0;
   if (!s.toolUp) s.toolUp = {};
@@ -734,7 +740,7 @@ export class Game {
           if (!pole || s.placed.some((q) => q.m && q.t === 'verteiler' && Math.hypot(q.x - pole.x, q.z - pole.z) < 0.3)) return this.fail('occupied');
         }
         { // nothing but carts and locos on the tracks (0.5.230)
-          const q = { ...cmd, t: ['steilband', 'schwerband'].includes(cmd.item) ? 'band' : cmd.item === 'elektrokran' ? 'eimerzug' : cmd.item, el: cmd.item === 'elektrokran' ? 1 : 0, heavy: cmd.item === 'schwerband' ? 1 : 0, top: 1 };
+          const q = { ...cmd, t: cmd.item === 'steilband' ? 'band' : cmd.item === 'elektrokran' ? 'eimerzug' : cmd.item, el: cmd.item === 'elektrokran' ? 1 : 0, top: 1 };
           if (isTrack(q.t) ? railObstacle(q, s.placed) : onRails(q, s.placed)) return this.fail(isTrack(q.t) ? 'railWay' : 'onRails');
         }
         let srOld = null, srChk = null;
@@ -743,9 +749,8 @@ export class Game {
           if (!srChk.ok) return this.fail(srChk.reason);
         }
         s.items[key] = Math.max(0, r1((s.items[key] || 0) - units));
-        const p = { t: cmd.item === 'steilband' || cmd.item === 'schwerband' ? 'band' : cmd.item === 'elektrokran' ? 'eimerzug' : cmd.item === 'lore_gross' ? 'lore' : cmd.item, x: r3(cmd.x), y: r3(cmd.y), z: r3(cmd.z), yaw: r3(cmd.yaw), h: r3(cmd.h || 0) };
+        const p = { t: cmd.item === 'steilband' ? 'band' : cmd.item === 'elektrokran' ? 'eimerzug' : cmd.item === 'lore_gross' ? 'lore' : cmd.item, x: r3(cmd.x), y: r3(cmd.y), z: r3(cmd.z), yaw: r3(cmd.yaw), h: r3(cmd.h || 0) };
         if (cmd.item === 'steilband') { p.steil = 1; p.len = r3(cmd.len || 0.5); }
-        if (cmd.item === 'schwerband') p.heavy = 1; // heavy-duty belt: 60 kg/s, needs power
         if (cmd.item === 'lore_gross') p.big = 1; // big cart: 2000 kg, only the loco moves it (0.5.208)
         if ((p.t === 'band' || p.t === 'gleis') && !p.steil && cmd.len && Math.abs(cmd.len - 2) > 1e-3) p.len = r3(cmd.len);
         if (p.t === 'gleis_kurve' && cmd.a !== undefined) { p.r = r3(cmd.r || 2); p.a = r3(cmd.a); }
@@ -792,7 +797,7 @@ export class Game {
         const heaps = dropPieceLoad(s, p, fy);
         const falls = heaps.map((h) => ({ id: h.id, share: 1 - (had.get(h.id) || 0) / heapKg(h) }));
         s.placed.splice(cmd.index, 1);
-        const back = p.steil ? 'steilband' : p.heavy ? 'schwerband' : p.el ? 'elektrokran' : p.big ? 'lore_gross' : stockOf(p.t);
+        const back = p.steil ? 'steilband' : p.el ? 'elektrokran' : p.big ? 'lore_gross' : stockOf(p.t);
         s.items[back] = r1((s.items[back] || 0) + unitsOf(p));
         this.emit({ type: 'unplaced', p, index: cmd.index, auto: !!cmd.auto, falls });
         return { ok: true, heaps: heaps.map((h) => h.id) };

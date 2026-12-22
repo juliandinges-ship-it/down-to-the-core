@@ -27,6 +27,16 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.231 – Ein Förderband für alles, Brocken fallen vom Bandende
+- **Nur noch ein Förderband:** 60 cm breit, 15 kg/s (Upgrades wie bisher ×2/×4/×8), 30 € je Meter, ohne Strom. Schwarz-gelbe Warnstreifen.
+- **Schwerlastband entfällt.** Gebaute und gelagerte werden beim Laden zu normalen Bändern, 60 € je Meter werden gutgeschrieben (Hinweis im Spiel).
+- **Rundes Bandende:** Der Gurt läuft flach aus, um die Trommel und unten zurück, die Querrippen laufen mit.
+- **Brocken fallen sichtbar** im Bogen vom Bandende: auf Haufen, in Trichter, Silo und Annahme. Der Strom beginnt und endet mit der sichtbaren Ladung. Ersetzt die bisherigen Brocken-Schauer am offenen Ende.
+- **Fix:** Ein Band, das sein Material sofort weitergibt, sah leer aus. Jetzt zeigt es, was durchläuft.
+- **Schaufelradbagger:** Grubenband und Abgabe am Rand sind dasselbe Band auf derselben Höhe; ein geradeaus angeschlossenes Band läuft ohne Absatz weiter.
+- Upgrade „Breitband“ heißt jetzt „Schneller Gurt“.
+- Test: `tests/sim/ein_band.test.mjs`; Tests nur für das Schwerlastband entfernt.
+
 ### 0.5.230 – Gleise bleiben frei
 - **Auf Gleisen stehen nur noch Loren und Loks.** Alles andere wird dort abgelehnt (rote Vorschau mit Hinweis), auch in Kurven.
 - **Abstand zur Gleismitte:** Geräte, die Loren füllen oder leeren (Trichter, Bänder, Maschinen, Aufzug), dürfen bis 0,65 m heran, alles andere (Verteiler, Masten, Leitern, Generatoren …) bis 0,9 m.

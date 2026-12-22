@@ -6,7 +6,7 @@ const mesh = { thinInstanceSetBuffer: (k, b) => { if (k === 'matrix') buf = b; }
 class Mx { constructor() { this.t = [0, 0, 0]; } copyToArray(a, o) { a[o + 12] = this.t[0]; a[o + 13] = this.t[1]; a[o + 14] = this.t[2]; } static ComposeToRef(s, q, t, m) { m.t = [t.x, t.y, t.z]; } }
 class V3 { constructor(x, y, z) { this.x = x; this.y = y; this.z = z; } }
 globalThis.BABYLON = { MeshBuilder: { CreateIcoSphere: () => mesh }, Matrix: Mx, Quaternion: class { static RotationYawPitchRollToRef() {} }, Vector3: V3 };
-const len = 4, R = makeRocks({}, false, len, 3), S = beltSize(false);
+const len = 4, R = makeRocks({}, len, 3), S = beltSize();
 check(R.n === len * ROCKS.perMetre, `4 m Band: ${R.n} Brocken`);
 // jeder Viertel-Abschnitt bekommt etwa gleich viele, auch wenn nur ein Teil gezeichnet wird und das Band läuft
 const spread = (count) => { const q = [0, 0, 0, 0]; for (let i = 0; i < count; i++) q[Math.min(3, Math.floor((buf[i * 16 + 14] + len / 2) / len * 4))]++; return Math.min(...q) / (count / 4); };

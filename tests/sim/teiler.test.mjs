@@ -52,6 +52,6 @@ const T2 = { t: 'teiler', x: X, y: y0, z: Z, yaw: 0, load: { erde: 300 }, mode: 
 const st2 = { t: 'trichter', x: ports(T2).out.x, y: y0, z: ports(T2).out.z + 0.5, yaw: 0, load: {}, shut: true };
 s.placed.push(T2, st2); run(40);
 check(sum(st2.load) > 250, '50/50 mit nur einem Ausgang: alles geht dorthin (' + sum(st2.load).toFixed(0) + ' kg)');
-// Teiler bremst ein Schwerlastband nicht
-check(LOGI.junctionRate >= LOGI.heavyRate, 'Durchsatz bremst das Schwerlastband nicht (' + LOGI.junctionRate + ' kg/s)');
+// Teiler bremst das Band nicht
+check(LOGI.junctionRate >= LOGI.beltRate, 'Durchsatz bremst das Band nicht (' + LOGI.junctionRate + ' kg/s)');
 done();

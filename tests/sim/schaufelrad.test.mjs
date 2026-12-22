@@ -62,9 +62,9 @@ for (const t of ['srad_a', 'srad_b']) {
 { // Puffer voll, Abgabe aufs Band, Gebautes im Weg
   const o = mk(), p = put(o); power(o.game); o.game.dispatch({ type: 'sradToggle', index: 0 }); run(o, 80, false);
   const l = o.game.loadOf(p.load); check(p.state === 'full' && l <= SRAD.srad_a.cap + 60, `ohne Band: Puffer voll (${Math.round(l)} kg), er wartet`);
-  const u = sradOut(p); o.s.placed.push({ t: 'band', heavy: 1, x: u.x, y: u.y, z: u.z + 1, yaw: 0, h: 0, len: 2, load: {} });
+  const u = sradOut(p); o.s.placed.push({ t: 'band', x: u.x, y: u.y, z: u.z + 1, yaw: 0, h: 0, len: 2, load: {} });
   let out = 0, q0 = p.q; for (let t = 0; t < 120; t += 0.05) { o.game.sradTick(0.05); o.L.tick(0.05); const b = o.s.placed[1].load; for (const m in b) { out += b[m]; delete b[m]; } }
-  check(out / 120 > 40 && p.q > q0 + 100, `mit Schwerlastband läuft er durch (${(out / 120).toFixed(1)} kg/s im Schnitt)`);
+  check(out / 120 > 40 && p.q > q0 + 100, `mit angeschlossenem Band läuft er durch (${(out / 120).toFixed(1)} kg/s im Schnitt)`);
   o.s.placed.push({ t: 'pumpe', x: 0, y: floorY(p) - 1, z: 5, yaw: 0 }); run(o, planOf('srad_a').T * 1.2); check(p.state === 'blocked', 'Gebautes im Feld: er hält vor der nächsten Scheibe an');
   o.s.placed.splice(o.s.placed.findIndex((x) => x.t === 'pumpe'), 1);
   const had = o.s.items.leiter || 0; o.s.placed.push({ t: 'leiter', x: 0, y: floorY(p) - 1, z: 5, yaw: 0 }); run(o, 2);

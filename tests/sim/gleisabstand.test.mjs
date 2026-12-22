@@ -11,7 +11,7 @@ const P = [G, K], at = (t, x, z, o = {}) => ({ t, x, y: 0, z, yaw: 0, top: 1, ..
 
 // jedes Gerät aus dem Katalog mitten auf dem Gleis wird abgelehnt
 const skip = new Set(['gleis', 'gleis_kurve', 'lore', 'lore_gross', 'lok', 'srad_a', 'srad_b', 'lager', 'eimerzug', 'elektrokran']);
-for (const it of PLACEABLES) { if (skip.has(it.id)) continue; const t = ['steilband', 'schwerband'].includes(it.id) ? 'band' : it.id;
+for (const it of PLACEABLES) { if (skip.has(it.id)) continue; const t = it.id === 'steilband' ? 'band' : it.id;
   check(onRails(at(t, 0, 4, { yaw: 0.5 }), P), `${it.id}: nicht auf dem Gleis`); if (!onRails(at(t, 4.5, 3), P)) continue; check(false, `${it.id}: 4,5 m daneben müsste gehen`); }
 check(onRails(at('verteiler', 0.6, 4), P) && onRails(at('verteiler', -1.0, 4), P) && !onRails(at('verteiler', 1.15, 4), P), 'Verteiler: ab gut 1,1 m neben der Gleismitte');
 const c = { x: 3 - 3 * Math.cos(0.8), z: 8 + 3 * Math.sin(0.8) };
@@ -35,11 +35,11 @@ for (const yaw of [0, 0.4, 1.2, 2.9]) { const q = besideTrack(at('trichter', 0.1
   check(put({ item: 'verteiler', x: 1.4, z: 4 }).ok, 'daneben: gebaut');
   const r2 = put({ item: 'gleis', x: 1.4, z: 2, len: 4 }); check(!r2.ok && r2.reason === 'railWay', 'Gleis durch den Verteiler: abgelehnt'); }
 // Band: endet neben dem Gleis und findet die Lore
-for (const heavy of [false, true]) for (const [sx, sz] of [[6, 4], [5, 7], [-6, 3]]) {
+for (const [sx, sz] of [[6, 4], [5, 7], [-6, 3]]) {
   const s = newState(1), lore = { t: 'lore', id: 1, cp: [], load: {}, x: 0, y: 0, z: 4, yaw: 0 }; s.placed.push({ ...G }, lore);
   const flat = { solid: (x, y) => y < 0, raycast: (x, y, z, a, b, cc, max) => (y >= 0 && y <= max ? { y: 0 } : null) };
   const b = Object.create(Builder.prototype); Object.assign(b, { game: { s }, grid: flat, logi: null });
-  const plan = b.planBelt({ x: sx, y: 0, z: sz }, { x: 0, y: 0, z: 4 }, heavy);
-  const ok = plan.pieces && plan.dock === 'gleis' && plan.pieces.every((p) => !onRails({ ...p, heavy }, s.placed)), d = plan.end ? Math.hypot(plan.end.x, plan.end.z - 4) : 9;
-  check(ok && d < 1.0, `${heavy ? 'Schwerlastband' : 'Band'} von (${sx}, ${sz}): endet ${d.toFixed(2)} m vor der Lorenmitte (Reichweite 1,0 m)`); }
+  const plan = b.planBelt({ x: sx, y: 0, z: sz }, { x: 0, y: 0, z: 4 });
+  const ok = plan.pieces && plan.dock === 'gleis' && plan.pieces.every((p) => !onRails(p, s.placed)), d = plan.end ? Math.hypot(plan.end.x, plan.end.z - 4) : 9;
+  check(ok && d < 1.0, `Band von (${sx}, ${sz}): endet ${d.toFixed(2)} m vor der Lorenmitte (Reichweite 1,0 m)`); }
 done();

@@ -1,7 +1,7 @@
 // 0.5.187: Funktionstest aller Geräte in einer Anlage, mit Strom aus Generator, Solar und Wind
 //  Linie 1: Trichter → Band → Sieb → (Brecher → Sortieranlage → Ofen) + (Zusammenführer → Ofen) → Band → Annahme
 //  Linie 2: Teiler (50/50) · Linie 3: Sortieranlage mit 3 Ausgängen · Linie 4: Sortieranlage → Generator (Kohle) ·
-//  Linie 5: Schwerlastband mit und ohne Strom · dazu Pumpe, Lüfter und elektrischer Aufzug
+//  dazu Pumpe, Lüfter und elektrischer Aufzug
 import { check, done } from './_helpers.mjs';
 const { Game, newState } = await import('../../src/game/game.js');
 const { Logistics, loadSum, BARS } = await import('../../src/game/logistics.js');
@@ -125,18 +125,6 @@ belt(so4o, { x: Se.x, z: Se.z });
 put('band', { x: so4.x, z: Z4 - 0.9 }, Math.PI, { len: 1.0 });
 for (let i = 0; i < 600; i++) step();
 check(Math.abs(gen4.fuel - 35) < 1e-6 && (Se.load.erde || 0) === 40, 'Sortieranlage → Generator: 30 kg Kohle im Tank (5 → ' + gen4.fuel + ' kg), Erde läuft weiter');
-
-// ---- line 5: heavy-duty belt needs power ----
-const Z5 = -90;
-const T5 = hopper(22, Z5, E, { erde: 400 });
-const heavy = []; let ho = { x: 22.9, z: Z5 };
-for (let i = 0; i < 5; i++) { const [p, oo] = put('band', ho, E, { heavy: 1 }); heavy.push(p); ho = oo; }
-const T5e = hopper(ho.x + 0.8, Z5, E, {});
-for (let i = 0; i < 200; i++) step();
-check(heavy.every((p) => p.st === 'noPower' || p.st === undefined) && loadSum(T5e.load) === 0, 'Schwerlastband ohne Netz in der Nähe: steht still, nichts geht verloren (' + loadSum(T5.load) + ' kg bleiben im Trichter)');
-mast(28, -88);
-for (let i = 0; i < 700; i++) step();
-check(Math.abs(loadSum(T5e.load) - 400) < 1e-6 && heavy.every((p) => p.st === 'run'), 'Schwerlastband mit Verteiler: 400 kg kommen an');
 
 // ---- pump and fan (hazards) ----
 {

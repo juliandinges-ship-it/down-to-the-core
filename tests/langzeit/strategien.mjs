@@ -6,7 +6,7 @@
 //   tbm          Start mit 3,6 Mio. €: Kraftwerk + TBM sofort (Sprint zum Kern), dann Leerlauf
 //   baggerfarm   Start mit 400.000 €: drei Tunnelbagger parallel, neu aufgestellt wenn fertig
 //   bagger_tief  Start mit 1.000.000 €: ein Tunnelbagger, der sich Stollen für Stollen mit 0,4 Gefälle nach unten arbeitet
-//   srad         Start mit 400.000 €: nur Schaufelradbagger SR 45 mit normalem Band; srad_schwer: dasselbe mit Schwerlastband
+//   srad         Start mit 400.000 €: nur Schaufelradbagger SR 45 mit Förderband
 //   leerlauf     Start mit 150.000 €, Anlage steht, der Spieler tut nichts (kein Auftanken): wie lange läuft sie?
 //   Zusatz: SAUGER=1 lässt den Bot Sauger (15.000 €) und Industriesauger (200.000 €) kaufen und zum Aufnehmen nutzen.
 // Umgebung: HOURS (Spielstunden, Standard 6), DT (Standard 0,1), SEED, WORLD (7), OUT=Pfad (JSON), LIVE=1 (Zeile je Stunde).
@@ -63,7 +63,7 @@ const need = (item, units) => {                  // fehlende Menge im Spielfeld-
   return true;
 };
 const put = (item, x, z, o = {}) => {
-  const units = (item === 'band' || item === 'schwerband' || item === 'steilband') ? (o.len || 2) : 1;
+  const units = (item === 'band' || item === 'steilband') ? (o.len || 2) : 1;
   if (!need(item, units)) return null;
   const r = D({ type: 'place', item, x, y: o.y ?? Y0, z, yaw: 0, ...o }); return r.ok ? r.p : null;
 };
@@ -105,7 +105,7 @@ function buildBagger(slot = 0, len = 24, slope = -0.18) {
 }
 function buildSrad() {
   if (built.srad) return; if (!built.mast_sr) { buildPlant(Math.max(plantN, 4), false); mast(6, -6); built.mast_sr = true; }
-  const r = put('srad_a', -6, -4, { yaw: Math.PI / 2 }); if (!r) return; built.srad = r; const o = ports(r).out; const bt = PROFIL === 'srad_schwer' ? 'schwerband' : 'band'; if (bt === 'schwerband') mast(3, 3); /* Schwerlastband braucht Strom (Verteiler in ≤ 5 m) */ if (o) { beltTo(o, { x: 6, z: 6 }, 0, bt); beltTo({ x: 6, z: 6 }, PIT, 1.2, bt); } mark('Schaufelrad gebaut');
+  const r = put('srad_a', -6, -4, { yaw: Math.PI / 2 }); if (!r) return; built.srad = r; const o = ports(r).out; if (o) { beltTo(o, { x: 6, z: 6 }, 0); beltTo({ x: 6, z: 6 }, PIT, 1.2); } mark('Schaufelrad gebaut');
 }
 function buildPumpFan() { if (built.pump) return; mast(8, -12); if (put('pumpe', 10, -17)) built.pump = 1; if (put('luefter', 6, -17)) built.fan = 1; }
 
@@ -246,7 +246,7 @@ if (PROFIL === 'anfang' || PROFIL === 'nurhand') {
     // jeder Stollen: 200 m, Gefälle 0,4 -> 80 m tiefer; hier nur der erste Abschnitt gemessen (Kette siehe Bericht)
     if (cur && cur.state === 'done' && seg < 2) { seg = 2; mark('Bagger-Abstieg: Stollen 1 fertig'); }
   };
-} else if (PROFIL === 'srad' || PROFIL === 'srad_schwer') {
+} else if (PROFIL === 'srad') {
   s.money = 400000; doHand = false; doShop = false; s.gear.push('grund1', 'grund2', 'grund3'); syncProperty(); machinesPolicy = () => { buildSrad(); };
 } else if (PROFIL === 'leerlauf') {
   s.money = 600000; doHand = false; doShop = false; doFuel = false; s.gear.push('grund1', 'grund2', 'grund3'); syncProperty();

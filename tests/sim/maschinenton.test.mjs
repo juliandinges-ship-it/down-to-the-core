@@ -6,7 +6,6 @@ check(voiceOf({ t: 'bagger', on: false, state: 'off' }) === null, 'ausgeschaltet
 check(voiceOf({ t: 'bagger', on: true, state: 'noPower' }) === null, 'Bagger ohne Strom ist still');
 check(voiceOf({ t: 'tbm', on: true, state: 'run' }) === 'tbm', 'laufende Bohrmaschine ist zu hören');
 check(voiceOf({ t: 'band', load: {} }) === null && voiceOf({ t: 'band', load: { erde: 5 } }) === 'band', 'Band rauscht nur mit Material');
-check(voiceOf({ t: 'band', heavy: true, st: 'noPower', load: { erde: 50 } }) === null, 'Schwerlastband ohne Strom ist still');
 check(voiceOf({ t: 'pumpe', pw: true }) === 'pumpe' && voiceOf({ t: 'pumpe', pw: false }) === null, 'Pumpe nur mit Strom');
 check(voiceOf({ t: 'ofen1', melt: { left: 5 }, st: 'run' }) === 'ofen' && voiceOf({ t: 'ofen1', st: undefined }) === null, 'Ofen nur beim Schmelzen');
 check(voiceOf({ t: 'brecher', st: 'lowPower', load: { stein: 10 } }) === null, 'Brecher bei Unterspannung still');

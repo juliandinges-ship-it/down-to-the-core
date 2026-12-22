@@ -23,7 +23,7 @@ export function footprint(p) {
   if (isTrack(p.t) || isVehicle(p.t) || isSrad(p.t) || (p.t === 'verteiler' && p.m)) return []; // (excavators check their whole field themselves)
   switch (p.t) {
     case 'band': {
-      const L = Math.max(0.05, p.len || 2), h = p.h || 0, n = Math.max(1, Math.ceil(Math.hypot(L, h) / 0.5)), w = p.heavy ? 0.52 : 0.34, out = [];
+      const L = Math.max(0.05, p.len || 2), h = p.h || 0, n = Math.max(1, Math.ceil(Math.hypot(L, h) / 0.5)), w = 0.34, out = [];
       for (let i = 0; i < n; i++) {
         const a = -L / 2 + L * i / n, b = a + L / n, ya = y + 0.5 + h * a / L, yb = y + 0.5 + h * b / L;
         out.push(rect(x, z, yaw, -w, w, a, b, Math.min(ya, yb) - 0.25, Math.max(ya, yb) + 0.05));

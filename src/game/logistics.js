@@ -3,7 +3,6 @@
 // Every node has a buffer `p.load` {material: kg}. Connections are found by proximity: a node's output
 // point must be close to the next node's input point.
 import { addHeap, endRoom } from './haufen.js';
-import { bandFeeds, carries } from './bandstrom.js';
 import { pointAt as railPoint } from './rails.js';
 import { DEMAND, NODE_TYPES } from './power.js';
 import { isSrad, SRAD, sradOut } from './srad.js';
@@ -14,8 +13,7 @@ export const LOGI = {
   sieveRate: 18,    // kg/s a sieve processes
   crushRate: 12,    // kg/s a stone crusher processes
   steilRate: 12,    // kg/s a steep (cleated) belt moves
-  junctionRate: 60, // kg/s a merger / splitter passes (so it never limits a heavy-duty belt)
-  heavyRate: 60,    // kg/s a heavy-duty belt moves (needs power: DEMAND.schwerband per 20 m)
+  junctionRate: 60, // kg/s a merger / splitter passes (× belt motors, like the belts)
   becherRate: 22,   // kg/s a bucket elevator lifts (needs power)
   liftCap: [400, 800, 2000, 5000], // platform load by lift drive level
 };
@@ -31,8 +29,6 @@ const r3 = (v) => Math.round(v * 1000) / 1000;
 const dirOf = (p) => [Math.sin(p.yaw), Math.cos(p.yaw)];
 
 // input / output points of a node (world coordinates)
-// 0.5.199: normal and heavy-duty belts do not connect to each other (a hopper between them does)
-export const beltMismatch = (a, b) => a.t === 'band' && b.t === 'band' && !!a.heavy !== !!b.heavy;
 export function ports(p) {
   const [dx, dz] = dirOf(p);
   switch (p.t) {
@@ -97,7 +93,7 @@ export function liftDockDir(yaw, ux, uz) {
 export const HOPPER_REACH = 1.25, HOPPER_DOCK = 0.8; // an output ending within 1.25 m of the hopper centre drops into its mouth; belts built to it stop 0.8 m short
 export const PIT_REACH = 2.0;   // a belt/output ending within 2 m of the pit centre drops onto its grate
 export const PIT_DOCK = 0.8;    // docked belts end 0.8 m from the centre, over the grate
-export const capOf = (p) => ({ trichter: LOGI.hopperCap, band: LOGI.beltCap * (p.len || 2) / 2 * (p.heavy ? 4 : 1), sieb: LOGI.sieveCap, abwurf: LOGI.pitCap, tbm: LOGI.tbmCap, bagger: BAGGER.cap, srad_a: SRAD.srad_a.cap, srad_b: SRAD.srad_b.cap, becherwerk: LOGI.becherCap, raeumer: RAEUMER.cap, lore: p.big ? 2000 : 500, brecher: 150, sortierer2: 100, sortierer3: 100, zusammen: 100, teiler: 100, lager: 5000, ofen1: OFEN.ofen1.cap, ofen2: OFEN.ofen2.cap, ofen3: OFEN.ofen3.cap }[p.t] || 0);
+export const capOf = (p) => ({ trichter: LOGI.hopperCap, band: LOGI.beltCap * (p.len || 2) / 2, sieb: LOGI.sieveCap, abwurf: LOGI.pitCap, tbm: LOGI.tbmCap, bagger: BAGGER.cap, srad_a: SRAD.srad_a.cap, srad_b: SRAD.srad_b.cap, becherwerk: LOGI.becherCap, raeumer: RAEUMER.cap, lore: p.big ? 2000 : 500, brecher: 150, sortierer2: 100, sortierer3: 100, zusammen: 100, teiler: 100, lager: 5000, ofen1: OFEN.ofen1.cap, ofen2: OFEN.ofen2.cap, ofen3: OFEN.ofen3.cap }[p.t] || 0);
 // clearing machine (0.5.210): draws the heaps within `reach` into its own buffer and hands them to the belt at its front; works at belt speed x `rate`
 export const RAEUMER = { rate: 25, reach: 4.2, cap: 150 };
 // the bucket elevator also takes heaps lying within `reach` of its foot (0.5.212): no extra power, its own rate and 200 kg buffer
@@ -143,7 +139,7 @@ export function autoSell(game, load) {
 
 export class Logistics {
   // lifts(): [{ p, y (platform rel. to top), bottom, target, auto }]
-  constructor(game, lifts) { this.game = game; this.lifts = lifts; this.sellT = 0; this.flow = new Map(); }
+  constructor(game, lifts) { this.game = game; this.lifts = lifts; this.sellT = 0; this.passed = new WeakMap(); this.flow = new Map(); }
 
   nodes() {
     const N = this.game.s.placed.filter((p) => ['trichter', 'band', 'sieb', 'abwurf', 'tbm', 'bagger', 'srad_a', 'srad_b', 'lore', 'raeumer', 'brecher', 'sortierer2', 'sortierer3', 'generator', 'becherwerk', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'].includes(p.t));
@@ -176,12 +172,6 @@ export class Logistics {
     });
     return { nodes, pc, grid, CELL, ok: maxR < CELL };
   }
-  // 0.5.199: a belt end that touches the start of the other belt type (needs a hopper in between)
-  mixedNear(p, nodes) {
-    if (p.t !== 'band') return false; const o = ports(p).out; if (!o) return false;
-    for (const q of nodes) { if (q === p || !beltMismatch(p, q)) continue; const i = ports(q).in; if (i && Math.hypot(i.x - o.x, i.z - o.z) < 0.95 && Math.abs(i.y - o.y) < 0.8) return true; }
-    return false;
-  }
   // where does a node deliver to? → { node } or { lift } or null
   targetOf(p, nodes, key = 'out') {
     const cx = this._ctx && this._ctx.nodes === nodes ? this._ctx : null;
@@ -194,14 +184,14 @@ export class Logistics {
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
         const list = cx.grid.get((gx + a) * 65536 + gz + b); if (!list) continue;
         for (const e of list) {
-          if (e.q === p || beltMismatch(p, e.q)) continue;
+          if (e.q === p) continue;
           const i = e.i, d = Math.hypot(i.x - o.x, i.z - o.z), r = i.r || bd;
           if (d < r && (i.top ? o.y > i.y - 0.35 && o.y < i.y + 2 : Math.abs(i.y - o.y) < 0.8) && (!best || d < best.d || (d === best.d && (e.qi < bi || (e.qi === bi && e.ii < bj))))) { best = { node: e.q, d }; bi = e.qi; bj = e.ii; }
         }
       }
     } else
     for (const q of nodes) {
-      if (q === p || beltMismatch(p, q)) continue;
+      if (q === p) continue;
       const pi = PO(q).in; if (!pi) continue;
       for (const i of pi.alt ? [pi, pi.alt] : [pi]) {
         const d = Math.hypot(i.x - o.x, i.z - o.z), r = i.r || bd;
@@ -326,20 +316,6 @@ export class Logistics {
     return total;
   }
 
-  // where every heavy-duty belt gets its power from (looked up twice a second)
-  heavyFeeds(nodes, dt) {
-    const s = this.game.s;
-    this._feedT = (this._feedT || 0) - dt;
-    if (this._feeds && this._feedT > 0 && this._feedN === s.placed.length) return this._feeds;
-    this._feedT = 0.5; this._feedN = s.placed.length;
-    const parts = nodes.filter(carries), links = [];
-    if (parts.some((p) => p.heavy)) for (const p of parts) for (const k of ['out', 'R', 'L']) { const t = this.targetOf(p, nodes, k); if (t && t.node) links.push([p, t.node]); }
-    const sources = s.placed.filter((q) => NODE_TYPES.has(q.t) && q.t !== 'strommast');
-    const near = (p) => { const g = this.game.power.gridAt(p.x, p.y, p.z, 'cable'); return g && g.cap > 0 ? Math.min(1e6, ...sources.map((q) => Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z))) : null; };
-    this._feeds = bandFeeds(parts, links, near);
-    this.game.bandSources = [...new Set([...this._feeds].filter(([p]) => p.heavy).map(([, src]) => src))];
-    return this._feeds;
-  }
   tick(dt) {
     const nodes = this.nodes();
     this._ctx = this.noIndex ? null : this._index(nodes);
@@ -347,7 +323,6 @@ export class Logistics {
   }
   _tick(dt, nodes) {
     const s = this.game.s;
-    const feeds = this.game.power && this.game.power.gridAt ? this.heavyFeeds(nodes, dt) : null;
     this.flow.clear();
     for (const p of nodes) if (!p.load) p.load = {};
     for (const L of this.lifts()) {
@@ -366,19 +341,10 @@ export class Logistics {
       const tgt = this.targetOf(p, nodes);
       p.out = tgt ? (tgt.node ? 'node' : 'lift') : null;
       if (OFEN[p.t]) this.smelt(p, dt);
-      // an empty heavy-duty belt says too whether it has power (for the warning on screen)
-      if (p.heavy && sum(p.load) <= 0 && feeds) p.st = feeds.has(p) ? 'run' : 'noPower';
       if (sum(p.load) <= 0) continue;
       if ((p.t === 'trichter' || p.t === 'lager') && p.shut) continue; // gate closed: hopper / silo only collects
-      let rate = (p.t === 'zusammen' || p.t === 'teiler' || p.t === 'lager' ? LOGI.junctionRate : p.t === 'sieb' ? LOGI.sieveRate : p.t === 'becherwerk' ? LOGI.becherRate : p.steil ? LOGI.steilRate : p.heavy ? LOGI.heavyRate : LOGI.beltRate) * this.beltMul() * dt;
+      let rate = (p.t === 'zusammen' || p.t === 'teiler' || p.t === 'lager' ? LOGI.junctionRate : p.t === 'sieb' ? LOGI.sieveRate : p.t === 'becherwerk' ? LOGI.becherRate : p.steil ? LOGI.steilRate : LOGI.beltRate) * this.beltMul() * dt;
       if (isSrad(p.t)) rate = SRAD[p.t].rate * 1.3 * dt; // its own wide conveyor, independent of the belt motors
-      // heavy-duty belts run on power (5 kW per 20 m); without power they stand still, the load stays on them
-      if (p.heavy) {
-        const at = (feeds && feeds.get(p)) || p; // the cable in the belt: drawn at its feed point
-        const ok = this.game.powerUse ? this.game.powerUse(p, at.x, at.y, at.z, DEMAND.schwerband * (p.len || 2) / 20) : {};
-        if (!ok) { p.st = this.game.power ? this.game.power.fail : 'noPower'; continue; }
-        p.st = 'run';
-      }
       // machines need power (a little coal per tonne)
       let gen = null;
       if (MACHINES.has(p.t)) {
@@ -389,7 +355,7 @@ export class Logistics {
         if (p.t === 'brecher') rate = LOGI.crushRate * this.beltMul() * dt;
       }
       if (p.t === 'raeumer') rate = RAEUMER.rate * this.beltMul() * dt;
-      let moved = 0;
+      let moved = 0, main = null; if (p.t === 'band') for (const m in p.load) if (main === null || p.load[m] > p.load[main]) main = m;
       if (p.t === 'sieb') {
         // bulk material goes out of the side chute (to a crusher, belt …) – with nothing there it is thrown away
         const side = this.targetOf(p, nodes, 'R');
@@ -433,7 +399,7 @@ export class Logistics {
       }
       // open end of a belt: the load falls to the ground and piles up (up to HEAP.beltCap, then the belt backs up as before)
       if (p.t === 'band' && !tgt && moved === 0 && !p.steil) moved += this.dropEnd(p, rate);
-      if (moved > 0) this.flow.set(p, moved / dt);
+      if (moved > 0) { this.flow.set(p, moved / dt); if (main) this.passed.set(p, main); }
     }
     // a full hopper warns once (again only after it has emptied to 80 %)
     if (!this.fullW) this.fullW = new WeakSet();

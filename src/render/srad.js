@@ -1,4 +1,5 @@
 // Schaufelradbagger (0.5.130), 3D-Modell. Ursprung = Boden unter der Drehmitte, +z = Arbeitsrichtung.
+import { buildBelt } from './belt.js';
 import { pbr } from './materials.js';
 import { wear } from './wear.js';
 import { shadowGen } from './geo.js';
@@ -339,11 +340,11 @@ export function buildSrad(scene, p) {
   const cy = (fam, hex, d, h, x, y, z, rx = 0, rz = 0) => { const q = MB.CreateCylinder('c', { diameter: d, height: h, tessellation: 16 }, scene); q.position.set(x, y, z); q.rotation.set(rx, 0, rz); return [fam, tintMesh(q, hex)]; };
   const Y = '#e0a21a', G = '#34383b', ST = '#8d9297', BE = '#2b2c2d', bw = t === 'srad_b' ? 1.1 : 0.85, HP = Math.PI / 2;
   // Band auf der Sohle (Höhe wird je Scheibe gesetzt)
-  const band = N('srBand', root), z0 = -S.zE - 0.7, z1 = S.zT - 0.2, lb = z1 - z0, zm = (z0 + z1) / 2, parts = [];
-  parts.push(bx('eisen', BE, bw * 0.5, 0.04, lb, 0, 0, zm)); for (const s of [-1, 1]) { parts.push(bx('eisen', BE, bw * 0.34, 0.04, lb, s * bw * 0.39, 0.07, zm, 0, 0, s * 0.42), bx('lack', Y, 0.08, 0.2, lb, s * (bw * 0.56 + 0.05), -0.05, zm)); }
-  for (const z of [z0, z1]) parts.push(cy('blank', ST, 0.32, bw, 0, -0.15, z, 0, HP)); for (let z = z0 + 0.5; z < z1; z += 1) parts.push(cy('blank', ST, 0.1, bw * 0.95, 0, -0.07, z, 0, HP));
-  merged(band, 'srBand_', parts);
-  const legs = N('srLegs', root), lp = []; for (let z = z0 + 0.4; z < z1; z += 2.4) for (const s of [-1, 1]) { lp.push(bx('eisen', G, 0.1, 1, 0.1, s * bw * 0.6, -0.5, z)); } merged(legs, 'srLegs_', lp);
+  const band = N('srBand', root), z0 = -S.zE - 0.7, z1 = S.zT - 0.2, lb = z1 - z0, zm = (z0 + z1) / 2;
+  // 0.5.231: the same belt as everywhere else, its surface 0.5 m above the pit floor (band.position.y = surface)
+  const BB = 0.6, own = (par, o, x, y, z, yaw = 0) => { const q = buildBelt(scene, null, { noDrive: true, legs: [], ...o }); q.parent = par; q.position.set(x, y, z); q.rotation.y = yaw; return q; };
+  own(band, { len: lb }, 0, -0.5, zm);
+  const legs = N('srLegs', root), lp = []; for (let z = z0 + 0.4; z < z1; z += 2.4) for (const s of [-1, 1]) { lp.push(bx('eisen', G, 0.08, 1, 0.08, s * 0.355, -0.5, z)); } merged(legs, 'srLegs_', lp);
   // Förderturm: 2-m-Module (Taschengurt senkrecht), so viele wie nötig
   const tower = N('srTower', root), tp = [], cl = [], H = 2; for (const x of [-1, 1]) for (const z of [-1, 1]) tp.push(bx('lack', Y, 0.12, H, 0.12, x * bw * 0.62, H / 2, z * 0.5));
   for (const z of [-1, 1]) { tp.push(bx('lack', Y, bw * 1.24, 0.08, 0.08, 0, 0.04, z * 0.5)); } for (const x of [-1, 1]) { tp.push(bx('lack', Y, 0.07, 0.08, 1, x * bw * 0.62, 0.04, 0), bx('lack', Y, 0.05, Math.hypot(H, 1) - 0.1, 0.05, x * bw * 0.62, H / 2, 0, Math.atan2(1, H))); }
@@ -353,8 +354,8 @@ export function buildSrad(scene, p) {
   const head = N('srHead', root), w = S.beltV - S.outV, hp = []; // w = Weg bis zur Abgabe
   hp.push(cy('blank', ST, 0.55, bw, 0, 1.15, -0.12, 0, HP), cy('lack', '#3d6073', 0.4, 0.6, bw * 0.62 + 0.4, 1.15, -0.12, 0, HP), bx('lack', Y, bw * 1.4, 0.12, 1.3, 0, 1.62, 0), bx('lack', '#b9bcb8', bw * 1.3, 0.5, 1.1, 0, 1.9, 0));
   for (const x of [-1, 1]) for (const z of [-1, 1]) hp.push(bx('lack', Y, 0.12, 1.75, 0.12, x * bw * 0.62, 0.8, z * 0.5));
-  hp.push(bx('eisen', BE, w + 0.2, 0.05, bw * 0.8, -w / 2, 0.78, 0), bx('lack', Y, w + 0.2, 0.2, 0.08, -w / 2, 0.74, bw * 0.45), bx('lack', Y, w + 0.2, 0.2, 0.08, -w / 2, 0.74, -bw * 0.45), cy('blank', ST, 0.28, bw * 0.8, -w, 0.64, 0, HP));
-  for (const z of [-1, 1]) hp.push(bx('eisen', G, 0.1, 0.9, 0.1, -w + 0.35, 0.3, z * bw * 0.45), bx('eisen', G, 0.1, 0.9, 0.1, -w + 1.3, 0.3, z * bw * 0.45)); hp.push(bx('eisen', G, 0.05, 0.45, bw * 0.9, -w - 0.18, 0.72, 0));
+  // discharge belt: level with the belts outside; the one that joins runs straight on, otherwise it ends round its own drum
+  const hl = w + 0.15, hd = (nOut) => own(head, { len: hl, nOut, legs: [{ s: hl / 2 - 0.5, len: 0.33 }] }, -w + hl / 2, 0, 0, -HP), ends = [hd(false), hd(true)]; ends[1].setEnabled(false);
   hp.push(bx('lack', '#b9bcb8', 0.4, 0.95, 0.7, -w + 0.8, 0.55, -bw * 0.45 - 0.75), bx('lack', Y, 0.3, 0.5, 0.5, -w + 0.8, 0.02, -bw * 0.45 - 0.75), bx('glow', '#58e07a', 0.06, 0.07, 0.07, -w + 0.58, 0.85, -bw * 0.45 - 0.85), bx('glow', '#ff9a20', 0.16, 0.16, 0.16, 0, 2.25, 0));
   merged(head, 'srHead_', hp);
   // Brocken auf allen Bändern
@@ -383,8 +384,8 @@ export function buildSrad(scene, p) {
     }
     const seen = eye < 150; if (m.root.isEnabled() !== seen) m.root.setEnabled(seen); m.fine(eye < 42);
     // Band auf der Sohle sinkt am Ende jeder Scheibe mit
-    const by = fl + 0.62; if (st.lay !== p.lay) { if (st.lay < 0) st.by = by; st.lay = p.lay; } st.by += Math.max(-dt * 0.5, Math.min(dt * 0.5, by - st.by)); if (Math.abs(by - st.by) > 4) st.by = by;
-    band.position.y = st.by; legs.position.y = st.by - 0.12; legs.scaling.y = Math.max(0.3, st.by - 0.12 - (fl - S.h)); setTower(st.by - 0.5);
+    const by = fl + 0.5; if (st.lay !== p.lay) { if (st.lay < 0) st.by = by; st.lay = p.lay; } st.by += Math.max(-dt * 0.5, Math.min(dt * 0.5, by - st.by)); if (Math.abs(by - st.by) > 4) st.by = by;
+    band.position.y = st.by; legs.position.y = st.by - 0.16; legs.scaling.y = Math.max(0.3, st.by - 0.16 - (fl - S.h)); setTower(st.by - 0.5);
     if (matOf && p.lm && p.lm !== st.lm) { st.lm = p.lm; rock.material = m.load.material = matOf(p.lm); }
     if (!seen && Math.hypot(cam.x - p.ox, cam.y - p.ry, cam.z - p.oz) > 90) return;
     st.t += dt * st.run; m.spin(dt * st.run * 0.63, st.flow); for (const x of pockets) x.position.y = (st.t * 1.6) % 0.5;
@@ -396,9 +397,9 @@ export function buildSrad(scene, p) {
       if (s > 0.01) { if (c.k === 'boom') { const f = (c.f + v / I.ze) % 1; pv.set(c.o * I.beltW * 0.6, I.beltY, I.ze * (1 - f)); TC(pv, Wb, pv); }
         else if (c.k === 'arm') { const f = (c.f + v / SPECS[t].dl) % 1; pv.set(c.o * I.beltW * 0.6, I.armY, 1 - (SPECS[t].dl + 1.2) * f); TC(pv, Wa, pv); }
         else if (c.k === 'fall') { const f = (c.f + st.t * 1.5) % 1; pv.set(tip.x + c.o * 0.4, tip.y - f * f * Math.max(0, tip.y - st.by), tip.z + c.o * 0.3); }
-        else if (c.k === 'band') { const len = S.zT - A.z, f = (c.f + v / 12) % 1; if (f * 12 > len) s = 0; pv.set(S.beltV + c.o * bw * 0.5, st.by + 0.09, A.z + f * 12); }
+        else if (c.k === 'band') { const len = S.zT - A.z, f = (c.f + v / 12) % 1; if (f * 12 > len) s = 0; pv.set(S.beltV + c.o * BB * 0.6, st.by + 0.09, A.z + f * 12); }
         else if (c.k === 'up') { const len = Math.min(hT, 18), f = (c.f + st.t * 1.6 / 18) % 1; if (f * 18 > len) s = 0; pv.set(S.beltV + c.o * bw * 0.6, p.ry + 1.1 - len + f * 18, S.zT + 0.2); }
-        else { const f = (c.f + v / w) % 1; pv.set(S.beltV - w * f, p.ry + 0.86, S.zT + c.o * bw * 0.45); } }
+        else { const f = (c.f + v / w) % 1; pv.set(S.beltV - w * f, p.ry + 0.59, S.zT + c.o * BB * 0.6); } }
       BABYLON.Quaternion.RotationYawPitchRollToRef(c.r, c.r * 2, c.r * 3, q); sc.set(s, s * 0.8, s); BABYLON.Matrix.ComposeToRef(sc, q, pv, mt); mt.copyToArray(buf, i * 16); });
     rock.thinInstanceBufferUpdated('matrix');
   };
@@ -422,7 +423,7 @@ export function buildSrad(scene, p) {
     return [{ pos: TC(V(0, b.y + 0.3, b.z), W), dir: TN(V(0, -Math.sin(0.42), Math.cos(0.42)), W).normalize() }, { pos: TC(V(c.x, c.y, c.z + 0.3), U), dir: TN(V(0, -0.5, 0.87), U).normalize() }]; };
   const glows = () => { const [x1, z1] = toWorld(p, S.beltV + 0.4, S.zT), [x2, z2] = toWorld(p, S.outV + 0.8, S.zT), [x3, z3] = toWorld(p, S.beltV + 0.3, 0); return [{ x: x1, y: st.by + 1.4, z: z1 }, { x: x2, y: p.ry + 1.9, z: z2 }, { x: x3, y: st.by + 1.6, z: z3 }]; };
   const frames = () => { for (const n of [root, m.root, m.sup, m.boom]) n.computeWorldMatrix(true); return { sup: m.sup.getWorldMatrix().m, boom: m.boom.getWorldMatrix().m }; };
-  root.metadata = { sync, frames, tip: () => { for (const n of [root, m.root, m.sup]) n.computeWorldMatrix(true); return BABYLON.Vector3.TransformCoordinates(V(0, AIR[t] - m.sup.position.y, 0), m.sup.getWorldMatrix()); }, machine: m, seat: m.seat, pose: () => ({ yaw: m.sup.rotation.y, luff: -m.boom.rotation.x }), wheelAt: () => m.wheel.getAbsolutePosition(), st, night, spots, lights, glows };
+  root.metadata = { joined: (on) => { ends[0].setEnabled(!on); ends[1].setEnabled(!!on); }, sync, frames, tip: () => { for (const n of [root, m.root, m.sup]) n.computeWorldMatrix(true); return BABYLON.Vector3.TransformCoordinates(V(0, AIR[t] - m.sup.position.y, 0), m.sup.getWorldMatrix()); }, machine: m, seat: m.seat, pose: () => ({ yaw: m.sup.rotation.y, luff: -m.boom.rotation.x }), wheelAt: () => m.wheel.getAbsolutePosition(), st, night, spots, lights, glows };
   sync(0, null, null);
   return root;
 }

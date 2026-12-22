@@ -26,7 +26,7 @@ export function voiceOf(p, act) {
     case 'bagger': return p.on && p.state === 'run' ? 'bagger' : null;
     case 'srad_a': case 'srad_b': return null; // hat seinen eigenen, ausführlichen Klang (sradfx.js / srad_sound.js)
     case 'tbm': return p.on && p.state === 'run' ? 'tbm' : null;
-    case 'band': return p.heavy ? (p.st === 'run' && sum(p.load) > 0.01 ? 'schwer' : null) : sum(p.load) > 0.01 ? 'band' : null;
+    case 'band': return sum(p.load) > 0.01 ? 'band' : null;
     case 'pumpe': return p.pw ? 'pumpe' : null;
     case 'luefter': return p.pw ? 'luefter' : null;
     case 'ofen1': case 'ofen2': case 'ofen3': return p.melt && p.st === 'run' ? 'ofen' : null;
