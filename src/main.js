@@ -459,6 +459,7 @@ async function buildGame(state) {
     return T;
   }, (near) => logi.feeders(near));
   builder.rails = rails; builder.logi = logi;
+  const buildWhy = () => { const b = builder.blockBy, it = b && PLACEABLES.find((x) => x.id === (b.big ? 'lore_gross' : b.el ? 'elektrokran' : b.steil ? 'steilband' : b.t)); return (t('fail_' + builder.reason) || '').replace('{what}', it ? tn(it.name) : t('somethingThere')); };
   let pushCart = null, pushPrev = null, cullT = 0;
   let eimerCmd = { o: null, dir: 0 }, eimerHoldE = 0, eimerHoldQ = 0, eimerSnd = 0, eimerSticky = null; // bucket hoist: what the player is cranking right now
   const fpsHist = [];
@@ -933,14 +934,14 @@ async function buildGame(state) {
           const r = builder.valid ? builder.routeClick() : null;
           if (r === 'start') sfx.click();
           else if (r && r.many) { const res = game.dispatch({ type: 'placeMany', pieces: r.many }); if (!res.ok) { ui.toast(t('fail_' + res.reason) || '', 'bad'); sfx.error(); } else { builder.routeContinue(r); sfx.click(); if (res.bought) ui.toast(`${t('routeBuilt')} · ${t('routeBought')} ${eur(res.cost)}`, 'good'); if (r.dock) ui.toast(t('docked'), 'good'); } }
-          else { ui.toast(t('fail_' + builder.reason) || '', 'bad'); sfx.error(); }
+          else { ui.toast(buildWhy() || '', 'bad'); sfx.error(); }
         } else if (it.id === 'becherwerk') {
           const r = builder.valid ? builder.bechClick() : null;
           if (r === 'start') sfx.click();
           else if (r === 'place') { const res = game.dispatch({ type: 'place', ...builder.target }); if (res.ok) { builder.bechFoot = null; sfx.click(); } else { ui.toast(t('fail_' + res.reason) || '', 'bad'); sfx.error(); } }
-          else { ui.toast(t('fail_' + builder.reason) || '', 'bad'); sfx.error(); }
+          else { ui.toast(buildWhy() || '', 'bad'); sfx.error(); }
         } else if (builder.valid) game.dispatch(builder.target.extend !== undefined ? { type: 'ladderUp', index: builder.target.extend, k: builder.target.k } : { type: 'place', ...builder.target });
-        else { ui.toast(t('fail_' + builder.reason) || '', 'bad'); sfx.error(); }
+        else { ui.toast(buildWhy() || '', 'bad'); sfx.error(); }
       }
       if (playing && (builder.route || builder.bechFoot || builder.moving) && (input.rightHit || input.hitAction('action2'))) { builder.cancelRoute(); sfx.click(); }
       if (playing && input.hitAction('pickup') && builder.hoverIndex >= 0) {
@@ -955,7 +956,7 @@ async function buildGame(state) {
       const stockTxt = (id) => { const n = s.items[id] || 0, pl = PLACEABLES.find((x) => x.id === id); return pl && pl.unit === 'm' ? `${n.toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 1 })} m` : n; };
       const others = cur ? cur.items.filter((id) => id !== it.id).map((id) => `<span class="bmini${(s.items[id] || 0) > 0 ? '' : ' off'}" title="${tn(PLACEABLES.find((x) => x.id === id).name)}">${icon(id)}<b>${(s.items[id] || 0) > 0 ? stockTxt(id) : '–'}</b></span>`).join('') : '';
       const slots = it ? `<div class="btabs">${tabs}</div><div class="bsel"><div class="ico">${icon(it.id)}</div><div><div class="bnm">${tn(it.name)}</div><div class="bcnt">${t('inStock')}: <b>${stockTxt(it.id)}</b>${(s.items[it.id] || 0) > 0 ? '' : ` · ${(it.price * (it.pack || 1)).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 2 })} €${it.unit === 'm' ? ` / ${it.pack} m` : ''}`} · <b>${K('interact')}</b> ${t('catalogHint')}</div></div>${others ? `<div class="bothers">${others}</div>` : ''}</div>` : `<div class="bsel"><span class="why">${t('nothingToBuild')}</span></div>`;
-      const why = builder.target && !builder.valid && builder.reason ? `<span class="why">${t('fail_' + builder.reason)}</span>` : builder.target && builder.valid && builder.noDrop ? `<span class="why">${t(builder.noDrop).replace('{k}', input.key('rotate'))}</span>` : builder.target && builder.valid && builder.selId === 'aufzug' ? `<span class="help">${t('liftShaftInfo').replace('{m}', (builder.shaftFree || 0).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 1, minimumFractionDigits: 1 }))}</span>` : '';
+      const why = builder.target && !builder.valid && builder.reason ? `<span class="why">${buildWhy()}</span>` : builder.target && builder.valid && builder.noDrop ? `<span class="why">${t(builder.noDrop).replace('{k}', input.key('rotate'))}</span>` : builder.target && builder.valid && builder.selId === 'aufzug' ? `<span class="help">${t('liftShaftInfo').replace('{m}', (builder.shaftFree || 0).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 1, minimumFractionDigits: 1 }))}</span>` : '';
       const hp = builder.hoverIndex >= 0 ? s.placed[builder.hoverIndex] : null;
       const lineable = hp && (hp.t === 'band' || hp.t === 'gleis' || hp.t === 'gleis_kurve');
       const hov = hp ? `<span class="help"><b>${K('pickup')}</b> ${tn(PLACEABLES.find((x) => x.id === hp.t).name)} ${t('pickUpHint').replace(/^X: ?/, '')}${lineable ? ` · <b>${K('sprint')}+${K('pickup')}</b> ${t('removeLine')}` : ''}</span>` : '';

@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.251 – Bauregeln (Julian: Variante B)
+- **Nichts steht mehr ineinander:** Maschinen brauchen ihren eigenen Platz, dicht nebeneinander geht weiter. Bänder laufen nicht mehr mitten durch Öfen, Brecher, Generatoren, Masten oder Pumpen.
+- **Sperrzonen:** Laden, Ladentür, Speicherpult, Startpunkt, Halle, Waage, Preistafel und das Gitter des Schachtaufzugs bleiben frei. Zur Annahme dürfen Bänder und Gleise.
+- **Decke:** Zu hohe Maschinen lassen sich in niedrigen Sohlen nicht mehr aufstellen. Am Schacht bleibt Platz für Bunker und Verteiler.
+- Die Bauleiste sagt, was im Weg steht. Bereits Gebautes bleibt stehen.
+
 ### 0.5.250 – Die Bahn lädt richtig
 - **Alle Loren werden voll:** Unter Silo, Trichter oder Bandende rückt der Zug Lore für Lore nach. Drei Loren schaffen im Test 30 statt 10 kg/s.
 - **Zurück zum Ladepunkt:** Die Lok merkt sich, wo beladen wird, und hält genau dort statt am Gleisende.

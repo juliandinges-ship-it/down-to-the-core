@@ -3,6 +3,7 @@ import { setTbm } from '../render/tbm.js';
 import { makeShaftLayer } from '../render/schacht.js';
 import { SCHACHT, railSegs, liftSegs, lampsOf } from './schacht.js';
 import { KRAN, kranOf, kranAt, kranFoot, kranFromFoot, kranCap } from './kran.js';
+import { buildClash, roomAbove } from './bauregeln.js';
 import { ladderDims, ladderInView, ladderFoot, fitLadder, reachesTop, SECTION } from './leiter.js';
 import { buildPlaceable, LIFT, setLiftGeometry, setEimerGeometry, EIMER, mergeUnder, setBeltSlope } from '../render/models.js';
 import { addCaster, removeCaster } from '../render/geo.js';
@@ -388,8 +389,10 @@ export class Builder {
     const standOk = it.id !== 'trichter' || !lgS || this.grid.solid(aim.x, aim.y - 0.02 - lgS - 0.12, aim.z);
     const need = it.id === 'becherwerk' ? 3 : 1;
     const rails = !onPole && onRails({ t: crane ? 'eimerzug' : it.id, el: el ? 1 : 0, top: 1, x: aim.x, y: liftTop !== null ? liftTop : aim.y, z: aim.z, yaw, lg: lgS, len: bwLen || undefined }, this.game.s.placed);
-    this.valid = !rails && floor && reach && own && free && count >= need - 0.051 && liftShaft && depthOk && legsOk && standOk && !bwFail && !windClose;
-    this.reason = windClose ? 'windClose' : count <= 0 ? 'noItem' : count < need - 0.051 ? 'noMetres' : !own ? 'buildArea' : !liftShaft ? 'noShaft' : !depthOk ? ((it.id === 'windrad' || it.id === 'solar') ? 'onlySurface' : 'tooShallow') : !floor ? 'notFloor' : !legsOk ? 'noLegs' : !standOk ? 'noStand' : bwFail ? bwFail : !reach ? 'tooFar' : rails ? 'onRails' : !free ? 'occupied' : '';
+    const asPlaced = { t: crane ? 'eimerzug' : it.id, el: el ? 1 : 0, top: 1, x: aim.x, y: liftTop !== null ? liftTop : aim.y, z: aim.z, yaw, lg: lgS, len: bwLen || undefined, m: onPole ? 1 : 0, n: lad ? lad.n : undefined };
+    const clash = this.clashOf(asPlaced);
+    this.valid = !clash && !rails && floor && reach && own && free && count >= need - 0.051 && liftShaft && depthOk && legsOk && standOk && !bwFail && !windClose;
+    this.reason = windClose ? 'windClose' : count <= 0 ? 'noItem' : count < need - 0.051 ? 'noMetres' : !own ? 'buildArea' : !liftShaft ? 'noShaft' : !depthOk ? ((it.id === 'windrad' || it.id === 'solar') ? 'onlySurface' : 'tooShallow') : !floor ? 'notFloor' : !legsOk ? 'noLegs' : !standOk ? 'noStand' : bwFail ? bwFail : !reach ? 'tooFar' : rails ? 'onRails' : clash ? clash : !free ? 'occupied' : '';
     if (!this.ghost || this.ghostType !== it.id || !!this.ghostM !== !!onPole || ((it.id === 'becherwerk' || it.id === 'trichter') && Math.abs(this.ghostH - h) > 0.05) || (lad && this.ghostN !== lad.n)) {
       this.clearGhost();
       this.ghost = buildPlaceable(this.scene, it.id, { ghostMat: this.ghostOk, h, lg: it.id === 'trichter' ? lgS : undefined, len: it.id === 'becherwerk' ? bwLen : undefined, m: onPole ? 1 : 0, n: lad ? lad.n : undefined });
@@ -437,6 +440,12 @@ export class Builder {
   // it has grown: build model and collision anew
   onLadderUp(index) { const o = this.objs[index]; if (!o) return; this.despawn(o); this.objs[index] = this.spawn(o.p); }
 
+  // does something stand in the way, or is this a place that stays clear? → reason or '' (this.blockBy: what stands there)
+  clashOf(p, opt = {}) {
+    const s = this.game.s, c = buildClash(p, s.placed, { shafts: s.shafts || [], ...opt }); this.blockBy = c && c.by ? c.by : null; this.blockZone = c && c.zone ? c.zone : '';
+    if (c) return c.reason;
+    return this.grid && this.grid.sample && !roomAbove(p, (x, y, z) => this.grid.sample(x, y, z) > 0) ? 'noHeadroom' : '';
+  }
   // which placed object is aimed at (for picking up) → this.hoverIndex
   computeHover(aim, px, py, pz, maxReach = Infinity, near = 1.0) {
     this.hoverIndex = -1;
@@ -680,7 +689,8 @@ export class Builder {
       const own = this.canBuild(S.x, S.z);
       const first = it.id === 'gleis' ? { t: 'gleis', x: S.x, y: S.y, z: S.z, yaw: S.fixed ? S.out : camYaw, h: 0, len: 1 } : { t: 'band', x: S.x + Math.sin(camYaw) * 0.5, y: S.y, z: S.z + Math.cos(camYaw) * 0.5, yaw: camYaw, h: 0, len: 1 };
       const rails = it.id !== 'gleis' && !S.fixed && onRails({ ...first, len: 0.3, x: S.x, z: S.z }, s.placed);
-      this.valid = reach && own && !rails; this.reason = !own ? 'buildArea' : !reach ? 'tooFar' : rails ? 'onRails' : '';
+      const clash = this.clashOf({ ...first, len: 0.3, x: S.x, z: S.z });
+      this.valid = reach && own && !rails && !clash; this.reason = !own ? 'buildArea' : !reach ? 'tooFar' : rails ? 'onRails' : clash;
       this.showPool([first], [this.valid]);
       this.routeInfo = ''; this.routeDock = S.fixed ? (S.dock || 'gleis') : null; this.dockPt = S.fixed ? { x: S.x, y: S.y, z: S.z } : null;
       this.target = { routeStart: S };
@@ -697,6 +707,7 @@ export class Builder {
       else { r = p.steep ? 'tooSteep' : this.groundUnder(p); if (!r && placed.some((q) => isTrack(q.t) && Math.hypot(q.x - p.x, q.z - p.z) < 0.3 && Math.abs(q.y - p.y) < 0.5 && Math.cos(q.yaw - p.yaw) > 0.9)) r = 'occupied'; if (!r && railObstacle(p, placed, plan.pieces.filter((q) => isTrack(q.t)))) r = 'railWay'; }
       const fin = p.t === 'band' ? p : pointAt(p, pieceLen(p));
       if (!r && (!this.canBuild(p.x, p.z) || !this.canBuild(fin.x, fin.z))) r = 'buildArea';
+      if (!r) { const by = this.blockBy, z = this.blockZone; r = this.clashOf(p, { more: plan.pieces.filter((q) => q.t === 'band') }); if (!r || why) { this.blockBy = by; this.blockZone = z; } }
       ok.push(!r); if (r && !why) why = r;
     }
     // metres you do not have in stock are bought right away (price per metre)
@@ -1205,9 +1216,9 @@ export class Builder {
     const rails = onRails({ t: 'trichter', x: A.x, y: A.y, z: A.z, yaw, lg }, this.game.s.placed);
     const floor = A.n[1] > 0.55, reach = Math.hypot(A.x - px, A.z - pz) < 6.5 && Math.abs(A.y - py) < 4, own = this.canBuild(A.x, A.z);
     const free = this.game.s.placed.every((q) => q === p || Math.hypot(q.x - A.x, q.z - A.z) > 0.45 || Math.abs(q.y - A.y) > 1);
-    const stand = !lg || this.grid.solid(A.x, A.y - 0.02 - lg - 0.12, A.z);
-    this.valid = floor && reach && own && free && stand && !rails;
-    this.reason = !own ? 'buildArea' : !floor ? 'notFloor' : !stand ? 'noStand' : !reach ? 'tooFar' : rails ? 'onRails' : !free ? 'occupied' : '';
+    const stand = !lg || this.grid.solid(A.x, A.y - 0.02 - lg - 0.12, A.z), clash = this.clashOf({ t: 'trichter', top: p.top, x: A.x, y: A.y, z: A.z, yaw, lg }, { skip: p });
+    this.valid = !clash && floor && reach && own && free && stand && !rails;
+    this.reason = !own ? 'buildArea' : !floor ? 'notFloor' : !stand ? 'noStand' : !reach ? 'tooFar' : rails ? 'onRails' : clash ? clash : !free ? 'occupied' : '';
     if (!this.ghost || this.ghostType !== 'trichter' || Math.abs(this.ghostH - lg) > 0.05) {
       this.clearGhost();
       this.ghost = buildPlaceable(this.scene, 'trichter', { ghostMat: this.ghostOk, lg, low: !p.top });
@@ -1237,9 +1248,9 @@ export class Builder {
     const sl = this.game.s.placed.find((q) => q.t === 'lager' && q.top && Math.abs(q.y - F.y) < 1.5 && Math.hypot(q.x - F.x, q.z - F.z) > 1.5 && Math.hypot(q.x - F.x, q.z - F.z) < 2.4 && Math.hypot(q.x - aim.x, q.z - aim.z) < 2.2);
     if (sl) { len = Math.max(3, Math.round((ports(sl).in.y + 0.1 - F.y) * 10) / 10); F.yaw = Math.atan2(sl.x - F.x, sl.z - F.z); }
     const fail = len < 3 ? 'bechMin' : len > BECHER_MAX ? 'bechMax' : !this.bechColumnFree(F.x, F.y, F.z, F.yaw, len) ? 'bechBlocked' : '';
-    const shown = Math.max(3, Math.min(BECHER_MAX, len));
-    this.valid = !fail && count >= len - 0.051 && this.canBuild(F.x, F.z);
-    this.reason = fail || (count < len - 0.051 ? 'noMetres' : !this.canBuild(F.x, F.z) ? 'buildArea' : '');
+    const shown = Math.max(3, Math.min(BECHER_MAX, len)), clash = this.clashOf({ t: 'becherwerk', x: F.x, y: F.y, z: F.z, yaw: F.yaw, len: shown });
+    this.valid = !fail && !clash && count >= len - 0.051 && this.canBuild(F.x, F.z);
+    this.reason = fail || (count < len - 0.051 ? 'noMetres' : !this.canBuild(F.x, F.z) ? 'buildArea' : clash);
     if (!this.ghost || this.ghostType !== it.id || Math.abs(this.ghostH - shown) > 0.05) {
       this.clearGhost();
       this.ghost = buildPlaceable(this.scene, it.id, { ghostMat: this.ghostOk, h: shown, len: shown });

@@ -12,6 +12,7 @@ import { WERT, WERT_RATE, FINDS, FIND_RATE, RARITY, findById } from '../data/fun
 import { Power, DEMAND, NODE_TYPES, sunAt } from './power.js';
 import { BULK, LOGI, beltCapOf, BAGGER, RAEUMER, BECHER_PICK } from './logistics.js';
 import { RAIL, capOfCart, isTrack } from './rails.js';
+import { buildClash } from './bauregeln.js';
 import { onRails, railObstacle } from './gleisabstand.js';
 import { dropPieceLoad, takeFromHeap, heapDominant, heapKg, settleHeaps, addHeap } from './haufen.js';
 import { bayAdd, bayNight, BAY_START } from './boxen.js';
@@ -813,6 +814,7 @@ export class Game {
         { // nothing but carts and locos on the tracks (0.5.230)
           const q = { ...cmd, t: cmd.item === 'steilband' ? 'band' : cmd.item === 'elektrokran' ? 'eimerzug' : cmd.item, el: cmd.item === 'elektrokran' ? 1 : 0, top: 1 };
           if (isTrack(q.t) ? railObstacle(q, s.placed) : onRails(q, s.placed)) return this.fail(isTrack(q.t) ? 'railWay' : 'onRails');
+          const c = buildClash(pole ? { ...q, m: 1 } : q, s.placed, { shafts: s.shafts || [] }); if (c) return this.fail(c.reason); // (0.5.251)
         }
         let srOld = null, srChk = null;
         if (isSrad(cmd.item)) { // needs its whole field free; an own pit nearby is continued
@@ -854,6 +856,7 @@ export class Game {
         if (p.fixed) return this.fail('fixed');
         if (!(this.world.canBuild ? this.world.canBuild(cmd.x, cmd.z) : this.world.insideProperty(cmd.x, cmd.z))) return this.fail('outside');
         if (onRails({ t: p.t, x: cmd.x, y: cmd.y, z: cmd.z, yaw: cmd.yaw, lg: cmd.lg }, s.placed)) return this.fail('onRails');
+        { const c = buildClash({ t: p.t, top: p.top, x: cmd.x, y: cmd.y, z: cmd.z, yaw: cmd.yaw, lg: cmd.lg }, s.placed, { shafts: s.shafts || [], skip: p }); if (c) return this.fail(c.reason); }
         p.x = r3(cmd.x); p.y = r3(cmd.y); p.z = r3(cmd.z); p.yaw = r3(cmd.yaw);
         if (cmd.lg > 0) p.lg = r3(cmd.lg); else delete p.lg;
         this.emit({ type: 'moved', p, index: cmd.index });
