@@ -51,6 +51,29 @@ export function placeFrom(t, J, out, end, h = 0) {
   return p;
 }
 
+// 0.5.229: points of the ground a track rests on (every ~0.25 m along the whole piece, middle and both sleeper ends)
+export function trackBed(p) {
+  const L = pieceLen(p), n = Math.max(2, Math.ceil(L / 0.25)), out = [];
+  for (let i = 0; i <= n; i++) {
+    const P = pointAt(p, L * i / n), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
+    for (const w of [-0.3, 0, 0.3]) out.push({ x: P.x + rx * w, y: P.y, z: P.z + rz * w });
+  }
+  return out;
+}
+// 0.5.229: a track can be walked on like a path – thin floor slabs along the pieces next to the player
+export function trackFloors(placed, x, y, z) {
+  const out = [];
+  for (const p of placed || []) {
+    if (!isTrack(p.t) || Math.abs(p.x - x) > 8 || Math.abs(p.z - z) > 8) continue;
+    const L = pieceLen(p), n = Math.max(1, Math.ceil(L / 0.4));
+    for (let i = 0; i <= n; i++) {
+      const P = pointAt(p, L * i / n);
+      if (Math.hypot(P.x - x, P.z - z) < 2.2 && Math.abs(P.y - y) < 3) out.push({ x: P.x, y: P.y + 0.07, z: P.z, yaw: P.yaw, half: 0.42 });
+    }
+  }
+  return out;
+}
+
 // ---- network of connected pieces ----
 export function buildNet(placed) {
   const pcs = [];

@@ -29,7 +29,7 @@ export const HIT = {
   geothermie: R(-2.80, 2.43, -1.15, 1.15, 2.55),
   baustrahler: R(-0.34, 0.34, -0.20, 0.40, 1.70),
   lager:      { r: 1.5, h: TOWER.rim - 0.15 },     // Silo: oben steht man auf dem Gitter (über dieser Höhe frei)
-  verteiler:  { r: 0.18, h: 1.34 },
+  verteiler:  { r: 0.18, h: 0.76 },
   strommast:  { r: 0.17, h: 4.37 },
   windrad:    { r: 0.5, h: 10 },                   // Turm; die Rotorblätter hängen hoch darüber
 };

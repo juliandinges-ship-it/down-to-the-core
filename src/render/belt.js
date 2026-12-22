@@ -155,7 +155,7 @@ export function buildBelt(scene, ghost, opts = {}) {
     if (H > 1.0) { const m = Math.max(1, Math.round((H - 0.2) / 1.3)), sg = (H - 0.25) / m, dl = Math.hypot(2 * lx, sg), da = Math.atan2(sg, 2 * lx); for (let k = 0; k < m; k++) { const y = top - 0.16 - (k + 0.5) * sg; G.box('frame', 2 * lx, 0.045, 0.045, 0, y - sg / 2, s, tf, 0.008); G.box('frame', dl, 0.04, 0.03, 0, y, s + (k % 2 ? 0.02 : -0.02), tf, 0.006, rotZ((k % 2 ? 1 : -1) * da)); } } };
   if (!steil) {
     if (opts.legs) for (const q of opts.legs) { const top = 0.5 + h * q.s / len + S.bot / Math.max(0.6, ca), H = q.len + (S.bot + 0.17); if (H > 0.03) leg(q.s, H, id, top); }
-    else { const lg = Math.max(0, opts.lg || 0), H = 0.5 + S.bot + lg, m = Math.max(2, Math.round(L / 2) + 1); if (lg < 0.05) for (let i = 0; i < m; i++) leg(-L / 2 + 0.25 + (L - 0.5) * i / (m - 1), H, ghost ? id : up, S.bot); else leg(0, H, ghost ? id : up, S.bot); }
+    else { const lg = Math.max(0, opts.lg || 0), H = 0.5 + S.bot + lg, m = Math.max(1, Math.round(L / 3)); if (lg < 0.05) for (let i = 0; i < m; i++) leg(-L / 2 + L * (i + 0.5) / m, H, ghost ? id : up, S.bot); else leg(0, H, ghost ? id : up, S.bot); }
   }
   const M = ghost ? null : sradMats(scene);
   for (const k in G.fam) { const g = G.fam[k], m = new BABYLON.Mesh('belt_' + k, scene), v = new BABYLON.VertexData(); v.positions = g.p; v.normals = g.n; v.uvs = g.u; v.indices = g.i; if (!ghost) v.colors = g.c; v.applyToMesh(m); m.parent = ghost ? T : root; m.material = ghost || (k === 'gurt' ? rubberMat(scene) : M[k]); m.receiveShadows = !ghost; m.isPickable = false; }

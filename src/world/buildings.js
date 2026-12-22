@@ -345,7 +345,7 @@ export function buildWorldBuildings(scene, gen, lights) {
     const cap = BABYLON.MeshBuilder.CreateBox('capSrc', { width: 0.34, height: 0.08, depth: 0.34 }, scene);
     cap.material = m.yellow; cap.isVisible = false;
     const put = (x, z) => { const h = gen.height(x, z); const a = stone.createInstance('stone'); a.position.set(x, h + 0.2, z); const c = cap.createInstance('stoneCap'); c.position.set(x, h + 0.51, z); };
-    const side = (ax, az, bx, bz) => { const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 4)); for (let i = 0; i < n; i++) put(ax + (bx - ax) * i / n, az + (bz - az) * i / n); };
+    const side = (ax, az, bx, bz) => { const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 8)); for (let i = 0; i < n; i++) put(ax + (bx - ax) * i / n, az + (bz - az) * i / n); };
     side(P.x0, P.z0, P.x1, P.z0); side(P.x1, P.z0, P.x1, P.z1); side(P.x1, P.z1, P.x0, P.z1); side(P.x0, P.z1, P.x0, P.z0);
     // property sign at the east edge, next to the path
     const sp = root(scene, 'propSign', P.x1 + 0.6, gen.height(P.x1 + 0.6, 1.4), 1.4, -Math.PI / 2);

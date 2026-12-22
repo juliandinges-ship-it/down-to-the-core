@@ -137,16 +137,16 @@ export function arm(G, p) {
   for (const u of [-0.3, 0.3]) bar(G, 'woodDark', at(u, -0.11), at(u * 0.25, -0.36), 0.035);
 }
 function verteiler(K, mounted) {
-  const { G, box, ghost } = K, low = !mounted, z = 0.17; // on a pole the box sits in front of it, otherwise on its own post
-  if (low) { box('concrete', 0.4, 0.07, 0.4, 0, 0.035, 0, 0.015); G.cyl('frame', 0.09, 1.0, 0, 0.55, 0, id, 12, UP); }
-  box('paint', 0.34, 0.42, 0.16, 0, 1.1, (mounted ? 0.19 : 0), 0.018);
+  const { G, box, ghost } = K, low = !mounted, d = mounted ? 0 : -0.6; // on the ground the box sits 60 cm lower (0.5.229), on a pole in front of it
+  if (low) { box('concrete', 0.4, 0.07, 0.4, 0, 0.035, 0, 0.015); G.cyl('frame', 0.09, 0.4, 0, 0.25, 0, id, 12, UP); }
+  box('paint', 0.34, 0.42, 0.16, 0, 1.1 + d, (mounted ? 0.19 : 0), 0.018);
   const f = mounted ? 0.19 + 0.085 : 0.085;
-  box('frame', 0.4, 0.03, 0.22, 0, 1.325, (mounted ? 0.19 : 0), 0.008);
-  box('dark', 0.28, 0.36, 0.01, 0, 1.095, f, 0.003); box('paint', 0.265, 0.345, 0.012, 0, 1.095, f + 0.006, 0.004);
-  box('dark', 0.015, 0.06, 0.02, 0.085, 1.09, f + 0.02, 0.003);
-  G.cyl('ledPaint', 0.035, 0.012, -0.075, 1.21, f + 0.016, id, 10, ALONG);
-  if (!ghost) { K.haz([[-0.11, 0.945, f + 0.014], [0.11, 0.945, f + 0.014], [0.11, 1.0, f + 0.014], [-0.11, 1.0, f + 0.014]], [0, 0, 1], 1.2);
-    for (const x of [-0.09, 0, 0.09]) G.cyl('dark', 0.045, 0.08, x, 0.85, f - 0.08, id, 10, UP); }
+  box('frame', 0.4, 0.03, 0.22, 0, 1.325 + d, (mounted ? 0.19 : 0), 0.008);
+  box('dark', 0.28, 0.36, 0.01, 0, 1.095 + d, f, 0.003); box('paint', 0.265, 0.345, 0.012, 0, 1.095 + d, f + 0.006, 0.004);
+  box('dark', 0.015, 0.06, 0.02, 0.085, 1.09 + d, f + 0.02, 0.003);
+  G.cyl('ledPaint', 0.035, 0.012, -0.075, 1.21 + d, f + 0.016, id, 10, ALONG);
+  if (!ghost) { K.haz([[-0.11, 0.945 + d, f + 0.014], [0.11, 0.945 + d, f + 0.014], [0.11, 1.0 + d, f + 0.014], [-0.11, 1.0 + d, f + 0.014]], [0, 0, 1], 1.2);
+    for (const x of [-0.09, 0, 0.09]) G.cyl('dark', 0.045, 0.08, x, 0.85 + d, f - 0.08, id, 10, UP); }
 }
 // ---------------------------------------------------------------- coal generator
 function generator(K) {

@@ -27,6 +27,16 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.229 – Widerstand, Leitern mit E, weniger Stützen, weiße Linie weg
+- **Schubkarre stößt an:** Die Karre vor dir hat jetzt eine eigene Grundfläche. Du kommst nicht mehr mit ihr durch Loren, Geräte oder Wände; drehst du sie in etwas hinein, weichst du ein Stück zurück.
+- **Unter Gleisen wird nicht mehr gegraben** (ganze Länge, auch Kurven). Graben daneben geht weiter. Maschinen (Bagger, TBM) sind davon nicht erfasst.
+- **Gleise tragen wie ein Weg:** Ist die Erde darunter schon weg, bleibt man oben.
+- **Leitern mit E:** Ein Druck klettert ganz hoch bzw. ganz runter (Holzleiter und Silo-Leiter; Baggerleiter wie bisher). W/S klettert nicht mehr. Holzleitern sind fest.
+- **Förderbänder:** eine Stütze je kurzem Stück bzw. etwa alle 3 m (vorher zwei pro Stück).
+- **Bodenstromverteiler** 60 cm niedriger.
+- **Weiße Linie weg:** Sie war eine Lücke im Boden am Rand des grabbaren Bereichs, durch die der Himmel schien. **Randsteine** bleiben, halb so viele.
+- Test: `tests/sim/m1_0229.test.mjs`.
+
 ### 0.5.228 – Brocken fallen vom Bandende
 - **Neu:** Wirft ein offenes Bandende Material ab, **regnen Brocken von der Kante** auf den Haufen (in Schüben, ohne dass der Haufen flackert). Nur Optik.
 

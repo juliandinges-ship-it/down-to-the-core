@@ -3,6 +3,7 @@ import { meshChunk } from './voxel.js';
 import { REGION, weightsToColor } from './generator.js';
 import * as T from '../render/textures.js';
 import { canvasTexture } from '../render/materials.js';
+import { seamStrip } from './naht.js';
 import { TRI_GLSL, isGL2 } from '../render/spar.js';
 
 // Triplanar 4-layer splat (albedo + normal maps) injected into Babylon's PBR shader (material plugin).
@@ -286,7 +287,7 @@ export class TerrainRenderer {
   buildFar() {
     const size = 2400, sub = 480, gen = this.gen;
     const ground = BABYLON.MeshBuilder.CreateGround('farTerrain', { width: size, height: size, subdivisions: sub, updatable: true }, this.scene);
-    const pos = ground.getVerticesData(BABYLON.VertexBuffer.PositionKind);
+    let pos = ground.getVerticesData(BABYLON.VertexBuffer.PositionKind);
     const x0 = REGION.x0, x1 = REGION.x0 + REGION.size, z0 = REGION.z0, z1 = REGION.z0 + REGION.size;
     for (let i = 0; i < pos.length; i += 3) {
       const x = pos[i], z = pos[i + 2];
@@ -300,7 +301,13 @@ export class TerrainRenderer {
       if (pos[a * 3 + 1] < -3000 || pos[b * 3 + 1] < -3000 || pos[c * 3 + 1] < -3000) continue;
       keep.push(a, b, c);
     }
-    ground.setIndices(keep);
+    // close the gap between this landscape and the diggable block (same winding as the landscape's own triangles)
+    const [p, q, r] = keep, up = Math.sign((pos[q * 3 + 2] - pos[p * 3 + 2]) * (pos[r * 3] - pos[p * 3]) - (pos[q * 3] - pos[p * 3]) * (pos[r * 3 + 2] - pos[p * 3 + 2]));
+    const seam = seamStrip(REGION, (x, z) => gen.height(x, z), up), first = pos.length / 3, all = new Float32Array(pos.length + seam.pos.length);
+    all.set(pos); all.set(seam.pos, pos.length);
+    const uv0 = ground.getVerticesData(BABYLON.VertexBuffer.UVKind), uv = new Float32Array(all.length / 3 * 2); if (uv0) uv.set(uv0);
+    const vd = new BABYLON.VertexData(); vd.positions = all; vd.indices = keep.concat(seam.ind.map((i) => i + first)); vd.uvs = uv; vd.applyToMesh(ground, true);
+    pos = all;
     const idx = ground.getIndices();
     const nor = new Float32Array(pos.length);
     BABYLON.VertexData.ComputeNormals(pos, idx, nor);

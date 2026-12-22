@@ -19,7 +19,7 @@ import { NODE_TYPES, DEMAND } from './power.js';
 import { drawCables, makeAirCable } from '../render/kabel.js';
 import { AIR } from '../render/srad.js';
 import { isSrad, SRAD, fieldCheck, oldPit, fieldLoop, toWorld, toLocal, sradOut, fieldHalf } from './srad.js';
-import { RAIL, capOfCart, gapOf, isTrack, isVehicle, openEnds, placeFrom, pieceLen, pointAt, nearest, connectedTrack, buildNet, railLeg, railLegTo } from './rails.js';
+import { RAIL, capOfCart, gapOf, isTrack, isVehicle, trackBed, openEnds, placeFrom, pieceLen, pointAt, nearest, connectedTrack, buildNet, railLeg, railLegTo } from './rails.js';
 import { ports, beltMismatch, capOf, PIT_REACH, PIT_DOCK, HOPPER_REACH, HOPPER_DOCK, MERGE_REACH, MERGE_DOCK, LAGER_REACH, LAGER_DOCK, HOPPER_TOP, TOP_DOCK, liftDockDir } from './logistics.js';
 const LIFT_EDGE = 1.15; // a belt leaving a lift top starts this far from the shaft centre
 import { PLACEABLES as PL_ALL } from '../data/catalog.js';
@@ -74,6 +74,12 @@ export function steilColliders(p) {
   const at = (t) => [p.x + sn * l * (t - 0.5), p.z + cs * l * (t - 0.5), p.y + h * (t - 0.5) + 0.5];
   for (let k = 0; k < n; k++) { const a = at(k / n), b = at((k + 1) / n); out.push({ seg: [a[0], a[1], b[0], b[1]], r: 0.34, maxY: Math.max(a[2], b[2]) + 0.25, under: Math.min(a[2], b[2]) - 0.16, belt: true }); }
   return out;
+}
+
+// 0.5.229: a wooden ladder is solid – three slices following its lean (the ledge at its top stays free)
+export function ladderColliders(p) {
+  const c = Math.cos(p.yaw), s = Math.sin(p.yaw), k = Math.tan(LADDER.lean);
+  return [[0, 1], [1, 2], [2, 2.75]].map(([a, b]) => ({ obb: true, x: p.x, z: p.z, c, s, x0: -0.27, x1: 0.27, z0: a * k - 0.04, z1: b * k + 0.04, minY: p.y + a - 0.05, maxY: p.y + b }));
 }
 
 // ladder on the corner of a silo (0.5.142): foot and climbing direction; on top you stand on the steel grid over the mouth
@@ -194,6 +200,7 @@ export class Builder {
       if (this.scene) { const Jl = { ...J, len: p.len || 2, h: p.h || 0 }; o.bed = makeBed(this.scene, !!p.heavy, bl, seed, Jl); if (o.bed.bow) { const w = o.bed.bow.mesh; w.parent = node; w.position.y = 0.005; w.isVisible = false; } o.bed.parent = lp; o.bed.position.y = 0.005; o.bed.isVisible = false; o.rocks = makeRocks(this.scene, !!p.heavy, bl, seed, Jl); o.rocks.mesh.parent = lp; if (!p.steil) { o.path = beltPath(bl, Jl); o.tilt = lp; o.run = 0; } }
     }
     if (['generator', 'verteiler', 'strommast', 'windrad', 'solar', 'akku', 'geothermie'].includes(p.t)) { o.collider = deviceHit(p); this.col.push(o.collider); }
+    if (p.t === 'leiter') { o.colliders = ladderColliders(p); this.col.push(...o.colliders); } // 0.5.229: you cannot walk through a ladder
     if (p.t === 'aufzug') {
       o.lift = { p, y: Math.min(0, p.py || 0), bottom: this.scanBottom(p.x, p.y, p.z, p.yaw), target: null };
       o.lift.y = Math.max(o.lift.bottom, o.lift.y);
@@ -950,7 +957,7 @@ export class Builder {
   updateCables() {
     const s = this.game.s, live = this.game.powerNodes ? this.game.powerNodes() : new Set(), grid = this.grid;
     const under = (p) => p.y < grid.heightAt(p.x, p.z) - KABEL.under;
-    const nodes = s.placed.filter((p) => NODE_TYPES.has(p.t)).map((p) => ({ t: p.t, x: p.x, y: p.y, z: p.z, m: p.m, on: live.has(p), h: p.t === 'verteiler' || p.t === 'strommast' ? 1.0 : CABLE_H[p.t] || 0.6 }));
+    const nodes = s.placed.filter((p) => NODE_TYPES.has(p.t)).map((p) => ({ t: p.t, x: p.x, y: p.y, z: p.z, m: p.m, on: live.has(p), h: p.t === 'verteiler' ? (p.m ? 1.0 : 0.45) : p.t === 'strommast' ? 1.0 : CABLE_H[p.t] || 0.6 }));
     const bands = (this.game.bandSources || []).filter((p) => s.placed.includes(p)); // heavy-duty belts: only where the grid comes in
     // the terminal box sits on the side of the frame that faces the grid
     const boxAt = new Map(bands.map((p) => { const near = s.placed.filter((q) => NODE_TYPES.has(q.t) && q.t !== 'strommast').sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
@@ -1295,8 +1302,15 @@ export class Builder {
   undermines(x, y, z, R, amount) {
     if (!this.grid.previewDig) return null;
     const near = this.game.s.placed.filter((p) => Builder.checked(p.t) && Math.hypot(p.x - x, p.z - z) < R + 6 && Math.abs(p.y - y) < R + 4 && this.supported(p));
-    if (!near.length) return null;
-    return this.grid.previewDig(x, y, z, R, amount, () => { const q = near.find((p) => !this.supported(p)); return q ? q.t : null; });
+    // 0.5.229: under a track nothing may be dug away, anywhere along the piece (not only under its three support points)
+    const held = (q) => this.grid.solid(q.x, q.y - 0.12, q.z) || this.grid.solid(q.x, q.y - 0.3, q.z);
+    const beds = [];
+    for (const p of this.game.s.placed) {
+      if (!isTrack(p.t) || Math.hypot(p.x - x, p.z - z) > R + 7) continue;
+      for (const q of trackBed(p)) if (Math.hypot(q.x - x, q.z - z) < R + 0.3 && q.y - y < R + 0.5 && y - q.y < R + 0.3 && held(q)) beds.push({ q, t: p.t });
+    }
+    if (!near.length && !beds.length) return null;
+    return this.grid.previewDig(x, y, z, R, amount, () => { const q = near.find((p) => !this.supported(p)); if (q) return q.t; const b = beds.find((e) => !held(e.q)); return b ? b.t : null; });
   }
   // After digging: belts are never removed – their trestle reaches down to the new ground (at most BELT_MAX_LEG).
   // 0.5.101: nothing else is removed either. Built things never vanish by themselves (rails at a pit edge,
@@ -1329,13 +1343,13 @@ export class Builder {
     p.lg = Math.round(lg * 100) / 100;
     if (o && this.scene) { this.despawn(o); this.objs[i] = this.spawn(p); }
   }
-  // support points along a belt (about every 2 m, at least both ends) with the leg length down to the ground there;
+  // support points along a belt (0.5.229: about every 3 m, one per short piece – before it was two per piece) with the leg length down to the ground there;
   // no leg where the ground is more than ~8.5 m below (the belt spans that gap)
   beltLegs(p, J) {
     if (!this.grid || !this.grid.raycast) return [];
-    const L = p.len || 2, a = -L / 2 + ((J && J.cIn) || 0), b = L / 2 - ((J && J.cOut) || 0), n = b - a < 0.7 ? 1 : Math.max(2, Math.round((b - a) / 2) + 1), dx = Math.sin(p.yaw || 0), dz = Math.cos(p.yaw || 0), out = [];
+    const L = p.len || 2, a = -L / 2 + ((J && J.cIn) || 0), b = L / 2 - ((J && J.cOut) || 0), n = Math.max(1, Math.round((b - a) / 3)), dx = Math.sin(p.yaw || 0), dz = Math.cos(p.yaw || 0), out = [];
     for (let i = 0; i < n; i++) {
-      const sv = n < 2 ? (a + b) / 2 : a + 0.25 + (b - a - 0.5) * i / (n - 1), top = p.y + 0.5 + (p.h || 0) * sv / L - 0.17;
+      const sv = a + (b - a) * (i + 0.5) / n, top = p.y + 0.5 + (p.h || 0) * sv / L - 0.17;
       const hit = this.grid.raycast(p.x + dx * sv, top - 0.02, p.z + dz * sv, 0, -1, 0, BELT_MAX_LEG + 0.6, 0.03);
       if (!hit) continue;
       const len = Math.round(Math.max(0.02, top - hit.y) * 20) / 20;

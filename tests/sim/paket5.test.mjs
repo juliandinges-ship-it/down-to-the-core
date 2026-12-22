@@ -12,7 +12,7 @@ const B = Object.create(Builder.prototype); Object.assign(B, { grid: g, game, ob
 const X = 8, Z = 2, y0 = g.heightAt(X, Z);
 const belt = { t: 'band', x: X, y: y0, z: Z, yaw: 0, len: 10, h: 0 };
 const legs0 = B.beltLegs(belt);
-check(legs0.length === 6, 'Band 10 m: 6 Stützpunkte (etwa alle 2 m)');
+check(legs0.length === 3, 'Band 10 m: 3 Stützpunkte (etwa alle 3 m, seit 0.5.229)');
 check(legs0.every((l) => l.len > 0.1 && l.len < 0.8), 'auf dem Boden: kurze Beine (' + legs0.map((l) => l.len).join(' / ') + ' m)');
 // dig a 3 m deep pit under the middle third of the belt
 for (let z = Z - 1.5; z <= Z + 1.5; z += 0.4) for (let y = y0 - 0.2; y > y0 - 3.2; y -= 0.4) g.dig(X, y, z, 0.9, 3);

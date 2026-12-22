@@ -20,7 +20,7 @@ export class Controller {
   // Terrain uses a slightly slimmer probe than buildings so narrow pits and tunnels stay walkable.
   // probe heights of the body: standing up to 1.66 m, crouched up to 0.98 m
   probes(low) { return this.crouch ? [low, 0.98] : [low, 1.1, 1.66]; }
-  top() { return this.crouch ? 0.98 : 1.66; }
+  top() { return this.topOverride || (this.crouch ? 0.98 : 1.66); }
   // room to stand up here?
   canStand() { const c = this.crouch; this.crouch = false; const ok = !this.blockedBody(this.x, this.y, this.z); this.crouch = c; return ok; }
   blockedBody(x, y, z, low = 0.55) {
@@ -115,6 +115,40 @@ export class Controller {
     return false;
   }
 
+  // 0.5.229: the wheelbarrow in front of you has its own footprint. this.barrow = { hw, z0, z1, d (centre ahead), fx, fz } | null
+  // number of its probe points that are inside ground or an obstacle
+  barrowHits(x, z) {
+    const b = this.barrow; if (!b) return 0;
+    const keep = [this.radius, this.topOverride]; this.radius = 0.1; this.topOverride = 0.8;
+    let n = 0;
+    const w0 = Math.max(0.35, b.d + b.z0 * 0.6), w1 = b.d + b.z1 - 0.1, m = Math.max(2, Math.ceil((w1 - w0) / 0.22));
+    for (let i = 0; i <= m; i++) {
+      const w = w0 + (w1 - w0) * i / m;
+      for (const u of [-(b.hw - 0.08), 0, b.hw - 0.08]) {
+        const px = x + b.fx * w + b.fz * u, pz = z + b.fz * w - b.fx * u;
+        // the ground may rise towards the front (ramps), walls and banks do not pass
+        if (this.solidAt(px, this.y + 0.35 + 0.6 * w, pz) || this.blockedColliders(px, this.y, pz)) n++;
+      }
+    }
+    [this.radius, this.topOverride] = keep;
+    return n;
+  }
+  // move, but never push the wheelbarrow further into something
+  moveWithLoad(nx, nz) {
+    if (this.barrow && this.barrowHits(nx, nz) > this.barrowHits(this.x, this.z)) return false;
+    return this.tryMove(nx, nz);
+  }
+  // turned the barrow into something: you give way backwards / sideways until it is free again
+  clearBarrow(dt) {
+    const b = this.barrow, now = this.barrowHits(this.x, this.z); if (!now) return;
+    for (const [dx, dz] of [[-b.fx, -b.fz], [b.fz, -b.fx], [-b.fz, b.fx]]) {
+      const nx = this.x + dx * 1.2 * dt, nz = this.z + dz * 1.2 * dt;
+      if (this.barrowHits(nx, nz) < now && this.tryMove(nx, nz)) return;
+    }
+    // deep inside (its far end sticks through): pull back anyway
+    this.tryMove(this.x - b.fx * 1.2 * dt, this.z - b.fz * 1.2 * dt);
+  }
+
   // input: {mx, mz (world-space desired dir, len<=1), sprint, jump}; returns events
   update(dt, input, speed) {
     const ev = {};
@@ -126,10 +160,11 @@ export class Controller {
     this.stepped = false;
     this.airTime = this.grounded ? 0 : (this.airTime || 0) + dt;
     const nx = this.x + this.vx * dt, nz = this.z + this.vz * dt;
-    if (!this.tryMove(nx, nz)) {           // diagonal blocked -> slide along the wall
-      if (!this.tryMove(nx, this.z)) this.vx *= 0.3;
-      if (!this.tryMove(this.x, nz)) this.vz *= 0.3;
+    if (!this.moveWithLoad(nx, nz)) {      // diagonal blocked -> slide along the wall
+      if (!this.moveWithLoad(nx, this.z)) this.vx *= 0.3;
+      if (!this.moveWithLoad(this.x, nz)) this.vz *= 0.3;
     }
+    if (this.barrow) this.clearBarrow(dt);
     // vertical
     if (input.ladder) {
       // climbing: no gravity, vertical speed from input; small push along the ladder lean

@@ -30,12 +30,14 @@ import { loadDriver } from './render/fahrer.js';
 import { makeShadowFilter } from './render/schatten.js';
 import { skipDarkLights, drawOrder } from './render/spar.js';
 import { boardDeck, nearLadder } from './render/sraddeck.js';
+import { findClimb, climbDown, CLIMB } from './game/ladderclimb.js';
 import { Game, newState, normalizeState, prestigeState } from './game/game.js';
 import { carve, SRAD, isSrad, liftSpot, liftEnds, liftPath, safeSpot } from './game/srad.js';
 import { migrateLocal, listSlots, loadSlot, saveSlot, deleteSlot, exportSlot, importFile, lastSlot, SLOTS } from './core/storage.js';
 import { TOOLS, MATERIALS, PLACEABLES, CONTAINERS, GOALS, regionAt, REGIONS, LOOSE, toolScoops } from './data/catalog.js';
 import { Builder } from './game/building.js';
-import { Rails, RAIL, railLoad, capOfCart } from './game/rails.js';
+import { Rails, RAIL, railLoad, capOfCart, trackFloors } from './game/rails.js';
+import { BARROW } from './render/models.js';
 const PLACEABLE_NAME = (id) => PLACEABLES.find((x) => x.id === id).name;
 import { OreScan, SCAN } from './render/scan.js';
 import { collectIssues, gridSummary } from './game/overview.js';
@@ -293,10 +295,10 @@ async function buildGame(state) {
   };
   // (the spot in front of the shop may lie in the field of a big excavator: then the nearest firm ground is used)
   const groundAt0 = (x, z) => { const r = grid.raycast(x, 4.9, z, 0, -1, 0, 400, 0.25); return r ? r.y : grid.heightAt(x, z); };
-  let srRide = null, srDeck = null, stuckT = 0, dayNow = 1;
+  let srRide = null, srDeck = null, climb = null, stuckT = 0, dayNow = 1;
   // firm ground to stand on at this spot (stepping off the excavator), or null
   const standAt = (x, y, z) => { const r = grid.raycast(x, y + 2.2, z, 0, -1, 0, 5, 0.1); return r && !ctrl.blockedBody(x, r.y + 0.05, z) && !grid.solid(x, r.y + 1.7, z) ? r.y + 0.05 : null; };
-  const spawn = () => { srRide = null; srDeck = null; const [sx, sz] = safeSpot(LAYOUT.spawn, (x, z) => grid.heightAt(x, z), groundAt0, state.placed, (x, y, z) => ctrl.blockedBody(x, y, z)); ctrl.setPos(sx, grid.heightAt(sx, sz) + 0.05, sz); camera.yaw = LAYOUT.spawnYaw || 0; camera.pitch = 0.15; };
+  const spawn = () => { srRide = null; srDeck = null; climb = null; const [sx, sz] = safeSpot(LAYOUT.spawn, (x, z) => grid.heightAt(x, z), groundAt0, state.placed, (x, y, z) => ctrl.blockedBody(x, y, z)); ctrl.setPos(sx, grid.heightAt(sx, sz) + 0.05, sz); camera.yaw = LAYOUT.spawnYaw || 0; camera.pitch = 0.15; };
   if (state.pos) { ctrl.setPos(state.pos[0], state.pos[1] + 0.05, state.pos[2]); camera.yaw = state.yaw || 0; } else spawn();
   if (grid.solid(ctrl.x, ctrl.y + 0.5, ctrl.z)) spawn();
   const headLamp = new BABYLON.SpotLight('headLamp', V3(0, 0, 0), V3(0, 0, 1), 0.9, 6, scene);
@@ -561,7 +563,7 @@ async function buildGame(state) {
     setTimeout(() => { if (!input.locked && !ui.isOpen() && G) requestPlay(); }, 250);
   };
   const doSave = (quiet = false, fast = false) => {
-    state.pos = (srDeck && srDeck.b.exit(standAt)) || [ctrl.x, ctrl.y, ctrl.z]; state.yaw = camera.yaw; // (saved on the excavator: you wake up beside it)
+    state.pos = (srDeck && srDeck.b.exit(standAt)) || (climb && climb.path.end) || [ctrl.x, ctrl.y, ctrl.z]; state.yaw = camera.yaw; // (saved on the excavator: you wake up beside it)
     const vox = grid.exportPages();
     state.digs = []; // they are part of the pages now
     return saveSlot(slot, state, vox, fast).then(() => { if (!quiet) ui.toast(t('saved'), 'good'); return true; })
@@ -782,16 +784,15 @@ async function buildGame(state) {
     speed *= game.loadSlow() * (lastHz ? lastHz.slow : 1);
     if (ctrl.crouch) speed = Math.min(speed, 1.6 * game.speedMul());
     if (pushCart) speed = Math.min(speed, (rig.skinned ? 1.5 : 3.0) * game.speedMul());
-    // ladders: face the ladder and press W/S
-    const lad = builder.ladderAt(ctrl.x, ctrl.y, ctrl.z);
-    const facingLadder = lad && (sy * lad.fx + cy * lad.fz) > 0.2;
     const barrowHeld = game.holdingBarrow();
-    let climbing = !!(facingLadder && (f > 0 || (!ctrl.grounded && f !== 0) || (!ctrl.grounded && ctrl.vy <= 0.1 && ctrl.y - lad.p.y > 0.2)));
-    const slideDown = !!(lad && lad.hold && !facingLadder && !ctrl.grounded && ctrl.vy <= 0.1 && ctrl.y - lad.p.y > 0.6); if (slideDown) climbing = true; // stepped off the top with your back to the ladder: you climb down instead of falling
-    wasClimbing = climbing;
-    if (climbing && barrowHeld) { climbing = false; warnT -= dt; if (warnT <= 0) { ui.toast(t('noClimbBarrow'), 'bad'); warnT = 3; } }
     ctrl.maxStep = barrowHeld ? 0.22 : 0.5;
-    if (climbing) { mx = r * cy * 0.3; mz = -r * sy * 0.3; }
+    // the wheelbarrow you push has its own footprint in front of you
+    const heldB = barrowHeld && !rig.barrowAnim ? game.held() : null, bsize = heldB ? BARROW[(CONTAINERS.find((c) => c.id === heldB.id) || {}).barrow] : null;
+    ctrl.barrow = bsize ? { hw: bsize.hit[0], z0: bsize.hit[1], z1: bsize.hit[2], d: 0.98, fx: sy, fz: cy } : null;
+    // ladders: one press of E takes you all the way up or down (see game/ladderclimb.js)
+    if (climb && !s.placed.includes(climb.ladder.p)) climb = null; // taken down under you: you drop
+    if (climb) { mx = 0; mz = 0; climb.t += dt; }
+    wasClimbing = !!climb;
     game.player.x = ctrl.x; game.player.y = ctrl.y; game.player.z = ctrl.z;
     if (playing || !ui.isOpen()) game.powerTick(dt);
     builder.syncPower(dt, game.power.wind);
@@ -810,16 +811,18 @@ async function buildGame(state) {
     builder.tickEimer(dt, eimerCmd.o, eimerCmd.dir, s.stamina);
     builder.tickFans(dt);
     if (eimerCmd.dir > 0 && eimerCmd.o && !eimerCmd.o.eimer.p.el && eimerCmd.o.eimer.moving) { s.stamina = Math.max(0, s.stamina - 3 * dt); regenDelay = 0.6; }
-    ctrl.floors = builder.tickLifts(dt, ctrl); contViews.floors = ctrl.floors;
+    ctrl.floors = builder.tickLifts(dt, ctrl); ctrl.floors.push(...trackFloors(s.placed, ctrl.x, ctrl.y, ctrl.z)); contViews.floors = ctrl.floors; // (tracks are walkable like a path)
     if (builder.moving !== liftWasMoving) { sfx.liftClunk(); liftWasMoving = builder.moving; }
     { let lv = 0; if (builder.moving) for (const o of builder.lifts()) { if (o.lift.target === null) continue; const lp = o.lift.p; lv = Math.max(lv, liftLoudness(Math.hypot(lp.x - ctrl.x, lp.y + o.lift.y - ctrl.y, lp.z - ctrl.z), builder.liftAt(ctrl.x, ctrl.y, ctrl.z) === o)); }
       setLiftHum(builder.moving && lv > 0.01, builder.movingSpeed || 1, lv); }
     if (srDeck && !builder.objs.includes(srDeck.o)) srDeck = null; // it was taken down: you drop to the ground
     const wish = [mx, mz]; if (srRide) srRide.t += dt; if (srRide || srDeck) { mx = 0; mz = 0; }
-    const ev = ctrl.update(dt, { mx, mz, jump: playing && !srDeck && !climbing && !barrowHeld && !ctrl.crouch && input.hitAction('jump') && s.stamina > 5, jumpSpeed: 6.2, ladder: climbing ? lad : null, climb: slideDown ? -0.7 : f }, climbing ? 1.5 : speed);
+    const ev = ctrl.update(dt, { mx, mz, jump: playing && !srDeck && !climb && !barrowHeld && !ctrl.crouch && input.hitAction('jump') && s.stamina > 5, jumpSpeed: 6.2, }, speed);
     // trying to walk but nothing moves in any direction: set the player free after a moment
-    if (moving && !climbing && !srRide && !srDeck && !rig.barrowAnim && Math.hypot(ctrl.x - px0, ctrl.z - pz0) < 0.25 * speed * dt) { stuckT += dt; if (stuckT > 0.8) { stuckT = 0; if (ctrl.wedged() && ctrl.freeSelf()) ui.toast(t('freed'), 'good'); } } else stuckT = 0;
+    if (moving && !climb && !srRide && !srDeck && !rig.barrowAnim && Math.hypot(ctrl.x - px0, ctrl.z - pz0) < 0.25 * speed * dt) { stuckT += dt; if (stuckT > 0.8) { stuckT = 0; if (ctrl.wedged() && ctrl.freeSelf()) ui.toast(t('freed'), 'good'); } } else stuckT = 0;
     if (srRide) { const q = srRide.path.at(srRide.t); ctrl.setPos(q[0], q[1], q[2]); ctrl.vx = ctrl.vz = ctrl.vy = 0; ctrl.grounded = true; delete ev.land; if (srRide.t >= srRide.path.T) srRide = null; }
+    if (climb) { const q = climb.path.at(climb.t); ctrl.setPos(q[0], q[1], q[2]); ctrl.grounded = !climb.hang && climb.t >= climb.path.T; delete ev.land;
+      if (climb.t < climb.path.T) { climb.snd = (climb.snd || 0) - dt; if (climb.snd <= 0) { climb.snd = 0.42; sfx.step('path'); } } else if (!climb.hang) climb = null; }
     if (srDeck) { const q = srDeck.b.step(dt, wish[0], wish[1], speed, playing && !ctrl.crouch && s.stamina > 5 && input.hitAction('jump')); if (q.jumped) ev.jump = true; ctrl.setPos(q.x, q.y, q.z); ctrl.grounded = true; delete ev.land; camera.yaw += q.dyaw; // it carries you along and turns you with it
       if (moving && !srDeck.b.climbing) { ctrl.vx = wish[0] * q.v; ctrl.vz = wish[1] * q.v; } if (srDeck.b.climbing) { srDeck.snd = (srDeck.snd || 0) - dt; if (srDeck.snd <= 0) { srDeck.snd = 0.42; sfx.step('path'); } } if (q.off) srDeck = null; }
     if (ev.jump) s.stamina = Math.max(0, s.stamina - 5);
@@ -992,7 +995,6 @@ async function buildGame(state) {
       marker.isVisible = false;
       ui.target(aim && !aim.inReach && aim.dist < 6 ? '' : '', null);
     }
-    if (lad && facingLadder && !builder.active && !(aim && aim.inReach)) ui.target(t(lad.hold ? 'siloClimb' : 'ladderHint'), null);
     terrain.update(performance.now() - carveT < 4000 && performance.now() - digT > 600 ? 2 : 6); // (an excavator at work: fewer pieces per frame, so nothing stutters)
 
     // --- interaction ---
@@ -1127,6 +1129,19 @@ async function buildGame(state) {
     }
     let dumpI = railDump, gateI = -1;
     const logiI = !lockE && !callLift && genI < 0 && tbmI < 0 && !railV && !builder.active ? siloAim ? builder.hoverIndex : builder.nearPlaced(['raeumer', 'trichter', 'lager', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'teiler', 'zusammen', 'becherwerk', 'bagger'], ctrl.x, ctrl.y, ctrl.z) : -1;
+    // ladders (wooden, silo): E climbs; it takes over E from everything else
+    const climbEnv = { ground: (x, y, z) => { const h = grid.raycast(x, y, z, 0, -1, 0, 8, 0.03); return h ? h.y : null; }, free: (x, y, z) => !ctrl.blockedBody(x, y, z) };
+    const ladN = playing && !climb && !srRide && !srDeck && !builder.active && !lockE && !pushCart ? findClimb(s.placed, [ctrl.x, ctrl.y, ctrl.z], climbEnv) : null;
+    if (ladN || climb) {
+      pr.length = 0;
+      if (ladN) pr.push([K('interact'), t(ladN.up ? 'ladderUp' : 'ladderDown')]);
+      else if (climb.hang && climb.t >= climb.path.T) pr.push([K('interact'), t('ladderDown')]);
+      if (input.hitAction('interact')) {
+        if (ladN) { if (game.holdingBarrow()) ui.toast(t('noClimbBarrow'), 'bad'); else { climb = ladN; sfx.liftClunk(); } }
+        else if (climb.hang && climb.t >= climb.path.T) climb = climbDown(climb.ladder, [ctrl.x, ctrl.y, ctrl.z], climbEnv);
+        input.pressed.delete(input.bind.interact); input.padHit.delete('interact'); // (one key press, one action)
+      }
+    }
     // the excavator's ladder: up, down; its menu from anywhere on board
     const ladO = playing && !srRide && !srDeck && !builder.active && !lockE ? builder.objs.find((o) => o.p && isSrad(o.p.t) && o.node.metadata && o.node.metadata.frames && Math.hypot(o.p.x - ctrl.x, o.p.z - ctrl.z) < 7 && nearLadder(o.p.t, o.node.metadata.frames().sup, ctrl.x, ctrl.y, ctrl.z)) : null;
     if (ladO) { pr.push([K('interact'), t('srClimb')]); if (input.hitAction('interact')) { if (game.held()) ui.toast(t('srHands'), 'bad'); else { srDeck = { o: ladO, b: boardDeck(ladO.p.t, ladO.node.metadata.frames, [ctrl.x, ctrl.y, ctrl.z]) }; sfx.liftClunk(); } } }
@@ -1296,7 +1311,7 @@ async function buildGame(state) {
     const tgLoad = tg.blocked ? heldC.load : tg.load, tgCap = tg.blocked ? game.capOf(heldC) : tg.cap;
     const cont = { name: tg.blocked ? CONTAINERS.find((x) => x.id === heldC.id).name : tg.name };
     const carried = game.loadOf(tgLoad);
-    animate(rig, { dt, speed: hs, sprint, grounded: ctrl.grounded, vy: ctrl.vy, pitch: camera.pitch, time, low: aim ? aim.y < ctrl.y + 0.9 : true, hands: s.tool === 'haende', climbing, crouch: ctrl.crouch });
+    animate(rig, { dt, speed: hs, sprint, grounded: ctrl.grounded, vy: ctrl.vy, pitch: camera.pitch, time, low: aim ? aim.y < ctrl.y + 0.9 : true, hands: s.tool === 'haende', climbing: !!climb, crouch: ctrl.crouch });
     // first person view: hands/tool/bucket, hide the figure
     {
       const barrow = game.holdingBarrow();
@@ -1305,13 +1320,13 @@ async function buildGame(state) {
       const fp = camera.mode === 'fp';
       vm.setEnabled(fp && !barrow);
       if (fp && !barrow) {
-        vmPhase += dt * (climbing ? Math.abs(ctrl.vy) * 2.2 : hs > 0.15 ? 2.1 + hs * 1.35 : 0);
+        vmPhase += dt * (climb ? (climb.t < climb.path.T ? CLIMB.speed * 2.2 : 0) : hs > 0.15 ? 2.1 + hs * 1.35 : 0);
         if (vmDig >= 0) { vmDig += dt / vmDigDur; if (vmDig >= 1) vmDig = -1; }
         if (spillT >= 0) { spillT -= dt; if (spillT < 0 && spillAt) { spill.emitter = spillAt; spill.color1 = matColor(spillMat, 1); spill.color2 = matColor(spillMat, 0.9); spill.colorDead = matColor(spillMat, 0); spill.manualEmitCount = 12; spillAt = null; } }
         vm.setTool(s.tool);
         vm.setBucket(heldC ? heldC.id : 'haende', false);
         if (heldC) vm.updateBucket(game.loadOf(heldC.load) / game.capOf(heldC), loadMat(heldC.load));
-        vm.update({ dt, dig: vmDig, phase: vmPhase, walk: ctrl.grounded ? hs / 4.2 : 0, sprint, time, climbing, crouch: ctrl.crouch, landing: rig.land || 0 });
+        vm.update({ dt, dig: vmDig, phase: vmPhase, walk: ctrl.grounded ? hs / 4.2 : 0, sprint, time, climbing: !!climb, crouch: ctrl.crouch, landing: rig.land || 0 });
       } else { vmPhase += dt * (hs > 0.15 ? 2.1 + hs * 1.35 : 0); vmDig = -1; }
     }
 
