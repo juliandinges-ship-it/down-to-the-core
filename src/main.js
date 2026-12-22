@@ -33,6 +33,7 @@ import { skipDarkLights, drawOrder } from './render/spar.js';
 import { boardDeck, nearLadder } from './render/sraddeck.js';
 import { findClimb, climbDown, CLIMB } from './game/ladderclimb.js';
 import { Game, newState, normalizeState, prestigeState } from './game/game.js';
+import { scaleFloors, nearScale, onScale } from './world/waage.js';
 import { boardData, boardKey, scaleOffer } from './game/tafel.js';
 import { carve, pitDepth, isSrad, liftSpot, liftEnds, liftPath, safeSpot } from './game/srad.js';
 import { migrateLocal, listSlots, loadSlot, saveSlot, deleteSlot, exportSlot, importFile, lastSlot, SLOTS } from './core/storage.js';
@@ -205,7 +206,7 @@ async function buildGame(state) {
   try { natureModels = await loadNatureModels(scene); } catch (e) { console.warn('nature models failed, using procedural trees', e); }
   const meshesBeforeNature = new Set(scene.meshes);
   const nature = buildNature(scene, gen, colliders, B.colliders, settings.quality, natureModels, terrain.mat, grid);
-  if (nature.setNoGrass) nature.setNoGrass((x, z) => onTrack(state.placed, x, z));
+  if (nature.setNoGrass) nature.setNoGrass((x, z) => onTrack(state.placed, x, z) || onScale(x, z));
   // building lights don't reach grass/trees (saves per-pixel light work; those materials use max. 3 lights: sun, sky, head lamp)
   for (const l of lights) if (l.light && nature.lightLimited) l.light.excludedMeshes.push(...nature.lightLimited);
 
@@ -803,7 +804,7 @@ async function buildGame(state) {
     builder.tickEimer(dt, eimerCmd.o, eimerCmd.dir, s.stamina);
     builder.tickFans(dt);
     if (eimerCmd.dir > 0 && eimerCmd.o && !eimerCmd.o.eimer.p.el && eimerCmd.o.eimer.moving) { s.stamina = Math.max(0, s.stamina - 3 * dt); regenDelay = 0.6; }
-    ctrl.floors = builder.tickLifts(dt, ctrl); ctrl.floors.push(...trackFloors(s.placed, ctrl.x, ctrl.y, ctrl.z)); contViews.floors = ctrl.floors; // (tracks are walkable like a path)
+    ctrl.floors = builder.tickLifts(dt, ctrl); ctrl.floors.push(...trackFloors(s.placed, ctrl.x, ctrl.y, ctrl.z)); if (nearScale(ctrl.x, ctrl.z)) ctrl.floors.push(...scaleFloors(B.buyerY)); contViews.floors = ctrl.floors; // (tracks are walkable like a path)
     if (builder.moving !== liftWasMoving) { sfx.liftClunk(); liftWasMoving = builder.moving; }
     { let lv = 0; if (builder.moving) for (const o of builder.lifts()) { if (o.lift.target === null) continue; const lp = o.lift.p; lv = Math.max(lv, liftLoudness(Math.hypot(lp.x - ctrl.x, lp.y + o.lift.y - ctrl.y, lp.z - ctrl.z), builder.liftAt(ctrl.x, ctrl.y, ctrl.z) === o)); }
       setLiftHum(builder.moving && lv > 0.01, builder.movingSpeed || 1, lv); }
@@ -1360,7 +1361,8 @@ async function buildGame(state) {
     if (scaleT <= 0 && B.scaleScreen) {
       scaleT = 0.25;
       const o = near && near.id === 'buyer' ? scaleOffer(game, scaleNear()) : { kg: 0, eur: 0 }, key = o.kg.toFixed(2) + o.eur.toFixed(2);
-      if (key !== scaleKey) { scaleKey = key; B.scaleScreen.drawText(o.kg.toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' kg', 14, 56, 'bold 46px monospace', '#7dff9a', '#061008', true, false); B.scaleScreen.drawText(eur(o.eur), 14, 112, 'bold 40px monospace', '#ffd27a', null, true, true); }
+      if (key !== scaleKey) { scaleKey = key; const kgT = o.kg.toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' kg', eurT = eur(o.eur), F = (s, m) => `bold ${Math.min(m, Math.floor(470 / (s.length * 0.61)))}px monospace`;
+        B.scaleScreen.drawText(kgT, 24, 112, F(kgT, 92), '#7dff9a', '#061008', true, false); B.scaleScreen.drawText(eurT, 24, 218, F(eurT, 80), '#ffd27a', null, true, true); }
       // price and order board: painted anew only when something on it has changed and somebody is there to see it
       if (B.board && Math.hypot(ctrl.x - LAYOUT.buyerScale.x, ctrl.z - LAYOUT.buyerScale.z) < 60) { const d = boardData(game), k = boardKey(d, settings.lang); if (k !== boardSeen) { boardSeen = k; B.board.draw(d, settings.lang); } }
     }

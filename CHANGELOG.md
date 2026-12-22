@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.238 – Neue Waage am Rohstoffankauf
+- **Fahrzeugwaage** (Entwurf 2): große Riffelblech-Platte im Betonrahmen mit Rampe, Warnstreifen und Geländer. Platte und Rampe sind begehbar, darauf wächst kein Gras.
+- **Große Anzeige** auf einem Mast, zeigt Gewicht und Betrag; lange Zahlen werden automatisch kleiner geschrieben. Sie steht auf der Seite zur Annahme, damit die Tafel frei bleibt.
+- Das alte Waagenmodell wird nicht mehr geladen.
+- Code: `src/world/waage.js`; Test: `tests/sim/waage.test.mjs`.
+
 ### 0.5.237 – SR 100: bis 100 m Tiefe pro Stunde
 - **Zwei Upgrades** (Baumenü → Upgrades): „Schneller Antrieb“ 400.000 € (rund 50 m/h, 120 kg/s), „Turboantrieb“ 1.200.000 € (rund 100 m/h, 240 kg/s). Bisher 23 m/h und 100 kg/s. Gelten für alle SR 100, Strom bleibt bei 60 kW.
 - Schichten 3,4 statt 2,8 m, breitere Schnitte, schnelleres Fahren und Schwenken. Ausbeute je m³ sinkt auf etwa die Hälfte, damit das Geld nicht explodiert.

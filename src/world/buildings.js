@@ -5,6 +5,7 @@ import { paintSign } from '../render/textures.js';
 import { buildTool, buildPlaceable, buildWheelbarrow } from '../render/models.js';
 import { place, hasModel } from '../render/library.js';
 import { LAYOUT } from './generator.js';
+import { buildScale, SCALE_SOLIDS } from './waage.js';
 import { SKILLS } from '../data/catalog.js';
 import { buildBoard, BOARD_POS } from '../render/tafel.js';
 
@@ -224,9 +225,9 @@ export function buildWorldBuildings(scene, gen, lights) {
   }
 
   // ---------------- Rohstoffankauf (0.5.184: Industriehalle, Stahlbau mit dunklen Paneelen, Oberlichtband, Sektionaltor, Silos) ----------------
-  let scaleScreen = null, board = null;
+  let scaleScreen = null, board = null, buyerY = 0;
   {
-    const L = LAYOUT.buyer, y = gen.height(L.x, L.z);
+    const L = LAYOUT.buyer, y = gen.height(L.x, L.z); buyerY = y;
     const r = root(scene, 'buyer', L.x, y, L.z, L.rot);
     box('plinth', 12.6, 1.4, 14.6, r, [0, -0.55, 0], m.concrete);
     box('base', 12.1, 1.0, 14.1, r, [0, 0.65, 0], m.concrete);
@@ -256,22 +257,9 @@ export function buildWorldBuildings(scene, gen, lights) {
     // sign on a steel frame, fits the gable
     box('signFrame', 6.6, 1.25, 0.1, r, [0, 5.05, 7.06], m.steelDark);
     plane('sign', 6.3, 1.0, r, [0, 5.05, 7.14], signMat('buyerSign', 'ROHSTOFFANKAUF', 'Erde · Gestein · Metalle', '#e8eaec', '#23303b', '#4a5560'), [0, Math.PI, 0]);
-    // platform scale (model) – our own readable display sits on its column
-    const scr = new BABYLON.DynamicTexture('scaleScreen', { width: 256, height: 128 }, scene, false);
+    const scr = new BABYLON.DynamicTexture('scaleScreen', { width: 512, height: 256 }, scene, false);
     const scrMat = pbr('scaleScreenMat', { color: '#000000', roughness: 0.3 }); scrMat.emissiveTexture = scr; scrMat.emissiveColor = new BABYLON.Color3(1, 1, 1);
-    const pw = prop('deko_plattformwaage', r, -2.3, 10.4, 0);
-    if (pw) {
-      if (pw.nodes.Display) pw.nodes.Display.setEnabled(false);
-      // model display at glTF (0.582, 1.21, -0.442) → Babylon x mirrored
-      const hy = pw.root.parent.position.y;
-      plane('scaleDisp', 0.34, 0.15, r, [-2.3 - 0.582, hy + 1.21, 10.4 - 0.442 + 0.02], scrMat, [0, Math.PI, 0]);
-    } else {
-      box('scaleFrame', 4.2, 0.3, 5.4, r, [-2.3, 0.0, 10.4], m.concrete);
-      box('scalePlate', 3.8, 0.06, 5.0, r, [-2.3, 0.17, 10.4], m.steel, null, false);
-      cyl('scalePole', 0.1, 0.1, 1.6, r, [0.6, 0.8, 10.4], m.steelDark);
-      box('scaleBox', 0.9, 0.55, 0.18, r, [0.6, 1.75, 10.4], m.steelDark);
-      plane('scaleDisp', 0.78, 0.4, r, [0.6, 1.75, 10.5], scrMat, [0, Math.PI, 0]);
-    }
+    buildScale(scene, r, m, scrMat); for (const q of SCALE_SOLIDS) colliders.push(aabb(r, ...q));
     scaleScreen = scr;
     // 0.5.236: prices and orders on a board next to the scale (the window at the counter is gone)
     board = buildBoard(scene, r, m.steelDark);
@@ -311,7 +299,6 @@ export function buildWorldBuildings(scene, gen, lights) {
     colliders.push(aabb(r, -6.3, 6.3, -7.3, 7.3, 7));
     colliders.push(aabb(r, -10.6, -6.6, -6.4, 8.4, 1.6));
     colliders.push(aabb(r, 6.5, 9.5, 3.3, 5.7, 2.8));
-    colliders.push(aabb(r, 0.45, 0.75, 10.25, 10.55, 2));
     interact.push({ id: 'buyer', x: LAYOUT.buyerScale.x, z: LAYOUT.buyerScale.z, r: 2.6 });
   }
 
@@ -364,5 +351,5 @@ export function buildWorldBuildings(scene, gen, lights) {
     console.info('buildings merged', st);
   } catch (e) { console.warn('merge failed', e); }
   const wares = shopWaresWorld(gen.height(LAYOUT.shop.x, LAYOUT.shop.z));
-  return { colliders, interact, scaleScreen, board, wares };
+  return { colliders, interact, scaleScreen, board, buyerY, wares };
 }

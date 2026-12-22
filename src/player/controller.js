@@ -13,7 +13,7 @@ export class Controller {
       // lift platforms: thin walkable slab
       if (y > f.y || y < f.y - 0.18) continue;
       const dx = x - f.x, dz = z - f.z, c = Math.cos(f.yaw), s = Math.sin(f.yaw);
-      if (Math.abs(dx * c - dz * s) <= f.half && Math.abs(dx * s + dz * c) <= f.half) return true;
+      if (Math.abs(dx * c - dz * s) <= f.half && Math.abs(dx * s + dz * c) <= (f.halfZ || f.half)) return true;
     }
     return this.grid.sample(x, y, z) > 0;
   }

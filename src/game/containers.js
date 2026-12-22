@@ -33,7 +33,7 @@ export class ContainerViews {
     for (const f of this.floors || []) {
       if (f.y > from || f.y < gy) continue;
       const dx = x - f.x, dz = z - f.z, c = Math.cos(f.yaw), s = Math.sin(f.yaw);
-      if (Math.abs(dx * c - dz * s) <= f.half && Math.abs(dx * s + dz * c) <= f.half) gy = f.y;
+      if (Math.abs(dx * c - dz * s) <= f.half && Math.abs(dx * s + dz * c) <= (f.halfZ || f.half)) gy = f.y;
     }
     return gy;
   }
