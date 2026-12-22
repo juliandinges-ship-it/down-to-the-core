@@ -99,6 +99,8 @@ export function poseOf(p) {
   return { z: z * m, y: floorY(p) + (h0 + h1) / 2, pitch: -Math.atan2(h1 - h0, S.tl * 0.64) * m, yaw: m > 0 ? y : Math.PI - y, luff: L(st.a.l, st.b.l), cut: !!st.cut && st.kg > 0, step: st };
 }
 // output of the lift tower (a belt takes the yield from there)
+// 0.5.234: how much light an excavator needs: at night always, in its pit the deeper it stands (from 1.5 m, full at 7 m), also by day
+export const sradDark = (p, night = 0) => { const d = Math.max(0, Math.min(1, ((p.ry ?? p.oy ?? p.y) - p.y - 1.5) / 5.5)); return Math.max(night, d * d * (3 - 2 * d)); };
 export const sradOut = (p) => { const S = derive(SRAD[p.t]), [x, z] = toWorld(p, S.outV, S.zT); return { x, y: p.ry ?? p.oy, z }; };
 
 // half width and half length of the field

@@ -280,7 +280,7 @@ export class TerrainRenderer {
   // positions of the mine lamps that light the rock (nearest 8 to the player)
   setLamps(list, px, py, pz) {
     const near = list.slice().sort((a, b) => Math.hypot(a.x - px, a.y - py, a.z - pz) - Math.hypot(b.x - px, b.y - py, b.z - pz)).slice(0, 8);
-    if (this.plugin) this.plugin.lamps = near.map((l) => ({ x: l.x, y: l.y, z: l.z, r: 7 }));
+    if (this.plugin) this.plugin.lamps = near.map((l) => ({ x: l.x, y: l.y, z: l.z, r: l.r || 7 }));
   }
 
   // Large static heightfield around the diggable region (mountains, hills, lake shore).

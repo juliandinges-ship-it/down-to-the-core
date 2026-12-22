@@ -5,7 +5,7 @@ import { TURM, BucketLoad, Trail, filledHeights } from './turmlast.js';
 import { pbr } from './materials.js';
 import { wear } from './wear.js';
 import { shadowGen } from './geo.js';
-import { SRAD, planOf, poseOf, floorY, fieldLoop, toWorld } from '../game/srad.js';
+import { SRAD, planOf, poseOf, sradDark, floorY, fieldLoop, toWorld } from '../game/srad.js';
 // Knoten: base (Raupen) · sup (Oberwagen, dreht) · boom (Radausleger) · wheel · disc/arm (Abwurfausleger)
 // Feinteile (Geländer, Schrauben, Rollen …) liegen in eigenen Meshes und können ab einer Entfernung ausgeblendet werden (fine).
 export const SPECS = {
@@ -358,6 +358,9 @@ export function buildSrad(scene, p) {
   const buckets = [...bucketRun(scene, upN, 1, per, TURM.pitch, RB, HB, 'srUp_'), ...bucketRun(scene, dnN, -1, per, TURM.pitch, RB, HB, 'srDn_')];
   const fill = (() => { const L = []; for (let i = 0; i < 7; i++) { const r = (k) => { const v = Math.sin(i * 12.99 + k * 78.2) * 43758.5; return v - Math.floor(v); }, q = MB.CreateIcoSphere('f', { radius: 1, subdivisions: 1, flat: true }, scene), a = 0.055 + r(1) * 0.035; q.scaling.set(a * 1.3, a * 0.8, a); q.rotation.set(r(2) * 6, r(3) * 6, 0); q.position.set((i / 6 - 0.5) * (2 * HB - 0.16), 0.155 + r(4) * 0.05, -(RB + 0.075 + r(5) * 0.05)); L.push(q); }
     const q = MB.CreateBox('f', { width: 2 * HB - 0.03, height: 0.03, depth: 0.14 }, scene); q.position.set(0, 0.145, -(RB + 0.085)); L.push(q); const m1 = BABYLON.Mesh.MergeMeshes(L, true, true); m1.name = 'srFill'; m1.parent = upN; m1.material = M.load; m1.isPickable = false; m1.alwaysSelectAsActiveMesh = true; m1.isVisible = false; return m1; })();
+  // 0.5.234: small lamps up the tower (every third module) and a pair of floodlights about 6 m over the pit floor, facing the machine
+  const LW = '#fff1cf', lampT = merged(tower, 'srLampT_', [bx('glow', '#2c2f32', 0.1, 0.2, 0.28, bw * 0.62 + 0.11, 1, -0.5), bx('glow', LW, 0.02, 0.15, 0.22, bw * 0.62 + 0.17, 0.99, -0.5)]);
+  const flood = N('srFlood', root); { const o = []; o.push(bx('glow', '#d9a01c', 0.08, 0.08, 1.3, bw * 0.62 + 0.1, 0, 0)); for (const z of [-0.42, 0.42]) o.push(bx('glow', '#2c2f32', 0.16, 0.3, 0.42, bw * 0.62 + 0.22, 0, z, 0, 0, -0.35), bx('glow', '#ffffff', 0.02, 0.24, 0.35, bw * 0.62 + 0.305, -0.03, z, 0, 0, -0.35)); merged(flood, 'srFloodL_', o); }
   // boot on the pit floor (y 0 = floor): the pit belt drops into it, the buckets scoop it out
   const boot = N('srBoot', root); { const o = [], B = 0.5; o.push(bx('lack', Y, 2 * B, 0.24, 0.05, 0, 0.12, -0.5), bx('lack', Y, 2 * B, 0.62, 0.05, 0, 0.31, 0.5), bx('eisen', G, 2 * B, 0.04, 1, 0, 0.02, 0)); for (const x of [-1, 1]) o.push(bx('lack', Y, 0.05, 0.62, 0.62, x * B, 0.31, 0.2), bx('lack', Y, 0.05, 0.24, 0.4, x * B, 0.12, -0.3), bx('eisen', G, 0.1, 0.2, 0.2, x * (B + 0.03), 0.3, 0.2)); o.push(bx('eisen', G, 2 * B + 0.06, 0.05, 0.08, 0, 0.63, 0.5)); merged(boot, 'srBoot_', o); }
   // Kopf am Grubenrand: Umlenkung, kurzes Band nach außen, Schaltkasten
@@ -383,6 +386,7 @@ export function buildSrad(scene, p) {
   const setTower = (bottom) => { // Module von der Sohle bis zum Rand
     const n = Math.max(1, Math.ceil((p.ry - bottom) / 2)); tower.position.y = p.ry + 0.02; if (n === st.n) return; st.n = n;
     const b = new Float32Array(n * 16); for (let i = 0; i < n; i++) { BABYLON.Matrix.TranslationToRef(0, -2 * (i + 1), 0, mt); mt.copyToArray(b, i * 16); }
+    { const k = Math.ceil(n / 3), l = new Float32Array(k * 16); for (let i = 0; i < k; i++) { BABYLON.Matrix.TranslationToRef(0, -2 * (i * 3 + 1), 0, mt); mt.copyToArray(l, i * 16); } for (const x of lampT) { x.thinInstanceSetBuffer('matrix', l, 16, true); x.alwaysSelectAsActiveMesh = true; } }
     for (const x of tw) { x.thinInstanceSetBuffer('matrix', b, 16, true); x.alwaysSelectAsActiveMesh = true; } st.eye = 1e9; };
   // bucket modules and filled buckets around the eye (one module more than the lattice: it runs up into the hood)
   const setBuckets = (eyeY) => {
@@ -392,7 +396,7 @@ export function buildSrad(scene, p) {
   };
   // p.x/p.y/p.z wandern mit der Maschine, der Knoten selbst bleibt in der Feldmitte auf Geländehöhe
   const place = () => { root.position.set(p.ox, 0, p.oz); root.rotation.y = p.yaw; };
-  place(); for (const x of [band, legs, tower, head, boot]) x.position.x = S.beltV; tower.position.z = head.position.z = boot.position.z = S.zT; head.position.y = p.ry;
+  place(); for (const x of [band, legs, tower, head, boot, flood]) x.position.x = S.beltV; tower.position.z = head.position.z = boot.position.z = flood.position.z = S.zT; head.position.y = p.ry;
   const sync = (dt, cam, matOf) => {
     place(); const run = p.on && p.state === 'run', A = poseOf(p), fl = floorY(p), eye = cam ? Math.hypot(cam.x - p.x, cam.y - p.y, cam.z - p.z) : 0;
     st.run += ((run ? 1 : 0) - st.run) * Math.min(1, dt * (run ? 0.9 : 0.6)); if (!run && st.run < 0.004) st.run = 0; // läuft langsam an und aus
@@ -407,7 +411,7 @@ export function buildSrad(scene, p) {
     const seen = eye < 150; if (m.root.isEnabled() !== seen) m.root.setEnabled(seen); m.fine(eye < 42);
     // Band auf der Sohle sinkt am Ende jeder Scheibe mit
     const by = fl + 0.5; if (st.lay !== p.lay) { if (st.lay < 0) st.by = by; st.lay = p.lay; } st.by += Math.max(-dt * 0.5, Math.min(dt * 0.5, by - st.by)); if (Math.abs(by - st.by) > 4) st.by = by;
-    band.position.y = st.by; legs.position.y = st.by - 0.16; legs.scaling.y = Math.max(0.3, st.by - 0.16 - (fl - S.h)); setTower(st.by - 0.5); boot.position.y = st.by - 0.5;
+    band.position.y = st.by; legs.position.y = st.by - 0.16; legs.scaling.y = Math.max(0.3, st.by - 0.16 - (fl - S.h)); setTower(st.by - 0.5); boot.position.y = st.by - 0.5; flood.position.y = Math.min(p.ry + 1.45, st.by + 6);
     if (matOf && p.lm && p.lm !== st.lm) { st.lm = p.lm; rock.material = fill.material = m.load.material = matOf(p.lm); }
     if (!seen && Math.hypot(cam.x - p.ox, cam.y - p.ry, cam.z - p.oz) > 90) return;
     st.t += dt * st.run; m.spin(dt * st.run * 0.63, st.flow); 
@@ -447,10 +451,15 @@ export function buildSrad(scene, p) {
     nt = (nt + dt) % 1.1; const f = st.run > 0.05 && d < 140 ? Math.max(0, 1 - Math.abs(nt - 0.2) / 0.16) : 0; if (flash.isEnabled(false) !== f > 0) flash.setEnabled(f > 0); if (f > 0) flash.position = BABYLON.Vector3.TransformCoordinates(V(...m.beacon), m.sup.getWorldMatrix()); if (f > 0) flashMat.alpha = f * (0.25 + 0.55 * n); };
   // where it digs and where the yield drops onto the pit conveyor (world)
   const spots = () => { const R = SPECS[t].D / 2, TC = BABYLON.Vector3.TransformCoordinates; return { cut: TC(V(0, -R * 0.35, SPECS[t].L + R * 0.8), m.boom.getWorldMatrix()), drop: TC(V(S.beltV, st.by + 0.15, poseOf(p).z), root.getWorldMatrix()) }; };
-  // work lights: boom lamps on the cut, cab lamps ahead (world position + direction); small lamps for the pit floor and the rim
-  const lights = () => { const W = m.boom.getWorldMatrix(), U = m.sup.getWorldMatrix(), TC = BABYLON.Vector3.TransformCoordinates, TN = BABYLON.Vector3.TransformNormal, b = m.beams.find((q) => q.nd === m.boom), c = m.beams.find((q) => q.nd === m.sup);
-    return [{ pos: TC(V(0, b.y + 0.3, b.z), W), dir: TN(V(0, -Math.sin(0.42), Math.cos(0.42)), W).normalize() }, { pos: TC(V(c.x, c.y, c.z + 0.3), U), dir: TN(V(0, -0.5, 0.87), U).normalize() }]; };
-  const glows = () => { const [x1, z1] = toWorld(p, S.beltV + 0.4, S.zT), [x2, z2] = toWorld(p, S.outV + 0.8, S.zT), [x3, z3] = toWorld(p, S.beltV + 0.3, 0); return [{ x: x1, y: st.by + 1.4, z: z1 }, { x: x2, y: p.ry + 1.9, z: z2 }, { x: x3, y: st.by + 1.6, z: z3 }]; };
+  // the two real work lights: boom lamps on the cut, floodlight on the tower onto the machine, the belt and the pit floor (world position + direction)
+  const lights = () => { const W = m.boom.getWorldMatrix(), TC = BABYLON.Vector3.TransformCoordinates, TN = BABYLON.Vector3.TransformNormal, b = m.beams.find((q) => q.nd === m.boom), [fx, fz] = toWorld(p, S.beltV + 1.1, S.zT - 0.2), f = V(fx, flood.position.y, fz);
+    return [{ pos: TC(V(0, b.y + 0.3, b.z), W), dir: TN(V(0, -Math.sin(0.42), Math.cos(0.42)), W).normalize() }, { pos: f, dir: V(p.x, p.y + 0.8, p.z).subtract(f).normalize() }]; };
+  // lamps that light the ground and the walls in the terrain shader (cheap). dark: at work in the dark, night: also the one at the rim
+  const glows = (dark = 1, night = 1) => { const at = (v, l, y, r = 7) => { const [x, z] = toWorld(p, v, l); return { x, y, z, r: r * Math.sqrt(dark) }; }, L = [], A = poseOf(p);
+    if (night > 0.3) L.push(at(S.outV + 0.8, S.zT, p.ry + 1.9)); if (dark < 0.08) return L;
+    L.push(at(S.beltV + 0.6, S.zT - 0.3, st.by + 1.4, 8), at(S.beltV + 0.5, (z0 + z1) / 2, st.by + 1.8, 8), at(2.2, A.z, p.y + 2.4, 9), at(-2.2, A.z, p.y + 2.4, 9), at(0, A.z - S.tail, p.y + 2.6, 8));
+    for (let i = 0; i < Math.ceil(st.n / 3); i++) { const y = p.ry - 2 * (i * 3 + 1) + 1; if (y > st.by + 2.5 && y < p.ry - 0.5) L.push(at(S.beltV + 0.9, S.zT - 0.5, y)); }
+    return L; };
   const frames = () => { for (const n of [root, m.root, m.sup, m.boom]) n.computeWorldMatrix(true); return { sup: m.sup.getWorldMatrix().m, boom: m.boom.getWorldMatrix().m }; };
   root.metadata = { joined: (on) => { ends[0].setEnabled(!on); ends[1].setEnabled(!!on); }, sync, frames, tip: () => { for (const n of [root, m.root, m.sup]) n.computeWorldMatrix(true); return BABYLON.Vector3.TransformCoordinates(V(0, AIR[t] - m.sup.position.y, 0), m.sup.getWorldMatrix()); }, machine: m, seat: m.seat, pose: () => ({ yaw: m.sup.rotation.y, luff: -m.boom.rotation.x }), wheelAt: () => m.wheel.getAbsolutePosition(), st, night, spots, lights, glows };
   sync(0, null, null);

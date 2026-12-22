@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.234 – Licht am Schaufelradbagger, offene Gruben heller
+- **Bagger leuchtet auch tagsüber:** Ab 1,5 m Grubentiefe gehen seine Lampen an, ab 7 m voll. Nachts wie bisher immer.
+- **Flutlicht am Förderturm** etwa 6 m über der Sohle, auf Maschine, Band und Boden gerichtet, dazu kleine Lampen am Turm (alle 6 m). Keine zusätzlichen Echtlichter: das bisherige Kabinenlicht ist jetzt das Flutlicht, der Rest läuft über die vorhandenen Lampen im Bodenshader.
+- **Offene Gruben bekommen Tageslicht:** Bisher wurde alles unter 3 m abgedunkelt wie im Stollen. Jetzt zählt, wie viel Himmel zu sehen ist. Schächte und Stollen bleiben dunkel.
+- Test: `tests/sim/baggerlicht.test.mjs`.
+
 ### 0.5.233 – Förderturm am Schaufelradbagger neu
 - **Der Turm ist ein richtiges Becherwerk:** Volle Becher fahren hoch, leere kommen kopfüber herunter. Unten fällt das Material vom Grubenband in einen Fuß, oben kippt es unter einer Haube aus und rutscht über eine Schurre auf das Abgabeband. Keine Brocken mehr, die durch die Luft fliegen.
 - **Material bleibt unterwegs:** Bei einer Grabpause läuft weiter, was schon auf Grubenband und in den Bechern liegt. Steht der Bagger, bleibt es liegen.

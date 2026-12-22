@@ -19,7 +19,7 @@ import { onRails, railObstacle, inTrack, besideTrack } from './gleisabstand.js';
 import { NODE_TYPES, DEMAND } from './power.js';
 import { drawCables, makeAirCable } from '../render/kabel.js';
 import { AIR } from '../render/srad.js';
-import { isSrad, SRAD, fieldCheck, oldPit, fieldLoop, toWorld, toLocal, sradOut, fieldHalf } from './srad.js';
+import { isSrad, sradDark, SRAD, fieldCheck, oldPit, fieldLoop, toWorld, toLocal, sradOut, fieldHalf } from './srad.js';
 import { RAIL, capOfCart, gapOf, isTrack, isVehicle, trackBed, openEnds, placeFrom, pieceLen, pointAt, nearest, connectedTrack, buildNet, railLeg, railLegTo } from './rails.js';
 import { heapNear, heapKg, heapSize } from './haufen.js';
 import { ports, capOf, PIT_REACH, PIT_DOCK, HOPPER_REACH, HOPPER_DOCK, MERGE_REACH, MERGE_DOCK, LAGER_REACH, LAGER_DOCK, HOPPER_TOP, TOP_DOCK, liftDockDir } from './logistics.js';
@@ -1245,9 +1245,15 @@ export class Builder {
       setEimerGeometry(o.node, by, load / kranCap(p), by * 4);
     }
   }
+  // 0 … 1: how much the lamps of a lit excavator fill the pit where you stand (full within 10 m, gone at 24 m)
+  lampFill(px, py, pz, night = 0) {
+    let f = 0; for (const o of this.objs) { if (!o.p || !isSrad(o.p.t)) continue; const p = o.p, dark = sradDark(p, night); if (dark < 0.05) continue; const [x, z] = toWorld(p, SRAD[p.t].beltV, SRAD[p.t].zT);
+      const d = Math.min(Math.hypot(p.x - px, p.y - py, p.z - pz), Math.hypot(x - px, p.y - py, z - pz)); f = Math.max(f, dark * Math.max(0, Math.min(1, (24 - d) / 14))); }
+    return f;
+  }
   // light points of placed mine lamps (a little in front of the surface)
   lampPoints(night = 0) {
-    const ex = []; if (night > 0.3) for (const o of this.objs) if (o.p && isSrad(o.p.t) && o.node.metadata) ex.push(...o.node.metadata.glows());
+    const ex = []; for (const o of this.objs) if (o.p && isSrad(o.p.t) && o.node.metadata) { const dark = sradDark(o.p, night); if (dark > 0.08) ex.push(...o.node.metadata.glows(dark, night)); }
     return ex.concat(this.game.s.placed.filter((p) => p.t === 'grubenlampe').map((p) => { const n = decodeNormal(p.h); return { x: p.x + n[0] * 0.25, y: p.y + n[1] * 0.25, z: p.z + n[2] * 0.25 }; }));
   }
   // the lift whose platform the player is standing on
@@ -1423,14 +1429,14 @@ export class Builder {
   // Keep only the two closest work lights switched on (light limit per material).
   updateLights(px, pz, night = 0) {
     const lamps = this.objs.filter((o) => o.light);
-    // big excavators switch their work lights on at night; site lamps close to you go first
-    const big = night > 0.02 ? this.objs.filter((o) => o.p && isSrad(o.p.t) && o.node.metadata && Math.hypot(o.p.x - px, o.p.z - pz) < 70).sort((a, b) => Math.hypot(a.p.x - px, a.p.z - pz) - Math.hypot(b.p.x - px, b.p.z - pz))[0] : null;
+    // big excavators switch their work lights on at night and, since 0.5.234, down in their pit; site lamps close to you go first
+    const big = this.objs.some((o) => o.p && isSrad(o.p.t)) ? this.objs.filter((o) => o.p && isSrad(o.p.t) && sradDark(o.p, night) > 0.02 && o.node.metadata && Math.hypot(o.p.x - px, o.p.z - pz) < 70).sort((a, b) => Math.hypot(a.p.x - px, a.p.z - pz) - Math.hypot(b.p.x - px, b.p.z - pz))[0] : null;
     const own = big ? big.node.metadata.lights() : [], near = big ? lamps.filter((o) => Math.hypot(o.node.position.x - px, o.node.position.z - pz) < 25).length : 0;
     lamps.sort((a, b) => Math.hypot(a.node.position.x - px, a.node.position.z - pz) - Math.hypot(b.node.position.x - px, b.node.position.z - pz));
     this.workLights.forEach((L, i) => {
       const o = lamps[i], m = big && i >= Math.min(near, 2) ? own[i - Math.min(near, 2)] : null;
       L.range = m ? 40 : 26;
-      if (m) { L.position.copyFrom(m.pos); L.direction.copyFrom(m.dir); L.intensity = 320 * night; }
+      if (m) { L.position.copyFrom(m.pos); L.direction.copyFrom(m.dir); L.intensity = 320 * sradDark(big.p, night); }
       else if (o) { L.position.copyFrom(o.light.pos); L.direction.copyFrom(o.light.dir); L.intensity = 60; }
       else L.intensity = 0;
     });

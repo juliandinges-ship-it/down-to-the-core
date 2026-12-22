@@ -7,6 +7,7 @@ import { TerrainRenderer } from './world/terrain.js';
 import { buildWorldBuildings } from './world/buildings.js';
 import { buildNature, loadNatureModels } from './world/nature.js';
 import { onTrack } from './render/bahn.js';
+import { openSky, underground } from './render/himmel.js';
 import { initMaterials, M, canvasTexture } from './render/materials.js';
 import { setWearQuality } from './render/wear.js';
 import { loadBarrowModels } from './render/models.js';
@@ -516,6 +517,7 @@ async function buildGame(state) {
   const storeLine = (p, nm) => { const whole = (v) => `${Math.round(v).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE')} kg`, L = p.load || {}, kg = loadSum(L), cap = capOf(p), top = Object.keys(L).filter((m) => L[m] >= 0.5).sort((a, b) => L[b] - L[a]);
     return `${nm}: ${whole(kg)} / ${whole(cap)} (${Math.round(kg / cap * 100)} %)${top.length ? ' · ' + top.slice(0, 3).map((m) => `${tn(MATERIALS[m] ? MATERIALS[m].name : { de: m, en: m })}${top.length > 1 ? ' ' + whole(L[m]) : ''}`).join(', ') + (top.length > 3 ? ' …' : '') : ''} · ${p.shut ? t('gateShut') : t('gateOpenState')}`; };
   // position in front of the player on the ground (for putting containers down)
+  let skyT = 0, skySeen = 1, skyNow = 1;
   let wasClimbing = false, darkNow = false, liftWasMoving = false, cableT = 0, machSndT = 0, lastHz = null, hzWarnT = 0, waterPlane = null;
   const frontSpot = (dist) => {
     const x = ctrl.x + Math.sin(camera.yaw) * dist, z = ctrl.z + Math.cos(camera.yaw) * dist;
@@ -1323,7 +1325,10 @@ async function buildGame(state) {
     const depth = Math.max(0, grid.heightAt(ctrl.x, ctrl.z) - ctrl.y);
     const dayF = updateDayNight(s.minute);
     nature.update(time, cp, ctrl);
-    const under = smooth(0.8, 3.5, depth);
+    // a wide open pit still has the sky above it: only shafts and tunnels get really dark (looked up twice a second)
+    if (depth < 0.8) skyT = 0; else if ((skyT -= dt) <= 0) { skyT = 0.5; skySeen = openSky(grid, ctrl.x, ctrl.y + 1.6, ctrl.z); }
+    skyNow += ((depth < 0.8 ? 1 : skySeen) - skyNow) * Math.min(1, dt * 2);
+    const under = underground(smooth(0.8, 3.5, depth), skyNow);
     const lampOn = under > 0.05 || dayF < 0.35;
     // head lamp: bought in the shop, switched with F (no free automatic light any more)
     darkNow = lampOn;
@@ -1335,8 +1340,9 @@ async function buildGame(state) {
     { const hl = Math.hypot(fw.x, fw.z) || 1; headLamp.position.set(ctrl.x + fw.x / hl * 0.35, ctrl.y + (ctrl.crouch ? 1.2 : 1.75), ctrl.z + fw.z / hl * 0.35); }
     headLamp.direction.set(fw.x, fw.y, fw.z);
     // 0.5.107: a bit less sky fill by day so sun shadows read stronger
-    scene.environmentIntensity = (0.15 + dayF * 0.7) * (1 - under * 0.75);
-    hemi.intensity = (0.08 + dayF * 0.18) * (1 - under * 0.7);
+    const lampFill = builder.lampFill(ctrl.x, ctrl.y, ctrl.z, nightOf(dayF)); // the lamps of an excavator nearby brighten everything around a little
+    scene.environmentIntensity = Math.max((0.15 + dayF * 0.7) * (1 - under * 0.75), lampFill * 0.5);
+    hemi.intensity = Math.max((0.08 + dayF * 0.18) * (1 - under * 0.7), lampFill * 0.2);
     setAmbience(dayF, under > 0.5);
 
     // --- periodic UI ---

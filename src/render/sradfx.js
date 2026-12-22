@@ -1,6 +1,6 @@
 // Life around the bucket-wheel excavator: dust and crumbs at the wheel and at the transfer points, its sound, its lamps at night.
 // Everything exists once and serves the nearest machine, so a second excavator costs nothing extra here.
-import { isSrad, SRAD } from '../game/srad.js';
+import { isSrad, SRAD, sradDark } from '../game/srad.js';
 import { sradVoice, sradLoud } from '../core/srad_sound.js';
 import { setSradNight } from './srad.js';
 
@@ -18,13 +18,13 @@ export function makeSradFx({ scene, builder, mkPS, matColor, audio, quality, dri
   return {
     // eye = listener { x, y, z, yaw }, day 0…1, active = false while the game is paused
     update(dt, eye, day, active, under = 0) {
-      const night = nightOf(day); let best = null, bd = 1e9;
-      for (const o of builder.objs) if (o.p && isSrad(o.p.t) && o.node.metadata) { const d = Math.hypot(o.p.x - eye.x, o.p.y + 2 - eye.y, o.p.z - eye.z); o.node.metadata.night(night, d, dt); if (d < bd) { bd = d; best = o; } }
+      const night = nightOf(day); let best = null, bd = 1e9, lit = night;
+      for (const o of builder.objs) if (o.p && isSrad(o.p.t) && o.node.metadata) { const d = Math.hypot(o.p.x - eye.x, o.p.y + 2 - eye.y, o.p.z - eye.z); const dark = sradDark(o.p, night); lit = Math.max(lit, dark); o.node.metadata.night(dark, d, dt); if (d < bd) { bd = d; best = o; } }
       // --- the driver: gets in once you come near (one per machine), only drawn close by
       if (driver) for (const o of builder.objs) if (o.p && isSrad(o.p.t) && o.node.metadata && o.node.metadata.seat) { const M = o.node.metadata, d = Math.hypot(o.p.x - eye.x, o.p.y + 3 - eye.y, o.p.z - eye.z);
         if (!M.man && d < 60) { M.man = {}; Promise.resolve(driver(M.seat, M.machine.sup)).then((m) => { if (!m) return; if (o.node.isDisposed && o.node.isDisposed()) { m.dispose(); return; } M.man = m; if (o.node.onDisposeObservable) o.node.onDisposeObservable.add(() => m.dispose()); }).catch((e) => console.warn('driver failed', e)); }
         else if (M.man && M.man.update) M.man.update(dt, d < 55, M.pose(), M.st.run); }
-      if (best && Math.abs(night - wasNight) > 0.01) { wasNight = night; setSradNight(night); }
+      if (best && Math.abs(lit - wasNight) > 0.01) { wasNight = lit; setSradNight(lit); }
       const A = audio(), hush = (but) => { for (const k in voices) if (k !== but) voices[k].set({ vol: 0 }); };
       if (!best) { hush(null); if (ps && last) for (const k of ['cut', 'crumb', 'drop']) ps[k].emitRate = 0; last = null; return; }
       const p = best.p, M = best.node.metadata, st = M.st, big = p.t === 'srad_b', run = st.run, flow = st.flow;
