@@ -33,6 +33,7 @@ import { skipDarkLights, drawOrder } from './render/spar.js';
 import { boardDeck, nearLadder } from './render/sraddeck.js';
 import { findClimb, climbDown, CLIMB } from './game/ladderclimb.js';
 import { Game, newState, normalizeState, prestigeState } from './game/game.js';
+import { shopFloors, nearShopFloor } from './world/laden.js';
 import { scaleFloors, nearScale, onScale } from './world/waage.js';
 import { boardData, boardKey, scaleOffer } from './game/tafel.js';
 import { carve, pitDepth, isSrad, liftSpot, liftEnds, liftPath, safeSpot } from './game/srad.js';
@@ -804,7 +805,7 @@ async function buildGame(state) {
     builder.tickEimer(dt, eimerCmd.o, eimerCmd.dir, s.stamina);
     builder.tickFans(dt);
     if (eimerCmd.dir > 0 && eimerCmd.o && !eimerCmd.o.eimer.p.el && eimerCmd.o.eimer.moving) { s.stamina = Math.max(0, s.stamina - 3 * dt); regenDelay = 0.6; }
-    ctrl.floors = builder.tickLifts(dt, ctrl); ctrl.floors.push(...trackFloors(s.placed, ctrl.x, ctrl.y, ctrl.z)); if (nearScale(ctrl.x, ctrl.z)) ctrl.floors.push(...scaleFloors(B.buyerY)); contViews.floors = ctrl.floors; // (tracks are walkable like a path)
+    ctrl.floors = builder.tickLifts(dt, ctrl); ctrl.floors.push(...trackFloors(s.placed, ctrl.x, ctrl.y, ctrl.z)); if (nearScale(ctrl.x, ctrl.z)) ctrl.floors.push(...scaleFloors(B.buyerY)); if (nearShopFloor(ctrl.x, ctrl.z)) ctrl.floors.push(...shopFloors(B.shopY)); contViews.floors = ctrl.floors; // (tracks are walkable like a path)
     if (builder.moving !== liftWasMoving) { sfx.liftClunk(); liftWasMoving = builder.moving; }
     { let lv = 0; if (builder.moving) for (const o of builder.lifts()) { if (o.lift.target === null) continue; const lp = o.lift.p; lv = Math.max(lv, liftLoudness(Math.hypot(lp.x - ctrl.x, lp.y + o.lift.y - ctrl.y, lp.z - ctrl.z), builder.liftAt(ctrl.x, ctrl.y, ctrl.z) === o)); }
       setLiftHum(builder.moving && lv > 0.01, builder.movingSpeed || 1, lv); }

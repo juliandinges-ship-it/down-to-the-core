@@ -34,7 +34,8 @@ async def main():
             L = await pg.evaluate("async () => { const m = await import('./src/world/generator.js'); return { x: m.LAYOUT.shop.x, z: m.LAYOUT.shop.z, rot: m.LAYOUT.shop.rot }; }")
         y0 = await pg.evaluate("async () => { const d = window.__dttc; return d.grid.heightAt(%f, %f); }" % (L['x'], L['z']))
         async def look(frm, to, ty):
-            await pg.evaluate(aim, {'L': L, 'from': frm, 'to': to, 'ty': y0 + ty}); await pg.wait_for_timeout(500)
+            await pg.evaluate(aim, {'L': L, 'from': frm, 'to': to, 'ty': y0 + ty}); await pg.wait_for_timeout(400)
+            await pg.evaluate(aim, {'L': L, 'from': frm, 'to': to, 'ty': y0 + ty}); await pg.wait_for_timeout(500)  # noch einmal zielen: die Figur steht jetzt auf dem Ladenboden
         card = "() => { const e = document.getElementById('warecard'); return e && !e.classList.contains('hidden') ? e.innerText.replace(/\\n/g,' | ') : null; }"
         await pg.evaluate(f"() => {{ {st}.money = 5000; {st}.minute = 720; {st}.tools = ['haende']; {st}.items.generator = 0; }}")
         await look([-1.7, 1.2], [-2.3, -0.6], 1.12)

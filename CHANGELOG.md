@@ -27,6 +27,13 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.241 – Goldgräber-Laden
+- **Laden neu** (Entwurf 4): Bretterwände, hohe Blendfassade mit gut sichtbarem Schild, Veranda mit Geländer, Laternen, Wagenrad und Ofenrohr.
+- **Innen:** Dielenboden, Bretterwände, Hängelampen, Schilder über den Regalen, echte Waren statt bunter Klötze. Tische, Theke, Tafeln und Kaufstellen unverändert. (Inneneinrichtung wird später noch angepasst.)
+- **Behoben:** Auf Veranda und Ladenboden steht man jetzt auf den Dielen, bisher sank man rund 20 cm ein.
+- 12 bis 18 Zeichenaufrufe mehr am Laden.
+- Code: `src/world/laden.js` (Fassade und Inneres getrennt); Test: `tests/sim/laden_goldgraeber.test.mjs`.
+
 ### 0.5.240 – Annahme mit echtem Schacht
 - **Bodengleicher Rost** (Entwurf 2) mit Warnrahmen, begehbar und mit der Schubkarre befahrbar. Darunter ein echtes Loch: Betonschacht (2,1 m) mit Trichterblechen und Licht.
 - **Das Band startet unten im Schacht** und kommt durch eine Rinne mit Geländer in der Halle hoch. Beim Verkauf fallen Brocken durch den Rost aufs Band.

@@ -6,6 +6,7 @@ import { buildTool, buildPlaceable, buildWheelbarrow } from '../render/models.js
 import { place, hasModel } from '../render/library.js';
 import { LAYOUT } from './generator.js';
 import { buildHall, HalleLive } from './halle.js';
+import { buildShopFront, buildShopInside, PORCH_RAILS } from './laden.js';
 import { buildPit } from './annahme.js';
 import { buildScale, SCALE_SOLIDS } from './waage.js';
 import { SKILLS } from '../data/catalog.js';
@@ -77,6 +78,7 @@ function windowUnit(p, x, y, z, ry, w = 1.1, h = 1.2) {
 }
 
 export function buildWorldBuildings(scene, gen, lights) {
+  let shopY = 0;
   const m = M();
   const colliders = [], interact = [];
   // Props (glTF models): placed on the terrain in a building's local frame; rot in multiples of 90°.
@@ -112,62 +114,10 @@ export function buildWorldBuildings(scene, gen, lights) {
   {
     const L = LAYOUT.shop, y = gen.height(L.x, L.z);
     const r = root(scene, 'shop', L.x, y, L.z, L.rot);
-    const mk = (x, z) => ({ x, z });
-    box('plinth', 12.8, 1.4, 11.9, r, [0, -0.55, 1.15], m.concrete);
-    box('floor', 11.5, 0.06, 7.7, r, [0, 0.18, -0.55], m.concrete);
-    // shell: back and side walls, roof, ceiling
-    box('wallBack', 12, 4.2, 0.25, r, [0, 2.25, -4.375], m.wallLight);
-    for (const sx of [-1, 1]) box('wallSide', 0.25, 4.2, 8.0, r, [sx * 5.875, 2.25, -0.5], m.wallLight);
-    box('ceiling', 11.6, 0.06, 7.7, r, [0, 4.3, -0.55], m.wallLight);
-    box('roof', 12.8, 0.3, 9.4, r, [0, 4.5, -0.4], m.steelDark);
-    box('roofEdge', 12.8, 0.4, 0.12, r, [0, 4.4, 4.36], m.woodWarm);
-    // front: top band, piers, sill walls, glass, mullions, entrance
-    box('frontBand', 12, 1.5, 0.25, r, [0, 3.6, 3.5], m.wallLight);
-    for (const sx of [-1, 1]) {
-      box('pier', 0.5, 2.7, 0.25, r, [sx * 5.75, 1.5, 3.5], m.wallLight);
-      box('pierWood', 0.46, 2.7, 0.06, r, [sx * 5.75, 1.5, 3.66], m.woodWarm);
-      box('sill', 3.8, 0.5, 0.25, r, [sx * 3.6, 0.4, 3.5], m.wallLight);
-      box('glass', 3.8, 2.2, 0.04, r, [sx * 3.6, 1.75, 3.5], m.glass, null, false);
-      for (let k = 0; k <= 4; k++) box('mullion', 0.06, 2.2, 0.08, r, [sx * 3.6 - 1.9 + k * 0.95, 1.75, 3.52], m.anthracite, null, false);
-      box('transom', 3.8, 0.05, 0.08, r, [sx * 3.6, 2.2, 3.52], m.anthracite, null, false);
-      box('railTop', 3.8, 0.08, 0.1, r, [sx * 3.6, 2.81, 3.52], m.anthracite, null, false);
-      box('portalPost', 0.35, 2.7, 0.3, r, [sx * 1.6, 1.5, 3.56], m.woodWarm);
-    }
-    // open doorway (0.5.191): floor threshold and a doormat instead of the glass door
-    box('threshold', 2.9, 0.07, 0.6, r, [0, 0.17, 3.5], m.concrete, null, false);
-    box('doormat', 1.8, 0.02, 0.9, r, [0, 0.23, 2.7], m.anthracite, null, false);
-    box('doorTop', 3.0, 0.1, 0.1, r, [0, 2.72, 3.53], m.anthracite, null, false);
-    box('lintel', 3.6, 0.16, 0.3, r, [0, 2.78, 3.56], m.woodWarm);
-    // sign: wooden board with the name
-    box('signBoard', 9.0, 1.15, 0.1, r, [0, 3.62, 3.68], m.woodWarm);
-    plane('sign', 8.4, 0.95, r, [0, 3.62, 3.74], signMat('shopSign', 'MINENBEDARF', 'Werkzeug · Technik · Ausrüstung', '#efe6d2', '#9a4b17', '#5a4a38'), [0, Math.PI, 0]);
-    // canopy over the entrance: timber beams on posts, steel roof
-    box('canopy', 12.8, 0.16, 3.4, r, [0, 3.0, 5.45], m.steelDark);
-    box('canopyEdge', 12.8, 0.3, 0.1, r, [0, 3.0, 7.17], m.anthracite);
-    for (const bx of [-5.4, -1.8, 1.8, 5.4]) box('beam', 0.18, 0.28, 3.4, r, [bx, 2.84, 5.45], m.woodWarm);
-    const posts = [[-6.0, 6.95], [6.0, 6.95], [-3.4, 6.95], [3.4, 6.95]];
-    for (const [px, pz] of posts) { box('post', 0.22, 2.85, 0.22, r, [px, 1.55, pz], m.woodWarm); colliders.push(aabb(r, px - 0.14, px + 0.14, pz - 0.14, pz + 0.14, 3)); }
-    const strip = box('canopyLight', 10, 0.04, 0.2, r, [0, 2.74, 6.6], m.lampOn, null, false);
-    // roof equipment: air handler and three solar panels
-    box('hvac', 2.2, 0.9, 1.6, r, [3.6, 5.1, -2.6], m.steel);
-    for (let i = 0; i < 3; i++) box('solar', 1.7, 0.05, 1.1, r, [-4.2 + i * 1.9, 4.85, -2.0], m.anthracite, [0.3, 0, 0]);
-    // interior (visible through the glass): shelf wall with goods, display tables, counter, ceiling lights
-    const goodsMats = [m.orange, m.yellow, m.plasticBlue, m.red, m.plasticGreen];
-    for (let i = -1; i <= 1; i++) {
-      const sx = i * 3.8;
-      box('shelfFrameL', 0.06, 2.5, 0.5, r, [sx - 1.7, 1.45, -3.95], m.steel, null, false); box('shelfFrameR', 0.06, 2.5, 0.5, r, [sx + 1.7, 1.45, -3.95], m.steel, null, false);
-      for (let j = 0; j < 4; j++) {
-        box('shelfBoard', 3.4, 0.05, 0.5, r, [sx, 0.6 + j * 0.62, -3.95], m.woodWarm, null, false);
-        for (let k = 0; k < 3; k++) {
-          const gx = sx - 1.0 + k * 1.0, gb = 0.625 + j * 0.62, kind = (i * 2 + j + k * 3 + 9) % 5;
-          if (kind === 1) { cyl('bucket', 0.36, 0.3, 0.4, r, [gx, gb + 0.2, -3.95], goodsMats[(i + j + k) % 5], null, 14, false); cyl('bucketRim', 0.38, 0.38, 0.03, r, [gx, gb + 0.4, -3.95], m.steel, null, 14, false); }
-          else if (kind === 2) { cyl('cableRoll', 0.5, 0.5, 0.26, r, [gx, gb + 0.25, -3.95], m.orange, [Math.PI / 2, 0, 0], 16, false); cyl('cableHub', 0.2, 0.2, 0.3, r, [gx, gb + 0.25, -3.95], m.steelDark, [Math.PI / 2, 0, 0], 10, false); }
-          else if (kind === 3) { for (let h = 0; h < 3; h++) sphere('helmet', 0.27, r, [gx - 0.3 + h * 0.3, gb + 0.12, -3.95], m.yellow, 10, false); }
-          else if (kind === 4) { for (const [px, py] of [[-0.12, 0.06], [0.12, 0.06], [0, 0.23]]) cyl('pipe', 0.11, 0.11, 0.8, r, [gx + px, gb + py, -3.95], m.steel, [0, 0, Math.PI / 2], 10, false); }
-          else box('goods', 0.7, 0.4, 0.4, r, [gx, gb + 0.2, -3.95], goodsMats[(i + j + k + 6) % 5], null, false);
-        }
-      }
-    }
+    // 0.5.241: gold-digger store (laden.js): front and inside; tables, counter and goods for sale follow below
+    const strip = buildShopFront(scene, r, m), bulbs = buildShopInside(scene, r, m); shopY = y;
+    for (const [px, pz] of [[-6.0, 6.95], [6.0, 6.95], [-3.4, 6.95], [3.4, 6.95]]) colliders.push(aabb(r, px - 0.14, px + 0.14, pz - 0.14, pz + 0.14, 3));
+    for (const q of PORCH_RAILS) { const c = aabb(r, ...q); c.added = true; colliders.push(c); } // (added: built later, trees do not know it)
     for (const tx of [-3.2, -0.2]) { box('table', 2.2, 0.08, 1.0, r, [tx, 0.95, -0.6], m.woodWarm, null, false); box('tableLeg', 2.0, 0.76, 0.8, r, [tx, 0.55, -0.6], m.steelDark, null, false); }
     // display pieces: the real game models (0.5.189)
     const show = (obj, x, y, z, ry = 0, sc = 1, rx = 0) => { for (const q of obj.getChildMeshes(false)) removeCaster(q); /* inside the shop, behind glass: no shadow pass */ obj.parent = r; obj.position.set(x, y, z); obj.rotation.set(rx, ry, 0); obj.scaling.setAll(sc); return obj; };
@@ -201,8 +151,6 @@ export function buildWorldBuildings(scene, gen, lights) {
     box('vise', 0.3, 0.16, 0.2, r, [-3.95, 1.12, 2.5], m.steel, null, false); box('anvilBlock', 0.35, 0.14, 0.2, r, [-4.5, 1.11, 2.5], m.anthracite, null, false);
     plane('benchSign', 1.3, 0.32, r, [-4.4, 1.5, 2.88], signMat('benchSign', 'WERKBANK', 'Werkzeug verbessern', '#efe6d2', '#9a4b17', '#5a4a38'), [0, 0, 0]);
     box('counter', 3.2, 1.05, 0.8, r, [3.8, 0.72, 1.6], m.woodWarm, null, false); box('counterTop', 3.3, 0.06, 0.9, r, [3.8, 1.27, 1.6], m.steel, null, false); box('register', 0.5, 0.35, 0.4, r, [4.6, 1.47, 1.6], m.anthracite, null, false);
-    const ceils = [];
-    for (const cx of [-3.6, 0, 3.6]) ceils.push(box('ceilingLight', 2.6, 0.05, 0.3, r, [cx, 4.22, 0.4], m.lampOn, null, false));
     // outside display under the canopy
     if (!prop('deko_sackstapel', r, -4.2, 5.6, 0)) {
       box('pallet', 1.2, 0.15, 1.0, r, [-4.2, 0.2, 5.6], m.wood);
@@ -218,7 +166,7 @@ export function buildWorldBuildings(scene, gen, lights) {
     }
     const pl = new BABYLON.PointLight('shopLight', BABYLON.Vector3.Zero(), scene); pl.parent = r; pl.position.set(0, 2.5, 6.4); pl.range = 18; pl.diffuse = new BABYLON.Color3(1, 0.93, 0.8);
     const pl2 = new BABYLON.PointLight('shopInLight', BABYLON.Vector3.Zero(), scene); pl2.parent = r; pl2.position.set(0, 3.6, 0.6); pl2.range = 12; pl2.diffuse = new BABYLON.Color3(1, 0.95, 0.85);
-    lights.push({ light: pl, power: 12, mesh: strip }, { light: pl2, power: 7, mesh: ceils[1] }, { light: null, mesh: ceils[0], always: true }, { light: null, mesh: ceils[2], always: true });
+    lights.push({ light: pl, power: 12, mesh: strip }, { light: pl2, power: 9, day: 6, mesh: bulbs, always: true });
     for (const q of SHOP_SOLIDS) colliders.push(aabb(r, ...q));
     colliders.push(aabb(r, -4.85, -3.55, 5.05, 6.15, 1.2));
     interact.push({ id: 'shop', x: LAYOUT.shopDoor.x, z: LAYOUT.shopDoor.z, r: 2.2 });
@@ -245,7 +193,7 @@ export function buildWorldBuildings(scene, gen, lights) {
     const pl = new BABYLON.PointLight('buyerLight', BABYLON.Vector3.Zero(), scene); pl.parent = r; pl.position.set(0, 4.1, 3.2); pl.range = 20; pl.diffuse = new BABYLON.Color3(1, 0.9, 0.75);
     lights.push({ light: pl, power: 24, day: 9, mesh: H.lamps, always: true });
     // trees, rocks and bushes were placed around the buildings as they stood before 0.5.236; they must not move when a building changes
-    blocks = (all) => [...all.slice(0, c0), ...[[7.0, 9.8, -3.0, -0.2], [7.0, 9.8, -6.6, -3.8], [-6.3, 6.3, -7.3, 7.3], [-10.6, -6.6, -6.4, 8.4], [6.5, 9.5, 3.3, 5.7], [0.45, 0.75, 10.25, 10.55], [5.8, 6.4, 6.0, 6.6], [6.45, 7.05, 5.7, 6.3], [5.8, 7.0, 8.2, 9.0], [-10.4, -6.8, 10.3, 10.9], [2.0, 5.2, 7.4, 10.6]].map((q) => aabb(r, ...q, 1)), ...all.slice(c1)]; const c1 = colliders.length;
+    blocks = (all) => [...all.slice(0, c0).filter((c) => !c.added), ...[[7.0, 9.8, -3.0, -0.2], [7.0, 9.8, -6.6, -3.8], [-6.3, 6.3, -7.3, 7.3], [-10.6, -6.6, -6.4, 8.4], [6.5, 9.5, 3.3, 5.7], [0.45, 0.75, 10.25, 10.55], [5.8, 6.4, 6.0, 6.6], [6.45, 7.05, 5.7, 6.3], [5.8, 7.0, 8.2, 9.0], [-10.4, -6.8, 10.3, 10.9], [2.0, 5.2, 7.4, 10.6]].map((q) => aabb(r, ...q, 1)), ...all.slice(c1)]; const c1 = colliders.length;
     interact.push({ id: 'buyer', x: LAYOUT.buyerScale.x, z: LAYOUT.buyerScale.z, r: 2.6 });
   }
 
@@ -272,5 +220,5 @@ export function buildWorldBuildings(scene, gen, lights) {
     console.info('buildings merged', st);
   } catch (e) { console.warn('merge failed', e); }
   const wares = shopWaresWorld(gen.height(LAYOUT.shop.x, LAYOUT.shop.z));
-  return { colliders, natureBlocks: blocks(colliders), interact, scaleScreen, board, buyerY, halle, wares };
+  return { colliders, natureBlocks: blocks(colliders), interact, scaleScreen, board, buyerY, shopY, halle, wares };
 }
