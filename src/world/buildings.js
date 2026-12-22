@@ -6,6 +6,7 @@ import { buildTool, buildPlaceable, buildWheelbarrow } from '../render/models.js
 import { place, hasModel } from '../render/library.js';
 import { LAYOUT } from './generator.js';
 import { buildHall, HalleLive } from './halle.js';
+import { buildPit } from './annahme.js';
 import { buildScale, SCALE_SOLIDS } from './waage.js';
 import { SKILLS } from '../data/catalog.js';
 import { buildBoard, BOARD_POS } from '../render/tafel.js';
@@ -231,7 +232,7 @@ export function buildWorldBuildings(scene, gen, lights) {
     const L = LAYOUT.buyer, y = gen.height(L.x, L.z); buyerY = y;
     const r = root(scene, 'buyer', L.x, y, L.z, L.rot); const c0 = colliders.length;
     // 0.5.239: open hall (halle.js); the heaps in it grow with the sales
-    const H = buildHall(scene, r, m, prop); for (const q of H.solids) colliders.push(aabb(r, ...q));
+    const H = buildHall(scene, r, m, prop); buildPit(scene, r, m); // (hall, and the Annahme in front of it) for (const q of H.solids) colliders.push(aabb(r, ...q));
     const hr = { position: r.position.clone(), rotation: { y: L.rot } }; halle = new HalleLive(scene, y, (x0, x1, z0, z1, top) => aabb(hr, x0, x1, z0, z1, top)); colliders.push(...halle.cols);
     const scr = new BABYLON.DynamicTexture('scaleScreen', { width: 512, height: 256 }, scene, false);
     const scrMat = pbr('scaleScreenMat', { color: '#000000', roughness: 0.3 }); scrMat.emissiveTexture = scr; scrMat.emissiveColor = new BABYLON.Color3(1, 1, 1);
@@ -244,34 +245,8 @@ export function buildWorldBuildings(scene, gen, lights) {
     const pl = new BABYLON.PointLight('buyerLight', BABYLON.Vector3.Zero(), scene); pl.parent = r; pl.position.set(0, 4.1, 3.2); pl.range = 20; pl.diffuse = new BABYLON.Color3(1, 0.9, 0.75);
     lights.push({ light: pl, power: 24, day: 9, mesh: H.lamps, always: true });
     // trees, rocks and bushes were placed around the buildings as they stood before 0.5.236; they must not move when a building changes
-    blocks = (all) => [...all.slice(0, c0), ...[[7.0, 9.8, -3.0, -0.2], [7.0, 9.8, -6.6, -3.8], [-6.3, 6.3, -7.3, 7.3], [-10.6, -6.6, -6.4, 8.4], [6.5, 9.5, 3.3, 5.7], [0.45, 0.75, 10.25, 10.55], [5.8, 6.4, 6.0, 6.6], [6.45, 7.05, 5.7, 6.3], [5.8, 7.0, 8.2, 9.0], [-10.4, -6.8, 10.3, 10.9]].map((q) => aabb(r, ...q, 1)), ...all.slice(c1)]; const c1 = colliders.length;
+    blocks = (all) => [...all.slice(0, c0), ...[[7.0, 9.8, -3.0, -0.2], [7.0, 9.8, -6.6, -3.8], [-6.3, 6.3, -7.3, 7.3], [-10.6, -6.6, -6.4, 8.4], [6.5, 9.5, 3.3, 5.7], [0.45, 0.75, 10.25, 10.55], [5.8, 6.4, 6.0, 6.6], [6.45, 7.05, 5.7, 6.3], [5.8, 7.0, 8.2, 9.0], [-10.4, -6.8, 10.3, 10.9], [2.0, 5.2, 7.4, 10.6]].map((q) => aabb(r, ...q, 1)), ...all.slice(c1)]; const c1 = colliders.length;
     interact.push({ id: 'buyer', x: LAYOUT.buyerScale.x, z: LAYOUT.buyerScale.z, r: 2.6 });
-  }
-
-  // ---------------- Annahme (drop pit) next to the scale: belts, carts and containers unload here ----------------
-  {
-    const P = LAYOUT.sellPit, h = P.half, y = gen.height(P.x, P.z);
-    const r = root(scene, 'sellPit', P.x, y, P.z, 0);
-    const H = 0.38, T = 0.28; // rim height (below the belt surface at 0.5 m) and wall thickness
-    // concrete rim, reaching a little into the ground
-    for (const [x, z, w, d] of [[0, h - T / 2, 2 * h, T], [0, -h + T / 2, 2 * h, T], [h - T / 2, 0, T, 2 * h - 2 * T], [-h + T / 2, 0, T, 2 * h - 2 * T]]) {
-      box('pitWall', w, H + 0.3, d, r, [x, (H - 0.3) / 2, z], m.concrete);
-      box('pitEdge', w, 0.03, d, r, [x, H + 0.015, z], m.yellow, null, false); // painted safety edge
-    }
-    // dark shaft below the grate with some material lying in it
-    const inner = 2 * h - 2 * T;
-    box('pitVoid', inner, 0.02, inner, r, [0, 0.02, 0], m.steelDark, null, false);
-    const heap = BABYLON.MeshBuilder.CreateSphere('pitHeap', { diameter: inner * 0.8, segments: 10 }, scene);
-    heap.parent = r; heap.position.set(0, -0.12, 0.1); heap.scaling.set(1, 0.28, 0.9); heap.material = m.dirtHeap; heap.receiveShadows = true;
-    // steel grate: bearing bars every 0.2 m on two cross beams
-    const nb = Math.floor(inner / 0.2);
-    for (let i = 0; i <= nb; i++) box('pitBar', 0.03, 0.06, inner, r, [-inner / 2 + i * inner / nb, H - 0.04, 0], m.steelDark, null, false);
-    for (const z of [-inner / 4, inner / 4]) box('pitBeam', inner, 0.08, 0.06, r, [0, H - 0.1, z], m.steelDark, null, false);
-    // sign on a post at the corner facing the path
-    // sign on a post at the corner towards the path and the scale (faces -x, where the path comes from)
-    cyl('pitPost', 0.07, 0.07, 1.9, r, [-h - 0.3, 0.95, -h - 0.2], m.steelDark);
-    plane('pitSign', 1.6, 0.4, r, [-h - 0.36, 1.75, -h - 0.2], signMat('pitSignMat', 'ANNAHME', 'Band · Lore · Schubkarre', '#e8c35a', '#23303b'), [0, Math.PI / 2, 0]);
-    colliders.push(aabb(r, -h, h, -h, h, H));
   }
 
   // ---------------- Grenzsteine statt Zaun (0.5.183) ----------------

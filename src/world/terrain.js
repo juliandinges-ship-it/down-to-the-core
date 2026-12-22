@@ -3,6 +3,7 @@ import { meshChunk } from './voxel.js';
 import { REGION, weightsToColor } from './generator.js';
 import * as T from '../render/textures.js';
 import { canvasTexture } from '../render/materials.js';
+import { cutHoles, pitHoles } from './loch.js';
 import { seamStrip } from './naht.js';
 import { TRI_GLSL, isGL2 } from '../render/spar.js';
 
@@ -301,6 +302,7 @@ export class TerrainRenderer {
       if (pos[a * 3 + 1] < -3000 || pos[b * 3 + 1] < -3000 || pos[c * 3 + 1] < -3000) continue;
       keep.push(a, b, c);
     }
+    { const h = cutHoles(pos, keep, pitHoles()); pos = h.pos; keep.length = 0; for (const i of h.idx) keep.push(i); } // shaft of the Annahme
     // close the gap between this landscape and the diggable block (same winding as the landscape's own triangles)
     const [p, q, r] = keep, up = Math.sign((pos[q * 3 + 2] - pos[p * 3 + 2]) * (pos[r * 3] - pos[p * 3]) - (pos[q * 3] - pos[p * 3]) * (pos[r * 3 + 2] - pos[p * 3 + 2]));
     const seam = seamStrip(REGION, (x, z) => gen.height(x, z), up), first = pos.length / 3, all = new Float32Array(pos.length + seam.pos.length);

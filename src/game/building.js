@@ -874,7 +874,7 @@ export class Builder {
   dropDepth(o) {
     const p = o.p, out = ports(p).out, top = out.y + 0.5, tg = this.logi && this.logi.targetOf(p, this.logi.nodes());
     if (tg && !tg.node) return 0.9;                                                   // lift platform
-    if (tg) return { trichter: 0.55, lager: 0.7, abwurf: 0.75, zusammen: 0.35, becherwerk: 0.35, lore: 0.12 }[tg.node.t] ?? 0.08; // machines: straight into their mouth
+    if (tg) return { trichter: 0.55, lager: 0.7, abwurf: 1.25, zusammen: 0.35, becherwerk: 0.35, lore: 0.12 }[tg.node.t] ?? 0.08; // machines: straight into their mouth
     const g = this.groundY(out.x, out.z, out.y), r = g === null ? this.grid.raycast(out.x, out.y + 0.3, out.z, 0, -1, 0, 9, 0.05) : { y: g }, y = r ? r.y : out.y - 9;
     const h = heapNear(this.game.s, out.x, y, out.z), H = h ? heapSize(heapKg(h)).h * 0.6 : 0;
     return Math.max(0.1, top - y - H);

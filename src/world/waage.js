@@ -2,6 +2,7 @@
 // Coordinates are those of the buyer's hall (its front looks to +z). The deck and the ramp are walkable (scaleFloors → controller, containers).
 import { box, cyl, plane, prism } from '../render/geo.js';
 import { LAYOUT } from './generator.js';
+import { SHAFT } from './annahme.js';
 export const SCALE = { x: -2.3, z0: 8.5, z1: 12.9, half: 1.7, top: 0.2, ramp: 1.1 };
 const N = 9; // ramp strips
 export function buildScale(scene, r, m, scrMat) {
@@ -27,8 +28,9 @@ export function scaleFloors(y0) {
   if (floors && floors.y0 === y0) return floors; const S = SCALE, yaw = LAYOUT.buyer.rot, F = (z, hz, hx, y) => { const [x, zz] = toW(S.x, z); return { x, y: y0 + y, z: zz, yaw, half: hx, halfZ: hz }; };
   floors = [F((S.z0 + S.z1) / 2, (S.z1 - S.z0) / 2, S.half, S.top)]; for (let i = 0; i < N; i++) floors.push(F(S.z1 + S.ramp * (i + 0.5) / N, S.ramp / N / 2 + 0.01, 1.45, (S.top - 0.03) + (-0.06 - S.top + 0.03) * (i + 0.5) / N));
   { const L = LAYOUT.buyer; floors.push({ x: L.x, y: y0 + 0.15, z: L.z, yaw, half: 6.1, halfZ: 7.1 }); } // floor of the open hall
+  { const [x, z] = toW(SHAFT.x, SHAFT.z); floors.push({ x, y: y0 + SHAFT.top + 0.03, z, yaw, half: SHAFT.out }); } // grate of the Annahme
   floors.y0 = y0; return floors;
 }
 export const nearScale = (x, z) => Math.hypot(x - LAYOUT.buyerScale.x, z - LAYOUT.buyerScale.z) < 9 || Math.hypot(x - LAYOUT.buyer.x, z - LAYOUT.buyer.z) < 11;
 // no grass on (and just beside) deck and ramp
-export function onScale(x, z, margin = 0.45) { const L = LAYOUT.buyer, c = Math.cos(L.rot), s = Math.sin(L.rot), dx = x - L.x, dz = z - L.z, lx = dx * c - dz * s, lz = dx * s + dz * c; return (Math.abs(lx) < 6.6 && Math.abs(lz) < 7.5) || Math.abs(lx - SCALE.x) < SCALE.half + margin && lz > SCALE.z0 - margin && lz < SCALE.z1 + SCALE.ramp + margin; }
+export function onScale(x, z, margin = 0.45) { const L = LAYOUT.buyer, c = Math.cos(L.rot), s = Math.sin(L.rot), dx = x - L.x, dz = z - L.z, lx = dx * c - dz * s, lz = dx * s + dz * c; return (Math.abs(lx) < 6.6 && Math.abs(lz) < 7.5) || (Math.abs(lx - SHAFT.x) < SHAFT.out + margin && Math.abs(lz - SHAFT.z) < SHAFT.out + margin) || Math.abs(lx - SCALE.x) < SCALE.half + margin && lz > SCALE.z0 - margin && lz < SCALE.z1 + SCALE.ramp + margin; }

@@ -1,7 +1,9 @@
 // 0.5.239: the raw material buyer's open hall (design 2): steel frames, boxes with heaps that grow with your sales, travelling crane, belt from the
 // Annahme, small office. Coordinates of the buyer's root (front looks to +z). Everything static is merged by buildings.js; what changes lives in HalleLive.
 import { box, cyl, plane, prism } from '../render/geo.js';
-import { pbr, canvasTexture } from '../render/materials.js';
+import { pbr } from '../render/materials.js';
+import { wbox, signTex } from './hallteile.js';
+import { BELT, SHAFT, beltY, PIT_SOLIDS } from './annahme.js';
 import { MATERIALS } from '../data/catalog.js';
 import { tn } from '../ui/i18n.js';
 import { loadMat } from '../game/containers.js';
@@ -9,23 +11,12 @@ import { bayView } from '../game/boxen.js';
 import { LAYOUT } from './generator.js';
 const HP = Math.PI / 2, ROOF = Math.atan2(1.2, 6), RL = Math.hypot(6, 1.2) + 0.55;
 export const HALL = { hx: 6.1, hz: 7.1, floor: 0.15 }, BAY_X = [-3.87, 0, 3.87], BAY = { w: 3.5, back: -6.6, front: -1.9, wall: 2.0 };
-const BELT = { x: 3.7, y0: 0.35, z0: 7.0, y1: 3.45, z1: -2.3 };
-// box with texture coordinates in metres (large walls would otherwise stretch one picture over their whole length)
-export function wbox(n, w, h, d, r, p, mat, rot = null, cast = true, tile = 1.2) {
-  const q = box(n, w, h, d, r, p, mat, rot, cast), uv = q.getVerticesData && q.getVerticesData('uv'); if (!uv || !uv.length) return q;
-  const nor = q.getVerticesData('normal'), pos = q.getVerticesData('position');
-  for (let i = 0; i < pos.length / 3; i++) { const nx = Math.abs(nor[i * 3]), ny = Math.abs(nor[i * 3 + 1]); uv[i * 2] = (nx > 0.5 ? pos[i * 3 + 2] : pos[i * 3]) / tile; uv[i * 2 + 1] = (ny > 0.5 ? pos[i * 3 + 2] : pos[i * 3 + 1]) / tile; }
-  q.setVerticesData('uv', uv); return q;
-}
-function signTex(name, text, sub, w, h) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = '#1c262d'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.font = `800 ${h * 0.46}px Inter, Arial, sans-serif`; g.fillText(text, w / 2, h * 0.4, w * 0.92); g.font = `600 ${h * 0.17}px Inter, Arial, sans-serif`; g.fillText(sub, w / 2, h * 0.78, w * 0.9);
-  const t = canvasTexture(name, c), m = pbr(name + 'M', { tex: t, roughness: 0.5 }); m.emissiveTexture = t; m.emissiveColor = new BABYLON.Color3(0.45, 0.45, 0.45); return m;
-}
 // returns { lamps: mesh, solids: [[x0, x1, z0, z1, top]…] }
 export function buildHall(scene, r, m, prop) {
   const light = pbr('hallLight', { color: '#d9dcd8', metallic: 0.1, roughness: 0.6 }), F = HALL.floor;
-  wbox('plinth', 12.6, 1.4, 14.6, r, [0, -0.62, 0], m.concrete); wbox('hallFloor', 12.2, 0.3, 14.2, r, [0, 0, 0], m.concrete, null, true, 2.4);
+  // floor and plinth leave the trench of the belt free
+  const tx0 = SHAFT.x - SHAFT.slot - 0.1, tx1 = SHAFT.x + SHAFT.slot + 0.1, tz = SHAFT.trench - 0.1, slab = (n, hx, hz, h, y, tile) => { for (const [a, b, c, d] of [[-hx, tx0, -hz, hz], [tx1, hx, -hz, hz], [tx0, tx1, -hz, tz]]) wbox(n, b - a, h, d - c, r, [(a + b) / 2, y, (c + d) / 2], m.concrete, null, true, tile); };
+  slab('plinth', 6.3, 7.3, 1.4, -0.62, 1.2); slab('hallFloor', 6.1, 7.1, 0.3, 0, 2.4);
   wbox('hallBack', 12.0, 5.0, 0.15, r, [0, 2.6, -7.0], m.corrDark);
   for (const s of [-1, 1]) { wbox('hallSide', 0.15, 3.4, 14, r, [s * 6.0, 3.3, 0], m.corrDark); wbox('hallBase', 0.3, 1.6, 14, r, [s * 6.0, 0.85, 0], m.concrete); box('hallCap', 0.36, 0.05, 14.04, r, [s * 6.0, 1.67, 0], m.steelDark, null, false); }
   prism('hallGableB', [[-6, 5.05], [6, 5.05], [0, 6.3]], 0.12, r, [0, 0, -7.0], m.corrDark);
@@ -49,7 +40,7 @@ export function buildHall(scene, r, m, prop) {
   { const L = Math.hypot(BELT.y1 - BELT.y0, BELT.z0 - BELT.z1), a = Math.atan2(BELT.y1 - BELT.y0, BELT.z0 - BELT.z1), y = (BELT.y0 + BELT.y1) / 2, z = (BELT.z0 + BELT.z1) / 2;
     for (const s of [-1, 1]) box('liftSide', 0.07, 0.3, L, r, [BELT.x + s * 0.4, y, z], m.yellow, [a, 0, 0]); box('liftBelt', 0.72, 0.04, L, r, [BELT.x, y + 0.04, z], m.anthracite, [a, 0, 0], false); box('liftBack', 0.66, 0.04, L - 0.4, r, [BELT.x, y - 0.12, z], m.anthracite, [a, 0, 0], false);
     for (const [zz, yy] of [[BELT.z0, BELT.y0], [BELT.z1, BELT.y1]]) cyl('liftDrum', 0.22, 0.22, 0.74, r, [BELT.x, yy - 0.03, zz], m.steel, [0, 0, HP], 14); box('liftMotor', 0.3, 0.3, 0.44, r, [BELT.x + 0.6, BELT.y1 - 0.05, BELT.z1 + 0.1], m.orange);
-    for (const zz of [3.4, 0.6, -1.7]) { const yy = BELT.y0 + (BELT.z0 - zz) / (BELT.z0 - BELT.z1) * (BELT.y1 - BELT.y0) - 0.15; for (const s of [-1, 1]) box('liftLeg', 0.09, yy - F, 0.09, r, [BELT.x + s * 0.4, F + (yy - F) / 2, zz], m.steelDark); if (yy > 1.2) box('liftBar', 0.8, 0.07, 0.07, r, [BELT.x, F + (yy - F) * 0.5, zz], m.steelDark, null, false); } }
+    for (const zz of [2.6, 0.6, -1.7]) { const yy = beltY(zz) - 0.15; for (const s of [-1, 1]) box('liftLeg', 0.09, yy - F, 0.09, r, [BELT.x + s * 0.4, F + (yy - F) / 2, zz], m.steelDark); if (yy > 1.2) box('liftBar', 0.8, 0.07, 0.07, r, [BELT.x, F + (yy - F) * 0.5, zz], m.steelDark, null, false); } }
   // office
   wbox('office', 2.3, 2.5, 2.4, r, [-4.7, F + 1.25, 4.7], light); box('officeRoof', 2.5, 0.1, 2.6, r, [-4.7, F + 2.55, 4.7], m.orange); box('officeWinF', 0.08, 1.06, 1.36, r, [-3.53, 1.85, 5.0], m.anthracite, null, false); box('officeWin', 0.12, 0.92, 1.22, r, [-3.53, 1.85, 5.0], m.window, null, false); box('officeDoor', 0.9, 2.05, 0.08, r, [-4.9, F + 1.03, 3.48], m.orange);
   // things standing around
@@ -57,8 +48,8 @@ export function buildHall(scene, r, m, prop) {
   // two silos beside the hall
   for (const z of [-1.6, -5.2]) { cyl('silo', 2.6, 2.6, 5.6, r, [8.4, 4.4, z], m.corrugated, null, 28); cyl('siloCone', 2.6, 0.5, 1.4, r, [8.4, 0.9, z], m.corrugated, null, 28); cyl('siloRoof', 0.4, 2.7, 0.7, r, [8.4, 7.55, z], m.steelDark, null, 28); for (const y of [2.0, 6.8]) cyl('siloBand', 2.66, 2.66, 0.12, r, [8.4, y, z], m.steelDark, null, 28);
     for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box('siloLeg', 0.16, 1.9, 0.16, r, [8.4 + a * 0.85, 0.9, z + b * 0.85], m.steelDark); for (const o of [-0.2, 0.2]) box('siloRail', 0.05, 6.0, 0.05, r, [8.4 + o, 4.4, z + 1.42], m.yellow, null, false); for (let i = 0; i < 17; i++) box('siloRung', 0.4, 0.04, 0.04, r, [8.4, 1.6 + i * 0.35, z + 1.42], m.yellow, null, false); }
-  const L = []; for (const s of [-1, 1]) for (const z of [-4.2, 0.4, 5]) L.push(box('hallLampS', 0.24, 0.06, 1.5, r, [s * 2.9, 5.22, z], m.lampOn, null, false)); const lamps = BABYLON.Mesh.MergeMeshes(L, true, true) || L[0]; lamps.name = 'hallLamps';
-  const solids = [[-6.2, 6.2, -7.15, -6.6, 5.2], [-6.2, -5.8, -7.1, 7.1, 5.2], [5.8, 6.2, -7.1, 7.1, 5.2], [-5.9, -3.5, 3.45, 5.95, 2.8], [-5.5, -4.1, -0.1, 0.9, 1], [-5.7, -5.0, 1.65, 3.05, 1.1], [4.65, 5.6, 0.4, 1.6, 0.9], [7.0, 9.8, -3.0, -0.2, 7.5], [7.0, 9.8, -6.6, -3.8, 7.5], [3.2, 4.2, 1.1, 7.1, 2.4], [3.25, 3.35, -1.8, 0.7, 2.4], [4.05, 4.15, -1.8, 0.7, 2.4]];
+  const L = []; for (const s of [-1, 1]) for (const z of [-4.2, 0.4, 5]) L.push(box('hallLampS', 0.24, 0.06, 1.5, r, [s * 2.9, 5.22, z], m.lampOn, null, false)); for (const s of [-1, 1]) L.push(box('hallLampS', 0.05, 0.1, 1.1, r, [SHAFT.x + s * (SHAFT.in - 0.03), -0.2, SHAFT.z], m.lampOn, null, false)); const lamps = BABYLON.Mesh.MergeMeshes(L, true, true) || L[0]; lamps.name = 'hallLamps';
+  const solids = [[-6.2, 6.2, -7.15, -6.6, 5.2], [-6.2, -5.8, -7.1, 7.1, 5.2], [5.8, 6.2, -7.1, 7.1, 5.2], [-5.9, -3.5, 3.45, 5.95, 2.8], [-5.5, -4.1, -0.1, 0.9, 1], [-5.7, -5.0, 1.65, 3.05, 1.1], [4.65, 5.6, 0.4, 1.6, 0.9], [7.0, 9.8, -3.0, -0.2, 7.5], [7.0, 9.8, -6.6, -3.8, 7.5], ...PIT_SOLIDS];
   for (let i = 0; i < 4; i++) { const x = -5.8 + i * 3.867; solids.push([x - 0.15, x + 0.15, -6.8, BAY.front, F + BAY.wall]); }
   return { lamps, solids };
 }
@@ -75,7 +66,7 @@ export class HalleLive {
     this.cols = BAY_X.map(() => ({ minX: 0, maxX: 0, minZ: 0, maxZ: 0, maxY: -99, off: true }));
     const nx = 18, nz = 28; this.nx = nx; this.nz = nz; this.heaps = BAY_X.map((x0, k) => { const q = new B.Mesh('hallHeap' + k, scene); q.parent = n; q.position.x = x0; q.isPickable = false; q.receiveShadows = true; q.setEnabled(false); return q; });
     this.rock = B.MeshBuilder.CreateIcoSphere('hallRocks', { radius: 1, subdivisions: 1, flat: true }, scene); this.rock.parent = n; this.rock.isPickable = false; this.rock.alwaysSelectAsActiveMesh = false; this.rock.material = pbr('hallRockM', { roughness: 0.95 }); this.rock.receiveShadows = true;
-    this.nB = 22; this.nH = 34; const N = this.nH * 3 + this.nB; this.mtx = new Float32Array(N * 16); this.col = new Float32Array(N * 4).fill(1); this.rock.thinInstanceSetBuffer('matrix', this.mtx, 16, false); this.rock.thinInstanceSetBuffer('color', this.col, 4, false);
+    this.nB = 46; this.nF = 14; this.nH = 34; const N = this.nH * 3 + this.nB + this.nF; this.mtx = new Float32Array(N * 16); this.col = new Float32Array(N * 4).fill(1); this.rock.thinInstanceSetBuffer('matrix', this.mtx, 16, false); this.rock.thinInstanceSetBuffer('color', this.col, 4, false);
     this.tex = new B.DynamicTexture('hallBayTex', { width: 512, height: 512 }, scene, true); const m = new B.StandardMaterial('hallBayM', scene); m.emissiveTexture = this.tex; m.disableLighting = true; m.emissiveColor = new B.Color3(0, 0, 0); m.specularColor = new B.Color3(0, 0, 0);
     this.signs = BAY_X.map((x, k) => { const q = B.MeshBuilder.CreatePlane('hallBaySign' + k, { width: 1.5, height: 0.44 }, scene), u = q.getVerticesData && q.getVerticesData('uv'); if (u && u.length) { for (let i = 1; i < u.length; i += 2) u[i] = 1 - (k + 1 - u[i]) / 3; q.setVerticesData('uv', u); } q.parent = n; q.position.set(x, 2.68, -6.82); q.rotation.y = Math.PI; q.material = m; q.isPickable = false; return q; });
     this.flow = 0; this.ph = 0; this.key = '';
@@ -98,7 +89,9 @@ export class HalleLive {
       const de = lang !== 'en', key = lang + V.map((b) => b.mat + (b.kg < 1000 ? Math.round(b.kg / 10) : 'x' + Math.round(b.kg / 100))).join(); if (key !== this.key) { this.key = key; const c = this.tex.getContext(), nf = (v, k) => v.toLocaleString(de ? 'de-DE' : 'en-US', { maximumFractionDigits: k }); c.textAlign = 'center'; c.textBaseline = 'middle'; V.forEach((b, k) => { const y = k * 512 / 3, h = 512 / 3; c.fillStyle = '#e8c35a'; c.fillRect(0, y, 512, h + 1); c.fillStyle = '#23303b'; c.font = `800 ${h * 0.42}px Inter, Arial, sans-serif`; c.fillText(tn(MATERIALS[b.mat].name).toUpperCase(), 256, y + h * 0.37, 480); c.font = `600 ${h * 0.24}px Inter, Arial, sans-serif`; c.fillText(b.kg < 1000 ? `${nf(Math.round(b.kg / 10) * 10, 0)} kg` : `${nf(b.kg / 1000, 1)} t`, 256, y + h * 0.78, 480); }); this.tex.update(); } }
     // lumps on the belt from the Annahme while it is selling
     if (on || this.flow > 0) { this.flow = Math.max(0, Math.min(1, this.flow + (on ? dt * 2 : -dt * 0.6))); this.ph = (this.ph + dt * 0.13) % 1; const o = this.nH * 3, pm = game.pitMat && MATERIALS[game.pitMat] ? game.pitMat : 'erde';
-      if (this.pm !== pm) { this.pm = pm; const C = BABYLON.Color3.FromHexString(MATERIALS[pm].color || '#888888').toLinearSpace(); for (let i = 0; i < this.nB; i++) { const sh = 0.75 + (i * 0.37 % 1) * 0.5; this.col.set([C.r * sh, C.g * sh, C.b * sh, 1], (o + i) * 4); } this.rock.thinInstanceBufferUpdated('color'); }
-      for (let i = 0; i < this.nB; i++) { const f = (i / this.nB + this.ph) % 1, u = Math.min(1, f / 0.93), g = Math.max(0, f - 0.93) / 0.07; this.put(o + i, BELT.x + Math.sin(i * 7.3) * 0.22, BELT.y0 + 0.13 + (BELT.y1 - BELT.y0) * u - g * g * 1.6, BELT.z0 + (BELT.z1 - BELT.z0) * u - g * 0.35, this.flow * (0.07 + (i * 0.61 % 1) * 0.06), i * 1.9); } this.rock.thinInstanceBufferUpdated('matrix'); }
+      if (this.pm !== pm) { this.pm = pm; const C = BABYLON.Color3.FromHexString(MATERIALS[pm].color || '#888888').toLinearSpace(); for (let i = 0; i < this.nB + this.nF; i++) { const sh = 0.75 + (i * 0.37 % 1) * 0.5; this.col.set([C.r * sh, C.g * sh, C.b * sh, 1], (o + i) * 4); } this.rock.thinInstanceBufferUpdated('color'); }
+      for (let i = 0; i < this.nB; i++) { const f = (i / this.nB + this.ph) % 1, u = Math.min(1, f / 0.93), g = Math.max(0, f - 0.93) / 0.07; this.put(o + i, BELT.x + Math.sin(i * 7.3) * 0.22, BELT.y0 + 0.13 + (BELT.y1 - BELT.y0) * u - g * g * 1.6, BELT.z0 + (BELT.z1 - BELT.z0) * u - g * 0.35, this.flow * (0.075 + (i * 0.61 % 1) * 0.075), i * 1.9); }
+      // … and falling through the grate onto the chute plates
+      this.fl = (this.fl || 0) + dt * 1.5; for (let i = 0; i < this.nF; i++) { const f = (this.fl + i / this.nF * 1.7 + (i * 0.37 % 1)) % 1.4, g = Math.min(1, f), n = Math.floor((this.fl + i / this.nF * 1.7 + (i * 0.37 % 1)) / 1.4), q = (k) => { const v = Math.sin(i * 12.9 + n * 4.1 + k * 78.2) * 43758.5; return v - Math.floor(v); }, X = (q(1) - 0.5) * 1.9, Z = (q(2) - 0.5) * 1.9; this.put(o + this.nB + i, SHAFT.x + X * (1 - 0.35 * g * g), 0.05 - g * g * 1.0, SHAFT.z + Z, f < 1 ? this.flow * (0.05 + q(3) * 0.05) : 0, i + f * 5); } this.rock.thinInstanceBufferUpdated('matrix'); }
   }
 }

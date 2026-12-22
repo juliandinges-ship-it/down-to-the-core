@@ -27,6 +27,13 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.240 – Annahme mit echtem Schacht
+- **Bodengleicher Rost** (Entwurf 2) mit Warnrahmen, begehbar und mit der Schubkarre befahrbar. Darunter ein echtes Loch: Betonschacht (2,1 m) mit Trichterblechen und Licht.
+- **Das Band startet unten im Schacht** und kommt durch eine Rinne mit Geländer in der Halle hoch. Beim Verkauf fallen Brocken durch den Rost aufs Band.
+- **Neues Schild** „ANNAHME“, hängt über der Rinne an der Halle.
+- Das Umland ist nicht grabbar; das Loch wird aus dem festen Gelände ausgeschnitten (`src/world/loch.js`). Bänder docken wie bisher von allen Seiten an, ihre Brocken fallen jetzt durch den Rost.
+- Code: `src/world/annahme.js`, `src/world/hallteile.js`; Test: `tests/sim/annahme_schacht.test.mjs`.
+
 ### 0.5.239 – Offene Ankaufshalle mit wachsenden Haufen
 - **Neue Halle** (Entwurf 2): offene Stahlhalle mit orangen Rahmen, drei Boxen, Brückenkran mit Greifer, kleinem Büro, Licht und zwei Silos. Begehbar.
 - **Haufen wachsen mit den Verkäufen** (Waage, Band, Loren): Jede Box zeigt Rohstoff und Menge. Schon eine Schubkarre ist zu sehen, voll ist sie bei 50 t. Verkaufst du deutlich mehr von etwas anderem, übernimmt es die leerste Box. Jede Nacht wird die Hälfte abgefahren.
