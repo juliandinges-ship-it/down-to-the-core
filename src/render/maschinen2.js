@@ -1,5 +1,6 @@
 // Sorter, splitter, merger, storage silo and furnaces in the look of the excavator (second part of maschinen.js, same rules:
 // origin on the ground, +z = flow, belt surface 0.5 m above the ports; the merger is fed at 0.8 m, the silo at 0.9 m from every side).
+import { TOWER } from '../game/tower.js';
 import { collector, rotZ, UP } from './belt.js';
 import { emit, id, ALONG, rotX } from './becher.js';
 import { kit, finish } from './maschinen.js';
@@ -85,7 +86,7 @@ function silo(K) {
   chute(K, 0, 0.28, 1.5, 0.6, 0.54, 0.31, 0.14); K.cabinet(P + 0.12, 0.95, 0.62, 1); box('steel', 0.62, 0.016, 0.3, 0, 0.6, 0.35, 0.003); box('frame', 2 * P, 0.07, 0.06, 0, 0.42, P, 0.008);
 }
 // ---------------------------------------------------------------- silo filled from above (0.5.141): open mouth on top, cone with a double gate, free passage for carts and belts below
-export const TOWER = { r: 0.98, rim: 3.44, cone: 1.62, shell: 2.1, gate: 1.5, post: 0.88 }; // belts end over it, surface 3.7 m; a loco (1.4 m) fits under the gate
+export { TOWER };
 function tower(K) {
   const { G, box, bolt, boltZ } = K, S = TOWER, P = S.post, top = S.shell + 0.35, shell = (r, y0, y1, m, t = 0.02) => G.turn(m, [[r - t, y0], [r, y0], [r, y1], [r - t, y1]], 0, 2 * PI, 0, 0, id);
   for (const x of [-P, P]) for (const z of [-P, P]) { box('frame', 0.14, top, 0.14, x, top / 2, z, 0.014); K.foot(x, z); const sx = Math.sign(x), sz = Math.sign(z); box('paint', 0.02, 0.32, 0.24, x + sx * 0.08, S.shell - 0.12, z - sz * 0.05, 0.004); for (const a of [-0.1, 0.1]) for (const b of [0, -0.1]) bolt(x + sx * 0.095, S.shell - 0.12 + a, z + sz * b);

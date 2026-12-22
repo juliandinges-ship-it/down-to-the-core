@@ -15,6 +15,7 @@ import { deviceHit, MIN_TOP, FOOT_BELOW } from './hitbox.js';
 import { makeBuckets } from '../render/becher.js';
 import { makeMover, MOVING } from '../render/maschinen.js';
 import { planCables, KABEL } from './kabel.js';
+import { onRails, railObstacle, inTrack, besideTrack } from './gleisabstand.js';
 import { NODE_TYPES, DEMAND } from './power.js';
 import { drawCables, makeAirCable } from '../render/kabel.js';
 import { AIR } from '../render/srad.js';
@@ -230,7 +231,9 @@ export class Builder {
     for (const c of o.colliders || []) { const i = this.col.indexOf(c); if (i >= 0) this.col.splice(i, 1); }
     o.node.dispose(false, false);
   }
-  onPlaced(p) { this.objs.push(this.spawn(p)); this.refreshBelts(p); }
+  onPlaced(p) { this.objs.push(this.spawn(p)); this.refreshBelts(p); if (isTrack(p.t)) this.legsOffTrack(p); }
+  // a track laid under a high belt: its legs there are left out
+  legsOffTrack(p) { const s = this.game.s.placed; for (let i = 0; i < s.length; i++) if (s[i].t === 'band' && !s[i].steil && Math.hypot(s[i].x - p.x, s[i].z - p.z) < pieceLen(p) + (s[i].len || 2)) this.fitTrestle(s[i], i); }
   onUnplaced(index) { const o = this.objs[index]; if (o) { this.despawn(o); this.objs.splice(index, 1); if (o.p) this.refreshBelts(o.p); } }
 
   available() { return PLACEABLES.filter((it) => (this.game.s.items[it.id] || 0) > 0); }
@@ -323,6 +326,7 @@ export class Builder {
     if (it.id === 'trichter') {
       const sn = this.hopperSnap(aim, yaw, null);
       if (sn) { aim = { ...aim, x: sn.x, y: sn.y + 0.02, z: sn.z, n: [0, 1, 0] }; yaw = sn.yaw; lgS = sn.lg; }
+      const bt = sn ? null : this.railSide(aim, yaw, null, px, pz); if (bt) { aim = bt.aim; yaw = bt.yaw; } // aimed at a track: it goes beside it
       this.snapDock = sn ? sn.dock : null; h = lgS; this.dockPt = sn ? { x: sn.x, y: sn.y, z: sn.z } : null;
     }
     // bucket elevator: reaches up to the original ground level above the aimed spot (3–60 m, paid by the metre)
@@ -369,8 +373,9 @@ export class Builder {
     const depthOk = (it.id === 'windrad' || it.id === 'solar') ? depthHere < 2.5 : it.id === 'geothermie' ? depthHere >= 1000 : true;
     const standOk = it.id !== 'trichter' || !lgS || this.grid.solid(aim.x, aim.y - 0.02 - lgS - 0.12, aim.z);
     const need = it.id === 'becherwerk' ? 3 : 1;
-    this.valid = floor && reach && own && free && count >= need - 0.051 && liftShaft && depthOk && legsOk && standOk && !bwFail && !windClose;
-    this.reason = windClose ? 'windClose' : count <= 0 ? 'noItem' : count < need - 0.051 ? 'noMetres' : !own ? 'buildArea' : !liftShaft ? 'noShaft' : !depthOk ? ((it.id === 'windrad' || it.id === 'solar') ? 'onlySurface' : 'tooShallow') : !floor ? 'notFloor' : !legsOk ? 'noLegs' : !standOk ? 'noStand' : bwFail ? bwFail : !reach ? 'tooFar' : !free ? 'occupied' : '';
+    const rails = !onPole && onRails({ t: crane ? 'eimerzug' : it.id, el: el ? 1 : 0, top: 1, x: aim.x, y: liftTop !== null ? liftTop : aim.y, z: aim.z, yaw, lg: lgS, len: bwLen || undefined }, this.game.s.placed);
+    this.valid = !rails && floor && reach && own && free && count >= need - 0.051 && liftShaft && depthOk && legsOk && standOk && !bwFail && !windClose;
+    this.reason = windClose ? 'windClose' : count <= 0 ? 'noItem' : count < need - 0.051 ? 'noMetres' : !own ? 'buildArea' : !liftShaft ? 'noShaft' : !depthOk ? ((it.id === 'windrad' || it.id === 'solar') ? 'onlySurface' : 'tooShallow') : !floor ? 'notFloor' : !legsOk ? 'noLegs' : !standOk ? 'noStand' : bwFail ? bwFail : !reach ? 'tooFar' : rails ? 'onRails' : !free ? 'occupied' : '';
     if (!this.ghost || this.ghostType !== it.id || !!this.ghostM !== !!onPole || ((it.id === 'becherwerk' || it.id === 'trichter') && Math.abs(this.ghostH - h) > 0.05)) {
       this.clearGhost();
       this.ghost = buildPlaceable(this.scene, it.id, { ghostMat: this.ghostOk, h, lg: it.id === 'trichter' ? lgS : undefined, len: it.id === 'becherwerk' ? bwLen : undefined, m: onPole ? 1 : 0 });
@@ -493,6 +498,8 @@ export class Builder {
       }
       if (best) { dx = best.x - S.x; dz = best.z - S.z; ey = best.y; dock = best.t; }
     }
+    // aimed at a track: the belt ends right beside it, so that it drops into the carts there
+    if (!dock) { const c = this.beltToTrack(S, { x: S.x + dx, y: ey, z: S.z + dz }, heavy); if (c) { dx = c.x - S.x; dz = c.z - S.z; ey = c.y; dock = 'gleis'; } }
     const dist = Math.hypot(dx, dz);
     if (dist < 0.8) return { err: 'tooShort' };
     if (dist > ROUTE_MAX) return { err: 'tooLong' };
@@ -525,6 +532,23 @@ export class Builder {
       } else pieces.push(p);
     }
     return { pieces, slope, len: dist, dock, end: { x: S.x + dx, y: ey, z: S.z + dz } };
+  }
+  // end of a belt S → E that would lie on a track: it moves square to the track, to the near side, until it is just clear of the carts (or null)
+  beltToTrack(S, E, heavy) {
+    const placed = this.game.s.placed;
+    const tip = (x, z) => { const l = Math.hypot(x - S.x, z - S.z) || 1, ux = (x - S.x) / l, uz = (z - S.z) / l; return { t: 'band', heavy: heavy ? 1 : 0, x: x - ux * 0.25, y: E.y, z: z - uz * 0.25, yaw: Math.atan2(ux, uz), len: 0.5, h: 0 }; };
+    if (Math.hypot(E.x - S.x, E.z - S.z) < 1 || !onRails(tip(E.x, E.z), placed)) return null;
+    let P = null, bd = 1.6;
+    for (const q of placed) if (isTrack(q.t)) for (let s = 0, L = pieceLen(q); s <= L + 1e-6; s += 0.1) { const c = pointAt(q, Math.min(s, L)), d = Math.hypot(c.x - E.x, c.z - E.z); if (d < bd && Math.abs(c.y - E.y) < 1.2) { bd = d; P = c; } }
+    if (!P) return null;
+    const rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw), side = (S.x - P.x) * rx + (S.z - P.z) * rz < 0 ? -1 : 1;
+    for (let d = 0.66; d < 0.98; d += 0.02) { const x = P.x + rx * side * d, z = P.z + rz * side * d; if (!onRails(tip(x, z), placed)) { const g = this.groundY(x, z, E.y); return { x, z, y: g === null ? E.y : g }; } }
+    return null;
+  }
+  // hopper aimed at a track → { aim, yaw } beside it, or null
+  railSide(aim, yaw, skip, px, pz) {
+    const c = besideTrack({ t: 'trichter', x: aim.x, y: aim.y, z: aim.z, yaw }, this.game.s.placed.filter((q) => q !== skip), { x: px, z: pz }); if (!c) return null;
+    const g = this.groundY(c.x, c.z, aim.y); return g === null ? null : { aim: { ...aim, x: c.x, y: g + 0.02, z: c.z, n: [0, 1, 0] }, yaw: c.yaw };
   }
   // steep belt: one straight piece from S to the target, STEIL_MIN_DEG … STEIL_MAX_DEG, may end anywhere (also on a middle level).
   // It hangs on its own frame (no trestle; hitbox only along the belt itself), so the pit stays free. At a free input nearby it docks.
@@ -611,7 +635,8 @@ export class Builder {
       const reach = Math.hypot(S.x - px, S.z - pz) < 6 && Math.abs(S.y - py) < 3.5;
       const own = this.canBuild(S.x, S.z);
       const first = it.id === 'gleis' ? { t: 'gleis', x: S.x, y: S.y, z: S.z, yaw: S.fixed ? S.out : camYaw, h: 0, len: 1 } : { t: 'band', heavy: it.id === 'schwerband' ? 1 : 0, x: S.x + Math.sin(camYaw) * 0.5, y: S.y, z: S.z + Math.cos(camYaw) * 0.5, yaw: camYaw, h: 0, len: 1 };
-      this.valid = reach && own; this.reason = !own ? 'buildArea' : !reach ? 'tooFar' : '';
+      const rails = it.id !== 'gleis' && !S.fixed && onRails({ ...first, len: 0.3, x: S.x, z: S.z }, s.placed);
+      this.valid = reach && own && !rails; this.reason = !own ? 'buildArea' : !reach ? 'tooFar' : rails ? 'onRails' : '';
       this.showPool([first], [this.valid]);
       this.routeInfo = ''; this.routeDock = S.fixed ? (S.dock || 'gleis') : null; this.dockPt = S.fixed ? { x: S.x, y: S.y, z: S.z } : null;
       this.target = { routeStart: S };
@@ -625,8 +650,8 @@ export class Builder {
     let why = '';
     for (const p of plan.pieces) {
       let r = '';
-      if (p.t === 'band') r = p.bad || '';
-      else { r = p.steep ? 'tooSteep' : this.groundUnder(p); if (!r && placed.some((q) => isTrack(q.t) && Math.hypot(q.x - p.x, q.z - p.z) < 0.3 && Math.abs(q.y - p.y) < 0.5 && Math.cos(q.yaw - p.yaw) > 0.9)) r = 'occupied'; }
+      if (p.t === 'band') r = p.bad || (onRails(p, placed) ? 'onRails' : '');
+      else { r = p.steep ? 'tooSteep' : this.groundUnder(p); if (!r && placed.some((q) => isTrack(q.t) && Math.hypot(q.x - p.x, q.z - p.z) < 0.3 && Math.abs(q.y - p.y) < 0.5 && Math.cos(q.yaw - p.yaw) > 0.9)) r = 'occupied'; if (!r && railObstacle(p, placed, plan.pieces.filter((q) => isTrack(q.t)))) r = 'railWay'; }
       const fin = p.t === 'band' ? p : pointAt(p, pieceLen(p));
       if (!r && (!this.canBuild(p.x, p.z) || !this.canBuild(fin.x, fin.z))) r = 'buildArea';
       ok.push(!r); if (r && !why) why = r;
@@ -754,7 +779,7 @@ export class Builder {
       const reach = Math.hypot(mid.x - px, mid.z - pz) < 5.5 && Math.abs(mid.y - py) < 3.5;
       const own = this.canBuild(piece.x, piece.z) && this.canBuild(fin.x, fin.z);
       const dup = this.game.s.placed.some((q) => isTrack(q.t) && Math.hypot(q.x - piece.x, q.z - piece.z) < 0.3 && Math.abs(q.y - piece.y) < 0.5 && Math.cos(q.yaw - piece.yaw) > 0.9);
-      if (!why) why = count <= 0 ? 'noItem' : !own ? 'buildArea' : !reach ? 'tooFar' : dup ? 'occupied' : '';
+      if (!why) why = count <= 0 ? 'noItem' : !own ? 'buildArea' : !reach ? 'tooFar' : dup ? 'occupied' : railObstacle(piece, this.game.s.placed) ? 'railWay' : '';
       else if (count <= 0) why = 'noItem';
       target = { item: it.id, x: piece.x, y: piece.y, z: piece.z, yaw: piece.yaw, h: piece.h };
     } else {
@@ -1097,12 +1122,14 @@ export class Builder {
     let yaw = camYaw + this.rot, lg = 0, A = aim;
     const sn = this.hopperSnap(aim, yaw, p);
     if (sn) { A = { ...aim, x: sn.x, y: sn.y + 0.02, z: sn.z, n: [0, 1, 0] }; yaw = sn.yaw; lg = sn.lg; }
+    else { const bt = this.railSide(aim, yaw, p, px, pz); if (bt) { A = bt.aim; yaw = bt.yaw; } }
     this.snapDock = sn ? sn.dock : null;
+    const rails = onRails({ t: 'trichter', x: A.x, y: A.y, z: A.z, yaw, lg }, this.game.s.placed);
     const floor = A.n[1] > 0.55, reach = Math.hypot(A.x - px, A.z - pz) < 6.5 && Math.abs(A.y - py) < 4, own = this.canBuild(A.x, A.z);
     const free = this.game.s.placed.every((q) => q === p || Math.hypot(q.x - A.x, q.z - A.z) > 0.45 || Math.abs(q.y - A.y) > 1);
     const stand = !lg || this.grid.solid(A.x, A.y - 0.02 - lg - 0.12, A.z);
-    this.valid = floor && reach && own && free && stand;
-    this.reason = !own ? 'buildArea' : !floor ? 'notFloor' : !stand ? 'noStand' : !reach ? 'tooFar' : !free ? 'occupied' : '';
+    this.valid = floor && reach && own && free && stand && !rails;
+    this.reason = !own ? 'buildArea' : !floor ? 'notFloor' : !stand ? 'noStand' : !reach ? 'tooFar' : rails ? 'onRails' : !free ? 'occupied' : '';
     if (!this.ghost || this.ghostType !== 'trichter' || Math.abs(this.ghostH - lg) > 0.05) {
       this.clearGhost();
       this.ghost = buildPlaceable(this.scene, 'trichter', { ghostMat: this.ghostOk, lg, low: !p.top });
@@ -1351,7 +1378,7 @@ export class Builder {
     for (let i = 0; i < n; i++) {
       const sv = a + (b - a) * (i + 0.5) / n, top = p.y + 0.5 + (p.h || 0) * sv / L - 0.17;
       const hit = this.grid.raycast(p.x + dx * sv, top - 0.02, p.z + dz * sv, 0, -1, 0, BELT_MAX_LEG + 0.6, 0.03);
-      if (!hit) continue;
+      if (!hit || (this.game && inTrack(this.game.s.placed, p.x + dx * sv, hit.y, p.z + dz * sv))) continue; // (no leg on a track underneath)
       const len = Math.round(Math.max(0.02, top - hit.y) * 20) / 20;
       out.push({ s: Math.round(sv * 100) / 100, len });
     }

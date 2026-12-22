@@ -27,6 +27,14 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.230 – Gleise bleiben frei
+- **Auf Gleisen stehen nur noch Loren und Loks.** Alles andere wird dort abgelehnt (rote Vorschau mit Hinweis), auch in Kurven.
+- **Abstand zur Gleismitte:** Geräte, die Loren füllen oder leeren (Trichter, Bänder, Maschinen, Aufzug), dürfen bis 0,65 m heran, alles andere (Verteiler, Masten, Leitern, Generatoren …) bis 0,9 m.
+- **Trichter und Bänder docken an:** Zielt man damit aufs Gleis, rücken sie von selbst direkt daneben. Das Silo steht weiter über dem Gleis, hohe Bänder dürfen darüber führen (Stützen auf dem Gleis entfallen).
+- **Umgekehrt:** Ein Gleis lässt sich nicht mehr durch vorhandene Geräte legen.
+- Bereits Gebautes auf Gleisen bleibt stehen und muss von Hand abgebaut werden (X). Schaufelradbagger prüfen weiter nur ihr eigenes Feld.
+- Test: `tests/sim/gleisabstand.test.mjs`.
+
 ### 0.5.229 – Widerstand, Leitern mit E, weniger Stützen, weiße Linie weg
 - **Schubkarre stößt an:** Die Karre vor dir hat jetzt eine eigene Grundfläche. Du kommst nicht mehr mit ihr durch Loren, Geräte oder Wände; drehst du sie in etwas hinein, weichst du ein Stück zurück.
 - **Unter Gleisen wird nicht mehr gegraben** (ganze Länge, auch Kurven). Graben daneben geht weiter. Maschinen (Bagger, TBM) sind davon nicht erfasst.

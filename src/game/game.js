@@ -10,7 +10,8 @@ import { ACHIEVEMENTS } from '../data/achievements.js';
 import { WERT, WERT_RATE, FINDS, FIND_RATE, RARITY, findById } from '../data/fundstuecke.js';
 import { Power, DEMAND, NODE_TYPES, sunAt } from './power.js';
 import { BULK, LOGI, BAGGER, RAEUMER, BECHER_PICK } from './logistics.js';
-import { RAIL, capOfCart } from './rails.js';
+import { RAIL, capOfCart, isTrack } from './rails.js';
+import { onRails, railObstacle } from './gleisabstand.js';
 import { dropPieceLoad, takeFromHeap, heapDominant, heapKg, settleHeaps, addHeap } from './haufen.js';
 import { isSrad, SRAD, SR, sradTick, sradInit, fieldCheck, oldPit } from './srad.js';
 
@@ -732,6 +733,10 @@ export class Game {
           pole = s.placed.find((q) => q.t === 'strommast' && Math.hypot(q.x - cmd.x, q.z - cmd.z) < 0.3 && Math.abs(q.y - cmd.y) < 0.5);
           if (!pole || s.placed.some((q) => q.m && q.t === 'verteiler' && Math.hypot(q.x - pole.x, q.z - pole.z) < 0.3)) return this.fail('occupied');
         }
+        { // nothing but carts and locos on the tracks (0.5.230)
+          const q = { ...cmd, t: ['steilband', 'schwerband'].includes(cmd.item) ? 'band' : cmd.item === 'elektrokran' ? 'eimerzug' : cmd.item, el: cmd.item === 'elektrokran' ? 1 : 0, heavy: cmd.item === 'schwerband' ? 1 : 0, top: 1 };
+          if (isTrack(q.t) ? railObstacle(q, s.placed) : onRails(q, s.placed)) return this.fail(isTrack(q.t) ? 'railWay' : 'onRails');
+        }
         let srOld = null, srChk = null;
         if (isSrad(cmd.item)) { // needs its whole field free; an own pit nearby is continued
           srOld = oldPit(s, cmd.item, cmd.x, cmd.z); srChk = srOld ? { ok: true, oy: srOld.oy, ry: srOld.ry } : fieldCheck({ t: cmd.item, ox: cmd.x, oz: cmd.z, yaw: cmd.yaw }, this.world, s.placed);
@@ -763,6 +768,7 @@ export class Game {
         const p = s.placed[cmd.index];
         if (!p || p.t !== 'trichter') return this.fail('invalid');
         if (!(this.world.canBuild ? this.world.canBuild(cmd.x, cmd.z) : this.world.insideProperty(cmd.x, cmd.z))) return this.fail('outside');
+        if (onRails({ t: p.t, x: cmd.x, y: cmd.y, z: cmd.z, yaw: cmd.yaw, lg: cmd.lg }, s.placed)) return this.fail('onRails');
         p.x = r3(cmd.x); p.y = r3(cmd.y); p.z = r3(cmd.z); p.yaw = r3(cmd.yaw);
         if (cmd.lg > 0) p.lg = r3(cmd.lg); else delete p.lg;
         this.emit({ type: 'moved', p, index: cmd.index });

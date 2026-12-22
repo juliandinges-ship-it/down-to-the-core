@@ -4,7 +4,7 @@
 //   circle: { r, h }             -> runde Grundfläche (Turm, Mast, Säule)
 // Alle Hitboxen haben eine Höhe: unterhalb (Tunnel) und oberhalb (Gerüst, Plattform) ist der Weg frei.
 // Niedrige Geräte reichen mindestens bis MIN_TOP, damit man nicht auf sie hinaufspringt (kein Bodenhalt auf Hitboxen).
-import { TOWER } from '../render/maschinen2.js';
+import { TOWER } from './tower.js';
 export const MIN_TOP = 1.7;
 export const FOOT_BELOW = 0.3;   // so weit unter dem Aufstellpunkt beginnt die Hitbox (Hang, Fundament)
 const IN = 0.04;                  // Rechtecke etwas enger als das Modell (Kanten, Rohre ragen sonst unnötig heraus)
