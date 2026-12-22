@@ -1,6 +1,6 @@
 // Authoritative game state. Every change goes through dispatch(cmd) so that a host
 // can later validate and broadcast the same commands in co-op (host-authoritative).
-import { SCHACHT, SOHLEN, roomSpec } from './schacht.js';
+import { SCHACHT, SOHLEN, ROOM, roomSpec, partsOf } from './schacht.js';
 import { kranFoot, kranCap } from './kran.js';
 import { linkOk } from './netz.js';
 import { cableAt } from './kabel.js';
@@ -298,6 +298,7 @@ export class Game {
   }
   beltMulOf() { return [1, 2, 4, 8][this.beltLevel()]; }
   tbmTick(dt) {
+    this.shaftParts();
     const s = this.s;
     for (const p of s.placed) {
       if (p.t !== 'tbm') continue;
@@ -332,6 +333,20 @@ export class Game {
     }
   }
   // ---- the shaft of a boring machine (0.5.243, see schacht.js) ----
+  // power and hoppers at the soles; chambers cut before 0.5.246 are widened
+  shaftParts() {
+    const s = this.s;
+    for (const sh of s.shafts || []) {
+      if (!sh.soles.length) continue;
+      if (sh.rv !== ROOM.v) { for (const d of sh.soles) this.cutRoom(sh, d); sh.rv = ROOM.v; }
+      for (const q of partsOf(sh)) if (!s.placed.some((p) => p.shaft === q.shaft && p.sole === q.sole && p.t === q.t)) { s.placed.push(q); this.emit({ type: 'placed', p: q }); }
+    }
+  }
+  cutRoom(sh, d) {
+    const R = roomSpec(sh, d);
+    if (this.world.room) this.world.room(R);
+    this.s.digs.push({ rm: R });
+  }
   // the shaft that belongs to machine p; machines from older saves get theirs here (their narrow hole is widened in one go)
   shaftOf(p) {
     const s = this.s; if (!s.shafts) s.shafts = [];
@@ -361,9 +376,8 @@ export class Game {
     sh.lb = r3(Math.min(sh.lb, sh.top, sh.bottom + SCHACHT.ladderTop));
   }
   buildSole(sh, d) {
-    const R = roomSpec(sh, d);
-    if (this.world.room) this.world.room(R);
-    this.s.digs.push({ rm: R });
+    if (!sh.soles.length) sh.rv = ROOM.v;
+    this.cutRoom(sh, d);
     sh.soles.push(d); sh.soles.sort((a, b) => a - b);
     this.emit({ type: 'sole', d });
   }
@@ -819,6 +833,7 @@ export class Game {
         // move a hopper (keeps its load): new place, heading and stand height
         const p = s.placed[cmd.index];
         if (!p || p.t !== 'trichter') return this.fail('invalid');
+        if (p.fixed) return this.fail('fixed');
         if (!(this.world.canBuild ? this.world.canBuild(cmd.x, cmd.z) : this.world.insideProperty(cmd.x, cmd.z))) return this.fail('outside');
         if (onRails({ t: p.t, x: cmd.x, y: cmd.y, z: cmd.z, yaw: cmd.yaw, lg: cmd.lg }, s.placed)) return this.fail('onRails');
         p.x = r3(cmd.x); p.y = r3(cmd.y); p.z = r3(cmd.z); p.yaw = r3(cmd.yaw);
@@ -829,6 +844,7 @@ export class Game {
       case 'unplace': {
         const p = s.placed[cmd.index];
         if (!p) return this.fail('invalid');
+        if (p.fixed) return this.fail('fixed');
         if (p.t === 'lore' && p.load && Object.values(p.load).some((v) => v > 0.01) && !cmd.auto) return this.fail('notEmpty');
         if (p.t === 'lok' && p.on) return this.fail('notEmpty');
         if (p.t === 'eimerzug' && !cmd.auto && p.load && Object.values(p.load).some((v) => v > 0.01)) return this.fail('notEmpty');

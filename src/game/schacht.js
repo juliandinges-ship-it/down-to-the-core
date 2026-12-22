@@ -7,7 +7,7 @@ export const SOHLEN = [
   { d: 350, de: 'Eisen und Metalle', en: 'iron and metals' }, { d: 550, de: 'Silber', en: 'silver' }, { d: 850, de: 'Gold', en: 'gold' },
   { d: 1200, de: 'Rubin und Saphir', en: 'ruby and sapphire' }, { d: 1700, de: 'Diamant', en: 'diamond' }, { d: 2300, de: 'Magma', en: 'magma' }, { d: 2750, de: 'Kernmetall', en: 'core metal' },
 ];
-export const ROOM = { near: 1.8, far: 8, half: 2, h: 2.8 }; // behind the lift: from inside the wall to 8 m from the middle
+export const ROOM = { near: 1.8, far: 10.3, half: 4, h: 2.8, v: 2 }; // behind the lift: 8 x 8 m behind the shaft wall
 
 const back = (sh) => [-Math.sin(sh.yaw), -Math.cos(sh.yaw)]; // from the middle towards the ladder wall
 export const roomSpot = (sh, d, dist = 3.6) => { const [bx, bz] = back(sh); return [sh.x + bx * dist, sh.top - d + 0.03, sh.z + bz * dist]; };
@@ -82,6 +82,18 @@ export function liftSegs(sh) {
     seg(-h, gq, h, gq, q.y, 1.5, built && !(at(sh, q.y) && (sh.go === undefined || sh.go === null)));
     if (q.kind === 'sole') for (const s of [-1, 1]) seg(s * h, gq, s * 2.05, gq, q.y, 1.2);
   }
+  return out;
+}
+
+// 0.5.246: what every shaft with soles brings along, as normal parts that cannot be taken down:
+// a junction and a loading hopper ("Füllort") at every sole, a junction and the head bunker at the top.
+// Whatever goes into a sole's hopper is carried up by the bucket belt in the shaft into the head bunker.
+export const CONVEY = { side: -1.25, q: 1.7 }; // where the bucket belt runs in the shaft
+export function partsOf(sh) {
+  if (!sh.soles.length) return [];
+  const at = (t, sole, side, q, yaw, more) => { const [x, z] = liftPoint(sh, side, q); return { t, x: Math.round(x * 1000) / 1000, y: Math.round((sh.top - sole) * 1000) / 1000, z: Math.round(z * 1000) / 1000, yaw, fixed: 1, shaft: sh.id, sole, ...more }; };
+  const out = [at('verteiler', 0, 3.7, 0.9, sh.yaw), at('trichter', 0, -4.1, 1.7, sh.yaw - Math.PI / 2, { top: 1, load: {} })];
+  for (const d of sh.soles) out.push(at('verteiler', d, 3.3, 3.2, sh.yaw), at('trichter', d, -2.7, 3.8, sh.yaw, { top: 1, load: {} }));
   return out;
 }
 

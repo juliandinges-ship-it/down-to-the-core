@@ -886,6 +886,11 @@ export class Builder {
     const ribs = this.ribs || (this.ribs = new BeltRibs(this.scene));
     ribs.begin();
     const cam = this.scene && this.scene.activeCamera, e = cam && cam.globalPosition;
+    for (const o of this.objs) { // shaft bucket belts
+      const p = o.p; if (!p.shaft || !p.sole) continue;
+      if (flow && flow.get(p) > 0) o.shaftRun = 1; else o.shaftRun = Math.max(0, (o.shaftRun || 0) - dt);
+      if (o.shaftRun > 0 && this.shaftLayer) this.shaftLayer.run(p.shaft, dt);
+    }
     for (const o of this.objs) {
       if (o.buckets) { const p = o.p; let main = null, best = 0; for (const k in p.load || {}) if (p.load[k] > best) { best = p.load[k]; main = k; } 
         // 0.5.233: it often hands on what it gets within one moment and then holds nothing when we look – the buckets still show what they carry

@@ -5,6 +5,8 @@ export const isUnder = (world, p) => (world && world.depthAt ? world.depthAt(p.x
 // surface: ground cables reach 5 m, only pole to pole spans 30 m. Underground (no room for poles): 30 m.
 export function linkOk(a, b, under) {
   const d = d3(a, b);
+  if (a.shaft && a.shaft === b.shaft) return true; // the cable down the boring machine's shaft
+  if ((a.shaft || b.shaft) && d <= 10) return true; // (the junction at the shaft head reaches a little further)
   if (under(a) || under(b) || (a.t === 'strommast' && b.t === 'strommast')) return d <= NETZ.line;
   return d <= NETZ.cable;
 }

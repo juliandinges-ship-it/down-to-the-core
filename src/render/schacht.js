@@ -1,6 +1,6 @@
 // 0.5.243: what you see in the boring machine's shaft – lift, rings, lamps, railing, bridges and chamber timber.
 // A few boxes drawn many times (thin instances); only the part within ±45 m of the player is filled in.
-import { SCHACHT, ROOM, liftPoint, cageY, stopsOf, lampsOf, railSegs, liftSegs } from '../game/schacht.js';
+import { SCHACHT, ROOM, liftPoint, cageY, stopsOf, lampsOf, railSegs, liftSegs, CONVEY } from '../game/schacht.js';
 import { pbr } from './materials.js';
 
 let mats = null;
@@ -19,7 +19,7 @@ export function makeShaftLayer(scene) {
     const Mt = materials(scene), mk = (k) => { const m = BABYLON.MeshBuilder.CreateBox('schacht_' + k + sh.id, { size: 1 }, scene); m.material = Mt[k]; m.isPickable = false; m.alwaysSelectAsActiveMesh = true; return m; };
     const set = () => ({ paint: mk('paint'), steel: mk('steel'), glow: mk('glow'), wood: mk('wood'), dark: mk('dark') });
     const set2 = (k0) => Object.fromEntries(Object.entries(set()).map(([k, m]) => [k, (m.name = k0 + k + sh.id, m)]));
-    return { sig: '', meshes: set(), cage: buildCage(set2('korb_'), mk('steel')), headframe: true };
+    return { sig: '', off: 0, up: set2('auf_').paint, down: set2('ab_').paint, meshes: set(), cage: buildCage(set2('korb_'), mk('steel')), headframe: true };
   };
   // the cage, built once around its own floor centre; only its position changes while it drives
   function buildCage(meshes, cable) {
@@ -59,6 +59,30 @@ export function makeShaftLayer(scene) {
       box('paint', mx, sh.top + 3.55, mz, yaw, 5.06, 0.2, 0.18);
       box('dark', mx, sh.top + 3.35, mz, yaw, 0.1, 0.32, 0.32);
     }
+    // bucket belt up to the head bunker, with the cable beside it (only when there is a sole to serve)
+    V.up.setEnabled(false); V.down.setEnabled(false);
+    if (sh.soles.length) {
+      const low = sh.top - Math.max(...sh.soles), a = Math.max(low - 0.2, py - 45), z0 = Math.min(sh.top + 3, py + 45), P = (side, q) => liftPoint(sh, side, q);
+      if (z0 > a) {
+        for (const dq of [-0.13, 0.13]) { const [x, z] = P(CONVEY.side, CONVEY.q + dq); box('dark', x, (a + z0) / 2, z, yaw, 0.3, z0 - a, 0.02); }
+        for (const ds of [-0.22, 0.22]) { const [x, z] = P(CONVEY.side + ds, CONVEY.q); box('steel', x, (a + z0) / 2, z, yaw, 0.05, z0 - a, 0.05); }
+        for (let y = Math.ceil(a / 2) * 2; y < z0; y += 2) { const [x, z] = P(CONVEY.side, CONVEY.q); box('steel', x, y, z, yaw, 0.46, 0.05, 0.05); }
+        { const [x, z] = P(2.0, 0.9); box('dark', x, (a + Math.min(z0, sh.top)) / 2, z, yaw, 0.05, Math.max(0.1, Math.min(z0, sh.top) - a), 0.05); } // power cable
+        for (const [mesh, dq] of [[V.up, -0.2], [V.down, 0.2]]) {
+          const list = [], [x, z] = P(CONVEY.side, CONVEY.q + dq);
+          for (let y = Math.ceil(a / 0.6) * 0.6; y < z0 - 0.3; y += 0.6) M4(x, y, z, yaw, 0.34, 0.14, 0.13, list);
+          if (list.length) { mesh.setEnabled(true); mesh.thinInstanceSetBuffer('matrix', new Float32Array(list), 16, false); }
+        }
+      }
+      // feed chute at every sole, and at the top the chute over into the bunker
+      const chute = (s1, q1, y1, s2, q2, y2) => {
+        const [x1, z1] = P(s1, q1), [x2, z2] = P(s2, q2), h = Math.hypot(x2 - x1, z2 - z1), m = BABYLON.Matrix.Compose(new BABYLON.Vector3(0.4, 0.14, Math.hypot(h, y2 - y1)),
+          BABYLON.Quaternion.RotationYawPitchRoll(Math.atan2(x2 - x1, z2 - z1), -Math.atan2(y2 - y1, h), 0), new BABYLON.Vector3((x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2));
+        m.copyToArray(B.paint, B.paint.length);
+      };
+      for (const d of sh.soles) { const f = sh.top - d; if (Math.abs(f - py) < 45) chute(-2.3, 3.4, f + 0.55, CONVEY.side, CONVEY.q + 0.2, f + 0.2); }
+      if (py > sh.top - 45) chute(CONVEY.side, CONVEY.q, sh.top + 3, -3.8, CONVEY.q, sh.top + 1.55);
+    }
     // steel ribs every 4 m, open where a chamber is
     const atSole = (y) => sh.soles.some((d) => y > sh.top - d - 0.3 && y < sh.top - d + ROOM.h + 0.3);
     for (let k = 1; ; k++) {
@@ -96,6 +120,8 @@ export function makeShaftLayer(scene) {
     for (const k in B) { const m = V.meshes[k]; if (B[k].length) { m.setEnabled(true); m.thinInstanceSetBuffer('matrix', new Float32Array(B[k]), 16, false); } else m.setEnabled(false); }
   }
   return {
+    // the buckets run while something is carried up
+    run(id, dt) { const V = views.get(id); if (!V) return; V.off = (V.off + dt * 1.6) % 0.6; V.up.position.y = V.off; V.down.position.y = -V.off; },
     sync(shafts, px, py, pz) {
       for (const sh of shafts || []) {
         let V = views.get(sh.id);
@@ -105,7 +131,7 @@ export function makeShaftLayer(scene) {
         drive(V, sh, near);
         if (sig === V.sig) continue;
         V.sig = sig;
-        if (near) fill(V, sh, Math.round(py / 16) * 16); else for (const k in V.meshes) V.meshes[k].setEnabled(false);
+        if (near) fill(V, sh, Math.round(py / 16) * 16); else { for (const k in V.meshes) V.meshes[k].setEnabled(false); V.up.setEnabled(false); V.down.setEnabled(false); }
       }
     },
   };

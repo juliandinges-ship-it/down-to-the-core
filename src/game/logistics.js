@@ -180,6 +180,8 @@ export class Logistics {
   }
   // where does a node deliver to? → { node } or { lift } or null
   targetOf(p, nodes, key = 'out') {
+    // the loading hopper of a sole: its bucket belt goes up into the bunker at the head of that shaft
+    if (p.shaft && p.sole) { const top = key === 'out' && nodes.find((q) => q.shaft === p.shaft && q.t === 'trichter' && !q.sole); return top ? { node: top } : null; }
     const cx = this._ctx && this._ctx.nodes === nodes ? this._ctx : null;
     const PO = cx ? (q) => cx.pc.get(q) || ports(q) : ports;
     const o = PO(p)[key]; if (!o) return null;
@@ -396,6 +398,12 @@ export class Logistics {
         if (!gen) { p.st = this.game.power.fail; continue; }
         p.st = 'run';
         if (p.t === 'brecher') rate = LOGI.crushRate * this.beltMul() * dt;
+      }
+      if (p.shaft && p.sole) { // the bucket belt in the shaft needs power
+        if (!tgt) continue;
+        rate = LOGI.becherRate * this.beltMul() * dt;
+        if (this.game.powerUse && !this.game.powerUse(p, p.x, p.y, p.z, DEMAND.becherwerk)) { p.st = this.game.power.fail; continue; }
+        p.st = 'run';
       }
       if (p.t === 'raeumer') rate = RAEUMER.rate * this.beltMul() * dt;
       let moved = 0, main = null; if (way || p.t === 'becherwerk') { const have = way ? way.ready : p.load; for (const m in have) if (main === null || have[m] > have[main]) main = m; }

@@ -70,6 +70,7 @@ export function planCables(nodes, machines, env, fields = []) {
       for (const a of tree) for (const b of left) { if (!linkOk(a, b, under)) continue; const c = d3(a, b) * (isPole(a) || isPole(b) || isGround(a) || isGround(b) ? 1 : 1.5); if (c < bc) { bc = c; best = [a, b]; } }
       if (!best) break;
       const [a, b] = best, on = !!(a.on && b.on); tree.push(b); left.delete(b);
+      if (a.shaft && a.shaft === b.shaft) continue; // runs down the shaft, not over the ground
       if (isPole(a) && isPole(b) && !under(a) && !under(b)) overhead(a, b, on);
       else run(a, b, on);
     }

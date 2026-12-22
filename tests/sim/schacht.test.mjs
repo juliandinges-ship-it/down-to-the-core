@@ -60,10 +60,28 @@ while (sh.go != null) tickCages(s.shafts, 0.05);
 check(gates() === 0 && open2(door()), 'Korb da: Gitter und Tür offen');
 check(liftSegs(sh).length === liftSegs({ ...sh, cage: top }).length, 'Liste der Kollisionen bleibt gleich lang');
 
+// ---- 0.5.246: Strom, Füllort und Becherband ----
+{
+  const { Logistics } = await import('../../src/game/logistics.js');
+  const { linkOk } = await import('../../src/game/netz.js');
+  const sole = s.placed.filter((p) => p.sole === 40), head = s.placed.find((p) => p.shaft === sh.id && p.t === 'trichter' && !p.sole);
+  check(sole.map((p) => p.t).sort().join() === 'trichter,verteiler' && !!head, 'jede Sohle hat Verteiler und Füllort, oben steht der Bunker');
+  const n = s.placed.length; game.shaftParts(); check(s.placed.length === n, 'nur einmal aufgestellt');
+  const hop = sole.find((p) => p.t === 'trichter'), ver = sole.find((p) => p.t === 'verteiler'), tv = s.placed.find((p) => p.shaft === sh.id && p.t === 'verteiler' && !p.sole);
+  check(open(hop.x, hop.y + 0.8, hop.z) && open(ver.x, ver.y + 0.5, ver.z), 'beides steht frei in der (8 × 8 m) Kammer');
+  check(linkOk(tv, ver, () => false), 'Kabel durch den Schacht verbindet oben und Sohle');
+  check(game.dispatch({ type: 'unplace', index: s.placed.indexOf(hop) }).reason === 'fixed', 'gehört fest dazu');
+  const logi = new Logistics(game, () => []), feed = () => { for (let t = 0; t < 10; t += 0.1) logi.tick(0.1); };
+  game.powerUse = () => null; hop.load = { sand: 100 }; feed();
+  check(hop.load.sand === 100 && !head.load.sand, 'ohne Strom steht das Becherband');
+  game.powerUse = () => ({}); feed();
+  check(Math.abs((head.load.sand || 0) - 100) < 0.01 && !hop.load.sand, 'mit Strom landet alles oben im Bunker');
+}
+
 // ---- tiefer bohren, Maschine abbauen ----
 game.dispatch({ type: 'tbmSoles', index: 0, d: 200 }); check(tb.state === 'off', 'neues Ziel: wieder startbereit');
 tb.load = {}; game.dispatch({ type: 'unplace', index: 0 });
-check(s.shafts.length === 1 && s.items.tbm === 1, 'Maschine abgebaut: Schacht bleibt');
+check(s.shafts.length === 1 && s.items.tbm === 1 && s.placed.length === 6, 'Maschine abgebaut: Schacht bleibt');
 
 // ---- alter Spielstand: schmales Loch wird zum Schacht ----
 {

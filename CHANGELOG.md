@@ -27,6 +27,11 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.246 – Die Sohlen sind nutzbar: Strom, Füllort und Becherband
+- **Strom** an jeder Sohle: ein fester Verteiler, versorgt durch das Kabel im Schacht. Oben muss dein Stromnetz bis an den Schacht reichen (10 m).
+- **Füllort** (Trichter) an jeder Sohle: alles, was per Band, Lore, Schubkarre oder Hand hineinkommt, trägt das **Becherband** im Schacht nach oben in den **Bunker** am Fördergerüst. Dort einmal ein Band zur Annahme anschließen.
+- Die Kammern sind jetzt **8 × 8 m** (vorhandene werden beim Laden erweitert). Verteiler, Füllort und Bunker gehören fest zum Schacht.
+
 ### 0.5.245 – Aufzug schneller
 - Schachtaufzug bis **50 m/s** statt 15 (550 m in etwa 15 s, Kern-Sohle bei 2750 m in knapp 60 s), schnelleres Anfahren.
 
