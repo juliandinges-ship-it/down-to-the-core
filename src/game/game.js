@@ -9,7 +9,7 @@ import { PERKS, shardsFor, isUpgradeGear, afterOk } from '../data/catalog.js';
 import { ACHIEVEMENTS } from '../data/achievements.js';
 import { WERT, WERT_RATE, FINDS, FIND_RATE, RARITY, findById } from '../data/fundstuecke.js';
 import { Power, DEMAND, NODE_TYPES, sunAt } from './power.js';
-import { BULK, LOGI, BAGGER, RAEUMER, BECHER_PICK } from './logistics.js';
+import { BULK, LOGI, beltCapOf, BAGGER, RAEUMER, BECHER_PICK } from './logistics.js';
 import { RAIL, capOfCart, isTrack } from './rails.js';
 import { onRails, railObstacle } from './gleisabstand.js';
 import { dropPieceLoad, takeFromHeap, heapDominant, heapKg, settleHeaps, addHeap } from './haufen.js';
@@ -24,7 +24,7 @@ export const SAVE_KEY = 'dttc_save_v1';
 const r1 = (v) => Math.round(v * 10) / 10;
 // a belt takes a heap of up to 3× its running load (at least 60 kg) when you shovel or dig onto it
 export const EIMER_CAP = 200; // bucket hoist: kg per trip
-export const beltHeap = (p) => Math.max(60, LOGI.beltCap * (p.len || 2) / 2 * 3);
+export const beltHeap = (p) => Math.max(60, beltCapOf(p) * 3);
 export const stockOf = (t) => (t === 'gleis_kurve' ? 'gleis' : t);
 export function unitsOf(p) {
   if (p.t === 'steilband' || (p.t === 'band' && p.steil)) return r1(Math.hypot(p.len || 2, p.h || 0)); // steep belt: paid by its real length

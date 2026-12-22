@@ -9,6 +9,8 @@ import { isSrad, SRAD, sradOut } from './srad.js';
 
 export const LOGI = {
   hopperCap: 400, beltCap: 30, sieveCap: 100, pitCap: 5000, tbmCap: 600, becherCap: 200,
+  beltSpeed: 1.2,   // m/s the rubber runs: that long material really travels (0.5.232), the same as what is seen (bandfluss.js)
+  mul: 1,           // belt motors of the running game (set every tick): a stronger belt also carries a thicker layer
   beltRate: 15,     // kg/s a belt moves
   sieveRate: 18,    // kg/s a sieve processes
   crushRate: 12,    // kg/s a stone crusher processes
@@ -93,7 +95,9 @@ export function liftDockDir(yaw, ux, uz) {
 export const HOPPER_REACH = 1.25, HOPPER_DOCK = 0.8; // an output ending within 1.25 m of the hopper centre drops into its mouth; belts built to it stop 0.8 m short
 export const PIT_REACH = 2.0;   // a belt/output ending within 2 m of the pit centre drops onto its grate
 export const PIT_DOCK = 0.8;    // docked belts end 0.8 m from the centre, over the grate
-export const capOf = (p) => ({ trichter: LOGI.hopperCap, band: LOGI.beltCap * (p.len || 2) / 2, sieb: LOGI.sieveCap, abwurf: LOGI.pitCap, tbm: LOGI.tbmCap, bagger: BAGGER.cap, srad_a: SRAD.srad_a.cap, srad_b: SRAD.srad_b.cap, becherwerk: LOGI.becherCap, raeumer: RAEUMER.cap, lore: p.big ? 2000 : 500, brecher: 150, sortierer2: 100, sortierer3: 100, zusammen: 100, teiler: 100, lager: 5000, ofen1: OFEN.ofen1.cap, ofen2: OFEN.ofen2.cap, ofen3: OFEN.ofen3.cap }[p.t] || 0);
+export const beltLength = (p) => Math.hypot(p.len || 2, p.h || 0); // metres along the belt
+export const beltCapOf = (p) => LOGI.beltCap * beltLength(p) / 2 * LOGI.mul;
+export const capOf = (p) => ({ trichter: LOGI.hopperCap, band: p.t === 'band' ? beltCapOf(p) : 0, sieb: LOGI.sieveCap, abwurf: LOGI.pitCap, tbm: LOGI.tbmCap, bagger: BAGGER.cap, srad_a: SRAD.srad_a.cap, srad_b: SRAD.srad_b.cap, becherwerk: LOGI.becherCap, raeumer: RAEUMER.cap, lore: p.big ? 2000 : 500, brecher: 150, sortierer2: 100, sortierer3: 100, zusammen: 100, teiler: 100, lager: 5000, ofen1: OFEN.ofen1.cap, ofen2: OFEN.ofen2.cap, ofen3: OFEN.ofen3.cap }[p.t] || 0);
 // clearing machine (0.5.210): draws the heaps within `reach` into its own buffer and hands them to the belt at its front; works at belt speed x `rate`
 export const RAEUMER = { rate: 25, reach: 4.2, cap: 150 };
 // the bucket elevator also takes heaps lying within `reach` of its foot (0.5.212): no extra power, its own rate and 200 kg buffer
@@ -139,7 +143,9 @@ export function autoSell(game, load) {
 
 export class Logistics {
   // lifts(): [{ p, y (platform rel. to top), bottom, target, auto }]
-  constructor(game, lifts) { this.game = game; this.lifts = lifts; this.sellT = 0; this.passed = new WeakMap(); this.flow = new Map(); }
+  constructor(game, lifts) { this.game = game; this.lifts = lifts; this.sellT = 0; this.passed = new WeakMap(); this.flow = new Map();
+    this.clock = 0; this.way = new WeakMap(); // belt piece → what is on its way (see onTheWay)
+    this.rolling = new Set(); this.fed = new Set(); } // belts whose load is still travelling / that got something this tick
 
   nodes() {
     const N = this.game.s.placed.filter((p) => ['trichter', 'band', 'sieb', 'abwurf', 'tbm', 'bagger', 'srad_a', 'srad_b', 'lore', 'raeumer', 'brecher', 'sortierer2', 'sortierer3', 'generator', 'becherwerk', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'].includes(p.t));
@@ -261,6 +267,40 @@ export class Logistics {
     const out = transform(tmp); for (const m in out) q.load[m] = r3((q.load[m] || 0) + out[m]);
     return k;
   }
+  /* 0.5.232: material travels along a belt at the speed you see. Whatever lands on a piece (from a machine, a shovel, a barrow …)
+     becomes a parcel that reaches its end after length / beltSpeed seconds; only what has arrived may be handed on.
+     p.load stays the total, so nothing else has to know. Not saved: after loading, what lies on a belt counts as arrived. */
+  onTheWay(p) {
+    let w = this.way.get(p);
+    if (!w) {
+      w = { ready: {}, transit: {}, known: {}, list: [], src: Object.create(p) }; w.src.load = w.ready; this.way.set(p, w);
+      for (const m in p.load) { w.ready[m] = p.load[m]; w.known[m] = p.load[m]; }
+      return w;
+    }
+    const { ready, transit, known, list } = w; let add = null;
+    for (const m in known) if (known[m] > 0 && p.load[m] === undefined) { this._lost(w, m, known[m]); known[m] = 0; }
+    for (const m in p.load) { const d = p.load[m] - (known[m] || 0); if (d > 1e-6) (add || (add = {}))[m] = d; else if (d < -1e-6) this._lost(w, m, -d); }
+    if (add) {
+      this.fed.add(p);
+      const at = this.clock + beltLength(p) / LOGI.beltSpeed, last = list[list.length - 1];
+      const q = last && at - last.at < 0.1 ? last : { at, load: {} }; if (q !== last) list.push(q); // (parcels of a tenth of a second are fine enough)
+      for (const m in add) { q.load[m] = (q.load[m] || 0) + add[m]; transit[m] = (transit[m] || 0) + add[m]; }
+    }
+    let k = 0; while (k < list.length && list[k].at <= this.clock + 1e-9) { const q = list[k++].load; for (const m in q) { ready[m] = r3((ready[m] || 0) + q[m]); transit[m] -= q[m]; } }
+    if (k) { list.splice(0, k); if (!list.length) for (const m in transit) transit[m] = 0; }
+    return w;
+  }
+  // somebody took material off the belt: first what has arrived, then what came last
+  _lost(w, m, kg) {
+    w.dirty = true;
+    const a = Math.min(kg, w.ready[m] || 0); if (a > 0) { w.ready[m] -= a; if (w.ready[m] < 5e-4) delete w.ready[m]; kg -= a; }
+    for (let i = w.list.length - 1; i >= 0 && kg > 1e-9; i--) { const q = w.list[i].load, b = Math.min(kg, q[m] || 0); if (b > 0) { q[m] -= b; w.transit[m] -= b; kg -= b; } }
+  }
+  // after handing on: the total on the piece is what still waits at its end plus what is on its way
+  _settle(p, w) {
+    w.dirty = false;
+    for (const m in p.load) { const v = r3((w.ready[m] || 0) + (w.transit[m] || 0)); if (v > 5e-4) p.load[m] = w.known[m] = v; else { delete p.load[m]; w.known[m] = 0; } }
+  }
   dropEnd(p, rate) {
     const g = this.game, s = g.s, o = ports(p).out, fy = g.world && g.world.floorY ? g.world.floorY(o.x, o.y, o.z) : null, y = fy === null || fy === undefined ? o.y : fy;
     if (this.lifts().some((L) => Math.hypot(L.p.x - o.x, L.p.z - o.z) < 3)) return 0;   // ends at a shaft: the lift finds it itself
@@ -323,7 +363,7 @@ export class Logistics {
   }
   _tick(dt, nodes) {
     const s = this.game.s;
-    this.flow.clear();
+    this.clock += dt; LOGI.mul = this.beltMul(); this.flow.clear(); this.rolling.clear(); this.fed.clear();
     for (const p of nodes) if (!p.load) p.load = {};
     for (const L of this.lifts()) {
       if (!L.p.load) L.p.load = {};
@@ -341,7 +381,10 @@ export class Logistics {
       const tgt = this.targetOf(p, nodes);
       p.out = tgt ? (tgt.node ? 'node' : 'lift') : null;
       if (OFEN[p.t]) this.smelt(p, dt);
+      const way = p.t === 'band' ? this.onTheWay(p) : null;
       if (sum(p.load) <= 0) continue;
+      if (way && way.list.length) this.rolling.add(p);
+      if (way && sum(way.ready) <= 0) { if (way.dirty || this.fed.has(p)) this._settle(p, way); continue; } // still on its way
       if ((p.t === 'trichter' || p.t === 'lager') && p.shut) continue; // gate closed: hopper / silo only collects
       let rate = (p.t === 'zusammen' || p.t === 'teiler' || p.t === 'lager' ? LOGI.junctionRate : p.t === 'sieb' ? LOGI.sieveRate : p.t === 'becherwerk' ? LOGI.becherRate : p.steil ? LOGI.steilRate : LOGI.beltRate) * this.beltMul() * dt;
       if (isSrad(p.t)) rate = SRAD[p.t].rate * 1.3 * dt; // its own wide conveyor, independent of the belt motors
@@ -355,7 +398,7 @@ export class Logistics {
         if (p.t === 'brecher') rate = LOGI.crushRate * this.beltMul() * dt;
       }
       if (p.t === 'raeumer') rate = RAEUMER.rate * this.beltMul() * dt;
-      let moved = 0, main = null; if (p.t === 'band') for (const m in p.load) if (main === null || p.load[m] > p.load[main]) main = m;
+      let moved = 0, main = null; if (way) for (const m in way.ready) if (main === null || way.ready[m] > way.ready[main]) main = m;
       if (p.t === 'sieb') {
         // bulk material goes out of the side chute (to a crusher, belt …) – with nothing there it is thrown away
         const side = this.targetOf(p, nodes, 'R');
@@ -395,10 +438,11 @@ export class Logistics {
       } else if (OFEN[p.t]) {
         if (tgt) moved = this.deliver(p, tgt, rate, (m) => BARS.has(m));
       } else if (tgt) {
-        moved = this.deliver(p, tgt, rate, null, p.t === 'brecher' ? crush : null);
+        moved = this.deliver(way ? way.src : p, tgt, rate, null, p.t === 'brecher' ? crush : null);
       }
       // open end of a belt: the load falls to the ground and piles up (up to HEAP.beltCap, then the belt backs up as before)
-      if (p.t === 'band' && !tgt && moved === 0 && !p.steil) moved += this.dropEnd(p, rate);
+      if (p.t === 'band' && !tgt && moved === 0 && !p.steil) moved += this.dropEnd(way.src, rate);
+      if (way) { this._settle(p, way); if (moved <= 0) this.rolling.delete(p); } // (what has arrived cannot get off: it backs up)
       if (moved > 0) { this.flow.set(p, moved / dt); if (main) this.passed.set(p, main); }
     }
     // a full hopper warns once (again only after it has emptied to 80 %)

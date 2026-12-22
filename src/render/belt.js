@@ -198,7 +198,7 @@ export function makeBed(scene, L, seed, J = {}) {
   const ca = J.len ? J.len / L : 1, ci = (J.cIn || 0) / ca, co = (J.cOut || 0) / ca, nz = Math.max(2, Math.round((L - ci - co) / 0.11)), mit = (b, x) => (b * x > 0 ? Math.abs(x) * S.W * Math.min(2.4, Math.tan(Math.min(2.5, Math.abs(b)) / 2)) : 0), bi = J.bendIn || 0, bo = J.bendOut || 0;
   sheet(nz, X.length, (i, j) => { const k = Math.min(1, i / 3, (nz - i) / 3), x = X[j], a = -L / 2 + (ci || (free[0] ? END.R * 0.6 : 0) || mit(bi, x)), e = L / 2 - (co || (free[1] ? END.R + 0.02 : 0) || mit(bo, x)), z = a + (e - a) * i / nz;
     // over the flattened end the heap comes down with the trough and runs out thin before the drum
-    const u = troughAt(z, L, free), y = sunk ? trough(x) * u - 0.016 : (() => { const end = free[1] ? Math.min(1, Math.max(0, (e - z) / 0.22)) : 1; return (high(x, i, j, k) - S.rise * 0.6 * (1 - u)) * (0.12 + 0.88 * end); })();
+    const u = troughAt(z, L, free), y = sunk ? trough(x) * u - (u < 1 ? 0.05 : 0.016) : (() => { const end = free[1] ? Math.min(1, Math.max(0, (e - z) / 0.22)) : 1; return (high(x, i, j, k) - S.rise * 0.6 * (1 - u)) * (0.12 + 0.88 * end); })();
     return [x * S.W * (1 + (j && j < 7 ? (rnd(i, j + 9) - 0.5) * 0.1 * k : 0)), y, z]; });
   // outside of a bend: the heap goes round the corner
   for (const [hub, b, z, end] of [[J.hubIn, bi, -L / 2, 0], [J.hubOut, bo, L / 2, 1]]) if (hub && Math.abs(b) > 0.03 && !(end ? co : ci)) { const A = -Math.sign(b) * Math.PI / 2, B = end ? A + b : A - b, n = Math.max(2, Math.ceil(Math.abs(b) / 0.18)), R = [0, 0.07, 0.2, 0.34, 0.45];
@@ -278,9 +278,10 @@ export function makeRocks(scene, L, seed, J = {}) {
       const s = (at0[i] + run) % W, z = s0 + s, out = falls && z > zd; let w = seen ? +seen(Math.min(s, W0)) : 1;
       if (falls) { if (out) w = had[i]; else had[i] = w; if (out && (w <= 0 || dropAt(z - zd) - (z - zd) * sa - top[i] * fill * BED_FLAT > depth)) w = 0; }
       if (tone && paint(i, s, w, tone)) dirty = true;
-      for (let k = 0; k < 12; k++) buf[i * 16 + k] = shape[i * 16 + k] * w;
+      for (let k = 0; k < 12; k++) buf[i * 16 + k] = shape[i * 16 + k] * Math.min(1, w * 4); // (full size already on the slope at the front)
       const u = free[0] || z > zone ? troughAt(Math.min(z, zd), L, free) : 1;
-      put(i, z, xs[i], Math.max(floor[i] * u, (top[i] - S.rise * 0.6 * (1 - u)) * fill * BED_FLAT) + up[i]);
+      const lo = floor[i] * u, hi = Math.max(lo, (top[i] - S.rise * 0.6 * (1 - u)) * fill * BED_FLAT);
+      put(i, z, xs[i], lo + (hi - lo) * (out ? 1 : Math.min(1, w)) + up[i]);
     }
     m.thinInstanceBufferUpdated('matrix'); if (dirty) m.thinInstanceBufferUpdated('color'); };
   set(1, n); if (m.thinInstanceRefreshBoundingInfo) m.thinInstanceRefreshBoundingInfo(true);

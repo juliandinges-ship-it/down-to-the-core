@@ -27,6 +27,14 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.232 – Material läuft mit echtem Bandtempo
+- **Laufzeit:** Material braucht auf dem Band jetzt so lange, wie man es sieht (1,2 m/s): 10 m gut 8 s, 50 m gut 40 s. Vorher war es in unter einer Sekunde am Ende. Haufen, Trichter und Verkauf beginnen mit der sichtbaren Ladung.
+- **Menge pro Sekunde unverändert** (15 / 30 / 60 / 120 kg/s je Upgrade). Ein Band fasst dafür mit jedem Motor-Upgrade entsprechend mehr; Steigungen zählen mit ihrer echten Länge.
+- **Schichthöhe:** Wenig Material liegt flacher auf dem Band als viel.
+- **Optik:** Die Spitze der Ladung ist bis vorn mit Brocken belegt, keine braunen Flecken mehr am leeren Bandende.
+- Beim Laden eines Spielstands gilt, was auf einem Bandstück liegt, als an dessen Ende angekommen.
+- Test: `tests/sim/band_laufzeit.test.mjs`.
+
 ### 0.5.231 – Ein Förderband für alles, Brocken fallen vom Bandende
 - **Nur noch ein Förderband:** 60 cm breit, 15 kg/s (Upgrades wie bisher ×2/×4/×8), 30 € je Meter, ohne Strom. Schwarz-gelbe Warnstreifen.
 - **Schwerlastband entfällt.** Gebaute und gelagerte werden beim Laden zu normalen Bändern, 60 € je Meter werden gutgeschrieben (Hinweis im Spiel).

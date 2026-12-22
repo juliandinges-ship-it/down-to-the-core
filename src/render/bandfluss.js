@@ -1,8 +1,8 @@
-// What is SEEN on a belt (0.5.218), only looks, the game logic is untouched: the logic passes material on in bursts and much
-// faster than the eye can follow, so a piece flashed full / empty. Here every piece keeps covered stretches [a, b] (metres
-// from its start) that travel forward. Belt pieces in a row hand the stretch on, so a line fills and runs empty from the back.
+// What is SEEN on a belt (0.5.218), only looks. Every piece keeps covered stretches [a, b] (metres from its start) that travel
+// forward. Belt pieces in a row hand the stretch on, so a line fills and runs empty from the back. Since 0.5.232 the game logic
+// takes just as long for the way (LOGI.beltSpeed = FLOW.speed), so what falls off the end is what arrives there.
 // ramp: the layer rises / falls over this length at its edges, so an edge glides instead of jumping (0.5.221)
-export const FLOW = { speed: 1.2, hold: 2.5, jam: 0.8, ramp: 0.2 };
+export const FLOW = { speed: 1.2, hold: 1.5, jam: 0.8, ramp: 0.2 };
 
 export const newFlow = () => ({ segs: [], ups: [], mix: {}, mat: null, init: false, ever: false, since: 99, hold: 0, still: 0, lvl: 0, len: 0 });
 // how much of the layer lies s metres from the start (0 … 1); stretches may reach past both ends by one ramp
@@ -43,12 +43,13 @@ export function mixShares(mix) {
 export const lumpMaterial = (shares, u) => { for (const [m, top] of shares) if (u < top) return m; return shares.length ? shares[shares.length - 1][0] : null; };
 
 // fill: share of the capacity the logic holds right now · moving: the logic passes it on · stopped: belt without power
+// fed: something new came onto the piece just now (what lies on it may still be travelling)
 // ups: what feeds this piece – [{ st, direct }], direct = belt straight onto belt (else through a merger, splitter …)
-export function flowStep(st, dt, len, fill, moving, stopped, ups = []) {
+export function flowStep(st, dt, len, fill, moving, stopped, ups = [], fed = fill > 0.001) {
   const has = fill > 0.001;
-  st.len = len; st.ever = st.ever || has; st.since = has ? 0 : st.since + dt;
+  st.len = len; st.ever = st.ever || has; st.since = fed ? 0 : st.since + dt;
   if (!st.init) { st.init = true; if (has) { st.segs = [full(len)]; st.lvl = Math.min(1.6, fill); } }
-  st.hold = has ? FLOW.hold : Math.max(0, st.hold - dt);
+  st.hold = fed ? FLOW.hold : Math.max(0, st.hold - dt);
   st.still = has && !moving ? st.still + dt : 0;
   if (has) st.lvl = st.lvl ? st.lvl + (Math.min(1.6, fill) - st.lvl) * Math.min(1, dt / 2) : Math.min(1.6, fill);
   // jammed or without power: what lies there is shown lying over the whole piece

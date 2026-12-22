@@ -899,7 +899,7 @@ export class Builder {
       let seenLoad = p.load || {}; if (kg <= 0.001 && flow && flow.get(p) > 0 && this.logi && this.logi.passed) { const m = this.logi.passed.get(p); if (m) { kg = Math.max(0.1, capOf(p) * 0.01); seenLoad = { [m]: kg }; } }
       // what is seen follows the logic calmly: stretches that travel along the line (bandfluss.js)
       const st = o.flow || (o.flow = newFlow()), W = o.rocks.len, s0 = o.rocks.s0, stopped = p.st === 'noPower' || p.st === 'lowPower';
-      flowStep(st, Math.min(0.1, dt), W, kg / Math.max(1, capOf(p)), !!(flow && flow.get(p) > 0), stopped, o.ups);
+      flowStep(st, Math.min(0.1, dt), W, kg / Math.max(1, capOf(p)), !!(flow && flow.get(p) > 0) || !!(this.logi && this.logi.rolling && this.logi.rolling.has(p)), stopped, o.ups, this.logi && this.logi.fed ? this.logi.fed.has(p) : undefined);
       // the colour stays while the tail runs out; straight behind another belt it takes that one's colour
       const before = o.ups && o.ups.length === 1 && o.ups[0].direct ? o.ups[0].st : null;
       let colour = colourOf(st, seenLoad, Math.min(0.1, dt));
