@@ -27,6 +27,11 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.244 – Schachtaufzug statt Leiter
+- **Aufzug** im Schacht der Bohrmaschine: Korb mit Gitterboden, Führungsschienen, Seil und Fördergerüst oben. Bis 15 m/s (600 m in etwa 45 s statt 2,5 min).
+- **E im Korb:** Haltestelle wählen (oben, jede Sohle, Bohrkopf). **E am Gitter:** Korb rufen.
+- Gitter an jeder Haltestelle sind zu, solange der Korb nicht da ist; die Korbtür ist während der Fahrt zu.
+
 ### 0.5.243 – Die Bohrmaschine baut einen begehbaren Schacht
 - **Breiter Schacht** (ca. 4,6 m), rund und glatt, mit Geländer am Loch. Die Maschine ist entsprechend größer.
 - **Leiter, Stahlringe und Lampen** entstehen beim Bohren von selbst. E: klettern, E: anhalten, E: weiter (Blick runter/hoch bestimmt die Richtung).

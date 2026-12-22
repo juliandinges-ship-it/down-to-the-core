@@ -1,32 +1,91 @@
-// 0.5.243: the shaft of the boring machine – walkable, with ladder, rings, lamps and side chambers ("Sohlen").
+// 0.5.243: the shaft of the boring machine – walkable, with a lift (0.5.244), rings, lamps and side chambers ("Sohlen").
 // Pure logic. A shaft is stored on its own in state.shafts, so it stays when the machine is taken down.
-// shaft: { id, x, z, yaw, top, bottom, lb (lowest point of the ladder), soles: [depths built] }
-export const SCHACHT = { R: 2.3, S: 1.6, sump: 6, ladderTop: 5.6, climb: 4, lampStep: 8, ringStep: 4 };
+// shaft: { id, x, z, yaw, top, bottom, lb (lowest point of the lift), soles: [depths built], cage (height of the cage floor), go (where it drives to) }
+export const SCHACHT = { R: 2.3, S: 1.6, sump: 6, ladderTop: 5.6, speed: 15, acc: 4, cageAt: 1.35, cageHalf: 0.75, lampStep: 8, ringStep: 4 };
 export const SOHLEN = [
   { d: 40, de: 'Sand und Kies', en: 'sand and gravel' }, { d: 100, de: 'Kohle', en: 'coal' }, { d: 200, de: 'Kupfer', en: 'copper' },
   { d: 350, de: 'Eisen und Metalle', en: 'iron and metals' }, { d: 550, de: 'Silber', en: 'silver' }, { d: 850, de: 'Gold', en: 'gold' },
   { d: 1200, de: 'Rubin und Saphir', en: 'ruby and sapphire' }, { d: 1700, de: 'Diamant', en: 'diamond' }, { d: 2300, de: 'Magma', en: 'magma' }, { d: 2750, de: 'Kernmetall', en: 'core metal' },
 ];
-export const ROOM = { near: 1.8, far: 8, half: 2, h: 2.8 }; // behind the ladder: from inside the wall to 8 m from the middle
+export const ROOM = { near: 1.8, far: 8, half: 2, h: 2.8 }; // behind the lift: from inside the wall to 8 m from the middle
 
 const back = (sh) => [-Math.sin(sh.yaw), -Math.cos(sh.yaw)]; // from the middle towards the ladder wall
-export const ladderAt = (sh) => { const [bx, bz] = back(sh), r = SCHACHT.R - 0.12; return { x: sh.x + bx * r, z: sh.z + bz * r, fx: bx, fz: bz }; };
-export const bodyAt = (sh, y) => { const L = ladderAt(sh); return [L.x - L.fx * 0.4, y, L.z - L.fz * 0.4]; };
 export const roomSpot = (sh, d, dist = 3.6) => { const [bx, bz] = back(sh); return [sh.x + bx * dist, sh.top - d + 0.03, sh.z + bz * dist]; };
-export const topSpot = (sh) => { const [bx, bz] = back(sh), r = SCHACHT.R + 0.9; return [sh.x + bx * r, sh.top + 0.05, sh.z + bz * r]; };
+// a point given as (sideways, distance from the middle towards the chambers)
+export const liftPoint = (sh, side, q) => { const [bx, bz] = back(sh); return [sh.x + bx * q - bz * side, sh.z + bz * q + bx * side]; };
+export const liftLocal = (sh, x, z) => { const [bx, bz] = back(sh), dx = x - sh.x, dz = z - sh.z; return { side: -dx * bz + dz * bx, q: dx * bx + dz * bz }; };
 export const roomSpec = (sh, d) => { const [bx, bz] = back(sh), m = (ROOM.near + ROOM.far) / 2; return { x: sh.x + bx * m, y: sh.top - d, z: sh.z + bz * m, yaw: sh.yaw, hw: ROOM.half, hl: (ROOM.far - ROOM.near) / 2, h: ROOM.h }; };
 
-// gratings over the ladder half of the shaft at every sole
-export function shaftFloors(shafts, x, y, z) {
-  const out = [], R = SCHACHT.R;
+// ---- the lift: a cage that drives between the surface, the soles and the foot of the shaft ----
+export const cageY = (sh) => sh.cage ?? sh.top;
+export function stopsOf(sh) {
+  const out = [{ d: 0, y: sh.top, kind: 'top' }, ...[...sh.soles].sort((a, b) => a - b).map((d) => ({ d, y: sh.top - d, kind: 'sole' }))];
+  if (sh.lb < out[out.length - 1].y - 8) out.push({ d: Math.round(sh.top - sh.lb), y: sh.lb, kind: 'bottom' }); // down to the boring head
+  return out;
+}
+const landings = (sh) => stopsOf(sh).filter((q) => q.kind !== 'bottom');
+const at = (sh, y) => Math.abs(cageY(sh) - y) < 0.05;
+const nearSh = (sh, x, z) => Math.abs(x - sh.x) < SCHACHT.R + 9 && Math.abs(z - sh.z) < SCHACHT.R + 9;
+export function inCage(shafts, pos) {
+  const [x, y, z] = pos, h = SCHACHT.cageHalf;
   for (const sh of shafts || []) {
-    if (Math.abs(x - sh.x) > R + 9 || Math.abs(z - sh.z) > R + 9) continue;
-    const [bx, bz] = back(sh);
-    for (const d of sh.soles) { const f = sh.top - d; if (Math.abs(y - f) < 3) out.push({ x: sh.x + bx * R / 2, y: f, z: sh.z + bz * R / 2, yaw: sh.yaw, half: R, halfZ: R / 2 + 0.25 }); }
+    if (!nearSh(sh, x, z) || sh.top - sh.lb < 2 || Math.abs(y - cageY(sh)) > 0.7) continue;
+    const l = liftLocal(sh, x, z);
+    if (Math.abs(l.side) < h && Math.abs(l.q - SCHACHT.cageAt) < h) return sh;
+  }
+  return null;
+}
+// standing at a gate while the cage is somewhere else: E calls it
+export function atLanding(shafts, pos) {
+  const [x, y, z] = pos, edge = SCHACHT.cageAt + SCHACHT.cageHalf;
+  for (const sh of shafts || []) {
+    if (!nearSh(sh, x, z) || sh.top - sh.lb < 2) continue;
+    const stop = landings(sh).find((q) => Math.abs(y - q.y) < 1.2); if (!stop || at(sh, stop.y)) continue;
+    const l = liftLocal(sh, x, z);
+    if (Math.abs(l.side) < 2 && l.q > edge && l.q < edge + 2) return { sh, stop };
+  }
+  return null;
+}
+export function sendCage(sh, y) { if (Math.abs(cageY(sh) - y) < 0.05) return false; sh.cage = cageY(sh); sh.go = y; sh.v = 0; return true; }
+// drive all cages; returns those that have just arrived
+export function tickCages(shafts, dt) {
+  const out = [];
+  for (const sh of shafts || []) {
+    if (sh.go === undefined || sh.go === null) continue;
+    const dist = Math.abs(sh.go - sh.cage);
+    sh.v = Math.min(SCHACHT.speed, (sh.v || 0) + SCHACHT.acc * dt, Math.sqrt(2 * SCHACHT.acc * dist) + 0.3);
+    if (dist <= sh.v * dt + 0.01) { sh.cage = sh.go; sh.go = null; sh.v = 0; out.push(sh); } else sh.cage += Math.sign(sh.go - sh.cage) * sh.v * dt;
   }
   return out;
 }
-// railing around the hole at the surface (open only where the ladder comes up)
+// the floor of the cage and a short bridge at every stop
+export function shaftFloors(shafts, x, y, z) {
+  const out = [], h = SCHACHT.cageHalf, edge = SCHACHT.cageAt + h;
+  for (const sh of shafts || []) {
+    if (!nearSh(sh, x, z) || sh.top - sh.lb < 2) continue;
+    if (Math.abs(y - cageY(sh)) < 3) { const [cx, cz] = liftPoint(sh, 0, SCHACHT.cageAt); out.push({ x: cx, y: cageY(sh), z: cz, yaw: sh.yaw, half: h, halfZ: h }); }
+    const [bx, bz] = liftPoint(sh, 0, edge + 0.25);
+    for (const q of landings(sh)) if (Math.abs(y - q.y) < 3) out.push({ x: bx, y: q.y, z: bz, yaw: sh.yaw, half: 1, halfZ: 0.35 });
+  }
+  return out;
+}
+// walls of the cage, gates and hand rails at the stops. Always the same list for the same soles, so that it can be updated in place.
+export function liftSegs(sh) {
+  const out = [], h = SCHACHT.cageHalf, c = SCHACHT.cageAt, cy = cageY(sh);
+  const seg = (s1, q1, s2, q2, y, hi, on = true) => out.push({ seg: [...liftPoint(sh, s1, q1), ...liftPoint(sh, s2, q2)], r: 0.04, minY: on ? y - 0.3 : 1e9, maxY: on ? y + hi : 1e9, prop: true });
+  const built = sh.top - sh.lb >= 2, docked = landings(sh).some((q) => at(sh, q.y)) && (sh.go === undefined || sh.go === null);
+  seg(-h, c - h, h, c - h, cy, 2.2, built);
+  for (const s of [-h, h]) seg(s, c - h, s, c + h, cy, 2.2, built);
+  seg(-h, c + h, h, c + h, cy, 2.2, built && !docked); // the door: open only while it stands at a stop
+  for (const q of landings(sh)) {
+    const gq = q.kind === 'top' ? SCHACHT.R + 0.15 : SCHACHT.R + 0.05;
+    seg(-h, gq, h, gq, q.y, 1.5, built && !(at(sh, q.y) && (sh.go === undefined || sh.go === null)));
+    if (q.kind === 'sole') for (const s of [-1, 1]) seg(s * h, gq, s * 2.05, gq, q.y, 1.2);
+  }
+  return out;
+}
+
+// railing around the hole at the surface (open only at the lift)
 export function railSegs(sh) {
   const out = [], n = 20, r = SCHACHT.R + 0.2, a0 = Math.atan2(-Math.sin(sh.yaw), -Math.cos(sh.yaw));
   for (let i = 0; i < n; i++) {
@@ -39,37 +98,7 @@ export function railSegs(sh) {
 export function lampsOf(sh, y) {
   const out = [], [bx, bz] = back(sh), R = SCHACHT.R - 0.35, st = SCHACHT.lampStep;
   const k0 = Math.max(1, Math.floor((sh.top - y - 30) / st)), k1 = Math.ceil((sh.top - y + 30) / st);
-  for (let k = k0; k <= k1; k++) { const h = sh.top - k * st; if (h < sh.lb) break; const s = k % 2 ? 1 : -1; out.push({ x: sh.x + bz * R * s, y: h, z: sh.z - bx * R * s, r: 9 }); }
+  for (let k = k0; k <= k1; k++) { const h = sh.top - k * st; if (h < sh.lb - 2) break; const s = k % 2 ? 1 : -1; out.push({ x: sh.x + bz * R * s, y: h, z: sh.z - bx * R * s, r: 9 }); }
   for (const d of sh.soles) { const f = sh.top - d; if (Math.abs(f - y) < 30) for (const q of [3.5, 6.5]) out.push({ x: sh.x + bx * q, y: f + ROOM.h - 0.4, z: sh.z + bz * q, r: 8 }); }
   return out;
-}
-
-// ---- climbing: E starts, E stops, E goes on; it stops by itself at every sole and at both ends ----
-export function nearShaft(shafts, pos) {
-  const [x, y, z] = pos;
-  for (const sh of shafts || []) {
-    const L = ladderAt(sh), top = y > sh.top - 1 && y < sh.top + 1.6;
-    if (sh.top - sh.lb < 2) continue;
-    if (top ? Math.hypot(x - L.x, z - L.z) < 1.7 : (y > sh.lb - 1.5 && y < sh.top && Math.hypot(x - L.x, z - L.z) < 1.4)) return sh;
-  }
-  return null;
-}
-export function startClimb(sh, pos, lookDown) {
-  const atTop = pos[1] > sh.top - 1, atEnd = pos[1] < sh.lb + 0.6;
-  const dir = atTop ? -1 : atEnd ? 1 : lookDown ? -1 : 1;
-  return { sh, y: Math.min(sh.top, Math.max(sh.lb, pos[1])), dir, stop: false };
-}
-// one step; returns { pos, done } – done = stepped off the ladder
-export function stepClimb(c, dt) {
-  const sh = c.sh;
-  if (c.stop) return { pos: bodyAt(sh, c.y), done: false };
-  const y0 = c.y, y1 = Math.min(sh.top, Math.max(sh.lb, y0 + c.dir * SCHACHT.climb * dt));
-  c.y = y1;
-  for (const d of sh.soles) { // passing a sole: step off into the chamber
-    const f = sh.top - d;
-    if ((c.dir < 0 && y0 > f + 0.3 && y1 <= f + 0.3) || (c.dir > 0 && y0 < f - 0.3 && y1 >= f - 0.3)) return { pos: roomSpot(sh, d, 2.6), done: true, sole: d };
-  }
-  if (c.dir > 0 && y1 >= sh.top) return { pos: topSpot(sh), done: true };
-  if (c.dir < 0 && y1 <= sh.lb) c.stop = true; // bottom end of the ladder: hang there
-  return { pos: bodyAt(sh, c.y), done: false };
 }

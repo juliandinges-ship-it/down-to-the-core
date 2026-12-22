@@ -1,5 +1,5 @@
 // DOM user interface: HUD, panels (shop, buyer), menus, toasts.
-import { SOHLEN, SCHACHT } from '../game/schacht.js';
+import { SOHLEN, SCHACHT, stopsOf, cageY } from '../game/schacht.js';
 import { t, tn, setLang, getLang } from './i18n.js';
 import { icon } from './icons.js';
 import { WERT, FINDS, RARITY } from '../data/fundstuecke.js';
@@ -591,6 +591,21 @@ export class UI {
   }
 
   // boring machine (0.5.243): choose the soles, start / stop
+  openLift(sh, onPick, onClose) {
+    const de = getLang() === 'de';
+    this.openPanel('sorter', de ? 'Schachtaufzug' : 'Shaft lift', de ? 'Wohin?' : 'Where to?', (b) => {
+      const r = h('div', 'menubtns');
+      for (const q of stopsOf(sh)) {
+        const S = SOHLEN.find((x) => x.d === q.d), here = Math.abs(cageY(sh) - q.y) < 0.05;
+        const name = q.kind === 'top' ? (de ? 'Oben' : 'Surface') : q.kind === 'bottom' ? `${q.d} m · ${de ? 'Bohrkopf' : 'boring head'}` : `${q.d} m${S ? ' · ' + (de ? S.de : S.en) : ''}`;
+        const btn = h('button', 'buy' + (here ? ' ghost' : ''), `${name}${here ? (de ? ' (hier)' : ' (here)') : ''}`);
+        btn.disabled = here; btn.onclick = () => { this.close(); onPick(q.y); };
+        r.appendChild(btn);
+      }
+      b.appendChild(r);
+    }, onClose);
+  }
+
   openTbm(game, p, onClose) {
     const de = getLang() === 'de', idx = game.s.placed.indexOf(p);
     this.openPanel('sorter', tn(PLACEABLES.find((x) => x.id === 'tbm').name), de ? 'Hake die Sohlen an: Dort baut sie eine Kammer. Bei der tiefsten hält sie an. Ohne Haken bohrt sie bis zum Kern.' : 'Tick the levels: it cuts a chamber there and stops at the deepest one. Without ticks it bores to the core.', (b) => {

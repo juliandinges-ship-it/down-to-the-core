@@ -1,6 +1,6 @@
-// 0.5.243: what you see in the boring machine's shaft – ladder, rings, lamps, railing, gratings and chamber timber.
+// 0.5.243: what you see in the boring machine's shaft – lift, rings, lamps, railing, bridges and chamber timber.
 // A few boxes drawn many times (thin instances); only the part within ±45 m of the player is filled in.
-import { SCHACHT, ROOM, ladderAt, lampsOf, railSegs } from '../game/schacht.js';
+import { SCHACHT, ROOM, liftPoint, cageY, stopsOf, lampsOf, railSegs, liftSegs } from '../game/schacht.js';
 import { pbr } from './materials.js';
 
 let mats = null;
@@ -17,17 +17,47 @@ export function makeShaftLayer(scene) {
   const views = new Map();
   const view = (sh) => {
     const Mt = materials(scene), mk = (k) => { const m = BABYLON.MeshBuilder.CreateBox('schacht_' + k + sh.id, { size: 1 }, scene); m.material = Mt[k]; m.isPickable = false; m.alwaysSelectAsActiveMesh = true; return m; };
-    return { sig: '', meshes: { paint: mk('paint'), steel: mk('steel'), glow: mk('glow'), wood: mk('wood'), dark: mk('dark') } };
+    const set = () => ({ paint: mk('paint'), steel: mk('steel'), glow: mk('glow'), wood: mk('wood'), dark: mk('dark') });
+    const set2 = (k0) => Object.fromEntries(Object.entries(set()).map(([k, m]) => [k, (m.name = k0 + k + sh.id, m)]));
+    return { sig: '', meshes: set(), cage: buildCage(set2('korb_'), mk('steel')), headframe: true };
   };
+  // the cage, built once around its own floor centre; only its position changes while it drives
+  function buildCage(meshes, cable) {
+    const B = { paint: [], steel: [], glow: [], wood: [], dark: [] }, h = SCHACHT.cageHalf, box = (k, x, y, z, w, hh, d) => M4(x, y, z, 0, w, hh, d, B[k]);
+    for (let u = -h + 0.08; u < h; u += 0.14) box('dark', u, -0.03, 0, 0.09, 0.05, 2 * h); // grating floor
+    for (const sx of [-h, h]) for (const sz of [-h, h]) box('paint', sx, 1.15, sz, 0.08, 2.3, 0.08);
+    for (const y of [-0.06, 2.3]) { for (const sz of [-h, h]) box('paint', 0, y, sz, 2 * h + 0.08, 0.1, 0.08); for (const sx of [-h, h]) box('paint', sx, y, 0, 0.08, 0.1, 2 * h + 0.08); }
+    box('steel', 0, 2.36, 0, 2 * h - 0.1, 0.04, 2 * h - 0.1); // roof
+    for (const y of [0.55, 1.1]) { box('paint', 0, y, -h, 2 * h, 0.05, 0.05); for (const sx of [-h, h]) box('paint', sx, y, 0, 0.05, 0.05, 2 * h); } // (+z is the open door side)
+    for (let u = -h + 0.19; u < h; u += 0.19) { box('steel', u, 0.55, -h, 0.02, 1.1, 0.02); for (const sx of [-h, h]) box('steel', sx, 0.55, u, 0.02, 1.1, 0.02); }
+    box('dark', 0, 2.2, -h + 0.1, 0.24, 0.08, 0.12); box('glow', 0, 2.12, -h + 0.1, 0.18, 0.08, 0.08);
+    for (const k in B) { const m = meshes[k]; if (B[k].length) m.thinInstanceSetBuffer('matrix', new Float32Array(B[k]), 16, true); else m.setEnabled(false); }
+    return { meshes, cable, used: Object.keys(B).filter((k) => B[k].length) };
+  }
+  // the cage drives: move it and let the rope run from its roof up to the pulley
+  function drive(V, sh, show) {
+    const C = V.cage, y = cageY(sh), [x, z] = liftPoint(sh, 0, SCHACHT.cageAt), on = show && sh.top - sh.lb >= 2;
+    for (const k of C.used) { const m = C.meshes[k]; m.setEnabled(on); m.position.set(x, y, z); m.rotation.y = sh.yaw + Math.PI; }
+    C.cable.setEnabled(on);
+    const len = sh.top + 3.3 - (y + 2.36); C.cable.position.set(x, y + 2.36 + len / 2, z); C.cable.scaling.set(0.035, len, 0.035);
+  }
   function fill(V, sh, py) {
     const B = { paint: [], steel: [], glow: [], wood: [], dark: [] }, box = (k, x, y, z, yaw, w, h, d) => M4(x, y, z, yaw, w, h, d, B[k]);
-    const L = ladderAt(sh), R = SCHACHT.R, yaw = sh.yaw, sx = Math.cos(yaw), sz = -Math.sin(yaw); // sideways along the ladder
-    const lo = Math.max(sh.lb, py - 45), hi = Math.min(sh.top, py + 45);
-    // ladder: two rails, a rung every 30 cm, a bracket every 2 m
-    if (hi > lo + 0.3) {
-      for (const s of [-1, 1]) box('paint', L.x + sx * 0.25 * s, (lo + hi + (hi >= sh.top ? 1 : 0)) / 2, L.z + sz * 0.25 * s, yaw, 0.05, hi - lo + (hi >= sh.top ? 1 : 0), 0.05);
-      for (let k = Math.ceil((sh.top - hi) / 0.3); sh.top - k * 0.3 >= lo; k++) box('paint', L.x, sh.top - k * 0.3, L.z, yaw, 0.5, 0.035, 0.035);
-      for (let k = Math.ceil((sh.top - hi) / 2); sh.top - k * 2 >= lo; k++) box('dark', L.x + L.fx * 0.08, sh.top - k * 2, L.z + L.fz * 0.08, yaw, 0.62, 0.06, 0.12);
+    const R = SCHACHT.R, yaw = sh.yaw, sx = Math.cos(yaw), sz = -Math.sin(yaw), bx = -Math.sin(yaw), bz = -Math.cos(yaw); // sideways / towards the chambers
+    const lo = Math.max(sh.lb, py - 45), hi = Math.min(sh.top, py + 45), built = sh.top - sh.lb >= 2, c = SCHACHT.cageAt, h = SCHACHT.cageHalf;
+    // guide rails left and right of the cage, held by a cross brace every 4 m
+    if (built && py + 45 > sh.lb) for (const s of [-1, 1]) {
+      const [x, z] = liftPoint(sh, s * (h + 0.09), c), top = hi >= sh.top ? sh.top + 3.3 : hi;
+      box('steel', x, (lo + top) / 2, z, yaw, 0.07, Math.max(0.1, top - lo), 0.12);
+      const len = Math.sqrt(R * R - c * c) - h - 0.09, [ax, az] = liftPoint(sh, s * (h + 0.09 + len / 2), c);
+      for (let k = Math.ceil((sh.top - hi) / 4); sh.top - k * 4 - 2 >= lo; k++) box('dark', ax, sh.top - k * 4 - 2, az, yaw, len, 0.07, 0.07);
+    }
+    // headframe over the hole: two posts outside the railing, a beam and the pulley (stays when the machine is gone)
+    if (built && py > sh.top - 45) {
+      const [mx, mz] = liftPoint(sh, 0, c);
+      for (const s of [-1, 1]) { const [x, z] = liftPoint(sh, s * 2.45, c); box('paint', x, sh.top + 1.75, z, yaw, 0.16, 3.5, 0.16); }
+      box('paint', mx, sh.top + 3.55, mz, yaw, 5.06, 0.2, 0.18);
+      box('dark', mx, sh.top + 3.35, mz, yaw, 0.1, 0.32, 0.32);
     }
     // steel ribs every 4 m, open where a chamber is
     const atSole = (y) => sh.soles.some((d) => y > sh.top - d - 0.3 && y < sh.top - d + ROOM.h + 0.3);
@@ -37,12 +67,14 @@ export function makeShaftLayer(scene) {
     }
     // lamps (shaft wall and chambers): housing and glowing glass
     for (const l of lampsOf(sh, py)) { const a = Math.atan2(l.x - sh.x, l.z - sh.z); box('dark', l.x, l.y + 0.13, l.z, a, 0.3, 0.07, 0.2); box('glow', l.x, l.y, l.z, a, 0.2, 0.18, 0.12); }
-    // soles: grating over the ladder half, timber frames in the chamber
+    // stops: a bridge from the cage to the ground
+    for (const q of stopsOf(sh)) {
+      if (q.kind === 'bottom' || !built || Math.abs(q.y - py) > 45) continue;
+      for (let u = -0.93; u < 1; u += 0.16) { const [x, z] = liftPoint(sh, u, c + h + 0.25); box('dark', x, q.y - 0.03, z, yaw, 0.1, 0.05, 0.7); }
+    }
+    // soles: timber frames in the chamber
     for (const d of sh.soles) {
       const f = sh.top - d; if (Math.abs(f - py) > 45) continue;
-      const bx = L.fx, bz = L.fz;
-      for (let u = -R + 0.25; u < R; u += 0.22) { const len = Math.sqrt(Math.max(0, R * R - u * u)); box('dark', sh.x + sx * u + bx * len / 2, f - 0.03, sh.z + sz * u + bz * len / 2, yaw, 0.07, 0.05, len); }
-      for (const q of [0.05, R * 0.55]) box('steel', sh.x + bx * q, f - 0.09, sh.z + bz * q, yaw, 2 * Math.sqrt(R * R - q * q), 0.1, 0.08);
       for (let q = 3; q < ROOM.far; q += 1.6) {
         for (const s of [-1, 1]) box('wood', sh.x + bx * q + sx * s * (ROOM.half - 0.15), f + ROOM.h / 2 - 0.1, sh.z + bz * q + sz * s * (ROOM.half - 0.15), yaw, 0.2, ROOM.h - 0.2, 0.2);
         box('wood', sh.x + bx * q, f + ROOM.h - 0.2, sh.z + bz * q, yaw, 2 * ROOM.half - 0.1, 0.22, 0.24);
@@ -54,6 +86,13 @@ export function makeShaftLayer(scene) {
       box('paint', x1, sh.top + 0.52, z1, a, 0.06, 1.08, 0.06);
       for (const h of [0.6, 1.05]) box('paint', (x1 + x2) / 2, sh.top + h, (z1 + z2) / 2, a, 0.045, 0.045, len);
     }
+    // hand rails and closed gates at the stops (the same lines you bump into; the first four are the cage itself)
+    for (const g of liftSegs(sh).slice(4)) {
+      if (g.minY > 1e8 || Math.abs(g.minY - py) > 45) continue;
+      const [x1, z1, x2, z2] = g.seg, len = Math.hypot(x2 - x1, z2 - z1), a = Math.atan2(x2 - x1, z2 - z1), f = g.minY + 0.3;
+      for (const x of [[x1, z1], [x2, z2]]) box('paint', x[0], f + 0.55, x[1], a, 0.06, 1.1, 0.06);
+      for (const y of [0.6, 1.07]) box('paint', (x1 + x2) / 2, f + y, (z1 + z2) / 2, a, 0.045, 0.045, len);
+    }
     for (const k in B) { const m = V.meshes[k]; if (B[k].length) { m.setEnabled(true); m.thinInstanceSetBuffer('matrix', new Float32Array(B[k]), 16, false); } else m.setEnabled(false); }
   }
   return {
@@ -62,7 +101,8 @@ export function makeShaftLayer(scene) {
         let V = views.get(sh.id);
         const near = Math.hypot(sh.x - px, sh.z - pz) < 70;
         if (!V) { if (!near) continue; V = view(sh); views.set(sh.id, V); }
-        const sig = near ? Math.round(py / 8) + ':' + Math.floor(sh.lb / 2) + ':' + Math.floor(sh.bottom / 4) + ':' + sh.soles.join() : 'far';
+        const sig = near ? Math.round(py / 8) + ':' + Math.floor(sh.lb / 2) + ':' + Math.floor(sh.bottom / 4) + ':' + sh.soles.join() + ':' + (sh.go == null ? Math.round(cageY(sh) * 10) : 'go') : 'far';
+        drive(V, sh, near);
         if (sig === V.sig) continue;
         V.sig = sig;
         if (near) fill(V, sh, Math.round(py / 8) * 8); else for (const k in V.meshes) V.meshes[k].setEnabled(false);

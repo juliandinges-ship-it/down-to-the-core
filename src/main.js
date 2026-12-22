@@ -32,7 +32,7 @@ import { makeShadowFilter } from './render/schatten.js';
 import { skipDarkLights, drawOrder } from './render/spar.js';
 import { boardDeck, nearLadder } from './render/sraddeck.js';
 import { findClimb, climbDown, CLIMB } from './game/ladderclimb.js';
-import { nearShaft, startClimb, stepClimb, shaftFloors } from './game/schacht.js';
+import { inCage, atLanding, sendCage, tickCages, cageY, shaftFloors } from './game/schacht.js';
 import { Game, newState, normalizeState, prestigeState } from './game/game.js';
 import { shopFloors, nearShopFloor } from './world/laden.js';
 import { scaleFloors, nearScale, onScale } from './world/waage.js';
@@ -300,10 +300,10 @@ async function buildGame(state) {
   };
   // (the spot in front of the shop may lie in the field of a big excavator: then the nearest firm ground is used)
   const groundAt0 = (x, z) => { const r = grid.raycast(x, 4.9, z, 0, -1, 0, 400, 0.25); return r ? r.y : grid.heightAt(x, z); };
-  let shaftC = null, shaftN = null, srRide = null, srDeck = null, climb = null, stuckT = 0, dayNow = 1;
+  let liftR = null, liftN = null, srRide = null, srDeck = null, climb = null, stuckT = 0, dayNow = 1;
   // firm ground to stand on at this spot (stepping off the excavator), or null
   const standAt = (x, y, z) => { const r = grid.raycast(x, y + 2.2, z, 0, -1, 0, 5, 0.1); return r && !ctrl.blockedBody(x, r.y + 0.05, z) && !grid.solid(x, r.y + 1.7, z) ? r.y + 0.05 : null; };
-  const spawn = () => { shaftC = null; srRide = null; srDeck = null; climb = null; const [sx, sz] = safeSpot(LAYOUT.spawn, (x, z) => grid.heightAt(x, z), groundAt0, state.placed, (x, y, z) => ctrl.blockedBody(x, y, z)); ctrl.setPos(sx, grid.heightAt(sx, sz) + 0.05, sz); camera.yaw = LAYOUT.spawnYaw || 0; camera.pitch = 0.15; };
+  const spawn = () => { srRide = null; srDeck = null; climb = null; const [sx, sz] = safeSpot(LAYOUT.spawn, (x, z) => grid.heightAt(x, z), groundAt0, state.placed, (x, y, z) => ctrl.blockedBody(x, y, z)); ctrl.setPos(sx, grid.heightAt(sx, sz) + 0.05, sz); camera.yaw = LAYOUT.spawnYaw || 0; camera.pitch = 0.15; };
   if (state.pos) { ctrl.setPos(state.pos[0], state.pos[1] + 0.05, state.pos[2]); camera.yaw = state.yaw || 0; } else spawn();
   if (grid.solid(ctrl.x, ctrl.y + 0.5, ctrl.z)) spawn();
   const headLamp = new BABYLON.SpotLight('headLamp', V3(0, 0, 0), V3(0, 0, 1), 0.9, 6, scene);
@@ -791,7 +791,8 @@ async function buildGame(state) {
     // ladders: one press of E takes you all the way up or down (see game/ladderclimb.js)
     if (climb && !s.placed.includes(climb.ladder.p)) climb = null; // taken down under you: you drop
     if (climb) { mx = 0; mz = 0; climb.t += dt; }
-    if (shaftC) { mx = 0; mz = 0; }
+    liftR = inCage(s.shafts, [ctrl.x, ctrl.y, ctrl.z]); if (liftR && liftR.go == null) liftR = null; // riding: stand still in the cage
+    if (liftR) { mx = 0; mz = 0; }
     wasClimbing = !!climb;
     game.player.x = ctrl.x; game.player.y = ctrl.y; game.player.z = ctrl.z;
     if (playing || !ui.isOpen()) game.powerTick(dt);
@@ -810,6 +811,7 @@ async function buildGame(state) {
     builder.animateBelts(dt, logi.flow, lumpMat);
     builder.tickEimer(dt, eimerCmd.o, eimerCmd.dir, s.stamina);
     builder.tickFans(dt);
+    if (playing || !ui.isOpen()) { for (const sh of tickCages(s.shafts, dt)) if (Math.hypot(sh.x - ctrl.x, sh.z - ctrl.z) < 20) sfx.liftClunk(); }
     if (eimerCmd.dir > 0 && eimerCmd.o && !eimerCmd.o.eimer.p.el && eimerCmd.o.eimer.moving) { s.stamina = Math.max(0, s.stamina - 3 * dt); regenDelay = 0.6; }
     ctrl.floors = builder.tickLifts(dt, ctrl); ctrl.floors.push(...trackFloors(s.placed, ctrl.x, ctrl.y, ctrl.z), ...shaftFloors(s.shafts, ctrl.x, ctrl.y, ctrl.z)); builder.eye = ctrl; builder.syncShafts(ctrl.x, ctrl.y, ctrl.z); if (nearScale(ctrl.x, ctrl.z)) ctrl.floors.push(...scaleFloors(B.buyerY)); if (nearShopFloor(ctrl.x, ctrl.z)) ctrl.floors.push(...shopFloors(B.shopY)); contViews.floors = ctrl.floors; // (tracks are walkable like a path)
     if (builder.moving !== liftWasMoving) { sfx.liftClunk(); liftWasMoving = builder.moving; }
@@ -817,15 +819,13 @@ async function buildGame(state) {
       setLiftHum(builder.moving && lv > 0.01, builder.movingSpeed || 1, lv); }
     if (srDeck && !builder.objs.includes(srDeck.o)) srDeck = null; // it was taken down: you drop to the ground
     const wish = [mx, mz]; if (srRide) srRide.t += dt; if (srRide || srDeck) { mx = 0; mz = 0; }
-    const ev = ctrl.update(dt, { mx, mz, jump: playing && !srDeck && !climb && !shaftC && !barrowHeld && !ctrl.crouch && input.hitAction('jump') && s.stamina > 5, jumpSpeed: 6.2, }, speed);
+    const ev = ctrl.update(dt, { mx, mz, jump: playing && !srDeck && !climb && !liftR && !barrowHeld && !ctrl.crouch && input.hitAction('jump') && s.stamina > 5, jumpSpeed: 6.2, }, speed);
     // trying to walk but nothing moves in any direction: set the player free after a moment
     if (moving && !climb && !srRide && !srDeck && !rig.barrowAnim && Math.hypot(ctrl.x - px0, ctrl.z - pz0) < 0.25 * speed * dt) { stuckT += dt; if (stuckT > 0.8) { stuckT = 0; if (ctrl.wedged() && ctrl.freeSelf()) ui.toast(t('freed'), 'good'); } } else stuckT = 0;
     if (srRide) { const q = srRide.path.at(srRide.t); ctrl.setPos(q[0], q[1], q[2]); ctrl.vx = ctrl.vz = ctrl.vy = 0; ctrl.grounded = true; delete ev.land; if (srRide.t >= srRide.path.T) srRide = null; }
     if (climb) { const q = climb.path.at(climb.t); ctrl.setPos(q[0], q[1], q[2]); ctrl.grounded = !climb.hang && climb.t >= climb.path.T; delete ev.land;
       if (climb.t < climb.path.T) { climb.snd = (climb.snd || 0) - dt; if (climb.snd <= 0) { climb.snd = 0.42; sfx.step('path'); } } else if (!climb.hang) climb = null; }
-    if (shaftC) { const q = stepClimb(shaftC, dt); ctrl.setPos(q.pos[0], q.pos[1], q.pos[2]); ctrl.grounded = q.done; delete ev.land;
-      if (!q.done && !shaftC.stop) { shaftC.snd = (shaftC.snd || 0) - dt; if (shaftC.snd <= 0) { shaftC.snd = 0.3; sfx.step('path'); } }
-      if (q.done) shaftC = null; }
+    if (liftR) { ctrl.setPos(ctrl.x, cageY(liftR) + 0.01, ctrl.z); ctrl.vx = ctrl.vz = ctrl.vy = 0; ctrl.grounded = true; delete ev.land; setLiftHum(true, 2, 1); }
     if (srDeck) { const q = srDeck.b.step(dt, wish[0], wish[1], speed, playing && !ctrl.crouch && s.stamina > 5 && input.hitAction('jump')); if (q.jumped) ev.jump = true; ctrl.setPos(q.x, q.y, q.z); ctrl.grounded = true; delete ev.land; camera.yaw += q.dyaw; // it carries you along and turns you with it
       if (moving && !srDeck.b.climbing) { ctrl.vx = wish[0] * q.v; ctrl.vz = wish[1] * q.v; } if (srDeck.b.climbing) { srDeck.snd = (srDeck.snd || 0) - dt; if (srDeck.snd <= 0) { srDeck.snd = 0.42; sfx.step('path'); } } if (q.off) srDeck = null; }
     if (ev.jump) s.stamina = Math.max(0, s.stamina - 5);
@@ -1087,7 +1087,7 @@ async function buildGame(state) {
     const lockE = onLift || ez || srDeck;
     const callLift = !lockE && !builder.active ? builder.liftNear(ctrl.x, ctrl.y, ctrl.z) : null;
     const genI = !lockE && !callLift && !builder.active ? builder.generatorNear(ctrl.x, ctrl.y, ctrl.z) : -1;
-    const tbmI = !lockE && !callLift && genI < 0 && !builder.active && !shaftC && !shaftN ? builder.nearTbm(ctrl.x, ctrl.y, ctrl.z) : -1;
+    const tbmI = !lockE && !callLift && genI < 0 && !builder.active && !liftN && !inCage(s.shafts, [ctrl.x, ctrl.y, ctrl.z]) ? builder.nearTbm(ctrl.x, ctrl.y, ctrl.z) : -1;
     if (tbmI >= 0) {
       const tp = s.placed[tbmI], st = tp.state || 'off';
       pr.push([K('interact'), `${tn(PLACEABLE_NAME('tbm'))} · ${Math.round((tp.oy ?? tp.y) - tp.y)} m · ${t('tbm_' + (tp.on ? st : (st === 'done' ? 'done' : 'off')))}`]);
@@ -1132,16 +1132,15 @@ async function buildGame(state) {
     }
     let dumpI = railDump, gateI = -1;
     const logiI = !lockE && !callLift && genI < 0 && tbmI < 0 && !railV && !builder.active ? siloAim ? builder.hoverIndex : builder.nearPlaced(['raeumer', 'trichter', 'lager', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'teiler', 'zusammen', 'becherwerk', 'bagger'], ctrl.x, ctrl.y, ctrl.z) : -1;
-    // the shaft ladder of the boring machine: E climbs, E stops, E goes on (looking down = downwards)
-    shaftN = playing && !shaftC && !climb && !srRide && !srDeck && !builder.active && !lockE && !pushCart ? nearShaft(s.shafts, [ctrl.x, ctrl.y, ctrl.z]) : null;
-    if (shaftC || shaftN) {
-      const depth = Math.round((shaftC || { sh: shaftN }).sh.top - ctrl.y);
-      pr.push([K('interact'), `${shaftC ? (shaftC.stop ? t('shaftGo') : t('shaftStop')) : t(ctrl.y > shaftN.top - 1 ? 'ladderDown' : ctrl.y < shaftN.lb + 0.6 ? 'ladderUp' : 'shaftGo')} · ${Math.max(0, depth)} m`]);
-      if (input.hitAction('interact')) {
-        const down = camera.pitch > 0.25;
-        if (shaftN) { if (game.holdingBarrow()) ui.toast(t('noClimbBarrow'), 'bad'); else { shaftC = startClimb(shaftN, [ctrl.x, ctrl.y, ctrl.z], down); sfx.liftClunk(); } }
-        else if (!shaftC.stop) shaftC.stop = true;
-        else { shaftC.stop = false; shaftC.dir = shaftC.y <= shaftC.sh.lb + 0.1 ? 1 : down ? -1 : camera.pitch < -0.25 ? 1 : shaftC.dir; }
+    // the lift in the boring machine's shaft: E in the cage chooses the stop, E at a gate calls it
+    const liftC = playing && !climb && !srRide && !srDeck && !builder.active && !lockE && !pushCart ? inCage(s.shafts, [ctrl.x, ctrl.y, ctrl.z]) : null;
+    liftN = liftC ? { sh: liftC } : playing && !climb && !srRide && !srDeck && !builder.active && !lockE && !pushCart ? atLanding(s.shafts, [ctrl.x, ctrl.y, ctrl.z]) : null;
+    if (liftN) {
+      const sh = liftN.sh, depth = Math.max(0, Math.round(sh.top - cageY(sh))), moving = sh.go != null;
+      pr.push(moving ? ['ℹ', `${t('shaftRide')} · ${depth} m`] : [K('interact'), liftC ? `${t('shaftPick')} · ${depth} m` : `${t('liftCall')} (${depth} m)`]);
+      if (!moving && input.hitAction('interact')) {
+        if (liftC) { ui.openLift(sh, (y) => { if (sendCage(sh, y)) sfx.liftClunk(); }, relockAfterClose); input.unlock(); }
+        else if (sendCage(sh, liftN.stop.y)) sfx.liftClunk();
         input.pressed.delete(input.bind.interact); input.padHit.delete('interact');
       }
     }

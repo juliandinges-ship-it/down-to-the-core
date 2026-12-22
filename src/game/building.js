@@ -1,7 +1,7 @@
 // Build mode: placing ladders, timber props and work lights; ladder climbing helper.
 import { setTbm } from '../render/tbm.js';
 import { makeShaftLayer } from '../render/schacht.js';
-import { SCHACHT, railSegs, lampsOf } from './schacht.js';
+import { SCHACHT, railSegs, liftSegs, lampsOf } from './schacht.js';
 import { KRAN, kranOf, kranAt, kranFoot, kranFromFoot, kranCap } from './kran.js';
 import { buildPlaceable, LADDER, LIFT, setLiftGeometry, setEimerGeometry, EIMER, mergeUnder, setBeltSlope } from '../render/models.js';
 import { addCaster, removeCaster } from '../render/geo.js';
@@ -980,12 +980,17 @@ export class Builder {
     }
   }
   // follow the boring machines down their holes, spin the cutter head while running
-  // ladder, lamps, railing of all shafts; the railing is solid
+  // lift, lamps, railing of all shafts; railing, cage and gates are solid
   syncShafts(px, py, pz) {
     const list = this.game.s.shafts || [];
     if (this.scene) { this.shaftLayer = this.shaftLayer || makeShaftLayer(this.scene); this.shaftLayer.sync(list, px, py, pz); }
-    if (!this.railed) this.railed = new Set();
-    for (const sh of list) if (!this.railed.has(sh.id)) { this.railed.add(sh.id); this.col.push(...railSegs(sh)); }
+    if (!this.railed) this.railed = new Map();
+    for (const sh of list) { // gates and cage move: the colliders are updated in place
+      const next = liftSegs(sh), have = this.railed.get(sh.id);
+      if (!have) { this.railed.set(sh.id, next); this.col.push(...railSegs(sh), ...next); continue; }
+      if (have.length === next.length) have.forEach((c, i) => Object.assign(c, next[i]));
+      else { for (const c of have) this.col.splice(this.col.indexOf(c), 1); this.railed.set(sh.id, next); this.col.push(...next); }
+    }
   }
   // the boring machine you can operate from here: at its start frame or next to it down below
   nearTbm(x, y, z) {

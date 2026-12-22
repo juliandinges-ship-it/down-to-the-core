@@ -1,9 +1,9 @@
-// 0.5.243: begehbarer Schacht der Bohrmaschine – rund, mit Leiter, Sohlen, Klettern; alte Bohrlöcher werden geweitet
+// 0.5.243: begehbarer Schacht der Bohrmaschine – rund, mit Aufzug und Sohlen; alte Bohrlöcher werden geweitet
 import { check, done } from './_helpers.mjs';
 import { makeGenerator } from '../../src/world/generator.js';
 import { VoxelGrid } from '../../src/world/voxel.js';
 import { Game, newState } from '../../src/game/game.js';
-import { SCHACHT, nearShaft, startClimb, stepClimb, shaftFloors, railSegs, roomSpot, lampsOf, ladderAt } from '../../src/game/schacht.js';
+import { SCHACHT, inCage, atLanding, sendCage, tickCages, stopsOf, liftPoint, liftSegs, cageY, shaftFloors, railSegs, roomSpot, lampsOf } from '../../src/game/schacht.js';
 Math.random = () => 0.5;
 const gen = makeGenerator(2), g = new VoxelGrid(gen);
 const world = { insideProperty: () => true, materialAt: (x, y, z) => gen.materialAt(x, y, z, gen.height(x, z)), dig: (...a) => !!g.dig(...a), shaft: (...a) => !!g.shaft(...a), room: (o) => !!g.room(o), depthAt: (x, y, z) => g.heightAt(x, z) - y };
@@ -31,25 +31,34 @@ check([0, 1, 2, 3].every((i) => open(Math.sin(i * 1.57) * 1.9, y, Math.cos(i * 1
 check([0, 1, 2, 3].every((i) => !open(Math.sin(i * 1.57) * 3.2, y, Math.cos(i * 1.57) * 3.2)), 'dahinter steht Fels');
 const sp = roomSpot(sh, 40, 6);
 check(open(sp[0], sp[1] + 1, sp[2]) && !open(sp[0], top - 40 - 0.7, sp[2]), 'Kammer offen, mit festem Boden');
-check(shaftFloors(s.shafts, 0, top - 40, -1).length === 1, 'Gitterrost auf der Sohle trägt');
-check(sh.lb <= top - 100, 'Leiter reicht bis zur untersten Sohle (' + (top - sh.lb).toFixed(1) + ' m)');
+const br = liftPoint(sh, 0, 2.35);
+check(shaftFloors(s.shafts, br[0], top - 40, br[1]).length === 1, 'Steg zur Sohle trägt');
+check(sh.lb <= top - 100, 'Aufzug reicht bis zur untersten Sohle (' + (top - sh.lb).toFixed(1) + ' m)');
 check(lampsOf(sh, top - 40).length >= 6, 'Lampen im Schacht und in der Kammer');
 check(railSegs(sh).length >= 15, 'Geländer um das Loch');
 
-// ---- Klettern: von oben bis zur ersten Sohle, weiter zur zweiten, wieder hoch ----
-const L = ladderAt(sh), start = [L.x + L.fx * 0.8, top, L.z + L.fz * 0.8];
-check(nearShaft(s.shafts, start) === sh, 'oben am Geländer: Leiter in Reichweite');
-const climbTo = (c) => { for (let t = 0; t < 120; t += 0.1) { const q = stepClimb(c, 0.1); if (q.done) return q; } return null; };
-let q = climbTo(startClimb(sh, start, true));
-check(q && q.sole === 40, 'runter: steigt auf der 40-m-Sohle aus');
-check(nearShaft(s.shafts, [L.x - L.fx * 0.4, top - 40, L.z - L.fz * 0.4]) === sh, 'von der Sohle zurück an die Leiter');
-q = climbTo(startClimb(sh, q.pos, true)); // from the chamber, a step back at the ladder
-q = climbTo(startClimb(sh, [L.x, top - 40, L.z], true));
-check(q && q.sole === 100, 'weiter runter zur 100-m-Sohle');
-q = climbTo(startClimb(sh, [L.x, top - 100, L.z], false));
-check(q && q.sole === 40, 'hoch: erst wieder die 40-m-Sohle');
-q = climbTo(startClimb(sh, [L.x, top - 40, L.z], false));
-check(q && !q.sole && Math.abs(q.pos[1] - top) < 0.2 && Math.hypot(q.pos[0], q.pos[2]) > SCHACHT.R + 0.5, 'ganz oben: steht neben dem Loch');
+// ---- Aufzug: einsteigen, fahren, rufen, Gitter ----
+const [cx, cz] = liftPoint(sh, 0, SCHACHT.cageAt), [lx, lz] = liftPoint(sh, 0, 2.7);
+check(stopsOf(sh).map((q) => q.d).join() === '0,40,100', 'Haltestellen: oben, 40 m, 100 m');
+check(inCage(s.shafts, [cx, top, cz]) === sh, 'oben im Korb');
+check(!atLanding(s.shafts, [lx, top, lz]), 'Korb steht oben: nichts zu rufen');
+const open2 = (c) => c.minY > 1e8;
+const door = () => liftSegs(sh)[3];
+check(open2(door()), 'Korbtür offen an der Haltestelle');
+const drive = (y) => { check(sendCage(sh, y), 'fährt los'); let t = 0, vmax = 0; while (sh.go != null && t < 60) { const y0 = sh.cage; tickCages(s.shafts, 0.05); vmax = Math.max(vmax, Math.abs(sh.cage - y0) / 0.05); t += 0.05; } return { t, vmax }; };
+let r = drive(top - 100);
+check(cageY(sh) === top - 100 && r.t < 15, '100 m in ' + r.t.toFixed(1) + ' s (Leiter vorher 25 s)');
+check(r.vmax <= SCHACHT.speed + 0.01, 'höchstens ' + SCHACHT.speed + ' m/s');
+check(inCage(s.shafts, [cx, top - 100, cz]) === sh && !inCage(s.shafts, [cx, top, cz]), 'Korb ist unten');
+const call = atLanding(s.shafts, [lx, top - 40, lz]);
+check(call && call.stop.d === 40, 'auf der 40-m-Sohle kann man ihn rufen');
+const gates = () => liftSegs(sh).filter((c) => Math.abs(c.minY - (top - 40 - 0.3)) < 0.01 && Math.abs(c.maxY - (top - 40 + 1.5)) < 0.01).length;
+check(gates() === 1, 'ohne Korb ist das Gitter zu');
+sendCage(sh, top - 40); tickCages(s.shafts, 0.5);
+check(!open2(door()), 'während der Fahrt ist die Korbtür zu');
+while (sh.go != null) tickCages(s.shafts, 0.05);
+check(gates() === 0 && open2(door()), 'Korb da: Gitter und Tür offen');
+check(liftSegs(sh).length === liftSegs({ ...sh, cage: top }).length, 'Liste der Kollisionen bleibt gleich lang');
 
 // ---- tiefer bohren, Maschine abbauen ----
 game.dispatch({ type: 'tbmSoles', index: 0, d: 200 }); check(tb.state === 'off', 'neues Ziel: wieder startbereit');
@@ -63,7 +72,7 @@ check(s.shafts.length === 1 && s.items.tbm === 1, 'Maschine abgebaut: Schacht bl
   s2.placed.push({ t: 'tbm', x: 8, y: top - 60, z: 0, ox: 8, oy: top, oz: 0, yaw: 0, on: false, load: {} });
   game2.tbmTick(0.1);
   const h = s2.shafts[0];
-  check(h && h.lb <= top - 50 && s2.digs.some((d) => d.sh), 'altes Bohrloch: sofort geweitet, Leiter bis unten');
+  check(h && h.lb <= top - 50 && s2.digs.some((d) => d.sh), 'altes Bohrloch: sofort geweitet, Aufzug bis unten');
   const n = s2.digs.length; game2.tbmTick(0.1);
   check(s2.digs.length === n, 'nur einmal');
 }
