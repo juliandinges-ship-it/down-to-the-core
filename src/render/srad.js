@@ -5,7 +5,7 @@ import { TURM, BucketLoad, Trail, filledHeights } from './turmlast.js';
 import { pbr } from './materials.js';
 import { wear } from './wear.js';
 import { shadowGen } from './geo.js';
-import { SRAD, sliceH, planOf, poseOf, sradDark, floorY, fieldLoop, toWorld } from '../game/srad.js';
+import { SRAD, sliceH, OUT2, planOf, poseOf, sradDark, floorY, fieldLoop, toWorld } from '../game/srad.js';
 // Knoten: base (Raupen) · sup (Oberwagen, dreht) · boom (Radausleger) · wheel · disc/arm (Abwurfausleger)
 // Feinteile (Geländer, Schrauben, Rollen …) liegen in eigenen Meshes und können ab einer Entfernung ausgeblendet werden (fine).
 export const SPECS = {
@@ -376,12 +376,18 @@ export function buildSrad(scene, p) {
   for (const x of [-1, 1]) for (const z of [-1, 1]) hp.push(bx('lack', Y, 0.12, 1.75, 0.12, x * bw * 0.62, 0.8, z * 0.5));
   // discharge belt: level with the belts outside; the one that joins runs straight on, otherwise it ends round its own drum
   const hl = w - 0.66, hd = (nOut) => own(head, { len: hl, nOut, legs: [{ s: hl / 2 - 0.5, len: 0.33 }] }, -w + hl / 2, 0, 0, -HP), ends = [hd(false), hd(true)]; ends[1].setEnabled(false);
+  // 0.5.237: second outlet of the fast SR 100: a branch chute out of the hood onto a second belt further along the rim (built when it is needed)
+  let two = null; const second = () => { two = N('srHead2', root); two.position.set(S.beltV, p.ry, S.zT);
+    const mk = (nOut) => own(two, { len: hl, nOut, legs: [{ s: hl / 2 - 0.5, len: 0.33 }, { s: -hl / 2 + 0.35, len: 0.33 }] }, -w + hl / 2, 0, OUT2, -HP), e = [mk(false), mk(true)]; e[1].setEnabled(false); two.ends = e;
+    const a = V(-0.36, 1.78, 0.42), b = V(-0.98, 0.8, OUT2), d = b.subtract(a), l = d.length(), c = a.add(b).scale(0.5), o = N('srArm2', two); o.position = c; o.rotation.set(-Math.asin(d.y / l), Math.atan2(d.x, d.z), 0);
+    merged(o, 'srChute2_', [bx('blank', ST, 0.5, 0.025, l + 0.1, 0, -0.14, 0), bx('lack', Y, 0.03, 0.3, l + 0.1, -0.26, 0, 0), bx('lack', Y, 0.03, 0.3, l + 0.1, 0.26, 0, 0), bx('lack', '#b9bcb8', 0.55, 0.03, l * 0.6, 0, 0.16, -l * 0.18)]);
+    merged(two, 'srHead2_', [bx('lack', Y, 0.7, 0.4, 0.05, -1.0, 0.74, OUT2 - 0.32), bx('lack', Y, 0.7, 0.4, 0.05, -1.0, 0.74, OUT2 + 0.32), bx('lack', Y, 0.05, 0.4, 0.66, -0.66, 0.74, OUT2)]); };
   hp.push(bx('lack', '#b9bcb8', 0.4, 0.95, 0.7, -w + 0.8, 0.55, -bw * 0.45 - 0.75), bx('lack', Y, 0.3, 0.5, 0.5, -w + 0.8, 0.02, -bw * 0.45 - 0.75), bx('glow', '#58e07a', 0.06, 0.07, 0.07, -w + 0.58, 0.85, -bw * 0.45 - 0.85), bx('glow', '#ff9a20', 0.16, 0.16, 0.16, 0, 2.72, 0));
   merged(head, 'srHead_', hp);
   // Brocken auf allen Bändern
   const rock = MB.CreateIcoSphere('srRock', { radius: 1, subdivisions: 1, flat: true }, scene); rock.parent = root; rock.material = M.load; rock.isPickable = false; rock.alwaysSelectAsActiveMesh = true;
   const rnd = (i, k) => { const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5; return s - Math.floor(s); }, cs = t === 'srad_b' ? 0.15 : 0.11, rocks = [], I = m.info;
-  for (const [k, n] of [['boom', 40], ['arm', 34], ['fall', 10], ['band', 150], ['boot', 14], ['chute', 26], ['head', 44]]) for (let i = 0; i < n; i++) rocks.push({ k, f: (i + rnd(i, 7) * 0.6) / n, o: rnd(i, 3) - 0.5, s: cs * (['band', 'chute', 'head'].includes(k) ? 0.62 : 1) * (0.6 + rnd(i, 5) * 0.75), r: rnd(i, 9) * 6 });
+  for (const [k, n] of [['boom', 40], ['arm', 34], ['fall', 10], ['band', 150], ['boot', 14], ['chute', 26], ['head', 44], ...(t === 'srad_b' ? [['chute2', 20], ['head2', 34]] : [])]) for (let i = 0; i < n; i++) rocks.push({ k, f: (i + rnd(i, 7) * 0.6) / n, o: rnd(i, 3) - 0.5, s: cs * (['band', 'chute', 'head', 'chute2', 'head2'].includes(k) ? 0.62 : 1) * (0.6 + rnd(i, 5) * 0.75), r: rnd(i, 9) * 6 });
   const buf = new Float32Array(rocks.length * 16); rock.thinInstanceSetBuffer('matrix', buf, 16, false);
   const st = { t: 0, w: 0, run: 0, n: -1, lay: -1, by: 0, flow: 0, out: 0, eye: 1e9 }, load = new BucketLoad(), trail = new Trail(), q = new BABYLON.Quaternion(), mt = new BABYLON.Matrix(), sc = V(0, 0, 0), pv = V(0, 0, 0);
   const setTower = (bottom) => { // Module von der Sohle bis zum Rand
@@ -399,6 +405,7 @@ export function buildSrad(scene, p) {
   const place = () => { root.position.set(p.ox, 0, p.oz); root.rotation.y = p.yaw; };
   place(); for (const x of [band, legs, tower, head, boot, flood]) x.position.x = S.beltV; tower.position.z = head.position.z = boot.position.z = flood.position.z = S.zT; head.position.y = p.ry;
   const sync = (dt, cam, matOf) => {
+    if (p.two && !two) second();
     place(); const run = p.on && p.state === 'run', A = poseOf(p), fl = floorY(p), eye = cam ? Math.hypot(cam.x - p.x, cam.y - p.y, cam.z - p.z) : 0;
     st.run += ((run ? 1 : 0) - st.run) * Math.min(1, dt * (run ? 0.9 : 0.6)); if (!run && st.run < 0.004) st.run = 0; // läuft langsam an und aus
     const work = run && (p.si > 0 || p.lay > 0); st.flow += ((work && A.cut ? 1 : 0) - st.flow) * Math.min(1, dt * 0.7);
@@ -415,7 +422,7 @@ export function buildSrad(scene, p) {
     band.position.y = st.by; legs.position.y = st.by - 0.16; legs.scaling.y = Math.max(0.3, st.by - 0.16 - (fl - sliceH(p))); setTower(st.by - 0.5); boot.position.y = st.by - 0.5; flood.position.y = Math.min(p.ry + 1.45, st.by + 6);
     if (matOf && p.lm && p.lm !== st.lm) { st.lm = p.lm; rock.material = fill.material = m.load.material = matOf(p.lm); }
     if (!seen && Math.hypot(cam.x - p.ox, cam.y - p.ry, cam.z - p.oz) > 90) return;
-    st.t += dt * st.run; m.spin(dt * st.run * 0.63, st.flow); 
+    st.t += dt * st.run; m.spin(dt * st.run * 0.63 * (1 + 0.45 * (Math.max(p.g || 1, p.bo || 1) - 1)), st.flow); 
     { // the buckets: full ones travel up with the belt, tip out under the hood
       const nb = (st.n + 1) * per, first = !load.full.length; load.size(nb, false); if (first && work && p.lay > 0) load.size(nb, true); if (first) st.dirty = true;
       // what the wheel dug travels along the pit belt first (2.2 m/s) and only then reaches the buckets
@@ -426,14 +433,15 @@ export function buildSrad(scene, p) {
     m.root.computeWorldMatrix(true); for (const n of [m.sup, m.boom, m.disc, m.arm]) n.computeWorldMatrix(true); root.computeWorldMatrix(true);
     const inv = BABYLON.Matrix.Invert(root.getWorldMatrix()), Wb = m.boom.getWorldMatrix().multiply(inv), Wa = m.arm.getWorldMatrix().multiply(inv), tip = BABYLON.Vector3.TransformCoordinates(V(0, 0, -SPECS[t].dl - 0.3), Wa);
     const any = Math.max(st.flow, st.run * 0.0) , TC = BABYLON.Vector3.TransformCoordinatesToRef;
-    rocks.forEach((c, i) => { let s = c.s * (c.k === 'boom' ? st.flow : c.k === 'chute' || c.k === 'head' ? st.out : c.k === 'band' ? 1 : c.k === 'boot' ? Math.min(1, trail.at((z1 - A.z) / 2.2) * 1.5) : any); const v = st.t * 2.2;
+    rocks.forEach((c, i) => { let s = c.s * (c.k === 'boom' ? st.flow : c.k === 'chute' || c.k === 'head' ? st.out : c.k === 'chute2' || c.k === 'head2' ? (p.two ? st.out : 0) : c.k === 'band' ? 1 : c.k === 'boot' ? Math.min(1, trail.at((z1 - A.z) / 2.2) * 1.5) : any); const v = st.t * 2.2;
       if (s > 0.01) { if (c.k === 'boom') { const f = (c.f + v / I.ze) % 1; pv.set(c.o * I.beltW * 0.6, I.beltY, I.ze * (1 - f)); TC(pv, Wb, pv); }
         else if (c.k === 'arm') { const f = (c.f + v / SPECS[t].dl) % 1; pv.set(c.o * I.beltW * 0.6, I.armY, 1 - (SPECS[t].dl + 1.2) * f); TC(pv, Wa, pv); }
         else if (c.k === 'fall') { const f = (c.f + st.t * 1.5) % 1; pv.set(tip.x + c.o * 0.4, tip.y - f * f * Math.max(0, tip.y - st.by), tip.z + c.o * 0.3); }
         else if (c.k === 'band') { const len = z1 - 0.1 - A.z, f = (c.f + v / 12) % 1, d = f * 12 - len; s = d > 0.4 ? 0 : c.s * Math.min(1, trail.at(f * 12 / 2.2) * 1.5); pv.set(S.beltV + c.o * BB * 0.75, st.by + 0.04 + Math.abs(c.o) * 0.08 - (d > 0 ? 3.4 * d * d : 0), A.z + f * 12); } // over the end drum into the boot
         else if (c.k === 'boot') { const a = c.f * 6.28 * 3; s *= 1.5; pv.set(S.beltV + c.o * 0.8, st.by - 0.4 + (0.5 - Math.abs(c.o)) * 0.22 + Math.sin(st.t * 5 + a) * 0.012, S.zT - 0.12 + Math.cos(a) * 0.26); }
         else if (c.k === 'chute') { const f = (c.f + st.t * 1.7) % 1, g = f * (0.35 + 0.65 * f); pv.set(S.beltV + CH[0][0] + (CH[1][0] - CH[0][0]) * g - 0.05, p.ry + CH[0][1] + (CH[1][1] - CH[0][1]) * g + 0.05, S.zT + c.o * 0.5); }
-        else { const L = w - 0.95, f = (c.f + v * 0.55 / L) % 1; pv.set(S.beltV - 0.95 - L * f, p.ry + 0.54 + Math.abs(c.o) * 0.08, S.zT + c.o * BB * 0.75); } }
+        else if (c.k === 'chute2') { const f = (c.f + st.t * 1.7) % 1, g = f * (0.35 + 0.65 * f); pv.set(S.beltV - 0.36 - 0.6 * g + c.o * 0.2, p.ry + 1.74 - 0.98 * g, S.zT + 0.42 + (OUT2 - 0.42) * g + c.o * 0.2); }
+        else { const L = w - 0.95, f = (c.f + v * 0.55 / L) % 1; pv.set(S.beltV - 0.95 - L * f, p.ry + 0.54 + Math.abs(c.o) * 0.08, S.zT + (c.k === 'head2' ? OUT2 : 0) + c.o * BB * 0.75); } }
       BABYLON.Quaternion.RotationYawPitchRollToRef(c.r, c.r * 2, c.r * 3, q); sc.set(s, s * 0.8, s); BABYLON.Matrix.ComposeToRef(sc, q, pv, mt); mt.copyToArray(buf, i * 16); });
     rock.thinInstanceBufferUpdated('matrix');
   };
@@ -462,7 +470,7 @@ export function buildSrad(scene, p) {
     for (let i = 0; i < Math.ceil(st.n / 3); i++) { const y = p.ry - 2 * (i * 3 + 1) + 1; if (y > st.by + 2.5 && y < p.ry - 0.5) L.push(at(S.beltV + 0.9, S.zT - 0.5, y)); }
     return L; };
   const frames = () => { for (const n of [root, m.root, m.sup, m.boom]) n.computeWorldMatrix(true); return { sup: m.sup.getWorldMatrix().m, boom: m.boom.getWorldMatrix().m }; };
-  root.metadata = { joined: (on) => { ends[0].setEnabled(!on); ends[1].setEnabled(!!on); }, sync, frames, tip: () => { for (const n of [root, m.root, m.sup]) n.computeWorldMatrix(true); return BABYLON.Vector3.TransformCoordinates(V(0, AIR[t] - m.sup.position.y, 0), m.sup.getWorldMatrix()); }, machine: m, seat: m.seat, pose: () => ({ yaw: m.sup.rotation.y, luff: -m.boom.rotation.x }), wheelAt: () => m.wheel.getAbsolutePosition(), st, night, spots, lights, glows };
+  root.metadata = { joined: (on, on2) => { ends[0].setEnabled(!on); ends[1].setEnabled(!!on); if (two) { two.ends[0].setEnabled(!on2); two.ends[1].setEnabled(!!on2); } }, sync, frames, tip: () => { for (const n of [root, m.root, m.sup]) n.computeWorldMatrix(true); return BABYLON.Vector3.TransformCoordinates(V(0, AIR[t] - m.sup.position.y, 0), m.sup.getWorldMatrix()); }, machine: m, seat: m.seat, pose: () => ({ yaw: m.sup.rotation.y, luff: -m.boom.rotation.x }), wheelAt: () => m.wheel.getAbsolutePosition(), st, night, spots, lights, glows };
   sync(0, null, null);
   return root;
 }

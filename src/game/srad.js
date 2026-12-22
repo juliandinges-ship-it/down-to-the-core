@@ -16,7 +16,16 @@ const SRAD0 = {
   srad_a: { no: '45', W: 14, Lf: 18, h: 1.6, rate: 45, cap: 600, kw: 35, zP: 1.516, pivY: 3.18, L: 5.6, R: 1.4, bw: 0.62, tl: 4.4, half: 1.75, tail: 4.1, bite: 1.0 },
   srad_b: { no: '100', W: 20, Lf: 26, h: 2.2, rate: 100, cap: 1300, kw: 60, zP: 1.936, pivY: 3.97, L: 8.6, R: 1.9, bw: 0.8, tl: 5.8, half: 2.25, tail: 5.6, bite: 1.3 },
 };
-const specOf = (o) => (typeof o === 'string' || o.g ? SRAD[o.t || o] : SRAD0[o.t]);
+// 0.5.237: the two drive upgrades of the SR 100 (`g: 2`, `g: 3`): higher slices, wider bites, faster driving; `dig` = cutting speed the timetable is
+// built with (kg/s of ground), `rate` = what really comes out, `v` = driving and slewing speed. From stage 2 on there is a second outlet.
+const FAST = {
+  2: { ...SRAD.srad_b, h: 3.4, bite: 2.6, ramp: 2.2, v: 1.2, dig: 250, rate: 120, cap: 2000 },
+  3: { ...SRAD.srad_b, h: 3.4, bite: 2.6, ramp: 2.2, v: 1.9, dig: 560, rate: 240, cap: 3600 },
+};
+export const SRAD_UP = ['srx1', 'srx2']; // gear ids
+export const sradStage = (t, gear) => (t === 'srad_b' ? (gear.includes('srx2') ? 3 : gear.includes('srx1') ? 2 : 1) : 1);
+const specOf = (o) => (typeof o === 'string' ? SRAD[o] : !o.g ? SRAD0[o.t] : o.g > 1 && o.t === 'srad_b' ? FAST[o.g] : SRAD[o.t]);
+export const sradSpec = specOf;
 export const sliceH = (o) => specOf(o).h;
 export const pitDepth = (p) => (p.lay || 0) * specOf(p).h - (p.up || 0); // depth of the floor below the start
 export const isSrad = (t) => t === 'srad_a' || t === 'srad_b';
@@ -50,16 +59,16 @@ function build(t, S, start) {
   const cv = (i) => -S.W / 2 + (i + 0.5) * S.W / nv, cz = (k) => -S.Lf / 2 + (k + 0.5) * S.Lf / nz, A = (S.W / nv) * (S.Lf / nz);
   let left = 0; for (let k = 0; k < nz; k++) for (let i = 0; i < nv; i++) if (inField(t, cv(i), cz(k)) > 0) { rem[k * nv + i] = 1; left++; }
   const area = left * A, steps = [], pose = start || { z: 0, y: 0, l: S.lUp, f: 0 };
-  let T = 0;
+  const sp = S.v || 1, dig = S.dig || S.rate; let T = 0;
   // f: 0 = old floor, 1 = new floor, 'r' = on the ramp
   const push = (to, dur, extra = {}) => { const s = { t0: T, t1: T + Math.max(0.05, dur), a: { ...pose }, b: { ...pose, ...to }, kg: 0, cells: null, ...extra }; T = s.t1; Object.assign(pose, to); steps.push(s); return s; };
-  const move = (to, extra) => push(to, Math.max(0.6, Math.abs((to.z ?? pose.z) - pose.z) / 0.7, Math.abs((to.y ?? pose.y) - pose.y) / 0.3, Math.abs((to.l ?? pose.l) - pose.l) / 0.16), extra);
+  const move = (to, extra) => push(to, Math.max(0.6 / sp, Math.abs((to.z ?? pose.z) - pose.z) / (0.7 * sp), Math.abs((to.y ?? pose.y) - pose.y) / (0.3 * sp), Math.abs((to.l ?? pose.l) - pose.l) / (0.16 * sp)), extra);
   const take = (fn) => { const list = []; for (let k = 0; k < nz; k++) for (let i = 0; i < nv; i++) { const q = k * nv + i; if (rem[q] > 0 && fn(cv(i), cz(k))) list.push(q); } return list; };
-  const cut = (to, minDur, cells) => { let m = 0; for (const q of cells) { m += rem[q]; rem[q] = 0; } const kg = m * A * S.h * SR.kgM3; return push(to, Math.max(minDur, kg / S.rate), { kg, cells, cut: true }); };
+  const cut = (to, minDur, cells) => { let m = 0; for (const q of cells) { m += rem[q]; rem[q] = 0; } const kg = m * A * S.h * SR.kgM3; return push(to, Math.max(minDur / sp, kg / dig), { kg, cells, cut: true }); };
   const slewAt = (rc, side) => Math.asin(Math.min(0.9, Math.max(0.2, (S.Wc - (side < 0 ? 2.0 : 1.1)) / rc)));
   // 0.5.235: towards the pit belt the wheel swings only as far as it stays clear of belt and tower (dz = 1 looks to +z, −1 to −z);
   // the strip beside them falls with the last cut. Mirrored slices: both ends count as the tower.
-  const safe = S === SRAD[t], free = (a, rc, zM, dz) => { for (let r = rc - S.R * 1.05; r <= rc + S.R * 1.05; r += 0.12) for (const o of [-S.bw / 2 - 0.05, S.bw / 2 + 0.05]) { const v = -Math.sin(a) * r + Math.cos(a) * o, z = Math.abs(zM + dz * (Math.cos(a) * r + Math.sin(a) * o)), d = Math.abs(v - S.beltV); if ((d < 0.42 && z < S.zT + 0.1) || (d < 0.75 && Math.abs(z - S.zT) < 0.65)) return false; } return true; };
+  const safe = S !== SRAD0[t], free = (a, rc, zM, dz) => { for (let r = rc - S.R * 1.05; r <= rc + S.R * 1.05; r += 0.12) for (const o of [-S.bw / 2 - 0.05, S.bw / 2 + 0.05]) { const v = -Math.sin(a) * r + Math.cos(a) * o, z = Math.abs(zM + dz * (Math.cos(a) * r + Math.sin(a) * o)), d = Math.abs(v - S.beltV); if ((d < 0.42 && z < S.zT + 0.1) || (d < 0.75 && Math.abs(z - S.zT) < 0.65)) return false; } return true; };
   const slewBelt = (rc, zM, dz) => { let a = slewAt(rc, -1); if (safe) while (a > 0.2 && !(free(a, rc, zM, dz) && free(a, rc, zM + dz * S.bite * 0.6, dz) && free(a, rc, zM - dz * S.bite * 0.6, dz))) a -= 0.02; return a; };
   // 1: far half from above, backing off. yaw 0 = towards +z
   let dir = 1;
@@ -76,12 +85,12 @@ function build(t, S, start) {
   // 2: boom up, forward to the middle, turn round, down the ramp (the tracks with their blades push it free)
   const edge = -S.zE + rI, zTurn = Math.min(0, edge - S.tl / 2);
   move({ y: 0, l: S.lUp }); move({ z: zTurn }); move({ y: Math.PI });
-  const zr1 = Math.min(edge + 0.6, S.zE - S.tl / 2), zr0 = zr1 - S.h * 2.7; // ramp: old floor at zr0 … new floor at zr1
+  const zr1 = Math.min(edge + 0.6, S.zE - S.tl / 2), zr0 = zr1 - S.h * (S.ramp || 2.7); // ramp: old floor at zr0 … new floor at zr1
   const ramp = { z0: zr0, z1: zr1, w: S.half + 0.6 };
   const rs = Math.ceil((S.zE - zTurn) / 0.7);
   for (let j = 1; j <= rs; j++) { const z = zTurn + (S.zE - zTurn) * j / rs, list = [], lim = z + S.tl / 2 + 0.4; let m = 0;
     for (let k = 0; k < nz; k++) for (let i = 0; i < nv; i++) { const q = k * nv + i, d = Math.min(1, Math.max(0, (cz(k) - zr0) / (zr1 - zr0))); if (rem[q] > 1 - d + 0.01 && Math.abs(cv(i)) < ramp.w && cz(k) < lim) { m += rem[q] - (1 - d); rem[q] = Math.max(0, 1 - d); list.push(q); } }
-    const kg = m * A * S.h * SR.kgM3; push({ z, f: 'r' }, Math.max(1.4, kg / S.rate), { kg, cells: list.length ? list : null, ramp: list.length > 0 }); }
+    const kg = m * A * S.h * SR.kgM3; push({ z, f: 'r' }, Math.max(1.4 / sp, kg / dig), { kg, cells: list.length ? list : null, ramp: list.length > 0 }); }
   // 3: the other half from the new floor, driving towards -z
   pose.f = 1; move({ l: S.lH, y: Math.PI + slewBelt(S.rH, S.zE, -1) });
   dir = 1; const zEnd = -(S.Lf / 2 - S.rH - S.R * 0.95), z3 = []; for (let z = S.zE; z > zEnd; z -= S.bite) z3.push(z); z3.push(zEnd);
@@ -117,7 +126,12 @@ export function poseOf(p) {
 // output of the lift tower (a belt takes the yield from there)
 // 0.5.234: how much light an excavator needs: at night always, in its pit the deeper it stands (from 1.5 m, full at 7 m), also by day
 export const sradDark = (p, night = 0) => { const d = Math.max(0, Math.min(1, ((p.ry ?? p.oy ?? p.y) - p.y - 1.5) / 5.5)); return Math.max(night, d * d * (3 - 2 * d)); };
-export const sradOut = (p) => { const S = derive(specOf(p)), [x, z] = toWorld(p, S.outV, S.zT); return { x, y: p.ry ?? p.oy, z }; };
+// what it sends to its outlets (kg/s); an upgrade bought in the middle of a slice counts at once (p.bo: stage it runs with until the slice is done)
+export const sradRate = (p) => Math.max(specOf(p).rate, p.bo ? FAST[p.bo].rate : 0);
+const BOOST = { 2: 1.6, 3: 2.4 };
+// (side 1: the second outlet of the fast SR 100, 1.3 m further along the rim)
+export const OUT2 = 1.3;
+export const sradOut = (p, side = 0) => { const S = derive(specOf(p)), [x, z] = toWorld(p, S.outV, S.zT + side * OUT2); return { x, y: p.ry ?? p.oy, z }; };
 
 // half width and half length of the field
 const halves = {};
@@ -191,8 +205,8 @@ export function sradTick(game, dt) {
   const s = game.s, w = game.world;
   collectLoose(game);
   for (const p of s.placed) {
-    if (!isSrad(p.t) || !p.on) continue;
-    if (!p.g && p.si === 0 && !p.paid) renew(p);
+    if (!isSrad(p.t)) continue; const stage = sradStage(p.t, s.gear || []); if (stage === 3) p.two = 1; if (!p.on) continue;
+    if (p.g !== stage && p.si === 0 && !p.paid) renew(p, stage);
     const S = specOf(p), P = planOf(p); if (!p.load) p.load = {};
     { const l = game.loadOf(p.load); if (l > S.cap - 1 || (p.state === 'full' && l > S.cap * 0.85)) { p.state = 'full'; continue; } }
     const o = sradOut(p), g = game.powerUse(p, o.x, o.y, o.z, S.kw);
@@ -208,16 +222,18 @@ export function sradTick(game, dt) {
       s.money = Math.round((s.money - cost) * 100) / 100; s.stats.sradSpent = Math.round(((s.stats.sradSpent || 0) + cost) * 100) / 100; p.paid = 1;
     }
     p.state = 'run';
-    let left = dt;
+    if (stage > (p.g || 1)) p.bo = stage; else delete p.bo;
+    const fast = p.bo ? BOOST[p.bo] / (p.g === 2 ? 1.6 : 1) : 1, gain = p.bo ? FAST[p.bo].rate / (S.rate * fast) : 1;
+    let left = dt * fast;
     while (left > 1e-6 && p.si < P.steps.length) {
       const st = P.steps[p.si], k = Math.min(left, Math.max(0, st.t1 - p.q));
       if (st.kg > 0) { // the yield comes in bit by bit while the wheel swings through this piece
         const mix = sample(game, p, S, P);
         if (mix.hard) { p.on = false; p.state = 'hard'; game.emit({ type: 'srad', hard: true, p }); break; }
-        const kg = st.kg * k / (st.t1 - st.t0); for (const m in mix.f) p.load[m] = (p.load[m] || 0) + kg * mix.f[m];
+        const kg = st.kg * gain * k / (st.t1 - st.t0); for (const m in mix.f) p.load[m] = (p.load[m] || 0) + kg * mix.f[m];
       }
       p.q += k; left -= k;
-      if (p.q >= st.t1 - 1e-6) finishStep(game, w, s, p, S, P);
+      if (p.q >= st.t1 - 1e-6) finishStep(game, w, s, p, S, P, gain);
     }
     for (const m in p.load) p.load[m] = r3(p.load[m]);
     if (p.on && p.si >= P.steps.length) {
@@ -226,23 +242,23 @@ export function sradTick(game, dt) {
     const A = poseOf(p), [x, z] = toWorld(p, 0, A.z); p.x = r3(x); p.y = r3(A.y); p.z = r3(z);
   }
 }
-// a pit from before 0.5.235 goes over to the higher slices: the floor stays where it is
-function renew(p) { const up = r3(p.lay * (SRAD[p.t].h - SRAD0[p.t].h)); p.g = 1; p.oy = r3(p.oy + up); if (up) p.up = up; }
-function dig(w, s, p, si) { const d = { c: 1, t: p.t, ox: p.ox, oy: p.oy, oz: p.oz, yaw: p.yaw, lay: p.lay, si }; if (p.g) d.g = 1; if (w.carve) w.carve(d); s.digs.push(d); }
+// between two slices a pit goes over to other slice heights (older saves, drive upgrades): the floor stays where it is
+function renew(p, g) { const h0 = specOf(p).h; p.g = g; const up = r3(p.lay * (specOf(p).h - h0)); p.oy = r3(p.oy + up); if (up) p.up = r3((p.up || 0) + up); }
+function dig(w, s, p, si) { const d = { c: 1, t: p.t, ox: p.ox, oy: p.oy, oz: p.oz, yaw: p.yaw, lay: p.lay, si }; if (p.g) d.g = p.g; if (w.carve) w.carve(d); s.digs.push(d); }
 // what the current step consists of: shares per material (places that are already dug out give nothing)
 const mixes = new WeakMap();
 function sample(game, p, S, P) {
-  const key = p.lay * 10000 + p.si + (p.g ? 0.5 : 0), c = mixes.get(p); if (c && c.key === key) return c;
+  const key = p.lay * 10000 + p.si + (p.g || 0) * 0.1, c = mixes.get(p); if (c && c.key === key) return c;
   const st = P.steps[p.si], w = game.world, m = p.lay % 2 ? -1 : 1, fl = floorY(p) - S.h, out = { key, f: {}, hard: false, at: null, air: 0 }; let hard = 0, n = 0;
   for (const f of [0.15, 0.5, 0.85]) { const q = st.cells[Math.floor(f * st.cells.length)], v = -S.W / 2 + (q % P.nv + 0.5) * S.W / P.nv, z = (-S.Lf / 2 + (Math.floor(q / P.nv) + 0.5) * S.Lf / P.nz) * m, [x, zz] = toWorld(p, v, z);
     for (const y of [fl + S.h * 0.25, fl + S.h * 0.7]) { n++; if (w.solidAt && !w.solidAt(x, y, zz)) { out.air++; continue; } const mat = w.materialAt(x, y, zz); if (((MATERIALS[mat] || {}).hardness ?? 99) > SR.hard) hard++; out.f[mat] = (out.f[mat] || 0) + 1; out.at = [x, y, zz]; } }
   for (const k in out.f) out.f[k] /= n;
   out.hard = hard > 3; mixes.set(p, out); return out;
 }
-function finishStep(game, w, s, p, S, P) {
+function finishStep(game, w, s, p, S, P, gain = 1) {
   const st = P.steps[p.si];
   if (st.kg > 0 && st.cells) {
-    const mix = sample(game, p, S, P), kg = st.kg * Object.values(mix.f).reduce((a, b) => a + b, 0);
+    const mix = sample(game, p, S, P), kg = st.kg * gain * Object.values(mix.f).reduce((a, b) => a + b, 0);
     if (!s.stats.found) s.stats.found = {};
     for (const m in mix.f) { p.lm = m; if (!s.stats.found[m]) { s.stats.found[m] = 1; game.emit({ type: 'found', mat: m }); } }
     if (mix.at) {

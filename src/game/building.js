@@ -19,7 +19,7 @@ import { onRails, railObstacle, inTrack, besideTrack } from './gleisabstand.js';
 import { NODE_TYPES, DEMAND } from './power.js';
 import { drawCables, makeAirCable } from '../render/kabel.js';
 import { AIR } from '../render/srad.js';
-import { isSrad, sradDark, SRAD, fieldCheck, oldPit, fieldLoop, toWorld, toLocal, sradOut, fieldHalf } from './srad.js';
+import { isSrad, sradDark, SRAD, fieldCheck, oldPit, fieldLoop, toWorld, toLocal, sradOut, OUT2, fieldHalf } from './srad.js';
 import { RAIL, capOfCart, gapOf, isTrack, isVehicle, trackBed, openEnds, placeFrom, pieceLen, pointAt, nearest, connectedTrack, buildNet, railLeg, railLegTo } from './rails.js';
 import { heapNear, heapKg, heapSize } from './haufen.js';
 import { ports, capOf, PIT_REACH, PIT_DOCK, HOPPER_REACH, HOPPER_DOCK, MERGE_REACH, MERGE_DOCK, LAGER_REACH, LAGER_DOCK, HOPPER_TOP, TOP_DOCK, liftDockDir } from './logistics.js';
@@ -143,9 +143,9 @@ export class Builder {
     return J;
   }
   // does belt p carry on straight from the discharge belt of excavator q?
-  sradJoins(q, p) {
-    const u = sradOut(q), P = ports(p).in; if (p.steil || Math.hypot(u.x - P.x, u.z - P.z) > 0.2 || Math.abs(u.y - P.y) > 0.15) return false;
-    const S = SRAD[q.t], [x, z] = toWorld(q, S.beltV, S.zT), l = Math.hypot(u.x - x, u.z - z) || 1;
+  sradJoins(q, p, only = -1) {
+    const P = ports(p).in, at = (u) => !p.steil && Math.hypot(u.x - P.x, u.z - P.z) <= 0.2 && Math.abs(u.y - P.y) <= 0.15, side = at(sradOut(q)) ? 0 : q.two && at(sradOut(q, 1)) ? 1 : -1; if (side < 0 || (only >= 0 && side !== only)) return false;
+    const S = SRAD[q.t], u = sradOut(q, side), [x, z] = toWorld(q, S.beltV, S.zT + side * OUT2), l = Math.hypot(u.x - x, u.z - z) || 1;
     return Math.sin(p.yaw) * (u.x - x) / l + Math.cos(p.yaw) * (u.z - z) / l > 0.98;
   }
   // only where exactly two belts meet, and not for steep belts (their side walls stay straight)
@@ -466,7 +466,7 @@ export class Builder {
     let best = null, bd = 2.2;
     if (this.logi) {
       const nodes = this.logi.nodes();
-      for (const q of nodes) { const o = ports(q).out; if (!o || this.logi.targetOf(q, nodes)) continue; const d = Math.hypot(o.x - aim.x, o.z - aim.z) + Math.max(0, Math.abs(o.y - aim.y) - 1); if (d < bd) { bd = d; best = { x: o.x, y: o.y, z: o.z, fixed: true, dock: q.t }; } }
+      for (const q of nodes) for (const key of q.two ? ['out', 'R'] : ['out']) { const o = ports(q)[key]; if (!o || this.logi.targetOf(q, nodes, key)) continue; const d = Math.hypot(o.x - aim.x, o.z - aim.z) + Math.max(0, Math.abs(o.y - aim.y) - 1); if (d < bd) { bd = d; best = { x: o.x, y: o.y, z: o.z, fixed: true, dock: q.t }; } }
       // top of a lift: the belt starts right at the shaft edge on the side you aim at – the lift unloads onto it
       for (const L of this.logi.lifts ? this.logi.lifts() : []) {
         if (this.logi.liftBelt(L, nodes)) continue;
@@ -956,7 +956,8 @@ export class Builder {
     for (const o of this.objs) {
       if (!o.p || !isSrad(o.p.t)) continue;
       const p = o.p, S = SRAD[p.t]; o.node.metadata.sync(dt, cam, matOf);
-      if ((o.joinT = (o.joinT || 0) - dt) <= 0) { o.joinT = 1; if (o.node.metadata.joined) o.node.metadata.joined(this.game.s.placed.some((q) => q.t === 'band' && this.sradJoins(p, q))); }
+      if ((o.joinT = (o.joinT || 0) - dt) <= 0) { o.joinT = 1; if (o.node.metadata.joined) { const J = (k) => this.game.s.placed.some((q) => q.t === 'band' && this.sradJoins(p, q, k)); o.node.metadata.joined(J(0), p.two && J(1)); } }
+      if (p.two && !o.two) { o.two = true; const T = toWorld(p, S.beltV - 0.6, S.zT + OUT2), u = sradOut(p, 1), c2 = { seg: [T[0], T[1], u.x, u.z], r: 0.45, maxY: p.ry + 1, minY: p.ry - 1, prop: true }; o.colliders.push(c2); this.col.push(c2); }
       const l = S.tl / 2 - S.half * 0.6, sx = Math.sin(p.yaw) * l, sz = Math.cos(p.yaw) * l, c = o.collider; c.seg = [p.x - sx, p.z - sz, p.x + sx, p.z + sz]; c.maxY = p.y + 4; c.minY = p.y - 1.9;
       if (pl) { const vx = 2 * sx, vz = 2 * sz, t = Math.max(0, Math.min(1, ((pl.x - c.seg[0]) * vx + (pl.z - c.seg[1]) * vz) / (vx * vx + vz * vz))), d = Math.hypot(pl.x - c.seg[0] - vx * t, pl.z - c.seg[1] - vz * t); c.off = d < c.r + 0.31 && (c.off || d < c.r + 0.2); }
     }

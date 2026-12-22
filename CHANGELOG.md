@@ -27,6 +27,14 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.237 – SR 100: bis 100 m Tiefe pro Stunde
+- **Zwei Upgrades** (Baumenü → Upgrades): „Schneller Antrieb“ 400.000 € (rund 50 m/h, 120 kg/s), „Turboantrieb“ 1.200.000 € (rund 100 m/h, 240 kg/s). Bisher 23 m/h und 100 kg/s. Gelten für alle SR 100, Strom bleibt bei 60 kW.
+- Schichten 3,4 statt 2,8 m, breitere Schnitte, schnelleres Fahren und Schwenken. Ausbeute je m³ sinkt auf etwa die Hälfte, damit das Geld nicht explodiert.
+- **Zweiter Ausgang** ab dem Turboantrieb: Rutsche und zweites Band 1,3 m daneben am Grubenrand, Material teilt sich auf; was ein Band nicht schafft, geht aufs andere.
+- Wirkt sofort nach dem Kauf, auch mitten in der Schicht; die neuen Schichtmaße gelten ab der nächsten.
+- Bagger-Menü zeigt Tiefe pro Stunde und ob beide Ausgänge ein Band haben.
+- Test: `tests/sim/srad_turbo.test.mjs`; `schaufelrad.test.mjs` hängt nicht mehr vom Fundglück ab.
+
 ### 0.5.236 – Tafel an der Waage, Verkauf mit einem Druck auf E
 - **Verkauf direkt mit E:** Auf der Waage verkauft E sofort alles Getragene samt Behältern und Loren daneben, ohne Fenster. Hinweiszeile und Waage zeigen vorher Gewicht und Betrag.
 - **Preis- und Auftragstafel** neben der Waage: Preise aller gefundenen Rohstoffe (höchstens 24, gesuchte bleiben immer stehen, gelb markiert), dazu die Aufträge mit Fortschritt, Frist und Bonus. Wird nur neu gemalt, wenn sich etwas ändert.

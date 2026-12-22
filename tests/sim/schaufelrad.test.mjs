@@ -49,7 +49,7 @@ for (const t of ['srad_a', 'srad_b']) {
   check(hi < -1.95, `die erste Scheibe ist überall abgetragen (höchster Punkt ${hi.toFixed(2)} m)`);
   check(Math.abs(o.got - planOf('srad_a').kg) < planOf('srad_a').kg * 0.12, `Ausbeute stimmt mit dem Plan überein (${Math.round(o.got)} kg)`);
   check(o.ground(0, 12) > p.oy - 1.2 && o.ground(-9, 0) > p.oy - 1.2, 'außerhalb des Feldes bleibt der Boden unberührt');
-  o.s.money = 10; run(o, planOf('srad_a').T + 5); check(p.state === 'money' && p.lay === 2, 'ohne Geld für das Grubenband wartet er vor der nächsten Scheibe');
+  o.game.findRoll = () => null; o.s.money = 10; run(o, planOf('srad_a').T + 5); check(p.state === 'money' && p.lay === 2, 'ohne Geld für das Grubenband wartet er vor der nächsten Scheibe');
   o.s.money = 1000; run(o, 5); check(p.state === 'run', 'und macht weiter, sobald Geld da ist');
   // Speichern: Grabungen lassen sich aus state.digs nachspielen
   const g2 = new VoxelGrid(gen), digs = JSON.parse(JSON.stringify(o.s.digs)); for (const d of digs) carve(g2, d);

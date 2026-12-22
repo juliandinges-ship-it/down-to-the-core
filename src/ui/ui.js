@@ -5,7 +5,7 @@ import { WERT, FINDS, RARITY } from '../data/fundstuecke.js';
 import { ACHIEVEMENTS, ACH_SORTED, CATS, TIERS } from '../data/achievements.js';
 import { VERSION } from '../version.js';
 import { afterOk, TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, BUILD_GROUPS, isUpgradeGear, skillPrice, TOOL_UP, toolUpPrice, LOOSE, PERKS, PRESTIGE_DEPTH, REGIONS, CORE_DEPTH, coreProgress } from '../data/catalog.js';
-import { SRAD, SR, planOf, pitDepth } from '../game/srad.js';
+import { sradSpec, sradRate, SR, planOf, pitDepth } from '../game/srad.js';
 import { prestigeDraft, buyPerk } from '../game/game.js';
 import { BINDING_ORDER, PAD_ORDER, PAD_BUTTONS } from '../core/input.js';
 
@@ -16,6 +16,7 @@ export const SHOP_SHORT = {
   taschenlampe: ['Licht für Nacht und Stollen', 'Light for night and tunnels'], grund1: ['Fläche 40 × 40 m (bisher 32 × 32)', 'Area 40 × 40 m (was 32 × 32)'], grund2: ['Fläche 44 × 44 m', 'Area 44 × 44 m'], grund3: ['Fläche 48 × 48 m (größte Stufe)', 'Area 48 × 48 m (largest)'],
   kuehl1: ['Hitzeschutz bis 75 °C (ca. 1.700 m)', 'Heat protection to 75 °C (about 1,700 m)'], kuehl2: ['Hitzeschutz bis zum Erdkern', 'Heat protection down to the core'],
   band2: ['Bänder & Siebe 30 kg/s (×2)', 'Belts & sieves 30 kg/s (×2)'], band3: ['Bänder & Siebe 60 kg/s (×4)', 'Belts & sieves 60 kg/s (×4)'], band4: ['Bänder & Siebe 120 kg/s (×8)', 'Belts & sieves 120 kg/s (×8)'],
+  srx1: ['SR 100: 50 m Tiefe/h · 120 kg/s', 'SR 100: 50 m depth/h · 120 kg/s'], srx2: ['SR 100: 100 m Tiefe/h · 240 kg/s · 2 Ausgänge', 'SR 100: 100 m depth/h · 240 kg/s · 2 outlets'],
   winde2: ['Aufzug 3 m/s · 800 kg · 400 m', 'Lift 3 m/s · 800 kg · 400 m'], winde3: ['Aufzug 6 m/s · 2.000 kg · 1.200 m', 'Lift 6 m/s · 2,000 kg · 1,200 m'], winde4: ['Aufzug 12 m/s · 5.000 kg · bis zum Kern', 'Lift 12 m/s · 5,000 kg · to the core'], winde_e: ['Strom: +50 % Tempo & Ladung, 2 s Pause', 'Power: +50 % speed & load, 2 s pause'], korb2: ['+1 Korb · Dauerbetrieb', '+1 cage · continuous'],
   leiter: ['3 m zum Klettern', '3 m to climb'], baustrahler: ['leuchtet Gruben aus', 'lights up pits'], grubenlampe: ['Licht im Stollen, ca. 7 m', 'tunnel light, about 7 m'],
   trichter: ['Sammelpunkt · 400 kg', 'collection point · 400 kg'], gleis: ['für Loren und Lok', 'for carts and loco'], lore: ['fasst 500 kg', 'holds 500 kg'], lore_gross: ['fasst 2000 kg · nur mit Lok', 'holds 2000 kg · loco only'], lok: ['zieht Loren automatisch · ⚡ 8 kW', 'pulls carts automatically · ⚡ 8 kW'],
@@ -590,16 +591,18 @@ export class UI {
 
   // bucket-wheel excavator (0.5.130): target depth, progress, costs, start / stop
   openSrad(game, p, onClose, ride = null) {
-    const de = getLang() === 'de', idx = game.s.placed.indexOf(p), S = SRAD[p.t], n1 = (v) => v.toLocaleString(de ? 'de-DE' : 'en-US', { maximumFractionDigits: 1 }), n0 = (v) => Math.round(v).toLocaleString(de ? 'de-DE' : 'en-US');
+    const de = getLang() === 'de', idx = game.s.placed.indexOf(p), n1 = (v) => v.toLocaleString(de ? 'de-DE' : 'en-US', { maximumFractionDigits: 1 }), n0 = (v) => Math.round(v).toLocaleString(de ? 'de-DE' : 'en-US');
     this.openPanel('sorter', tn(PLACEABLES.find((x) => x.id === p.t).name), de ? 'Er gräbt sein Feld Scheibe für Scheibe ab. Abgabe oben am Grubenrand: dort ein Band anschließen.' : 'It strips its field slice by slice. It unloads at the rim of the pit: connect a belt there.', (b) => {
-      const P = planOf(p), state = p.on || p.state === 'done' || p.state === 'hard' ? p.state : 'off', dep = pitDepth(p), set = (c) => { game.dispatch({ type: 'sradSet', index: idx, ...c }); this.refresh(); };
+      const S = sradSpec(p), P = planOf(p), state = p.on || p.state === 'done' || p.state === 'hard' ? p.state : 'off', dep = pitDepth(p), set = (c) => { game.dispatch({ type: 'sradSet', index: idx, ...c }); this.refresh(); };
       b.appendChild(h('p', 'hint', `${de ? 'Zustand' : 'State'}: <b>${t('sr_' + state)}</b>${state === 'blocked' && p.blk ? ` (${tn((PLACEABLES.find((q) => q.id === p.blk[0]) || { name: { de: p.blk[0], en: p.blk[0] } }).name)}, ${Math.round(Math.hypot(p.blk[1] - game.player.x, p.blk[2] - game.player.z))} m ${de ? 'von dir' : 'from you'})` : ''}`));
       b.appendChild(h('p', 'hint', `${de ? 'Tiefe' : 'Depth'}: ${n1(dep)} m · ${de ? 'Scheibe' : 'Slice'} ${p.lay + 1}: ${Math.floor(100 * p.q / P.T)} % · ${de ? 'bisher' : 'so far'} ${n0((p.kg || 0) / 1000)} t · ${de ? 'Puffer' : 'Buffer'} ${n0(game.loadOf(p.load || {}))} / ${n0(S.cap)} kg`));
       const r = h('div', 'menubtns'); r.appendChild(h('p', 'hint', `${de ? 'Graben bis' : 'Dig down to'}: ${p.goal} m`));
       for (const [txt, v] of [[' −10 ', p.goal - 10], [' +10 ', p.goal + 10], ['35 m', 35], ['80 m', 80], [de ? 'bis zum harten Fels' : 'to hard rock', SR.maxDepth]]) { const bt = h('button', 'buy' + (v === p.goal ? '' : ' ghost'), txt); bt.onclick = () => set({ goal: v }); r.appendChild(bt); }
       b.appendChild(r);
-      b.appendChild(h('p', 'hint', de ? `Eine Scheibe ist ${n1(S.h)} m dick und dauert etwa ${n0(P.T / 60)} Minuten. Das Grubenband kostet dabei ${n0(S.h * SR.beltPer)} €. Strom: ${S.kw} kW am Grubenrand (Strommast aus deinem Netz bis 30 m entfernt).` : `One slice is ${n1(S.h)} m thick and takes about ${n0(P.T / 60)} minutes. The pit conveyor costs ${n0(S.h * SR.beltPer)} € for it. Power: ${S.kw} kW at the rim (a power pole of your grid within 30 m).`));
-      b.appendChild(h('p', 'hint', de ? `Band am Rand: er liefert ${S.rate} kg/s. Dafür braucht das Förderband das Upgrade ${p.t === 'srad_a' ? '„Schneller Gurt“ (60 kg/s)' : '„Hochleistung“ (120 kg/s)'}.` : `Belt at the rim: it delivers ${S.rate} kg/s. The belt needs the ${p.t === 'srad_a' ? '“fast belt” (60 kg/s)' : '“heavy duty” (120 kg/s)'} upgrade for that.`));
+      b.appendChild(h('p', 'hint', de ? `Eine Scheibe ist ${n1(S.h)} m dick und dauert etwa ${n1(P.T / 60)} Minuten (${n0(S.h / P.T * 3600)} m Tiefe pro Stunde). Das Grubenband kostet dabei ${n0(S.h * SR.beltPer)} €. Strom: ${S.kw} kW am Grubenrand (Strommast aus deinem Netz bis 30 m entfernt).` : `One slice is ${n1(S.h)} m thick and takes about ${n1(P.T / 60)} minutes (${n0(S.h / P.T * 3600)} m of depth per hour). The pit conveyor costs ${n0(S.h * SR.beltPer)} € for it. Power: ${S.kw} kW at the rim (a power pole of your grid within 30 m).`));
+      b.appendChild(h('p', 'hint', de ? `Band am Rand: er liefert ${sradRate(p)} kg/s. Dafür braucht das Förderband das Upgrade ${p.t === 'srad_a' ? '„Schneller Gurt“ (60 kg/s)' : '„Hochleistung“ (120 kg/s)'}.` : `Belt at the rim: it delivers ${sradRate(p)} kg/s. The belt needs the ${p.t === 'srad_a' ? '“fast belt” (60 kg/s)' : '“heavy duty” (120 kg/s)'} upgrade for that.`));
+      if (p.two) b.appendChild(h('p', 'hint', de ? `Zwei Ausgänge am Grubenrand: ${p.out ? '✔' : '✖ kein Band'} / ${p.sides && p.sides[1] ? '✔' : '✖ kein Band'}. Erst mit zwei Bändern (je 120 kg/s) schafft er sein volles Tempo.` : `Two outlets at the rim: ${p.out ? '✔' : '✖ no belt'} / ${p.sides && p.sides[1] ? '✔' : '✖ no belt'}. It only reaches full speed with two belts (120 kg/s each).`));
+      else if (p.t === 'srad_b') b.appendChild(h('p', 'hint', de ? 'Schneller graben: Baumenü → Upgrades → „SR 100“ (bis 100 m Tiefe pro Stunde).' : 'Dig faster: build menu → upgrades → “SR 100” (up to 100 m of depth per hour).'));
       const btns = h('div', 'menubtns'), go = h('button', 'buy big', p.on ? t('bgStop') : t('bgStart')); go.disabled = p.state === 'hard'; go.onclick = () => { game.dispatch({ type: 'sradToggle', index: idx }); this.refresh(); };
       const ok = h('button', 'buy big ghost', 'OK'); ok.onclick = () => this.close(); btns.append(go); if (ride && (ride.up || p.lay > 0 || p.si > 0)) { const r2 = h('button', 'buy big ghost', t(ride.up ? 'srUp' : 'srDown')); r2.onclick = () => { this.close(); ride.go(); }; btns.append(r2); } btns.append(ok); b.appendChild(btns);
     }, onClose);

@@ -5,7 +5,7 @@
 import { addHeap, endRoom } from './haufen.js';
 import { pointAt as railPoint } from './rails.js';
 import { DEMAND, NODE_TYPES } from './power.js';
-import { isSrad, SRAD, sradOut } from './srad.js';
+import { isSrad, sradSpec, sradRate, sradOut } from './srad.js';
 
 export const LOGI = {
   hopperCap: 400, beltCap: 30, sieveCap: 100, pitCap: 5000, tbmCap: 600, becherCap: 200,
@@ -64,7 +64,7 @@ export function ports(p) {
     // the excavator drops its yield out of the rear onto whatever belt lies there (its own belt, or one you laid)
     case 'bagger': return { out: { x: p.x - dx * BAGGER.rear, y: p.y, z: p.z - dz * BAGGER.rear } };
     // bucket-wheel excavator: its own conveyor brings the yield up to the rim of the field
-    case 'srad_a': case 'srad_b': return { out: sradOut(p) };
+    case 'srad_a': case 'srad_b': return p.two ? { out: sradOut(p), R: sradOut(p, 1) } : { out: sradOut(p) };
     case 'lore': return { in: { x: p.x, y: p.y, z: p.z, r: 1.0 } };
     // bucket elevator: fed at the foot from behind, unloads at the top 1.15 m in front of the shaft (p.len = height in m)
     case 'becherwerk': return { in: { x: p.x - dx * 1.1, y: p.y, z: p.z - dz * 1.1 }, out: { x: p.x + dx * 1.15, y: p.y + (p.len || 3), z: p.z + dz * 1.15 } };
@@ -97,7 +97,7 @@ export const PIT_REACH = 2.0;   // a belt/output ending within 2 m of the pit ce
 export const PIT_DOCK = 0.8;    // docked belts end 0.8 m from the centre, over the grate
 export const beltLength = (p) => Math.hypot(p.len || 2, p.h || 0); // metres along the belt
 export const beltCapOf = (p) => LOGI.beltCap * beltLength(p) / 2 * LOGI.mul;
-export const capOf = (p) => ({ trichter: LOGI.hopperCap, band: p.t === 'band' ? beltCapOf(p) : 0, sieb: LOGI.sieveCap, abwurf: LOGI.pitCap, tbm: LOGI.tbmCap, bagger: BAGGER.cap, srad_a: SRAD.srad_a.cap, srad_b: SRAD.srad_b.cap, becherwerk: LOGI.becherCap, raeumer: RAEUMER.cap, lore: p.big ? 2000 : 500, brecher: 150, sortierer2: 100, sortierer3: 100, zusammen: 100, teiler: 100, lager: 5000, ofen1: OFEN.ofen1.cap, ofen2: OFEN.ofen2.cap, ofen3: OFEN.ofen3.cap }[p.t] || 0);
+export const capOf = (p) => ({ trichter: LOGI.hopperCap, band: p.t === 'band' ? beltCapOf(p) : 0, sieb: LOGI.sieveCap, abwurf: LOGI.pitCap, tbm: LOGI.tbmCap, bagger: BAGGER.cap, srad_a: isSrad(p.t) ? sradSpec(p).cap : 0, srad_b: isSrad(p.t) ? sradSpec(p).cap : 0, becherwerk: LOGI.becherCap, raeumer: RAEUMER.cap, lore: p.big ? 2000 : 500, brecher: 150, sortierer2: 100, sortierer3: 100, zusammen: 100, teiler: 100, lager: 5000, ofen1: OFEN.ofen1.cap, ofen2: OFEN.ofen2.cap, ofen3: OFEN.ofen3.cap }[p.t] || 0);
 // clearing machine (0.5.210): draws the heaps within `reach` into its own buffer and hands them to the belt at its front; works at belt speed x `rate`
 export const RAEUMER = { rate: 25, reach: 4.2, cap: 150 };
 // the bucket elevator also takes heaps lying within `reach` of its foot (0.5.212): no extra power, its own rate and 200 kg buffer
@@ -387,7 +387,7 @@ export class Logistics {
       if (way && sum(way.ready) <= 0) { if (way.dirty || this.fed.has(p)) this._settle(p, way); continue; } // still on its way
       if ((p.t === 'trichter' || p.t === 'lager') && p.shut) continue; // gate closed: hopper / silo only collects
       let rate = (p.t === 'zusammen' || p.t === 'teiler' || p.t === 'lager' ? LOGI.junctionRate : p.t === 'sieb' ? LOGI.sieveRate : p.t === 'becherwerk' ? LOGI.becherRate : p.steil ? LOGI.steilRate : LOGI.beltRate) * this.beltMul() * dt;
-      if (isSrad(p.t)) rate = SRAD[p.t].rate * 1.3 * dt; // its own wide conveyor, independent of the belt motors
+      if (isSrad(p.t)) rate = sradRate(p) * 1.3 * dt; // its own wide conveyor, independent of the belt motors
       // machines need power (a little coal per tonne)
       let gen = null;
       if (MACHINES.has(p.t)) {
@@ -427,6 +427,12 @@ export class Logistics {
           if (first && second) { const k = first ? this.deliver(p, first, rate / 2) : 0; moved += k + this.deliver(p, second, rate - k); }
           else if (first || second) moved += this.deliver(p, first || second, rate);
         }
+      } else if (p.two) {
+        // the fast excavator has two outlets: half each, what one cannot take goes to the other
+        const tr = this.targetOf(p, nodes, 'R'); p.flip = !p.flip; p.sides = [false, !!tr];
+        const a = p.flip ? tr : tgt, b = p.flip ? tgt : tr;
+        if (a && b) { let k = this.deliver(p, a, rate / 2); k += this.deliver(p, b, rate - k); if (rate - k > 0.0001) k += this.deliver(p, a, rate - k); moved += k; }
+        else if (a || b) moved += this.deliver(p, a || b, rate);
       } else if (p.t === 'sortierer2' || p.t === 'sortierer3') {
         // ticked materials leave at the side(s), everything else goes straight on
         const sel = p.sel || {}, L = new Set(sel.L || []), R = new Set(sel.R || []);
