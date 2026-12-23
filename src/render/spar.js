@@ -10,7 +10,7 @@ export function skipDarkLights(store) {
   inc.lightFragment = `${src.slice(0, eol + 1)}${COND}\nif (dot(diffuse{X}.rgb,vec3(1.0))>0.0) { // DTTC_LIT\n#endif\n${src.slice(eol + 1, end)}${COND}\n} else {shadow=1.;aggShadow+=1.;numLights+=1.;}\n#endif\n${src.slice(end)}`;
   return true;
 }
-const rankOf = (m) => { if (m.drawRank === undefined) m.drawRank = /^skyBox|^skyDome/.test(m.name) ? 3 : m.name === 'farTerrain' ? 2 : m.name.startsWith('tgroup_') ? 1 : 0; return m.drawRank; };
+const rankOf = (m) => { if (m.drawRank === undefined) m.drawRank = /^skyBox|^skyDome/.test(m.name) ? 3 : m.name.startsWith('farTerrain') ? 2 : m.name.startsWith('tgroup_') ? 1 : 0; return m.drawRank; };
 export const drawOrder = (a, b) => rankOf(a.getMesh()) - rankOf(b.getMesh());
 // GLSL: triplanar lookups with explicit derivatives. Windows (Direct3D) can only skip a lookup inside an `if` when its derivatives are given;
 // otherwise it reads all textures for every pixel, also those of ground that is not there. p = position · s (+ offset), directions below 1.5 % are left out

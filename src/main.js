@@ -77,7 +77,7 @@ const QUALITY = {
   ultra: { scale: () => 1 / Math.min(devicePixelRatio || 1, 1.5), shadow: 4096, cascades: 4, ssao: true, pcf: 'HIGH', minScale: 0.67 },
   hoch: { scale: () => 1, shadow: 2048, cascades: 3, ssao: true, pcf: 'MEDIUM', minScale: 1 }, // 0.5.107: SSAO + 3 cascades on „Hoch“ (Julian: down to ~30 FPS is fine)
   mittel: { scale: () => 1.25, shadow: 2048, cascades: 2, ssao: false, pcf: 'MEDIUM', minScale: 1.25 },
-  niedrig: { scale: () => 1.6, shadow: 1024, cascades: 2, ssao: false, pcf: 'LOW', minScale: 1.6 },
+  niedrig: { scale: () => 1.6, shadow: 1024, cascades: 2, ssao: false, pcf: 'LOW', minScale: 1.6, far: 45, lean: true },
 };
 
 const settings = loadSettings();
@@ -178,7 +178,7 @@ async function buildGame(state) {
   try {
     if (engine.webGLVersion >= 2) {
       shadow = new BABYLON.CascadedShadowGenerator(q.shadow, sun);
-      shadow.numCascades = q.cascades; shadow.lambda = 0.85; shadow.shadowMaxZ = q.cascades >= 3 ? 130 : 95; shadow.stabilizeCascades = true;
+      shadow.numCascades = q.cascades; shadow.lambda = 0.85; shadow.shadowMaxZ = q.cascades >= 3 ? 130 : q.far || 95; shadow.stabilizeCascades = true;
       shadow.cascadeBlendPercentage = 0.08; shadow.usePercentageCloserFiltering = true; shadow.filteringQuality = BABYLON.ShadowGenerator['QUALITY_' + q.pcf];
       shadow.bias = 0.004; shadow.normalBias = 0.02; shadow.depthClamp = true;
     }
@@ -197,7 +197,7 @@ async function buildGame(state) {
   // dug world: compact pages (new saves) plus any single strikes recorded since (old saves: all of them)
   if (state.vox) { grid.importPages(state.vox); delete state.vox; }
   for (const d of state.digs) { if (d.c) carve(grid, d); else if (d.sh) grid.shaft(...d.sh); else if (d.rm) grid.room(d.rm); else grid.dig(d[0], d[1], d[2], d[3], d[4]); }
-  const terrain = new TerrainRenderer(scene, grid, gen, shadow);
+  const terrain = new TerrainRenderer(scene, grid, gen, shadow, settings.quality === 'niedrig');
   terrain.buildAll();
   setLoading('Gebäude …', 0.55); await nextFrame();
   const lights = [];
@@ -316,7 +316,7 @@ async function buildGame(state) {
   try {
     pipeline = new BABYLON.DefaultRenderingPipeline('dp', true, scene, [camera.cam]);
     pipeline.samples = settings.quality === 'ultra' ? 4 : 1; pipeline.fxaaEnabled = true;
-    pipeline.bloomEnabled = true; pipeline.bloomThreshold = 0.9; pipeline.bloomWeight = 0.15; pipeline.bloomKernel = 64; pipeline.bloomScale = q.ssao ? 0.5 : 0.25;
+    pipeline.bloomEnabled = !q.lean; pipeline.bloomThreshold = 0.9; pipeline.bloomWeight = 0.15; pipeline.bloomKernel = 64; pipeline.bloomScale = q.ssao ? 0.5 : 0.25;
     pipeline.imageProcessingEnabled = true;
     const ip = pipeline.imageProcessing;
     ip.toneMappingEnabled = true; ip.toneMappingType = BABYLON.ImageProcessingConfiguration.TONEMAPPING_ACES;
@@ -929,7 +929,7 @@ async function buildGame(state) {
     builder.update(aim, camera.yaw, ctrl.x, ctrl.y, ctrl.z);
     builder.updateRing(aim); ui.crossBuild(builder.active ? (builder.cross || 'idle') : null);
     // outside build mode too: aim at something you built and pick it up with X
-    if (!builder.active) { if (playing && !game.held() && !pushCart) builder.hoverOnly(aim, ctrl.x, ctrl.y, ctrl.z); else builder.clearHover(); }
+    if (!builder.active) { if (playing && !game.held() && !pushCart) builder.hoverOnly(aim, ctrl.x, ctrl.y, ctrl.z, input.hitAction('pickup') || input.hitAction('move') ? undefined : dt); else builder.clearHover(); }
     if (builder.active) {
       marker.isVisible = false; ui.target('', null);
       const it = builder.selected();
@@ -1314,7 +1314,7 @@ async function buildGame(state) {
     else if (playing && ridePrio && input.hitAction('interact')) rideSrad(s.placed[liftI]);
     else if (playing && sradI >= 0 && input.hitAction('interact')) { ui.openSrad(game, s.placed[sradI], relockAfterClose, { up: ctrl.y < s.placed[sradI].ry - 1.2, go: () => rideSrad(s.placed[sradI]) }); input.unlock(); }
     else if (playing && tbmI >= 0 && input.hitAction('interact')) { ui.openTbm(game, s.placed[tbmI], relockAfterClose, () => slowWay(logi, s.placed[tbmI], isDe())); input.unlock(); }
-    else if (playing && genI >= 0 && s.placed[genI].t === 'generator' && input.hitAction('interact')) game.dispatch({ type: 'refuel', index: genI, buy: true });
+    else if (playing && genI >= 0 && s.placed[genI] && s.placed[genI].t === 'generator' && input.hitAction('interact')) game.dispatch({ type: 'refuel', index: genI, buy: true });
     else if (playing && callLift && input.hitAction('interact')) { builder.callLift(callLift.o, callLift.rel); sfx.click(); }
     else if (playing && ez && (input.hitAction('interact') || input.hitAction('action2'))) { /* bucket hoist: handled above */ }
     else if (playing && onLift && (input.hitAction('interact') || input.hitAction('action2'))) {

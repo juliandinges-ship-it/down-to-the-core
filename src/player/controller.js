@@ -1,9 +1,37 @@
 // Character movement against the voxel density field + simple building/tree colliders.
 // how far you can lift the wheelbarrow over a bank in front of you (lower edge at your hands; 0.5.248, before: 0.35)
 export const BARROW_LIFT = 0.8;
+// does the body of C touch one of these? (still: also count the ones kept in the map of squares)
+function hits(C, list, x, y, z, still) {
+  const r = C.radius;
+  for (const c of list) {
+    if (c.off || (c.still && !still)) continue;
+    if (c.seg) {
+      if (y > c.maxY || (c.minY !== undefined && y < c.minY)) continue;
+      if (c.under !== undefined && y + C.top() < c.under) continue; // fits underneath (e.g. crouching under a belt)
+      if (C.ignoreCol && C.ignoreCol.has(c)) continue;
+      const [ax, az, bx, bz] = c.seg, vx = bx - ax, vz = bz - az;
+      const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz)));
+      if (Math.hypot(x - ax - vx * t, z - az - vz * t) < c.r + r) return true;
+    } else if (c.obb) { // gedrehtes Rechteck (Geräte) mit Höhe
+      if (y > c.maxY || y + C.top() < c.minY) continue;
+      if (C.ignoreCol && C.ignoreCol.has(c)) continue;
+      const dx = x - c.x, dz = z - c.z, lx = dx * c.c - dz * c.s, lz = dx * c.s + dz * c.c;
+      const ex = Math.max(c.x0 - lx, 0, lx - c.x1), ez = Math.max(c.z0 - lz, 0, lz - c.z1);
+      if (ex * ex + ez * ez < r * r) return true;
+    } else if (c.r !== undefined) {
+      if (c.maxY !== undefined && (y > c.maxY || y + C.top() < c.minY)) continue; // Kreis mit Höhe (Geräte, Bäume)
+      if (C.ignoreCol && C.ignoreCol.has(c)) continue; if (Math.hypot(x - c.x, z - c.z) < c.r + r) return true; }
+    else if (x > c.minX - r && x < c.maxX + r && z > c.minZ - r && z < c.maxZ + r && y < c.maxY) return true;
+  }
+  return false;
+}
 export class Controller {
   constructor(grid, colliders) {
     this.grid = grid; this.col = colliders;
+    // trees and stones never move: they are kept in a map of 8 m squares, so only those next to you are compared (0.5.255)
+    this.still = new Map();
+    for (const c of colliders || []) if (c.r !== undefined && !c.seg && !c.obb && !c.prop && c.minY !== undefined) { c.still = true; for (let i = Math.floor((c.x - c.r - 1) / 8); i <= Math.floor((c.x + c.r + 1) / 8); i++) for (let j = Math.floor((c.z - c.r - 1) / 8); j <= Math.floor((c.z + c.r + 1) / 8); j++) { const k = i * 100003 + j, L = this.still.get(k); if (L) L.push(c); else this.still.set(k, [c]); } }
     this.x = 0; this.y = 0; this.z = 0; this.vx = 0; this.vy = 0; this.vz = 0;
     this.grounded = false; this.radius = 0.3; this.height = 1.8; this.crouch = false;
     this.fallSpeed = 0; this.maxStep = 0.5;
@@ -43,28 +71,8 @@ export class Controller {
     return n;
   }
   blockedColliders(x, y, z) {
-    const r = this.radius;
-    for (const c of this.col) {
-      if (c.off) continue;
-      if (c.seg) {
-        if (y > c.maxY || (c.minY !== undefined && y < c.minY)) continue;
-        if (c.under !== undefined && y + this.top() < c.under) continue; // fits underneath (e.g. crouching under a belt)
-        if (this.ignoreCol && this.ignoreCol.has(c)) continue;
-        const [ax, az, bx, bz] = c.seg, vx = bx - ax, vz = bz - az;
-        const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz)));
-        if (Math.hypot(x - ax - vx * t, z - az - vz * t) < c.r + r) return true;
-      } else if (c.obb) { // gedrehtes Rechteck (Geräte) mit Höhe
-        if (y > c.maxY || y + this.top() < c.minY) continue;
-        if (this.ignoreCol && this.ignoreCol.has(c)) continue;
-        const dx = x - c.x, dz = z - c.z, lx = dx * c.c - dz * c.s, lz = dx * c.s + dz * c.c;
-        const ex = Math.max(c.x0 - lx, 0, lx - c.x1), ez = Math.max(c.z0 - lz, 0, lz - c.z1);
-        if (ex * ex + ez * ez < r * r) return true;
-      } else if (c.r !== undefined) {
-        if (c.maxY !== undefined && (y > c.maxY || y + this.top() < c.minY)) continue; // Kreis mit Höhe (Geräte, Bäume)
-        if (this.ignoreCol && this.ignoreCol.has(c)) continue; if (Math.hypot(x - c.x, z - c.z) < c.r + r) return true; }
-      else if (x > c.minX - r && x < c.maxX + r && z > c.minZ - r && z < c.maxZ + r && y < c.maxY) return true;
-    }
-    return false;
+    const near = this.still && this.still.get(Math.floor(x / 8) * 100003 + Math.floor(z / 8));
+    return (!!near && hits(this, near, x, y, z, true)) || hits(this, this.col, x, y, z, false);
   }
   // Move horizontally; if a low ledge blocks, step up onto it (up to 0.5 m, like stairs).
   tryMove(nx, nz) {
@@ -73,7 +81,7 @@ export class Controller {
     if (this.blockedColliders(this.x, this.y, this.z)) { this.ignoreCol = new Set(this.col.filter((c) => (c.seg || c.obb || c.r !== undefined) && this.blockedColliders1(c, this.x, this.y, this.z))); }
     try { return this.tryMove0(nx, nz); } finally { this.ignoreCol = null; }
   }
-  blockedColliders1(c, x, y, z) { const keep = this.col; this.col = [c]; try { return this.blockedColliders(x, y, z); } finally { this.col = keep; } }
+  blockedColliders1(c, x, y, z) { return hits(this, [c], x, y, z, true); }
   tryMove0(nx, nz) {
     if (!this.blockedBody(nx, this.y, nz)) { this.x = nx; this.z = nz; return true; }
     // already scraping a wall: allow any move that does not push deeper into it

@@ -27,6 +27,14 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.255 – Leistung
+- Die ferne Landschaft hat 106.000 statt 460.000 Dreiecke: Je weiter weg, desto gröber, aber nur so weit, dass man es nicht sieht. Im Umkreis von 160 m bleibt alles wie bisher.
+- Steine und Bäume weit außerhalb der Schattenreichweite werden nicht mehr in die Schatten gerechnet, Farne nur noch in deiner Nähe gezeichnet. Insgesamt zeichnet das Spiel damit rund 45 % weniger Dreiecke.
+- Der Boden rechnet zwei Texturzugriffe weniger, wo kein Gras wächst (zum Beispiel unter Tage).
+- Stufe „Niedrig“: einfacherer Boden, kürzere Schattenweite, schlankere Büsche, kein Leuchtschein. Rund 55 % weniger Dreiecke als vorher.
+- Welche Maschine du ansiehst, wird zehnmal pro Sekunde bestimmt statt in jedem Bild (beim Druck auf X oder T sofort). Kollision mit Bäumen und Steinen nur noch in der Nähe, Aufzüge werden einmal je Rechenschritt gesucht.
+- Behoben: Wer mit X den zuletzt gebauten Generator (oder ein anderes Stromgerät) abbaute, löste einen Fehler im laufenden Bild aus.
+
 ### 0.5.254 – Steigende Preise und Verkaufen
 - Jedes weitere Stück derselben Maschine kostet 15 % mehr: Windrad 8.000, 9.200, 10.580, 12.170 € und so weiter. Gilt für Generator, Windrad, Solarmodul, Akku, Erdwärme, Öfen, Tunnelbagger und Schaufelradbagger. Band, Gleis, Leitern, Lampen und Verteiler behalten ihren Preis.
 - Verkaufen: Maschine abbauen (X), dann im Katalog „Verkaufen“. Du bekommst den Preis des letzten Stücks zurück, und der Preis sinkt wieder um eine Stufe.

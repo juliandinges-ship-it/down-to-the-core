@@ -487,8 +487,13 @@ export class Builder {
     }
   }
   // outside build mode: aim at objects in reach to pick them up with X
-  hoverOnly(aim, px, py, pz) { this.lastAim = aim; this.computeHover(aim, px, py, pz, 4.5, 0.7); this.markHover(); }
-  clearHover() { if (this.hoverIndex >= 0 || this.hoverObj) { this.hoverIndex = -1; this.markHover(); } }
+  // (dt given: ten times a second is enough – what you aim at is found among all models, that was a fifth of the whole calculation; 0.5.255)
+  hoverOnly(aim, px, py, pz, dt) {
+    this.lastAim = aim;
+    if (dt !== undefined) { const pl = this.game.s.placed, n = pl.length; this.hovT = (this.hovT || 0) - dt; if (this.hovT > 0 && n === this.hovN && (this.hoverIndex < 0 || pl[this.hoverIndex] === this.hovP)) return; this.hovT = 0.1; this.hovN = n; }
+    this.computeHover(aim, px, py, pz, 4.5, 0.7); this.markHover(); this.hovP = this.game.s.placed[this.hoverIndex];
+  }
+  clearHover() { this.hovT = 0; if (this.hoverIndex >= 0 || this.hoverObj) { this.hoverIndex = -1; this.markHover(); } }
   // outline around the object X would pick up
   markHover() {
     const o = this.hoverIndex >= 0 ? this.objs.find((q) => q.p === this.game.s.placed[this.hoverIndex]) : null;

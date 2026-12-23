@@ -79,6 +79,7 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
   const slope = (x, z) => { const e = 1; return Math.hypot(gen.height(x + e, z) - gen.height(x - e, z), gen.height(x, z + e) - gen.height(x, z - e)) / (2 * e); };
 
   // Thin instances: one draw call per source mesh instead of hundreds of instance objects (CPU-friendly).
+  const low = quality === 'niedrig';
   const thin = new Map();
   const mtx = new BABYLON.Matrix(), tq = new BABYLON.Quaternion(), tsc = new BABYLON.Vector3(), tps = new BABYLON.Vector3();
   const putThin = (src, x, y, z, sx, sy, sz, ry) => {
@@ -150,7 +151,7 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
     const detail = quality === 'ultra' ? 1.3 : quality === 'hoch' ? 1 : 0.7;
     const list = [1, 2, 3, 4].map((i) => buildPhotoTree(scene, tm, i, detail));
     for (const t of list) { addCaster(t.trunk); addCaster(t.crown); }
-    const bushes = [1, 2, 3].map((i) => { const b = buildPhotoBush(scene, tm, i, detail); if (quality === 'ultra') addCaster(b); return b; });
+    const bushes = [1, 2, 3].map((i) => { const b = buildPhotoBush(scene, tm, i, low ? 0.45 : detail); if (quality === 'ultra') addCaster(b); return b; });
     photo = { list, bushes, mats: tm };
   } catch (e) { console.warn('photo trees failed, using fallback', e); photo = null; }
   if (models) {
@@ -162,6 +163,10 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
     for (const t of templates) { t.trunk.isVisible = false; t.crown.isVisible = false; t.trunk.receiveShadows = t.crown.receiveShadows = true; addCaster(t.trunk); addCaster(t.crown); }
     decid = photo ? photo.list : templates.slice(0, 3); conif = templates.slice(3);
   }
+
+  // stones and trunks far outside the shadow range are drawn from a copy that is not put into the shadow map (0.5.255)
+  const quiet = new Map();
+  const noShadow = (src) => { let c = quiet.get(src); if (!c) { c = src.clone(src.name + 'Q'); if (!c) return src; if (c.makeGeometryUnique) c.makeGeometryUnique(); /* (the places of the copies are stored with the geometry) */ if (src.getLODLevels) for (const l of (c.getLODLevels ? c.getLODLevels() : []).slice()) c.removeLODLevel(l.mesh); c.receiveShadows = src.receiveShadows; c.hasVertexAlpha = src.hasVertexAlpha; c.isPickable = false; quiet.set(src, c); } return c; };
 
   const sway = [];
   const maxTrees = models ? (quality === 'ultra' ? 320 : quality === 'hoch' ? 220 : 140) : (quality === 'ultra' ? 520 : quality === 'hoch' ? 400 : 260);
@@ -180,7 +185,7 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
     const s = (photo && !conifer ? 0.95 + rnd() * 0.55 : (models ? 0.8 : 0.75) + rnd() * 0.6), ry = rnd() * 6.28;
     if (t.far) {
       // photo trees: full crown within ~150 m of the valley, light crown version further out
-      putThin(t.trunk, x, y - 0.1, z, s, s, s, ry);
+      putThin(dv < 150 ? t.trunk : noShadow(t.trunk), x, y - 0.1, z, s, s, s, ry);
       putThin(dv < 150 ? t.crown : t.far, x, y - 0.1, z, s, s, s, ry);
       colliders.push({ x, z, r: t.r * s, minY: y - 0.5, maxY: y + 8 }); count++;
       continue;
@@ -223,7 +228,7 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
     if (rnd() < 0.45) {
       if (dv < 30 && rnd() < 0.7) continue;
       const s = (dv > 60 ? 0.6 + rnd() * 2.2 : 0.25 + rnd() * 0.7) * rockK;
-      if (terrainMat) putThin(rockSrc[i % 3], x, y - s * 0.15, z, s, s * (0.7 + rnd() * 0.5), s * (0.8 + rnd() * 0.4), rnd() * 6.28);
+      if (terrainMat) putThin(dv < (low ? 45 : 130) ? rockSrc[i % 3] : noShadow(rockSrc[i % 3]), x, y - s * 0.15, z, s, s * (0.7 + rnd() * 0.5), s * (0.8 + rnd() * 0.4), rnd() * 6.28);
       else { const r = rockSrc[i % 3].createInstance('rock'); r.position.set(x, y - s * 0.15, z); r.scaling.set(s, s * (0.7 + rnd() * 0.5), s * (0.8 + rnd() * 0.4)); r.rotation.y = rnd() * 6.28; r.freezeWorldMatrix(); }
       if (s > 0.5 * rockK) colliders.push({ x, z, r: s * 0.8 / rockK, minY: y - 0.5, maxY: y + Math.max(1.7, s * 1.2) });
     } else {
@@ -252,7 +257,14 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
     }
   }
 
+  // ferns are hand-sized: only those around you are drawn (0.5.255; they shrink away at the edge like the grass does)
+  const FR = quality === 'ultra' ? 120 : quality === 'hoch' ? 75 : low ? 34 : 60, fern = photo && models && models.Fern_1 && thin.get(models.Fern_1) ? { mesh: models.Fern_1, all: new Float32Array(thin.get(models.Fern_1)) } : null;
   flushThin();
+  const rebuildFerns = (px, pz) => {
+    if (!fern) return; const A = fern.all, out = fern.buf || (fern.buf = new Float32Array(A.length)); let n = 0;
+    for (let i = 0; i < A.length; i += 16) { const d = Math.hypot(A[i + 12] - px, A[i + 14] - pz); if (d > FR) continue; const k = Math.min(1, 0.25 + (FR - d) / 10); for (let j = 0; j < 16; j++) out[n + j] = j < 12 ? A[i + j] * k : A[i + j]; n += 16; }
+    fern.mesh.isVisible = n > 0; if (n) { fern.mesh.thinInstanceSetBuffer('matrix', out.subarray(0, n), 16, false); fern.mesh.thinInstanceRefreshBoundingInfo(false); }
+  };
 
   // ---------- grass & flowers (thin instances) ----------
   // Grass: photo-scanned blades (Poly Haven "Grass Bermuda 01", CC0) cut from an atlas; painted blades as fallback.
@@ -386,6 +398,7 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
   const gq2 = new BABYLON.Quaternion(), gsc = new BABYLON.Vector3(), gps = new BABYLON.Vector3(), gm = new BABYLON.Matrix();
   let gcx = 1e9, gcz = 1e9, grassDirty = true;
   const rebuildGrass = (px, pz) => {
+    if (Math.abs(px - gcx) > 1 || Math.abs(pz - gcz) > 1) rebuildFerns(px, pz);
     gcx = px; gcz = pz; grassDirty = false;
     const counts = grassSets.map(() => 0);
     const i0 = Math.floor((px - GR) / CELL), i1 = Math.ceil((px + GR) / CELL), k0 = Math.floor((pz - GR) / CELL), k1 = Math.ceil((pz + GR) / CELL);
@@ -440,7 +453,7 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
   clouds.position.y = 420; clouds.material = cloudMat; clouds.isPickable = false; clouds.applyFog = false;
 
   const lightLimited = [...grassSets];
-  if (photo) { photo.mats.leaves.maxSimultaneousLights = 3; photo.mats.bark.maxSimultaneousLights = 3; for (const t of photo.list) lightLimited.push(t.trunk, t.crown, t.far); lightLimited.push(...photo.bushes); }
+  if (photo) { photo.mats.leaves.maxSimultaneousLights = 3; photo.mats.bark.maxSimultaneousLights = 3; for (const t of photo.list) lightLimited.push(t.trunk, t.crown, t.far); lightLimited.push(...photo.bushes); for (const t of photo.list) if (quiet.get(t.trunk)) lightLimited.push(quiet.get(t.trunk)); }
   return {
     lightLimited,
     grassDirty() { grassDirty = true; },

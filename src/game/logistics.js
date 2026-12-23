@@ -143,7 +143,8 @@ export function autoSell(game, load) {
 
 export class Logistics {
   // lifts(): [{ p, y (platform rel. to top), bottom, target, auto }]
-  constructor(game, lifts) { this.game = game; this.lifts = lifts; this.sellT = 0; this.passed = new WeakMap(); this.lastMove = new WeakMap(); this.flow = new Map();
+  constructor(game, lifts) { this.game = game; this.lifts = () => this._lifts || lifts(); // (looked up once per tick, 0.5.255)
+    this.sellT = 0; this.passed = new WeakMap(); this.lastMove = new WeakMap(); this.flow = new Map();
     this.clock = 0; this.way = new WeakMap(); // belt piece → what is on its way (see onTheWay)
     this.rolling = new Set(); this.fed = new Set(); } // belts whose load is still travelling / that got something this tick
 
@@ -383,8 +384,8 @@ export class Logistics {
 
   tick(dt) {
     const nodes = this.nodes();
-    this._ctx = this.noIndex ? null : this._index(nodes);
-    try { return this._tick(dt, nodes); } finally { this._ctx = null; }
+    this._ctx = this.noIndex ? null : this._index(nodes); this._lifts = this.lifts();
+    try { return this._tick(dt, nodes); } finally { this._ctx = null; this._lifts = null; }
   }
   _tick(dt, nodes) {
     const s = this.game.s;

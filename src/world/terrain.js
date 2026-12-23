@@ -5,6 +5,7 @@ import * as T from '../render/textures.js';
 import { canvasTexture } from '../render/materials.js';
 import { cutHoles, pitHoles } from './loch.js';
 import { seamStrip } from './naht.js';
+import { farMesh } from './ferne.js';
 import { TRI_GLSL, isGL2 } from '../render/spar.js';
 
 // Triplanar 4-layer splat (albedo + normal maps) injected into Babylon's PBR shader (material plugin).
@@ -15,8 +16,8 @@ const TRI_COMMON = `
 `;
 export const LAYER_SCALE = { grass: 0.36, soil: 0.45, rock: 0.32, clay: 0.42 };
 class TerrainPlugin extends BABYLON.MaterialPluginBase {
-  constructor(material, tex) {
-    super(material, 'DttcTerrain', 200, { DTTC_TERRAIN: false });
+  constructor(material, tex, low) {
+    super(material, 'DttcTerrain', 200, { DTTC_TERRAIN: false }); this.low = !!low;
     this.tex = tex;
     this._enable(true);
   }
@@ -38,7 +39,7 @@ class TerrainPlugin extends BABYLON.MaterialPluginBase {
   }
   getCustomCode(shaderType) {
     if (shaderType !== 'fragment') return null;
-    const S = LAYER_SCALE;
+    const S = LAYER_SCALE, low = this.low, nA = low ? 18 : 35, nB = low ? 32 : 60; // (how far the fine relief of the ground is worked out)
     return {
       CUSTOM_FRAGMENT_DEFINITIONS: TRI_COMMON + TRI_GLSL('dttc', isGL2()),
       CUSTOM_FRAGMENT_UPDATE_ALBEDO: `
@@ -51,8 +52,9 @@ class TerrainPlugin extends BABYLON.MaterialPluginBase {
           vec3 dC = vec3(0.0);
           float dDist0 = length(vPositionW - vEyePosition.xyz);
           float dNear = 1.0 - smoothstep(5.0, 24.0, dDist0);
-          float dPatch = dttcTri(dttcRock, vPositionW * 0.011 + vec3(0.3, 0.0, 0.7), dTw, 0.011).r * 0.6 + dttcTri(dttcClay, vPositionW * 0.037, dTw, 0.037).g * 0.4;
           if (dW.r > 0.001) {
+            // (only grass needs the patches: worked out here, bare rock and soil save the two lookups – 0.5.255)
+            float dPatch = dttcTri(dttcRock, vPositionW * 0.011 + vec3(0.3, 0.0, 0.7), dTw, 0.011).r * ${low ? '1.0' : '0.6 + dttcTri(dttcClay, vPositionW * 0.037, dTw, 0.037).g * 0.4'};
             // grass: two scales blended to hide tiling, slightly greener
             vec3 g1 = dttcTri(dttcGrass, vPositionW * ${S.grass.toFixed(3)}, dTw, ${S.grass.toFixed(3)});
             vec3 g2 = dttcTri(dttcGrass, vPositionW * ${(S.grass * 0.23).toFixed(3)}, dTw, ${(S.grass * 0.23).toFixed(3)});
@@ -91,7 +93,7 @@ class TerrainPlugin extends BABYLON.MaterialPluginBase {
         #if defined(DTTC_TERRAIN) && defined(VERTEXCOLOR)
         {
           float dDist = length(vPositionW - vEyePosition.xyz);
-          if (dDist < 60.0) {
+          if (dDist < ${nB.toFixed(1)}) {
             vec3 dN = normalize(vNormalW); vec3 dTw = dttcW(dN);
             vec4 dW = max(vColor, vec4(0.0));
             float dS = dW.r + dW.g + dW.b + dW.a + 0.0001;
@@ -101,7 +103,7 @@ class TerrainPlugin extends BABYLON.MaterialPluginBase {
             if (dW.b > 0.001) dB += dttcTriN(dttcRockN, vPositionW * ${S.rock.toFixed(3)}, dTw, dN, ${S.rock.toFixed(3)}) * dW.b;
             if (dW.a > 0.001) dB += dttcTriN(dttcClayN, vPositionW * ${S.clay.toFixed(3)}, dTw, dN, ${S.clay.toFixed(3)}) * dW.a;
             vec3 dNb = normalize(dB / dS);
-            float dFade = 1.0 - smoothstep(35.0, 60.0, dDist);
+            float dFade = 1.0 - smoothstep(${nA.toFixed(1)}, ${nB.toFixed(1)}, dDist);
             normalW = normalize(mix(normalW, dNb, 0.85 * dFade));
           }
         }
@@ -162,7 +164,8 @@ export class LampLightPlugin extends BABYLON.MaterialPluginBase {
 }
 
 export class TerrainRenderer {
-  constructor(scene, grid, gen, shadow) {
+  constructor(scene, grid, gen, shadow, low = false) {
+    this.low = low; // „Niedrig“: cheaper ground shader (0.5.255)
     this.scene = scene; this.grid = grid; this.gen = gen; this.shadow = shadow;
     this.meshes = new Map(); this.dirty = new Set();
     this.useTriplanar = !/[?&]notri/.test(location.search);
@@ -170,7 +173,7 @@ export class TerrainRenderer {
     const load = (name, fallback, linear) => {
       const tx = new BABYLON.Texture('assets/terrain/' + name + '.jpg', scene, false, true, BABYLON.Texture.TRILINEAR_SAMPLINGMODE, null,
         () => { console.warn('texture failed', name); this.tex[name.replace('_diff', '').replace('_nor', 'N')] = fallback(); });
-      tx.wrapU = tx.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE; tx.anisotropicFilteringLevel = 8;
+      tx.wrapU = tx.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE; tx.anisotropicFilteringLevel = low ? 3 : 8;
       if (linear) tx.gammaSpace = false;
       return tx;
     };
@@ -191,7 +194,7 @@ export class TerrainRenderer {
     m.albedoColor = new BABYLON.Color3(1, 1, 1);
     m.backFaceCulling = false;
     m.maxSimultaneousLights = 8;
-    if (tri) { m.dttc = new TerrainPlugin(m, this.tex); this.plugin = m.dttc; }
+    if (tri) { m.dttc = new TerrainPlugin(m, this.tex, this.low); this.plugin = m.dttc; }
     return m;
   }
 
@@ -286,47 +289,28 @@ export class TerrainRenderer {
 
   // Large static heightfield around the diggable region (mountains, hills, lake shore).
   buildFar() {
-    const size = 2400, sub = 480, gen = this.gen;
-    const ground = BABYLON.MeshBuilder.CreateGround('farTerrain', { width: size, height: size, subdivisions: sub, updatable: true }, this.scene);
-    let pos = ground.getVerticesData(BABYLON.VertexBuffer.PositionKind);
-    const x0 = REGION.x0, x1 = REGION.x0 + REGION.size, z0 = REGION.z0, z1 = REGION.z0 + REGION.size;
-    for (let i = 0; i < pos.length; i += 3) {
-      const x = pos[i], z = pos[i + 2];
-      const inside = x > x0 + 0.01 && x < x1 - 0.01 && z > z0 + 0.01 && z < z1 - 0.01;
-      pos[i + 1] = inside ? -3100 : gen.height(x, z);
-    }
-    // cut a hole where the diggable block is (its vertices were marked by y = -3100)
-    const idx0 = ground.getIndices(), keep = [];
-    for (let t = 0; t < idx0.length; t += 3) {
-      const a = idx0[t], b = idx0[t + 1], c = idx0[t + 2];
-      if (pos[a * 3 + 1] < -3000 || pos[b * 3 + 1] < -3000 || pos[c * 3 + 1] < -3000) continue;
-      keep.push(a, b, c);
-    }
-    { const h = cutHoles(pos, keep, pitHoles()); pos = h.pos; keep.length = 0; for (const i of h.idx) keep.push(i); } // shaft of the Annahme
-    // close the gap between this landscape and the diggable block (same winding as the landscape's own triangles)
-    const [p, q, r] = keep, up = Math.sign((pos[q * 3 + 2] - pos[p * 3 + 2]) * (pos[r * 3] - pos[p * 3]) - (pos[q * 3] - pos[p * 3]) * (pos[r * 3 + 2] - pos[p * 3 + 2]));
-    const seam = seamStrip(REGION, (x, z) => gen.height(x, z), up), first = pos.length / 3, all = new Float32Array(pos.length + seam.pos.length);
-    all.set(pos); all.set(seam.pos, pos.length);
-    const uv0 = ground.getVerticesData(BABYLON.VertexBuffer.UVKind), uv = new Float32Array(all.length / 3 * 2); if (uv0) uv.set(uv0);
-    const vd = new BABYLON.VertexData(); vd.positions = all; vd.indices = keep.concat(seam.ind.map((i) => i + first)); vd.uvs = uv; vd.applyToMesh(ground, true);
-    pos = all;
-    const idx = ground.getIndices();
-    const nor = new Float32Array(pos.length);
-    BABYLON.VertexData.ComputeNormals(pos, idx, nor);
-    const w = new Float32Array(pos.length / 3 * 4);
-    for (let i = 0, v = 0; i < pos.length; i += 3, v += 4) {
-      const ww = gen.vertexWeights(pos[i], pos[i + 1], pos[i + 2], nor[i], nor[i + 1], nor[i + 2], pos[i + 1]);
-      w[v] = ww[0]; w[v + 1] = ww[1]; w[v + 2] = ww[2]; w[v + 3] = ww[3];
-    }
-    ground.updateVerticesData(BABYLON.VertexBuffer.PositionKind, pos);
-    ground.setVerticesData(BABYLON.VertexBuffer.NormalKind, nor, true);
-    ground.setVerticesData(BABYLON.VertexBuffer.ColorKind, this.colorsFor(w), true);
-    ground.hasVertexAlpha = false;
-    ground.refreshBoundingInfo();
-    ground.material = this.mat; ground.receiveShadows = true; ground.isPickable = false;
-    ground.freezeWorldMatrix();
-    this.far = ground;
-    this.farWeights = w;
+    const gen = this.gen, F = farMesh((x, z) => gen.height(x, z), REGION);
+    // which way round the landscape's own triangles are wound (the seam strip uses the same)
+    const P0 = F.parts[0], [p, q, r] = P0.idx, X = (i) => P0.pos[i * 3], Z = (i) => P0.pos[i * 3 + 2], up = Math.sign((Z(q) - Z(p)) * (X(r) - X(p)) - (X(q) - X(p)) * (Z(r) - Z(p)));
+    // close the gap between this landscape and the diggable block
+    const seam = seamStrip(REGION, (x, z) => gen.height(x, z), up);
+    this.fars = F.parts.map((part, k) => {
+      const cut = cutHoles(part.pos, part.idx, pitHoles()), pos = Array.from(cut.pos), idx = Array.from(cut.idx), map = new Map(); // (shaft of the Annahme)
+      for (let t = 0; t < seam.ind.length; t += 3) {
+        const v = [seam.ind[t], seam.ind[t + 1], seam.ind[t + 2]], cx = v.reduce((n, i) => n + seam.pos[i * 3], 0), cz = v.reduce((n, i) => n + seam.pos[i * 3 + 2], 0);
+        if ((cz >= 0 ? 2 : 0) + (cx >= 0 ? 1 : 0) !== k) continue;
+        for (const i of v) { let j = map.get(i); if (j === undefined) { j = pos.length / 3; map.set(i, j); pos.push(seam.pos[i * 3], seam.pos[i * 3 + 1], seam.pos[i * 3 + 2]); } idx.push(j); }
+      }
+      const n = pos.length / 3, nor = new Float32Array(n * 3), w = new Float32Array(n * 4);
+      for (let i = 0; i < n; i++) {
+        const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2], m = F.normal(x, z), ww = gen.vertexWeights(x, y, z, m[0], m[1], m[2], y);
+        nor.set(m, i * 3); w[i * 4] = ww[0]; w[i * 4 + 1] = ww[1]; w[i * 4 + 2] = ww[2]; w[i * 4 + 3] = ww[3];
+      }
+      const mesh = new BABYLON.Mesh('farTerrain' + k, this.scene), vd = new BABYLON.VertexData();
+      vd.positions = new Float32Array(pos); vd.normals = nor; vd.indices = idx; vd.colors = this.colorsFor(w); vd.applyToMesh(mesh, true);
+      mesh.hasVertexAlpha = false; mesh.refreshBoundingInfo(); mesh.material = this.mat; mesh.receiveShadows = true; mesh.isPickable = false; mesh.freezeWorldMatrix(); mesh.farWeights = w;
+      return mesh;
+    });
   }
 
   // If the injected shader failed to compile, fall back to plain vertex colours.
@@ -341,8 +325,7 @@ export class TerrainRenderer {
     this.useTriplanar = false;
     this.mat = this.makeMaterial(false);
     if (this.chunkData) for (const k of this.chunkData.keys()) this.dirty.add(k);
-    this.far.material = this.mat;
-    this.far.setVerticesData(BABYLON.VertexBuffer.ColorKind, this.colorsFor(this.farWeights), true);
+    for (const f of this.fars) { f.material = this.mat; f.setVerticesData(BABYLON.VertexBuffer.ColorKind, this.colorsFor(f.farWeights), true); }
     this.fellBack = true;
   }
 }
