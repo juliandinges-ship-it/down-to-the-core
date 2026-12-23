@@ -38,6 +38,9 @@ export function slowWay(logi, p, de) {
   return p.state === 'full' ? (de ? 'Förderweg staut sich' : 'the way out is jammed') : '';
 }
 
+// ---- sieve: nothing at the chute, the rock (most of the money) is thrown away (0.5.273) ----
+export const sieveWaste = (p) => p.side === null && (p.sieved || 0) > 1;
+
 // ---- pump, fan, furnace: one line → { txt, bad } or null ----
 export function hintFor(game, logi, p, de) {
   const kw = DEMAND[p.t];

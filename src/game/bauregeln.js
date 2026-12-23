@@ -16,7 +16,8 @@ const SMALL = new Set(['leiter', 'grubenlampe']); // fit in anywhere (only not i
 // no belt may run into or over these … (not the silo: a belt may leave it at any angle, also past a post)
 const PASSIVE = new Set(['akku', 'solar', 'geothermie', 'windrad', 'strommast', 'verteiler', 'pumpe', 'luefter', 'baustrahler']);
 // … and these take belts at their openings, but no belt runs right through them
-const THROUGH = new Set(['ofen1', 'ofen2', 'ofen3', 'brecher', 'generator']);
+const SHUT = ['ofen1', 'ofen2', 'ofen3', 'brecher', 'generator'];
+export const THROUGH = new Set([...SHUT, 'sieb', 'teiler', 'sortierer2', 'sortierer3']); // (the last four since 0.5.273: a belt from the front ran out through the outlet; they may still be put over a belt that lies there)
 
 // ---- shapes: circles { x, z, r } and turned rectangles { x, z, c, s, x0, x1, z0, z1 }, each with a height range y0 … y1 ----
 const corners = (f) => [[f.x0, f.z0], [f.x1, f.z0], [f.x1, f.z1], [f.x0, f.z1]].map(([a, b]) => [f.x + a * f.c + b * f.s, f.z - a * f.s + b * f.c]);
@@ -99,7 +100,7 @@ export function buildClash(p, placed, { shafts = [], skip = null, more = [] } = 
   for (const q of placed) {
     if (q === skip || q === p) continue;
     const [qx, qz] = place(q), d = Math.hypot(qx - px, qz - pz);
-    if (q.t === 'band') { if (d < (q.len || 2) / 2 + far(p) + 0.5 && (PASSIVE.has(p.t) || THROUGH.has(p.t))) { belts = belts || placed.filter((o) => o.t === 'band'); if (beltThrough(q, p, belts)) return { reason: 'overlap', by: q }; } continue; }
+    if (q.t === 'band') { if (d < (q.len || 2) / 2 + far(p) + 0.5 && (PASSIVE.has(p.t) || SHUT.includes(p.t))) { belts = belts || placed.filter((o) => o.t === 'band'); if (beltThrough(q, p, belts)) return { reason: 'overlap', by: q }; } continue; }
     if (d > far(p) + far(q) || !solid(q)) continue;
     const other = bodyOf(q), rear = p.t === 'bagger' && PASSIVE.has(q.t) ? rearOf(p) : q.t === 'bagger' && PASSIVE.has(p.t) ? rearOf(q) : null;
     if (body.some((f) => other.some((g) => shapesHit(f, g, f.r === undefined && g.r === undefined ? GAP : SLACK))) || (rear && (rear.of === p ? other : body).some((f) => shapesHit(f, rear)))) return { reason: 'overlap', by: q };

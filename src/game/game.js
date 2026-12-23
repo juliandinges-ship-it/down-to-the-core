@@ -47,7 +47,7 @@ export function newState(seed, name) {
     skills: { kraft: 0, ausdauer: 0, tragkraft: 0, laufen: 0, handel: 0, grabtempo: 0, zaehigkeit: 0, erzgespuer: 0, technik: 0, geologe: 0 },
     carry: {}, stamina: 100, health: 100,
     digs: [], shafts: [], stats: { dugKg: 0, soldKg: 0, earned: 0, maxDepth: 0, beltPit: 0, beltKg: 0 },
-    tutorial: { enabled: true, step: 0 }, goal: 0, goalVer: 4, goalDone: [], heads: 1, coalKg: 0,
+    tutorial: { enabled: true, step: 0 }, goal: 0, goalVer: 5, goalDone: [], heads: 1, coalKg: 0,
     pos: null, yaw: 0, created: Date.now(),
     meta: { shards: 0, runs: 1, perks: {}, best: { depth: 0, earned: 0 }, ach: {}, finds: {}, wert: {} },   // survives a restart with bonus
     bays: {}, bayMats: [...BAY_START], orders: [], orderDay: 0, nextOrder: 1, known: {},   // known: building pieces ever owned
@@ -98,10 +98,12 @@ const HEAVY_REFUND = 60;     // per metre: price of the former heavy-duty belt (
 const PROP_REFUND = 6;       // price of the former timber prop
 const GOALS_V2 = ['dig2', 'sell1', 'upgrade1', 'depth5', 'belt', 'pit', 'pick', 'depth35', 'depth80', 'hammer', 'depth150', 'pump', 'depth450', 'depth1000', 'tbm', 'core']; // order from 0.5.203 to 0.5.248
 const GOALS_V3 = ['dig2', 'sell1', 'upgrade1', 'skill1', 'bucket2', 'trowel', 'sold200', 'barrow', 'build1', 'belt', 'belt1000', 'pick', 'lift', 'depth35', 'depth80', 'power', 'sieve', 'hammer', 'motor', 'depth150', 'furnace', 'pump', 'depth450', 'srad', 'depth1000', 'tbm', 'sole', 'core']; // order from 0.5.249 to 0.5.252
+const GOALS_V4 = ['dig2', 'sell1', 'upgrade1', 'skill1', 'bucket2', 'trowel', 'sold200', 'barrow', 'build1', 'belt', 'belt1000', 'pick', 'lift', 'depth35', 'depth80', 'power', 'sieve', 'hammer', 'motor', 'depth150', 'furnace', 'srad', 'winch', 'pump', 'depth250', 'tbm', 'sole', 'depth450', 'head2', 'depth1000', 'head3', 'depth2000', 'head4', 'core']; // order from 0.5.253 to 0.5.272
 export function normalizeState(s) {
-  const goalsOld = (s.goalVer || 0) < 4;      // saved before the last goals rework (0.5.203: version 2, 0.5.249: version 3, 0.5.253: version 4)
+  const goalsOld = (s.goalVer || 0) < 5;      // saved before the last goals rework (0.5.203: version 2, 0.5.249: version 3, 0.5.253: version 4, 0.5.273: version 5)
   const headsOld = s.heads === undefined;     // saved before the boring heads (0.5.253)
-  const goalWas = s.goalVer === 2 || s.goalVer === 3 ? (s.goalVer === 2 ? GOALS_V2 : GOALS_V3).slice(0, s.goal || 0).concat(s.goalDone || []) : [];
+  const goalList = { 2: GOALS_V2, 3: GOALS_V3, 4: GOALS_V4 }[s.goalVer], goalWas = goalList ? goalList.slice(0, s.goal || 0).concat(s.goalDone || []) : [];
+  if (goalWas.includes('barrow')) goalWas.push('sold500'); if (goalWas.includes('sieve')) goalWas.push('hopper'); // new in 0.5.273, in places already passed
   const d = newState(s.seed, s.name);
   // before 0.5.82 belts and tracks were bought as 2 m pieces (curves: 90°, r = 2 m) – now the stock is in metres
   if (s.metres === undefined && s.items) {
@@ -148,7 +150,8 @@ export function normalizeState(s) {
   // 0.5.249: more and smaller goals; whoever already had the belt goal is not sent back to the first steps
   if (goalsOld) {
     const had = new Set(goalWas), belt = GOALS.findIndex((g) => g.id === 'belt'), past = had.has('belt') || GOALS[belt].check(s);
-    s.goalDone = GOALS.filter((g, i) => had.has(g.id) || (past && i <= belt) || g.check(s)).map((g) => g.id); s.goal = 0; s.goalVer = 4;
+    s.goalDone = GOALS.filter((g, i) => had.has(g.id) || (past && i <= belt) || g.check(s)).map((g) => g.id); s.goal = 0; s.goalVer = 5;
+    const gift = GOALS.find((g) => g.id === 'build1'); if (had.has('build1') && !past) for (const id in gift.gift) s.items[id] = r1((s.items[id] || 0) + gift.gift[id]); // about to build the first belt: the free metres are not missed
     while (s.goal < GOALS.length && s.goalDone.includes(GOALS[s.goal].id)) s.goal++;
   }
   if (!s.goalDone) s.goalDone = [];
@@ -338,6 +341,7 @@ export class Game {
         this.carveShaft(sh, p.y - 0.7, p.y + 0.3);
         this.settleHeapsAt(p.x, by, p.z, SCHACHT.R);
         p.load[mat] = r3((p.load[mat] || 0) + 54);
+        s.stats.dugKg = r3((s.stats.dugKg || 0) + 54);
         this.findRoll(54, (p.oy ?? p.y) - by, 'tbm');
         if (!s.stats.found) s.stats.found = {};
         if (!s.stats.found[mat]) { s.stats.found[mat] = 1; this.emit({ type: 'found', mat }); }
@@ -735,14 +739,18 @@ export class Game {
         if (s.money < it.price) return this.fail('money');
         s.money = Math.round((s.money - it.price) * 100) / 100;
         owned.push(it.id);
+        let swapped = null;
         if (cmd.type === 'buyTool') s.tool = it.id;
         else {
+          // 0.5.273: an empty smaller bucket in your hand makes room for the bigger one
+          const h = this.held(), swap = h && !this.isBarrow(h) && !it.barrow && this.capOf(h) < it.cap && this.loadOf(h.load) < 0.01;
+          if (swap) { Object.assign(h, { where: 'world', x: cmd.deliver?.x ?? 0, y: cmd.deliver?.y ?? null, z: cmd.deliver?.z ?? 0, yaw: cmd.deliver?.yaw ?? 0 }); s.held = null; swapped = h.id; }
           const c = { uid: s.nextUid++, id: it.id, where: s.held ? 'world' : 'hand', x: cmd.deliver?.x ?? 0, y: cmd.deliver?.y ?? null, z: cmd.deliver?.z ?? 0, yaw: cmd.deliver?.yaw ?? 0, load: {} };
           s.conts.push(c); if (!s.held) s.held = c.uid;
         }
         this.tutorialCheck();
         this.emit({ type: 'bought', id: it.id });
-        return { ok: true };
+        return { ok: true, swapped };
       }
       case 'buyToolUp': {
         if (!this.isOpen()) return this.fail('closed');
@@ -1155,6 +1163,7 @@ export class Game {
       s.goal++;
       if ((s.goalDone || []).includes(g.id)) continue;      // already done before the rework: no reward, no message
       if (g.reward) s.money = Math.round((s.money + g.reward) * 100) / 100;
+      for (const id in g.gift || {}) { s.items[id] = r1((s.items[id] || 0) + g.gift[id]); if (!s.known) s.known = {}; s.known[id] = 1; } // (metres of belt as a present)
       this.emit({ type: 'goal', goal: g, next: GOALS[s.goal] || null });
     }
   }

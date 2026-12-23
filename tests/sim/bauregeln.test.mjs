@@ -29,7 +29,8 @@ for (const t of ['ofen1', 'ofen2', 'ofen3', 'brecher']) { const D = at(t, 0, 0),
   check(why(D, [...line(0, P.in.z - 6, P.in.z), ...line(0, P.out.z, P.out.z + 6)]) === 'frei' && why(D, line(0, -6, 6)) === 'overlap', `${t}: auf ein durchgehendes Band stellen geht nicht, zwischen zwei Bänder schon`); }
 { const G = at('generator', 0, 0); check(lay(line(0, -6.8, -0.8), G) === 'frei' && lay(line(0.1, -6, 6), G) === 'overlap', 'Generator: Kohleband ja, hindurch nein'); }
 for (const t of ['akku', 'pumpe', 'verteiler', 'strommast', 'solar']) check(lay(line(0, -6, 6), at(t, 0, 0)) === 'overlap' && lay(line(1.5, -6, 6), at(t, 0, 0)) === 'frei', `${t}: Band daneben ja, hindurch nein`);
-for (const t of ['trichter', 'lager', 'zusammen', 'teiler']) check(lay(line(0, -6, 6), at(t, 0, 0)) === 'frei', `${t}: steht wie bisher am oder über dem Band`);
+for (const t of ['sieb', 'teiler', 'sortierer2', 'sortierer3']) check(lay(line(0, -6, 6), at(t, 0, 0)) === 'overlap' && why(at(t, 0, 0), line(0, -6, 6)) === 'frei', `${t}: kein Band mitten hindurch (0.5.273), über ein liegendes Band stellen geht wie bisher`);
+for (const t of ['trichter', 'lager', 'zusammen']) check(lay(line(0, -6, 6), at(t, 0, 0)) === 'frei', `${t}: steht wie bisher am oder über dem Band`);
 check(lay([at('band', 0, 0, { len: 12 })], at('generator', 0.1, 1.3)) === 'overlap', 'auch lange Bandstücke laufen durch keine Maschine');
 { const b = []; for (let i = 0; i < 4; i++) b.push(at('band', (i * 2 + 1) * 0.707, (i * 2 + 1) * 0.707, { yaw: Math.PI / 4, len: 2 })); check(lay(b, at('lager', 0, 0)) === 'frei', 'vom Silo geht ein Band in jede Richtung weg, auch schräg'); }
 // --- Sperrzonen

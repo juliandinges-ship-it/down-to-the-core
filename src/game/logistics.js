@@ -14,7 +14,7 @@ export const LOGI = {
   mul: 1,           // belt motors of the running game (set every tick): a stronger belt also carries a thicker layer
   beltRate: 15,     // kg/s a belt moves
   sieveRate: 18,    // kg/s a sieve processes
-  crushRate: 12,    // kg/s a stone crusher processes
+  crushRate: 15,    // kg/s a stone crusher processes (as much as a belt brings, 0.5.273)
   steilRate: 12,    // kg/s a steep (cleated) belt moves
   junctionRate: 60, // kg/s a merger / splitter passes (× belt motors, like the belts)
   becherRate: 22,   // kg/s a bucket elevator lifts (needs power)
@@ -106,9 +106,10 @@ export const BECHER_PICK = { reach: 3.0 };
 export const MACHINES = new Set(['brecher', 'sortierer2', 'sortierer3', 'becherwerk']);
 // stone crusher: what it gets out of a host rock (share of the mass); loose soil becomes gravel
 export const CRUSH = {
-  schiefer: [['kohle', 0.04]], kalkstein: [['kupfererz', 0.03]], erzgestein: [['eisenerz', 0.06], ['zinnerz', 0.02]],
-  quarzgestein: [['quarz', 0.06], ['silbererz', 0.01]], granit: [['golderz', 0.01]], basalt: [['schwefel', 0.03], ['obsidian', 0.015]],
-  mantelgestein: [['platin', 0.005]], kernschlacke: [['magmakristall', 0.005]],
+  // (0.5.273: richer, a crusher in the line is worth about 10 to 20 % in every rock)
+  sandstein: [['quarz', 0.012]], schiefer: [['kohle', 0.15]], kalkstein: [['kupfererz', 0.08]], erzgestein: [['eisenerz', 0.12], ['zinnerz', 0.04]],
+  quarzgestein: [['quarz', 0.08], ['silbererz', 0.02]], granit: [['golderz', 0.015]], basalt: [['schwefel', 0.05], ['obsidian', 0.03]],
+  mantelgestein: [['platin', 0.01]], kernschlacke: [['magmakristall', 0.007]],
 };
 export const TO_GRAVEL = new Set(['erde', 'lehm', 'sand', 'kies']);
 export function crush(load) {
@@ -524,7 +525,7 @@ export class Logistics {
     let best = null;
     const outs = this.nodes().map((q) => ports(q).out).filter(Boolean);
     // track pieces ending next to the shaft: carts are tipped onto the platform there
-    for (const q of this.game.s.placed) if (q.t === 'gleis' || q.t === 'gleis_kurve') for (const sv of [0, q.t === 'gleis' ? 2 : Math.PI]) {
+    for (const q of this.game.s.placed) if (q.t === 'gleis' || q.t === 'gleis_kurve') for (const sv of [0, railLen(q)]) { // (both ends of the piece, however long it is; 0.5.273)
       const P = railPoint(q, sv); if (Math.hypot(L.p.x - P.x, L.p.z - P.z) < 2.6) outs.push({ x: L.p.x, y: P.y, z: L.p.z });
     }
     for (const o of outs) {

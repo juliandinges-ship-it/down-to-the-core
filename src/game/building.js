@@ -33,6 +33,7 @@ import { ports, capOf, PIT_REACH, PIT_DOCK, HOPPER_REACH, HOPPER_DOCK, MERGE_REA
 const LIFT_EDGE = 1.15; // a belt leaving a lift top starts this far from the shaft centre
 import { PLACEABLES as PL_ALL } from '../data/catalog.js';
 import { PortView, PORT_COL } from '../render/portview.js';
+import { makeSigns } from '../render/schilder.js';
 import { M } from '../render/materials.js';
 const STATIC_TYPES = new Set(['band', 'becherwerk', 'trichter', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3', 'pumpe', 'generator', 'verteiler', 'strommast', 'akku', 'geothermie', 'leiter', 'grubenlampe']); // (baustrahler not: its light hangs on the lamp head part)
 // flat or small pieces: no shadow (each caster is drawn once more per shadow cascade)
@@ -1100,6 +1101,7 @@ export class Builder {
   }
   // follow the boring machines down their holes, spin the cutter head while running
   // lift, lamps, railing of all shafts; railing, cage and gates are solid
+  syncSigns(dt, px, py, pz) { if (this.scene) { this.signs = this.signs || makeSigns(this.scene); this.signs.sync(dt, this.game.s.placed, px, py, pz); } }
   syncShafts(px, py, pz) {
     const list = this.game.s.shafts || [];
     if (this.scene) { this.shaftLayer = this.shaftLayer || makeShaftLayer(this.scene); this.shaftLayer.sync(list, px, py, pz); }

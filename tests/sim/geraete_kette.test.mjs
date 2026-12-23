@@ -79,7 +79,7 @@ check(Z.load && loadSum(Z.load) < 1, 'Zusammenführer hat beide Ströme durchgel
 const zinnIn = ofen1.load.zinnerz || 0;
 check(Math.abs((smelted.kupferbarren || 0) - 80) < 1e-6, 'Ofen 1: 100 kg Kupfererz → 80 kg Kupferbarren (' + (smelted.kupferbarren || 0) + ' kg geschmolzen)');
 check(Math.abs(zinnIn - 60) < 1e-6, 'Zinnerz aus dem zweiten Trichter kam über den Zusammenführer im Ofen 1 an (' + zinnIn + ' kg Erz, zu wenig für eine Charge)');
-const eisen = (smelted.eisenbarren || 0) / 0.8, eisenRest = ofen2.load.eisenerz || 0, crushed = 0.06 * (280 + ore);
+const eisen = (smelted.eisenbarren || 0) / 0.8, eisenRest = ofen2.load.eisenerz || 0, crushed = 0.12 * (280 + ore);
 check(Math.abs(eisen + eisenRest - crushed) < 1 && eisen >= 100, `Brecher → Sortieranlage → Ofen 2: ${crushed.toFixed(0)} kg Eisenerz aus dem Gestein, ${eisen.toFixed(0)} kg geschmolzen, ${eisenRest.toFixed(1)} kg warten auf die nächste Charge`);
 check(bars(ofen1).length === 0 && bars(ofen2).length === 0, 'fertige Barren laufen sofort aufs Band zur Annahme (nichts bleibt im Ofen)');
 const nonOre = ['erzgestein', 'schotter'].filter((m) => (ofen1.load[m] || 0) + (ofen2.load[m] || 0) > 0);

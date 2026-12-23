@@ -51,7 +51,9 @@ import { BARROW } from './render/models.js';
 const PLACEABLE_NAME = (id) => PLACEABLES.find((x) => x.id === id).name;
 import { OreScan, SCAN } from './render/scan.js';
 import { collectIssues, gridSummary } from './game/overview.js';
-import { hintFor, slowWay, powerWhy, soleWarn } from './game/hinweise.js';
+import { hintFor, slowWay, powerWhy, soleWarn, sieveWaste } from './game/hinweise.js';
+import { THROUGH } from './game/bauregeln.js';
+import { ringScale } from './render/markierung.js';
 import { DEMAND } from './game/power.js';
 import { makeStopWatch } from './game/meldung.js';
 import { TIPS } from './data/tips.js';
@@ -452,7 +454,7 @@ async function buildGame(state) {
     if (ev.type === 'fundSold') { ui.toast(`${t('fundSold')}: ${ev.n} → ${eur(ev.sum)}`, 'good'); sfx.coins(); }
     if (ev.type === 'ach') { ui.toast(`🏆 ${t('achDone')}: ${ev.ach.name[settings.lang === 'en' ? 'en' : 'de']}${ev.ach.money ? ' · +' + eur(ev.ach.money) : ''}${ev.ach.shards ? ' · +' + ev.ach.shards + ' ' + t('shards') : ''}`, 'good'); sfx.achievement(); }
     if (ev.type === 'goal' && ev.next && ev.next.id === 'belt') wantTip('erstesband');
-    if (ev.type === 'goal') { ui.toast(`✓ ${t('goalDone')}${ev.goal.reward ? ' · +' + eur(ev.goal.reward) : ''}`, 'good'); sfx.coins(); }
+    if (ev.type === 'goal') { ui.toast(`✓ ${t('goalDone')}${ev.goal.reward ? ' · +' + eur(ev.goal.reward) : ''}${ev.goal.gift ? ' · ' + t('giftBelt').replace('{n}', ev.goal.gift.band) : ''}`, 'good'); sfx.coins(); }
   });
   const builder = new Builder(scene, grid, game, colliders); builder.sunOn = () => sun.shadowEnabled !== false;
   builder.onTrackChange = () => nature.grassDirty && nature.grassDirty(); // no grass through new ballast, grass back after removing track
@@ -472,13 +474,13 @@ async function buildGame(state) {
     for (const o of builder.lifts()) {
       const L = o.lift; if (!L.p.load) L.p.load = {};
       if (L.target !== null) continue;
-      T.push({ x: L.p.x, y: L.p.y + L.y, z: L.p.z, r: 1.9, load: L.p.load, cap: logi.liftCap(L), fed: () => { L.fedAt = L.y; L.lastFeed = 0; } });
+      T.push({ x: L.p.x, y: L.p.y + L.y, z: L.p.z, r: 2.9, load: L.p.load, cap: logi.liftCap(L), fed: () => { L.fedAt = L.y; L.lastFeed = 0; } });
     }
     return T;
   }, (near) => logi.feeders(near));
   builder.rails = rails; builder.logi = logi;
   const nameOf = (p) => { const it = PLACEABLES.find((x) => x.id === (p.big ? 'lore_gross' : p.el ? 'elektrokran' : p.steil ? 'steilband' : p.t)); return it ? tn(it.name) : ''; };
-  const buildWhy = () => { const b = builder.blockBy, it = b && PLACEABLES.find((x) => x.id === (b.big ? 'lore_gross' : b.el ? 'elektrokran' : b.steil ? 'steilband' : b.t)); return (t('fail_' + builder.reason) || '').replace('{what}', it ? tn(it.name) : t('somethingThere')); };
+  const buildWhy = () => { const b = builder.blockBy, it = b && PLACEABLES.find((x) => x.id === (b.big ? 'lore_gross' : b.el ? 'elektrokran' : b.steil ? 'steilband' : b.t)); return (t('fail_' + (builder.reason === 'overlap' && b && builder.route && ['band', 'steilband'].includes(builder.selId) && THROUGH.has(b.t) ? 'beltThrough' : builder.reason)) || '').replace('{what}', it ? tn(it.name) : t('somethingThere')); };
   let pushCart = null, pushPrev = null, cullT = 0;
   let eimerCmd = { o: null, dir: 0 }, eimerHoldE = 0, eimerHoldQ = 0, eimerSnd = 0, eimerSticky = null; // bucket hoist: what the player is cranking right now
   const meter = new Meter(), resol = new Resolution((QUALITY[settings.quality] || QUALITY.hoch).scale()); // 0.5.258: running measurement + dynamic resolution
@@ -574,7 +576,7 @@ async function buildGame(state) {
       cmd.deliver = { x: D.x - 1.6, y: null, z: D.z + off(state), yaw: -Math.PI / 2 };
       const before = state.held;
       const r = game.dispatch(cmd);
-      if (r.ok && before) { const c = CONTAINERS.find((x) => x.id === cmd.id); ui.toast(`${tn(c.name)} ${t('delivered')}`, 'good'); }
+      if (r.ok && before) { const c = CONTAINERS.find((x) => x.id === (r.swapped || cmd.id)); ui.toast(`${tn(c.name)} ${t('delivered')}`, 'good'); }
     } else if (cmd.type === 'sell') game.dispatch({ ...cmd, near: scaleNear() });
     else game.dispatch(cmd);
     ui.refresh();
@@ -825,7 +827,7 @@ async function buildGame(state) {
     wasClimbing = !!climb;
     game.player.x = ctrl.x; game.player.y = ctrl.y; game.player.z = ctrl.z;
     if (playing || !ui.isOpen()) game.powerTick(dt);
-    builder.syncPower(dt, game.power.wind);
+    builder.syncPower(dt, game.power.wind); builder.syncSigns(dt, ctrl.x, ctrl.y, ctrl.z);
     cullT -= dt; if (cullT <= 0 && !perfRun) { cullT = 0.5; builder.cull(ctrl.x, ctrl.y, ctrl.z); }
     oreScan.tick(dt);
     if (playing || !ui.isOpen()) {
@@ -1003,8 +1005,10 @@ async function buildGame(state) {
         const parts = Object.keys(ld).sort((a, b) => ld[b] - ld[a]).slice(0, 3).map((m) => `${nk(ld[m])} kg ${tn(MATERIALS[m].name)}`);
         ui.target(`${en ? 'Heap' : 'Haufen'} · ${parts.join(' · ')}${Object.keys(ld).length > 3 ? ' …' : ''}${toolScoops(tool) ? '' : en ? ' – needs shovel or hands' : ' – mit Schaufel oder Händen aufnehmen'}`, ok);
       } else if (way) ui.target(t('fail_machineFront').replace('{what}', nameOf(way)), false);
-      else ui.target(own ? `${tn(M_.name)} · ${t('hardness')} ${M_.hardness < 99 ? M_.hardness : '∞'}${M_.hardness > tool.hard ? ' – ' + t('fail_tooHard') : M_.hardness >= LOOSE.from ? (settings.lang === 'en' ? ' – loosens (heap)' : ' – löst (Haufen)') : ''}` : t('fail_outside'), ok);
-      marker.isVisible = true;
+      else ui.target(own ? `${tn(M_.name)} · ${t('hardness')} ${M_.hardness < 99 ? M_.hardness : '∞'}${M_.hardness > tool.hard ? ' – ' + t('fail_tooHard') : M_.hardness >= LOOSE.from ? (settings.lang === 'en' ? ' – loosens (heap)' : ' – löst (Haufen)') : ''}` : input.mouseDown ? t('fail_outside') : '', ok || !input.mouseDown);
+      marker.isVisible = own || input.mouseDown; // (0.5.273: off your property only when you really try to dig)
+      // close up or seen at a flat angle the ring would fill the picture: smaller there
+      { const D = Math.hypot(aim.x - cp.x, aim.y - cp.y, aim.z - cp.z), f = Math.abs(fw.x * aim.n[0] + fw.y * aim.n[1] + fw.z * aim.n[2]); marker.scaling.setAll(ringScale(D, f)); }
       marker.position.set(aim.x + aim.n[0] * 0.03, aim.y + aim.n[1] * 0.03, aim.z + aim.n[2] * 0.03);
       BABYLON.Quaternion.FromUnitVectorsToRef(BABYLON.Vector3.Up(), V3(aim.n[0], aim.n[1], aim.n[2]), marker.rotationQuaternion);
       markerMat.emissiveColor.set(ok ? 1 : 1, ok ? 0.65 : 0.25, ok ? 0.25 : 0.2);
@@ -1227,7 +1231,7 @@ async function buildGame(state) {
       }
       if (lp.t === 'becherwerk') pr.push(['ℹ', `${t('bechState')}: ${fmtKg(amt)} / ${LOGI.becherCap} kg · ${Math.round(lp.len || 0)} m${lp.st === 'noPower' ? ' · ⚡ ' + t('noPowerShort') : lp.st === 'lowPower' ? ' · ⚡ ' + t('lowPower') : ''}${lp.out ? '' : ' · ' + t('bechOut')}${(() => { const nh = (s.heaps || []).filter((h) => Math.hypot(h.x - lp.x, h.z - lp.z) < BECHER_PICK.reach).length; return nh ? ' · ' + nh + ' ' + (settings.lang === 'en' ? 'heaps in reach' : 'Haufen in Reichweite') : ''; })()}`]);
       else if (lp.t === 'lager') { if (builder.hoverIndex !== logiI) pr.push(['ℹ', storeLine(lp, nm)]); }
-      else if (lp.t !== 'sortierer2' && lp.t !== 'sortierer3' && lp.t !== 'teiler' && lp.t !== 'brecher' && lp.t !== 'raeumer' && lp.t !== 'bagger') pr.push(['ℹ', lp.t === 'trichter' ? `${nm}: ${fmtKg(amt)} / ${LOGI.hopperCap} kg · ${lp.shut ? t('gateShut') : t('gateOpenState')}${amt >= LOGI.hopperCap - 2 ? ' · ' + t('hopperFullShort') : ''}${lp.shut || lp.out ? '' : ' · ' + t('noOutput')}${!lp.sole ? '' : lp.st === 'noPower' || lp.st === 'lowPower' ? ' · ⚡ ' + powerWhy(game, lp, DEMAND.becherwerk, isDe()) : ' · ' + t('fillUp')}` : lp.t === 'sieb' ? `${nm}: ${t('sieved')} ${fmtKg(lp.sieved || 0)}${lp.out ? '' : ' · ' + t('noOutput')}` : nm]);
+      else if (lp.t !== 'sortierer2' && lp.t !== 'sortierer3' && lp.t !== 'teiler' && lp.t !== 'brecher' && lp.t !== 'raeumer' && lp.t !== 'bagger') pr.push(['ℹ', lp.t === 'trichter' ? `${nm}: ${fmtKg(amt)} / ${LOGI.hopperCap} kg · ${lp.shut ? t('gateShut') : t('gateOpenState')}${amt >= LOGI.hopperCap - 2 ? ' · ' + t('hopperFullShort') : ''}${lp.shut || lp.out ? '' : ' · ' + t('noOutput')}${!lp.sole ? '' : lp.st === 'noPower' || lp.st === 'lowPower' ? ' · ⚡ ' + powerWhy(game, lp, DEMAND.becherwerk, isDe()) : ' · ' + t('fillUp')}` : lp.t === 'sieb' ? `${nm}: ${sieveWaste(lp) ? t('sieveWaste') : `${t('sieved')} ${fmtKg(lp.sieved || 0)}`}${lp.out ? '' : ' · ' + t('noOutput')}` : nm]);
     }
     // standing at the Annahme next to the buyer's scale: tip what you carry in, it is sold at once
     if (dumpI < 0 && logiI < 0 && game.pit && !lockE && !railV && !builder.active && Math.hypot(ctrl.x - game.pit.x, ctrl.z - game.pit.z) < LAYOUT.sellPit.half + 1.2 && Math.abs(ctrl.y - game.pit.y) < 2) {

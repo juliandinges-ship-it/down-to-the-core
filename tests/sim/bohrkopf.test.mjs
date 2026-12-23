@@ -5,7 +5,7 @@ import { GOALS, GEAR, PLACEABLES, boreDepth, nextHead, COAL_SACK, isUpgradeGear 
 const world = { insideProperty: () => true, materialAt: () => 'lehm', dig: () => true, depthAt: () => 1 };
 const P = (id) => PLACEABLES.find((x) => x.id === id).price, H = (id) => GEAR.find((g) => g.id === id);
 check(P('tbm') === 600000 && P('windrad') === 8000 && P('solar') === 3000, 'Preise: Bohrmaschine 600.000, Windrad 8.000, Solarmodul 3.000 €');
-check(H('tbm2').price === 2400000 && H('tbm3').price === 5000000 && H('tbm4').price === 12000000 && ['tbm2', 'tbm3', 'tbm4'].every((id) => isUpgradeGear(H(id))), 'drei Bohrköpfe im Katalog unter Upgrades');
+check(H('tbm2').price === 1500000 && H('tbm3').price === 5000000 && H('tbm4').price === 12000000 && ['tbm2', 'tbm3', 'tbm4'].every((id) => isUpgradeGear(H(id))), 'drei Bohrköpfe im Katalog unter Upgrades');
 check(boreDepth([]) === 450 && boreDepth(['tbm2']) === 1000 && boreDepth(['tbm2', 'tbm3']) === 2000 && boreDepth(['tbm2', 'tbm3', 'tbm4']) > 3000, 'Tiefe je Bohrkopf');
 check(nextHead([]).id === 'tbm2' && nextHead(['tbm2', 'tbm3', 'tbm4']) === null, 'nächster Bohrkopf');
 
@@ -29,7 +29,7 @@ check(boreDepth(old((o) => { o.placed.push({ t: 'tbm', x: 0, y: -900, oy: 0, z: 
 check(boreDepth(old((o) => { o.items.tbm = 1; }).gear) > 3000 && boreDepth(old((o) => { o.shafts = [{ soles: [] }]; }).gear) > 3000, 'auch im Lager oder mit fertigem Schacht');
 const n = old(() => {}); check(boreDepth(n.gear) === 450, 'ohne Bohrmaschine: erster Bohrkopf');
 n.items.tbm = 1; normalizeState(n); check(boreDepth(n.gear) === 450, 'nach dem Laden kein geschenkter Bohrkopf');
-const o3 = old((o) => { o.goal = 20; o.stats.maxDepth = 155; o.money = 77; }); check(GOALS[o3.goal].id === 'furnace' && o3.money === 77 && o3.goalVer === 4, 'Spielstand aus 0.5.252 macht beim selben Ziel weiter (' + GOALS[o3.goal].id + ')');
+const o3 = old((o) => { o.goal = 20; o.stats.maxDepth = 155; o.money = 77; }); check(GOALS[o3.goal].id === 'srad' && o3.money === 77 && o3.goalVer === 5, 'Spielstand aus 0.5.252 macht beim selben Ziel weiter (' + GOALS[o3.goal].id + ')');
 
 // Kohle
 const c = newState(1), gc = new Game(c, world); c.money = 1000; c.placed.push({ t: 'generator', x: 0, y: 0, z: 0, fuel: 0 }); const G = c.placed[0];

@@ -382,6 +382,11 @@ export class Rails {
       if (!this.pos.has(v)) { v.st = 'noTrack'; continue; }
       const train = this.consist(v), carts0 = train.filter((w) => w.t === 'lore');
       if (!carts0.length) { v.st = 'noCart'; continue; }
+      // 0.5.273: several running locos in one train (they met on the same track): the first one drives, the others pull along.
+      // Before, each followed its own plan and two trains together carried less than one.
+      const lead = train.filter((w) => w.t === 'lok' && w.on).sort((a, b) => this.game.s.placed.indexOf(a) - this.game.s.placed.indexOf(b))[0];
+      if (lead !== v) { v.st = 'assist'; continue; }
+      if (v.st === 'assist') { v.st = 'wait'; v.idle = 0; v.last = -1; v.lp = null; this.mem.delete(v); }
       const load = carts0.reduce((a, w) => a + loadOf(w.load), 0), cap = carts0.reduce((a, w) => a + capOfCart(w), 0);
       let M = this.mem.get(v); if (!M || M.n !== train.length) { this.mem.set(v, M = { n: train.length, skip: new Set(), job: null, chg: false, f: null, ft: 0 }); }
       M.dt = dt;

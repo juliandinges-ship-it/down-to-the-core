@@ -27,6 +27,20 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.273 – Verbesserungen aus dem Komplett-Test
+- **Aufzug und Bahn:** Der Aufzug holt Loren jetzt ab, egal von welcher Seite du das Gleis gebaut hast und wie lang es ist. Die Lok kippt auch aus, wenn das Gleis bis 2,4 m vor der Schachtmitte endet. Vorher wartete sie ewig.
+- **Zwei Züge auf einem Gleis:** Treffen sie sich, fahren sie als ein langer Zug weiter, eine Lok führt, die andere zieht mit. Vorher schafften zwei Züge weniger als einer.
+- **Erstes Förderband:** Wer den Baumodus öffnet, bekommt 5 m Band geschenkt. So reicht es mit 415 € bis auf dein Grundstück.
+- **Ziele (jetzt 36):** neues Zwischenziel „500 kg verkauft“, Trichter statt Sieb, Schmelzofen erst nach 250 m, neues Ziel Steinbrecher, klarere Texte. Alte Spielstände machen an ihrer Stelle weiter.
+- **Steinbrecher:** so schnell wie das Förderband und holt mehr Erz aus dem Gestein, je nach Gestein 13 bis 21 % mehr Geld.
+- **Sieb:** warnt am Gerät und in der Übersicht, wenn es Gestein wegwirft, weil nichts an der Rutsche hängt.
+- **Schilder EIN, AUS und GESTEIN** an den Maschinen, auch außerhalb des Baumodus lesbar.
+- **Kein Band mehr von vorn** durch Sieb, Teiler und Sortieranlage, mit Hinweis zum richtigen Eingang.
+- **Thermischer Kernbohrer** schafft jetzt auch Kernmetall. **Erzbohrkopf** 1,5 statt 2,4 Mio. €.
+- **Eimer:** Ein leerer kleiner Eimer macht beim Kauf dem größeren Platz.
+- **Anzeige:** Uhr und Tiefe auf dunklem Feld, „Nur auf deinem Grundstück graben“ nur beim Graben, Zielring wird aus der Nähe kleiner, Bretterdecke unter dem Vordach statt flimmerndem Blech.
+- **Statistik:** Die Tunnelbohrmaschine zählt bei „gegraben“ mit. Der Tunnelbagger sagt in der Beschreibung, dass er sich erst tief unten lohnt.
+
 ### 0.5.272 – Zug und Schachtaufzug geprüft
 - **Behälter im Aufzug:** Wer tief im Schacht eine Schubkarre oder einen Eimer im Korb abstellte, fand sie an der Oberfläche wieder. Jetzt bleiben sie auf dem Korbboden stehen und fahren mit. Gilt auch für den Seilaufzug über tiefen Gruben.
 - **Zug bremst vor dir:** Stehst du vor dem Zug auf dem Gleis, wartet er, bis du zur Seite gehst. Vorher fuhr er durch dich hindurch.

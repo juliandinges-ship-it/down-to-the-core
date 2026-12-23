@@ -13,9 +13,9 @@ button { font-family: var(--font); }
 /* HUD */
 #hud { position: absolute; inset: 0; }
 .hud-tl { position: absolute; left: 22px; top: 18px; text-shadow: 0 1px 3px #0009; }
-.mine-name { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--mut); }
+.mine-name { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--txt); text-shadow: 0 1px 3px #000c; }
 .money { font-size: 28px; font-weight: 800; color: var(--acc2); font-variant-numeric: tabular-nums; }
-.hud-tr { position: absolute; right: 22px; top: 18px; text-align: right; text-shadow: 0 1px 3px #0009; font-variant-numeric: tabular-nums; }
+.hud-tr { position: absolute; right: 22px; top: 18px; text-align: right; background: var(--bg); border-right: 3px solid var(--acc); border-radius: 8px 0 0 8px; padding: 8px 14px; text-shadow: 0 1px 3px #0009; font-variant-numeric: tabular-nums; }
 .clock { font-size: 15px; color: var(--mut); } .clock b { font-size: 22px; color: var(--txt); }
 .depth { font-size: 14px; color: var(--mut); margin-top: 2px; }
 .coreprog { margin-top: 6px; } .coreprog.hidden { display: none; }

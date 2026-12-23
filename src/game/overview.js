@@ -1,6 +1,6 @@
 // Operations overview: what is earning money, how the power grids are doing and which machines are stuck.
 import { beltCapOf, LOGI, ports, BARS } from './logistics.js';
-import { slowWay } from './hinweise.js';
+import { slowWay, sieveWaste } from './hinweise.js';
 import { POWER } from './power.js';
 import { pointAt, pieceLen } from './rails.js';
 
@@ -23,6 +23,7 @@ export function collectIssues(game, logi, rails) {
       case 'trichter': case 'band': case 'sieb': case 'brecher': case 'sortierer2': case 'sortierer3': case 'zusammen': case 'teiler': case 'lager': case 'ofen1': case 'ofen2': case 'ofen3': case 'becherwerk': case 'raeumer': {
         // furnaces: a big ore store is no problem as long as it melts and its bars get away (0.5.252)
         if (/^ofen/.test(p.t) && p.st !== 'noPower' && p.st !== 'lowPower') { let bars = 0; for (const m in p.load || {}) if (BARS.has(m)) bars += p.load[m]; if (bars > 0.5) { if (!logi.targetOf(p, nodes)) add(p, 'noOutput'); else if (!logi.jammed || logi.jammed(p)) add(p, 'blocked'); } break; }
+        if (p.t === 'sieb' && sieveWaste(p)) add(p, 'sieveWaste');
         const full = (!logi.jammed || logi.jammed(p)) && sum(p.load) >= (p.t === 'band' ? beltCapOf(p) : cap[p.t]) * 0.9;
         if ((p.t === 'trichter' || p.t === 'lager') && p.shut) { if (full) add(p, 'blocked'); break; } // gate closed on purpose: only collecting
         if (p.st === 'noPower') add(p, 'noPower'); else if (p.st === 'lowPower') add(p, 'lowPower');
