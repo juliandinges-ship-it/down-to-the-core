@@ -43,6 +43,8 @@ export const ROUTE_MAX = 60; // metres per click
 export const STEIL_MIN_DEG = 30, STEIL_MAX_DEG = 80; // steep belt: angle range
 const ROUTE = new Set(['gleis', 'band', 'steilband']); // built as a route: click start, click target
 const BECHER_MAX = 60;
+// you dig past these: rungs, lamps and rails are no obstacle, and the shafts of lifts and cranes are dug from above
+const DIG_PAST = new Set(['leiter', 'grubenlampe', 'gleis', 'gleis_kurve', 'aufzug', 'eimerzug']);
 const FLOW_TYPES = new Set(['raeumer', 'trichter', 'band', 'becherwerk', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3', 'tbm', 'bagger', 'srad_a', 'srad_b']);
 
 // lamp normal packed into the placed object's h field (keeps the save format unchanged)
@@ -485,6 +487,17 @@ export class Builder {
       if (g && fs.some((f) => shapesHit(f, g))) return true;
     }
     return false;
+  }
+  // 0.5.271: the machine between you and the ground you aim at → object or null (you do not dig through it). R = { o, d }, from = distance of
+  // your eyes on the ray (camera behind you), to = distance of the aimed ground. Checked on the real model: past it, under a belt or between the posts of a silo the way is free
+  inTheWay(R, from, to, dt = 0) {
+    if (!this.scene || !this.scene.pickWithRay || !BABYLON.Ray || to - from < 0.2) return null;
+    this.wayT = (this.wayT || 0) - dt; if (dt > 0 && this.wayT > 0) return this.wayP && this.game.s.placed.includes(this.wayP) ? this.wayP : null;
+    this.wayT = 0.1; this.wayP = null;
+    const o = R.o, d = R.d, len = to - from - 0.12, ray = new BABYLON.Ray(new BABYLON.Vector3(o.x + d.x * from, o.y + d.y * from, o.z + d.z * from), new BABYLON.Vector3(d.x, d.y, d.z), len);
+    const pi = this.scene.pickWithRay(ray, (m) => !!m.dttcObj && !!m.dttcObj.p && m.isEnabled() && !DIG_PAST.has(m.dttcObj.p.t) && !/glow|flow|cone|beam|lump/i.test(m.name));
+    if (pi && pi.hit === true && pi.pickedMesh && pi.distance <= len) this.wayP = pi.pickedMesh.dttcObj.p;
+    return this.wayP;
   }
   // which placed object is aimed at (for picking up) → this.hoverIndex
   computeHover(aim, px, py, pz, maxReach = Infinity, near = 1.0) {

@@ -477,6 +477,7 @@ async function buildGame(state) {
     return T;
   }, (near) => logi.feeders(near));
   builder.rails = rails; builder.logi = logi;
+  const nameOf = (p) => { const it = PLACEABLES.find((x) => x.id === (p.big ? 'lore_gross' : p.el ? 'elektrokran' : p.steil ? 'steilband' : p.t)); return it ? tn(it.name) : ''; };
   const buildWhy = () => { const b = builder.blockBy, it = b && PLACEABLES.find((x) => x.id === (b.big ? 'lore_gross' : b.el ? 'elektrokran' : b.steil ? 'steilband' : b.t)); return (t('fail_' + builder.reason) || '').replace('{what}', it ? tn(it.name) : t('somethingThere')); };
   let pushCart = null, pushPrev = null, cullT = 0;
   let eimerCmd = { o: null, dir: 0 }, eimerHoldE = 0, eimerHoldQ = 0, eimerSnd = 0, eimerSticky = null; // bucket hoist: what the player is cranking right now
@@ -994,18 +995,21 @@ async function buildGame(state) {
     if (!builder.active && aim && aim.inReach) {
       const own = aim.heap ? true : gen.insideProperty(aim.x, aim.z);
       const M_ = MATERIALS[aim.mat];
-      const ok = aim.heap ? toolScoops(tool) : own && M_.hardness <= tool.hard;
+      const digging = playing && input.mouseDown && game.digCooldown <= 0; // (a machine in front of the ground: 10 times a second for the display, anew for every strike)
+      const way = aim.heap ? null : builder.inTheWay({ o: cp, d: fw }, camera.cur, Math.hypot(aim.x - cp.x, aim.y - cp.y, aim.z - cp.z), digging ? 0 : dt);
+      const ok = aim.heap ? toolScoops(tool) : own && !way && M_.hardness <= tool.hard;
       if (aim.heap) {
         const en = settings.lang === 'en', ld = aim.heap.load, nk = (v) => v.toLocaleString(en ? 'en-US' : 'de-DE', { maximumFractionDigits: v < 10 ? 1 : 0 });
         const parts = Object.keys(ld).sort((a, b) => ld[b] - ld[a]).slice(0, 3).map((m) => `${nk(ld[m])} kg ${tn(MATERIALS[m].name)}`);
         ui.target(`${en ? 'Heap' : 'Haufen'} · ${parts.join(' · ')}${Object.keys(ld).length > 3 ? ' …' : ''}${toolScoops(tool) ? '' : en ? ' – needs shovel or hands' : ' – mit Schaufel oder Händen aufnehmen'}`, ok);
-      } else ui.target(own ? `${tn(M_.name)} · ${t('hardness')} ${M_.hardness < 99 ? M_.hardness : '∞'}${M_.hardness > tool.hard ? ' – ' + t('fail_tooHard') : M_.hardness >= LOOSE.from ? (settings.lang === 'en' ? ' – loosens (heap)' : ' – löst (Haufen)') : ''}` : t('fail_outside'), ok);
+      } else if (way) ui.target(t('fail_machineFront').replace('{what}', nameOf(way)), false);
+      else ui.target(own ? `${tn(M_.name)} · ${t('hardness')} ${M_.hardness < 99 ? M_.hardness : '∞'}${M_.hardness > tool.hard ? ' – ' + t('fail_tooHard') : M_.hardness >= LOOSE.from ? (settings.lang === 'en' ? ' – loosens (heap)' : ' – löst (Haufen)') : ''}` : t('fail_outside'), ok);
       marker.isVisible = true;
       marker.position.set(aim.x + aim.n[0] * 0.03, aim.y + aim.n[1] * 0.03, aim.z + aim.n[2] * 0.03);
       BABYLON.Quaternion.FromUnitVectorsToRef(BABYLON.Vector3.Up(), V3(aim.n[0], aim.n[1], aim.n[2]), marker.rotationQuaternion);
       markerMat.emissiveColor.set(ok ? 1 : 1, ok ? 0.65 : 0.25, ok ? 0.25 : 0.2);
-      if (playing && input.mouseDown && game.digCooldown <= 0) {
-        const res = game.dispatch({ type: 'dig', heap: aim.heap ? aim.heap.id : undefined, x: aim.x + fw.x * 0.1, y: aim.y + fw.y * 0.1, z: aim.z + fw.z * 0.1, px: ctrl.x, py: ctrl.y, pz: ctrl.z });
+      if (digging) {
+        const res = way ? { ok: false, reason: 'machineFront' } : game.dispatch({ type: 'dig', heap: aim.heap ? aim.heap.id : undefined, x: aim.x + fw.x * 0.1, y: aim.y + fw.y * 0.1, z: aim.z + fw.z * 0.1, px: ctrl.x, py: ctrl.y, pz: ctrl.z });
         if (res.ok) {
           startDig(rig, game.digInterval(tool) * 0.95);
           vmDig = 0; vmDigDur = Math.max(0.3, game.digInterval(tool) * 0.95);

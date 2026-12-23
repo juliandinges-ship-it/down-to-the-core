@@ -32,7 +32,7 @@ button { font-family: var(--font); }
 .crosshair::after { left: 50%; bottom: 0; width: 1.5px; height: 6px; transform: translateX(-50%); opacity: .6; }
 .crosshair.active span { background: var(--acc); width: 6px; height: 6px; }
 #target { position: absolute; left: 50%; top: calc(50% + 22px); transform: translateX(-50%); font-size: 12.5px; color: #fff; text-shadow: 0 1px 3px #000; white-space: nowrap; }
-#target.bad { color: var(--bad); }
+#target.bad { color: #ffb3a6; background: rgba(12, 16, 20, 0.72); padding: 3px 9px; border-radius: 6px; }
 #prompt .sep { display: inline-block; width: 18px; }
 #prompt { position: absolute; left: 22px; bottom: 34px; max-width: calc(50vw - 300px); min-width: 220px; background: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 14px; }
 kbd { display: inline-block; min-width: 22px; text-align: center; background: var(--acc); color: #1b1b1b; border-radius: 4px; padding: 1px 6px; font-weight: 800; font-family: var(--font); margin-right: 6px; }

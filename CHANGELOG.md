@@ -27,6 +27,10 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.271 – Nicht mehr durch Maschinen graben
+- Zielst du auf eine Maschine, gräbst du nicht mehr durch sie hindurch in den Boden dahinter. Unter dem Fadenkreuz steht dann, was im Weg ist. Geprüft wird am sichtbaren Modell: Daneben, unter einem Band hindurch und zwischen den Stützen des Silos geht es weiter. Leitern, Grubenlampen, Gleise, Aufzug und Kräne stören nicht, damit Schächte grabbar bleiben. Haufen lassen sich wie bisher aufnehmen.
+- Rote Hinweise unter dem Fadenkreuz haben einen dunklen Hintergrund und sind vor hellen Maschinen lesbar.
+
 ### 0.5.270 – Gesamttest: fester Boden unter Geräten, Abstände, Hitboxen
 - **Unter Geräten lässt sich nicht mehr graben.** Geschützt ist jetzt die ganze Standfläche jeder Maschine, vorher nur die Mitte: Öfen, Silo und Tunnelbagger ließen sich an den Rändern untergraben und hingen in der Luft. Auch von unten bleiben 0,7 m Decke stehen, tiefere Stollen sind weiter möglich. Beim Aufzug sind Turmbeine und Winde geschützt, der Schacht unter dem Korb bleibt frei. Der Tunnelbagger hält an, bevor er einem Gerät den Boden nimmt. (`src/game/standflaeche.js`)
 - **Abstände:** Maschinen stehen nebeneinander, ohne ineinander zu ragen (vorher bis 14 cm). Ein Gerät darf nicht mehr weit über einen Grubenrand hinausstehen und nicht in Bäumen, Felsen oder Zäunen stehen. Hinter dem Tunnelbagger bleibt der Auslauf frei, Trichter und Bänder dürfen dorthin. Was schon steht, bleibt.
