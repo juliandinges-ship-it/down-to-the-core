@@ -5,7 +5,7 @@ import { icon } from './icons.js';
 import { WERT, FINDS, RARITY } from '../data/fundstuecke.js';
 import { ACHIEVEMENTS, ACH_SORTED, CATS, TIERS } from '../data/achievements.js';
 import { VERSION } from '../version.js';
-import { boreDepth, nextHead, COAL_SACK, afterOk, TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, BUILD_GROUPS, isUpgradeGear, skillPrice, TOOL_UP, toolUpPrice, LOOSE, PERKS, PRESTIGE_DEPTH, REGIONS, CORE_DEPTH, coreProgress } from '../data/catalog.js';
+import { itemPrice, sellBack, rises, ownedCount, RISE, boreDepth, nextHead, COAL_SACK, afterOk, TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, BUILD_GROUPS, isUpgradeGear, skillPrice, TOOL_UP, toolUpPrice, LOOSE, PERKS, PRESTIGE_DEPTH, REGIONS, CORE_DEPTH, coreProgress } from '../data/catalog.js';
 import { sradSpec, sradRate, SR, planOf, pitDepth } from '../game/srad.js';
 import { prestigeDraft, buyPerk } from '../game/game.js';
 import { BINDING_ORDER, PAD_ORDER, PAD_BUTTONS } from '../core/input.js';
@@ -62,7 +62,7 @@ export function wareInfo(game, w) {
   const it = PLACEABLES.find((x) => x.id === w.id), sh = SHOP_SHORT[it.id], n = s.items[it.id] || 0, pk = it.pack || 1;
   const miss = it.requires && !s.gear.includes(it.requires) && !(n > 0);
   const gn = miss ? (GEAR.find((g) => g.id === it.requires) || { name: it.requires }) : null;
-  return { name: tn(it.name), price: it.price * pk, owned: false, stock: n, eff: sh ? (de ? sh[0] : sh[1]) : tn(it.desc), need: gn ? (typeof gn.name === 'string' ? gn.name : tn(gn.name)) : null, shop: false, cmd: { type: 'buyItem', id: it.id } };
+  return { name: tn(it.name), price: itemPrice(s, it) * pk, owned: false, stock: n, eff: sh ? (de ? sh[0] : sh[1]) : tn(it.desc), need: gn ? (typeof gn.name === 'string' ? gn.name : tn(gn.name)) : null, shop: false, cmd: { type: 'buyItem', id: it.id } };
 }
 export const eur = (v) => (Math.round(v * 100) / 100).toLocaleString(getLang() === 'de' ? 'de-DE' : 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
 export const kg = (v) => (Math.round(v * 100) / 100).toLocaleString(getLang() === 'de' ? 'de-DE' : 'en-US', { minimumFractionDigits: 1, maximumFractionDigits: 2 }) + ' kg';
@@ -285,15 +285,15 @@ export class UI {
         }
       } else if (cat && tab !== 'upgrades') {
         const grp = BUILD_GROUPS.find((g) => g.id === tab);
-        if (tab === 'strom') buy.push({ id: COAL_SACK.id, ico: 'generator', name: L('Sack Kohle', 'Sack of coal'), eff: L(`${COAL_SACK.kg} kg für Generatoren`, `${COAL_SACK.kg} kg for generators`), stock: `${L('Im Lager', 'In storage')}: ${num(s.coalKg || 0, 1)} kg`, desc: L('Zum Betrieb von Generatoren, bevor du selbst Kohle förderst (ab etwa 80 m). Kommt ins Lager: Am Generator mit E einfüllen. Eigene Kohle ist günstiger.', 'To run generators before you mine coal yourself (from about 80 m). Goes into storage: fill it in at the generator with E. Your own coal is cheaper.'), price: game.coalPrice(), onBuy: () => act({ type: 'buyCoal' }) });
+        if (tab === 'strom') buy.push({ id: COAL_SACK.id, name: L('Sack Kohle', 'Sack of coal'), eff: L(`${COAL_SACK.kg} kg für Generatoren`, `${COAL_SACK.kg} kg for generators`), stock: `${L('Im Lager', 'In storage')}: ${num(s.coalKg || 0, 1)} kg`, desc: L('Zum Betrieb von Generatoren, bevor du selbst Kohle förderst (ab etwa 80 m). Kommt ins Lager: Am Generator mit E einfüllen. Eigene Kohle ist günstiger.', 'To run generators before you mine coal yourself (from about 80 m). Goes into storage: fill it in at the generator with E. Your own coal is cheaper.'), price: game.coalPrice(), onBuy: () => act({ type: 'buyCoal' }) });
         for (const id of grp ? grp.items : []) {
           const it = PLACEABLES.find((x) => x.id === id); if (!it || it.hidden) continue;
           if (it.requires && !s.gear.includes(it.requires) && !(s.items[it.id] > 0)) { locked.push({ id: it.id, name: tn(it.name), req: `${L('Benötigt', 'Requires')}: ${gearName(it.requires)}` }); continue; }
           if (!afterOk(it, s)) { locked.push({ id: it.id, name: tn(it.name), req: `${L('Benötigt', 'Requires')}: ${tn(PLACEABLES.find((x) => x.id === it.after).name)}` }); continue; }
-          const n = s.items[it.id] || 0, pk = it.pack || 1, pr = it.price * pk;
+          const n = s.items[it.id] || 0, pk = it.pack || 1, pr = itemPrice(s, it) * pk, up = rises(it.id), own = up ? ownedCount(s, it.id) : 0;
           const sh = SHOP_SHORT[it.id], stock = it.unit === 'm' ? `${num(n, 1)} m` : num(n);
           const eff = (sh ? (de ? sh[0] : sh[1]) : '') + (it.unit === 'm' ? `${sh ? ' · ' : ''}${money0(it.price)}/m` : '');
-          buy.push({ id: it.id, name: tn(it.name) + (it.unit === 'm' ? ` · ${pk} m` : ''), eff, stock: `${L('Im Lager', 'In storage')}: ${stock}`, desc: tn(it.desc), price: pr, onBuy: () => act({ type: 'buyItem', id: it.id }) });
+          buy.push({ id: it.id, name: tn(it.name) + (it.unit === 'm' ? ` · ${pk} m` : ''), eff, stock: `${L('Im Lager', 'In storage')}: ${stock}${up ? ` · ${L('Besitz', 'Owned')}: ${num(own)}` : ''}`, desc: tn(it.desc) + (up ? `<br>${L(`Jedes weitere Stück kostet ${Math.round(RISE.mul * 100 - 100)} % mehr. Zum Verkaufen erst abbauen (X), dann hier „Verkaufen“: Du bekommst den Preis des letzten Stücks zurück, und der Preis sinkt wieder.`, `Every further one costs ${Math.round(RISE.mul * 100 - 100)} % more. To sell, pick it up (X) and press “Sell” here: you get back the price of the last one and the price drops again.`)}` : ''), price: pr, sell: up && n >= 1 ? sellBack(s, it) : 0, onSell: () => act({ type: 'sellItem', id: it.id }), onBuy: () => act({ type: 'buyItem', id: it.id }) });
         }
       } else if (cat) {
         for (const g of GEAR) {
@@ -329,9 +329,10 @@ export class UI {
         const sel = c.id === this._shopSel;
         const el = h('div', 'scard' + (sel ? ' sel' : ''));
         el.innerHTML = `<div class="top"><div class="ico">${icon(c.ico || c.id)}</div><div class="tx"><div class="nm">${c.name}${c.lvl ? ` <span class="lvl">${t('level')} ${c.lvl}</span>` : ''}</div><div class="ef">${c.eff || ''}</div>${c.stock ? `<div class="stk">${c.stock}</div>` : ''}</div></div><div class="bot"><span class="pr ${s.money >= c.price ? '' : 'no'}">${c.price > 0 ? eur(c.price) : L('kostenlos', 'free')}</span></div>`;
-        el.title = c.desc ? c.desc.replace(/\{k:[a-z0-9]+\}/gi, '') : '';
+        el.title = c.desc ? c.desc.replace(/\{k:[a-z0-9]+\}|<br>/gi, ' ') : '';
         const bt = h('button', 'buy', open ? (s.money >= c.price ? t('buy') : L('Zu wenig Geld', 'Not enough money')) : L('Geschlossen', 'Closed'));
         bt.disabled = !c.can; bt.onclick = (e) => { e.stopPropagation(); this._shopSel = c.id; c.onBuy(); };
+        if (c.sell) { const sb = h('button', 'buy ghost sell', `${L('Verkaufen', 'Sell')} +${eur(c.sell)}`); sb.onclick = (e) => { e.stopPropagation(); this._shopSel = c.id; c.onSell(); }; el.appendChild(sb); }
         $('.bot', el).appendChild(bt);
         el.onclick = () => { if (this._shopSel !== c.id) { this._shopSel = c.id; this.refresh(); } };
         grid.appendChild(el);
@@ -596,7 +597,7 @@ export class UI {
   openLift(sh, onPick, onClose, warn = () => '') {
     const de = getLang() === 'de';
     this.openPanel('sorter', de ? 'Schachtaufzug' : 'Shaft lift', de ? 'Wohin?' : 'Where to?', (b) => {
-      const r = h('div', 'menubtns');
+      const r = h('div', 'menubtns wrap');
       for (const q of stopsOf(sh)) {
         const S = SOHLEN.find((x) => x.d === q.d), here = Math.abs(cageY(sh) - q.y) < 0.05;
         const name = q.kind === 'top' ? (de ? 'Oben' : 'Surface') : q.kind === 'bottom' ? `${q.d} m · ${de ? 'Bohrkopf' : 'boring head'}` : `${q.d} m${S ? ' · ' + (de ? S.de : S.en) : ''}`;
@@ -616,7 +617,7 @@ export class UI {
       b.appendChild(h('p', 'hint', `${de ? 'Tiefe' : 'Depth'}: <b>${deep} m</b> · ${slow() || t('tbm_' + (p.on ? (p.state || 'run') : (['done', 'head'].includes(p.state) ? p.state : 'off')))}`));
       const lim = boreDepth(game.s.gear), nh = nextHead(game.s.gear), m0 = (v) => v.toLocaleString(de ? 'de-DE' : 'en-US');
       b.appendChild(h('p', 'hint', `${de ? 'Bohrkopf reicht bis' : 'Head reaches'}: <b>${lim > 1e6 ? (de ? 'Erdkern' : 'the core') : m0(lim) + ' m'}</b>${nh ? ` · ${de ? 'Nächster' : 'Next'}: ${tn(nh.name).replace(/^.*: /, '')} (${eur(nh.price)}, ${de ? 'Katalog „Upgrades“' : 'catalog “Upgrades”'})` : ''}`));
-      const r = h('div', 'menubtns');
+      const r = h('div', 'menubtns wrap');
       for (const S of SOHLEN) {
         const built = sh.soles.includes(S.d), on = built || p.soles.includes(S.d);
         const bt = h('button', 'buy' + (on ? '' : ' ghost'), `${built ? '✓ ' : ''}${S.d} m · ${de ? S.de : S.en}`);

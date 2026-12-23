@@ -6,7 +6,7 @@ import { linkOk } from './netz.js';
 import { cableAt } from './kabel.js';
 import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, beltMetres, skillPrice, TOOL_UP, toolUpPrice, LOOSE, toolScoops, looseFactor } from '../data/catalog.js';
 import { LAYOUT } from '../world/generator.js';
-import { PERKS, shardsFor, isUpgradeGear, afterOk, boreDepth, COAL_SACK } from '../data/catalog.js';
+import { PERKS, shardsFor, isUpgradeGear, afterOk, boreDepth, COAL_SACK, itemPrice, sellBack, rises } from '../data/catalog.js';
 import { ACHIEVEMENTS } from '../data/achievements.js';
 import { WERT, WERT_RATE, FINDS, FIND_RATE, RARITY, findById } from '../data/fundstuecke.js';
 import { Power, DEMAND, NODE_TYPES, sunAt } from './power.js';
@@ -773,7 +773,7 @@ export class Game {
         if (!it || (cmd.type === 'buyGear' && s.gear.includes(it.id))) return this.fail('invalid');
         if (it.requires && !s.gear.includes(it.requires)) return this.fail('requires');
         if (cmd.type !== 'buyGear' && !afterOk(it, s)) return this.fail('needLok');
-        const qty = it.pack || 1, price = Math.round(it.price * qty * 100) / 100;
+        const qty = it.pack || 1, price = Math.round((cmd.type === 'buyItem' ? itemPrice(s, it) : it.price) * qty * 100) / 100;
         if (s.money < price) return this.fail('money');
         s.money = Math.round((s.money - price) * 100) / 100;
         if (it.bore) for (const p of s.placed) if (p.t === 'tbm' && p.state === 'head') p.state = 'off'; // a waiting machine can go on
@@ -892,6 +892,12 @@ export class Game {
         s.items[back] = r1((s.items[back] || 0) + unitsOf(p));
         this.emit({ type: 'unplaced', p, index: cmd.index, auto: !!cmd.auto, falls });
         return { ok: true, heaps: heaps.map((h) => h.id) };
+      }
+      case 'sellItem': {
+        // a machine from storage goes back to the shop for the price of the last one bought (0.5.254)
+        const it = PLACEABLES.find((x) => x.id === cmd.id); if (!it || !rises(it.id) || !((s.items[it.id] || 0) >= 1)) return this.fail('invalid');
+        const back = sellBack(s, it); s.items[it.id] = r1(s.items[it.id] - 1); s.money = Math.round((s.money + back) * 100) / 100;
+        this.emit({ type: 'itemSold', id: it.id, back }); return { ok: true, back };
       }
       case 'buyCoal': {
         // a sack of coal goes into storage; the generator takes it from there

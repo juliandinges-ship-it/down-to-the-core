@@ -258,3 +258,5 @@ select, select option { background-color: #1b2128; color: #e6edf3; } select { co
 #warecard.bad .wp { color: var(--bad); }
 
 .lwarn { color: #7a1500; font-size: 12px; font-weight: 700; }
+.scard .sell { width: 100%; margin-top: 6px; }
+.menubtns.wrap { flex-wrap: wrap; } .menubtns.wrap .buy { flex: 1 1 150px; }

@@ -39,7 +39,7 @@ import { scaleFloors, nearScale, onScale } from './world/waage.js';
 import { boardData, boardKey, scaleOffer } from './game/tafel.js';
 import { carve, pitDepth, isSrad, liftSpot, liftEnds, liftPath, safeSpot } from './game/srad.js';
 import { migrateLocal, listSlots, loadSlot, saveSlot, deleteSlot, exportSlot, importFile, lastSlot, SLOTS } from './core/storage.js';
-import { COAL_SACK, TOOLS, MATERIALS, PLACEABLES, CONTAINERS, GOALS, regionAt, REGIONS, LOOSE, toolScoops } from './data/catalog.js';
+import { itemPrice, COAL_SACK, TOOLS, MATERIALS, PLACEABLES, CONTAINERS, GOALS, regionAt, REGIONS, LOOSE, toolScoops } from './data/catalog.js';
 import { Builder } from './game/building.js';
 import { Rails, RAIL, railLoad, capOfCart, trackFloors } from './game/rails.js';
 import { BARROW } from './render/models.js';
@@ -419,6 +419,7 @@ async function buildGame(state) {
     if (ev.type === 'fail' && ev.reason && t('fail_' + ev.reason)) { const it = ev.what && PLACEABLES.find((x) => x.id === ev.what); ui.toast(t('fail_' + ev.reason).replace('{what}', it ? tn(it.name) : ''), 'bad'); if (ev.reason !== 'cooldown') sfx.error(); }
     if (ev.type === 'sold') { ui.toast(`${t('sold')}: ${fmtKg(ev.kg)} → ${eur(ev.total)}`, 'good'); sfx.coins(); }
     if (ev.type === 'bought' || ev.type === 'skill') sfx.buy();
+    if (ev.type === 'itemSold') { ui.toast(`${t('sold')}: ${tn(PLACEABLE_NAME(ev.id))} · +${eur(ev.back)}`, 'good'); sfx.coins(); }
     if (ev.type === 'bought' && /^grund\d$/.test(ev.id)) {
       // new property size: rebuild the world (fence, trees, grass) with the saved state
       ui.toast(t('propertyGrow'), 'good');
@@ -962,7 +963,7 @@ async function buildGame(state) {
       const tabs = grps.map((g, i) => `<span class="btab ${g === cur ? 'on' : ''}"><b>${i + 1}</b> ${t('grp_' + g.id)}</span>`).join('');
       const stockTxt = (id) => { const n = s.items[id] || 0, pl = PLACEABLES.find((x) => x.id === id); return pl && pl.unit === 'm' ? `${n.toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 1 })} m` : n; };
       const others = cur ? cur.items.filter((id) => id !== it.id).map((id) => `<span class="bmini${(s.items[id] || 0) > 0 ? '' : ' off'}" title="${tn(PLACEABLES.find((x) => x.id === id).name)}">${icon(id)}<b>${(s.items[id] || 0) > 0 ? stockTxt(id) : '–'}</b></span>`).join('') : '';
-      const slots = it ? `<div class="btabs">${tabs}</div><div class="bsel"><div class="ico">${icon(it.id)}</div><div><div class="bnm">${tn(it.name)}</div><div class="bcnt">${t('inStock')}: <b>${stockTxt(it.id)}</b>${(s.items[it.id] || 0) > 0 ? '' : ` · ${(it.price * (it.pack || 1)).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 2 })} €${it.unit === 'm' ? ` / ${it.pack} m` : ''}`} · <b>${K('interact')}</b> ${t('catalogHint')}</div></div>${others ? `<div class="bothers">${others}</div>` : ''}</div>` : `<div class="bsel"><span class="why">${t('nothingToBuild')}</span></div>`;
+      const slots = it ? `<div class="btabs">${tabs}</div><div class="bsel"><div class="ico">${icon(it.id)}</div><div><div class="bnm">${tn(it.name)}</div><div class="bcnt">${t('inStock')}: <b>${stockTxt(it.id)}</b>${(s.items[it.id] || 0) > 0 ? '' : ` · ${(itemPrice(s, it) * (it.pack || 1)).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 2 })} €${it.unit === 'm' ? ` / ${it.pack} m` : ''}`} · <b>${K('interact')}</b> ${t('catalogHint')}</div></div>${others ? `<div class="bothers">${others}</div>` : ''}</div>` : `<div class="bsel"><span class="why">${t('nothingToBuild')}</span></div>`;
       const why = builder.target && !builder.valid && builder.reason ? `<span class="why">${buildWhy()}</span>` : builder.target && builder.valid && builder.noDrop ? `<span class="why">${t(builder.noDrop).replace('{k}', input.key('rotate'))}</span>` : builder.target && builder.valid && builder.selId === 'aufzug' ? `<span class="help">${t('liftShaftInfo').replace('{m}', (builder.shaftFree || 0).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 1, minimumFractionDigits: 1 }))}</span>` : '';
       const hp = builder.hoverIndex >= 0 ? s.placed[builder.hoverIndex] : null;
       const lineable = hp && (hp.t === 'band' || hp.t === 'gleis' || hp.t === 'gleis_kurve');

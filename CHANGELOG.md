@@ -27,6 +27,11 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.254 – Steigende Preise und Verkaufen
+- Jedes weitere Stück derselben Maschine kostet 15 % mehr: Windrad 8.000, 9.200, 10.580, 12.170 € und so weiter. Gilt für Generator, Windrad, Solarmodul, Akku, Erdwärme, Öfen, Tunnelbagger und Schaufelradbagger. Band, Gleis, Leitern, Lampen und Verteiler behalten ihren Preis.
+- Verkaufen: Maschine abbauen (X), dann im Katalog „Verkaufen“. Du bekommst den Preis des letzten Stücks zurück, und der Preis sinkt wieder um eine Stufe.
+- Behoben: Im Menü der Bohrmaschine und des Schachtaufzugs liefen die Knöpfe bei vielen Sohlen aus dem Fenster. Windrad, Akku, Erdwärme, mittlerer und großer Ofen und der zweite Förderkorb haben jetzt ein eigenes oder passendes Symbol.
+
 ### 0.5.253 – Balancing: Bohrmaschine in Stufen, Kohle im Katalog
 - Die Tunnelbohrmaschine kostet 600.000 € statt 3 Mio. € und bohrt damit bis 450 m. Tiefer geht es mit drei Bohrköpfen im Katalog unter „Upgrades“: Erzbohrkopf bis 1.000 m (2,4 Mio. €), Diamantbohrkopf bis 2.000 m (5 Mio. €), Kernbohrkopf bis zum Erdkern (12 Mio. €). Wer schon eine Bohrmaschine oder einen Schacht hat, behält die volle Tiefe.
 - Kohle gibt es im Katalog unter „Strom“: 25 kg für 200 €. Am Generator reicht auch E. Zuerst wird eigene Kohle benutzt, dann das Lager.

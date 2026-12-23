@@ -209,6 +209,15 @@ export const PLACEABLES = [
   { id: 'aufzug',      name: { de: 'Seilwinden-Aufzug', en: 'Winch lift' }, desc: { de: 'Überall auf festen Boden setzen, auch in eine Grube – dann darunter den Schacht graben (auch von der Plattform aus), der Aufzug fährt so tief wie gegraben. Seilwinde 1,6 m/s bis 120 m; schneller/tiefer mit Antrieben im Baumenü unter „Upgrades“', en: 'Place it on any solid ground, also in a pit – then dig the shaft underneath (also from the platform); it goes as deep as you dig. Winch 1.6 m/s to 120 m; faster/deeper with drives in the build menu under “Upgrades”' }, price: 350 },
 ];
 
+// Rising prices (0.5.254, Julian): every further machine of a kind costs 15 % more; selling one pays back its price and takes the step back.
+// Only machines that bring power or money. Belts, tracks, ladders, lamps and junctions keep their price, so rebuilding is never punished.
+export const RISE = { mul: 1.15, ids: ['generator', 'windrad', 'solar', 'akku', 'geothermie', 'ofen1', 'ofen2', 'ofen3', 'bagger', 'srad_a', 'srad_b'] };
+export const rises = (id) => RISE.ids.includes(id);
+export const ownedCount = (s, id) => (s.items[id] || 0) + (s.placed || []).reduce((n, p) => n + (p.t === id && !p.fixed ? 1 : 0), 0);
+const step = (it, n) => (n > 0 ? Math.round(it.price * RISE.mul ** n / 10) * 10 : it.price);
+export const itemPrice = (s, it) => (rises(it.id) ? step(it, ownedCount(s, it.id)) : it.price);          // the next one
+export const sellBack = (s, it) => (rises(it.id) ? step(it, Math.max(0, ownedCount(s, it.id) - 1)) : 0);  // the last one bought
+
 export const SKILLS = [
   { id: 'kraft',     name: { de: 'Kraft', en: 'Strength' },        desc: { de: '+12 % Abbaumenge, +3 % Tempo mit Schubkarre', en: '+12 % dig yield, +3 % wheelbarrow speed' },       max: 10, base: 5,  mult: 1.8 },
   { id: 'ausdauer',  name: { de: 'Ausdauer', en: 'Stamina' },      desc: { de: '+15 maximale Ausdauer', en: '+15 max stamina' },  max: 8,  base: 4,  mult: 1.7 },
