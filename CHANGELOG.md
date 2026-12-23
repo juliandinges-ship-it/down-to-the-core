@@ -27,6 +27,13 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.258 – Schärferes Bild, besserer Fehlerbericht
+- Dynamische Auflösung: Das Bild wird nur noch unschärfer, wenn wirklich der Grafikchip bremst, und geht nach wenigen Sekunden wieder auf scharf zurück, sobald Luft ist. Einzelne Hänger (Speichern, Laden) und Menüs zählen nicht mehr mit.
+- Wer die dynamische Auflösung ausschaltet, bekommt sofort wieder das volle Bild.
+- Fehlerbericht (F9): Verlauf der letzten Minuten mit FPS, Prozessorzeit, Grafikzeit und Auflösung, dazu jeder Wechsel der Auflösung mit Grund. Der Leistungstest nennt Uhrzeit und Auflösung.
+- Der Durchschnitt der FPS wird jetzt richtig aus Bildern je Zeit berechnet und zählt nur echte Spielzeit.
+- Die Anzeigen im Spiel haben keinen Weichzeichner mehr hinter sich (kostete bei jedem Bild Grafikzeit), dafür einen etwas dunkleren Hintergrund.
+
 ### 0.5.257 – Auslauf am Schaufelradbagger, Haufen am Sieb
 - Das kurze Band am Baggerauslauf ist jetzt ein Band wie jedes andere. Förderbänder lassen sich in jeder Richtung mit einer runden Kurve anbauen, Material und Farbe laufen durch.
 - Ohne Band am Auslauf häuft sich das Material dort am Boden (bis 500 kg). Danach füllt sich der Puffer, und der Bagger hält an.

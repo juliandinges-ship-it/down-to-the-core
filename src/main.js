@@ -52,6 +52,7 @@ import { makeStopWatch } from './game/meldung.js';
 import { TIPS } from './data/tips.js';
 import { ContainerViews, loadMat } from './game/containers.js';
 import { HeapViews } from './render/haufen.js';
+import { Resolution, Meter, reportLines } from './render/aufloesung.js';
 import { rayHeaps, heapDominant } from './game/haufen.js';
 import { icon } from './ui/icons.js';
 import { UI, eur, kg as fmtKg, wareInfo } from './ui/ui.js';
@@ -470,7 +471,8 @@ async function buildGame(state) {
   const buildWhy = () => { const b = builder.blockBy, it = b && PLACEABLES.find((x) => x.id === (b.big ? 'lore_gross' : b.el ? 'elektrokran' : b.steil ? 'steilband' : b.t)); return (t('fail_' + builder.reason) || '').replace('{what}', it ? tn(it.name) : t('somethingThere')); };
   let pushCart = null, pushPrev = null, cullT = 0;
   let eimerCmd = { o: null, dir: 0 }, eimerHoldE = 0, eimerHoldQ = 0, eimerSnd = 0, eimerSticky = null; // bucket hoist: what the player is cranking right now
-  const fpsHist = [];
+  const meter = new Meter(), resol = new Resolution((QUALITY[settings.quality] || QUALITY.hoch).scale()); // 0.5.258: running measurement + dynamic resolution
+  const applyScale = () => { if (engine.getHardwareScalingLevel() !== resol.scale) engine.setHardwareScalingLevel(resol.scale); };
   const natureMeshes = scene.meshes.filter((m) => !meshesBeforeNature.has(m));
   // ---- performance test (menu): switches parts off for a few seconds each and measures ----
   let perfRun = null, lastPerf = null;
@@ -487,9 +489,11 @@ async function buildGame(state) {
     { id: 'bare', de: 'nur Gelände', en: 'terrain only', on() { shadowsOff(true); for (const m of natureMeshes) m.setEnabled(false); for (const o of builder.objs) o.node.setEnabled(false); builder.track && builder.track.show(false); }, off() { shadowsOff(false); for (const m of natureMeshes) m.setEnabled(true); for (const o of builder.objs) o.node.setEnabled(true); builder.cull(ctrl.x, ctrl.y, ctrl.z); } },
   ];
   let perfInst = null, gpuInst = null, cpuMs = 0; // (how long the processor and the graphics chip need per frame – shows which of the two is the brake)
+  // measured all the time since 0.5.258 (one timer query per frame): the resolution and the fault report need it
+  try { gpuInst = new BABYLON.EngineInstrumentation(engine); gpuInst.captureGPUFrameTime = true; } catch (e) { gpuInst = null; }
+  const gpuMs = () => { const v = gpuInst && gpuInst.gpuFrameTimeCounter ? gpuInst.gpuFrameTimeCounter.current * 1e-6 : 0; return v > 0 && v < 1000 ? v : 0; };
   const startPerfTest = () => {
     if (!perfInst) { try { perfInst = new BABYLON.SceneInstrumentation(scene); } catch (e) { perfInst = null; } }
-    try { if (!gpuInst) gpuInst = new BABYLON.EngineInstrumentation(engine); gpuInst.captureGPUFrameTime = true; } catch (e) { gpuInst = null; }
     perfRun = { i: 0, phase: null, res: [] }; perfPhases[0].on();
     ui.toast(t('perfRunning'), 'good');
   };
@@ -499,13 +503,13 @@ async function buildGame(state) {
     if (!perfRun) return;
     const now = performance.now(), ph = perfRun.phase || (perfRun.phase = { t0: now, n: 0, dc: [], cpu: [], gpu: [] });
     const el = (now - ph.t0) / 1000, skip = perfPhases[perfRun.i].skip || 0.7; // 0.5.122: switching shadows recompiles shaders -> longer warm-up, else the result is too low
-    if (el > skip) { if (!ph.m0) ph.m0 = now; ph.n++; if (perfInst && perfInst.drawCallsCounter) ph.dc.push(perfInst.drawCallsCounter.current); ph.cpu.push(cpuMs); const g = gpuInst && gpuInst.gpuFrameTimeCounter ? gpuInst.gpuFrameTimeCounter.current * 1e-6 : 0; if (g > 0) ph.gpu.push(g); }
+    if (el > skip) { if (!ph.m0) ph.m0 = now; ph.n++; if (perfInst && perfInst.drawCallsCounter) ph.dc.push(perfInst.drawCallsCounter.current); ph.cpu.push(cpuMs); const g = gpuMs(); if (g > 0) ph.gpu.push(g); }
     if (el >= skip + 2.5) {
       const P = perfPhases[perfRun.i], secs = (now - ph.m0) / 1000;
       perfRun.res.push({ id: P.id, name: P[settings.lang === 'en' ? 'en' : 'de'], fps: secs > 0 ? ph.n / secs : 0, dc: ph.dc.length ? ph.dc.reduce((a, b) => a + b, 0) / ph.dc.length : null, cpu: mean(ph.cpu), gpu: mean(ph.gpu) });
       P.off(); perfRun.i++; perfRun.phase = null;
       if (perfRun.i >= perfPhases.length) {
-        lastPerf = perfRun.res; perfRun = null; try { if (gpuInst) gpuInst.captureGPUFrameTime = false; } catch (e) { /* ignore */ }
+        lastPerf = perfRun.res; lastPerf.at = now; lastPerf.scale = engine.getHardwareScalingLevel(); perfRun = null;
         ui.toast(t('perfDone'), 'good');
         input.unlock();
         ui.openPerf(lastPerf, lastPerf[0].fps, relockAfterClose);
@@ -589,7 +593,7 @@ async function buildGame(state) {
   // bug report (F9 / menu): everything needed to understand a problem, copy or save as file
   const buildReport = () => {
     const nf = (v, d = 0) => Number(v || 0).toFixed(d);
-    const fh = fpsHist.slice().sort((a, b) => a - b), avg = fh.length ? fh.reduce((a, b) => a + b, 0) / fh.length : 0;
+    const M = meter.sum(), clock = (ms) => new Date(performance.timeOrigin + ms).toLocaleTimeString('de-DE');
     let gpu = '-'; try { const gi = engine.getGlInfo(); gpu = `${gi.vendor} · ${gi.renderer} · WebGL ${engine.webGLVersion}`; } catch (e) { /* ignore */ }
     const cnt = {}; for (const p of state.placed) cnt[p.t] = (cnt[p.t] || 0) + 1;
     const grids = gridSummary(game).map((g, i) => `  Netz ${i + 1}: ${nf(g.used)} / ${nf(g.cap)} kW, ${g.gens} Gen. (${nf(g.fuel)} kg Kohle), ${g.wind} Windr., ${g.geo} Erdw., ${g.batts} Akku`).join('\n') || '  –';
@@ -600,7 +604,7 @@ async function buildGame(state) {
       `Version ${VERSION} (${BUILD_TIME}) · ${new Date().toLocaleString('de-DE')}${DEV ? ' · DEV' : ''}`,
       `Browser: ${navigator.userAgent}`,
       `Babylon.js ${(window.BABYLON && BABYLON.Engine && BABYLON.Engine.Version) || "?"} · Grafik: ${gpu} · Stufe ${settings.quality}${settings.shadows === false ? ' ohne Schatten' : ''} · Skalierung ${engine.getHardwareScalingLevel().toFixed(2)} · ${innerWidth}×${innerHeight}`,
-      `FPS (letzte ~30 s): Ø ${nf(avg)} · schlechteste 5 % ${nf(fh[Math.floor(fh.length * 0.05)] || 0)} · Draw Calls ${scene.getEngine()._drawCalls ? scene.getEngine()._drawCalls.current : '-'} · aktive Meshes ${scene.getActiveMeshes().length}`,
+      `FPS (letzte ${nf(M.secs)} s Spielzeit): Ø ${nf(M.fps)} · schlechteste 5 % ${nf(M.worst)} · dynamische Auflösung ${settings.dynRes ? 'an' : 'aus'} · Draw Calls ${scene.getEngine()._drawCalls ? scene.getEngine()._drawCalls.current : '-'} · aktive Meshes ${scene.getActiveMeshes().length}`,
       ``,
       `Spielstand: Platz ${slot} · „${state.name}“ · Tag ${state.day} ${String(Math.floor(state.minute / 60)).padStart(2, '0')}:${String(Math.floor(state.minute % 60)).padStart(2, '0')} · ${nf(state.money, 2)} € · Durchgang ${(state.meta && state.meta.runs) || 1}`,
       `Position: ${nf(ctrl.x, 2)} / ${nf(ctrl.y, 2)} / ${nf(ctrl.z, 2)} · Tiefe ${nf(grid.heightAt(ctrl.x, ctrl.z) - ctrl.y, 1)} m · max. ${nf(state.stats.maxDepth)} m · Gesundheit ${nf(state.health)} · Ausdauer ${nf(state.stamina)}`,
@@ -609,7 +613,8 @@ async function buildGame(state) {
       `Gebaut: ${Object.entries(cnt).map(([k, v]) => `${k} ${v}`).join(', ') || '-'}`,
       `Stromnetze:\n${grids}`,
       `Störungen:\n${iss}`,
-      `Leistungstest: ${lastPerf ? lastPerf.map((r) => `${r.name} ${nf(r.fps)} FPS${r.dc !== null ? ` / ${nf(r.dc)} DC` : ''}${r.cpu ? ` / CPU ${nf(r.cpu, 1)} ms` : ''}${r.gpu ? ` / GPU ${nf(r.gpu, 1)} ms` : ''}`).join(' · ') : 'noch nicht gemacht (Menü → Leistungstest)'}`,
+      ...reportLines(meter, resol, performance.now(), clock),
+      `Leistungstest${lastPerf ? ` (${clock(lastPerf.at)}, Skalierung ${lastPerf.scale.toFixed(2)})` : ''}: ${lastPerf ? lastPerf.map((r) => `${r.name} ${nf(r.fps)} FPS${r.dc !== null ? ` / ${nf(r.dc)} DC` : ''}${r.cpu ? ` / CPU ${nf(r.cpu, 1)} ms` : ''}${r.gpu ? ` / GPU ${nf(r.gpu, 1)} ms` : ''}`).join(' · ') : 'noch nicht gemacht (Menü → Leistungstest)'}`,
       `Fehler/Warnungen:\n${log}`,
     ].join('\n');
   };
@@ -668,8 +673,9 @@ async function buildGame(state) {
         if (k === 'view') camera.mode = settings.view === 'tp' ? 'tp' : 'fp';
         if (k === 'fov') camera.cam.fov = settings.fov * Math.PI / 180;
         if (k === 'lang') input.lang = settings.lang;
+        if (k === 'dynRes' && !settings.dynRes) { resol.reset((QUALITY[settings.quality] || QUALITY.hoch).scale()); applyScale(); } // switched off = full sharpness again
         if (k === 'shadows') setShadows(settings.shadows !== false);
-        if (k === 'quality') { const qq = QUALITY[settings.quality]; curScale = qq.scale(); engine.setHardwareScalingLevel(curScale); setSSAO(qq.ssao); ui.toast(settings.lang === 'en' ? 'Shadow/vegetation detail applies after restart.' : 'Schatten-/Vegetationsdetails greifen nach Neustart.'); }
+        if (k === 'quality') { const qq = QUALITY[settings.quality]; resol.reset(qq.scale()); applyScale(); setSSAO(qq.ssao); ui.toast(settings.lang === 'en' ? 'Shadow/vegetation detail applies after restart.' : 'Schatten-/Vegetationsdetails greifen nach Neustart.'); }
       },
       mainMenu: () => { menuOpen = false; ui.close(); doSave(true).finally(() => { G && G.dispose(); G = null; showStartMenu(); }); },
       onClose: () => { menuOpen = false; if (G) relockAfterClose(); },
@@ -688,14 +694,13 @@ async function buildGame(state) {
   addEventListener('keydown', escHandler);
 
   // loop state
-  let curScale = q.scale(), dynT = 0, slowT = 0, fastT = 0, lastUpFps = 0, upCheck = 0, noGainT = 0, sharpT = 0, sharpFps = 0, lowT = 0;
   let perf = null;
   if (DEV) { try { perf = new BABYLON.SceneInstrumentation(scene); perf.captureFrameTime = true; perf.captureRenderTime = true; perf.captureActiveMeshesEvaluationTime = true; } catch (e) { perf = null; } }
   let time = 0, hudT = 0, fpsT = 0, saveT = 0, stepAcc = 0, regenDelay = 0, envT = 0, lastDay = -1, scaleT = 0, scaleKey = '', boardSeen = '', aim = null, failT = 0;
   const ctx = {
     setShadows,
     dispose() {
-      engine.stopRenderLoop(); removeEventListener('keydown', escHandler); document.removeEventListener('visibilitychange', onHide); removeEventListener('pagehide', onPageHide); input.onLockChange = null; input.unlock(); scene.dispose();
+      engine.stopRenderLoop(); try { gpuInst && gpuInst.dispose(); } catch (e) { /* ignore */ } removeEventListener('keydown', escHandler); document.removeEventListener('visibilitychange', onHide); removeEventListener('pagehide', onPageHide); input.onLockChange = null; input.unlock(); scene.dispose();
     },
   };
 
@@ -1408,24 +1413,11 @@ async function buildGame(state) {
       // price and order board: painted anew only when something on it has changed and somebody is there to see it
       if (B.board && Math.hypot(ctrl.x - LAYOUT.buyerScale.x, ctrl.z - LAYOUT.buyerScale.z) < 60) { const d = boardData(game), k = boardKey(d, settings.lang); if (k !== boardSeen) { boardSeen = k; B.board.draw(d, settings.lang); } }
     }
-    // dynamic resolution: keep ~45+ FPS by lowering render resolution a little when needed
-    dynT -= dt;
-    if (settings.dynRes && dynT <= 0 && playing && !perfRun) { // (the performance test needs a fixed resolution)
-      dynT = 0.5;
-      const fps = engine.getFps(), base = (QUALITY[settings.quality] || QUALITY.hoch);
-      if (fps < 42) { slowT += 0.5; fastT = 0; } else if (fps > 56) { fastT += 0.5; slowT = 0; } else { slowT = fastT = 0; }
-      noGainT = Math.max(0, noGainT - 0.5);
-      // lower resolution only helps if the graphics card is the bottleneck: if FPS did not rise after a step, undo it and pause
-      if (upCheck > 0) { upCheck -= 0.5; if (upCheck <= 0 && fps < lastUpFps + 3) { curScale = Math.max(base.scale(), curScale - 0.15); engine.setHardwareScalingLevel(curScale); noGainT = 30; } }
-      const maxScale = base.scale() * 1.5;
-      if (slowT >= 2 && curScale < maxScale && noGainT <= 0 && upCheck <= 0) { lastUpFps = fps; upCheck = 2; curScale = Math.min(maxScale, curScale + 0.15); engine.setHardwareScalingLevel(curScale); slowT = 0; }
-      // lowered for a while? try a sharper picture now and then: if the graphics card is not the bottleneck it costs nothing and stays
-      if (sharpT > 0) { sharpT -= 0.5; if (sharpT <= 0) { if (fps < sharpFps - 2.5) { curScale = Math.min(maxScale, curScale + 0.15); engine.setHardwareScalingLevel(curScale); lowT = -90; } else lowT = 14; slowT = 0; } else slowT = 0; }
-      else if (curScale > base.scale() + 0.01 && upCheck <= 0) { lowT += 0.5; if (lowT >= 20) { lowT = 0; sharpFps = fps; sharpT = 2.5; curScale = Math.max(base.scale(), curScale - 0.15); engine.setHardwareScalingLevel(curScale); } } else lowT = 0;
-      if (fastT >= 6 && curScale > base.scale()) { curScale = Math.max(base.scale(), curScale - 0.1); engine.setHardwareScalingLevel(curScale); fastT = 0; }
-    }
-    fpsT -= dt;
-    fpsHist.push(dt > 0 ? 1 / dt : 60); if (fpsHist.length > 1800) fpsHist.shift();
+    // dynamic resolution (render/aufloesung.js): menus, the main menu and the performance test do not count
+    if (playing && !perfRun && !menuMode) {
+      const m = meter.frame(engine.getDeltaTime(), cpuMs, gpuMs(), resol.scale, performance.now());
+      if (m && settings.dynRes) { resol.step(m, (QUALITY[settings.quality] || QUALITY.hoch).scale(), performance.now()); applyScale(); }
+    } else { meter.pause(); resol.rest(); }
     perfTick();
     if (fpsT <= 0) { fpsT = 0.5; ui.fps(`${DEV ? 'DEV · ' : ''}${engine.getFps().toFixed(0)} FPS · ${engine.getHardwareScalingLevel().toFixed(2)}x${terrain.fellBack ? ' · flat' : ''}${perf ? ` · Frame ${perf.frameTimeCounter.lastSecAverage.toFixed(1)} ms · Render ${perf.renderTimeCounter.lastSecAverage.toFixed(1)} ms · Meshes ${perf.activeMeshesEvaluationTimeCounter.lastSecAverage.toFixed(1)} ms · DC ${perf.drawCallsCounter ? perf.drawCallsCounter.current : "-"} · Obj ${scene.getActiveMeshes().length}` : ''}`, settings.showFps); }
     saveT += dt;
