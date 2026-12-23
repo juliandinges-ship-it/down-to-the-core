@@ -6,7 +6,8 @@ import { KRAN, kranOf, kranAt, kranFoot, kranFromFoot, kranCap } from './kran.js
 import { buildClash, roomAbove } from './bauregeln.js';
 import { ladderDims, ladderInView, ladderFoot, fitLadder, reachesTop, SECTION } from './leiter.js';
 import { buildPlaceable, LIFT, setLiftGeometry, setEimerGeometry, EIMER, mergeUnder, setBeltSlope } from '../render/models.js';
-import { addCaster, removeCaster } from '../render/geo.js';
+import { addCaster, removeCaster, shadowGen } from '../render/geo.js';
+import { Bundles } from '../render/buendel.js';
 import { PLACEABLES, BUILD_GROUPS } from '../data/catalog.js';
 export { BUILD_GROUPS };
 import { makeBed, makeRocks, arcOf, beltSize, ARC, BED_FLAT, rockThin } from '../render/belt.js';
@@ -173,6 +174,18 @@ export class Builder {
   }
 
   spawn(p) {
+    const o = this.spawn1(p);
+    if (this.scene && this.scene.onBeforeActiveMeshesEvaluationObservable) {
+      if (!this.bundles) { // equal machines are drawn together (render/buendel.js)
+        const sg = shadowGen(), list = () => { const sm = sg && sg.getShadowMap && sg.getShadowMap(); return (sm && sm.renderList) || []; };
+        this.bundles = new Bundles(this.scene, { caster: (m) => list().includes(m), addCaster, shadows: () => !!sg && !!this.sunOn && this.sunOn() });
+        this.scene.onBeforeActiveMeshesEvaluationObservable.add(() => { const c = this.scene.activeCamera; this.bundles.update(this.scene.frustumPlanes, c && c.globalPosition); });
+      }
+      this.bundles.add(o);
+    }
+    return o;
+  }
+  spawn1(p) {
     const J = p.t === 'band' ? this.beltJoints(p) : {};
     const legs = p.t === 'band' && !p.steil ? this.beltLegs(p, J) : undefined;
     const node = buildPlaceable(this.scene, p.t === 'eimerzug' && p.el ? 'elektrokran' : p.t === 'lore' && p.big ? 'lore_gross' : p.t, { h: p.t === 'band' ? (p.h || 0) + (J.eOut || 0) - (J.eIn || 0) : p.h, big: p.big, lg: p.lg, len: p.len, r: p.r, a: p.a, steil: p.steil, legs, p, low: !p.top, ...J });
@@ -252,6 +265,7 @@ export class Builder {
   despawn(o) {
     if (o.collider) { const i = this.col.indexOf(o.collider); if (i >= 0) this.col.splice(i, 1); }
     for (const c of o.colliders || []) { const i = this.col.indexOf(c); if (i >= 0) this.col.splice(i, 1); }
+    if (this.bundles) this.bundles.remove(o);
     o.node.dispose(false, false);
   }
   onPlaced(p) { this.objs.push(this.spawn(p)); this.refreshBelts(p); if (isTrack(p.t)) this.legsOffTrack(p); }

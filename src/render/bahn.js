@@ -60,7 +60,7 @@ function addWheels(scene, root, ghost, zs = 1) {
     for (const m of meshes) { m.position.set(0, WHEEL.y, -WHEEL.z * zs); const b = m.clone(m.name + 'b'); b.parent = root; b.position.set(0, WHEEL.y, WHEEL.z * zs); }
     return () => {};
   }
-  for (const m of meshes) { m.thinInstanceSetBuffer('matrix', buf, 16, false); } // (no own shadow: they sit under the body)
+  for (const m of meshes) { m.thinInstanceSetBuffer('matrix', buf, 16, false); m.dttcCopies = buf; } // (no own shadow: they sit under the body)
   return (dist) => { if (!dist) return; angle = (angle + dist / WHEEL.r) % TAU; place(); for (const m of meshes) m.thinInstanceBufferUpdated('matrix'); };
 }
 

@@ -445,7 +445,7 @@ async function buildGame(state) {
     if (ev.type === 'goal' && ev.next && ev.next.id === 'belt') wantTip('erstesband');
     if (ev.type === 'goal') { ui.toast(`✓ ${t('goalDone')}${ev.goal.reward ? ' · +' + eur(ev.goal.reward) : ''}`, 'good'); sfx.coins(); }
   });
-  const builder = new Builder(scene, grid, game, colliders);
+  const builder = new Builder(scene, grid, game, colliders); builder.sunOn = () => sun.shadowEnabled !== false;
   builder.onTrackChange = () => nature.grassDirty && nature.grassDirty(); // no grass through new ballast, grass back after removing track
   const sradFx = makeSradFx({ scene, builder, mkPS, matColor, audio: sfxOut, quality: () => settings.quality, driver: (seat, parent) => loadDriver(scene, seat, parent) });
   builder.checkSupport(game); // hoppers from older saves get their stand down to the ground

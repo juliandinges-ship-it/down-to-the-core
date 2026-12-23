@@ -27,6 +27,10 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.262 – Gleiche Maschinen werden gemeinsam gezeichnet
+- Windräder, Verteiler, Trichter, Akkus, Silos, Loren, Loks und andere gleiche Maschinen werden in einem Rutsch gezeichnet, im Bild und in den Schatten. Eine zehnte Maschine derselben Art kostet dadurch kaum noch Zeichenaufrufe.
+- Am Aussehen ändert sich nichts, auch nicht am Anvisieren, Abbauen und Versetzen.
+
 ### 0.5.260 – Weniger Arbeit für den Prozessor
 - Förderbänder: In der Ferne werden Brocken und Rippen seltener neu berechnet, außerhalb des Bildes noch seltener. Die Förderung selbst läuft unverändert weiter.
 - An die Grafikkarte geht nur noch der Teil der Banddaten, der wirklich gezeichnet wird.
