@@ -325,11 +325,12 @@ export class Logistics {
     }
     this._wfc.set(p, { t: this.clock, v }); return v;
   }
-  dropEnd(p, rate) {
-    const g = this.game, s = g.s, o = ports(p).out, fy = g.world && g.world.floorY ? g.world.floorY(o.x, o.y, o.z) : null, y = fy === null || fy === undefined ? o.y : fy;
+  // (at: another place than the end of p; quiet = no message)
+  dropEnd(p, rate, at = null, filter = null) {
+    const g = this.game, s = g.s, o = at || ports(p).out, fy = g.world && g.world.floorY ? g.world.floorY(o.x, o.y, o.z) : null, y = fy === null || fy === undefined ? o.y : fy;
     if (this.lifts().some((L) => Math.hypot(L.p.x - o.x, L.p.z - o.z) < 3)) return 0;   // ends at a shaft: the lift finds it itself
     const room = endRoom(s, o.x, y, o.z); if (room <= 0.01) return 0;
-    const tmp = {}, k = this.move(p.load, tmp, room, rate);
+    const tmp = {}, k = this.move(p.load, tmp, room, rate, filter);
     if (k > 0) { const h = addHeap(s, o.x, y, o.z, tmp); if (g.emit && h) g.emit({ type: 'beltDrop', p, heap: h.id, kg: k }); }
     return k;
   }
@@ -432,11 +433,12 @@ export class Logistics {
       if (p.t === 'raeumer') rate = RAEUMER.rate * this.beltMul() * dt;
       let moved = 0, main = null; if (way || p.t === 'becherwerk') { const have = way ? way.ready : p.load; for (const m in have) if (main === null || have[m] > have[main]) main = m; }
       if (p.t === 'sieb') {
-        // bulk material goes out of the side chute (to a crusher, belt …) – with nothing there it is thrown away
+        // bulk material goes out of the side chute (to a crusher, belt …) – with nothing there it piles up next to it (0.5.257);
+        // once that heap is full the rest is thrown away, so the line never stops because of it
         const side = this.targetOf(p, nodes, 'R');
         p.side = side ? 'node' : null;
         if (side) moved += this.deliver(p, side, rate, (m) => BULK.has(m));
-        else { let bulk = 0; for (const m in p.load) if (BULK.has(m)) { bulk += p.load[m]; delete p.load[m]; } if (bulk) p.sieved = r3((p.sieved || 0) + bulk); }
+        else { const R = ports(p).R; this.dropEnd(p, Infinity, { x: R.x + Math.cos(p.yaw) * 1.1, y: R.y, z: R.z - Math.sin(p.yaw) * 1.1 }, (m) => BULK.has(m)); let bulk = 0; for (const m in p.load) if (BULK.has(m)) { bulk += p.load[m]; delete p.load[m]; } if (bulk) p.sieved = r3((p.sieved || 0) + bulk); }
         if (tgt) moved += this.deliver(p, tgt, rate, (m) => !BULK.has(m));
       } else if (p.t === 'teiler') {
         // splitter: mode 0 = alternate 50/50, 1 = straight on only, 2 = side only, 3 = ticked materials to the side, rest straight
@@ -480,6 +482,8 @@ export class Logistics {
       }
       // open end of a belt: the load falls to the ground and piles up (up to HEAP.beltCap, then the belt backs up as before)
       if (p.t === 'band' && !tgt && moved === 0 && !p.steil && !this.waitsForCart(p)) moved += this.dropEnd(way.src, rate);
+      // nor does the excavator's: without a belt at the rim its yield piles up there, then its buffer fills and it stops (0.5.257)
+      if (isSrad(p.t) && !tgt && !(p.two && p.sides[1])) { moved += this.dropEnd(p, rate); if (p.two) moved += this.dropEnd(p, rate, ports(p).R); }
       if (way) { this._settle(p, way); if (moved <= 0) this.rolling.delete(p); } // (what has arrived cannot get off: it backs up)
       if (moved > 0 && p.t === 'band' && tgt && tgt.node && tgt.node.t === 'abwurf') this.beltFed = true;
       if (moved > 0) { this.lastMove.set(p, this.clock); this.flow.set(p, moved / dt); if (main) this.passed.set(p, main); }

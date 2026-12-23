@@ -282,6 +282,15 @@ export function pitColliders(p) {
     { obb: true, x: t[0], z: t[1], c: Math.cos(p.yaw), s: Math.sin(p.yaw), x0: -hx, x1: hx, z0: -0.56, z1: 0.56, minY: fl - S.h - 0.5, maxY: (p.ry ?? p.oy) + 2.6, prop: true }];
 }
 
+// the short discharge belt at the rim as a piece like any other belt (0.5.257), so belts can join it in a curve. side 1 = second outlet of the fast SR 100
+const DIS = new WeakMap();
+export function dischargeBelt(p, side = 0) {
+  const S = derive(specOf(p)), L = S.beltV - S.outV - 0.66, u = sradOut(p, side), k = [u.x, u.y, u.z].join(); let c = DIS.get(p); if (!c) DIS.set(p, c = []);
+  if (c[side] && c[side].key === k) return c[side];
+  const yaw = Math.atan2(Math.sin(p.yaw - Math.PI / 2), Math.cos(p.yaw - Math.PI / 2)), b = { t: 'band', x: u.x - Math.sin(yaw) * L / 2, y: u.y, z: u.z - Math.cos(yaw) * L / 2, yaw, len: L, h: 0, load: {}, side };
+  Object.defineProperty(b, 'srad', { value: p }); Object.defineProperty(b, 'key', { value: k }); return (c[side] = b);
+}
+
 // ---- people lift on the conveyor tower (0.5.132): the way out of the pit ----
 // may you call it from here? anywhere along the pit conveyor (it passes both halves of the field, whatever step is dug right now)
 export function liftSpot(p, x, y, z, r = 3.2) { const S = derive(specOf(p)), [v, l] = toLocal(p, x, z); return y < (p.ry ?? p.oy) - 1.2 && y > floorY(p) - S.h - 2 && v < S.beltV + r && v > S.beltV - 2 && Math.abs(l) < S.zT + 2; }

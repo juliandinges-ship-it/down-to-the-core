@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.257 – Auslauf am Schaufelradbagger, Haufen am Sieb
+- Das kurze Band am Baggerauslauf ist jetzt ein Band wie jedes andere. Förderbänder lassen sich in jeder Richtung mit einer runden Kurve anbauen, Material und Farbe laufen durch.
+- Ohne Band am Auslauf häuft sich das Material dort am Boden (bis 500 kg). Danach füllt sich der Puffer, und der Bagger hält an.
+- Sieb ohne Band an der Rutsche: Das Gestein bleibt als Haufen daneben liegen (bis 500 kg). Ist der Haufen voll, wird der Rest wie bisher weggeworfen, damit die Anlage nicht stehen bleibt.
+- Die Antriebs-Upgrades des SR 100 nennen jetzt, dass jedes Feld nur noch etwa die Hälfte des Materials bringt.
+
 ### 0.5.256 – Turmbeine und Grubenband sind fest
 - Seilwinden-Aufzug: Durch die vier Turmbeine läuft man nicht mehr hindurch. Zwischen ihnen kommt man wie bisher auf die Plattform.
 - Schaufelradbagger: Das Grubenband (0,5 m hoch, man kann hinüberspringen) und der Förderturm sind fest und wandern mit jeder Scheibe mit nach unten.

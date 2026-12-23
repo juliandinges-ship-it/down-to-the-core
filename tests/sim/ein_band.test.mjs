@@ -47,6 +47,8 @@ check(freeEnds({}).every(Boolean) && !freeEnds({ nOut: true })[1] && troughAt(0,
   check(under > 0 && bad === 0, 'Querrippen laufen um die Trommel und unten zurück'); check(2 * END.R > -beltSize().bot, 'Trommel passt zwischen Ober- und Untergurt'); }
 // --- Bagger: sein Band läuft gerade in das angeschlossene über
 { const { SRAD, sradOut, toWorld, planOf } = await import('../../src/game/srad.js'); planOf('srad_a'); const e = { t: 'srad_a', x: 0, y: 0, z: 0, ox: 0, oy: 0, oz: 0, ry: 0, yaw: 0.7 }, u = sradOut(e), [x, z] = toWorld(e, SRAD.srad_a.beltV, SRAD.srad_a.zT), yaw = Math.atan2(u.x - x, u.z - z);
-  const b = (w) => ({ t: 'band', x: u.x + Math.sin(w), y: 0, z: u.z + Math.cos(w), yaw: w, len: 2, h: 0 }), B = Object.create(Builder.prototype);
-  check(B.sradJoins(e, b(yaw)) && !B.sradJoins(e, b(yaw + Math.PI / 2)), 'geradeaus: durchgehend, um die Ecke: Übergabe über die Trommel'); }
+  const b = (w) => ({ t: 'band', x: u.x + Math.sin(w), y: 0, z: u.z + Math.cos(w), yaw: w, len: 2, h: 0 }), J = (w) => { const n = b(w), B = Object.create(Builder.prototype); B.game = { s: { placed: [e, n] } }; return [B.beltJoints(B.allBelts()[0]), B.beltJoints(n)]; };
+  const [v0, n0] = J(yaw), [v1, n1] = J(yaw + Math.PI / 2);
+  check(v0.nOut && n0.nIn && !v0.bendOut && !n0.bendIn && !v0.hubOut && !n0.hubIn, 'geradeaus: durchgehend, keine Trommel');
+  check(v1.cOut > 0.5 && v1.cOut === n1.cIn && n1.hubIn && !v1.hubOut && Math.abs(n1.bendIn - Math.PI / 2) < 1e-6, 'um die Ecke: runde Kurve, das angebaute Band trägt den Bogen (' + v1.cOut + ' m)'); }
 done();
