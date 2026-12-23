@@ -3,7 +3,7 @@ import { setTbm } from '../render/tbm.js';
 import { makeShaftLayer } from '../render/schacht.js';
 import { SCHACHT, railSegs, liftSegs, lampsOf, rimPointsOf } from './schacht.js';
 import { KRAN, kranOf, kranAt, kranFoot, kranFromFoot, kranCap } from './kran.js';
-import { buildClash, roomAbove } from './bauregeln.js';
+import { buildClash, roomAbove, bodyOf, shapesHit } from './bauregeln.js';
 import { ladderDims, ladderInView, ladderFoot, fitLadder, reachesTop, SECTION } from './leiter.js';
 import { buildPlaceable, LIFT, setLiftGeometry, setEimerGeometry, EIMER, mergeUnder, setBeltSlope } from '../render/models.js';
 import { addCaster, removeCaster, shadowGen } from '../render/geo.js';
@@ -17,6 +17,8 @@ import { makeHoverFrame } from '../render/markierung.js';
 import { makeTrackLayer } from '../render/bahn.js';
 import { TOWER } from '../render/maschinen2.js';
 import { deviceHit, MIN_TOP, FOOT_BELOW, liftColliders } from './hitbox.js';
+import { guardPoints, standsFirm } from './standflaeche.js';
+import { bechPowerY } from './netz.js';
 import { makeBuckets } from '../render/becher.js';
 import { makeMover, MOVING } from '../render/maschinen.js';
 import { planCables, KABEL } from './kabel.js';
@@ -468,7 +470,21 @@ export class Builder {
   clashOf(p, opt = {}) {
     const s = this.game.s, c = buildClash(p, s.placed, { shafts: s.shafts || [], ...opt }); this.blockBy = c && c.by ? c.by : null; this.blockZone = c && c.zone ? c.zone : '';
     if (c) return c.reason;
+    if (this.natureClash(p)) return 'nature';
+    if (this.grid && this.grid.sample && !standsFirm(p, (x, y, z) => this.grid.sample(x, y, z) > 0)) return 'overEdge';
     return this.grid && this.grid.sample && !roomAbove(p, (x, y, z) => this.grid.sample(x, y, z) > 0) ? 'noHeadroom' : '';
+  }
+  // 0.5.270: a tree, a rock or something standing around the buildings is in the way (belts: only trees and rocks)
+  natureClash(p) {
+    if (isTrack(p.t) || isVehicle(p.t) || p.t === 'leiter' || p.t === 'grubenlampe') return false;
+    const fs = bodyOf(p), far = 4 + (p.t === 'band' ? (p.len || 2) / 2 : 0);
+    for (const c of this.col || []) {
+      let g = null;
+      if (c.still) { if (Math.hypot(c.x - p.x, c.z - p.z) < c.r + far) g = { x: c.x, z: c.z, r: p.t === 'band' ? c.r * 0.6 : c.r > 0.8 ? c.r - 0.1 : c.r * 0.8, y0: c.minY, y1: c.maxY }; } // (a trunk is slimmer than what stops you, a rock is not)
+      else if (c.minX !== undefined && p.t !== 'band' && p.x > c.minX - far && p.x < c.maxX + far && p.z > c.minZ - far && p.z < c.maxZ + far) g = { x: 0, z: 0, c: 1, s: 0, x0: c.minX, x1: c.maxX, z0: c.minZ, z1: c.maxZ, y0: -3, y1: c.maxY };
+      if (g && fs.some((f) => shapesHit(f, g))) return true;
+    }
+    return false;
   }
   // which placed object is aimed at (for picking up) → this.hoverIndex
   computeHover(aim, px, py, pz, maxReach = Infinity, near = 1.0) {
@@ -1073,9 +1089,13 @@ export class Builder {
     const list = this.game.s.shafts || [];
     if (this.scene) { this.shaftLayer = this.shaftLayer || makeShaftLayer(this.scene); this.shaftLayer.sync(list, px, py, pz); }
     if (!this.railed) this.railed = new Map();
+    for (const id of [...this.railed.keys()]) if (!list.some((q) => q.id === id)) { // (a machine picked up before it drilled leaves no shaft)
+      for (const c of [...this.railed.get(id), ...this.rails0.get(id)]) { const i = this.col.indexOf(c); if (i >= 0) this.col.splice(i, 1); }
+      this.railed.delete(id); this.rails0.delete(id);
+    }
     for (const sh of list) { // gates and cage move: the colliders are updated in place
       const next = liftSegs(sh), have = this.railed.get(sh.id);
-      if (!have) { this.railed.set(sh.id, next); this.col.push(...railSegs(sh), ...next); continue; }
+      if (!have) { const fence = railSegs(sh); this.railed.set(sh.id, next); (this.rails0 = this.rails0 || new Map()).set(sh.id, fence); this.col.push(...fence, ...next); continue; }
       if (have.length === next.length) have.forEach((c, i) => Object.assign(c, next[i]));
       else { for (const c of have) this.col.splice(this.col.indexOf(c), 1); this.railed.set(sh.id, next); this.col.push(...next); }
     }
@@ -1123,7 +1143,7 @@ export class Builder {
       // same point the power rule looks at (game.js, logistics.js, srad.js)
       if (p.t === 'tbm') { const c = Math.cos(p.yaw), sn = Math.sin(p.yaw); return { t: 'tbm', x: p.x - 2.05 * SCHACHT.S * c, y: p.oy ?? p.y, z: p.z + 2.05 * SCHACHT.S * sn, h: 0.9 * SCHACHT.S }; } // power goes in at the winch
       if (p.el && p.t === 'eimerzug') { const [x, z] = kranFoot(p); return { t: p.t, x, y: p.y, z, h: 0.5 }; }
-      if (!isSrad(p.t)) return { t: p.t, x: p.ox ?? p.x, y: (p.oy ?? p.y) + (p.t === 'becherwerk' ? p.len || 0 : 0), z: p.oz ?? p.z, h: 0.5 };
+      if (!isSrad(p.t)) return { t: p.t, x: p.ox ?? p.x, y: p.t === 'becherwerk' ? bechPowerY(p, grid.heightAt(p.x, p.z)) : p.oy ?? p.y, z: p.oz ?? p.z, h: 0.5 };
       // excavator: tall mast at the field edge, on the side away from the belt
       const u = toLocal(p, sradOut(p).x, sradOut(p).z), side = u[0] > 0 ? -1 : 1, [x, z] = toWorld(p, side * (fieldHalf(p.t)[0] + 1.6), 0), o = sradOut(p);
       return { t: p.t, x: o.x, y: o.y, z: o.z, air: { x, z, H: AIR[p.t] + 1.5 } };
@@ -1465,7 +1485,7 @@ export class Builder {
   }
   // Built things never vanish by themselves: a dig that would take the ground from under one is refused.
   // Returns the type of the first object that would lose its footing, or null.
-  undermines(x, y, z, R, amount) {
+  undermines(x, y, z, R, amount, skip = null) { // skip(p): these do not count (the tunnel excavator itself and what it lays)
     if (!this.grid.previewDig) return null;
     const near = this.game.s.placed.filter((p) => Builder.checked(p.t) && Math.hypot(p.x - x, p.z - z) < R + 6 && Math.abs(p.y - y) < R + 4 && this.supported(p));
     // 0.5.229: under a track nothing may be dug away, anywhere along the piece (not only under its three support points)
@@ -1482,6 +1502,8 @@ export class Builder {
       for (const side of p.two ? [0, 1] : [0]) { const u = sradOut(p, side), b = this.game.s.placed.find((k) => { if (k.t !== 'band') return false; const w = ports(k).in; return Math.hypot(w.x - u.x, w.z - u.z) < 0.6 && Math.abs(w.y - u.y) < 0.6; }); if (b) guard(Builder.beltGround(b, 4), p.t); }
     }
     for (const sh of this.game.s.shafts || []) if (Math.hypot(sh.x - x, sh.z - z) < R + 7) guard(rimPointsOf(sh), 'tbm');
+    // 0.5.270: every machine keeps the ground under its whole footprint
+    for (const p of this.game.s.placed) if (!(skip && skip(p))) for (const q of guardPoints(p, x, y, z, R)) if (this.grid.solid(q.x, q.y, q.z)) beds.push({ q, t: p.el ? 'elektrokran' : p.t, firm: true });
     if (!near.length && !beds.length) return null;
     return this.grid.previewDig(x, y, z, R, amount, () => { const q = near.find((p) => !this.supported(p)); if (q) return q.t; const b = beds.find((e) => (e.firm ? !this.grid.solid(e.q.x, e.q.y, e.q.z) : !held(e.q))); return b ? b.t : null; });
   }

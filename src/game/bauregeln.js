@@ -8,6 +8,10 @@ import { TOWER } from './tower.js';
 import { LAYOUT } from '../world/generator.js';
 
 export const SLACK = 0.06; // touching is fine
+// two machines side by side: footprints are 4 cm smaller than the models on each side, so this makes them touch, not overlap (0.5.270)
+const GAP = -0.08;
+// the operator's place and the outlet behind the tunnel excavator: belts and hoppers go there, nothing else
+const rearOf = (p) => ({ x: p.x, z: p.z, c: Math.cos(p.yaw || 0), s: Math.sin(p.yaw || 0), x0: -1.2, x1: 1.2, z0: -2.55, z1: -1.7, y0: p.y - 0.3, y1: p.y + 2.4, of: p });
 const SMALL = new Set(['leiter', 'grubenlampe']); // fit in anywhere (only not into the very same spot, see building.js)
 // no belt may run into or over these … (not the silo: a belt may leave it at any angle, also past a post)
 const PASSIVE = new Set(['akku', 'solar', 'geothermie', 'windrad', 'strommast', 'verteiler', 'pumpe', 'luefter', 'baustrahler']);
@@ -97,7 +101,8 @@ export function buildClash(p, placed, { shafts = [], skip = null, more = [] } = 
     const [qx, qz] = place(q), d = Math.hypot(qx - px, qz - pz);
     if (q.t === 'band') { if (d < (q.len || 2) / 2 + far(p) + 0.5 && (PASSIVE.has(p.t) || THROUGH.has(p.t))) { belts = belts || placed.filter((o) => o.t === 'band'); if (beltThrough(q, p, belts)) return { reason: 'overlap', by: q }; } continue; }
     if (d > far(p) + far(q) || !solid(q)) continue;
-    const other = bodyOf(q); if (body.some((f) => other.some((g) => shapesHit(f, g)))) return { reason: 'overlap', by: q };
+    const other = bodyOf(q), rear = p.t === 'bagger' && PASSIVE.has(q.t) ? rearOf(p) : q.t === 'bagger' && PASSIVE.has(p.t) ? rearOf(q) : null;
+    if (body.some((f) => other.some((g) => shapesHit(f, g, f.r === undefined && g.r === undefined ? GAP : SLACK))) || (rear && (rear.of === p ? other : body).some((f) => shapesHit(f, rear)))) return { reason: 'overlap', by: q };
   }
   return null;
 }

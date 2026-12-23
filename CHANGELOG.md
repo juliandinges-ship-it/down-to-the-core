@@ -27,6 +27,14 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.270 – Gesamttest: fester Boden unter Geräten, Abstände, Hitboxen
+- **Unter Geräten lässt sich nicht mehr graben.** Geschützt ist jetzt die ganze Standfläche jeder Maschine, vorher nur die Mitte: Öfen, Silo und Tunnelbagger ließen sich an den Rändern untergraben und hingen in der Luft. Auch von unten bleiben 0,7 m Decke stehen, tiefere Stollen sind weiter möglich. Beim Aufzug sind Turmbeine und Winde geschützt, der Schacht unter dem Korb bleibt frei. Der Tunnelbagger hält an, bevor er einem Gerät den Boden nimmt. (`src/game/standflaeche.js`)
+- **Abstände:** Maschinen stehen nebeneinander, ohne ineinander zu ragen (vorher bis 14 cm). Ein Gerät darf nicht mehr weit über einen Grubenrand hinausstehen und nicht in Bäumen, Felsen oder Zäunen stehen. Hinter dem Tunnelbagger bleibt der Auslauf frei, Trichter und Bänder dürfen dorthin. Was schon steht, bleibt.
+- **Becherwerk:** Im Freien kommt der Strom am Fuß an. Vorher zählte nur der Kopf, ein Becherwerk über 5 m Höhe bekam vom Verteiler daneben keinen Strom. Im Schacht bleibt es beim Kopf.
+- **Hitboxen:** Werkzeugwand vor dem Laden, Preistafel und Bandgerüst am Rohstoffankauf sind fest.
+- **Tunnelbohrmaschine:** Ungenutzt wieder abgebaut, bleiben kein Schacht und kein Geländer zurück.
+- Tests mit dem echten Spiel liegen jetzt im Repo (`tests/echt`).
+
 ### 0.5.264 – Echte Hände
 - **0.5.269 – Wetter:** Sonne, Wolken, Schauer, Regentage und etwa alle vier Spieltage ein Gewitter mit Blitz und Donner (ab Tag 3). Wolkenschatten ziehen übers Land, bei Regen wird der Boden nass, es bilden sich Pfützen mit Tropfenringen (ab „Mittel“), danach trocknet alles wieder; manchmal steht ein Regenbogen am Himmel. Unter Dach und in der Mine bleibt es trocken. Regen, gedämpfter Regen unter Dach und Donner sind zu hören. Reine Optik, ohne Einfluss auf Geld, Strom oder Maschinen; in den Einstellungen abschaltbar. Das Wetter ergibt sich aus Welt, Tag und Uhrzeit und ist nach dem Laden dasselbe.
 - **0.5.269 – Staub an Maschinen:** Laufende Brecher, Siebe, Sortierer und Trichter stauben bei trockenem Wetter (ab „Mittel“).

@@ -15,5 +15,7 @@ export function feeds(n, m, under) {
   if (under(n) || under(m)) return d3(n, m) <= NETZ.line;
   return n.t !== 'strommast' && d3(n, m) <= NETZ.cable;
 }
+// a bucket elevator takes its power where it comes out of the ground: at its head in a shaft, at its foot when it stands in the open (0.5.270)
+export const bechPowerY = (p, surface) => { const top = p.y + (p.len || 0); return top > surface + 1 ? Math.max(p.y, Math.min(top, surface)) : top; };
 // the bucket-wheel excavator gets its cable through the air from a pole
 export const rimFeeds = (n, m, under) => (n.t === 'strommast' || under(n)) && d3(n, m) <= NETZ.line;

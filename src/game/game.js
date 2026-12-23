@@ -437,6 +437,8 @@ export class Game {
       if (q === p || q.bg === p.id) continue;
       if (Math.hypot(q.x - cx, q.z - cz) < BAGGER.R + 1.0 && q.y < cy + BAGGER.R && q.y + 2.5 > cy - BAGGER.R) return 'blocked';
     }
+    // … nor may the tunnel take the ground from under something that stands above it (0.5.270)
+    if (w.undermines && w.undermines(cx, cy, cz, BAGGER.R, 3, (q) => q === p || q.bg === p.id)) return 'blocked';
     // what has to be laid behind: belt pieces (2 m) up to the rear outlet
     const q1 = u1 - BAGGER.rear, lays = [];
     let nb = p.nb || 0, cost = 0;
@@ -888,6 +890,8 @@ export class Game {
         const heaps = dropPieceLoad(s, p, fy);
         const falls = heaps.map((h) => ({ id: h.id, share: 1 - (had.get(h.id) || 0) / heapKg(h) }));
         s.placed.splice(cmd.index, 1);
+        // picked up before it drilled: no shaft, no railing stays behind (0.5.270)
+        if (p.t === 'tbm' && s.shafts) s.shafts = s.shafts.filter((q) => q.id !== p.sid || q.soles.length || q.top - q.bottom > 0.25);
         const back = p.steil ? 'steilband' : p.el ? 'elektrokran' : p.big ? 'lore_gross' : stockOf(p.t);
         s.items[back] = r1((s.items[back] || 0) + unitsOf(p));
         this.emit({ type: 'unplaced', p, index: cmd.index, auto: !!cmd.auto, falls });

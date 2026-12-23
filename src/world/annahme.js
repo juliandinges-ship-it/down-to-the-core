@@ -27,4 +27,4 @@ export function buildPit(scene, r, m) {
   plane('pitSign', 2.52, 0.55, r, [X, 3.56, 7.215], signTex('pitSign', '▼  ANNAHME  ▼', 'Band · Lore · Schubkarre', 1280, 280), [0, Math.PI, 0]);
 }
 // solid parts [x0, x1, z0, z1, top] of the belt and the trench
-export const PIT_SOLIDS = [[2.86, 4.34, 1.1, 7.05, 2.4], [3.1, 3.2, -1.8, 0.7, 2.4], [4.0, 4.1, -1.8, 0.7, 2.4]];
+export const PIT_SOLIDS = [[2.86, 4.34, 1.1, 7.05, 2.4], [3.1, 4.1, -1.8, 0.7, 2.4]];

@@ -27,6 +27,7 @@ async def main():
           // a belt along z, 5 m away: the hopper snaps beside it and later moves there
           s.placed.push({t:'band', x:x+6, y:gy(x+6,z), z:z, yaw:0, len:10, h:0, load:{}}); b.onPlaced(s.placed[s.placed.length-1]);
           b.active=true; b.selId='trichter'; b.hoverIndex=idx;
+          for (let i=b.col.length-1;i>=0;i--) if (b.col[i].minX!==undefined) b.col.splice(i,1); // (the Babylon stand-in puts all buildings at 0/0, in the way of the hopper)
           const st=b.startMove(idx); const was=b.objs[idx].node.isEnabled ? b.objs[idx].node.isEnabled() : null;
           b.update({x:x+4.5,y:gy(x+4.5,z+1),z:z+1,n:[0,1,0],dist:3}, 0, x+3, y, z);
           const tgt=b.target; const dock=b.snapDock;

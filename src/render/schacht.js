@@ -124,6 +124,7 @@ export function makeShaftLayer(scene) {
     // the buckets run while something is carried up
     run(id, dt) { const V = views.get(id); if (!V) return; V.off = (V.off + dt * 1.6) % 0.6; V.up.position.y = V.off; V.down.position.y = -V.off; },
     sync(shafts, px, py, pz) {
+      for (const [id, V] of views) if (!(shafts || []).some((q) => q.id === id)) { for (const k in V.meshes) V.meshes[k].setEnabled(false); V.up.setEnabled(false); V.down.setEnabled(false); V.sig = 'gone'; if (V.root) V.root.setEnabled(false); views.delete(id); }
       for (const sh of shafts || []) {
         let V = views.get(sh.id);
         const near = Math.hypot(sh.x - px, sh.z - pz) < 70;

@@ -168,6 +168,7 @@ export function buildWorldBuildings(scene, gen, lights) {
     const pl2 = new BABYLON.PointLight('shopInLight', BABYLON.Vector3.Zero(), scene); pl2.parent = r; pl2.position.set(0, 3.6, 0.6); pl2.range = 12; pl2.diffuse = new BABYLON.Color3(1, 0.95, 0.85);
     lights.push({ light: pl, power: 12, mesh: strip }, { light: pl2, power: 9, day: 6, mesh: bulbs, always: true });
     for (const q of SHOP_SOLIDS) colliders.push(aabb(r, ...q));
+    colliders.push({ ...aabb(r, 3.5, 5.3, 5.1, 5.42, 1.9), added: true }); // the tool rack on the veranda (0.5.270; added: trees stay where they were)
     colliders.push(aabb(r, -4.85, -3.55, 5.05, 6.15, 1.2));
     interact.push({ id: 'shop', x: LAYOUT.shopDoor.x, z: LAYOUT.shopDoor.z, r: 2.2 });
     const cw = toWorld(r, 3.8, 0.8); // at the counter (inside, on the customer side)
@@ -190,6 +191,7 @@ export function buildWorldBuildings(scene, gen, lights) {
     // 0.5.236: prices and orders on a board next to the scale (the window at the counter is gone)
     board = buildBoard(scene, r, m.steelDark);
     for (const q of [-1, 1]) { const px = BOARD_POS.x + Math.cos(BOARD_POS.rot) * q * BOARD_POS.post, pz = BOARD_POS.z - Math.sin(BOARD_POS.rot) * q * BOARD_POS.post; colliders.push(aabb(r, px - 0.12, px + 0.12, pz - 0.12, pz + 0.12, 3.3)); }
+    { const e = [-1, 1].map((q) => aabb(r, ...[0, 0].map(() => BOARD_POS.x + Math.cos(BOARD_POS.rot) * q * 1.85), ...[0, 0].map(() => BOARD_POS.z - Math.sin(BOARD_POS.rot) * q * 1.85), 3.3)); colliders.push({ seg: [e[0].minX, e[0].minZ, e[1].minX, e[1].minZ], r: 0.1, maxY: e[0].maxY }); } // the board itself (0.5.270)
     prop('deko_bauzaun', r, -9.3, 10.6, 0, 1.8, 0.3, 2);
     const pl = new BABYLON.PointLight('buyerLight', BABYLON.Vector3.Zero(), scene); pl.parent = r; pl.position.set(0, 4.1, 3.2); pl.range = 20; pl.diffuse = new BABYLON.Color3(1, 0.9, 0.75);
     lights.push({ light: pl, power: 24, day: 9, mesh: H.lamps, always: true });

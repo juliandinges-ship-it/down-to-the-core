@@ -393,7 +393,7 @@ async function buildGame(state) {
     insideProperty: (x, z) => gen.insideProperty(x, z),
     canBuild: (x, z) => Math.hypot(x, z) < 140, // building is allowed around the property too (digging only on it)
     depthAt: (x, y, z) => grid.heightAt(x, z) - y,
-    undermines: (x, y, z, R, a) => builder.undermines(x, y, z, R, a),
+    undermines: (x, y, z, R, a, skip) => builder.undermines(x, y, z, R, a, skip),
     sellPit: { x: LAYOUT.sellPit.x, y: grid.heightAt(LAYOUT.sellPit.x, LAYOUT.sellPit.z), z: LAYOUT.sellPit.z },
   };
   const game = new Game(state, world);

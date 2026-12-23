@@ -2,6 +2,7 @@
 // Pure logic (no rendering), runs on the placed objects in the game state, so it is saved automatically.
 // Every node has a buffer `p.load` {material: kg}. Connections are found by proximity: a node's output
 // point must be close to the next node's input point.
+import { bechPowerY } from './netz.js';
 import { addHeap, endRoom } from './haufen.js';
 import { pointAt as railPoint, pieceLen as railLen, isTrack } from './rails.js';
 import { DEMAND, NODE_TYPES } from './power.js';
@@ -418,8 +419,8 @@ export class Logistics {
       // machines need power (a little coal per tonne)
       let gen = null;
       if (MACHINES.has(p.t)) {
-        // the drive sits at the head of the elevator (the surface), that is where the power cable arrives
-        gen = this.game.powerUse ? this.game.powerUse(p, p.x, p.y + (p.t === 'becherwerk' ? (p.len || 0) : 0), p.z, DEMAND[p.t]) : {};
+        // the power cable of an elevator arrives at the surface: at the head in a shaft, at the foot in the open
+        gen = this.game.powerUse ? this.game.powerUse(p, p.x, p.t === 'becherwerk' ? bechPowerY(p, this.game.world.depthAt ? p.y + this.game.world.depthAt(p.x, p.y, p.z) : 1e9) : p.y, p.z, DEMAND[p.t]) : {};
         if (!gen) { p.st = this.game.power.fail; continue; }
         p.st = 'run';
         if (p.t === 'brecher') rate = LOGI.crushRate * this.beltMul() * dt;
