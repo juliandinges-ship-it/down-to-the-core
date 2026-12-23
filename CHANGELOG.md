@@ -30,7 +30,7 @@
 ### 0.5.260 – Weniger Arbeit für den Prozessor
 - Förderbänder: In der Ferne werden Brocken und Rippen seltener neu berechnet, außerhalb des Bildes noch seltener. Die Förderung selbst läuft unverändert weiter.
 - An die Grafikkarte geht nur noch der Teil der Banddaten, der wirklich gezeichnet wird.
-- Hände: 8 statt 50 Einzelteile. Grenzsteine: 2 statt vieler Einzelteile. Beides sieht aus wie vorher.
+- Hände: 8 statt 36 Einzelteile. Grenzsteine: 2 statt vieler Einzelteile. Beides sieht aus wie vorher.
 
 ### 0.5.259 – Bild bleibt scharf, wenn der Prozessor bremst
 - Dynamische Auflösung: Weniger Bildpunkte gibt es nur noch, wenn die Grafik länger braucht als der Prozessor. Sonst bleibt das Bild scharf.

@@ -62,7 +62,7 @@ export function gloveMaterials(pbr) {
 
 export function buildGlove(scene, parent, side, materials, onMesh) {
   const root = new BABYLON.TransformNode('glove' + (side > 0 ? 'R' : 'L'), scene); root.parent = parent;
-  const by = {}; // 0.5.260: nothing in the glove moves on its own, so all parts of one colour become one mesh (4 instead of 25 per hand)
+  const by = {}; // 0.5.260: nothing in the glove moves on its own, so all parts of one colour become one mesh (4 instead of 18 per hand)
   for (const q of gloveParts(side)) {
     let m;
     if (q.kind === 'box') {
