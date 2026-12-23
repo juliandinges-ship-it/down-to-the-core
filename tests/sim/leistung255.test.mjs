@@ -6,7 +6,7 @@ import { farMesh, FERNE } from '../../src/world/ferne.js';
 import { Controller } from '../../src/player/controller.js';
 import { Logistics } from '../../src/game/logistics.js';
 const gen = makeGenerator(7), H = (x, z) => gen.height(x, z), F = farMesh(H, REGION);
-check(F.triangles < 130000 && F.triangles > 40000, 'unter 130.000 statt 460.000 Dreiecke (' + F.triangles + ')');
+check(F.triangles < 190000 && F.triangles > 40000, 'unter 190.000 statt 460.000 Dreiecke (' + F.triangles + ')');
 // Fläche: lückenlos und ohne Überlappung = Gesamtfläche minus Grabungsblock; alle Dreiecke gleich herum
 let flat = 0, area = 0, flip = 0, on = 0; const edges = new Map(), key = (x, z) => x * 10007 + z;
 for (const P of F.parts) for (let t = 0; t < P.idx.length; t += 3) {

@@ -6,6 +6,7 @@ import { LAYOUT, REGION } from './generator.js';
 import { makeNoise } from '../core/noise.js';
 import { grade } from '../render/grade.js';
 import { LampLightPlugin } from './terrain.js';
+import { LAND, PLANTS } from './landschaft.js';
 import { loadTreeMaterials, buildPhotoTree, buildPhotoBush } from './trees.js';
 
 const lin = (hex) => BABYLON.Color3.FromHexString(hex).toLinearSpace();
@@ -64,6 +65,17 @@ export async function loadNatureModels(scene) {
   return out;
 }
 
+// weathered boulder: layers, cracks and fine bumps instead of a few flat faces (0.5.268)
+function roughen(r, N, i) {
+  const p = r.getVerticesData('position'), o = i * 17 + 3, n = [];
+  for (let k = 0; k < p.length; k += 3) {
+    const l = Math.hypot(p[k], p[k + 1], p[k + 2]) || 1, x = p[k] / l, y = p[k + 1] / l, z = p[k + 2] / l;
+    const lay = Math.abs((p[k + 1] * 3.2 + N.n3(x * 2 + o, y * 2, z * 2) * 1.4) % 1 - 0.5), cr = 1 - Math.abs(2 * N.n3(x * 2.3 + o, y * 2.3 + 9, z * 2.3) - 1);
+    const f = 1 - 0.13 * Math.pow(cr, 5) + (N.n3(x * 5 + o, y * 5, z * 5) - 0.5) * 0.14 + (N.n3(x * 11, y * 11 + o, z * 11) - 0.5) * 0.05 + (lay - 0.25) * 0.09;
+    p[k] *= f; p[k + 1] *= f; p[k + 2] *= f;
+  }
+  BABYLON.VertexData.ComputeNormals(p, r.getIndices(), n); r.setVerticesData('position', p); r.setVerticesData('normal', n);
+}
 export function buildNature(scene, gen, colliders, buildingColliders, quality, models, terrainMat = null, grid = null) {
   const N = makeNoise(777);
   const m = M();
@@ -79,7 +91,7 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
   const slope = (x, z) => { const e = 1; return Math.hypot(gen.height(x + e, z) - gen.height(x - e, z), gen.height(x, z + e) - gen.height(x, z - e)) / (2 * e); };
 
   // Thin instances: one draw call per source mesh instead of hundreds of instance objects (CPU-friendly).
-  const low = quality === 'niedrig';
+  const low = quality === 'niedrig', Q = PLANTS[quality] || PLANTS.mittel;
   const thin = new Map();
   const mtx = new BABYLON.Matrix(), tq = new BABYLON.Quaternion(), tsc = new BABYLON.Vector3(), tps = new BABYLON.Vector3();
   const putThin = (src, x, y, z, sx, sy, sz, ry) => {
@@ -93,6 +105,8 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
       src.thinInstanceSetBuffer('matrix', new Float32Array(a), 16, true);
       src.thinInstanceRefreshBoundingInfo(false);
       src.isVisible = true; src.isPickable = false;
+      // they stand all around the valley, so some are always in view. On some starts the size of the far crowns was wrong and they were left out: bare trunks (until 0.5.267)
+      src.alwaysSelectAsActiveMesh = true;
     }
   };
 
@@ -147,11 +161,11 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
   // Deciduous trees: own geometry with photo leaves/bark (assets/trees). Falls back to the kit/procedural trees on error.
   try {
     const tm = loadTreeMaterials(scene);
-    grade(tm.leaves, 0.82, [0.9, 0.95, 0.84]); grade(tm.bark, 0.7, [0.95, 0.93, 0.9]);
+    grade(tm.leaves, LAND.leafSat, LAND.leafTint); grade(tm.bark, 0.7, [0.95, 0.93, 0.9]);
     const detail = quality === 'ultra' ? 1.3 : quality === 'hoch' ? 1 : 0.7;
-    const list = [1, 2, 3, 4].map((i) => buildPhotoTree(scene, tm, i, detail));
+    const list = [1, 2, 3, 4].map((i) => buildPhotoTree(scene, tm, i, detail, Q.leaf, LAND.crown));
     for (const t of list) { addCaster(t.trunk); addCaster(t.crown); }
-    const bushes = [1, 2, 3].map((i) => { const b = buildPhotoBush(scene, tm, i, low ? 0.45 : detail); if (quality === 'ultra') addCaster(b); return b; });
+    const bushes = [1, 2, 3].map((i) => { const b = buildPhotoBush(scene, tm, i, low ? 0.45 : detail, Q.bush); if (quality === 'ultra') addCaster(b); return b; });
     photo = { list, bushes, mats: tm };
   } catch (e) { console.warn('photo trees failed, using fallback', e); photo = null; }
   if (models) {
@@ -169,20 +183,19 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
   const noShadow = (src) => { let c = quiet.get(src); if (!c) { c = src.clone(src.name + 'Q'); if (!c) return src; if (c.makeGeometryUnique) c.makeGeometryUnique(); /* (the places of the copies are stored with the geometry) */ if (src.getLODLevels) for (const l of (c.getLODLevels ? c.getLODLevels() : []).slice()) c.removeLODLevel(l.mesh); c.receiveShadows = src.receiveShadows; c.hasVertexAlpha = src.hasVertexAlpha; c.isPickable = false; quiet.set(src, c); } return c; };
 
   const sway = [];
-  const maxTrees = models ? (quality === 'ultra' ? 320 : quality === 'hoch' ? 220 : 140) : (quality === 'ultra' ? 520 : quality === 'hoch' ? 400 : 260);
   let count = 0;
-  for (let i = 0; i < 9000 && count < maxTrees; i++) {
-    const x = (rnd() - 0.5) * 700, z = (rnd() - 0.5) * 700;
+  for (let i = 0; i < 40000 && count < Q.trees; i++) {
+    const rg = i % 3 ? 420 : 1000, x = (rnd() - 0.5) * rg, z = (rnd() - 0.5) * rg; // (most of them where you see them well, the rest far out)
     const dv = Math.hypot(x - 12, (z + 2) * 0.85);
-    if (dv < 34) continue;
+    if (dv < 34 || (Math.abs(x) < 24 + LAND.clear && Math.abs(z) < 24 + LAND.clear)) continue; // (24 = the largest property)
     const forest = N.fbm2(x * 0.012 + 3, z * 0.012 - 9, 3);
-    const p = dv < 60 ? 0.12 : forest > 0.52 ? 0.9 : 0.12;
+    const p = forest > LAND.wood ? 0.9 : dv < 60 ? 0.08 : LAND.lone;
     if (rnd() > p || blocked(x, z, 1)) continue;
     const y = gen.height(x, z);
     if (y > 160 || slope(x, z) > 0.75) continue;
     const conifer = photo ? false : (y > 25 || forest > 0.62 ? rnd() < 0.75 : rnd() < 0.2);
     const t = conifer ? conif[Math.floor(rnd() * conif.length)] : decid[Math.floor(rnd() * decid.length)];
-    const s = (photo && !conifer ? 0.95 + rnd() * 0.55 : (models ? 0.8 : 0.75) + rnd() * 0.6), ry = rnd() * 6.28;
+    const s = (photo && !conifer ? (0.95 + rnd() * 0.55) * LAND.treeK : (models ? 0.8 : 0.75) + rnd() * 0.6), ry = rnd() * 6.28;
     if (t.far) {
       // photo trees: full crown within ~150 m of the valley, light crown version further out
       putThin(dv < 150 ? t.trunk : noShadow(t.trunk), x, y - 0.1, z, s, s, s, ry);
@@ -208,11 +221,12 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
   if (photo) { bushSrc = [...photo.bushes, photo.bushes[0]]; bushK = 1; bushLift = 0; }
   if (terrainMat) {
     // rocks with the same photo rock texture as the ground (triplanar terrain material, rock layer only)
-    rockSrc = [0, 1, 2].map((i) => {
-      const r = blob('rockSrcT' + i, 1, N, 50 + i * 7, 0.9, { sub: 3, squashY: 0.62, flatBottom: -0.2, freq: 1.3 });
+    // three shapes, each in three levels of detail: around the valley, on the hills, far out
+    rockSrc = Array.from({ length: 9 }, (_, j) => {
+      const i = j % 3, lv = Math.floor(j / 3), r = blob('rockSrcT' + j, 1, N, 50 + i * 7, 0.9, { sub: Q.stone[lv], squashY: 0.62, flatBottom: -0.2, freq: 1.3 }); roughen(r, N, i);
       r.setVerticesData(BABYLON.VertexBuffer.ColorKind, new Float32Array(r.getTotalVertices() * 4).map((_, k) => (k % 4 === 2 ? 1 : 0)));
       r.material = terrainMat; r.isVisible = false; r.isPickable = false; r.receiveShadows = true; r.hasVertexAlpha = false;
-      addCaster(r); r.addLODLevel(400, null); return r;
+      if (lv < 2) addCaster(r); r.addLODLevel(400, null); return r;
     });
     rockK = 1;
   }
@@ -220,15 +234,16 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
   if (!terrainMat) rockSrc = [0, 1, 2].map((i) => { const r = blob('rockSrc' + i, 1, N, 50 + i * 7, 0.9, { sub: 3, squashY: 0.65, flatBottom: -0.2, freq: 1.3 }); r.material = m.rock; r.isVisible = false; addCaster(r); return r; });
   if (!photo) bushSrc = [0, 1].map((i) => { const b = blob('bushSrc' + i, 0.8, N, 90 + i * 5, 0.7, { sub: 2, squashY: 0.75, colorFn: leafCol(i ? '#4a7530' : '#567f2e') }); b.material = m.leaves; b.isVisible = false; addCaster(b); return b; });
   }
-  for (let i = 0; i < 900; i++) {
+  for (let i = 0; i < Q.tries; i++) {
     const x = (rnd() - 0.5) * 420, z = (rnd() - 0.5) * 420;
+    if (i % 3 && N.fbm2(x * 0.035 + 31, z * 0.035, 3) < 0.5) continue; // (in groups, not evenly spread)
     if (blocked(x, z, 0.5)) continue;
     const dv = Math.hypot(x - 12, (z + 2) * 0.85);
     const y = gen.height(x, z);
     if (rnd() < 0.45) {
       if (dv < 30 && rnd() < 0.7) continue;
-      const s = (dv > 60 ? 0.6 + rnd() * 2.2 : 0.25 + rnd() * 0.7) * rockK;
-      if (terrainMat) putThin(dv < (low ? 45 : 130) ? rockSrc[i % 3] : noShadow(rockSrc[i % 3]), x, y - s * 0.15, z, s, s * (0.7 + rnd() * 0.5), s * (0.8 + rnd() * 0.4), rnd() * 6.28);
+      const s = (dv > 60 ? 0.6 + rnd() * 2.2 + (rnd() < LAND.crag ? 2 + rnd() * 4 : 0) : 0.25 + rnd() * 0.7) * rockK;
+      if (terrainMat) putThin(dv < (low ? 45 : 130) ? rockSrc[i % 3 + (dv < 75 ? 0 : 3)] : rockSrc[i % 3 + (s > 3 && dv < 190 ? 3 : 6)], x, y - s * 0.15, z, s, s * (0.7 + rnd() * 0.5), s * (0.8 + rnd() * 0.4), rnd() * 6.28);
       else { const r = rockSrc[i % 3].createInstance('rock'); r.position.set(x, y - s * 0.15, z); r.scaling.set(s, s * (0.7 + rnd() * 0.5), s * (0.8 + rnd() * 0.4)); r.rotation.y = rnd() * 6.28; r.freezeWorldMatrix(); }
       if (s > 0.5 * rockK) colliders.push({ x, z, r: s * 0.8 / rockK, minY: y - 0.5, maxY: y + Math.max(1.7, s * 1.2) });
     } else {
@@ -282,7 +297,7 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
     gm.maxSimultaneousLights = 5;
     if (terrainMat && terrainMat.dttc) { try { gm.dttcLamp = new LampLightPlugin(gm, terrainMat.dttc); } catch (e) { console.warn('grass lamp light failed', e); } }
   }
-  grade(grassMat, 0.85, [0.9, 0.95, 0.82]); grade(flowerMat, 0.75, [0.9, 0.92, 0.85]);
+  grade(grassMat, LAND.bladeSat, LAND.bladeTint); grade(flowerMat, 0.75, [0.9, 0.92, 0.85]);
   for (const gm of [grassMat, flowerMat]) {
     try { winds.push(new WindPlugin(gm)); } catch (e) { console.warn('wind plugin failed', e); }
     gm.transparencyMode = BABYLON.Material.MATERIAL_ALPHATEST; gm.alphaCutOff = 0.4; gm.useAlphaFromAlbedoTexture = true; gm.backFaceCulling = false;
@@ -356,12 +371,14 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
     mesh.thinInstanceSetBuffer('matrix', buf.subarray(0, n * 16), 16, true);
     return n;
   };
+  // the meadow beyond the ring that follows the player (0.5.268)
+  if (Q.meadow) for (let i = 0; i < 3; i++) { const g = grassClump('meadow' + i, i + 7), n = fill(g, Q.meadow, 105, 0, LAND.tall[0], LAND.tall[1]); g.isVisible = n > 0; g.thinInstanceRefreshBoundingInfo(false); }
   const gq = quality === 'niedrig' ? 0.4 : quality === 'mittel' ? 0.6 : quality === 'hoch' ? 0.8 : 1;
   // Grass follows the player: dense ring of clumps around them (cached per 0.5 m cell, deterministic),
   // rebuilt when they move a few metres or dig. Far meadows are carried by the terrain's grass texture.
   // denser and wider on the higher settings (made for stronger PCs; 'mittel'/'niedrig' stay light)
   const GR = quality === 'ultra' ? 40 : quality === 'hoch' ? 26 : quality === 'mittel' ? 20 : 16; // 0.5.123: smaller ring on hoch/mittel (grass+trees were ~300 draw calls / -37 % FPS)
-  const CELL = quality === 'ultra' ? 0.38 : quality === 'hoch' ? 0.42 : 0.5, GDENS = quality === 'ultra' ? 1.6 : quality === 'hoch' ? 1.1 : 0.9;
+  const CELL = Q.cell, GDENS = CELL < 0.4 ? 1 : 0.9 * (CELL / 0.5) ** 2; // share of the cells that carry a clump
   // grass grows on the property too (that is where you stand most of the time) – just not where it was dug away
   let noGrass = null; // e.g. the ballast of the railway
   const grassBlocked = (x, z) => {
@@ -384,11 +401,11 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
     const x = (ix + hash(ix, iz, 1)) * CELL, z = (iz + hash(ix, iz, 2)) * CELL;
     if (!grassBlocked(x, z)) {
       const dense = N.fbm2(x * 0.08, z * 0.08, 2);
-      if (hash(ix, iz, 3) < (0.25 + dense * 0.95) * (CELL / 0.5) * (CELL / 0.5) * GDENS) {
+      if (hash(ix, iz, 3) < (0.25 + dense * 0.95) * GDENS) {
         const y = gen.height(x, z);
         if (slope(x, z) < 0.6 && y < 60) {
           const f = hash(ix, iz, 4);
-          c = { x, y, z, v: f < 0.04 ? 3 : Math.floor(hash(ix, iz, 5) * 3), s: 0.8 + hash(ix, iz, 6) * 0.55, ry: hash(ix, iz, 7) * 6.283 };
+          c = { x, y, z, v: f < 0.04 ? 3 : Math.floor(hash(ix, iz, 5) * 3), s: (0.8 + hash(ix, iz, 6) * 0.55) * LAND.bladeH, ry: hash(ix, iz, 7) * 6.283 };
         }
       }
     }

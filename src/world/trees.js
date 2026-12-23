@@ -137,7 +137,7 @@ export function loadTreeMaterials(scene) {
 }
 
 // Builds one tree variant. Returns { trunk, crown, r } template meshes (hidden; used via instances).
-export function buildPhotoTree(scene, mats, seed, detail = 1) {
+export function buildPhotoTree(scene, mats, seed, detail = 1, leaf = 1, kC = 1) { // leaf = fuller crown, kC = wider crown
   const R = rng(seed * 7919 + 13);
   const H = 4.6 + R() * 2.2;                 // trunk height
   const r0 = 0.2 + R() * 0.08;               // base radius
@@ -169,7 +169,7 @@ export function buildPhotoTree(scene, mats, seed, detail = 1) {
   const lgFar = { pos: [], nor: [], uv: [], idx: [], col: [] };
   const top = tp[TS];
   const crownC = V3(top.x, H * 0.86, top.z);
-  const crownR = V3(2.1 + R() * 0.5, 1.8 + R() * 0.4, 2.1 + R() * 0.5);
+  const crownR = V3((2.1 + R() * 0.5) * kC, (1.8 + R() * 0.4) * kC, (2.1 + R() * 0.5) * kC);
   const tips = [];
   const nB = 6 + Math.floor(R() * 3);
   const trunkAt = (k) => { const f = k * TS, i = Math.min(TS - 1, Math.floor(f)), t = f - i; return BABYLON.Vector3.Lerp(tp[i], tp[i + 1], t); };
@@ -203,7 +203,7 @@ export function buildPhotoTree(scene, mats, seed, detail = 1) {
   tips.push({ pts: [top, top.add(V3(0, 0.8, 0))], d: V3(0, 1, 0) });
 
   const card = (g, at, outDir, size, sp) => addCard(g, R, at, outDir, size, sp, crownC, crownR);
-  const perTip = Math.round(8 * detail);
+  const perTip = Math.round(8 * detail * leaf);
   for (const t of tips) {
     const a = t.pts[Math.max(0, t.pts.length - 3)], b = t.pts[t.pts.length - 1];
     for (let c = 0; c < perTip; c++) {
@@ -215,7 +215,7 @@ export function buildPhotoTree(scene, mats, seed, detail = 1) {
     }
   }
   // fill the crown volume so it never looks hollow
-  const fill = Math.round(60 * detail);
+  const fill = Math.round(60 * detail * leaf * (leaf > 1 ? 1.5 : 1));
   for (let c = 0; c < fill; c++) {
     const th = R() * Math.PI * 2, ph = Math.acos(R() * 1.5 - 0.6), rr = 0.4 + R() * 0.45;
     const dir = V3(Math.sin(ph) * Math.cos(th), Math.cos(ph), Math.sin(ph) * Math.sin(th));
@@ -239,7 +239,7 @@ export function buildPhotoTree(scene, mats, seed, detail = 1) {
 }
 
 // Low shrub: a few woody stems from the ground with a dense leaf-card dome.
-export function buildPhotoBush(scene, mats, seed, detail = 1) {
+export function buildPhotoBush(scene, mats, seed, detail = 1, leaf = 1) {
   const R = rng(seed * 104729 + 7);
   const crownC = V3(0, 0.55 + R() * 0.2, 0);
   const crownR = V3(0.95 + R() * 0.35, 0.6 + R() * 0.2, 0.95 + R() * 0.35);
@@ -251,7 +251,7 @@ export function buildPhotoBush(scene, mats, seed, detail = 1) {
     const len = 0.45 + R() * 0.3;
     tube(bg, [V3(0, -0.05, 0), d.scale(len * 0.5), d.scale(len).add(V3(0, 0.1, 0))], [0.03, 0.02, 0.006], 4, 1, 0.8);
   }
-  const n = Math.round(72 * detail);
+  const n = Math.round(72 * detail * leaf);
   for (let c = 0; c < n; c++) {
     const th = R() * Math.PI * 2, ph = Math.acos(R() * 1.6 - 0.6), rr = 0.35 + R() * 0.6;
     const dir = V3(Math.sin(ph) * Math.cos(th), Math.cos(ph), Math.sin(ph) * Math.sin(th));

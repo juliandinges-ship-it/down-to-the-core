@@ -1,4 +1,5 @@
 import { rockOf } from './gestein.js';
+import { LAND, rockSteps } from './landschaft.js';
 // Procedural world description: surface height, paths, water, underground materials.
 // Pure JS (no Babylon) so it can run on a server / in tests (multiplayer-ready).
 import { makeNoise } from '../core/noise.js';
@@ -69,6 +70,7 @@ export function makeGenerator(seed) {
     let h = (N.fbm2(x * 0.012 + 50, z * 0.012 + 50, 4) - 0.5) * 5 + (N.fbm2(x * 0.05, z * 0.05, 3) - 0.5) * 1.2;
     h += sm(50, 170, dv) * (12 + N.fbm2(x * 0.008, z * 0.008, 4) * 30);
     h += sm(230, 650, dv) * (50 + N.fbm2(x * 0.003 + 9, z * 0.003 + 3, 5) * 190);
+    if (dv > LAND.from) h = rockSteps(h, N.fbm2(x * 0.02 + 5, z * 0.02 + 8, 3) - 0.5, dv, Math.min(Math.hypot(x - L.x, z - L.z) - L.r, z < L.z - 30 ? 1e9 : Math.abs(x - streamX(z)))); // (0.5.268)
     const fl = 1 - sm(32, 58, dv);
     h = h * (1 - fl) + (N.fbm2(x * 0.03, z * 0.03, 2) - 0.5) * 0.35 * fl;
     return h;

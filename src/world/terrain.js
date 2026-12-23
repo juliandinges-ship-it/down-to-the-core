@@ -14,6 +14,8 @@ const TRI_COMMON = `
   uniform sampler2D dttcGrass; uniform sampler2D dttcSoil; uniform sampler2D dttcRock; uniform sampler2D dttcClay;
   uniform sampler2D dttcGrassN; uniform sampler2D dttcSoilN; uniform sampler2D dttcRockN; uniform sampler2D dttcClayN;
 `;
+import { LAND } from './landschaft.js';
+const V3S = (a) => `vec3(${a.map((v) => v.toFixed(3)).join()})`;
 export const LAYER_SCALE = { grass: 0.36, soil: 0.45, rock: 0.32, clay: 0.42 };
 let pendingRich = false; // (Babylon may ask for the code inside super(), before this.rich exists)
 class TerrainPlugin extends BABYLON.MaterialPluginBase {
@@ -52,6 +54,14 @@ class TerrainPlugin extends BABYLON.MaterialPluginBase {
           dttcGx = dFdx(vPositionW); dttcGy = dFdy(vPositionW);
           vec3 dN = normalize(vNormalW); vec3 dTw = dttcW(dN);
           vec4 dW = max(vColor, vec4(0.0));
+          // 0.5.268: outside the valley the slope decides pixel by pixel: grass, bare earth or red rock. Loose boulders are pure rock without mine colours.
+          float dOut = smoothstep(40.0, 80.0, length((vPositionW.xz - vec2(12.0, -2.0)) * vec2(1.0, 0.85)));
+          if (dOut > 0.0 && dW.r > 0.3) {
+            float tn = length(dN.xz) / max(0.05, dN.y), nn = (dttcTri(dttcRock, vPositionW * 0.021, dTw, 0.021).g / 0.431 - 1.0) * 0.45 + (dttcTri(dttcClay, vPositionW * 0.0063, dTw, 0.0063).g / 0.58 - 1.0) * 0.5${low ? '' : ' + (dttcTri(dttcRock, vPositionW * 0.093, dTw, 0.093).g / 0.431 - 1.0) * 0.3'};
+            dW = mix(dW, vec4(0.0, 1.0, 0.0, 0.0), smoothstep(${LAND.soil.toFixed(3)}, ${(LAND.soil + 0.22).toFixed(3)}, tn + nn * 0.8) * 0.85 * dOut);
+            dW = mix(dW, vec4(0.0, 0.0, 1.0, 0.0), smoothstep(${LAND.rock.toFixed(3)}, ${(LAND.rock + 0.16).toFixed(3)}, tn + nn * 0.55) * dOut);
+          }
+          dOut = max(dOut, step(0.98, dW.b) * step(dW.r + dW.g + dW.a, 0.02)) * (1.0 - step(0.02, vDA.r + vDA.g + vDA.b));
           float dS = dW.r + dW.g + dW.b + dW.a + 0.0001;
           vec3 dC = vec3(0.0);
           float dDist0 = length(vPositionW - vEyePosition.xyz);
@@ -74,7 +84,7 @@ class TerrainPlugin extends BABYLON.MaterialPluginBase {
             // large patches: lush darker green and dry yellowish areas, so the meadow is not one flat colour
             float dDry = smoothstep(0.38, 0.68, dPatch);
             vec3 dVar = mix(vec3(0.82, 0.96, 0.78), vec3(1.16, 1.06, 0.80), dDry);
-            dC += gc * mix(vec3(0.76, 1.02, 0.56), vec3(0.68, 1.0, 0.48), dGF) * dVar * dW.r;
+            dC += gc * mix(vec3(0.76, 1.02, 0.56), vec3(0.68, 1.0, 0.48), dGF) * dVar * ${V3S(LAND.grass)} * dW.r;
           }
           if (dW.g > 0.001) {
             vec3 sc = dttcTri(dttcSoil, vPositionW * ${S.soil.toFixed(3)}, dTw, ${S.soil.toFixed(3)});
@@ -85,7 +95,14 @@ class TerrainPlugin extends BABYLON.MaterialPluginBase {
             }
             dC += sc * dW.g;
           }
-          if (dW.b > 0.001) dC += dttcTri(dttcRock, vPositionW * ${S.rock.toFixed(3)}, dTw, ${S.rock.toFixed(3)}) * dW.b;
+          if (dW.b > 0.001) {
+            vec3 rk = dttcTri(dttcRock, vPositionW * ${S.rock.toFixed(3)}, dTw, ${S.rock.toFixed(3)});
+            if (dOut > 0.0) { // red stone in layers
+              float r2 = ${low ? '1.0' : 'dot(dttcTri(dttcRock, vPositionW * 0.07, dTw, 0.07), vec3(0.333)) / 0.431'}, r3 = dot(dttcTri(dttcClay, vec3(vPositionW.x * 0.012, vPositionW.y * 0.16, vPositionW.z * 0.012), dTw, 0.16), vec3(0.333)) / 0.58;
+              rk = mix(rk, mix(vec3(dot(rk, vec3(0.333))), rk, ${LAND.stoneSat.toFixed(2)}) * ${V3S(LAND.stone)} * (0.45 + 0.55 * r2) * mix(1.0, r3, ${LAND.strata.toFixed(2)}), dOut);
+            }
+            dC += rk * dW.b;
+          }
           if (dW.a > 0.001) dC += dttcTri(dttcClay, vPositionW * ${S.clay.toFixed(3)}, dTw, ${S.clay.toFixed(3)}) * vec3(1.0, 0.86, 0.74) * dW.a;
           dC /= dS;
           float dMacro = dttcTri(dttcSoil, vPositionW * 0.017, dTw, 0.017).g;

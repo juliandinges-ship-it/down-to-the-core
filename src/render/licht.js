@@ -7,7 +7,7 @@ export const LOOK = {
   fog: 0.0024, fogDay: [0.8, 0.78, 0.72], fogLow: [1.0, 0.62, 0.36], fogNight: [0.025, 0.035, 0.06],
   sun: 2.0, moon: 1.3, warm: 1.3, env: 0.75, hemi: 0.9, sky: [0.75, 0.87, 1.0],
   mineFog: 0.03, mineAir: [0.075, 0.058, 0.042], mineEnv: 0.55, mineHemi: 1.36, // dusty, dark air deep in tunnels
-  dome: [0.36, 0.12, -0.12], domeDim: 0.25, ridge: 0.3,
+  dome: [0.36, 0.12, -0.12], domeDim: 0.25, ridge: 0.45,
 };
 const mix = (a, b, t) => a + (b - a) * t;
 // day 0…1 (night…day), low 0…1 (sun high…at the horizon), under 0…1 (open air…tunnel)

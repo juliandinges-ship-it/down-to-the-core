@@ -28,6 +28,8 @@
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
 ### 0.5.264 – Echte Hände
+- **0.5.268 – Landschaft „Goldenes Westernland“:** Die Hügel rund ums Tal haben rote Felsstufen, Erde und Absätze statt glatter Flächen. Goldenes, dichteres und höheres Gras mit Wiesen bis weit hinter das Grundstück (ab „Mittel“), vollere Bäume in lockeren Gruppen, mehr Büsche und verwitterte Felsbrocken. Jede Grafikstufe hat eigene Mengen (`src/world/landschaft.js`), ferne Felsen sind einfacher gebaut. Grundstück, Läden, Wege, See und Bachlauf bleiben, wie sie waren.
+- **0.5.268 – Fehler behoben:** Bei manchen Starts standen ferne Bäume ohne Krone da.
 - **0.5.266 – Stimmung in der Mine:** Jede Gesteinsschicht hat jetzt eigene Farben und Schichtungen (vorher zeigte die Wand ab etwa 80 m überall dieselbe Felstextur). **Erze sind als Adern und Körner in der Wand zu sehen**, Metalle glänzen im Lampenlicht, Edelsteine schimmern leicht. Ab „Hoch“ zusätzlich feuchte Wände, Staub im Licht und Lichtschein um die Grubenlampen; „Mittel“ und „Niedrig“ zeigen Gesteinsfarben und Erze. Tief im Stollen liegt auf allen Stufen dunkler Dunst. In Schubkarren liegt ein Haufen aus Brocken statt einer glatten Kugel.
 - **0.5.266 – Geschützter Boden unter den Baggern:** Unter Turmkopf, Schaltkasten und Auslauf der Schaufelradbagger, unter den ersten 4 m des angeschlossenen Förderbands sowie rund um den Schachtkopf der Bohrmaschine lässt sich bis rund 3 m Tiefe nicht mehr von Hand graben. Tiefere Stollen bleiben möglich.
 - Hände mit Fingern und Montagehandschuhen (dunkel mit orangen Knöchelschützern) statt klobiger Fäuste. Sie umgreifen Stiele, Griffe, Eimer und Leitersprossen; ohne Werkzeug sind sie locker, beim Graben mit bloßen Händen drehen sich die Handflächen nach oben.
