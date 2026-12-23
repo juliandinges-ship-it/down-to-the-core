@@ -15,7 +15,7 @@ import { newFlow, flowStep, colourOf, mixShares, weight, layer, FLOW } from '../
 import { makeHoverFrame } from '../render/markierung.js';
 import { makeTrackLayer } from '../render/bahn.js';
 import { TOWER } from '../render/maschinen2.js';
-import { deviceHit, MIN_TOP, FOOT_BELOW } from './hitbox.js';
+import { deviceHit, MIN_TOP, FOOT_BELOW, liftColliders } from './hitbox.js';
 import { makeBuckets } from '../render/becher.js';
 import { makeMover, MOVING } from '../render/maschinen.js';
 import { planCables, KABEL } from './kabel.js';
@@ -23,7 +23,7 @@ import { onRails, railObstacle, inTrack, besideTrack } from './gleisabstand.js';
 import { NODE_TYPES, DEMAND } from './power.js';
 import { drawCables, makeAirCable } from '../render/kabel.js';
 import { AIR } from '../render/srad.js';
-import { isSrad, sradDark, SRAD, fieldCheck, oldPit, fieldLoop, toWorld, toLocal, sradOut, OUT2, fieldHalf } from './srad.js';
+import { isSrad, sradDark, SRAD, fieldCheck, oldPit, fieldLoop, toWorld, toLocal, sradOut, OUT2, fieldHalf, pitColliders } from './srad.js';
 import { RAIL, capOfCart, gapOf, isTrack, isVehicle, trackBed, openEnds, placeFrom, pieceLen, pointAt, nearest, connectedTrack, buildNet, railLeg, railLegTo } from './rails.js';
 import { heapNear, heapKg, heapSize } from './haufen.js';
 import { ports, capOf, PIT_REACH, PIT_DOCK, HOPPER_REACH, HOPPER_DOCK, MERGE_REACH, MERGE_DOCK, LAGER_REACH, LAGER_DOCK, HOPPER_TOP, TOP_DOCK, liftDockDir } from './logistics.js';
@@ -194,7 +194,7 @@ export class Builder {
       o.colliders = [[-1.75, -0.8], [1.75, -0.8], [-1.75, 0.8], [1.75, 0.8]].map(([a, b]) => ({ x: p.x + (a * c + b * sn) * S, z: p.z + (-a * sn + b * c) * S, r: 0.2, minY: y0 - 0.5, maxY: y0 + 4, prop: true }));
       o.colliders.push({ obb: true, x: p.x, z: p.z, c, s: sn, x0: -2.38 * S, x1: -0.37 * S, z0: -0.33 * S, z1: 0.25 * S, minY: y0 - 0.5, maxY: y0 + 7.8, prop: true }); // the mast behind the drum
       this.col.push(...o.colliders); }
-    if (isSrad(p.t)) { o.collider = { seg: [p.x, p.z, p.x, p.z + 0.1], r: SRAD[p.t].half, maxY: 0, minY: 0, prop: true }; const u = sradOut(p), T = toWorld(p, SRAD[p.t].beltV - 0.2, SRAD[p.t].zT); o.colliders = [{ seg: [T[0], T[1], u.x, u.z], r: 0.6, maxY: p.ry + 1, minY: -1e6, prop: true }]; this.col.push(o.collider, ...o.colliders); }
+    if (isSrad(p.t)) { o.collider = { seg: [p.x, p.z, p.x, p.z + 0.1], r: SRAD[p.t].half, maxY: 0, minY: 0, prop: true }; const u = sradOut(p), T = toWorld(p, SRAD[p.t].beltV - 0.2, SRAD[p.t].zT); o.colliders = [{ seg: [T[0], T[1], u.x, u.z], r: 0.6, maxY: p.ry + 1, minY: p.ry - 1, prop: true }]; o.pit = pitColliders(p); o.colliders.push(...o.pit); this.col.push(o.collider, ...o.colliders); }
     if (MOVING.has(p.t) && this.scene) { o.mover = makeMover(this.scene, p.t, p); o.mover.root.parent = node; }
     if (p.t === 'becherwerk' && this.scene) { o.buckets = makeBuckets(this.scene, p.len); o.buckets.root.parent = node; }
     if (p.t === 'becherwerk') { o.collider = { x: p.x, z: p.z, r: 0.6, minY: p.y - FOOT_BELOW, maxY: p.y + Math.max(3, p.len || 3) + 1.7, prop: true }; this.col.push(o.collider); }
@@ -219,8 +219,7 @@ export class Builder {
       o.lift = { p, y: Math.min(0, p.py || 0), bottom: this.scanBottom(p.x, p.y, p.z, p.yaw), target: null };
       o.lift.y = Math.max(o.lift.bottom, o.lift.y);
       setLiftGeometry(node, o.lift.y, o.lift.bottom);
-      const c = Math.cos(p.yaw), sn = Math.sin(p.yaw), at = (lx, lz) => [p.x + lx * c + lz * sn, p.z - lx * sn + lz * c]; // winch behind the tower
-      o.colliders = [{ seg: [...at(-0.3, 1.35), ...at(0.3, 1.35)], r: 0.34, maxY: p.y + 0.7, minY: p.y - 0.3, prop: true }]; this.col.push(...o.colliders);
+      o.colliders = liftColliders(p); this.col.push(...o.colliders);
     }
     if (p.t === 'eimerzug') {
       o.colliders = kranOf(p).solid.map(([a, b, r]) => ({ seg: [...kranAt(p.x, p.z, p.yaw, ...a), ...kranAt(p.x, p.z, p.yaw, b[0], b[1] + 0.02)], r, maxY: p.y + 1.6, minY: p.y - 0.3, prop: true })); this.col.push(...o.colliders);
@@ -1016,6 +1015,7 @@ export class Builder {
       const p = o.p, S = SRAD[p.t]; o.node.metadata.sync(dt, cam, matOf);
       if ((o.joinT = (o.joinT || 0) - dt) <= 0) { o.joinT = 1; if (o.node.metadata.joined) { const J = (k) => this.game.s.placed.some((q) => q.t === 'band' && this.sradJoins(p, q, k)); o.node.metadata.joined(J(0), p.two && J(1)); } }
       if (p.two && !o.two) { o.two = true; const T = toWorld(p, S.beltV - 0.6, S.zT + OUT2), u = sradOut(p, 1), c2 = { seg: [T[0], T[1], u.x, u.z], r: 0.45, maxY: p.ry + 1, minY: p.ry - 1, prop: true }; o.colliders.push(c2); this.col.push(c2); }
+      if (o.pitLay !== p.lay) { o.pitLay = p.lay; pitColliders(p).forEach((q, i) => Object.assign(o.pit[i], q)); } // (the pit conveyor sinks with every slice)
       const l = S.tl / 2 - S.half * 0.6, sx = Math.sin(p.yaw) * l, sz = Math.cos(p.yaw) * l, c = o.collider; c.seg = [p.x - sx, p.z - sz, p.x + sx, p.z + sz]; c.maxY = p.y + 4; c.minY = p.y - 1.9;
       if (pl) { const vx = 2 * sx, vz = 2 * sz, t = Math.max(0, Math.min(1, ((pl.x - c.seg[0]) * vx + (pl.z - c.seg[1]) * vz) / (vx * vx + vz * vz))), d = Math.hypot(pl.x - c.seg[0] - vx * t, pl.z - c.seg[1] - vz * t); c.off = d < c.r + 0.31 && (c.off || d < c.r + 0.2); }
     }

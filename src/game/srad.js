@@ -274,6 +274,14 @@ export function sradInit(p, chk, old) { Object.assign(p, { ox: p.x, oz: p.z, oy:
 // an own pit left behind by a machine of the same kind near this spot (it can be continued)
 export const oldPit = (s, t, x, z, r = 4) => (s.srPits || []).find((o) => o.t === t && Math.hypot(o.ox - x, o.oz - z) < r) || null;
 
+// solid parts of the pit conveyor (0.5.256): the belt along the side wall (0.5 m high: walk around it or jump over it) and the lift tower at its end.
+// Both follow the pit floor; measures as in render/srad.js
+export function pitColliders(p) {
+  const S = derive(specOf(p)), fl = floorY(p), a = toWorld(p, S.beltV, -S.zE - 0.7), b = toWorld(p, S.beltV, S.zT - 0.44), t = toWorld(p, S.beltV, S.zT), hx = (p.t === 'srad_b' ? 1.1 : 0.85) * 0.62 + 0.06;
+  return [{ seg: [a[0], a[1], b[0], b[1]], r: 0.36, minY: fl - S.h - 0.5, maxY: fl + 0.53, prop: true },
+    { obb: true, x: t[0], z: t[1], c: Math.cos(p.yaw), s: Math.sin(p.yaw), x0: -hx, x1: hx, z0: -0.56, z1: 0.56, minY: fl - S.h - 0.5, maxY: (p.ry ?? p.oy) + 2.6, prop: true }];
+}
+
 // ---- people lift on the conveyor tower (0.5.132): the way out of the pit ----
 // may you call it from here? anywhere along the pit conveyor (it passes both halves of the field, whatever step is dug right now)
 export function liftSpot(p, x, y, z, r = 3.2) { const S = derive(specOf(p)), [v, l] = toLocal(p, x, z); return y < (p.ry ?? p.oy) - 1.2 && y > floorY(p) - S.h - 2 && v < S.beltV + r && v > S.beltV - 2 && Math.abs(l) < S.zT + 2; }

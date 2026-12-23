@@ -27,6 +27,10 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.256 – Turmbeine und Grubenband sind fest
+- Seilwinden-Aufzug: Durch die vier Turmbeine läuft man nicht mehr hindurch. Zwischen ihnen kommt man wie bisher auf die Plattform.
+- Schaufelradbagger: Das Grubenband (0,5 m hoch, man kann hinüberspringen) und der Förderturm sind fest und wandern mit jeder Scheibe mit nach unten.
+
 ### 0.5.255 – Leistung
 - Die ferne Landschaft hat 106.000 statt 460.000 Dreiecke: Je weiter weg, desto gröber, aber nur so weit, dass man es nicht sieht. Im Umkreis von 160 m bleibt alles wie bisher.
 - Steine und Bäume weit außerhalb der Schattenreichweite werden nicht mehr in die Schatten gerechnet, Farne nur noch in deiner Nähe gezeichnet. Insgesamt zeichnet das Spiel damit rund 45 % weniger Dreiecke.

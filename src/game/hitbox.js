@@ -33,6 +33,12 @@ export const HIT = {
   strommast:  { r: 0.17, h: 4.37 },
   windrad:    { r: 0.5, h: 10 },                   // Turm; die Rotorblätter hängen hoch darüber
 };
+// Seilwinden-Aufzug (0.5.256): die vier Turmbeine und die Winde dahinter; zwischen den Beinen geht man auf die Plattform
+export function liftColliders(p) {
+  const c = Math.cos(p.yaw || 0), s = Math.sin(p.yaw || 0), at = (x, z) => [p.x + x * c + z * s, p.z - x * s + z * c], minY = p.y - FOOT_BELOW, k = 0.745; // (sie stehen unten bei 0,78 m und neigen sich nach innen)
+  const legs = [[-k, -k], [k, -k], [-k, k], [k, k]].map(([x, z]) => { const [X, Z] = at(x, z); return { x: X, z: Z, r: 0.06, minY, maxY: p.y + 3.2, prop: true }; });
+  return [{ seg: [...at(-0.3, 1.35), ...at(0.3, 1.35)], r: 0.34, maxY: p.y + 0.7, minY, prop: true }, ...legs];
+}
 // Hitbox für ein platziertes Gerät p (oder null)
 export function deviceHit(p, y0 = p.y) {
   const d = HIT[p.t]; if (!d) return null;
