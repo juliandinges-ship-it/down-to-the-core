@@ -16,6 +16,8 @@
 | ambientCG (Materialien) | CC0 | ja | geplant |
 | Quaternius – Stylized Nature MegaKit (20 Modelle: Bäume, Kiefern, Büsche, Felsen, Blumen, Farn, Pflanzen) | CC0 | ja | Natur |
 | Quaternius – Universal Base Characters (Superhero Male) | CC0 | ja | Spielfigur |
+| Hände der Ich-Ansicht (assets/hands/hand.bin) | CC0 (Ableitung der Hand aus Quaternius Universal Base Characters) | ja | tools/hand/baue.py |
+| Stoffe von Handschuh und Ärmel (assets/hands/*.jpg) | Eigene Erstellung (per Skript gemalt, tools/hand/stoff.py) | – | Hände |
 | Quaternius – Universal Animation Library 1 + 2 (16 Animationen) | CC0 | ja | Spielfigur-Animationen |
 
 Quelle: https://polyhaven.com (CC0, keine Namensnennung nötig). Jede künftig importierte Datei wird hier mit Quelle und Lizenz eingetragen.

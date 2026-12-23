@@ -3,6 +3,8 @@
 import { capsule, sphere, box } from '../render/geo.js';
 import { M, pbr } from '../render/materials.js';
 import { gloveMaterials } from '../render/glove.js';
+import { hasHands, buildFigureHand } from '../render/hand.js';
+import { addCaster as castShadow } from '../render/geo.js';
 import { buildTool, buildBucket, setBucketFill, attachPlayerBarrow, setBarrowFill, fitBarrowToHands } from '../render/models.js';
 import { CONTAINERS } from '../data/catalog.js';
 
@@ -37,8 +39,10 @@ export function buildCharacter(scene) {
     const el = node('el' + side, sh, 0, -0.305, 0);
     capsule('fore' + side, 0.3, 0.05, el, [0, -0.14, 0], m.shirt); // long sleeves (work shirt)
     const hand = node('hand' + side, el, 0, -0.285, 0);
-    sphere('palm' + side, 0.095, hand, [0, 0, 0.01], gloveMaterials(pbr).leather, 10).scaling.set(0.8, 1.05, 0.6); // work glove
-    return { sh, el, hand };
+    let glove = null;
+    if (hasHands()) glove = buildFigureHand(scene, s, hand, (ms) => { ms.isPickable = false; ms.receiveShadows = true; castShadow(ms); }); // the gloves of the first-person view (0.5.264)
+    else sphere('palm' + side, 0.095, hand, [0, 0, 0.01], gloveMaterials(pbr).leather, 10).scaling.set(0.8, 1.05, 0.6); // work glove
+    return { sh, el, hand, glove };
   };
   const leg = (side) => {
     const s = side === 'L' ? -1 : 1;
@@ -181,6 +185,7 @@ export function animate(rig, s) {
     shL = -2.4 + c * 0.35; shR = -2.4 - c * 0.35; elL = -0.4; elR = -0.4; hipL = -0.7 - c * 0.4; hipR = -0.7 + c * 0.4; kneeL = 1.0; kneeR = 1.0; spineX = 0;
   }
   const barrow = rig.bucket && rig.bucket.barrow;
+  { const full = !!rig.tool || (!!rig.bucket && !barrow); if (rig.R.glove) { rig.R.glove.close(!!barrow || !!rig.tool); rig.L.glove.close(!!barrow || full); } }
   if (barrow && rig.digT < 0 && !s.climbing) {
     // arms reach forward-down to the grips; spread them sideways to the grip width
     const gx = (rig.bucket.dims.gripX || 0.25) - 0.215;

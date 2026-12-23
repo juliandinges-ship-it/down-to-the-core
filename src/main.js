@@ -11,6 +11,7 @@ import { openSky, underground } from './render/himmel.js';
 import { initMaterials, M, canvasTexture } from './render/materials.js';
 import { setWearQuality } from './render/wear.js';
 import { loadBarrowModels } from './render/models.js';
+import { loadHands } from './render/hand.js';
 import { loadModelLibrary } from './render/library.js';
 import { Logistics, loadSum, LOGI, RAEUMER, BECHER_PICK, ports, capOf } from './game/logistics.js';
 import { POWER, sunAt, sunAngle } from './game/power.js';
@@ -204,6 +205,7 @@ async function buildGame(state) {
   setLoading('Gebäude …', 0.55); await nextFrame();
   const lights = [];
   setLoading('Modelle …', 0.62); await nextFrame();
+  try { await loadHands(scene); } catch (e) { console.warn('hands failed, using simple gloves', e); }
   try { await Promise.all([loadBarrowModels(scene), loadModelLibrary(scene)]); } catch (e) { console.warn('models failed, using simple ones', e); }
   const B = buildWorldBuildings(scene, gen, lights);
   const colliders = [...B.colliders];

@@ -5,6 +5,7 @@ import { buildTool, buildBucket, setBucketFill } from '../render/models.js';
 import { M, pbr } from '../render/materials.js';
 import { buildGlove, gloveMaterials } from '../render/glove.js';
 import { removeCaster } from '../render/geo.js';
+import { hasHands, buildHand, buildSleeve, placeHand, placeCuff } from '../render/hand.js';
 
 export const VM_GROUP = 1;
 const LONG = ['schaufel', 'spaten'];
@@ -25,7 +26,7 @@ export function shovelLoad(t, kind = 'shovel') {
   return seg(t, 0.3, 0.46) * (1 - seg(t, 0.66, 0.8));
 }
 // blade centre and size (x, y, z, width, height) in tool space for the tools that carry a visible load
-const BLADE = { loeffel: [0, -0.2, 0.01, 0.06, 0.08], kinderschaufel: [0, -0.35, 0.02, 0.15, 0.17], schaufel: [0, -0.93, 0.04, 0.27, 0.32], spaten: [0, -0.9, 0.0, 0.2, 0.3], gartenschaufel: [0, -0.25, 0.015, 0.1, 0.18] };
+const BLADE = { loeffel: [0, -0.095, 0.003, 0.038, 0.05], kinderschaufel: [0, -0.37, 0, 0.12, 0.14], schaufel: [0, -1.1, -0.03, 0.25, 0.28], spaten: [0, -0.9, -0.026, 0.17, 0.28], gartenschaufel: [0, -0.18, -0.008, 0.078, 0.13] }; // (0.5.264: measured on the models, the load used to float above the blade)
 export const GLOVE_SCALE = 1.25; // glove size in first person (the sleeve is 9 cm thick)
 export const HAND_FWD = 0.24; // extra forward distance of both hands (m)
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -42,10 +43,10 @@ export function vmPose(st) {
     rx: -1.2, rz: -0.25, ry: 0, twoHand: false, showTool: k !== 'hands', bucket: !!st.bucket,
   };
   if (k === 'shovel') { P.rx = -1.15; P.rz = -0.45; P.twoHand = true; }
-  if (k === 'pick') { P.rx = -0.75; P.rz = -0.35; P.R = { x: 0.24, y: -0.3, z: 0.42 }; P.twoHand = true; }
-  if (k === 'hammer') { P.R = { x: 0.08, y: -0.2, z: 0.42 }; P.rx = -1.05; P.rz = 0; P.twoHand = true; }
-  if (k === 'drill') { P.R = { x: 0.16, y: -0.22, z: 0.42 }; P.rx = -1.45; P.rz = 0; P.twoHand = true; }
-  if (k === 'small') { P.rx = -1.05; P.rz = -0.2; }
+  if (k === 'pick') { P.rx = -0.75; P.rz = -0.35; P.R = { x: 0.24, y: -0.22, z: 0.42 }; P.twoHand = true; }
+  if (k === 'hammer') { P.R = { x: 0.03 + (st.half || 0.17), y: -0.2, z: 0.42 }; P.rx = -1.05; P.rz = 0; P.twoHand = true; }
+  if (k === 'drill') { P.R = { x: 0.03 + (st.half || 0.14), y: -0.2, z: 0.42 }; P.rx = -1.45; P.rz = 0; P.twoHand = true; }
+  if (k === 'small') { P.rx = -1.05; P.rz = -0.75; } // (pointing inwards, so it shows beside the fist)
   if (k === 'hands') { P.R = { x: 0.21, y: -0.21, z: 0.46 }; P.L = { x: -0.21, y: -0.22, z: 0.46 }; }
   // walking bob (figure-eight), a bit stronger when sprinting; tiny breathing when standing
   const w = Math.min(1, st.walk || 0) * (st.sprint ? 1.4 : 1);
@@ -97,8 +98,14 @@ export function vmPose(st) {
 }
 
 // where the second hand grips a two-handed tool (in tool space: grip at 0, tool extends along -y)
-const SECOND = { shovel: [0, -0.42, 0], pick: [0, -0.32, 0], hammer: [-0.19, 0, 0], drill: [-0.16, 0.02, 0] };
-const TOOL_OFS = { hammer: [0.17, 0, 0], drill: [0.14, 0, 0] }; // right hand on one end of the T-handle
+const SECOND = { shovel: [0, -0.42, 0], pick: [0, -0.32, 0] };
+// T-handles: distance of each hand from the middle, always beside the motor (its size differs), and height of the bar
+export const HALF = { presslufthammer: 0.17, bohrmaschine: 0.14, bohrer_profi: 0.17, bohrer_industrie: 0.21, thermobohrer: 0.23, sauger: 0.14, sauger_industrie: 0.185 };
+// the right hand is on the right end of the bar, the left one on the other (0.5.264: both were on the same end)
+export const toolOfs = (id) => (HALF[id] ? [-HALF[id], id === 'presslufthammer' ? 0 : -0.02, 0] : id === 'loeffel' ? [0, -0.065, 0] : id === 'gartenschaufel' ? [0, -0.035, 0] : null);
+export const secondGrip = (id) => (HALF[id] ? [-HALF[id], id === 'presslufthammer' ? 0 : 0.02, 0] : SECOND[toolKind(id)]);
+// direction of the handle in tool space, towards the forefinger: along the shaft, or across for the T-handles (right hand, left hand)
+export const HANDLE = { hammer: [[-1, 0, 0], [1, 0, 0]], drill: [[-1, 0, 0], [1, 0, 0]] }, SHAFT = [[0, -1, 0], [0, -1, 0]];
 
 // direction of the forearm (elbow → hand), normalised – the glove looks along it (testable without a renderer)
 export function gloveDir(E, H) {
@@ -116,17 +123,18 @@ export class ViewModel {
     this.hR = node('vmHandR', this.root); this.hL = node('vmHandL', this.root);
     this.grip = node('vmGrip', this.hR); // tool holder (tilted)
     // leather work gloves (0.5.105, replace the bare sphere hands); they turn with the forearm every frame
-    const gm = gloveMaterials(pbr);
+    const gm = gloveMaterials(pbr), real = hasHands(); // (the simple gloves are only the fallback when assets/hands could not be loaded)
     this.gloveR = buildGlove(scene, this.hR, 1, gm, (ms) => this.flag(ms));
     this.gloveL = buildGlove(scene, this.hL, -1, gm, (ms) => this.flag(ms));
+    if (real) { this.gloveR.setEnabled(false); this.gloveL.setEnabled(false); this.handR = buildHand(scene, 1, this.hR, this.root, (ms) => this.flag(ms)); this.handL = buildHand(scene, -1, this.hL, this.root, (ms) => this.flag(ms)); }
     // heap of dirt cupped in the bare hands (only shown while digging with them)
     this.handLoad = BABYLON.MeshBuilder.CreateSphere('vmHandLoad', { diameter: 1, segments: 8 }, scene);
     this.handLoad.material = M().dirtHeap.clone('vmHandLoadMat'); this.handLoad.material.roughness = 1; this.handLoad.parent = this.hR; this.handLoad.isVisible = false; this.flag(this.handLoad);
     this.gloveR.scaling.setAll(GLOVE_SCALE); this.gloveL.scaling.setAll(GLOVE_SCALE);
     // arms: long work-shirt sleeves from the shoulder to the wrist (the glove cuff covers the end) – stretched every frame
     const limb = (n, d, mat) => this.prep(BABYLON.MeshBuilder.CreateCylinder(n, { height: 1, diameterTop: d * 0.85, diameterBottom: d, tessellation: 12 }, scene), mat, this.root);
-    this.armR = [limb('vmSleeveR', 0.12, m.shirt), limb('vmForeR', 0.092, m.shirt)];
-    this.armL = [limb('vmSleeveL', 0.12, m.shirt), limb('vmForeL', 0.092, m.shirt)];
+    const arm = (s, seed) => (real ? [['vmSleeve', 0.12], ['vmFore', 0.092]].map(([n, d], i) => { const x = buildSleeve(scene, n + s, d, seed + i); x.parent = this.root; this.flag(x); return x; }) : [limb('vmSleeve' + s, 0.12, m.shirt), limb('vmFore' + s, 0.092, m.shirt)]);
+    this.armR = arm('R', 1); this.armL = arm('L', 4);
     this.toolId = null; this.tool = null; this.bucketId = null; this.bucket = null;
     this.enabled = true;
   }
@@ -144,7 +152,7 @@ export class ViewModel {
     if (!id || id === 'haende') return;
     this.tool = buildTool(id, this.scene, 'vmTool');
     this.tool.parent = this.grip;
-    const o = TOOL_OFS[toolKind(id)]; if (o) this.tool.position.set(o[0], o[1], o[2]);
+    const o = toolOfs(id); if (o) this.tool.position.set(o[0], o[1], o[2]);
     for (const ms of this.tool.getChildMeshes(false)) this.flag(ms);
     // heap of dirt on the blade (flattened sphere, tinted by what was dug)
     this.load = null;
@@ -180,7 +188,7 @@ export class ViewModel {
   }
   update(st) {
     if (!this.enabled) return;
-    const P = vmPose({ ...st, kind: toolKind(this.toolId), bucket: !!this.bucket });
+    const P = vmPose({ ...st, kind: toolKind(this.toolId), bucket: !!this.bucket, half: HALF[this.toolId] });
     const k = Math.min(1, st.dt * 20);
     const H = (n, p) => { n.position.x = lerp(n.position.x, p.x, k); n.position.y = lerp(n.position.y, p.y, k); n.position.z = lerp(n.position.z, p.z, k); };
     H(this.hR, P.R);
@@ -210,7 +218,7 @@ export class ViewModel {
       for (const b of this.tool.getChildMeshes()) if (b.metadata && b.metadata.spin && st.dig >= 0) b.rotation.y += st.dt * 60;
     }
     // second hand: on the tool, else its own pose
-    const sec = SECOND[toolKind(this.toolId)];
+    const sec = secondGrip(this.toolId);
     if (P.twoHand && sec && this.tool) {
       this.root.computeWorldMatrix(true); this.hR.computeWorldMatrix(true); this.grip.computeWorldMatrix(true); this.tool.computeWorldMatrix(true);
       const w = BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(sec[0], sec[1], sec[2]), this.tool.getWorldMatrix());
@@ -218,6 +226,17 @@ export class ViewModel {
       this.hL.position.copyFrom(BABYLON.Vector3.TransformCoordinates(w, inv));
     } else H(this.hL, P.L);
     if (this.bucket) { this.bucket.root.setEnabled(P.bucket); this.bucket.root.rotation.x = Math.sin(st.phase) * 0.08 * Math.min(1, st.walk || 0); }
+    if (this.handR) { // gloved hands (render/hand.js): closed around handle, bucket or rung, else relaxed; digging without a tool the palms turn up
+      const T = HANDLE[kd] || SHAFT, hold = this.tool && P.showTool, scoop = (!this.toolId || this.toolId === 'haende') && !P.bucket ? shovelLoad(st.dig, 'hands') : 0;
+      const G = BABYLON.Matrix.RotationYawPitchRoll(this.grip.rotation.y, this.grip.rotation.x, this.grip.rotation.z), dirOf = (a) => { const v = BABYLON.Vector3.TransformNormal(new BABYLON.Vector3(a[0], a[1], a[2]), G); return [v.x, v.y, v.z]; };
+      for (const [arm, node, h, sx, i] of [[this.armR, this.hR, this.handR, 1, 0], [this.armL, this.hL, this.handL, -1, 1]]) {
+        const S = [0.3 * sx, -0.5, -0.05], at = [node.position.x, node.position.y, node.position.z], f = gloveDir({ x: S[0], y: S[1], z: S[2] }, node.position);
+        const axis = st.climbing || (i === 1 && P.bucket) ? [-sx, 0, 0] : hold && (i === 0 || P.twoHand) ? dirOf(T[i]) : null;
+        const w = placeHand(h, at, f, axis, axis ? 0 : scoop), E = S.map((v, j) => v + (w[j] - v) * 0.5), d = gloveDir({ x: E[0], y: E[1], z: E[2] }, { x: w[0], y: w[1], z: w[2] });
+        const V = (a) => new BABYLON.Vector3(a[0], a[1], a[2]); this.stretch(arm[0], V(S), V(E)); this.stretch(arm[1], V(E), V(w.map((v, j) => v - d[j] * 0.03))); placeCuff(h, w, d);
+      }
+      return;
+    }
     // arms from just below/beside the camera to the hands
     for (const [arm, hand, sx, glove] of [[this.armR, this.hR, 1, this.gloveR], [this.armL, this.hL, -1, this.gloveL]]) {
       const S = new BABYLON.Vector3(0.3 * sx, -0.5, -0.05), Hh = hand.position.clone();

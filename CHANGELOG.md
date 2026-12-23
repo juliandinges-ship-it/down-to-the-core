@@ -27,6 +27,13 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.264 – Echte Hände
+- Hände mit Fingern und Montagehandschuhen (dunkel mit orangen Knöchelschützern) statt klobiger Fäuste. Sie umgreifen Stiele, Griffe, Eimer und Leitersprossen; ohne Werkzeug sind sie locker, beim Graben mit bloßen Händen drehen sich die Handflächen nach oben.
+- Hemdärmel mit Stoff und Falten. Auch die Spielfigur (Schulteransicht, Schubkarre) trägt die neuen Handschuhe.
+- Fix: Bei Bohrern, Saugern und Presslufthammer saßen beide Hände am selben Ende des Griffs.
+- Fix: Die Ladung schwebt nicht mehr über dem Schaufelblatt.
+- Spitzhacke höher gehalten, Löffel und kleine Schaufeln zeigen nach innen und sind besser zu sehen.
+
 ### 0.5.263 – Neues Licht: warm und golden
 - Kräftige, warme Sonne, sattere Farben, klarere Schatten und warmer Dunst in der Ferne (Variante B aus drei Vorschlägen).
 - Morgens und abends goldenes Licht, der Himmel färbt sich mit, bis die Sonne untergegangen ist.
