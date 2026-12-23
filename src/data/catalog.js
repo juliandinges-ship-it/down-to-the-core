@@ -136,6 +136,10 @@ export const GEAR = [
   { id: 'band4', requires: 'band3', belt: 3, name: { de: 'Förderband: Hochleistung', en: 'Belts: heavy duty' }, desc: { de: 'Alle Bänder und Siebe 120 kg/s', en: 'All belts and sieves 120 kg/s' }, price: 400000 },
   { id: 'srx1', requires: 'grund1', srad: 1, name: { de: 'SR 100: Schneller Antrieb', en: 'SR 100: fast drive' }, desc: { de: 'Alle Bagger SR 100: rund 50 m Tiefe pro Stunde statt 23, 120 kg/s. Höhere Schichten (3,4 m) und breitere Schnitte', en: 'All SR 100 excavators: about 50 m of depth per hour instead of 23, 120 kg/s. Higher slices (3.4 m) and wider cuts' }, price: 400000 },
   { id: 'srx2', requires: 'srx1', srad: 2, name: { de: 'SR 100: Turboantrieb', en: 'SR 100: turbo drive' }, desc: { de: 'Alle Bagger SR 100: rund 100 m Tiefe pro Stunde, 240 kg/s. Sie bekommen einen zweiten Ausgang am Grubenrand – für die volle Menge an beide ein Band anschließen (Upgrade „Hochleistung“)', en: 'All SR 100 excavators: about 100 m of depth per hour, 240 kg/s. They get a second outlet at the rim – connect a belt to both for the full amount (“heavy duty” upgrade)' }, price: 1200000 },
+  // boring heads (0.5.253, Julian: variant C): the machine comes with a head for 450 m, each head goes deeper
+  { id: 'tbm2', requires: null, bore: 1000, name: { de: 'Bohrmaschine: Erzbohrkopf', en: 'Boring machine: ore head' }, desc: { de: 'Alle Tunnelbohrmaschinen bohren bis 1.000 m statt 450 m. Damit erreichst du Silber und Gold', en: 'All tunnel boring machines go down to 1,000 m instead of 450 m. That gets you to silver and gold' }, price: 2400000 },
+  { id: 'tbm3', requires: 'tbm2', bore: 2000, name: { de: 'Bohrmaschine: Diamantbohrkopf', en: 'Boring machine: diamond head' }, desc: { de: 'Alle Tunnelbohrmaschinen bohren bis 2.000 m. Damit erreichst du Rubin, Saphir und Diamant', en: 'All tunnel boring machines go down to 2,000 m. That gets you to ruby, sapphire and diamond' }, price: 5000000 },
+  { id: 'tbm4', requires: 'tbm3', bore: 1e9, name: { de: 'Bohrmaschine: Kernbohrkopf', en: 'Boring machine: core head' }, desc: { de: 'Alle Tunnelbohrmaschinen bohren bis zum Erdkern (3.000 m)', en: 'All tunnel boring machines go down to the core (3,000 m)' }, price: 12000000 },
   { id: 'winde2', requires: null, lift: 1, name: { de: 'Aufzug: Elektrowinde', en: 'Lift: electric winch' }, desc: { de: 'Alle Aufzüge 3 m/s, 800 kg, Seil bis 400 m', en: 'All lifts 3 m/s, cable to 400 m' }, price: 2500 },
   { id: 'winde3', requires: 'winde2', lift: 2, name: { de: 'Aufzug: Fördermaschine', en: 'Lift: hoisting engine' }, desc: { de: 'Alle Aufzüge 6 m/s, 2.000 kg, Seil bis 1.200 m', en: 'All lifts 6 m/s, cable to 1,200 m' }, price: 25000 },
   { id: 'winde4', requires: 'winde3', lift: 3, name: { de: 'Aufzug: Schachtförderanlage', en: 'Lift: shaft hoisting plant' }, desc: { de: 'Alle Aufzüge 12 m/s, 5.000 kg, Seil bis zum Erdkern', en: 'All lifts 12 m/s, cable to the core' }, price: 250000 },
@@ -153,7 +157,14 @@ export const BUILD_GROUPS = [
 ];
 
 // Upgrades for belts/lifts are part of the build menu (0.5.190); the rest of the gear stays in the shop
-export const isUpgradeGear = (g) => !!(g && (g.belt || g.srad || g.lift || g.liftElectric || g.liftDual));
+// how deep a tunnel boring machine gets with the heads bought (0.5.253)
+export const BORE0 = 450;
+export const boreDepth = (gear) => GEAR.reduce((a, g) => (g.bore && gear.includes(g.id) ? Math.max(a, g.bore) : a), BORE0);
+export const nextHead = (gear) => GEAR.find((g) => g.bore && !gear.includes(g.id)) || null;
+// coal by the sack (0.5.253): always dearer than what the buyer pays for it
+export const COAL_SACK = { id: 'kohlesack', kg: 25, price: 200, over: 1.3 };
+
+export const isUpgradeGear = (g) => !!(g && (g.belt || g.srad || g.bore || g.lift || g.liftElectric || g.liftDual));
 
 // Placeable objects (bought into storage, placed in build mode, free to pick up again)
 export const PLACEABLES = [
@@ -184,10 +195,10 @@ export const PLACEABLES = [
   { id: 'bagger',      name: { de: 'Tunnelbagger', en: 'Tunnel excavator' }, desc: { de: 'Gräbt selbstständig einen waagerechten oder leicht geneigten Stollen: aufstellen, E drücken, Länge und Neigung einstellen. Auf Wunsch legt er dahinter das Förderband (30 €/m) – das kostet laufend Geld. Braucht 30 kW am Startpunkt (Generator/Netz bis 30 m). Die Ausbeute läuft auf sein Band bzw. bleibt im Puffer (600 kg); ist der voll, wartet er. Er stoppt bei fehlendem Strom, Geld oder Platz', en: 'Digs a level or gently sloping tunnel on its own: place it, press E, set length and slope. If you like it lays the belt behind it (30 €/m) – that costs money as it goes. Needs 30 kW at its start point (generator/grid within 30 m). The yield rides on its belt or stays in its buffer (600 kg); when full it waits. It stops without power, money or room' }, price: 60000 },
   { id: 'srad_a',      name: { de: 'Schaufelradbagger SR 45', en: 'Bucket-wheel excavator SR 45' }, desc: { de: 'Trägt ein Feld von 14 × 18 m Scheibe für Scheibe ab und fährt dabei immer tiefer, bis der Fels zu hart wird (Kalkstein, ca. 150 m). 45 kg/s, braucht 35 kW. Sein Grubenband bringt alles an den Grubenrand (80 € je Meter Tiefe) – dort ein Förderband anschließen (für die volle Menge mit Upgrade „Schneller Gurt“)', en: 'Strips a field of 14 × 18 m slice by slice and works its way down until the rock gets too hard (limestone, about 150 m). 45 kg/s, needs 35 kW. Its pit conveyor brings everything up to the rim (80 € per metre of depth) – connect a belt there (for the full amount with the “fast belt” upgrade)' }, price: 90000 },
   { id: 'srad_b',      requires: 'grund1', name: { de: 'Schaufelradbagger SR 100', en: 'Bucket-wheel excavator SR 100' }, desc: { de: 'Der große Bagger mit Seilmast: Feld 20 × 26 m, 100 kg/s, braucht 60 kW. Gräbt Scheibe für Scheibe bis zum Kalkstein (ca. 150 m), mit Upgrades bis 100 m Tiefe pro Stunde. Das Grubenband wächst mit (80 € je Meter Tiefe) und gibt am Grubenrand ab – dort ein Förderband anschließen (für die volle Menge mit Upgrade „Hochleistung“)', en: 'The big one with the cable mast: field 20 × 26 m, 100 kg/s, needs 60 kW. Digs slice by slice down to the limestone (about 150 m), up to 100 m of depth per hour with upgrades. Its pit conveyor grows along (80 € per metre of depth) and unloads at the rim – connect a belt there (for the full amount with the “heavy duty” upgrade)' }, price: 250000 },
-  { id: 'tbm',         name: { de: 'Tunnelbohrmaschine', en: 'Tunnel boring machine' }, desc: { de: 'Baut einen begehbaren Schacht mit Aufzug und Lampen, bis zum Kern (braucht Strom). Mit {k:interact} Sohlen wählen: Dort entsteht eine Kammer. Ein Förderkübel am Startgerüst bringt die Ausbeute zum Startpunkt hoch – dort ein Förderband zur Annahme anschließen (bis 63 kg/s, Bandmotoren helfen)', en: 'Builds a walkable shaft with a lift and lamps down to the core (needs power). Choose levels with {k:interact}: a chamber is cut there. A kibble on the start frame brings the yield up – connect a belt to the drop pit there (up to 63 kg/s, belt motors help)' }, price: 3000000 },
+  { id: 'tbm',         name: { de: 'Tunnelbohrmaschine', en: 'Tunnel boring machine' }, desc: { de: 'Baut einen begehbaren Schacht mit Aufzug und Lampen, bis 450 m (braucht 40 kW). Mit besseren Bohrköpfen aus den Upgrades geht es tiefer, bis zum Kern. Mit {k:interact} Sohlen wählen: Dort entsteht eine Kammer. Ein Förderkübel am Startgerüst bringt die Ausbeute zum Startpunkt hoch – dort ein Förderband zur Annahme anschließen (bis 63 kg/s, Bandmotoren helfen)', en: 'Builds a walkable shaft with a lift and lamps down to 450 m (needs 40 kW). Better heads from the upgrades take it deeper, down to the core. Choose levels with {k:interact}: a chamber is cut there. A kibble on the start frame brings the yield up – connect a belt to the drop pit there (up to 63 kg/s, belt motors help)' }, price: 600000 },
   { id: 'generator',   name: { de: 'Generator', en: 'Generator' }, desc: { de: '15 kW aus Kohle (50 kg Tank, voll ausgelastet ca. 80 min) – Maschinen hängen per Bodenkabel daran (max. 5 m, unter Tage 30 m)', en: '15 kW from coal (50 kg tank, about 80 min at full load) – machines hang on it with ground cables (max. 5 m, underground 30 m)' }, price: 800 },
-  { id: 'windrad',     name: { de: 'Windrad', en: 'Wind turbine' }, desc: { de: 'Bis 20 kW kostenlos, je nach Wind (manchmal Flaute). Nur an der Oberfläche', en: 'Up to 20 kW for free, depending on the wind (sometimes calm). Surface only' }, price: 40000 },
-  { id: 'solar',       name: { de: 'Solarmodul', en: 'Solar module' }, desc: { de: 'Bis 8 kW kostenlos, aber nur bei Tageslicht (5–22 Uhr, mittags am meisten), nachts nichts. Nur an der Oberfläche. Gut mit einem Akku kombinierbar', en: 'Up to 8 kW for free, but only in daylight (5–22, most at noon), nothing at night. Surface only. Combines well with a battery' }, price: 12000 },
+  { id: 'windrad',     name: { de: 'Windrad', en: 'Wind turbine' }, desc: { de: 'Bis 20 kW kostenlos, je nach Wind (manchmal Flaute). Nur an der Oberfläche', en: 'Up to 20 kW for free, depending on the wind (sometimes calm). Surface only' }, price: 8000 },
+  { id: 'solar',       name: { de: 'Solarmodul', en: 'Solar module' }, desc: { de: 'Bis 8 kW kostenlos, aber nur bei Tageslicht (5–22 Uhr, mittags am meisten), nachts nichts. Nur an der Oberfläche. Gut mit einem Akku kombinierbar', en: 'Up to 8 kW for free, but only in daylight (5–22, most at noon), nothing at night. Surface only. Combines well with a battery' }, price: 3000 },
   { id: 'akku',        name: { de: 'Akku-Speicher', en: 'Battery' }, desc: { de: 'Speichert 1 kWh, gibt bis 25 kW ab. Lädt mit überschüssigem Wind-/Erdwärmestrom und überbrückt Flauten', en: 'Stores 1 kWh, delivers up to 25 kW. Charges from surplus wind/geothermal power and bridges calms' }, price: 15000 },
   { id: 'geothermie',  name: { de: 'Erdwärme-Kraftwerk', en: 'Geothermal plant' }, desc: { de: '120 kW kostenlos und rund um die Uhr. Nur ab 1.000 m Tiefe, wo das Gestein heiß genug ist', en: '120 kW for free, around the clock. Only from 1,000 m depth where the rock is hot enough' }, price: 500000 },
   { id: 'verteiler',   name: { de: 'Bodenverteiler', en: 'Ground junction' }, desc: { de: 'Kleiner Verteiler am Boden oder an einem Strommast. Geräte und Maschinen hängen mit Bodenkabeln daran (max. 5 m, unter Tage 30 m)', en: 'Small junction on the ground or on a power pole. Devices and machines hang on it with ground cables (max. 5 m, underground 30 m)' }, price: 40 },
@@ -258,18 +269,31 @@ export const GOALS = [
     text: { de: 'Erreiche 150 m Tiefe, die Kalksteinregion.', en: 'Reach a depth of 150 m, the limestone region.' } },
   { id: 'furnace', reward: 2500, check: (s) => s.placed.some((p) => ['ofen1', 'ofen2', 'ofen3'].includes(p.t)),
     text: { de: 'Stelle einen Schmelzofen auf (ab 3.000 €): Barren bringen mehr als Erz.', en: 'Set up a smelting furnace (from 3,000 €): bars sell for more than ore.' } },
-  { id: 'pump', reward: 3000, check: (s) => s.placed.some((p) => p.t === 'pumpe'),
-    text: { de: 'Ab 250 m dringt Wasser ein: Stelle vorher eine Wasserpumpe auf.', en: 'From 250 m water seeps in: set up a water pump first.' } },
-  { id: 'depth450', reward: 10000, check: (s) => (s.stats.maxDepth || 0) >= 450,
-    text: { de: 'Erreiche 450 m, die Kristallregion. Dort brauchst du einen Grubenlüfter.', en: 'Reach 450 m, the crystal region. You need a mine fan there.' } },
   { id: 'srad', reward: 20000, check: (s) => s.placed.some((p) => ['srad_a', 'srad_b'].includes(p.t)),
     text: { de: 'Stelle einen Schaufelradbagger auf (ab 90.000 €). Er gräbt von allein.', en: 'Set up a bucket-wheel excavator (from 90,000 €). It digs by itself.' } },
-  { id: 'depth1000', reward: 30000, check: (s) => (s.stats.maxDepth || 0) >= 1000,
-    text: { de: 'Erreiche 1.000 m, die Vulkanregion. Ab etwa 850 m brauchst du eine Kühlweste.', en: 'Reach 1,000 m, the volcanic region. From about 850 m you need a cooling vest.' } },
-  { id: 'tbm', reward: 150000, check: (s) => s.placed.some((p) => p.t === 'tbm') || (s.shafts || []).length > 0,
-    text: { de: 'Stelle eine Tunnelbohrmaschine auf. Sie bohrt von selbst bis zum Erdkern.', en: 'Set up a tunnel boring machine. It bores down to the core by itself.' } },
-  { id: 'sole', reward: 100000, check: (s) => (s.shafts || []).some((sh) => (sh.soles || []).length > 0),
+  // from 150 m to the core (0.5.253): the way into the ore region, then the boring machine head by head
+  { id: 'winch', reward: 8000, check: (s) => ['winde3', 'winde4'].some((id) => s.gear.includes(id)) || (s.shafts || []).length > 0,
+    text: { de: 'Kaufe die Fördermaschine (25.000 €): Dein Aufzug schafft 2.000 kg je Fahrt.', en: 'Buy the hoisting engine (25,000 €): your lift carries 2,000 kg per trip.' } },
+  { id: 'pump', reward: 3000, check: (s) => s.placed.some((p) => p.t === 'pumpe'),
+    text: { de: 'Ab 250 m dringt Wasser ein: Stelle vorher eine Wasserpumpe auf.', en: 'From 250 m water seeps in: set up a water pump first.' } },
+  { id: 'depth250', reward: 15000, check: (s) => (s.stats.maxDepth || 0) >= 250,
+    text: { de: 'Erreiche 250 m, die Erzregion. Ein Kilo bringt dort im Schnitt 3,70 €.', en: 'Reach 250 m, the ore region. A kilo is worth 3.70 € there on average.' } },
+  { id: 'tbm', reward: 60000, check: (s) => s.placed.some((p) => p.t === 'tbm') || (s.shafts || []).length > 0,
+    text: { de: 'Stelle eine Tunnelbohrmaschine auf (600.000 €). Sie bohrt von selbst bis 450 m.', en: 'Set up a tunnel boring machine (600,000 €). It bores down to 450 m by itself.' } },
+  { id: 'sole', reward: 40000, check: (s) => (s.shafts || []).some((sh) => (sh.soles || []).length > 0),
     text: { de: 'Lass die Bohrmaschine deine erste Sohle anlegen: im Menü eine Tiefe anhaken.', en: 'Let the boring machine build your first level: tick a depth in its menu.' } },
+  { id: 'depth450', reward: 50000, check: (s) => (s.stats.maxDepth || 0) >= 450,
+    text: { de: 'Erreiche 450 m, die Kristallregion. Dort brauchst du einen Grubenlüfter.', en: 'Reach 450 m, the crystal region. You need a mine fan there.' } },
+  { id: 'head2', reward: 200000, check: (s) => s.gear.includes('tbm2'),
+    text: { de: 'Kaufe den Erzbohrkopf (2,4 Mio. €) im Katalog unter „Upgrades“: bis 1.000 m.', en: 'Buy the ore head (2.4 million €) in the catalog under “Upgrades”: to 1,000 m.' } },
+  { id: 'depth1000', reward: 250000, check: (s) => (s.stats.maxDepth || 0) >= 995,
+    text: { de: 'Erreiche 1.000 m, die Vulkanregion. Ab etwa 850 m brauchst du eine Kühlweste.', en: 'Reach 1,000 m, the volcanic region. From about 850 m you need a cooling vest.' } },
+  { id: 'head3', reward: 500000, check: (s) => s.gear.includes('tbm3'),
+    text: { de: 'Kaufe den Diamantbohrkopf (5 Mio. €): Damit geht es bis 2.000 m.', en: 'Buy the diamond head (5 million €): it takes you to 2,000 m.' } },
+  { id: 'depth2000', reward: 750000, check: (s) => (s.stats.maxDepth || 0) >= 1995,
+    text: { de: 'Erreiche 2.000 m, den Rand des äußeren Kerns.', en: 'Reach 2,000 m, the edge of the outer core.' } },
+  { id: 'head4', reward: 1000000, check: (s) => s.gear.includes('tbm4'),
+    text: { de: 'Kaufe den Kernbohrkopf (12 Mio. €): Er bohrt bis zum Erdkern.', en: 'Buy the core head (12 million €): it bores down to the core.' } },
   { id: 'core', reward: 0, check: (s) => (s.stats.coreSold || 0) >= 100,
     text: { de: 'Fördere und verkaufe 100 kg Kernmetall aus dem inneren Erdkern.', en: 'Mine and sell 100 kg of core metal from the inner core.' } },
 ];

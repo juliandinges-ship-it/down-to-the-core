@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.253 – Balancing: Bohrmaschine in Stufen, Kohle im Katalog
+- Die Tunnelbohrmaschine kostet 600.000 € statt 3 Mio. € und bohrt damit bis 450 m. Tiefer geht es mit drei Bohrköpfen im Katalog unter „Upgrades“: Erzbohrkopf bis 1.000 m (2,4 Mio. €), Diamantbohrkopf bis 2.000 m (5 Mio. €), Kernbohrkopf bis zum Erdkern (12 Mio. €). Wer schon eine Bohrmaschine oder einen Schacht hat, behält die volle Tiefe.
+- Kohle gibt es im Katalog unter „Strom“: 25 kg für 200 €. Am Generator reicht auch E. Zuerst wird eigene Kohle benutzt, dann das Lager.
+- Windrad 8.000 € statt 40.000 €, Solarmodul 3.000 € statt 12.000 €.
+- Neue Ziele von 150 m bis zum Erdkern: Fördermaschine, Erzregion bei 250 m, jede Bohrkopf-Stufe und 2.000 m. Belohnungen angepasst.
+
 ### 0.5.252 – Hinweise direkt an der Maschine
 - Wasserpumpe, Grubenlüfter und Schmelzöfen zeigen beim Danebenstehen, was sie tun oder was fehlt: kein Bodenverteiler in der Nähe, Generator leer oder zu wenig Strom (mit kW). Der Ofen zeigt „wartet auf Erz: 60 / 100 kg“ oder die Restzeit.
 - Tunnelbohrmaschine, Tunnelbagger und Schaufelradbagger sagen „Band zu langsam: schafft 15 von 63 kg/s“, wenn ein Band dran ist, es aber nicht nachkommt. „Förderband anschließen“ steht nur noch da, wenn wirklich keins da ist.

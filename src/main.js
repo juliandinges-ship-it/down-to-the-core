@@ -39,7 +39,7 @@ import { scaleFloors, nearScale, onScale } from './world/waage.js';
 import { boardData, boardKey, scaleOffer } from './game/tafel.js';
 import { carve, pitDepth, isSrad, liftSpot, liftEnds, liftPath, safeSpot } from './game/srad.js';
 import { migrateLocal, listSlots, loadSlot, saveSlot, deleteSlot, exportSlot, importFile, lastSlot, SLOTS } from './core/storage.js';
-import { TOOLS, MATERIALS, PLACEABLES, CONTAINERS, GOALS, regionAt, REGIONS, LOOSE, toolScoops } from './data/catalog.js';
+import { COAL_SACK, TOOLS, MATERIALS, PLACEABLES, CONTAINERS, GOALS, regionAt, REGIONS, LOOSE, toolScoops } from './data/catalog.js';
 import { Builder } from './game/building.js';
 import { Rails, RAIL, railLoad, capOfCart, trackFloors } from './game/rails.js';
 import { BARROW } from './render/models.js';
@@ -391,7 +391,7 @@ async function buildGame(state) {
   const stopWatch = makeStopWatch();
   const isDe = () => settings.lang !== 'en';
   // state of a digging machine in words: names a belt that is too slow and the reason for missing power
-  const digState = (p, key) => { const st = p.state || 'run', de = isDe(); if (!p.on) return t(key + (st === 'done' || (st === 'hard' && key === 'sr_') ? st : 'off')); if (st === 'noPower' || st === 'lowPower') return powerWhy(game, p, DEMAND[p.t], de); const slow = slowWay(logi, p, de); return slow && (st === 'run' || st === 'full') ? `${st === 'run' ? t(key + 'run') + ' · ' : ''}⚠ ${slow}` : t(key + st); };
+  const digState = (p, key) => { const st = p.state || 'run', de = isDe(); if (!p.on) return t(key + (st === 'done' || (st === 'head' && key === 'tbm_') || (st === 'hard' && key === 'sr_') ? st : 'off')); if (st === 'noPower' || st === 'lowPower') return powerWhy(game, p, DEMAND[p.t], de); const slow = slowWay(logi, p, de); return slow && (st === 'run' || st === 'full') ? `${st === 'run' ? t(key + 'run') + ' · ' : ''}⚠ ${slow}` : t(key + st); };
   // why does a full excavator not get rid of its load? follow the belts from its outlet
   const beltTrouble = (p) => {
     const nodes = logi.nodes();
@@ -433,6 +433,7 @@ async function buildGame(state) {
     if (ev.type === 'srad' && ev.done) ui.toast(t('srDone'), 'good');
     if (ev.type === 'srad' && ev.hard) ui.toast(t('srHard'), 'good');
     if (ev.type === 'tbm' && ev.core) ui.toast(t('tbmCore'), 'good');
+    if (ev.type === 'tbm' && ev.head) ui.toast(t('tbmHead'), 'bad');
     if (ev.type === 'tbm' && ev.done) ui.toast(t('tbmDone'), 'good');
     if (ev.type === 'sole') ui.toast(`${t('soleDone')}: ${ev.d} m`, 'good');
     if (ev.type === 'fund') { const R = RARITY[ev.find.r], L = settings.lang === 'en' ? 'en' : 'de'; ui.toast(`${ev.find.ic} ${t('fundDone')}: ${ev.find.name[L]} (${R.name[L]}${ev.isNew ? ' · ' + t('fundNew') : ''}) · ${eur(ev.find.v)}${ev.by !== 'hand' ? ' · ' + (ev.by === 'bagger' ? t('bagger') : 'TBM') : ''}`, 'good'); sfx.fund(ev.find.r === 'rare' || ev.find.r === 'legend'); }
@@ -1228,7 +1229,7 @@ async function buildGame(state) {
     if (genI >= 0) {
       const gp = s.placed[genI], src = game.held() ? game.held().load : s.carry, gr = game.powerGridAt(gp.x, gp.y, gp.z);
       const nm = tn(PLACEABLES.find((x) => x.id === gp.t).name);
-      if (gp.t === 'generator') pr.push([(src.kohle || 0) > 0 ? K('interact') : '⚡', `${nm}: ${fmtKg(gp.fuel || 0)} / 50 kg${(src.kohle || 0) > 0 ? ' · ' + t('refuel') : (gp.fuel || 0) <= 0 ? ' · ' + t('genNeedsCoal') : ''}`]);
+      if (gp.t === 'generator') { const own = (src.kohle || 0) > 0, st = (s.coalKg || 0) > 0, room = 50 - (gp.fuel || 0) >= 1, sub = own ? t('refuel') : st ? `${t('coalStock')} (${fmtKg(s.coalKg)})` : `${t('coalBuy')} (${COAL_SACK.kg} kg, ${eur(game.coalPrice())})`; pr.push([room ? K('interact') : '⚡', `${nm}: ${fmtKg(gp.fuel || 0)} / 50 kg${room ? ' · ' + sub : ''}`]); }
       else if (gp.t === 'windrad') pr.push(['⚡', `${nm}: ${Math.round(game.power.wind * 20)} kW · ${t('windNow')} ${Math.round(game.power.wind * 100)} %`]);
       else if (gp.t === 'solar') pr.push(['⚡', `${nm}: ${num1(POWER.solar * sunAt(s.minute))} kW · ${settings.lang === 'en' ? 'sun' : 'Sonne'} ${Math.round(sunAt(s.minute) * 100)} %`]);
       else if (gp.t === 'akku') pr.push(['⚡', `${nm}: ${Math.round((gp.e || 0) / 36)} %`]);
@@ -1312,7 +1313,7 @@ async function buildGame(state) {
     else if (playing && ridePrio && input.hitAction('interact')) rideSrad(s.placed[liftI]);
     else if (playing && sradI >= 0 && input.hitAction('interact')) { ui.openSrad(game, s.placed[sradI], relockAfterClose, { up: ctrl.y < s.placed[sradI].ry - 1.2, go: () => rideSrad(s.placed[sradI]) }); input.unlock(); }
     else if (playing && tbmI >= 0 && input.hitAction('interact')) { ui.openTbm(game, s.placed[tbmI], relockAfterClose, () => slowWay(logi, s.placed[tbmI], isDe())); input.unlock(); }
-    else if (playing && genI >= 0 && s.placed[genI].t === 'generator' && input.hitAction('interact')) game.dispatch({ type: 'refuel', index: genI });
+    else if (playing && genI >= 0 && s.placed[genI].t === 'generator' && input.hitAction('interact')) game.dispatch({ type: 'refuel', index: genI, buy: true });
     else if (playing && callLift && input.hitAction('interact')) { builder.callLift(callLift.o, callLift.rel); sfx.click(); }
     else if (playing && ez && (input.hitAction('interact') || input.hitAction('action2'))) { /* bucket hoist: handled above */ }
     else if (playing && onLift && (input.hitAction('interact') || input.hitAction('action2'))) {

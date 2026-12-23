@@ -6,7 +6,7 @@ import { linkOk } from './netz.js';
 import { cableAt } from './kabel.js';
 import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, beltMetres, skillPrice, TOOL_UP, toolUpPrice, LOOSE, toolScoops, looseFactor } from '../data/catalog.js';
 import { LAYOUT } from '../world/generator.js';
-import { PERKS, shardsFor, isUpgradeGear, afterOk } from '../data/catalog.js';
+import { PERKS, shardsFor, isUpgradeGear, afterOk, boreDepth, COAL_SACK } from '../data/catalog.js';
 import { ACHIEVEMENTS } from '../data/achievements.js';
 import { WERT, WERT_RATE, FINDS, FIND_RATE, RARITY, findById } from '../data/fundstuecke.js';
 import { Power, DEMAND, NODE_TYPES, sunAt } from './power.js';
@@ -47,7 +47,7 @@ export function newState(seed, name) {
     skills: { kraft: 0, ausdauer: 0, tragkraft: 0, laufen: 0, handel: 0, grabtempo: 0, zaehigkeit: 0, erzgespuer: 0, technik: 0, geologe: 0 },
     carry: {}, stamina: 100, health: 100,
     digs: [], shafts: [], stats: { dugKg: 0, soldKg: 0, earned: 0, maxDepth: 0, beltPit: 0, beltKg: 0 },
-    tutorial: { enabled: true, step: 0 }, goal: 0, goalVer: 3, goalDone: [],
+    tutorial: { enabled: true, step: 0 }, goal: 0, goalVer: 4, goalDone: [], heads: 1, coalKg: 0,
     pos: null, yaw: 0, created: Date.now(),
     meta: { shards: 0, runs: 1, perks: {}, best: { depth: 0, earned: 0 }, ach: {}, finds: {}, wert: {} },   // survives a restart with bonus
     bays: {}, bayMats: [...BAY_START], orders: [], orderDay: 0, nextOrder: 1, known: {},   // known: building pieces ever owned
@@ -97,9 +97,11 @@ const STATION_REFUND = 1500; // price of the former transfer station
 const HEAVY_REFUND = 60;     // per metre: price of the former heavy-duty belt (90 €) minus the belt it became (30 €)
 const PROP_REFUND = 6;       // price of the former timber prop
 const GOALS_V2 = ['dig2', 'sell1', 'upgrade1', 'depth5', 'belt', 'pit', 'pick', 'depth35', 'depth80', 'hammer', 'depth150', 'pump', 'depth450', 'depth1000', 'tbm', 'core']; // order from 0.5.203 to 0.5.248
+const GOALS_V3 = ['dig2', 'sell1', 'upgrade1', 'skill1', 'bucket2', 'trowel', 'sold200', 'barrow', 'build1', 'belt', 'belt1000', 'pick', 'lift', 'depth35', 'depth80', 'power', 'sieve', 'hammer', 'motor', 'depth150', 'furnace', 'pump', 'depth450', 'srad', 'depth1000', 'tbm', 'sole', 'core']; // order from 0.5.249 to 0.5.252
 export function normalizeState(s) {
-  const goalsOld = (s.goalVer || 0) < 3;      // saved before the last goals rework (0.5.203: version 2, 0.5.249: version 3)
-  const goalWas = s.goalVer === 2 ? GOALS_V2.slice(0, s.goal || 0).concat(s.goalDone || []) : [];
+  const goalsOld = (s.goalVer || 0) < 4;      // saved before the last goals rework (0.5.203: version 2, 0.5.249: version 3, 0.5.253: version 4)
+  const headsOld = s.heads === undefined;     // saved before the boring heads (0.5.253)
+  const goalWas = s.goalVer === 2 || s.goalVer === 3 ? (s.goalVer === 2 ? GOALS_V2 : GOALS_V3).slice(0, s.goal || 0).concat(s.goalDone || []) : [];
   const d = newState(s.seed, s.name);
   // before 0.5.82 belts and tracks were bought as 2 m pieces (curves: 90°, r = 2 m) – now the stock is in metres
   if (s.metres === undefined && s.items) {
@@ -140,11 +142,13 @@ export function normalizeState(s) {
   for (const k in s.items) if (s.items[k] > 0) s.known[k] = 1;
   for (const p of s.placed) s.known[p.t] = 1;
   if (!s.meta.best) s.meta.best = { depth: 0, earned: 0 };
+  // whoever bought the boring machine for 3 million keeps its full depth (0.5.253)
+  if (headsOld && (s.items.tbm > 0 || s.placed.some((p) => p.t === 'tbm') || (s.shafts || []).length)) for (const id of ['tbm2', 'tbm3', 'tbm4']) if (!s.gear.includes(id)) s.gear.push(id);
   // goals were reworked in 0.5.203 (fewer, new order): everything already fulfilled counts as done, without a second reward
   // 0.5.249: more and smaller goals; whoever already had the belt goal is not sent back to the first steps
   if (goalsOld) {
     const had = new Set(goalWas), belt = GOALS.findIndex((g) => g.id === 'belt'), past = had.has('belt') || GOALS[belt].check(s);
-    s.goalDone = GOALS.filter((g, i) => had.has(g.id) || (past && i <= belt) || g.check(s)).map((g) => g.id); s.goal = 0; s.goalVer = 3;
+    s.goalDone = GOALS.filter((g, i) => had.has(g.id) || (past && i <= belt) || g.check(s)).map((g) => g.id); s.goal = 0; s.goalVer = 4;
     while (s.goal < GOALS.length && s.goalDone.includes(GOALS[s.goal].id)) s.goal++;
   }
   if (!s.goalDone) s.goalDone = [];
@@ -317,6 +321,7 @@ export class Game {
       const sh = this.shaftOf(p);
       if (!p.on) continue;
       if (p.soles.length && (p.oy ?? p.y) - p.y >= Math.max(...p.soles) + SCHACHT.sump - 1e-6) { p.on = false; p.state = 'done'; this.emit({ type: 'tbm', on: false, done: true }); continue; }
+      if ((p.oy ?? p.y) - p.y >= boreDepth(s.gear) - 1e-6) { p.on = false; p.state = 'head'; this.emit({ type: 'tbm', on: false, head: true }); continue; } // the rock is too hard for this head
       // built-in vertical conveyor: the yield comes up at the start point – a belt there carries it off (logistics); nothing is sold without a belt
       const buf = Object.values(p.load).reduce((a, b) => a + b, 0);
       if (buf >= 600) { p.state = 'full'; continue; }
@@ -618,6 +623,7 @@ export class Game {
     if (added) this.emit({ type: 'orders', n: added });
   }
   perk(id) { return (this.s.meta && this.s.meta.perks && this.s.meta.perks[id]) || 0; }
+  coalPrice() { return Math.max(COAL_SACK.price, Math.ceil(COAL_SACK.kg * COAL_SACK.over * this.sellPrice('kohle'))); } // one sack
   sellPrice(matId) { return Math.round(MATERIALS[matId].price * this.priceFactor(matId) * (1 + 0.05 * this.perk('kontakte')) * 1000) / 1000; }
 
   tick(dt) {
@@ -770,6 +776,7 @@ export class Game {
         const qty = it.pack || 1, price = Math.round(it.price * qty * 100) / 100;
         if (s.money < price) return this.fail('money');
         s.money = Math.round((s.money - price) * 100) / 100;
+        if (it.bore) for (const p of s.placed) if (p.t === 'tbm' && p.state === 'head') p.state = 'off'; // a waiting machine can go on
         if (cmd.type === 'buyGear') s.gear.push(it.id); else { s.items[it.id] = r1((s.items[it.id] || 0) + qty); if (!s.known) s.known = {}; s.known[it.id] = 1; }
         this.emit({ type: 'bought', id: it.id });
         return { ok: true };
@@ -886,14 +893,24 @@ export class Game {
         this.emit({ type: 'unplaced', p, index: cmd.index, auto: !!cmd.auto, falls });
         return { ok: true, heaps: heaps.map((h) => h.id) };
       }
+      case 'buyCoal': {
+        // a sack of coal goes into storage; the generator takes it from there
+        const price = this.coalPrice(); if (s.money < price) return this.fail('money');
+        s.money = Math.round((s.money - price) * 100) / 100; s.coalKg = r3((s.coalKg || 0) + COAL_SACK.kg);
+        this.emit({ type: 'bought', id: COAL_SACK.id }); return { ok: true, price };
+      }
       case 'refuel': {
         // put coal from the held container (or bare hands) into a generator
         const g = s.placed[cmd.index];
         if (!g || g.t !== 'generator') return this.fail('invalid');
         const src = this.held() ? this.held().load : s.carry;
         const have = src.kohle || 0, room = 50 - (g.fuel || 0);
-        if (have <= 0) return this.fail('noCoal');
         if (room <= 0.01) return this.fail('tankFull');
+        if (have <= 0) { // no coal in hand: from storage, or (0.5.253) buy a sack on the spot
+          if (!(s.coalKg > 0)) { if (!cmd.buy) return this.fail('noCoal'); if (room < 1) return this.fail('tankFull'); const q = this._dispatch({ type: 'buyCoal' }); if (!q.ok) return q; }
+          const kb = r3(Math.min(s.coalKg, room)); s.coalKg = r3(s.coalKg - kb); g.fuel = r3((g.fuel || 0) + kb);
+          this.emit({ type: 'refueled', kg: kb, fuel: g.fuel }); return { ok: true, kg: kb };
+        }
         const k = r3(Math.min(have, room));
         g.fuel = r3((g.fuel || 0) + k); src.kohle = r3(have - k); if (src.kohle <= 0) delete src.kohle;
         this.emit({ type: 'refueled', kg: k, fuel: g.fuel });
@@ -1017,6 +1034,7 @@ export class Game {
         const sh = this.shaftOf(p), d = cmd.d;
         if (!SOHLEN.some((q) => q.d === d)) return this.fail('invalid');
         if (sh.soles.includes(d)) return this.fail('invalid');
+        if (d + SCHACHT.sump > boreDepth(s.gear) && !p.soles.includes(d)) return this.fail('needHead');
         p.soles = p.soles.includes(d) ? p.soles.filter((q) => q !== d) : [...p.soles, d].sort((a, b) => a - b);
         if (sh.top - p.y >= d + SCHACHT.sump && p.soles.includes(d)) this.buildSole(sh, d); // already passed: cut it now
         if (p.state === 'done') p.state = 'off';
@@ -1024,6 +1042,7 @@ export class Game {
       }
       case 'tbmToggle': {
         const p = s.placed[cmd.index]; if (!p || p.t !== 'tbm') return this.fail('invalid');
+        if (!p.on && (p.oy ?? p.y) - p.y >= boreDepth(s.gear) - 1e-6) return this.fail('needHead');
         p.on = !p.on; this.emit({ type: 'tbm', on: p.on }); return { ok: true, on: p.on };
       }
       case 'equip': {

@@ -5,7 +5,7 @@ import { icon } from './icons.js';
 import { WERT, FINDS, RARITY } from '../data/fundstuecke.js';
 import { ACHIEVEMENTS, ACH_SORTED, CATS, TIERS } from '../data/achievements.js';
 import { VERSION } from '../version.js';
-import { afterOk, TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, BUILD_GROUPS, isUpgradeGear, skillPrice, TOOL_UP, toolUpPrice, LOOSE, PERKS, PRESTIGE_DEPTH, REGIONS, CORE_DEPTH, coreProgress } from '../data/catalog.js';
+import { boreDepth, nextHead, COAL_SACK, afterOk, TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, BUILD_GROUPS, isUpgradeGear, skillPrice, TOOL_UP, toolUpPrice, LOOSE, PERKS, PRESTIGE_DEPTH, REGIONS, CORE_DEPTH, coreProgress } from '../data/catalog.js';
 import { sradSpec, sradRate, SR, planOf, pitDepth } from '../game/srad.js';
 import { prestigeDraft, buyPerk } from '../game/game.js';
 import { BINDING_ORDER, PAD_ORDER, PAD_BUTTONS } from '../core/input.js';
@@ -18,13 +18,14 @@ export const SHOP_SHORT = {
   kuehl1: ['Hitzeschutz bis 75 °C (ca. 1.700 m)', 'Heat protection to 75 °C (about 1,700 m)'], kuehl2: ['Hitzeschutz bis zum Erdkern', 'Heat protection down to the core'],
   band2: ['Bänder & Siebe 30 kg/s (×2)', 'Belts & sieves 30 kg/s (×2)'], band3: ['Bänder & Siebe 60 kg/s (×4)', 'Belts & sieves 60 kg/s (×4)'], band4: ['Bänder & Siebe 120 kg/s (×8)', 'Belts & sieves 120 kg/s (×8)'],
   srx1: ['SR 100: 50 m Tiefe/h · 120 kg/s', 'SR 100: 50 m depth/h · 120 kg/s'], srx2: ['SR 100: 100 m Tiefe/h · 240 kg/s · 2 Ausgänge', 'SR 100: 100 m depth/h · 240 kg/s · 2 outlets'],
+  tbm2: ['Bohrmaschine bis 1.000 m', 'boring machine to 1,000 m'], tbm3: ['Bohrmaschine bis 2.000 m', 'boring machine to 2,000 m'], tbm4: ['Bohrmaschine bis zum Erdkern', 'boring machine to the core'],
   winde2: ['Aufzug 3 m/s · 800 kg · 400 m', 'Lift 3 m/s · 800 kg · 400 m'], winde3: ['Aufzug 6 m/s · 2.000 kg · 1.200 m', 'Lift 6 m/s · 2,000 kg · 1,200 m'], winde4: ['Aufzug 12 m/s · 5.000 kg · bis zum Kern', 'Lift 12 m/s · 5,000 kg · to the core'], winde_e: ['Strom: +50 % Tempo & Ladung, 2 s Pause', 'Power: +50 % speed & load, 2 s pause'], korb2: ['+1 Korb · Dauerbetrieb', '+1 cage · continuous'],
   leiter: ['3 m zum Klettern', '3 m to climb'], baustrahler: ['leuchtet Gruben aus', 'lights up pits'], grubenlampe: ['Licht im Stollen, ca. 7 m', 'tunnel light, about 7 m'],
   trichter: ['Sammelpunkt · 400 kg', 'collection point · 400 kg'], gleis: ['für Loren und Lok', 'for carts and loco'], lore: ['fasst 500 kg', 'holds 500 kg'], lore_gross: ['fasst 2000 kg · nur mit Lok', 'holds 2000 kg · loco only'], lok: ['zieht Loren automatisch · ⚡ 8 kW', 'pulls carts automatically · ⚡ 8 kW'],
   band: ['15 kg/s', '15 kg/s'], steilband: ['12 kg/s · 30–80° steil', '12 kg/s · 30–80° steep'],
   raeumer: ['räumt Haufen auf · 25 kg/s · ⚡ 6 kW', 'clears heaps · 25 kg/s · ⚡ 6 kW'],
   sieb: ['trennt Wertvolles vom Gestein', 'separates valuables from rock'], brecher: ['holt Resterz aus Gestein · ⚡ 10 kW', 'gets ore out of rock · ⚡ 10 kW'], lager: ['Puffer 5.000 kg · 60 kg/s', 'buffer 5,000 kg · 60 kg/s'], ofen1: ['100 kg Erz → 80 kg Barren · ⚡ 4 kW', '100 kg ore → 80 kg bars · ⚡ 4 kW'], ofen2: ['250 kg Erz → 200 kg Barren · ⚡ 10 kW', '250 kg ore → 200 kg bars · ⚡ 10 kW'], ofen3: ['600 kg Erz → 480 kg Barren · ⚡ 25 kW', '600 kg ore → 480 kg bars · ⚡ 25 kW'], zusammen: ['mehrere Bänder zu einem · 60 kg/s', 'merges belts into one · 60 kg/s'], teiler: ['ein Band zu zwei · 50/50, Filter, Überlauf', 'one belt into two · 50/50, filter, overflow'], sortierer2: ['2 Ausgänge · ⚡ 3 kW', '2 outputs · ⚡ 3 kW'], sortierer3: ['3 Ausgänge · ⚡ 4 kW', '3 outputs · ⚡ 4 kW'],
-  pumpe: ['pumpt Wasser ab (ab ~250 m) · ⚡ 6 kW', 'pumps water out (from ~250 m) · ⚡ 6 kW'], luefter: ['frische Luft 40 m (ab ~450 m) · ⚡ 4 kW', 'fresh air 40 m (from ~450 m) · ⚡ 4 kW'], bagger: ['gräbt Stollen · Band optional', 'digs tunnels · optional belt'], srad_a: ['45 kg/s · Feld 14 × 18 m · ⚡ 35 kW', '45 kg/s · field 14 × 18 m · ⚡ 35 kW'], srad_b: ['100 kg/s · Feld 20 × 26 m · ⚡ 60 kW', '100 kg/s · field 20 × 26 m · ⚡ 60 kW'], tbm: ['bohrt bis 63 kg/s zum Kern · ⚡ 40 kW', 'drills up to 63 kg/s to the core · ⚡ 40 kW'],
+  pumpe: ['pumpt Wasser ab (ab ~250 m) · ⚡ 6 kW', 'pumps water out (from ~250 m) · ⚡ 6 kW'], luefter: ['frische Luft 40 m (ab ~450 m) · ⚡ 4 kW', 'fresh air 40 m (from ~450 m) · ⚡ 4 kW'], bagger: ['gräbt Stollen · Band optional', 'digs tunnels · optional belt'], srad_a: ['45 kg/s · Feld 14 × 18 m · ⚡ 35 kW', '45 kg/s · field 14 × 18 m · ⚡ 35 kW'], srad_b: ['100 kg/s · Feld 20 × 26 m · ⚡ 60 kW', '100 kg/s · field 20 × 26 m · ⚡ 60 kW'], tbm: ['bohrt bis 450 m · 63 kg/s · ⚡ 40 kW', 'bores to 450 m · 63 kg/s · ⚡ 40 kW'],
   generator: ['⚡ 15 kW aus Kohle', '⚡ 15 kW from coal'], windrad: ['⚡ bis 20 kW, je nach Wind', '⚡ up to 20 kW, depending on wind'], solar: ['⚡ bis 8 kW, nur am Tag', '⚡ up to 8 kW, by day only'], akku: ['1 kWh · gibt bis 25 kW ab', '1 kWh · delivers up to 25 kW'], geothermie: ['⚡ 120 kW, ab 1.000 m', '⚡ 120 kW, from 1,000 m'], verteiler: ['Bodenkabel bis 5 m', 'ground cables up to 5 m'], strommast: ['Freileitung bis 30 m', 'overhead line up to 30 m'],
   eimerzug: ['200-kg-Eimer · Seil bis 40 m', '200 kg bucket · rope to 40 m'], elektrokran: ['400-kg-Eimer · Motor · ⚡ 4 kW', '400 kg bucket · motor · ⚡ 4 kW'], becherwerk: ['22 kg/s senkrecht · ⚡ 6 kW', '22 kg/s vertical · ⚡ 6 kW'], aufzug: ['Seilwinde · Schacht hoch und runter', 'winch · up and down the shaft'],
 };
@@ -284,6 +285,7 @@ export class UI {
         }
       } else if (cat && tab !== 'upgrades') {
         const grp = BUILD_GROUPS.find((g) => g.id === tab);
+        if (tab === 'strom') buy.push({ id: COAL_SACK.id, ico: 'generator', name: L('Sack Kohle', 'Sack of coal'), eff: L(`${COAL_SACK.kg} kg für Generatoren`, `${COAL_SACK.kg} kg for generators`), stock: `${L('Im Lager', 'In storage')}: ${num(s.coalKg || 0, 1)} kg`, desc: L('Zum Betrieb von Generatoren, bevor du selbst Kohle förderst (ab etwa 80 m). Kommt ins Lager: Am Generator mit E einfüllen. Eigene Kohle ist günstiger.', 'To run generators before you mine coal yourself (from about 80 m). Goes into storage: fill it in at the generator with E. Your own coal is cheaper.'), price: game.coalPrice(), onBuy: () => act({ type: 'buyCoal' }) });
         for (const id of grp ? grp.items : []) {
           const it = PLACEABLES.find((x) => x.id === id); if (!it || it.hidden) continue;
           if (it.requires && !s.gear.includes(it.requires) && !(s.items[it.id] > 0)) { locked.push({ id: it.id, name: tn(it.name), req: `${L('Benötigt', 'Requires')}: ${gearName(it.requires)}` }); continue; }
@@ -609,21 +611,23 @@ export class UI {
 
   openTbm(game, p, onClose, slow = () => '') {
     const de = getLang() === 'de', idx = game.s.placed.indexOf(p);
-    this.openPanel('sorter', tn(PLACEABLES.find((x) => x.id === 'tbm').name), de ? 'Hake die Sohlen an: Dort baut sie eine Kammer. Bei der tiefsten hält sie an. Ohne Haken bohrt sie bis zum Kern.' : 'Tick the levels: it cuts a chamber there and stops at the deepest one. Without ticks it bores to the core.', (b) => {
+    this.openPanel('sorter', tn(PLACEABLES.find((x) => x.id === 'tbm').name), de ? 'Hake die Sohlen an: Dort baut sie eine Kammer. Bei der tiefsten hält sie an. Ohne Haken bohrt sie, so tief der Bohrkopf reicht.' : 'Tick the levels: it cuts a chamber there and stops at the deepest one. Without ticks it goes as deep as its head allows.', (b) => {
       const sh = game.shaftOf(p), deep = Math.max(0, Math.round(sh.top - p.y));
-      b.appendChild(h('p', 'hint', `${de ? 'Tiefe' : 'Depth'}: <b>${deep} m</b> · ${slow() || t('tbm_' + (p.on ? (p.state || 'run') : (p.state === 'done' ? 'done' : 'off')))}`));
+      b.appendChild(h('p', 'hint', `${de ? 'Tiefe' : 'Depth'}: <b>${deep} m</b> · ${slow() || t('tbm_' + (p.on ? (p.state || 'run') : (['done', 'head'].includes(p.state) ? p.state : 'off')))}`));
+      const lim = boreDepth(game.s.gear), nh = nextHead(game.s.gear), m0 = (v) => v.toLocaleString(de ? 'de-DE' : 'en-US');
+      b.appendChild(h('p', 'hint', `${de ? 'Bohrkopf reicht bis' : 'Head reaches'}: <b>${lim > 1e6 ? (de ? 'Erdkern' : 'the core') : m0(lim) + ' m'}</b>${nh ? ` · ${de ? 'Nächster' : 'Next'}: ${tn(nh.name).replace(/^.*: /, '')} (${eur(nh.price)}, ${de ? 'Katalog „Upgrades“' : 'catalog “Upgrades”'})` : ''}`));
       const r = h('div', 'menubtns');
       for (const S of SOHLEN) {
         const built = sh.soles.includes(S.d), on = built || p.soles.includes(S.d);
         const bt = h('button', 'buy' + (on ? '' : ' ghost'), `${built ? '✓ ' : ''}${S.d} m · ${de ? S.de : S.en}`);
-        if (built) bt.disabled = true; else bt.onclick = () => { game.dispatch({ type: 'tbmSoles', index: idx, d: S.d }); this.refresh(); };
+        if (built || (S.d + SCHACHT.sump > lim && !on)) { bt.disabled = true; if (!built) bt.textContent = `🔒 ${S.d} m · ${de ? S.de : S.en}`; } else bt.onclick = () => { game.dispatch({ type: 'tbmSoles', index: idx, d: S.d }); this.refresh(); };
         r.appendChild(bt);
       }
       b.appendChild(r);
-      const goal = p.soles.length ? Math.max(...p.soles) + SCHACHT.sump : null;
+      const goal = p.soles.length ? Math.max(...p.soles) + SCHACHT.sump : lim > 1e6 ? null : lim;
       const min = goal === null ? null : Math.max(0, Math.round((goal - deep) / 0.35 / 60));
       b.appendChild(h('p', 'hint', de ? 'Sie braucht Strom und ein Förderband zur Annahme – ohne Band ist ihr Speicher nach wenigen Metern voll.' : 'It needs power and a belt to the drop pit – without a belt its buffer is full after a few metres.'));
-      b.appendChild(h('p', 'hint', goal === null ? (de ? 'Ziel: Erdkern' : 'Goal: the core') : min ? `${de ? 'Noch etwa' : 'About'} ${min} ${de ? 'Minuten bis' : 'minutes to'} ${goal} m` : (de ? 'Ziel erreicht' : 'Goal reached')));
+      b.appendChild(h('p', 'hint', goal === null ? (de ? 'Ziel: Erdkern' : 'Goal: the core') : min ? `${de ? 'Noch etwa' : 'About'} ${min} ${de ? 'Minuten bis' : 'minutes to'} ${goal} m` : p.soles.length || p.state !== 'head' ? (de ? 'Ziel erreicht' : 'Goal reached') : (de ? 'Tiefer geht es mit dem nächsten Bohrkopf' : 'The next head goes deeper')));
       const btns = h('div', 'menubtns');
       const go = h('button', 'buy big', p.on ? t('tbmStop') : t('tbmStart')); go.onclick = () => { game.dispatch({ type: 'tbmToggle', index: idx }); this.refresh(); };
       const ok = h('button', 'buy big ghost', 'OK'); ok.onclick = () => this.close();
