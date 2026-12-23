@@ -27,12 +27,14 @@ import { loadSkinned, SkinnedRig } from './player/skinned.js';
 import { ShoulderCamera } from './player/camera.js';
 import { ViewModel, toolKind } from './player/viewmodel.js';
 import { Input } from './core/input.js';
-import { initAudio, sfx, setVolume, setSfx, setMusic, setAmbience, setLiftHum, setGenHum, sfxOut } from './core/audio.js';
+import { initAudio, sfx, setVolume, setSfx, setMusic, setAmbience, setLiftHum, setGenHum, sfxOut, setRain, thunder } from './core/audio.js';
 import { makeSradFx, nightOf } from './render/sradfx.js';
 import { loadDriver } from './render/fahrer.js';
 import { makeShadowFilter } from './render/schatten.js';
 import { skipDarkLights, drawOrder } from './render/spar.js';
 import { LOOK, lookAt, keepRidges } from './render/licht.js';
+import { weatherAt, CLEAR } from './game/wetter.js';
+import { makeWeather, makeMachineDust, nassHaze, greyLook, underRoof } from './render/wetter.js';
 import { boardDeck, nearLadder } from './render/sraddeck.js';
 import { findClimb, climbDown, CLIMB } from './game/ladderclimb.js';
 import { barrowInCage, inCage, atLanding, sendCage, tickCages, cageY, shaftFloors } from './game/schacht.js';
@@ -171,7 +173,7 @@ async function buildGame(state) {
   scene.clearColor = new BABYLON.Color4(0.62, 0.74, 0.88, 1);
   scene.fogMode = BABYLON.Scene.FOGMODE_EXP2; scene.fogDensity = LOOK.fog; scene.fogColor = new BABYLON.Color3(0.68, 0.77, 0.86);
   scene.skipPointerMovePicking = true;
-  { const st = BABYLON.ShaderStore || (BABYLON.Effect && { IncludesShadersStore: BABYLON.Effect.IncludesShadersStore }); skipDarkLights(st); keepRidges(st); } try { scene.setRenderingOrder(0, drawOrder); } catch (e) { /* only a saving */ }
+  { const st = BABYLON.ShaderStore || (BABYLON.Effect && { IncludesShadersStore: BABYLON.Effect.IncludesShadersStore }); skipDarkLights(st); keepRidges(st); nassHaze(st); } try { scene.setRenderingOrder(0, drawOrder); } catch (e) { /* only a saving */ }
 
   // lights & shadows
   const sun = new BABYLON.DirectionalLight('sun', V3(-0.5, -1, 0.3), scene);
@@ -267,6 +269,7 @@ async function buildGame(state) {
   } catch (e) { console.warn('sky dome failed', e); skyDome = null; }
   const SKY_SUN_AZ = 0.5957 * Math.PI * 2; // where the sun sits in the photo (u = 0.596)
   const nightSky = makeNightSky(scene);
+  const weather = makeWeather(scene, settings.quality), machineDust = makeMachineDust(scene, settings.quality); let wetNow = CLEAR; // 0.5.269
 
   // player
   setLoading('Spieler …', 0.82); await nextFrame();
@@ -700,6 +703,7 @@ async function buildGame(state) {
   addEventListener('keydown', escHandler);
 
   // loop state
+  let sunDirNow = V3(0, 1, 0);
   let perf = null, underNow = 0, deepNow = 0, lookNow = lookAt(1, 0, 0);
   if (DEV) { try { perf = new BABYLON.SceneInstrumentation(scene); perf.captureFrameTime = true; perf.captureRenderTime = true; perf.captureActiveMeshesEvaluationTime = true; } catch (e) { perf = null; } }
   let time = 0, hudT = 0, fpsT = 0, saveT = 0, stepAcc = 0, regenDelay = 0, envT = 0, lastDay = -1, scaleT = 0, scaleKey = '', boardSeen = '', aim = null, failT = 0;
@@ -1379,8 +1383,12 @@ async function buildGame(state) {
 
     // --- environment, day/night ---
     const depth = Math.max(0, grid.heightAt(ctrl.x, ctrl.z) - ctrl.y);
+    wetNow = settings.weather === false ? CLEAR : (DEV && window.__wetter) || weatherAt(state.seed, s.day, s.minute);
     const dayF = updateDayNight(s.minute, underNow);
     nature.update(time, cp, ctrl);
+    { const up = 1 - underNow, roof = underRoof(cp.x, cp.z) && cp.y < 3.4; weather.update(dt, wetNow, dayF, up, cp, fw, sunDirNow, thunder); // (sun: the light below)
+      setRain(playing || !ui.isOpen() ? wetNow.rain * (roof ? 0.6 : 1) * (0.06 + 0.94 * up) : 0, roof || up < 0.4);
+      machineDust.update(dt, state.placed, cp, (p) => logi.clock - (logi.lastMove.get(p) ?? -9) < 1.2, wetNow.wet, 0.2 + 0.8 * dayF * up); }
     // a wide open pit still has the sky above it: only shafts and tunnels get really dark (looked up twice a second)
     if (depth < 0.8) skyT = 0; else if ((skyT -= dt) <= 0) { skyT = 0.5; skySeen = openSky(grid, ctrl.x, ctrl.y + 1.6, ctrl.z); }
     skyNow += ((depth < 0.8 ? 1 : skySeen) - skyNow) * Math.min(1, dt * 2);
@@ -1402,7 +1410,7 @@ async function buildGame(state) {
     const lampFill = builder.lampFill(ctrl.x, ctrl.y, ctrl.z, nightOf(dayF)); // the lamps of an excavator nearby brighten everything around a little
     scene.environmentIntensity = Math.max((0.15 + dayF * 0.7) * (1 - under * 0.75) * lookNow.env, lampFill * 0.5);
     hemi.intensity = Math.max((0.08 + dayF * 0.18) * (1 - under * 0.7) * lookNow.hemi, lampFill * 0.2);
-    setAmbience(dayF, under > 0.5);
+    setAmbience(dayF * (1 - 0.9 * wetNow.rain), under > 0.5);
 
     // --- periodic UI ---
     hudT -= dt;
@@ -1455,25 +1463,26 @@ async function buildGame(state) {
     if (el > -0.04) { sun.direction = sunDir.scale(-1); sun.diffuse.set(1, 0.93 - low * 0.33, 0.82 - low * 0.5); sun.intensity = 3.3 * smooth(-0.04, 0.2, el); }
     else { sun.direction = V3(-sunDir.x, sunDir.y, -sunDir.z).normalize(); sun.diffuse.set(0.55, 0.65, 0.95); sun.intensity = 0.22 * smooth(0.04, 0.3, -el); }
     sun.position = sun.direction.scale(-250);
-    const lk = lookNow = lookAt(day, low, under, LOOK, deepNow, RICH), fc = lk.fog; scene.fogDensity = lk.fogDensity; sun.intensity *= lk.sun; sun.diffuse.g *= lk.sunG; sun.diffuse.b *= lk.sunB;
+    const lk = lookNow = lookAt(day, low, under, LOOK, deepNow, RICH), fc = lk.fog, gl = greyLook(wetNow, day, 1 - under); sunDirNow = sunDir; sun.intensity *= gl.sun; lk.env *= gl.env; lk.hemi *= gl.hemi; // clouds and rain take the sun away and turn the haze grey
+    for (let i = 0; i < 3; i++) fc[i] += (gl.fog[i] - fc[i]) * gl.mix; scene.fogDensity = lk.fogDensity + Math.max(0, gl.density - lk.fogDensity) * gl.mix; sun.intensity *= lk.sun; sun.diffuse.g *= lk.sunG; sun.diffuse.b *= lk.sunB;
     if (pipeline && pipeline.imageProcessing) { const ip = pipeline.imageProcessing; if (Math.abs(ip.exposure - lk.exposure) > 0.002) ip.exposure = lk.exposure; if (Math.abs(ip.contrast - lk.contrast) > 0.002) ip.contrast = lk.contrast; if (ip.colorCurves && Math.abs(ip.colorCurves.globalSaturation - lk.saturation) > 0.2) ip.colorCurves.globalSaturation = lk.saturation; }
     scene.fogColor.set(fc[0], fc[1], fc[2]); scene.clearColor.set(fc[0], fc[1], fc[2], 1);
     if (skyMat) { skyMat.sunPosition = sunDir.scale(1000); skyMat.luminance = 0.12 + day * 0.9; }
     nature.cloudMat.emissiveColor.set(0.08 + day * 0.9 + low * 0.05 * day, 0.08 + day * (0.88 - low * 0.2), 0.1 + day * (0.88 - low * 0.35));
     // photo sky: full by day, warm and fading at dusk, gone at night (the flat cloud layer takes over then)
-    const domeA = skyDome ? smooth(-0.05, 0.1, el) : 0; // (0.5.263: until the sun is down, so the sunset sky glows with the hills)
+    const domeA = skyDome ? smooth(-0.05, 0.1, el) : 0, shut = wetNow.cover > 0.995 && under < 0.5; // (shut: the cloud cover hides everything behind it) // (0.5.263: until the sun is down, so the sunset sky glows with the hills)
     // the computed sky is an expensive shader: not drawn while the photo hides it completely (its probe is only needed when the photo light failed to load)
     const probeOn = probe && scene.environmentTexture === probe.cubeTexture;
-    if (skyBox) skyBox.isVisible = domeA < 0.999 || !!probeOn;
+    if (skyBox) skyBox.isVisible = (domeA < 0.999 && !shut) || !!probeOn;
     if (skyDome) {
-      skyDome.setEnabled(domeA > 0.01);
+      skyDome.setEnabled(domeA > 0.01 && !shut);
       skyDomeMat.alpha = domeA;
       skyDome.rotation.y = Math.atan2(sunDir.x, sunDir.z) - SKY_SUN_AZ;
       skyDomeTex.level = (0.55 + 0.45 * day) * (1 - low * 0.25) * lk.domeDim; skyDomeMat.emissiveColor.set(lk.dome[0], lk.dome[1], lk.dome[2]); // (the evening sky takes the colour of the sun)
     }
-    nature.cloudMat.alpha = (0.35 + day * 0.65) * (1 - domeA * 0.92);
+    nature.cloudMat.alpha = (0.35 + day * 0.65) * (1 - domeA * 0.92) * (1 - wetNow.cover);
     const night = 1 - day;
-    nightSky.update(night, sunDir);
+    nightSky.update(night * (1 - wetNow.cover), sunDir);
     for (const l of lights) {
       if (l.light) l.light.intensity = Math.max(l.power * night, l.day || 0);
       if (l.mesh) l.mesh.material.emissiveColor.set(night * 1.6 + (l.always ? 0.9 : 0), night * 1.45 + (l.always ? 0.85 : 0), night * 1.05 + (l.always ? 0.7 : 0));

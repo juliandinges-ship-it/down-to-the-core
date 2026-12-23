@@ -57,6 +57,18 @@ export function setLiftHum(on, speed = 1, vol = 1) {
   liftHum.o.frequency.setTargetAtTime(48 + speed * 6, t, 0.2); liftHum.o2.frequency.setTargetAtTime(96 + speed * 12, t, 0.2);
 }
 
+// Wetter (0.5.269): Regen als dauerndes Rauschen (unter Dach und unter Tage gedämpft), Donner als langes, tiefes Grollen
+let rainS = null;
+export function setRain(vol, muffled = false) {
+  if (!ctx) return; if (!rainS) { if (vol <= 0) return; const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), h = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noiseBuffer(5); s.loop = true; f.type = 'lowpass'; f.frequency.value = 5200; h.type = 'highpass'; h.frequency.value = 420; g.gain.value = 0; s.connect(f); f.connect(h); h.connect(g); g.connect(sfxBus); s.start(); rainS = { f, g }; }
+  const t = ctx.currentTime; rainS.g.gain.setTargetAtTime(Math.max(0, Math.min(1, vol)) * 0.085, t, 0.8); rainS.f.frequency.setTargetAtTime(muffled ? 1100 : 5200, t, 0.4);
+}
+export function thunder(loud = 1) {
+  if (!ctx) return; const t = ctx.currentTime, dur = 4.5, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), k = Math.max(0.05, Math.min(1, loud)); s.buffer = noiseBuffer(dur + 0.1); f.type = 'lowpass'; f.frequency.setValueAtTime(160 + 380 * k, t); f.frequency.exponentialRampToValueAtTime(70, t + dur * 0.6);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.75 * k, t + 0.08); for (const [q, v] of [[0.6, 0.3], [0.95, 0.55], [1.7, 0.2], [2.2, 0.32]]) g.gain.linearRampToValueAtTime(v * k, t + q); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  s.connect(f); f.connect(g); g.connect(sfxBus); s.start(t); s.stop(t + dur + 0.1);
+}
+
 let genHum = null;
 export function setGenHum(vol) {
   if (!ctx) return;
