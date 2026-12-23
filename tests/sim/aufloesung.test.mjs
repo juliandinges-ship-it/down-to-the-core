@@ -18,6 +18,11 @@ R = new Resolution(1.25); R.scale = 1.73; const blind = pc({ fix: 6, px: 13, cpu
 R = new Resolution(1.25); run(R, pc({ fix: 25, px: 1, cpu: 10 }), 12); check(R.scale === 1.25 && R.log.some((l) => l.why === 'bringt nichts'), 'bringt weniger Auflösung nichts, wird sie zurückgenommen');
 R = new Resolution(1.25); run(R, pc({ fix: 6, px: 200, cpu: 10 }), 200); check(R.scale <= 1.25 * RES.over + 1e-9 && R.log.length <= 12, 'Grenze der Unschärfe und Länge des Verlaufs');
 
+// 0.5.259: echte Werte aus dem F9-Bericht 0.5.258 (Prozessor braucht länger als Grafik): nie unschärfer, und zurück auf scharf
+for (const [fps, cpu, gpu] of [[38, 24.6, 22.1], [31, 29.6, 25.8], [36, 25.9, 22.8]]) { R = new Resolution(1.25); run(R, () => ({ fps, cpu, gpu }), 30); check(R.scale === 1.25 && !R.log.length, `Prozessor ${cpu} / Grafik ${gpu} ms: bleibt scharf`); }
+R = new Resolution(1.25); R.scale = 1.55; run(R, () => ({ fps: 38, cpu: 21.9, gpu: 14 }), 20); check(R.scale === 1.25, 'Prozessor bremst unter 42 FPS: trotzdem zurück auf scharf');
+R = new Resolution(1.25); run(R, pc({ fix: 6, px: 45, cpu: 20 }), 30); check(R.scale > 1.25, 'Grafik klar langsamer als Prozessor: weiterhin weniger Bildpunkte');
+
 // Messung
 let M = new Meter(), got = []; const feed = (ms, n, c = 10, g = 12) => { for (let k = 0; k < n; k++) { const m = M.frame(ms, c, g, 1.25, 0); if (m) got.push(m); } };
 feed(20, 50); check(got.length === 0, 'die erste Sekunde zählt nicht'); feed(20, 26); check(got.length === 1 && Math.abs(got[0].fps - 50) < 0.1 && got[0].cpu === 10 && got[0].gpu === 12, 'Halbsekundenwert stimmt');
@@ -26,4 +31,5 @@ const n = M.ms.length; M.pause(); feed(100, 9); check(M.ms.length === n, 'nach e
 M = new Meter(); feed(20, 50); for (let k = 0; k < 300; k++) { feed(16, 1); feed(24, 1); } const S = M.sum(); check(Math.abs(S.fps - 50) < 0.1 && Math.abs(S.worst - 1000 / 24) < 0.1, 'Durchschnitt ist Bilder je Zeit (' + S.fps.toFixed(1) + ')');
 check(M.rows.length === 1 && median([3, 1, 2]) === 2 && median([]) === 0, 'alle 10 s eine Zeile');
 const L = reportLines(M, R, 0, (x) => 'T' + x).join('\n'); check(/50 FPS · Prozessor 10\.0 ms · Grafik 12\.0 ms · Skalierung 1\.25/.test(L) && /zu wenig FPS|Grafik bremst/.test(L), 'Bericht zeigt Zeiten und Wechsel');
+M = new Meter(); for (let k = 0; k < 600; k++) M.frame(20, 20, 12, 1.25, 0, { belt: 3, draw: 12 }); check(/Prozessor 20\.0 ms \(Zeichnen 12\.0, Bänder 3\.0, Rest 5\.0\)/.test(reportLines(M, R, 0, String).join('')), 'Bericht teilt die Prozessorzeit auf');
 done();

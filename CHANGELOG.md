@@ -27,6 +27,10 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.259 – Bild bleibt scharf, wenn der Prozessor bremst
+- Dynamische Auflösung: Weniger Bildpunkte gibt es nur noch, wenn die Grafik länger braucht als der Prozessor. Sonst bleibt das Bild scharf.
+- Fehlerbericht (F9): Die Prozessorzeit ist aufgeteilt in Zeichnen, Bänder und Rest.
+
 ### 0.5.258 – Schärferes Bild, besserer Fehlerbericht
 - Dynamische Auflösung: Das Bild wird nur noch unschärfer, wenn wirklich der Grafikchip bremst, und geht nach wenigen Sekunden wieder auf scharf zurück, sobald Luft ist. Einzelne Hänger (Speichern, Laden) und Menüs zählen nicht mehr mit.
 - Wer die dynamische Auflösung ausschaltet, bekommt sofort wieder das volle Bild.

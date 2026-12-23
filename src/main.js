@@ -488,7 +488,7 @@ async function buildGame(state) {
     { id: 'post', de: 'ohne Bildeffekte', en: 'no picture effects', on() { scene.postProcessesEnabled = false; }, off() { scene.postProcessesEnabled = true; } },
     { id: 'bare', de: 'nur Gelände', en: 'terrain only', on() { shadowsOff(true); for (const m of natureMeshes) m.setEnabled(false); for (const o of builder.objs) o.node.setEnabled(false); builder.track && builder.track.show(false); }, off() { shadowsOff(false); for (const m of natureMeshes) m.setEnabled(true); for (const o of builder.objs) o.node.setEnabled(true); builder.cull(ctrl.x, ctrl.y, ctrl.z); } },
   ];
-  let perfInst = null, gpuInst = null, cpuMs = 0; // (how long the processor and the graphics chip need per frame – shows which of the two is the brake)
+  let perfInst = null, gpuInst = null, cpuMs = 0; const cpuPart = { belt: 0, draw: 0 }, lastPart = { belt: 0, draw: 0 }; // (how long the processor and the graphics chip need per frame – shows which of the two is the brake)
   // measured all the time since 0.5.258 (one timer query per frame): the resolution and the fault report need it
   try { gpuInst = new BABYLON.EngineInstrumentation(engine); gpuInst.captureGPUFrameTime = true; } catch (e) { gpuInst = null; }
   const gpuMs = () => { const v = gpuInst && gpuInst.gpuFrameTimeCounter ? gpuInst.gpuFrameTimeCounter.current * 1e-6 : 0; return v > 0 && v < 1000 ? v : 0; };
@@ -710,7 +710,8 @@ async function buildGame(state) {
   else setTimeout(() => terrain.checkFallback(), 10000);
 
   engine.runRenderLoop(() => {
-    const cpu0 = performance.now(); let dt = Math.min(0.05, engine.getDeltaTime() / 1000);
+    const cpu0 = performance.now(); lastPart.belt = cpuPart.belt; lastPart.draw = cpuPart.draw; // (of the frame before, like cpuMs)
+    let dt = Math.min(0.05, engine.getDeltaTime() / 1000);
     if (!(dt > 0)) dt = 0.016;
     time += dt;
     const playing = input.locked && !ui.isOpen();
@@ -825,7 +826,7 @@ async function buildGame(state) {
     if (playing || !ui.isOpen()) { game.tbmTick(dt); game.raeumerTick(dt); game.baggerTick(dt); game.sradTick(dt); rails.tick(dt); achT += dt; if (achT >= 1) { achT = 0; game.achCheck(); } }
     builder.syncRail();
     builder.syncTbm(dt); builder.syncBagger(dt); builder.syncSrad(dt, camera.cam ? camera.cam.position : ctrl, lumpMat, ctrl);
-    builder.animateBelts(dt, logi.flow, lumpMat);
+    { const b0 = performance.now(); builder.animateBelts(dt, logi.flow, lumpMat); cpuPart.belt = performance.now() - b0; }
     builder.tickEimer(dt, eimerCmd.o, eimerCmd.dir, s.stamina);
     builder.tickFans(dt);
     if (playing || !ui.isOpen()) { for (const sh of tickCages(s.shafts, dt, s.conts)) if (Math.hypot(sh.x - ctrl.x, sh.z - ctrl.z) < 20) sfx.liftClunk(); }
@@ -1415,7 +1416,7 @@ async function buildGame(state) {
     }
     // dynamic resolution (render/aufloesung.js): menus, the main menu and the performance test do not count
     if (playing && !perfRun && !menuMode) {
-      const m = meter.frame(engine.getDeltaTime(), cpuMs, gpuMs(), resol.scale, performance.now());
+      const m = meter.frame(engine.getDeltaTime(), cpuMs, gpuMs(), resol.scale, performance.now(), lastPart);
       if (m && settings.dynRes) { resol.step(m, (QUALITY[settings.quality] || QUALITY.hoch).scale(), performance.now()); applyScale(); }
     } else { meter.pause(); resol.rest(); }
     perfTick();
@@ -1432,7 +1433,7 @@ async function buildGame(state) {
       c.position.set(cx + Math.sin(menuAng) * R, gy + 9, cz + Math.cos(menuAng) * R);
       c.rotation.set(Math.atan2(7, R), Math.atan2(cx - c.position.x, cz - c.position.z), 0);
     }
-    scene.render(); cpuMs = performance.now() - cpu0;
+    const draw0 = performance.now(); scene.render(); cpuMs = performance.now() - cpu0; cpuPart.draw = performance.now() - draw0;
   });
 
   function updateDayNight(minute) {
