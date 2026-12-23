@@ -283,7 +283,7 @@ export function makeRocks(scene, L, seed, J = {}) {
       const lo = floor[i] * u, hi = Math.max(lo, (top[i] - S.rise * 0.6 * (1 - u)) * fill * BED_FLAT);
       put(i, z, xs[i], lo + (hi - lo) * (out ? 1 : Math.min(1, w)) + up[i]);
     }
-    m.thinInstanceBufferUpdated('matrix'); if (dirty) m.thinInstanceBufferUpdated('color'); };
+    if (m.thinInstancePartialBufferUpdate) m.thinInstancePartialBufferUpdate('matrix', count, 0); else m.thinInstanceBufferUpdated('matrix'); if (dirty) m.thinInstanceBufferUpdated('color'); };
   set(1, n); if (m.thinInstanceRefreshBoundingInfo) m.thinInstanceRefreshBoundingInfo(true);
   return { mesh: m, n, s0, len: W0, falls, step: (dz, fill, thin = 1, seen = null, tone = null, depth = 9) => { run = (run + dz) % W; const count = Math.max(3, Math.round(n * Math.min(1, 0.35 + fill * 0.65) * thin)); set(fill, count, seen, tone, depth); m.thinInstanceCount = count; } };
 }

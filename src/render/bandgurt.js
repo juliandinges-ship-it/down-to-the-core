@@ -3,6 +3,11 @@
 import { arcOf, beltSize, freeEnds, troughAt, END } from './belt.js';
 import { pbr } from './materials.js';
 
+// 0.5.260: how often a belt is drawn anew: every frame near you, every 2nd / 3rd further away, every 6th when it is out of the picture
+export const beltPace = (dist, inView = true) => (!inView ? 6 : dist < 18 ? 1 : dist < 28 ? 2 : 3);
+// is the ball (x, y, z, r) inside the picture? planes = scene.frustumPlanes
+export const inPicture = (planes, x, y, z, r) => { if (planes) for (const q of planes) { const n = q.normal; if (n && n.x * x + n.y * y + n.z * z + q.d < -r) return false; } return true; };
+
 export const RIB = { spacing: 0.4, length: 0.035, near: 30 };
 
 // where the middle of the belt is, s metres along a piece (frame of its tilted part, like the lumps): origin and axes
@@ -38,6 +43,9 @@ export function ribs(path, phase, world, buf, n) {
   return n;
 }
 
+// only the part of the buffer that is drawn goes to the graphics card
+export const upload = (mesh, n) => (mesh.thinInstancePartialBufferUpdate ? mesh.thinInstancePartialBufferUpdate('matrix', n, 0) : mesh.thinInstanceBufferUpdated('matrix'));
+
 export class BeltRibs {
   constructor(scene, max = 2400) { this.scene = scene; this.max = max; this.one = null; }
   set() {
@@ -56,5 +64,11 @@ export class BeltRibs {
   }
   begin() { if (this.one) this.one.n = 0; }
   add(path, phase, world) { const s = this.set(); s.n = ribs(path, phase, world, s.buf, s.n); }
-  end() { const s = this.one; if (!s) return; s.mesh.isVisible = s.n > 0; s.mesh.thinInstanceCount = s.n; if (s.n) s.mesh.thinInstanceBufferUpdated('matrix'); }
+  // the ribs of one piece are kept and only worked out anew when it is its turn
+  keep(o, path, phase, world, fresh) {
+    const s = this.set(); let k = o.ribs;
+    if (!k || k.path !== path || (fresh && k.phase !== phase)) { if (!k || k.path !== path) k = o.ribs = { path, buf: new Float32Array((Math.ceil((path.W + (path.pre || 0) + (path.post || 0)) / RIB.spacing) + 6) * 16), n: 0 }; k.phase = phase; k.n = ribs(path, phase, world, k.buf, 0); }
+    const n = Math.min(k.n, this.max - s.n); if (n > 0) { s.buf.set(k.buf.subarray(0, n * 16), s.n * 16); s.n += n; }
+  }
+  end() { const s = this.one; if (!s) return; s.mesh.isVisible = s.n > 0; s.mesh.thinInstanceCount = s.n; if (s.n) upload(s.mesh, s.n); }
 }

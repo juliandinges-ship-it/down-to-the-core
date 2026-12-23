@@ -62,6 +62,7 @@ export function gloveMaterials(pbr) {
 
 export function buildGlove(scene, parent, side, materials, onMesh) {
   const root = new BABYLON.TransformNode('glove' + (side > 0 ? 'R' : 'L'), scene); root.parent = parent;
+  const by = {}; // 0.5.260: nothing in the glove moves on its own, so all parts of one colour become one mesh (4 instead of 25 per hand)
   for (const q of gloveParts(side)) {
     let m;
     if (q.kind === 'box') {
@@ -77,8 +78,8 @@ export function buildGlove(scene, parent, side, materials, onMesh) {
       const nx = dx / len, ny = dy / len, nz = dz / len, s = Math.hypot(nz, nx);
       m.rotationQuaternion = s < 1e-5 ? BABYLON.Quaternion.Identity() : BABYLON.Quaternion.RotationAxis(new BABYLON.Vector3(nz / s, 0, -nx / s), Math.atan2(s, ny));
     }
-    m.material = materials[q.mat]; m.parent = root;
-    if (onMesh) onMesh(m);
+    (by[q.mat] || (by[q.mat] = [])).push(m);
   }
+  for (const k in by) { const m = by[k].length > 1 ? BABYLON.Mesh.MergeMeshes(by[k], true, true) : by[k][0]; m.name = 'glove_' + k; m.material = materials[k]; m.parent = root; if (onMesh) onMesh(m); }
   return root;
 }

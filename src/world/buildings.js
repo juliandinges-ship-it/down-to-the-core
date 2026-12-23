@@ -201,13 +201,11 @@ export function buildWorldBuildings(scene, gen, lights) {
   // ---------------- Grenzsteine statt Zaun (0.5.183) ----------------
   {
     const P = LAYOUT.property;
-    const stone = BABYLON.MeshBuilder.CreateBox('stoneSrc', { width: 0.26, height: 0.55, depth: 0.26 }, scene);
-    stone.material = m.concrete; stone.isVisible = false;
-    const cap = BABYLON.MeshBuilder.CreateBox('capSrc', { width: 0.34, height: 0.08, depth: 0.34 }, scene);
-    cap.material = m.yellow; cap.isVisible = false;
-    const put = (x, z) => { const h = gen.height(x, z); const a = stone.createInstance('stone'); a.position.set(x, h + 0.2, z); const c = cap.createInstance('stoneCap'); c.position.set(x, h + 0.51, z); };
+    const stones = [], caps = []; // 0.5.260: one mesh for all stones, one for all caps
+    const put = (x, z) => { const h = gen.height(x, z); const a = BABYLON.MeshBuilder.CreateBox('stone', { width: 0.26, height: 0.55, depth: 0.26 }, scene); a.position.set(x, h + 0.2, z); stones.push(a); const c = BABYLON.MeshBuilder.CreateBox('stoneCap', { width: 0.34, height: 0.08, depth: 0.34 }, scene); c.position.set(x, h + 0.51, z); caps.push(c); };
     const side = (ax, az, bx, bz) => { const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 8)); for (let i = 0; i < n; i++) put(ax + (bx - ax) * i / n, az + (bz - az) * i / n); };
     side(P.x0, P.z0, P.x1, P.z0); side(P.x1, P.z0, P.x1, P.z1); side(P.x1, P.z1, P.x0, P.z1); side(P.x0, P.z1, P.x0, P.z0);
+    { const a = BABYLON.Mesh.MergeMeshes(stones, true, true), c = BABYLON.Mesh.MergeMeshes(caps, true, true); a.name = 'stone'; a.material = m.concrete; c.name = 'stoneCap'; c.material = m.yellow; }
     // property sign at the east edge, next to the path
     const sp = root(scene, 'propSign', P.x1 + 0.6, gen.height(P.x1 + 0.6, 1.4), 1.4, -Math.PI / 2);
     cyl('sp1', 0.08, 0.08, 1.7, sp, [-0.55, 0.85, 0], m.woodDark); cyl('sp2', 0.08, 0.08, 1.7, sp, [0.55, 0.85, 0], m.woodDark);

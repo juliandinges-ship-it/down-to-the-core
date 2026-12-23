@@ -10,7 +10,7 @@ import { addCaster, removeCaster } from '../render/geo.js';
 import { PLACEABLES, BUILD_GROUPS } from '../data/catalog.js';
 export { BUILD_GROUPS };
 import { makeBed, makeRocks, arcOf, beltSize, ARC, BED_FLAT, rockThin } from '../render/belt.js';
-import { BeltRibs, beltPath, RIB } from '../render/bandgurt.js';
+import { BeltRibs, beltPace, beltPath, inPicture, RIB } from '../render/bandgurt.js';
 import { newFlow, flowStep, colourOf, mixShares, weight, layer, FLOW } from '../render/bandfluss.js';
 import { makeHoverFrame } from '../render/markierung.js';
 import { makeTrackLayer } from '../render/bahn.js';
@@ -946,7 +946,7 @@ export class Builder {
     if (!this.dis) this.syncDischarge();
     this.linkBelts();
     const ribs = this.ribs || (this.ribs = new BeltRibs(this.scene));
-    ribs.begin();
+    ribs.begin(); this.beltFrame = (this.beltFrame || 0) + 1; let slot = 0;
     const cam = this.scene && this.scene.activeCamera, e = cam && cam.globalPosition;
     for (const o of this.objs) { // shaft bucket belts
       const p = o.p; if (!p.shaft || !p.sole) continue;
@@ -982,10 +982,14 @@ export class Builder {
       else if (!Object.keys(st.mix).length) { const up = o.ups && o.ups.find((u) => u.st.segs.length && Object.keys(u.st.mix).length); if (up) st.mix = { ...up.st.mix }; }
       if (colour && matFor) o.mat = matFor(colour);
       const has = st.segs.length > 0, mat = o.mat || null, runs = !stopped && st.still <= FLOW.jam;
+      // far away or out of the picture it is drawn anew less often (0.5.260); the logic above still runs every frame
+      const dist = e ? Math.max(0, Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z) - (p.len || 2) / 2) : 0, inView = !e || inPicture(this.scene.frustumPlanes, p.x, p.y, p.z, (p.len || 2) / 2 + 2);
+      const pace = beltPace(dist, inView), due = pace === 1 || (this.beltFrame + slot++) % pace === 0 || o.was !== has || o.wasRun !== runs || o.wasMat !== colour || o.wasRk !== rk;
+      if (due) { o.was = has; o.wasRun = runs; o.wasMat = colour; o.wasRk = rk; }
       // the belt itself runs too, loaded or empty, at the speed of the material
       if (o.path && o.node.isEnabled() && !(e && Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z) > RIB.near + (p.len || 2) / 2)) {
         if (runs) o.run = (o.run + Math.min(0.1, dt) * FLOW.speed / RIB.spacing) % 1;
-        ribs.add(o.path, o.run, o.world || (o.world = o.tilt.computeWorldMatrix(true).m.slice()));
+        if (inView) ribs.keep(o, o.path, o.run, o.world || (o.world = o.tilt.computeWorldMatrix(true).m.slice()), due);
       }
       o.bed.isVisible = has; if (o.bed.bow) o.bed.bow.mesh.isVisible = has;
       // the lumps only near you: further away the heap alone is enough
@@ -994,14 +998,16 @@ export class Builder {
       o.tail = has ? 1 : Math.max(0, (o.tail || 0) - (runs ? dt : 0));
       const falling = o.rocks.falls && o.tail > 0;
       rk.isVisible = (has || falling) && near;
+      o.late = near && runs ? (o.late || 0) + dt : 0; // time the lumps still have to catch up
       if (!has && !(falling && near)) continue;
+      if (!due) continue;
       if (o.rocks.falls && (o.dropT = (o.dropT ?? 0) - dt) <= 0) { o.dropT = 0.5; o.drop = this.dropDepth(o); }
       const sc = has ? layer(st) : o.rkSc || 0.5;
       o.bed.scaling.y = sc * BED_FLAT; if (o.bed.bow) o.bed.bow.set(sc * BED_FLAT); if (mat && o.bed.material !== mat) { o.bed.material = mat; rk.material = mat; if (o.bed.bow) o.bed.bow.mesh.material = mat; }
       const mark = st.segs.map((g) => Math.round(g.a * 50) + '_' + Math.round(g.b * 50)).join() + ':' + Math.round(sc * 50);
       o.bed.cover(mark, (z) => weight(st, z - s0));
       const thin = e ? rockThin(Math.max(0, Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z) - (p.len || 2) / 2)) : 1;
-      if (near && (runs || o.rkRun !== runs || Math.abs((o.rkSc || 0) - sc) > 0.03 || o.rkThin !== thin || o.rkMark !== mark || o.rkDom !== colour)) { o.rkRun = runs; o.rkSc = sc; o.rkThin = thin; o.rkMark = mark; o.rkDom = colour; o.rocks.step(runs ? dt * FLOW.speed : 0, sc, thin, (u) => weight(st, u), colour ? { dom: colour, shares: mixShares(st.mix) } : null, runs ? o.drop : -9); /* (a belt that stops leaves nothing hanging in the air) */ }
+      if (near && (runs || o.rkRun !== runs || Math.abs((o.rkSc || 0) - sc) > 0.03 || o.rkThin !== thin || o.rkMark !== mark || o.rkDom !== colour)) { o.rkRun = runs; o.rkSc = sc; o.rkThin = thin; o.rkMark = mark; o.rkDom = colour; o.rocks.step(runs ? o.late * FLOW.speed : 0, sc, thin, (u) => weight(st, u), colour ? { dom: colour, shares: mixShares(st.mix) } : null, runs ? o.drop : -9); o.late = 0; /* (a belt that stops leaves nothing hanging in the air) */ }
     }
     ribs.end();
   }
