@@ -79,17 +79,21 @@ export class UI {
         <div class="crosshair"><span></span></div>
         <div id="target"></div>
         <div id="warecard" class="hidden"></div>
-        <div id="prompt" class="hidden"></div>
-        <div id="buildbar" class="hidden"></div>
-        <div class="hud-bottom">
-          <div class="toolcard"><div class="ticon"></div><div><div class="tname"></div><div class="tsub"></div></div></div>
-          <div class="bars">
-            <div class="bar carry"><label></label><div><i></i></div></div>
-            <div class="bar stamina"><label></label><div><i></i></div></div>
-            <div class="bar health"><label></label><div><i></i></div></div>
+        <div class="hud-low">
+          <div id="prompt" class="hidden"></div>
+          <div class="hud-mid">
+            <div id="buildbar" class="hidden"></div>
+            <div class="hud-bottom">
+              <div class="toolcard"><div class="ticon"></div><div><div class="tname"></div><div class="tsub"></div></div></div>
+              <div class="bars">
+                <div class="bar carry"><label></label><div><i></i></div></div>
+                <div class="bar stamina"><label></label><div><i></i></div></div>
+                <div class="bar health"><label></label><div><i></i></div></div>
+              </div>
+            </div>
           </div>
+          <div id="fps" class="hidden"></div>
         </div>
-        <div id="fps" class="hidden"></div>
       </div>
       <div id="stopline" hidden></div>
       <div id="toasts"></div>
