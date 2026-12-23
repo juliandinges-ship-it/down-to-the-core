@@ -20,7 +20,7 @@ async def main():
         await pg.click('.clickplay')
         await pg.wait_for_timeout(800)
         # shop lists it; place one directly (3 m deep hole is not needed: command path), object appears, node + ports exist
-        r = await pg.evaluate('''() => { const d=window.__dttc, g=d.game, s=d.state, c=d.ctrl;
+        r = await pg.evaluate('''() => { const d=window.__dttc, g=d.game, s=d.state, c=d.ctrl; c.setPos(-8, d.grid.heightAt(-8,2)+0.05, 2); // on the property (building rules since 0.5.251)
           s.money=2000; let buy=true; for(let i=0;i<2;i++) buy=buy&&g.dispatch({type:'buyItem', id:'becherwerk'}).ok;
           const grp=d.builder.available().some(i=>i.id==='becherwerk');
           const x=c.x+4, z=c.z, y=d.grid.heightAt(x,z)-4;

@@ -20,7 +20,7 @@ async def main():
         await pg.click('.clickplay')
         await pg.wait_for_timeout(800)
         # shop lists it, buy + place it next to the player, the object appears, the zone is found
-        r = await pg.evaluate('''() => { const d=window.__dttc, g=d.game, s=d.state, c=d.ctrl;
+        r = await pg.evaluate('''() => { const d=window.__dttc, g=d.game, s=d.state, c=d.ctrl; c.setPos(-8, d.grid.heightAt(-8,2)+0.05, 2); // on the property: in front of the shop building is not allowed any more (0.5.251)
           s.money=500; const buy=g.dispatch({type:'buyItem', id:'eimerzug'});
           let x=c.x+4, z=c.z, y=d.grid.heightAt(x,z); let ok=false;
           for (let i=0;i<30 && !ok;i++){ x=c.x+4+i*0.5; y=d.grid.heightAt(x,z); ok=d.builder.eimerLegsOk(x,y,z,0); }

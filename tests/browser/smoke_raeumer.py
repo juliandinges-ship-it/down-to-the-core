@@ -21,11 +21,12 @@ async def main():
         await pg.wait_for_timeout(5000)
         await pg.click('.clickplay')
         await pg.wait_for_timeout(1000)
-        r = await pg.evaluate('''() => { const d = window.__dttc, s = d.state, g = d.game; const out = {};
+        r = await pg.evaluate('''() => { const d = window.__dttc, s = d.state, g = d.game; const out = {}; d.ctrl.setPos(-8, d.grid.heightAt(-8, 2) + 0.05, 2); // on the property: in front of the shop building is not allowed any more (0.5.251)
           s.money = 1e6; out.buy = g.dispatch({ type: 'buyItem', id: 'raeumer' }).ok;
           const n0 = d.builder.objs.length, px = d.ctrl.x, pz = d.ctrl.z, py = d.ctrl.y;
           out.place = g.dispatch({ type: 'place', item: 'raeumer', x: px + 6, y: py, z: pz, yaw: 0, h: 0 }).ok; out.objsAdded = d.builder.objs.length - n0;
           const r = s.placed.find(p => p.t === 'raeumer'); g.powerUse = () => true;
+          s.heaps = []; // (the saved plant drops a little next to it)
           s.heaps.push({ id: 9001, x: px + 7, y: py, z: pz - 2, load: { erde: 60 } }); s.nextHeap = 9002;
           for (let i = 0; i < 60; i++) g.raeumerTick(0.1);
           out.load = Object.values(r.load).reduce((a, b) => a + b, 0); out.heapsLeft = s.heaps.filter(h => h.id === 9001).length; out.st = r.st;

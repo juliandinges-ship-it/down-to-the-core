@@ -43,6 +43,7 @@ async def main():
         res['build'] = await pg.evaluate("() => [document.querySelectorAll('.shopgrid .scard').length, document.querySelector('.scard .stk') ? document.querySelector('.scard .stk').textContent : '']")
         res['newparts'] = await pg.evaluate("() => ['Zusammenführer','Teiler'].map(n => [...document.querySelectorAll('.scard .nm')].some(e=>e.textContent.includes(n)))")
         await pg.screenshot(path=D + 'out_shop.png')
+        await pg.wait_for_timeout(500) # (Escape is ignored for 0.4 s after a panel has opened, on purpose)
         await pg.keyboard.press('Escape'); await pg.wait_for_timeout(500)
         res['closed'] = await pg.evaluate("() => !window.__dttc.ui.isOpen()")
         print(json.dumps(res, ensure_ascii=False, indent=1))

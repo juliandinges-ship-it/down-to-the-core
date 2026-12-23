@@ -19,7 +19,7 @@ async def main():
         await pg.wait_for_timeout(6000)
         await pg.click('.clickplay')
         await pg.wait_for_timeout(800)
-        r = await pg.evaluate('''() => { const d=window.__dttc, g=d.game, s=d.state, b=d.builder, c=d.ctrl;
+        r = await pg.evaluate('''() => { const d=window.__dttc, g=d.game, s=d.state, b=d.builder, c=d.ctrl; c.setPos(-8, d.grid.heightAt(-8,2)+0.05, 2); // on the property: in front of the shop building is not allowed any more (0.5.251)
           s.money=5000; s.items.trichter=3;
           const gy=(x,z)=>{const r=d.grid.raycast(x,80,z,0,-1,0,200,0.03); return r?r.y:d.grid.heightAt(x,z);};
           const x=c.x+6, z=c.z, y=gy(x,z);
