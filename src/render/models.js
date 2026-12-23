@@ -240,10 +240,11 @@ export function buildPlaceable(scene, type, opts = {}) {
   if (type === 'grubenlampe') {
     // caged bulb on a small bracket; the root sits on the surface, the lamp points along the surface normal (set by the caller)
     if (!lampMat) lampMat = pbr('liftLampMat', { color: '#fff3d0', emissive: '#ffe2a0', roughness: 0.3 });
+    lampMat.emissiveIntensity = 3.5; // (looks switched on, 0.5.263)
     box('glBase', 0.14, 0.03, 0.14, root, [0, 0.015, 0], mat(m.steelDark), null, false);
     cyl('glStem', 0.03, 0.03, 0.1, root, [0, 0.07, 0], mat(m.steelDark), null, 6, false);
     sphere('glBulb', 0.1, root, [0, 0.16, 0], ghost || lampMat, 10, false);
-    for (const a of [0, Math.PI / 2]) box('glCage', 0.13, 0.13, 0.012, root, [0, 0.16, 0], mat(m.steelDark), [0, a, 0], false);
+    for (const [x, y] of [[Math.PI / 2, 0], [Math.PI / 2, Math.PI / 2], [0, 0]]) { const w = BABYLON.MeshBuilder.CreateTorus('glCage', { diameter: 0.128, thickness: 0.009, tessellation: 18 }, scene); w.parent = root; w.position.y = 0.16; w.rotation.set(x, y, 0); w.material = mat(m.steelDark); w.isPickable = false; } // wire rings: the bulb stays visible
     return root;
   }
   const lib = { leiter: 'bauteil_leiter', baustrahler: 'bauteil_baustrahler' }[type];

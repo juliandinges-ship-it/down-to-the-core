@@ -30,6 +30,7 @@ import { makeSradFx, nightOf } from './render/sradfx.js';
 import { loadDriver } from './render/fahrer.js';
 import { makeShadowFilter } from './render/schatten.js';
 import { skipDarkLights, drawOrder } from './render/spar.js';
+import { LOOK, lookAt, keepRidges } from './render/licht.js';
 import { boardDeck, nearLadder } from './render/sraddeck.js';
 import { findClimb, climbDown, CLIMB } from './game/ladderclimb.js';
 import { barrowInCage, inCage, atLanding, sendCage, tickCages, cageY, shaftFloors } from './game/schacht.js';
@@ -166,15 +167,15 @@ async function buildGame(state) {
   engine.setHardwareScalingLevel(q.scale());
   const scene = new BABYLON.Scene(engine);
   scene.clearColor = new BABYLON.Color4(0.62, 0.74, 0.88, 1);
-  scene.fogMode = BABYLON.Scene.FOGMODE_EXP2; scene.fogDensity = 0.0024; scene.fogColor = new BABYLON.Color3(0.68, 0.77, 0.86);
+  scene.fogMode = BABYLON.Scene.FOGMODE_EXP2; scene.fogDensity = LOOK.fog; scene.fogColor = new BABYLON.Color3(0.68, 0.77, 0.86);
   scene.skipPointerMovePicking = true;
-  skipDarkLights(BABYLON.ShaderStore || (BABYLON.Effect && { IncludesShadersStore: BABYLON.Effect.IncludesShadersStore })); try { scene.setRenderingOrder(0, drawOrder); } catch (e) { /* only a saving */ }
+  { const st = BABYLON.ShaderStore || (BABYLON.Effect && { IncludesShadersStore: BABYLON.Effect.IncludesShadersStore }); skipDarkLights(st); keepRidges(st); } try { scene.setRenderingOrder(0, drawOrder); } catch (e) { /* only a saving */ }
 
   // lights & shadows
   const sun = new BABYLON.DirectionalLight('sun', V3(-0.5, -1, 0.3), scene);
   sun.position = V3(150, 250, -100); sun.intensity = 3; sun.shadowEnabled = settings.shadows !== false;
   const hemi = new BABYLON.HemisphericLight('hemi', V3(0, 1, 0), scene);
-  hemi.intensity = 0.3; hemi.groundColor = new BABYLON.Color3(0.25, 0.22, 0.18);
+  hemi.intensity = 0.3; hemi.diffuse = new BABYLON.Color3(...LOOK.sky); hemi.groundColor = new BABYLON.Color3(0.25, 0.22, 0.18);
   let shadow = null;
   try {
     if (engine.webGLVersion >= 2) {
@@ -317,16 +318,16 @@ async function buildGame(state) {
   try {
     pipeline = new BABYLON.DefaultRenderingPipeline('dp', true, scene, [camera.cam]);
     pipeline.samples = settings.quality === 'ultra' ? 4 : 1; pipeline.fxaaEnabled = true;
-    pipeline.bloomEnabled = !q.lean; pipeline.bloomThreshold = 0.9; pipeline.bloomWeight = 0.15; pipeline.bloomKernel = 64; pipeline.bloomScale = q.ssao ? 0.5 : 0.25;
+    pipeline.bloomEnabled = !q.lean; pipeline.bloomThreshold = LOOK.bloomFrom; pipeline.bloomWeight = LOOK.bloom; pipeline.bloomKernel = 64; pipeline.bloomScale = q.ssao ? 0.5 : 0.25;
     pipeline.imageProcessingEnabled = true;
     const ip = pipeline.imageProcessing;
     ip.toneMappingEnabled = true; ip.toneMappingType = BABYLON.ImageProcessingConfiguration.TONEMAPPING_ACES;
-    ip.exposure = 1.0; ip.contrast = 1.04; ip.vignetteEnabled = true; ip.vignetteWeight = 0.9;
-    // film-like grade: slightly less saturation, cool shadows, warm highlights
+    ip.exposure = LOOK.exposure; ip.contrast = LOOK.contrast; ip.vignetteEnabled = true; ip.vignetteWeight = LOOK.vignette;
+    // film-like grade: rich colours, cool shadows, warm highlights (values: render/licht.js)
     const cc = new BABYLON.ColorCurves();
-    cc.globalSaturation = -12;
-    cc.shadowsHue = 215; cc.shadowsDensity = 18; cc.shadowsSaturation = 25;
-    cc.highlightsHue = 38; cc.highlightsDensity = 15; cc.highlightsSaturation = 20;
+    cc.globalSaturation = LOOK.saturation;
+    cc.shadowsHue = 215; cc.shadowsDensity = LOOK.shadowsDensity; cc.shadowsSaturation = 25;
+    cc.highlightsHue = 38; cc.highlightsDensity = LOOK.highlightsDensity; cc.highlightsSaturation = 20;
     ip.colorCurvesEnabled = true; ip.colorCurves = cc;
     pipeline.sharpenEnabled = true; pipeline.sharpen.edgeAmount = 0.15;
   } catch (e) { console.warn('pipeline failed', e); }
@@ -694,7 +695,7 @@ async function buildGame(state) {
   addEventListener('keydown', escHandler);
 
   // loop state
-  let perf = null;
+  let perf = null, underNow = 0, lookNow = lookAt(1, 0, 0);
   if (DEV) { try { perf = new BABYLON.SceneInstrumentation(scene); perf.captureFrameTime = true; perf.captureRenderTime = true; perf.captureActiveMeshesEvaluationTime = true; } catch (e) { perf = null; } }
   let time = 0, hudT = 0, fpsT = 0, saveT = 0, stepAcc = 0, regenDelay = 0, envT = 0, lastDay = -1, scaleT = 0, scaleKey = '', boardSeen = '', aim = null, failT = 0;
   const ctx = {
@@ -1373,12 +1374,13 @@ async function buildGame(state) {
 
     // --- environment, day/night ---
     const depth = Math.max(0, grid.heightAt(ctrl.x, ctrl.z) - ctrl.y);
-    const dayF = updateDayNight(s.minute);
+    const dayF = updateDayNight(s.minute, underNow);
     nature.update(time, cp, ctrl);
     // a wide open pit still has the sky above it: only shafts and tunnels get really dark (looked up twice a second)
     if (depth < 0.8) skyT = 0; else if ((skyT -= dt) <= 0) { skyT = 0.5; skySeen = openSky(grid, ctrl.x, ctrl.y + 1.6, ctrl.z); }
     skyNow += ((depth < 0.8 ? 1 : skySeen) - skyNow) * Math.min(1, dt * 2);
     const under = underground(smooth(0.8, 3.5, depth), skyNow);
+    underNow = under; // (the look of the next picture)
     const lampOn = under > 0.05 || dayF < 0.35;
     // head lamp: bought in the shop, switched with F (no free automatic light any more)
     darkNow = lampOn;
@@ -1391,8 +1393,8 @@ async function buildGame(state) {
     headLamp.direction.set(fw.x, fw.y, fw.z);
     // 0.5.107: a bit less sky fill by day so sun shadows read stronger
     const lampFill = builder.lampFill(ctrl.x, ctrl.y, ctrl.z, nightOf(dayF)); // the lamps of an excavator nearby brighten everything around a little
-    scene.environmentIntensity = Math.max((0.15 + dayF * 0.7) * (1 - under * 0.75), lampFill * 0.5);
-    hemi.intensity = Math.max((0.08 + dayF * 0.18) * (1 - under * 0.7), lampFill * 0.2);
+    scene.environmentIntensity = Math.max((0.15 + dayF * 0.7) * (1 - under * 0.75) * lookNow.env, lampFill * 0.5);
+    hemi.intensity = Math.max((0.08 + dayF * 0.18) * (1 - under * 0.7) * lookNow.hemi, lampFill * 0.2);
     setAmbience(dayF, under > 0.5);
 
     // --- periodic UI ---
@@ -1436,7 +1438,7 @@ async function buildGame(state) {
     const draw0 = performance.now(); scene.render(); cpuMs = performance.now() - cpu0; cpuPart.draw = performance.now() - draw0;
   });
 
-  function updateDayNight(minute) {
+  function updateDayNight(minute, under = 0) {
     const hrs = minute / 60;
     const ang = sunAngle(minute);
     const el = Math.sin(ang);
@@ -1446,13 +1448,13 @@ async function buildGame(state) {
     if (el > -0.04) { sun.direction = sunDir.scale(-1); sun.diffuse.set(1, 0.93 - low * 0.33, 0.82 - low * 0.5); sun.intensity = 3.3 * smooth(-0.04, 0.2, el); }
     else { sun.direction = V3(-sunDir.x, sunDir.y, -sunDir.z).normalize(); sun.diffuse.set(0.55, 0.65, 0.95); sun.intensity = 0.22 * smooth(0.04, 0.3, -el); }
     sun.position = sun.direction.scale(-250);
-    const fogDay = [0.66, 0.74, 0.84], fogDusk = [0.85, 0.6, 0.45], fogNight = [0.025, 0.035, 0.06];
-    const fc = fogDay.map((v, i) => { const d = v * (1 - low) + fogDusk[i] * low; return fogNight[i] + (d - fogNight[i]) * day; });
+    const lk = lookNow = lookAt(day, low, under), fc = lk.fog; sun.intensity *= lk.sun; sun.diffuse.g *= lk.sunG; sun.diffuse.b *= lk.sunB;
+    if (pipeline && pipeline.imageProcessing) { const ip = pipeline.imageProcessing; if (Math.abs(ip.exposure - lk.exposure) > 0.002) ip.exposure = lk.exposure; if (Math.abs(ip.contrast - lk.contrast) > 0.002) ip.contrast = lk.contrast; if (ip.colorCurves && Math.abs(ip.colorCurves.globalSaturation - lk.saturation) > 0.2) ip.colorCurves.globalSaturation = lk.saturation; }
     scene.fogColor.set(fc[0], fc[1], fc[2]); scene.clearColor.set(fc[0], fc[1], fc[2], 1);
     if (skyMat) { skyMat.sunPosition = sunDir.scale(1000); skyMat.luminance = 0.12 + day * 0.9; }
     nature.cloudMat.emissiveColor.set(0.08 + day * 0.9 + low * 0.05 * day, 0.08 + day * (0.88 - low * 0.2), 0.1 + day * (0.88 - low * 0.35));
     // photo sky: full by day, warm and fading at dusk, gone at night (the flat cloud layer takes over then)
-    const domeA = skyDome ? smooth(0.02, 0.3, el) : 0;
+    const domeA = skyDome ? smooth(-0.05, 0.1, el) : 0; // (0.5.263: until the sun is down, so the sunset sky glows with the hills)
     // the computed sky is an expensive shader: not drawn while the photo hides it completely (its probe is only needed when the photo light failed to load)
     const probeOn = probe && scene.environmentTexture === probe.cubeTexture;
     if (skyBox) skyBox.isVisible = domeA < 0.999 || !!probeOn;
@@ -1460,7 +1462,7 @@ async function buildGame(state) {
       skyDome.setEnabled(domeA > 0.01);
       skyDomeMat.alpha = domeA;
       skyDome.rotation.y = Math.atan2(sunDir.x, sunDir.z) - SKY_SUN_AZ;
-      skyDomeTex.level = (0.55 + 0.45 * day) * (1 - low * 0.25);
+      skyDomeTex.level = (0.55 + 0.45 * day) * (1 - low * 0.25) * lk.domeDim; skyDomeMat.emissiveColor.set(lk.dome[0], lk.dome[1], lk.dome[2]); // (the evening sky takes the colour of the sun)
     }
     nature.cloudMat.alpha = (0.35 + day * 0.65) * (1 - domeA * 0.92);
     const night = 1 - day;

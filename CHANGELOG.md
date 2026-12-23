@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.263 – Neues Licht: warm und golden
+- Kräftige, warme Sonne, sattere Farben, klarere Schatten und warmer Dunst in der Ferne (Variante B aus drei Vorschlägen).
+- Morgens und abends goldenes Licht, der Himmel färbt sich mit, bis die Sonne untergegangen ist.
+- Ferne Berge sind keine einfarbigen Flächen mehr, man erkennt wieder Hänge und Falten.
+- Grubenlampen sehen eingeschaltet aus: helle Birne hinter dünnen Drahtbügeln statt hinter Metallplatten.
+
 ### 0.5.262 – Gleiche Maschinen werden gemeinsam gezeichnet
 - Windräder, Verteiler, Trichter, Akkus, Silos, Loren, Loks und andere gleiche Maschinen werden in einem Rutsch gezeichnet, im Bild und in den Schatten. Eine zehnte Maschine derselben Art kostet dadurch kaum noch Zeichenaufrufe.
 - Am Aussehen ändert sich nichts, auch nicht am Anvisieren, Abbauen und Versetzen.
