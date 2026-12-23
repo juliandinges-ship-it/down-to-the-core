@@ -11,8 +11,8 @@ export const STAND = {
   air: 0.2,           // at most this share of the footprint may hang over an edge when it is put up …
   drop: 0.5,          // … where the ground is more than this far below
 };
-// not here: belts (their trestle grows), tracks (trackBed), carts, bucket-wheel excavators and shafts (rimPoints), things without a footing
-const none = (p) => p.t === 'band' || p.t === 'tbm' || p.t === 'grubenlampe' || p.t === 'leiter' || isTrack(p.t) || isVehicle(p.t) || isSrad(p.t) || !!p.fixed || (p.t === 'verteiler' && !!p.m);
+// not here: belts (their trestle grows), tracks (trackBed), carts, bucket-wheel excavators and shaft heads (rimPoints), things without a footing
+const none = (p) => p.t === 'band' || p.t === 'tbm' || p.t === 'grubenlampe' || p.t === 'leiter' || isTrack(p.t) || isVehicle(p.t) || isSrad(p.t) || (!!p.fixed && !p.sole) || (p.t === 'verteiler' && !!p.m);
 // points under the feet of p: [{ x, z, y }] (y = level it stands on)
 export function footPoints(p) {
   if (none(p)) return [];

@@ -27,6 +27,15 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.272 – Zug und Schachtaufzug geprüft
+- **Behälter im Aufzug:** Wer tief im Schacht eine Schubkarre oder einen Eimer im Korb abstellte, fand sie an der Oberfläche wieder. Jetzt bleiben sie auf dem Korbboden stehen und fahren mit. Gilt auch für den Seilaufzug über tiefen Gruben.
+- **Zug bremst vor dir:** Stehst du vor dem Zug auf dem Gleis, wartet er, bis du zur Seite gehst. Vorher fuhr er durch dich hindurch.
+- **Lore schieben:** Am Gleisende bleibst du mit der Lore stehen, statt durch sie hindurchzulaufen.
+- **Volle Abladestelle:** Die Lok meldet „Abladestelle ist voll, wartet“ statt „keine Abladestelle am Gleisende“, auch in der Übersicht.
+- **Kurven:** Maschinen brauchen außen an Kurven etwas mehr Abstand, damit die Ecken großer Loren nicht hineinragen. Trichter dürfen nah bleiben, Bestehendes bleibt.
+- **Sohlen:** Der Boden vor dem Tor und unter dem Füllort ist geschützt.
+- **Becherwerk:** Der niedrige Fuß ist fest.
+
 ### 0.5.271 – Nicht mehr durch Maschinen graben
 - Zielst du auf eine Maschine, gräbst du nicht mehr durch sie hindurch in den Boden dahinter. Unter dem Fadenkreuz steht dann, was im Weg ist. Geprüft wird am sichtbaren Modell: Daneben, unter einem Band hindurch und zwischen den Stützen des Silos geht es weiter. Leitern, Grubenlampen, Gleise, Aufzug und Kräne stören nicht, damit Schächte grabbar bleiben. Haufen lassen sich wie bisher aufnehmen.
 - Rote Hinweise unter dem Fadenkreuz haben einen dunklen Hintergrund und sind vor hellen Maschinen lesbar.

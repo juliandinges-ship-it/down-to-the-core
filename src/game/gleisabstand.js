@@ -62,9 +62,11 @@ function clash(p, fp, q, tracks) {
   const w = gapFor(p.t); let a = 0, b = L;
   if (w === RAILGAP.dock) { if (openAt(q, pointAt(q, 0), tracks)) a = Math.min(RAILGAP.end, L / 2); if (openAt(q, pointAt(q, L), tracks)) b = Math.max(L - RAILGAP.end, L / 2); }
   const n = Math.max(1, Math.ceil((b - a) / 0.12));
+  // 0.5.272: long carts swing out with their corners on the outside of a curve (hoppers stay close, so that carts can tip into them)
+  const bow = q.t === 'gleis_kurve' && p.t !== 'trichter' ? (w === RAILGAP.dock ? 0.3 : 0.06) : 0, sg = (q.a ?? 1) < 0 ? -1 : 1;
   for (let i = 0; i <= n; i++) {
     const P = pointAt(q, a + (b - a) * i / n);
-    for (const f of fp) if (f.y0 < P.y + RAILGAP.top && f.y1 > P.y - 0.05 && dist(f, P.x, P.z) < w - 1e-6) return true;
+    for (const f of fp) if (f.y0 < P.y + RAILGAP.top && f.y1 > P.y - 0.05 && (dist(f, P.x, P.z) < w - 1e-6 || (bow && dist(f, P.x - sg * Math.cos(P.yaw) * bow, P.z + sg * Math.sin(P.yaw) * bow) < w - 1e-6))) return true;
   }
   return false;
 }

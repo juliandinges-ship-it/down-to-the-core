@@ -27,7 +27,8 @@ export class ContainerViews {
   }
   groundY(x, y, z) {
     const from = (y ?? this.grid.heightAt(x, z)) + 1.2;
-    const h = this.grid.raycast(x, from, z, 0, -1, 0, 6, 0.03);
+    // 0.5.272: over a deep shaft there is no ground within 6 m – look further down (before: the surface was taken, and what you put down in the cage was up there)
+    const h = this.grid.raycast(x, from, z, 0, -1, 0, 6, 0.03) || this.grid.raycast(x, from - 5.9, z, 0, -1, 0, 3100, 0.2);
     let gy = h ? h.y : this.grid.heightAt(x, z);
     // lift platforms count as ground
     for (const f of this.floors || []) {

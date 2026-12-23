@@ -886,7 +886,7 @@ async function buildGame(state) {
       waterPlane.isVisible = (s.haz && s.haz.water > 0.05);
       if (waterPlane.isVisible) waterPlane.position.y = lastHz.waterY;
     }
-    game.player = { x: ctrl.x, y: ctrl.y, z: ctrl.z };
+    game.player = { x: ctrl.x, y: ctrl.y, z: ctrl.z, on: 1 };
     if (s.health <= 0 || ctrl.y < -3010) {
       const items = { ...s.carry }, heldThen = game.held();
       game.dispatch({ type: 'die', x: ctrl.x, y: ctrl.y, z: ctrl.z });
@@ -1134,7 +1134,7 @@ async function buildGame(state) {
     if (railV) {
       const train = rails.consist(railV), loco = train.find((w) => w.t === 'lok' && w.on);
       if (railV.t === 'lok') {
-        pr.push([K('interact'), `${railV.on ? t('locoStop') : t('locoStart')} · ${t('loco_' + (railV.on ? railV.st || 'wait' : 'off'))}`]); railAct = 'loco';
+        pr.push([K('interact'), `${railV.on ? t('locoStop') : t('locoStart')} · ${t('loco_' + (railV.on ? (railV.hold ? 'hold' : railV.st || 'wait') : 'off'))}`]); railAct = 'loco';
         const cartsT = train.filter((w) => w.t === 'lore'), tl = cartsT.reduce((a, w) => a + railLoad(w.load), 0), n = train.length - 1;
         if (n) pr.push(['ℹ', `${n} × ${tn(PLACEABLE_NAME(cartsT.some((w) => w.big) && !cartsT.some((w) => !w.big) ? 'lore_gross' : 'lore'))} · ${fmtKg(tl)} / ${fmtKg(cartsT.reduce((a, w) => a + capOfCart(w), 0))}`]);
         if (railV.on && railV.short > 0 && n > 1) pr.push(['ℹ', t('locoShort').replace('{m}', railV.short)]);
@@ -1160,7 +1160,8 @@ async function buildGame(state) {
     if (pushCart) {
       // the cart follows the player's movement along the track
       const f = [Math.sin(pushCart.yaw), Math.cos(pushCart.yaw)];
-      if (pushPrev) { const d = (ctrl.x - pushPrev[0]) * f[0] + (ctrl.z - pushPrev[1]) * f[1]; if (Math.abs(d) > 1e-4) rails.moveConsist(pushCart, d); }
+      if (pushPrev) { const d = (ctrl.x - pushPrev[0]) * f[0] + (ctrl.z - pushPrev[1]) * f[1]; if (Math.abs(d) > 1e-4) { const r = rails.moveConsist(pushCart, d), rest = d - Math.sign(d) * r.moved, at = (pushCart.x - ctrl.x) * f[0] + (pushCart.z - ctrl.z) * f[1];
+        if (Math.abs(rest) > 1e-3 && at * d > 0) { ctrl.x -= f[0] * rest; ctrl.z -= f[1] * rest; } } } // (the cart stops at the buffer: so do you, not through it, 0.5.272)
       pushPrev = [ctrl.x, ctrl.z];
       if (Math.hypot(ctrl.x - pushCart.x, ctrl.z - pushCart.z) > 2.8 || Math.abs(ctrl.y - pushCart.y) > 1.5 || !s.placed.includes(pushCart) || barrowHeld || builder.active) { pushCart = null; pushPrev = null; }
     }

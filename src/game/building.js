@@ -210,7 +210,9 @@ export class Builder {
     if (isSrad(p.t)) { o.collider = { seg: [p.x, p.z, p.x, p.z + 0.1], r: SRAD[p.t].half, maxY: 0, minY: 0, prop: true }; const u = sradOut(p), T = toWorld(p, SRAD[p.t].beltV - 0.2, SRAD[p.t].zT); o.colliders = [{ seg: [T[0], T[1], u.x, u.z], r: 0.6, maxY: p.ry + 1, minY: p.ry - 1, prop: true }]; o.pit = pitColliders(p); o.colliders.push(...o.pit); this.col.push(o.collider, ...o.colliders); }
     if (MOVING.has(p.t) && this.scene) { o.mover = makeMover(this.scene, p.t, p); o.mover.root.parent = node; }
     if (p.t === 'becherwerk' && this.scene) { o.buckets = makeBuckets(this.scene, p.len); o.buckets.root.parent = node; }
-    if (p.t === 'becherwerk') { o.collider = { x: p.x, z: p.z, r: 0.6, minY: p.y - FOOT_BELOW, maxY: p.y + Math.max(3, p.len || 3) + 1.7, prop: true }; this.col.push(o.collider); }
+    if (p.t === 'becherwerk') { o.collider = { x: p.x, z: p.z, r: 0.6, minY: p.y - FOOT_BELOW, maxY: p.y + Math.max(3, p.len || 3) + 1.7, prop: true };
+      o.colliders = [{ obb: true, x: p.x, z: p.z, c: Math.cos(p.yaw || 0), s: Math.sin(p.yaw || 0), x0: -0.62, x1: 0.62, z0: -1.06, z1: -0.5, minY: p.y - FOOT_BELOW, maxY: p.y + MIN_TOP, prop: true }]; // the boot it is fed into (0.5.272)
+      this.col.push(o.collider, ...o.colliders); }
     if (p.t === 'lager' && p.top) { // four posts and the spout: carts, belts and you pass underneath
       o.colliders = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => { const c = Math.cos(p.yaw), s = Math.sin(p.yaw), k = 0.88; const x = p.x + (a * c + b * s) * k, z = p.z + (b * c - a * s) * k; return { seg: [x, z, x, z + 0.02], r: 0.1, maxY: p.y + 2.4, prop: true }; }); // (the posts end at the ring beam)
       const q = siloLadder(p), at = (u, v) => [p.x + q.fx * u + q.fz * v, p.z + q.fz * u - q.fx * v]; // edge of the grid on three sides: walking on does not take you over it (a jump does)

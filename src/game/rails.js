@@ -271,12 +271,24 @@ export class Rails {
     for (const id of v.cp || []) { const w = this.byId(id); if (w) w.cp = (w.cp || []).filter((x) => x !== v.id); }
     v.cp = [];
   }
-  // where can this cart tip its load?
-  dumpTarget(v, extra = 0) {
+  // 0.5.272: the loco brakes for you: do you stand on the track right in front of the train? (game.player.on: only the real game has a player)
+  playerAhead(v, d) {
+    const P = this.game.player; if (!P || !P.on || !d) return false;
+    const train = this.consist(v).filter((w) => this.pos.has(w)), sign = this.signs(v, train);
+    for (const w of train) {
+      const f = this.fwd(w), s = Math.sign(d) * (sign.get(w) || 1), dx = P.x - w.x, dz = P.z - w.z, dy = P.y - w.y;
+      const on = (dx * f[0] + dz * f[1]) * s, side = Math.abs(dx * f[1] - dz * f[0]), half = w.big ? 1.4 : w.t === 'lok' ? 1.25 : 0.95;
+      if (on > 0.2 && on < half + 0.9 && side < 0.75 && dy > -0.8 && dy < 1.1) return true;
+    }
+    return false;
+  }
+  locoMove(v, d) { v.hold = this.playerAhead(v, d); return v.hold ? { moved: 0, blocked: false } : this.moveConsist(v, d); }
+  // where can this cart tip its load? (full = also count places that have no room left)
+  dumpTarget(v, extra = 0, full = false) {
     let best = null, bd = 99;
     for (const T of this.targets()) {
       const d = Math.hypot(T.x - v.x, T.z - v.z);
-      if (d < (T.r || 1.8) + extra && Math.abs(T.y - v.y) < 1.4 && d < bd && loadOf(T.load) < T.cap - 0.5) { bd = d; best = T; }
+      if (d < (T.r || 1.8) + extra && Math.abs(T.y - v.y) < 1.4 && d < bd && (full || loadOf(T.load) < T.cap - 0.5)) { bd = d; best = T; }
     }
     return best;
   }
@@ -359,14 +371,14 @@ export class Rails {
   // order the loco to put cart w under P; way in the loco's own forward direction
   jobFor(v, train, w, P) { const d = this.wayTo(w, P); return d === null ? null : { w, rem: d * (this.signs(v, train).get(w) || 1) }; }
   drive(v, M, speed, dt) {
-    const J = M.job, d = Math.sign(J.rem) * Math.min(Math.abs(J.rem), speed * dt), r = this.moveConsist(v, d);
+    const J = M.job, d = Math.sign(J.rem) * Math.min(Math.abs(J.rem), speed * dt), r = this.locoMove(v, d);
     J.rem -= Math.sign(d) * r.moved;
     return r.blocked ? 'blocked' : Math.abs(J.rem) < 0.01 ? 'there' : 'driving';
   }
   tick(dt) {
     this.sync();
     for (const v of this.vehicles()) {
-      if (v.t !== 'lok' || !v.on) continue;
+      if (v.t !== 'lok') continue; if (v.hold) v.hold = false; if (!v.on) continue;
       if (!this.pos.has(v)) { v.st = 'noTrack'; continue; }
       const train = this.consist(v), carts0 = train.filter((w) => w.t === 'lore');
       if (!carts0.length) { v.st = 'noCart'; continue; }
@@ -409,14 +421,14 @@ export class Rails {
             M.job = J && J.rem * v.go < 0 ? J : false;
           }
           if (M.job) { const q = this.drive(v, M, RAIL.locoSpeed, dt); r = { blocked: q !== 'driving' }; if (q === 'blocked') { M.skip.add(M.job.w.id); v.short = Math.ceil(Math.abs(M.job.rem) + 0.05); } }
-          else r = this.moveConsist(v, -v.go * RAIL.locoSpeed * dt);
-        } else r = this.moveConsist(v, v.go * RAIL.locoSpeed * dt);
+          else r = this.locoMove(v, -v.go * RAIL.locoSpeed * dt);
+        } else r = this.locoMove(v, v.go * RAIL.locoSpeed * dt);
         if (r.blocked) { if (v.st === 'go') { v.st = 'unload'; v.idle = 0; } else { v.st = 'wait'; v.idle = 0; v.last = -1; M.job = null; M.chg = false; } }
-      } else if (v.st === 'unload' || v.st === 'noTarget') {
+      } else if (v.st === 'unload' || v.st === 'noTarget' || v.st === 'targetFull') {
         // tipping point: a hopper / lift / drop pit next to any vehicle of the train takes every cart's load
         let moved = 0, T = null;
         for (const w of train) { T = this.dumpTarget(w, 0.7); if (T) break; }
-        if (!T) { v.st = load > 0.01 ? 'noTarget' : 'back'; M.job = null; continue; } // waits at the end until a hopper/lift/drop pit is there
+        if (!T) { v.st = load <= 0.01 ? 'back' : train.some((w) => this.dumpTarget(w, 0.7, true)) ? 'targetFull' : 'noTarget'; M.job = null; continue; } // waits at the end until a hopper/lift/drop pit is there
         v.st = 'unload';
         for (const w of carts0) moved += this.dump(w, RAIL.dumpRate * dt, T);
         v.idle = moved > 0 ? 0 : v.idle + dt;

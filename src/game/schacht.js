@@ -118,6 +118,8 @@ export function rimPointsOf(sh) {
   const out = [];
   for (const r of [SCHACHT.R + 0.35, SCHACHT.R + 0.9, SCHACHT.R + 1.4]) for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; for (const d of [0.3, 1, 1.8, 2.6]) out.push({ x: sh.x + Math.sin(a) * r, y: sh.top - d, z: sh.z + Math.cos(a) * r }); }
   if (sh.soles.length) for (const [s, q] of [[3.7, 0.9], [-4.1, 1.7]]) for (const a of [-0.8, 0, 0.8]) for (const b of [-0.8, 0, 0.8]) { const [x, z] = liftPoint(sh, s + a, q + b); for (const d of [0.3, 1, 1.8, 2.6]) out.push({ x, y: sh.top - d, z }); }
+  // 0.5.272: the ground in front of the gate at every sole
+  for (const d of sh.soles) for (const s of [-1.6, -0.8, 0, 0.8, 1.6]) for (const q of [SCHACHT.R + 0.4, SCHACHT.R + 0.9, SCHACHT.R + 1.4]) { const [x, z] = liftPoint(sh, s, q); for (const k of [0.3, 1]) out.push({ x, y: sh.top - d - k, z }); }
   return out;
 }
 
