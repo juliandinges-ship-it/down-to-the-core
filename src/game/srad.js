@@ -291,6 +291,14 @@ export function dischargeBelt(p, side = 0) {
   Object.defineProperty(b, 'srad', { value: p }); Object.defineProperty(b, 'key', { value: k }); return (c[side] = b);
 }
 
+// 0.5.266: ground that carries the parts at the rim (tower head, discharge belt, switch box; the second outlet when it is there): it cannot be dug away.
+// Points below the rim, down to 3 m; the pit side stays free because the machine itself digs there.
+export function rimPoints(p) {
+  const S = derive(specOf(p)), y = p.ry ?? p.oy, out = [];
+  for (let v = S.outV - 0.5; v <= -S.Wc + 0.01; v += 0.5) for (let z = S.zT - 1.7; z <= S.zT + (p.two ? OUT2 : 0) + 0.9; z += 0.5) { const [x, zz] = toWorld(p, v, z); for (const d of [0.3, 1, 1.8, 2.6]) out.push({ x, y: y - d, z: zz }); }
+  return out;
+}
+
 // ---- people lift on the conveyor tower (0.5.132): the way out of the pit ----
 // may you call it from here? anywhere along the pit conveyor (it passes both halves of the field, whatever step is dug right now)
 export function liftSpot(p, x, y, z, r = 3.2) { const S = derive(specOf(p)), [v, l] = toLocal(p, x, z); return y < (p.ry ?? p.oy) - 1.2 && y > floorY(p) - S.h - 2 && v < S.beltV + r && v > S.beltV - 2 && Math.abs(l) < S.zT + 2; }

@@ -311,7 +311,16 @@ export async function loadBarrowModels(scene) {
     } catch (e) { console.warn('wheelbarrow model failed', k, e); }
   }));
 }
-// Load heap in the tub: squashed sphere, grows with the fill level.
+// 0.5.266: a heap of chunks as big as a ball of diameter 1 (it used to be a smooth ball): a core and lumps all over its upper half
+export function lumpHeap(name, scene) {
+  const core = BABYLON.MeshBuilder.CreateSphere(name + 'Core', { diameter: 0.9, segments: 8 }, scene), parts = [core], rnd = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5; return v - Math.floor(v); };
+  for (let i = 0; i < 90; i++) {
+    const y = 1 - (i + 0.5) / 90 * 1.12, r = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996, s = 0.055 + 0.05 * rnd(i, 1) ** 2, q = BABYLON.MeshBuilder.CreateIcoSphere(name + 'L', { radius: s, subdivisions: 1, flat: true }, scene);
+    q.position.set(Math.cos(a) * r * 0.44, y * 0.44, Math.sin(a) * r * 0.44); q.rotation.set(rnd(i, 2) * 6, rnd(i, 3) * 6, rnd(i, 4) * 6); q.scaling.set(1 + rnd(i, 5) * 0.5, 0.75 + rnd(i, 6) * 0.4, 1); parts.push(q);
+  }
+  const m = BABYLON.Mesh.MergeMeshes(parts, true, true); m.name = name; return m;
+}
+// Load heap in the tub: squashed heap, grows with the fill level.
 export function setBarrowFill(model, k, mat) {
   const f = model.fill; if (!f) return;
   const B = model.dims;
@@ -340,7 +349,7 @@ export function buildWheelbarrow(scene, size = 'klein') {
   tpl.setEnabled(false);
   if (inst) inst.setEnabled(true);
   for (const m of (inst ? inst.getChildMeshes(false) : [])) addCaster(m);
-  const fill = BABYLON.MeshBuilder.CreateSphere('barrowFill', { diameter: 1, segments: 10 }, scene);
+  const fill = lumpHeap('barrowFill', scene);
   fill.parent = holder; fill.material = M().dirtHeap; fill.isPickable = false; fill.receiveShadows = true; fill.isVisible = false;
   const wheel = { rotation: { get x() { return wheels[0] ? wheels[0].rotation.x : 0; }, set x(v) { for (const w of wheels) w.rotation.x = v; } } };
   return { root, pivot, wheel, wheels, fill, dims: B, glb: true };
@@ -381,7 +390,7 @@ function buildWheelbarrowProc(scene) {
   const green = m.plasticGreen;
   box('tray', 0.62, 0.26, 0.86, root, [0, 0.5, 0.05], green);
   box('trayLip', 0.68, 0.04, 0.92, root, [0, 0.64, 0.05], m.steelDark);
-  const fill = BABYLON.MeshBuilder.CreateSphere('barrowFill', { diameter: 1, segments: 10 }, scene); fill.parent = root; fill.material = m.dirtHeap; fill.isPickable = false; fill.isVisible = false;
+  const fill = lumpHeap('barrowFill', scene); fill.parent = root; fill.material = m.dirtHeap; fill.isPickable = false; fill.isVisible = false;
   const wheel = new BABYLON.TransformNode('wheel', scene); wheel.parent = root; wheel.position.set(0, 0.19, 0.62);
   cyl('tyre', 0.38, 0.38, 0.09, wheel, [0, 0, 0], m.steelDark, [0, 0, Math.PI / 2], 18);
   cyl('hub', 0.12, 0.12, 0.11, wheel, [0, 0, 0], m.steel, [0, 0, Math.PI / 2], 10);

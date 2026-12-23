@@ -113,6 +113,14 @@ export function partsOf(sh) {
   return out;
 }
 
+// 0.5.266: ground around the shaft that carries railing, headframe, bunker and chute: a ring 1.5 m wide, 3 m deep – it cannot be dug away
+export function rimPointsOf(sh) {
+  const out = [];
+  for (const r of [SCHACHT.R + 0.35, SCHACHT.R + 0.9, SCHACHT.R + 1.4]) for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2; for (const d of [0.3, 1, 1.8, 2.6]) out.push({ x: sh.x + Math.sin(a) * r, y: sh.top - d, z: sh.z + Math.cos(a) * r }); }
+  if (sh.soles.length) for (const [s, q] of [[3.7, 0.9], [-4.1, 1.7]]) for (const a of [-0.8, 0, 0.8]) for (const b of [-0.8, 0, 0.8]) { const [x, z] = liftPoint(sh, s + a, q + b); for (const d of [0.3, 1, 1.8, 2.6]) out.push({ x, y: sh.top - d, z }); }
+  return out;
+}
+
 // railing around the hole at the surface (open only at the lift)
 export function railSegs(sh) {
   const out = [], n = 20, r = SCHACHT.R + 0.2, a0 = Math.atan2(-Math.sin(sh.yaw), -Math.cos(sh.yaw));

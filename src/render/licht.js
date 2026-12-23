@@ -6,19 +6,22 @@ export const LOOK = {
   shadowsDensity: 28, highlightsDensity: 50, bloom: 0.35, bloomFrom: 0.78,
   fog: 0.0024, fogDay: [0.8, 0.78, 0.72], fogLow: [1.0, 0.62, 0.36], fogNight: [0.025, 0.035, 0.06],
   sun: 2.0, moon: 1.3, warm: 1.3, env: 0.75, hemi: 0.9, sky: [0.75, 0.87, 1.0],
+  mineFog: 0.03, mineAir: [0.075, 0.058, 0.042], mineEnv: 0.55, mineHemi: 1.36, // dusty, dark air deep in tunnels
   dome: [0.36, 0.12, -0.12], domeDim: 0.25, ridge: 0.3,
 };
 const mix = (a, b, t) => a + (b - a) * t;
 // day 0…1 (night…day), low 0…1 (sun high…at the horizon), under 0…1 (open air…tunnel)
-export function lookAt(day, low, under, L = LOOK) {
+// deep 0…1: well below the ground (the haze must not swallow the view out of a pit), rich = „Hoch“ and up
+export function lookAt(day, low, under, L = LOOK, deep = 0, rich = false) {
+  const dk = under * deep, me = rich ? under : 0;
   const up = 1 - under, open = (d, n) => mix(n, d, day), w = L.warm * low * day;
   return {
     exposure: mix(open(L.exposure, L.exposureNight), L.exposureUnder, under),
     contrast: mix(open(L.contrast, L.contrastNight), L.contrastUnder, under),
     saturation: mix(open(L.saturation, L.saturationNight), L.saturationUnder, under),
     sun: open(L.sun, L.moon), sunG: 1 - 0.18 * w, sunB: 1 - 0.42 * w,     // factors on brightness, green and blue of the sun
-    env: mix(1, open(L.env, 1), up), hemi: mix(1, open(L.hemi, 1), up), // factors on the light from the sky
-    fog: L.fogDay.map((v, i) => mix(L.fogNight[i], mix(v, L.fogLow[i], low), day)),
+    env: mix(1, open(L.env, 1), up) * mix(1, L.mineEnv, me), hemi: mix(1, open(L.hemi, 1), up) * mix(1, L.mineHemi, me), // factors on the light from the sky
+    fogDensity: mix(L.fog, L.mineFog, dk * dk), fog: L.fogDay.map((v, i) => mix(mix(L.fogNight[i], mix(v, L.fogLow[i], low), day), L.mineAir[i], dk)),
     dome: L.dome.map((v) => v * low * day), domeDim: 1 - L.domeDim * low,
   };
 }

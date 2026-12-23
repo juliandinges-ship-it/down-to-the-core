@@ -1,7 +1,7 @@
 // Build mode: placing ladders, timber props and work lights; ladder climbing helper.
 import { setTbm } from '../render/tbm.js';
 import { makeShaftLayer } from '../render/schacht.js';
-import { SCHACHT, railSegs, liftSegs, lampsOf } from './schacht.js';
+import { SCHACHT, railSegs, liftSegs, lampsOf, rimPointsOf } from './schacht.js';
 import { KRAN, kranOf, kranAt, kranFoot, kranFromFoot, kranCap } from './kran.js';
 import { buildClash, roomAbove } from './bauregeln.js';
 import { ladderDims, ladderInView, ladderFoot, fitLadder, reachesTop, SECTION } from './leiter.js';
@@ -24,7 +24,7 @@ import { onRails, railObstacle, inTrack, besideTrack } from './gleisabstand.js';
 import { NODE_TYPES, DEMAND } from './power.js';
 import { drawCables, makeAirCable } from '../render/kabel.js';
 import { AIR } from '../render/srad.js';
-import { isSrad, sradDark, SRAD, fieldCheck, oldPit, fieldLoop, toWorld, toLocal, sradOut, OUT2, fieldHalf, pitColliders, dischargeBelt } from './srad.js';
+import { isSrad, sradDark, SRAD, fieldCheck, oldPit, fieldLoop, toWorld, toLocal, sradOut, OUT2, fieldHalf, pitColliders, dischargeBelt, rimPoints } from './srad.js';
 import { RAIL, capOfCart, gapOf, isTrack, isVehicle, trackBed, openEnds, placeFrom, pieceLen, pointAt, nearest, connectedTrack, buildNet, railLeg, railLegTo } from './rails.js';
 import { heapNear, heapKg, heapSize } from './haufen.js';
 import { ports, capOf, PIT_REACH, PIT_DOCK, HOPPER_REACH, HOPPER_DOCK, MERGE_REACH, MERGE_DOCK, LAGER_REACH, LAGER_DOCK, HOPPER_TOP, TOP_DOCK, liftDockDir } from './logistics.js';
@@ -1457,6 +1457,12 @@ export class Builder {
     return this.grid.solid(p.x, p.y - sd - 0.12, p.z) || this.grid.solid(p.x + 0.15, p.y - sd - 0.12, p.z) || this.grid.solid(p.x - 0.15, p.y - sd - 0.12, p.z);
   }
   static checked(t) { return t !== 'band' && t !== 'aufzug' && t !== 'tbm' && t !== 'bagger' && !isSrad(t) && !isVehicle(t); }
+  // ground right under the first `n` metres of a belt (only where the belt lies close to the ground)
+  static beltGround(b, n) {
+    const L = b.len || 2, c = Math.cos(b.yaw), sn = Math.sin(b.yaw), out = [];
+    for (let k = 0.3; k <= Math.min(L, n); k += 0.5) for (const w of [-0.4, 0, 0.4]) { const u = k - L / 2, y = b.y + (b.h || 0) * k / L; for (const d of [0.3, 1, 1.8]) out.push({ x: b.x + sn * u + c * w, y: y - d, z: b.z + c * u - sn * w }); }
+    return out;
+  }
   // Built things never vanish by themselves: a dig that would take the ground from under one is refused.
   // Returns the type of the first object that would lose its footing, or null.
   undermines(x, y, z, R, amount) {
@@ -1469,8 +1475,15 @@ export class Builder {
       if (!isTrack(p.t) || Math.hypot(p.x - x, p.z - z) > R + 7) continue;
       for (const q of trackBed(p)) if (Math.hypot(q.x - x, q.z - z) < R + 0.3 && q.y - y < R + 0.5 && y - q.y < R + 0.3 && held(q)) beds.push({ q, t: p.t });
     }
+    // 0.5.266: the parts of the excavators at the surface keep their ground, and so does the first piece of a belt right behind an outlet
+    const guard = (pts, t) => { for (const q of pts) if (Math.hypot(q.x - x, q.y - y, q.z - z) < R + 0.4 && this.grid.solid(q.x, q.y, q.z)) beds.push({ q, t, firm: true }); };
+    for (const p of this.game.s.placed) if (isSrad(p.t) && Math.hypot(p.ox - x, p.oz - z) < 40 + R) {
+      guard(rimPoints(p), p.t);
+      for (const side of p.two ? [0, 1] : [0]) { const u = sradOut(p, side), b = this.game.s.placed.find((k) => { if (k.t !== 'band') return false; const w = ports(k).in; return Math.hypot(w.x - u.x, w.z - u.z) < 0.6 && Math.abs(w.y - u.y) < 0.6; }); if (b) guard(Builder.beltGround(b, 4), p.t); }
+    }
+    for (const sh of this.game.s.shafts || []) if (Math.hypot(sh.x - x, sh.z - z) < R + 7) guard(rimPointsOf(sh), 'tbm');
     if (!near.length && !beds.length) return null;
-    return this.grid.previewDig(x, y, z, R, amount, () => { const q = near.find((p) => !this.supported(p)); if (q) return q.t; const b = beds.find((e) => !held(e.q)); return b ? b.t : null; });
+    return this.grid.previewDig(x, y, z, R, amount, () => { const q = near.find((p) => !this.supported(p)); if (q) return q.t; const b = beds.find((e) => (e.firm ? !this.grid.solid(e.q.x, e.q.y, e.q.z) : !held(e.q))); return b ? b.t : null; });
   }
   // After digging: belts are never removed – their trestle reaches down to the new ground (at most BELT_MAX_LEG).
   // 0.5.101: nothing else is removed either. Built things never vanish by themselves (rails at a pit edge,

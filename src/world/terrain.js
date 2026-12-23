@@ -15,18 +15,21 @@ const TRI_COMMON = `
   uniform sampler2D dttcGrassN; uniform sampler2D dttcSoilN; uniform sampler2D dttcRockN; uniform sampler2D dttcClayN;
 `;
 export const LAYER_SCALE = { grass: 0.36, soil: 0.45, rock: 0.32, clay: 0.42 };
+let pendingRich = false; // (Babylon may ask for the code inside super(), before this.rich exists)
 class TerrainPlugin extends BABYLON.MaterialPluginBase {
-  constructor(material, tex, low) {
-    super(material, 'DttcTerrain', 200, { DTTC_TERRAIN: false }); this.low = !!low;
+  constructor(material, tex, low, rich) {
+    pendingRich = !!rich; super(material, 'DttcTerrain', 200, { DTTC_TERRAIN: false }); this.low = !!low; this.rich = !!rich; // rich („Hoch“ and up): moisture, fine grain, glow of the lamps in the air
     this.tex = tex;
     this._enable(true);
   }
   prepareDefines(defines) { defines.DTTC_TERRAIN = true; }
+  getAttributes(a) { a.push('dttcA', 'dttcB'); }
   getClassName() { return 'DttcTerrainPlugin'; }
   // up to 8 mine lamps (xyz + range) light the rock directly in the shader – no real lights needed
   getUniforms() {
     const ubo = [], decl = [];
     for (let i = 0; i < 8; i++) { ubo.push({ name: 'dttcL' + i, size: 4, type: 'vec4' }); decl.push('uniform vec4 dttcL' + i + ';'); }
+    ubo.push({ name: 'dttcAir', size: 4, type: 'vec4' }); decl.push('uniform vec4 dttcAir;'); // x = how much dusty mine air is around you (0 = open air)
     return { ubo, fragment: decl.join('\n') };
   }
   getSamplers(samplers) { samplers.push('dttcGrass', 'dttcSoil', 'dttcRock', 'dttcClay', 'dttcGrassN', 'dttcSoilN', 'dttcRockN', 'dttcClayN'); }
@@ -34,14 +37,15 @@ class TerrainPlugin extends BABYLON.MaterialPluginBase {
     const t = this.tex;
     ubo.setTexture('dttcGrass', t.grass); ubo.setTexture('dttcSoil', t.soil); ubo.setTexture('dttcRock', t.rock); ubo.setTexture('dttcClay', t.clay);
     ubo.setTexture('dttcGrassN', t.grassN); ubo.setTexture('dttcSoilN', t.soilN); ubo.setTexture('dttcRockN', t.rockN); ubo.setTexture('dttcClayN', t.clayN);
-    const L = this.lamps || [];
+    const L = this.lamps || []; ubo.updateFloat4('dttcAir', this.air || 0, 0, 0, 0);
     for (let i = 0; i < 8; i++) { const l = L[i]; if (l) ubo.updateFloat4('dttcL' + i, l.x, l.y, l.z, l.r); else ubo.updateFloat4('dttcL' + i, 0, -9999, 0, 0.0001); }
   }
   getCustomCode(shaderType) {
+    if (shaderType === 'vertex') return { CUSTOM_VERTEX_DEFINITIONS: 'attribute vec4 dttcA; attribute vec4 dttcB; varying vec4 vDA; varying vec4 vDB;', CUSTOM_VERTEX_MAIN_END: 'vDA = dttcA; vDB = dttcB;' };
     if (shaderType !== 'fragment') return null;
-    const S = LAYER_SCALE, low = this.low, nA = low ? 18 : 35, nB = low ? 32 : 60; // (how far the fine relief of the ground is worked out)
+    const S = LAYER_SCALE, low = this.low, rich = this.rich ?? pendingRich, nA = low ? 18 : 35, nB = low ? 32 : 60; // (how far the fine relief of the ground is worked out)
     return {
-      CUSTOM_FRAGMENT_DEFINITIONS: TRI_COMMON + TRI_GLSL('dttc', isGL2()),
+      CUSTOM_FRAGMENT_DEFINITIONS: 'varying vec4 vDA; varying vec4 vDB; float dgOre = 0.0; float dgWet = 0.0; float dgKind = 0.0; vec3 dgCol = vec3(0.0); float dgRock = 0.0; float dgN = 0.0;' + TRI_COMMON + TRI_GLSL('dttc', isGL2()),
       CUSTOM_FRAGMENT_UPDATE_ALBEDO: `
         #if defined(DTTC_TERRAIN) && defined(VERTEXCOLOR)
         {
@@ -86,7 +90,37 @@ class TerrainPlugin extends BABYLON.MaterialPluginBase {
           dC /= dS;
           float dMacro = dttcTri(dttcSoil, vPositionW * 0.017, dTw, 0.017).g;
           dC *= 0.82 + dMacro * 0.5;
+          dgRock = step(0.02, vDA.r + vDA.g + vDA.b);
+          if (dgRock > 0.5) {
+            float ml = (dW.g * 0.342 + dW.b * 0.431 + dW.a * 0.580) / max(0.001, dW.g + dW.b + dW.a), lu = dot(dC, vec3(0.299, 0.587, 0.114));
+            vec3 q1 = dttcTri(dttcRock, vPositionW * 0.9, dTw, 0.9), q2 = ${rich ? 'dttcTri(dttcClay, vPositionW * vec3(0.05, 0.5, 0.05), dTw, 0.5)' : 'vec3(0.580)'}, q3 = dttcTri(dttcRock, vPositionW * 0.13 + 0.37, dTw, 0.13);
+            dgN = dot(q1, vec3(0.333)) / 0.431;
+            float bed = dot(q2, vec3(0.333)) / 0.580, big = dot(q3, vec3(0.333)) / 0.431;
+            vec3 base = vDA.rgb * clamp(lu / ml, 0.25, 2.2);
+            base *= (0.45 + 0.55 * bed) * mix(1.0, 0.55 + 0.45 * big, 0.6);
+            dC = mix(dC, base, 0.88);
+            if (vDB.a > 0.02) {
+              float n = 0.55 * dgN + 0.45 * big;
+              vec3 q4 = ${rich ? 'dttcTri(dttcRock, vPositionW * 2.3 + 0.61, dTw, 2.3)' : 'q1'}, q5 = dttcTri(dttcClay, vPositionW * vec3(0.55, 1.5, 0.55), dTw, 1.5);
+              float gr = dot(q4, vec3(0.333)) / 0.431, sv = dot(q5, vec3(0.333)) / 0.580; // grains, and seams along the layers
+              dgOre = smoothstep(0.45, 0.57, min(vDB.a, 0.8) - 0.1 + (n - 1.0) * 0.4 + (gr - 1.0) * 0.42 + (sv - 1.0) * 0.75); dgKind = vDA.a / max(0.05, vDB.a); dgCol = vDB.rgb / vDB.a;
+              dC = mix(dC, dgCol * (0.35 + 0.65 * clamp(gr * 0.6 + dgN * 0.4, 0.3, 1.9)), dgOre * 0.92);
+              dC *= 1.0 - 0.35 * smoothstep(0.0, 0.5, dgOre) * (1.0 - dgOre);
+            }
+            ${rich ? `// moisture: large patches and streaks that run down the walls
+            float st = dot(dttcTri(dttcClay, vPositionW * vec3(0.7, 0.06, 0.7) + 0.2, dTw, 0.7), vec3(0.333)) / 0.580;
+            dgWet = clamp(smoothstep(0.92, 1.18, big * 0.55 + st * 0.45) + smoothstep(0.6, 0.95, dN.y) * 0.35, 0.0, 1.0);
+            dC *= 1.0 - 0.42 * dgWet;` : ''}
+          }
           surfaceAlbedo = toLinearSpace(dC);
+        }
+        #endif`,
+      CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS: `
+        #if defined(DTTC_TERRAIN) && defined(VERTEXCOLOR)
+        if (dgRock > 0.5) {
+          metallicRoughness.g = mix(metallicRoughness.g, 0.4 + 0.1 * dgN, dgWet * 0.9);
+          float mk = clamp(dgKind, 0.0, 1.0) * step(dgKind, 1.5), ck = step(1.5, dgKind);
+          metallicRoughness = mix(metallicRoughness, vec2(0.55 * mk, mix(mix(0.7, 0.42, mk), 0.3, ck)), dgOre);
         }
         #endif`,
       CUSTOM_FRAGMENT_BEFORE_LIGHTS: `
@@ -111,15 +145,24 @@ class TerrainPlugin extends BABYLON.MaterialPluginBase {
       CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR: `
         #ifdef DTTC_TERRAIN
         if (dttcL0.y > -9000.0) {
-          vec3 dLamp = vec3(0.0);
+          vec3 dLamp = vec3(0.0); float dSpec = 0.0; vec3 dV = normalize(vEyePosition.xyz - vPositionW);
+          float dGl = max(dgWet * 0.75, dgOre * (0.35 + 0.65 * step(0.5, dgKind)));
           vec4 dLs[8]; dLs[0] = dttcL0; dLs[1] = dttcL1; dLs[2] = dttcL2; dLs[3] = dttcL3; dLs[4] = dttcL4; dLs[5] = dttcL5; dLs[6] = dttcL6; dLs[7] = dttcL7;
           for (int i = 0; i < 8; i++) {
             vec3 dl = dLs[i].xyz - vPositionW; float dd = length(dl);
             float att = max(0.0, 1.0 - dd / dLs[i].w); att *= att;
             dLamp += att * (0.25 + 0.75 * max(dot(normalW, dl / max(dd, 0.001)), 0.0));
+            if (dGl > 0.01) dSpec += att * pow(max(dot(normalW, normalize(dl / max(dd, 0.001) + dV)), 0.0), 42.0);
           }
           finalColor.rgb += surfaceAlbedo.rgb * dLamp * vec3(2.4, 1.85, 1.25);
+          ${rich ? `if (dttcAir.x > 0.01) { // glow of the lamps in the dusty air (light scattered along the line of sight)
+            vec3 rd = vPositionW - vEyePosition.xyz; float D = length(rd); rd /= D; float gl = 0.0;
+            for (int i = 0; i < 8; i++) { vec3 ro = vEyePosition.xyz - dLs[i].xyz; float t0 = -dot(ro, rd), h = sqrt(max(dot(ro, ro) - t0 * t0, 0.0) + 0.02); gl += (atan((D - t0) / h) + atan(t0 / h)) / h * max(0.0, 1.0 - h / dLs[i].w) * step(0.01, dLs[i].w); }
+            finalColor.rgb += vec3(1.0, 0.74, 0.44) * gl * 0.05 * dttcAir.x;
+          }` : ''}
+          finalColor.rgb += mix(vec3(1.0, 0.85, 0.62), dgCol * 1.6, dgOre * step(0.5, dgKind)) * dSpec * dGl * 1.5;
         }
+        if (dgOre > 0.01 && dgKind > 0.5) finalColor.rgb += toLinearSpace(dgCol) * dgOre * 0.3 * (dgKind > 1.5 ? 1.0 : 0.12) * (0.4 + 0.9 * dgN * dgN);
         #endif`,
     };
   }
@@ -164,7 +207,8 @@ export class LampLightPlugin extends BABYLON.MaterialPluginBase {
 }
 
 export class TerrainRenderer {
-  constructor(scene, grid, gen, shadow, low = false) {
+  constructor(scene, grid, gen, shadow, low = false, rich = false) {
+    this.rich = rich;
     this.low = low; // „Niedrig“: cheaper ground shader (0.5.255)
     this.scene = scene; this.grid = grid; this.gen = gen; this.shadow = shadow;
     this.meshes = new Map(); this.dirty = new Set();
@@ -194,7 +238,7 @@ export class TerrainRenderer {
     m.albedoColor = new BABYLON.Color3(1, 1, 1);
     m.backFaceCulling = false;
     m.maxSimultaneousLights = 8;
-    if (tri) { m.dttc = new TerrainPlugin(m, this.tex, this.low); this.plugin = m.dttc; }
+    if (tri) { m.dttc = new TerrainPlugin(m, this.tex, this.low, this.rich); this.plugin = m.dttc; }
     return m;
   }
 
@@ -243,10 +287,11 @@ export class TerrainRenderer {
     let mesh = this.meshes.get(gk);
     if (!parts.length) { if (mesh) { mesh.dispose(); this.meshes.delete(gk); } return; }
     let nv = 0, ni = 0; for (const r of parts) { nv += r.positions.length; ni += r.indices.length; }
-    const pos = new Float32Array(nv), nor = new Float32Array(nv), w = new Float32Array(nv / 3 * 4), idx = new Uint32Array(ni);
+    const pos = new Float32Array(nv), nor = new Float32Array(nv), w = new Float32Array(nv / 3 * 4), ra = new Float32Array(nv / 3 * 4), rb = new Float32Array(nv / 3 * 4), idx = new Uint32Array(ni);
     let ov = 0, oi = 0;
     for (const r of parts) {
       pos.set(r.positions, ov); nor.set(r.normals, ov); w.set(r.weights, ov / 3 * 4);
+      for (let i = 0, n = r.rock.length / 8, o = ov / 3 * 4; i < n; i++) for (let q = 0; q < 4; q++) { ra[o + i * 4 + q] = r.rock[i * 8 + q]; rb[o + i * 4 + q] = r.rock[i * 8 + 4 + q]; }
       const base = ov / 3; for (let i = 0; i < r.indices.length; i++) idx[oi + i] = r.indices[i] + base;
       ov += r.positions.length; oi += r.indices.length;
     }
@@ -259,7 +304,7 @@ export class TerrainRenderer {
     mesh.material = this.mat;
     const vd = new BABYLON.VertexData();
     vd.positions = pos; vd.normals = nor; vd.indices = idx; vd.colors = this.colorsFor(w);
-    vd.applyToMesh(mesh, true);
+    vd.applyToMesh(mesh, true); mesh.setVerticesData('dttcA', ra, true, 4); mesh.setVerticesData('dttcB', rb, true, 4);
     mesh.hasVertexAlpha = false;
     mesh.refreshBoundingInfo();
   }

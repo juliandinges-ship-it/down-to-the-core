@@ -11,6 +11,7 @@ import { openSky, underground } from './render/himmel.js';
 import { initMaterials, M, canvasTexture } from './render/materials.js';
 import { setWearQuality } from './render/wear.js';
 import { loadBarrowModels } from './render/models.js';
+import { makeMotes } from './render/staub.js';
 import { loadHands } from './render/hand.js';
 import { loadModelLibrary } from './render/library.js';
 import { Logistics, loadSum, LOGI, RAEUMER, BECHER_PICK, ports, capOf } from './game/logistics.js';
@@ -200,7 +201,8 @@ async function buildGame(state) {
   // dug world: compact pages (new saves) plus any single strikes recorded since (old saves: all of them)
   if (state.vox) { grid.importPages(state.vox); delete state.vox; }
   for (const d of state.digs) { if (d.c) carve(grid, d); else if (d.sh) grid.shaft(...d.sh); else if (d.rm) grid.room(d.rm); else grid.dig(d[0], d[1], d[2], d[3], d[4]); }
-  const terrain = new TerrainRenderer(scene, grid, gen, shadow, settings.quality === 'niedrig');
+  const RICH = settings.quality === 'hoch' || settings.quality === 'ultra'; // moisture, dust and lamp glow in the mine
+  const terrain = new TerrainRenderer(scene, grid, gen, shadow, settings.quality === 'niedrig', RICH);
   terrain.buildAll();
   setLoading('Gebäude …', 0.55); await nextFrame();
   const lights = [];
@@ -358,6 +360,7 @@ async function buildGame(state) {
   // 0.5.112: crumbs that fall off the tipped shovel into the barrow / bucket, and sand that trickles down the walls of the hole
   const spill = mkPS('spill', 120, { minSize: 0.025, maxSize: 0.06, minLifeTime: 0.3, maxLifeTime: 0.6, gravity: V3(0, -9.8, 0), direction1: V3(-0.25, -0.2, -0.25), direction2: V3(0.25, 0.1, 0.25), minEmitPower: 0.2, maxEmitPower: 0.6, minEmitBox: V3(-0.1, 0, -0.1), maxEmitBox: V3(0.1, 0, 0.1) });
   const trickle = mkPS('trickle', 100, { minSize: 0.02, maxSize: 0.05, minLifeTime: 0.5, maxLifeTime: 1.1, gravity: V3(0, -2.2, 0), direction1: V3(-0.15, -0.5, -0.15), direction2: V3(0.15, -0.1, 0.15), minEmitPower: 0.05, maxEmitPower: 0.2, minEmitBox: V3(-0.3, 0, -0.3), maxEmitBox: V3(0.3, 0.05, 0.3) });
+  const motes = RICH ? makeMotes(scene, dotTex) : null; // dust that drifts in the lamp light
   let trickleT = 0, spillAt = null, spillT = -1, spillMat = 'erde';
   // heaps on the belts in the colour of what they carry (one shared material per raw material)
   const lumpMats = {};
@@ -697,7 +700,7 @@ async function buildGame(state) {
   addEventListener('keydown', escHandler);
 
   // loop state
-  let perf = null, underNow = 0, lookNow = lookAt(1, 0, 0);
+  let perf = null, underNow = 0, deepNow = 0, lookNow = lookAt(1, 0, 0);
   if (DEV) { try { perf = new BABYLON.SceneInstrumentation(scene); perf.captureFrameTime = true; perf.captureRenderTime = true; perf.captureActiveMeshesEvaluationTime = true; } catch (e) { perf = null; } }
   let time = 0, hudT = 0, fpsT = 0, saveT = 0, stepAcc = 0, regenDelay = 0, envT = 0, lastDay = -1, scaleT = 0, scaleKey = '', boardSeen = '', aim = null, failT = 0;
   const ctx = {
@@ -1382,7 +1385,9 @@ async function buildGame(state) {
     if (depth < 0.8) skyT = 0; else if ((skyT -= dt) <= 0) { skyT = 0.5; skySeen = openSky(grid, ctrl.x, ctrl.y + 1.6, ctrl.z); }
     skyNow += ((depth < 0.8 ? 1 : skySeen) - skyNow) * Math.min(1, dt * 2);
     const under = underground(smooth(0.8, 3.5, depth), skyNow);
-    underNow = under; // (the look of the next picture)
+    underNow = under; deepNow = smooth(14, 40, depth); // (the look of the next picture)
+    if (terrain.plugin) terrain.plugin.air = RICH ? under : 0;
+    if (motes) motes.update(under, cp, headLamp.intensity > 0 || (terrain.plugin && (terrain.plugin.lamps || []).some((l) => Math.hypot(l.x - cp.x, l.y - cp.y, l.z - cp.z) < 9)));
     const lampOn = under > 0.05 || dayF < 0.35;
     // head lamp: bought in the shop, switched with F (no free automatic light any more)
     darkNow = lampOn;
@@ -1450,7 +1455,7 @@ async function buildGame(state) {
     if (el > -0.04) { sun.direction = sunDir.scale(-1); sun.diffuse.set(1, 0.93 - low * 0.33, 0.82 - low * 0.5); sun.intensity = 3.3 * smooth(-0.04, 0.2, el); }
     else { sun.direction = V3(-sunDir.x, sunDir.y, -sunDir.z).normalize(); sun.diffuse.set(0.55, 0.65, 0.95); sun.intensity = 0.22 * smooth(0.04, 0.3, -el); }
     sun.position = sun.direction.scale(-250);
-    const lk = lookNow = lookAt(day, low, under), fc = lk.fog; sun.intensity *= lk.sun; sun.diffuse.g *= lk.sunG; sun.diffuse.b *= lk.sunB;
+    const lk = lookNow = lookAt(day, low, under, LOOK, deepNow, RICH), fc = lk.fog; scene.fogDensity = lk.fogDensity; sun.intensity *= lk.sun; sun.diffuse.g *= lk.sunG; sun.diffuse.b *= lk.sunB;
     if (pipeline && pipeline.imageProcessing) { const ip = pipeline.imageProcessing; if (Math.abs(ip.exposure - lk.exposure) > 0.002) ip.exposure = lk.exposure; if (Math.abs(ip.contrast - lk.contrast) > 0.002) ip.contrast = lk.contrast; if (ip.colorCurves && Math.abs(ip.colorCurves.globalSaturation - lk.saturation) > 0.2) ip.colorCurves.globalSaturation = lk.saturation; }
     scene.fogColor.set(fc[0], fc[1], fc[2]); scene.clearColor.set(fc[0], fc[1], fc[2], 1);
     if (skyMat) { skyMat.sunPosition = sunDir.scale(1000); skyMat.luminance = 0.12 + day * 0.9; }

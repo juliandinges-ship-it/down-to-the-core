@@ -318,7 +318,7 @@ export function meshChunk(g, a, b, c, weightFn) {
   if (!pos0 || !neg0) return null; // all solid or all air
   const D = (i, j, k) => blk[(i - ci0) + bx * ((j - cj0) + by * (k - ck0))];
   const vmap = new Int32Array(sx * sy * sz).fill(-1);
-  const pos = [], nor = [], col = [];
+  const pos = [], nor = [], col = [], roc = [];
   const cd = new Float32Array(8);
   for (let k = ck0; k <= ck1; k++) for (let j = cj0; j <= cj1; j++) for (let i = ci0; i <= ci1; i++) {
     let mask = 0;
@@ -342,7 +342,7 @@ export function meshChunk(g, a, b, c, weightFn) {
     vmap[(i - ci0) + sx * ((j - cj0) + sy * (k - ck0))] = pos.length / 3;
     pos.push(wx, wy, wz); nor.push(nn[0], nn[1], nn[2]);
     const w = weightFn(wx, wy, wz, nn[0], nn[1], nn[2], g.heightAt(wx, wz));
-    col.push(w[0], w[1], w[2], w[3]);
+    col.push(w[0], w[1], w[2], w[3]); for (let q = 4; q < 12; q++) roc.push(w[q] || 0);
   }
   if (pos.length === 0) return null;
   const idx = [];
@@ -359,7 +359,7 @@ export function meshChunk(g, a, b, c, weightFn) {
   }
   if (idx.length === 0) return null;
   return {
-    positions: new Float32Array(pos), normals: new Float32Array(nor), weights: new Float32Array(col),
+    positions: new Float32Array(pos), normals: new Float32Array(nor), weights: new Float32Array(col), rock: new Float32Array(roc),
     indices: pos.length / 3 > 65535 ? new Uint32Array(idx) : new Uint16Array(idx),
   };
 }
