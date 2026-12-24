@@ -1,4 +1,5 @@
 // DOM user interface: HUD, panels (shop, buyer), menus, toasts.
+import { slotView } from '../game/inventar.js';
 import { SOHLEN, SCHACHT, stopsOf, cageY } from '../game/schacht.js';
 import { t, tn, setLang, getLang } from './i18n.js';
 import { icon } from './icons.js';
@@ -79,12 +80,13 @@ export class UI {
         <div class="crosshair"><span></span></div>
         <div id="target"></div>
         <div id="warecard" class="hidden"></div>
+        <div id="infocard" class="hidden"></div>
         <div class="hud-low">
           <div id="prompt" class="hidden"></div>
           <div class="hud-mid">
             <div id="buildbar" class="hidden"></div>
             <div class="hud-bottom">
-              <div class="toolcard"><div class="ticon"></div><div><div class="tname"></div><div class="tsub"></div></div></div>
+              <div class="toolcard"><div class="bag5"></div><div class="tline"><span class="tname"></span><span class="tsub"></span></div></div>
               <div class="bars">
                 <div class="bar carry"><label></label><div><i></i></div></div>
                 <div class="bar stamina"><label></label><div><i></i></div></div>
@@ -113,13 +115,52 @@ export class UI {
     $('.clock', this.hud).innerHTML = `<b>${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}</b> · ${t('day')} ${d.day}`;
     $('.depth', this.hud).textContent = `${t('depth')} ${d.depth.toFixed(1).replace('.', getLang() === 'de' ? ',' : '.')} m${d.region ? ' · ' + d.region : ''}`;
     this.coreProgress(d.maxDepth);
-    if (this._tool !== d.tool.id) { this._tool = d.tool.id; $('.ticon', this.hud).innerHTML = icon(d.tool.id); $('.tname', this.hud).textContent = tn(d.tool.name); }
+    $('.tname', this.hud).textContent = tn(d.tool.name); this.slotBar(d.slots || []);
     $('.tsub', this.hud).textContent = `${tn(d.container.name)} · ${d.tool.kg.toLocaleString(getLang() === 'de' ? 'de-DE' : 'en-US')} ${t('perDig')}`;
     const bar = (cls, label, v, max, txt) => { const b = $('.bar.' + cls, this.hud); $('label', b).textContent = `${label} ${txt}`; $('i', b).style.width = Math.max(0, Math.min(100, v / max * 100)) + '%'; };
     bar('carry', t('carry'), d.carried, d.capacity, `${kg(d.carried)} / ${kg(d.capacity)}`);
     bar('stamina', t('stamina'), d.stamina, d.maxStamina, '');
     bar('health', t('health'), d.health, 100, '');
     $('.bar.carry', this.hud).classList.toggle('full', d.carried >= d.capacity - 0.001);
+  }
+
+  // the five places at the bottom (0.5.277): number, picture, what is in your hands is framed, buckets show how full they are
+  slotHtml(v, i) { return `<b>${i + 1}</b>${v ? icon(v.id) : ''}${v && v.bucket ? `<i><u style="width:${Math.round(Math.min(1, v.kg / v.cap) * 100)}%"></u></i>` : ''}`; }
+  slotBar(L) {
+    const key = L.map((v) => (v ? v.id + (v.on ? '!' : '') + (v.bucket ? Math.round(v.kg / v.cap * 20) : '') : '-')).join(); if (key === this._slots) return; this._slots = key;
+    $('.bag5', this.hud).innerHTML = L.map((v, i) => `<div class="slot${v ? (v.on ? ' on' : '') : ' empty'}">${this.slotHtml(v, i)}</div>`).join('');
+  }
+  // inventory (0.5.277): swap places, put things down, the tool chest at the shop. api = { chest(): near it?, do(cmd), drop(slot) }
+  openBag(game, api, onClose) {
+    const de = getLang() === 'de', L = (a, b) => (de ? a : b), s = game.s, nm = (v) => tn((v.bucket ? CONTAINERS : TOOLS).find((x) => x.id === v.id).name); let sel = -1;
+    const pick = (i) => { if (sel >= 0 && sel !== i) { const a = sel; sel = -1; api.do({ type: 'swapSlots', a, b: i }); } else { sel = sel === i ? -1 : s.slots[i] ? i : -1; this.refresh(); } };
+    const keyH = (e) => { if (!this.panel || this.panel.kind !== 'bag') return; const d = /^(?:Digit|Numpad)([1-5])$/.exec(e.code); if (d) { e.preventDefault(); pick(+d[1] - 1); } };
+    addEventListener('keydown', keyH, true);
+    this.openPanel('bag', L('Inventar', 'Inventory'), L('Klick auf einen Platz und dann auf einen zweiten: Die beiden tauschen. Das geht auch mit den Tasten 1–5.', 'Click a place, then a second one: the two swap. Keys 1–5 work too.'), (b) => {
+      const V = s.slots.map((_, i) => slotView(s, i)); if (sel >= 0 && !V[sel]) sel = -1;
+      const row = h('div', 'bagrow');
+      V.forEach((v, i) => {
+        const el = h('button', 'slot big' + (v ? (v.on ? ' on' : '') : ' empty') + (i === sel ? ' sel' : ''), `${this.slotHtml(v, i)}<span>${v ? nm(v) : L('frei', 'free')}${v && v.bucket ? `<br>${kg(v.kg)} / ${kg(v.cap)}` : ''}</span>`);
+        el.onclick = () => pick(i); row.appendChild(el);
+      });
+      b.appendChild(row);
+      const near = api.chest(), v = V[sel], acts = h('div', 'bagacts');
+      if (v) {
+        const add = (txt, fn, cls = '') => { const x = h('button', 'buy' + cls, txt); x.onclick = fn; acts.appendChild(x); };
+        if (!v.on) add(L('In die Hand nehmen', 'Take in hand'), () => api.do({ type: 'slot', i: sel, keep: true }));
+        add(L('Ablegen', 'Put down'), () => { const q = s.slots[sel]; sel = -1; api.drop(q); }, ' ghost');
+        if (near && !v.bucket) add(L('In die Werkzeugkiste', 'Into the tool chest'), () => { sel = -1; api.do({ type: 'storeTool', id: v.id }); }, ' ghost');
+      } else acts.appendChild(h('div', 'hint', tn({ de: 'Abgelegtes bleibt in der Welt liegen, {k:container} hebt es wieder auf.', en: 'What you put down stays in the world, {k:container} picks it up again.' })));
+      b.appendChild(acts);
+      const chip = (id, txt, act) => { const c = h('div', 'schip', `<span class="ico">${icon(id)}</span>${tn(TOOLS.find((x) => x.id === id).name)}${txt ? ` <span class="lvl">${txt}</span>` : ''}`); if (near) { const x = h('button', 'buy sm', act); x.onclick = () => { const i = sel >= 0 && !V[sel].bucket ? sel : undefined; sel = -1; api.do({ type: 'packTool', id, i }); }; c.appendChild(x); } return c; };
+      b.appendChild(h('div', 'shopsec', `<span>${L('Werkzeugkiste im Minenbedarf', 'Tool chest at the mining supply')}</span><i></i>`));
+      const ow = h('div', 'shopowned');
+      for (const id of s.chest) ow.appendChild(chip(id, '', L('Einpacken', 'Pack')));
+      for (const l of s.lying) ow.appendChild(chip(l.id, L('liegt draußen', 'lying outside'), L('Zurückholen', 'Bring back')));
+      if (!s.chest.length && !s.lying.length) ow.appendChild(h('div', 'shopnone', L('Die Kiste ist leer.', 'The chest is empty.')));
+      b.appendChild(ow);
+      b.appendChild(h('div', 'hint', near ? L('Sind alle Plätze voll, tauschst du mit dem ausgewählten Platz, sonst mit einem Werkzeug derselben Art.', 'If all places are taken, it swaps with the selected place, otherwise with a tool of the same kind.') : L('Einpacken und zurückholen kannst du am Minenbedarf.', 'You can pack and bring back tools at the mining supply.')));
+    }, () => { removeEventListener('keydown', keyH, true); onClose && onClose(); });
   }
 
   // progress bar towards the earth's core (shows after the first metres of depth; best depth reached counts)
@@ -148,10 +189,14 @@ export class UI {
   target(text, ok) { const e = $('#target', this.hud); e.textContent = text || ''; e.className = ok === false ? 'bad' : ''; $('.crosshair', this.hud).classList.toggle('active', ok === true); }
   // prompt(text) or prompt([[key, text], ...])
   prompt(p) {
-    const e = $('#prompt', this.hud);
-    const items = !p ? [] : Array.isArray(p) ? p.filter(Boolean) : [['E', p]];
-    e.classList.toggle('hidden', !items.length);
-    if (items.length) e.innerHTML = items.map(([k, x]) => `<span><kbd>${k}</kbd> ${x}</span>`).join('<span class="sep"></span>');
+    const e = $('#prompt', this.hud), items = !p ? [] : Array.isArray(p) ? p.filter(Boolean) : [['E', p]];
+    const html = items.map(([k, x]) => `<div><kbd>${k}</kbd><span>${x}</span></div>`).join(''); if (html === this._prHtml) return; this._prHtml = html;
+    e.classList.toggle('hidden', !items.length); if (items.length) e.innerHTML = html;
+  }
+  // card on the right: what the thing in front of you is doing (0.5.277), see anzeige.js
+  infoCard(cards) {
+    const e = $('#infocard', this.hud), html = (cards || []).map((c) => `<div class="ic">${c.name ? `<b>${c.name}</b>` : ''}${c.lines.map((l) => `<p${l.warn ? ' class="warn"' : ''}>${l.warn ? '⚠ ' : ''}${l.t}</p>${l.fill === null ? '' : `<i><u style="width:${Math.round(l.fill * 100)}%"></u></i>`}`).join('')}</div>`).join('');
+    if (html === this._icHtml) return; this._icHtml = html; e.classList.toggle('hidden', !html); e.innerHTML = html;
   }
   // 0.5.185: the bar is rewritten only when its text changed (it used to be rebuilt, icons included, every frame)
   buildbar(html) { const e = $('#buildbar', this.hud); e.classList.toggle('hidden', !html); if (html && html !== this._bbHtml) { e.innerHTML = html; this._bbHtml = html; } else if (!html) this._bbHtml = null; }
@@ -270,7 +315,7 @@ export class UI {
       if (tab === 'tools') {
         for (const it of TOOLS) {
           const eff = it.sucks ? `⚡ ${it.kw} kW · ${L('saugt Haufen auf', 'takes up heaps')}: ${num(LOOSE.scoopKg * it.kg / (it.interval * LOOSE.scoopInterval), 0)} kg/s · ${L('Reichweite', 'reach')} ${num(it.reach, 1)} m` : `${it.power ? '⚡ ' + (it.kw || 5) + ' kW · ' : ''}${num(it.kg, 1)} kg ${L('pro Schlag', 'per strike')} · ${L('Härte', 'hardness')} ${it.hard} · ${L('Reichweite', 'reach')} ${num(it.reach, 1)} m`;
-          if (s.tools.includes(it.id)) owned.push({ id: it.id, name: tn(it.name), act: s.tool === it.id ? null : () => act({ type: 'equip', id: it.id }), actTxt: s.tool === it.id ? t('equipped') : t('equip') });
+          if (s.tools.includes(it.id)) owned.push({ id: it.id, name: tn(it.name), act: s.tool === it.id ? null : () => act({ type: s.slots.some((q) => q && q.t === it.id) || it.id === 'haende' ? 'equip' : 'packTool', id: it.id }), actTxt: s.tool === it.id ? t('equipped') : s.slots.some((q) => q && q.t === it.id) || it.id === 'haende' ? t('equip') : L('Einpacken', 'Pack') });
           else buy.push({ id: it.id, name: tn(it.name), eff, desc: eff, price: it.price, onBuy: () => act({ type: 'buyTool', id: it.id }) });
         }
         // upgrades of owned tools (0.5.109): +10 % yield and −5 % pause per level, 3 levels
@@ -284,8 +329,8 @@ export class UI {
         }
       } else if (tab === 'transport') {
         for (const it of CONTAINERS) {
-          if (s.containers.includes(it.id)) owned.push({ id: it.id, name: tn(it.name) });
-          else buy.push({ id: it.id, name: tn(it.name), eff: `${L('fasst', 'holds')} ${kg(it.cap)}`, desc: L('Größere Schubkarren tragen mehr, sind aber langsamer. Abstellen und aufnehmen mit G.', 'Bigger wheelbarrows carry more but are slower. Put down and pick up with G.'), price: it.price, onBuy: () => act({ type: 'buyContainer', id: it.id }) });
+          const have = s.conts.filter((c) => c.id === it.id).length; if (it.id === 'haende' || (it.barrow && s.containers.includes(it.id))) owned.push({ id: it.id, name: tn(it.name) });
+          else buy.push({ stock: have ? `${L('Besitz', 'Owned')}: ${have}` : '', id: it.id, name: tn(it.name), eff: `${L('fasst', 'holds')} ${kg(it.cap)}`, desc: L('Größere Schubkarren tragen mehr, sind aber langsamer. Abstellen und aufnehmen mit G.', 'Bigger wheelbarrows carry more but are slower. Put down and pick up with G.'), price: it.price, onBuy: () => act({ type: 'buyContainer', id: it.id }) });
         }
       } else if (cat && tab !== 'upgrades') {
         const grp = BUILD_GROUPS.find((g) => g.id === tab);

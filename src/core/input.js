@@ -2,10 +2,10 @@
 export const DEFAULT_BINDINGS = {
   forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', sprint: 'ShiftLeft', jump: 'Space', crouch: 'KeyC',
   interact: 'KeyE', action2: 'KeyQ', container: 'KeyG', lamp: 'KeyF', build: 'KeyB', rotate: 'KeyR', pickup: 'KeyX',
-  inventory: 'Tab', map: 'KeyM', geologist: 'KeyV', move: 'KeyT', handbook: 'KeyH', view: 'KeyP', fps: 'F3',
+  inventory: 'Tab', map: 'KeyM', geologist: 'KeyV', move: 'KeyT', handbook: 'KeyH', view: 'KeyP', bag: 'KeyI', fps: 'F3',
 };
 // order + groups for the settings menu (fps stays on F3)
-export const BINDING_ORDER = ['forward', 'back', 'left', 'right', 'sprint', 'jump', 'crouch', 'interact', 'action2', 'container', 'lamp', 'build', 'rotate', 'pickup', 'move', 'inventory', 'map', 'geologist', 'handbook', 'view'];
+export const BINDING_ORDER = ['forward', 'back', 'left', 'right', 'sprint', 'jump', 'crouch', 'interact', 'action2', 'container', 'lamp', 'build', 'rotate', 'pickup', 'move', 'bag', 'inventory', 'map', 'geologist', 'handbook', 'view'];
 // controller bindings (0.5.118): action -> button index of the standard layout; Back (8) and Start (9) stay fixed (chord key / pause)
 export const PAD_DEFAULT = { jump: 0, crouch: 1, interact: 2, container: 3, toolPrev: 4, toolNext: 5, action2: 6, primary: 7, sprint: 10, map: 11, lamp: 12, pickup: 13, build: 14, rotate: 15 };
 export const PAD_ORDER = ['primary', 'action2', 'jump', 'crouch', 'interact', 'container', 'toolPrev', 'toolNext', 'sprint', 'map', 'lamp', 'pickup', 'build', 'rotate'];

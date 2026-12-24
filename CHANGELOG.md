@@ -27,6 +27,15 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.277 – Inventar mit fünf Plätzen, Tasten und Angaben getrennt
+- **Inventar:** Du trägst fünf Dinge bei dir. Käufe gehen auf den nächsten freien Platz, **1–5** nimmt sie in die Hand (dieselbe Taste noch einmal: weglegen), das Mausrad geht nur noch durch Werkzeuge, die du dabeihast
+- **Plätze tauschen** im neuen Fenster „Inventar“ (Taste **I**, änderbar): einen Platz anklicken, dann den zweiten
+- **Eimer in jeder Kombination:** Eimer gibt es beliebig oft, auch mehrere gleichzeitig am Gürtel. Ist einer voll, kommt beim Graben der nächste an die Reihe, beim Ausleeren ebenso. Volle Eimer am Gürtel bremsen ein wenig
+- **Ablegen:** **G** legt das Werkzeug aus der Hand auf den Boden, dort bleibt es liegen. Sind alle Plätze voll, wartet Neues in der **Werkzeugkiste am Minenbedarf**; dort holst du auch Abgelegtes zurück
+- **Anzeigen getrennt:** Unten links stehen nur noch Tasten, rechts zeigt eine Karte Name, Füllstand und Warnungen des Geräts
+- **Förderband, Teiler und Zusammenführer** zeigen keinen Füllstand mehr, nur noch, wenn etwas nicht stimmt
+- Alte Spielstände: Eimer und das beste Werkzeug jeder Art sind dabei, der Rest liegt in der Kiste
+
 ### 0.5.276 – Anzeigen am unteren Rand
 - **Fehler behoben:** Hinweis, Bauleiste, Werkzeug, Balken und FPS-Anzeige am unteren Rand überdecken sich nicht mehr, auch in kleinen Fenstern. Unter 1200 Pixel Breite stehen Hinweis und FPS über dem Werkzeug. Neuer Browser-Test `smoke_anzeige.py`
 

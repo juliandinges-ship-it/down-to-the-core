@@ -124,7 +124,7 @@ function botDig(dt) {
   if (Y0 - y > 60 + 20 * (game.s.day - 1)) { if (bot.mode === 'shaft') { bot.mode = 'gallery'; bot.hits = 0; bot.dir = pick([[1, 0], [-1, 0], [0, 1], [0, -1]]); bot.depth -= 1.1; } else newShaft(); return; }
   // seit 0.5.206: harter Fels wird nur gelöst (Haufen), dann mit Schaufel/Spaten aufgenommen – der Bot arbeitet in Runden
   const st = game.s, owned = TOOLS.filter((t) => st.tools.includes(t.id)), best = (pred) => owned.filter(pred).sort((a, b) => b.kg - a.kg)[0];
-  const swap = (t) => { if (t && st.tool !== t.id) { game.dispatch({ type: 'equip', id: t.id }); bot.swUntil = tSim + 0.8; return true; } return false; };
+  const swap = (t) => { if (t && st.tool !== t.id) { if (!game.dispatch({ type: 'equip', id: t.id }).ok) game.dispatch({ type: 'packTool', id: t.id }); bot.swUntil = tSim + 0.8; return true; } return false; };
   if (tSim < (bot.swUntil || 0)) return;
   const near = st.heaps.filter((q) => Math.hypot(q.x - x, q.z - z, (q.y - y) * 0.7) < 6);
   const nearKg = near.reduce((a, q) => a + loadSum(q.load), 0);

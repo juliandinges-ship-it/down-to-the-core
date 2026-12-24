@@ -1,5 +1,5 @@
 // Standing containers (buckets, wheelbarrow) as real objects in the world.
-import { buildBucket, setBucketFill, buildWheelbarrow, setBarrowFill } from '../render/models.js';
+import { buildTool, buildBucket, setBucketFill, buildWheelbarrow, setBarrowFill } from '../render/models.js';
 import { CONTAINERS, MATERIALS } from '../data/catalog.js';
 import { M } from '../render/materials.js';
 
@@ -80,3 +80,25 @@ export class ContainerViews {
   }
   near(x, z, r) { return this.game.s.conts.filter((c) => c.where === 'world' && Math.hypot(c.x - x, c.z - z) < r).map((c) => c.uid); }
 }
+
+// tools you put down somewhere (0.5.277): they lie flat on the ground and sink with it when it is dug away
+export class ToolViews {
+  constructor(scene, conts, game) { this.scene = scene; this.conts = conts; this.game = game; this.views = new Map(); this.t = 0; }
+  update(dt) {
+    const L = this.game.s.lying || [], alive = new Set(); this.t -= dt; const sink = this.t <= 0; if (sink) this.t = 0.5;
+    for (const l of L) {
+      alive.add(l.id);
+      let r = this.views.get(l.id); if (!r) { r = buildTool(l.id, this.scene, 'lying'); this.views.set(l.id, r); }
+      if (sink) { const y = this.conts.groundY(l.x, l.y, l.z); if (y < l.y - 0.02) l.y = Math.round(y * 1000) / 1000; }
+      const k = LIE[l.id] || 0.06;
+      r.position.set(l.x - Math.sin(l.yaw) * 0.4, l.y + k, l.z - Math.cos(l.yaw) * 0.4); r.rotation.set(-Math.PI / 2, l.yaw, 0);
+    }
+    for (const [id, r] of this.views) if (!alive.has(id)) { r.dispose(false, false); this.views.delete(id); }
+  }
+  nearest(px, py, pz, maxD) {
+    let best = null, bd = maxD;
+    for (const l of this.game.s.lying || []) { const d = Math.hypot(l.x - px, l.z - pz); if (d < bd && Math.abs(l.y - py) < 1.6) { bd = d; best = l; } }
+    return best ? { id: best.id, d: bd } : null;
+  }
+}
+const LIE = { presslufthammer: 0.08, bohrmaschine: 0.1, bohrer_profi: 0.12, bohrer_industrie: 0.14, thermobohrer: 0.15, sauger: 0.12, sauger_industrie: 0.15 };   // height of the grip above the ground

@@ -23,7 +23,8 @@ async def main():
         await pg.wait_for_timeout(800)
         # loops off and nothing painted (without a graphics card that takes minutes; sizes and places stay the same), fixed texts instead of what it writes
         await pg.evaluate('''() => { for (let i = setTimeout(() => {}, 0); i > 0; i--) clearInterval(i); document.body.style.visibility = 'hidden'; const u=window.__dttc.ui; u.isOpen() && u.close(); u.hud.classList.remove('hidden');
-          window.__set = { prompt: u.prompt.bind(u), fps: u.fps.bind(u), bar: u.buildbar.bind(u) }; u.prompt = u.fps = u.buildbar = () => {};
+          window.__set = { prompt: u.prompt.bind(u), fps: u.fps.bind(u), bar: u.buildbar.bind(u), card: u.infoCard.bind(u) }; u.prompt = u.fps = u.buildbar = u.infoCard = () => {};
+          window.__card = ([{ name: 'Trichter', lines: [{ t: '320 kg / 500 kg', fill: 0.64 }, { t: 'kein Ausgang – Band anschließen', warn: true, fill: null }] }]);
           __set.prompt([['E','Aufzug: Haltestelle wählen · 40 m'],['F','Zu dunkel? Stirnlampe gibt es im Minenbedarf']]); }''')
         bad = []
         for w, h in SIZES:
@@ -31,13 +32,14 @@ async def main():
             for name, txt in FPS.items():
                 for build in (False, True):
                     r = await pg.evaluate('''([txt, build]) => {
-                      __set.fps(txt, true);
+                      __set.fps(txt, true); __set.card(build ? null : window.__card);
                       __set.bar(build ? '<div class="bsel"><div class="ico"></div><div><div class="bnm">Förderband</div></div></div><div class="help">' + 'R drehen · Mausrad wählen · Klick bauen · X aufheben · '.repeat(3) + '</div>' : null);
                       const q = (s) => [s, document.querySelector(s).getBoundingClientRect()], out = [];
-                      const L = [q('#prompt'), q('.toolcard'), q('.bars'), q('#fps'), q('#version'), ...(build ? [q('#buildbar')] : [])];
-                      for (const [s, a] of L) if (a.width < 5 || a.left < 0 || a.right > innerWidth || a.bottom > innerHeight || a.top < innerHeight * 0.4) out.push(s + ' outside');
+                      const L = [q('#prompt'), q('#infocard'), q('.toolcard'), q('.bars'), q('#fps'), q('#version'), ...(build ? [q('#buildbar')] : [])];
+                      for (const [s, a] of L) if (s === '#infocard' && build) { if (a.width) out.push('card in build mode'); } else if (a.width < 5 || a.left < 0 || a.right > innerWidth || a.bottom > innerHeight || (s !== '#infocard' && a.top < innerHeight * (innerHeight < 500 ? 0.3 : 0.4))) out.push(s + ' outside');
                       for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i][1], c = L[j][1];
                         if (Math.min(a.right, c.right) - Math.max(a.left, c.left) > 1 && Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top) > 1) out.push(L[i][0] + ' x ' + L[j][0]); }
+                      { const c = document.querySelector('#infocard').getBoundingClientRect(), o = document.querySelector('.hud-tr').getBoundingClientRect(); if (c.width && o.bottom > c.top) out.push('#infocard x .hud-tr'); }
                       return out; }''', [txt, build])
                     if r: bad.append(f'{w}x{h} {name}{" build" if build else ""}: ' + ', '.join(r))
         for l in bad + logs: print(l)

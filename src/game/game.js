@@ -6,6 +6,7 @@ import { linkOk } from './netz.js';
 import { cableAt } from './kabel.js';
 import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, beltMetres, skillPrice, TOOL_UP, toolUpPrice, LOOSE, toolScoops, looseFactor } from '../data/catalog.js';
 import { LAYOUT } from '../world/generator.js';
+import { syncSlots, firstSlots, slotOfTool, slotOfCont, freeSlot, familyOf, isBucket, SLOTS } from './inventar.js';
 import { PERKS, shardsFor, isUpgradeGear, afterOk, boreDepth, COAL_SACK, itemPrice, sellBack, rises } from '../data/catalog.js';
 import { ACHIEVEMENTS } from '../data/achievements.js';
 import { WERT, WERT_RATE, FINDS, FIND_RATE, RARITY, findById } from '../data/fundstuecke.js';
@@ -43,7 +44,7 @@ export function newState(seed, name) {
     money: 0, day: 1, minute: 8 * 60,
     tools: ['haende'], tool: 'haende', containers: ['haende'], container: null, gear: [],
     items: { leiter: 0, baustrahler: 0 }, placed: [], metres: 1, // belts and tracks are counted in metres
-    conts: [], held: null, nextUid: 1, toolUp: {},   // container instances: { uid, id, where: 'hand'|'world', x,y,z,yaw, load }
+    conts: [], held: null, nextUid: 1, toolUp: {},   // container instances: { uid, id, where: 'hand'|'belt'|'world', x,y,z,yaw, load }
     skills: { kraft: 0, ausdauer: 0, tragkraft: 0, laufen: 0, handel: 0, grabtempo: 0, zaehigkeit: 0, erzgespuer: 0, technik: 0, geologe: 0 },
     carry: {}, stamina: 100, health: 100,
     digs: [], shafts: [], stats: { dugKg: 0, soldKg: 0, earned: 0, maxDepth: 0, beltPit: 0, beltKg: 0 },
@@ -51,6 +52,7 @@ export function newState(seed, name) {
     pos: null, yaw: 0, created: Date.now(),
     meta: { shards: 0, runs: 1, perks: {}, best: { depth: 0, earned: 0 }, ach: {}, finds: {}, wert: {} },   // survives a restart with bonus
     bays: {}, bayMats: [...BAY_START], orders: [], orderDay: 0, nextOrder: 1, known: {},   // known: building pieces ever owned
+    slots: Array(SLOTS).fill(null), chest: [], lying: [],   // the five places, the tool chest at the shop, tools lying about (0.5.277, see inventar.js)
     heaps: [], nextHeap: 1,   // heaps on the ground (what a removed piece carried), see haufen.js
   };
 }
@@ -88,6 +90,7 @@ export function applyPerks(n) {
   const v = P.vorraete || 0;
   if (v) { n.items.leiter += 10 * v; n.items.grubenlampe = (n.items.grubenlampe || 0) + 4 * v; }
   if (n.tools.includes('spitzhacke')) n.gear.push('taschenlampe');
+  syncSlots(n);
 }
 
 // Fill in fields added in later versions (old saves stay loadable).
@@ -102,6 +105,7 @@ const GOALS_V4 = ['dig2', 'sell1', 'upgrade1', 'skill1', 'bucket2', 'trowel', 's
 const GOALS_V5 = ['dig2', 'sell1', 'upgrade1', 'skill1', 'bucket2', 'trowel', 'sold200', 'sold500', 'barrow', 'build1', 'belt', 'belt1000', 'pick', 'lift', 'depth35', 'depth80', 'power', 'hopper', 'hammer', 'motor', 'depth150', 'srad', 'winch', 'pump', 'depth250', 'furnace', 'crusher', 'tbm', 'sole', 'depth450', 'head2', 'depth1000', 'head3', 'depth2000', 'head4', 'core']; // order of 0.5.273
 export function normalizeState(s) {
   const goalsOld = (s.goalVer || 0) < 6;      // saved before the last goals rework (0.5.203: version 2, 0.5.249: version 3, 0.5.253: version 4, 0.5.273: version 5, 0.5.274: version 6)
+  const slotsOld = s.slots === undefined;     // saved before the five places (0.5.277)
   const headsOld = s.heads === undefined;     // saved before the boring heads (0.5.253)
   const goalList = { 2: GOALS_V2, 3: GOALS_V3, 4: GOALS_V4, 5: GOALS_V5 }[s.goalVer], goalWas = goalList ? goalList.slice(0, s.goal || 0).concat(s.goalDone || []) : [];
   if (goalWas.includes('barrow')) goalWas.push('sold500'); if (goalWas.includes('sieve')) goalWas.push('hopper'); if (goalWas.includes('power')) goalWas.push('pickplus'); // new in 0.5.273 / 0.5.274, in places already passed
@@ -166,6 +170,7 @@ export function normalizeState(s) {
       s.conts.push({ uid: s.nextUid++, id, where: 'world', x: D.x + 1.6 + i * 1.1, y: null, z: D.z + 1.2, yaw: 0, load: {} }); i++;
     }
   }
+  if (slotsOld) firstSlots(s); else syncSlots(s);
   return s;
 }
 
@@ -197,6 +202,17 @@ export class Game {
   isBarrow(c) { return !!c && !!(CONTAINERS.find((x) => x.id === c.id) || {}).barrow; }
   barrowSpeed() { const h = this.held(); const it = h && CONTAINERS.find((x) => x.id === h.id); return it && it.speed ? Math.min(1, it.speed * (1 + 0.03 * this.s.skills.kraft)) : 1; }
   holdingBarrow() { return this.isBarrow(this.held()); }
+  // several buckets with you (0.5.277): is the one in your hand full (room = true) or emptied (room = false), the next one that still has room / something in it takes its place
+  turnBucket(room) {
+    const s = this.s, h = this.held(); if (!isBucket(h) || !s.slots) return false;
+    const ok = (c) => (room ? this.capOf(c) - this.loadOf(c.load) > 0.0005 : this.loadOf(c.load) > 0.001);
+    const at = slotOfCont(s, h.uid); if (at < 0 || ok(h)) return false;
+    for (let k = 1; k < SLOTS; k++) {
+      const q = s.slots[(at + k) % SLOTS], c = q && q.c !== undefined ? s.conts.find((x) => x.uid === q.c) : null;
+      if (c && c.where === 'belt' && ok(c)) { h.where = 'belt'; c.where = 'hand'; s.held = c.uid; this.emit({ type: 'bucketTurned', uid: c.uid }); return true; }
+    }
+    return false;
+  }
   // Where freshly dug material goes: held bucket > nearest standing container (3 m) > hands.
   digTarget(px, py, pz) {
     const h = this.held();
@@ -279,6 +295,7 @@ export class Game {
     const cost = t.stamina * LOOSE.scoopStamina;
     if (s.stamina < cost) return this.fail('tired');
     if (this.underwater) return this.fail('underwater');
+    this.turnBucket(true);
     const tg = this.digTarget(cmd.px ?? h.x, cmd.py ?? h.y, cmd.pz ?? h.z);
     if (tg.blocked) return this.fail(tg.blocked);
     const free = tg.cap - this.loadOf(tg.load);
@@ -584,10 +601,12 @@ export class Game {
   speedMul() { return 1 + 0.05 * this.s.skills.laufen; }
   // a full container slows you down (wheelbarrow up to 25 %, bucket 10 %); carrying skill reduces it
   loadSlow() {
-    const h = this.held(); if (!h) return 1;
+    const h = this.held(), k = Math.max(0, 1 - 0.1 * this.s.skills.tragkraft);
+    let belt = 1; for (const c of this.s.conts) if (c.where === 'belt') belt -= 0.05 * k * Math.min(1, this.loadOf(c.load) / this.capOf(c));   // full buckets on the belt
+    if (!h) return belt;
     const f = Math.min(1, this.loadOf(h.load) / this.capOf(h));
     const base = this.isBarrow(h) ? 0.25 : 0.1;
-    return 1 - base * f * Math.max(0, 1 - 0.1 * this.s.skills.tragkraft);
+    return belt * (1 - base * f * k);
   }
   isOpen() { return this.s.minute >= OPEN_FROM && this.s.minute < OPEN_TO; }
   priceFactor(matId) {
@@ -660,6 +679,7 @@ export class Game {
 
   dispatch(cmd) {
     const r = this._dispatch(cmd);
+    if (r && r.ok && ['dumpInto', 'eimerFill', 'pourCont', 'refuel'].includes(cmd.type) && !cmd.take) this.turnBucket(false);
     if (r && r.ok !== false) this.goalCheck();
     return r;
   }
@@ -691,6 +711,7 @@ export class Game {
           kg = r3(t.kg * f * (1 + 0.12 * s.skills.kraft) * (1 + 0.05 * this.perk('bergmann')) * (1 + TOOL_UP.kgPer * this.toolLvl(t.id)) * sense);
           amount = t.depth * Math.min(LOOSE.hole, Math.sqrt(f / LOOSE.base));
         } else {
+          this.turnBucket(true);
           tg = this.digTarget(cmd.px ?? x, cmd.py ?? y, cmd.pz ?? z);
           if (tg.blocked) return this.fail(tg.blocked);
           const free = tg.cap - this.loadOf(tg.load);
@@ -755,22 +776,29 @@ export class Game {
         const list = cmd.type === 'buyTool' ? TOOLS : CONTAINERS;
         const owned = cmd.type === 'buyTool' ? s.tools : s.containers;
         const it = list.find((t) => t.id === cmd.id);
-        if (!it || owned.includes(it.id)) return this.fail('invalid');
+        const bucket = cmd.type === 'buyContainer' && it && !it.barrow && it.id !== 'haende';   // buckets: as many as you like (0.5.277)
+        if (!it || (owned.includes(it.id) && !bucket)) return this.fail('invalid');
         if (s.money < it.price) return this.fail('money');
         s.money = Math.round((s.money - it.price) * 100) / 100;
-        owned.push(it.id);
-        let swapped = null;
-        if (cmd.type === 'buyTool') s.tool = it.id;
-        else {
+        if (!owned.includes(it.id)) owned.push(it.id);
+        let swapped = null, chest = false, belt = false; syncSlots(s);
+        if (cmd.type === 'buyTool') { if (slotOfTool(s, it.id) >= 0) s.tool = it.id; else chest = true; }   // all five places taken: it waits in the tool chest
+        else if (bucket && this.held() && freeSlot(s) >= 0) {
+          // a free place: the new bucket comes along; a bigger one goes straight into your hand if the old one is empty
+          const h = this.held(), up = isBucket(h) && slotOfCont(s, h.uid) >= 0 && this.capOf(h) < it.cap && this.loadOf(h.load) < 0.01;
+          const c = { uid: s.nextUid++, id: it.id, where: up ? 'hand' : 'belt', x: 0, y: null, z: 0, yaw: 0, load: {} };
+          s.conts.push(c); if (up) { h.where = 'belt'; s.held = c.uid; } belt = true;
+        } else {
           // 0.5.273: an empty smaller bucket in your hand makes room for the bigger one
           const h = this.held(), swap = h && !this.isBarrow(h) && !it.barrow && this.capOf(h) < it.cap && this.loadOf(h.load) < 0.01;
           if (swap) { Object.assign(h, { where: 'world', x: cmd.deliver?.x ?? 0, y: cmd.deliver?.y ?? null, z: cmd.deliver?.z ?? 0, yaw: cmd.deliver?.yaw ?? 0 }); s.held = null; swapped = h.id; }
           const c = { uid: s.nextUid++, id: it.id, where: s.held ? 'world' : 'hand', x: cmd.deliver?.x ?? 0, y: cmd.deliver?.y ?? null, z: cmd.deliver?.z ?? 0, yaw: cmd.deliver?.yaw ?? 0, load: {} };
           s.conts.push(c); if (!s.held) s.held = c.uid;
         }
+        syncSlots(s);
         this.tutorialCheck();
         this.emit({ type: 'bought', id: it.id });
-        return { ok: true, swapped };
+        return { ok: true, swapped, chest, belt };
       }
       case 'buyToolUp': {
         if (!this.isOpen()) return this.fail('closed');
@@ -814,13 +842,14 @@ export class Game {
       case 'dropCont': {
         const h = this.held(); if (!h) return this.fail('invalid');
         Object.assign(h, { where: 'world', x: r3(cmd.x), y: r3(cmd.y), z: r3(cmd.z), yaw: r3(cmd.yaw || 0) });
-        s.held = null; this.emit({ type: 'contDropped', uid: h.uid }); return { ok: true };
+        s.held = null; syncSlots(s); this.emit({ type: 'contDropped', uid: h.uid }); return { ok: true };
       }
       case 'takeCont': {
         const c = s.conts.find((x) => x.uid === cmd.uid && x.where === 'world'); if (!c) return this.fail('invalid');
         const h = this.held();
-        if (h) Object.assign(h, { where: 'world', x: r3(cmd.drop.x), y: r3(cmd.drop.y), z: r3(cmd.drop.z), yaw: r3(cmd.drop.yaw || 0) });
-        c.where = 'hand'; s.held = c.uid; this.emit({ type: 'contTaken', uid: c.uid }); return { ok: true };
+        if (isBucket(h) && slotOfCont(s, h.uid) >= 0) h.where = 'belt';   // it has its place: it stays with you
+        else if (h) Object.assign(h, { where: 'world', x: r3(cmd.drop.x), y: r3(cmd.drop.y), z: r3(cmd.drop.z), yaw: r3(cmd.drop.yaw || 0) });
+        c.where = 'hand'; s.held = c.uid; syncSlots(s); this.emit({ type: 'contTaken', uid: c.uid }); return { ok: true };
       }
       case 'placeMany': {
         // a whole route (tracks / belts): buy what is missing, then place piece by piece
@@ -1085,12 +1114,55 @@ export class Game {
       }
       case 'equip': {
         if (!s.tools.includes(cmd.id)) return this.fail('invalid');
+        syncSlots(s); if (cmd.id !== 'haende' && slotOfTool(s, cmd.id) < 0) return this.fail('notWithYou');
         s.tool = cmd.id; this.emit({ type: 'equip', id: cmd.id }); return { ok: true };
+      }
+      // ---- the five places (0.5.277) ----
+      case 'slot': {
+        // key 1–5: a tool goes into your hand (the same key again: bare hands), a bucket into your left hand or back onto the belt
+        syncSlots(s); const q = s.slots[cmd.i]; if (!q) return this.fail('slotEmpty');
+        if (q.t) { s.tool = s.tool === q.t && !cmd.keep ? 'haende' : q.t; this.emit({ type: 'equip', id: s.tool }); return { ok: true, id: s.tool }; }
+        const h = this.held(), c = s.conts.find((x) => x.uid === q.c);
+        if (h && !isBucket(h)) return this.fail('barrowFirst');
+        if (h === c) { c.where = 'belt'; s.held = null; return { ok: true, stowed: true }; }
+        if (h) { if (slotOfCont(s, h.uid) < 0) return this.fail('handFull'); h.where = 'belt'; }
+        c.where = 'hand'; s.held = c.uid; return { ok: true };
+      }
+      case 'swapSlots': {
+        syncSlots(s); const { a, b } = cmd; if (!(a >= 0 && a < SLOTS && b >= 0 && b < SLOTS)) return this.fail('invalid');
+        [s.slots[a], s.slots[b]] = [s.slots[b], s.slots[a]]; return { ok: true };
+      }
+      case 'dropTool': {
+        syncSlots(s); const id = cmd.id || s.tool; if (id === 'haende' || slotOfTool(s, id) < 0) return this.fail('invalid');
+        s.slots[slotOfTool(s, id)] = null; s.lying.push({ id, x: r3(cmd.x), y: r3(cmd.y), z: r3(cmd.z), yaw: r3(cmd.yaw || 0) });
+        if (s.tool === id) s.tool = 'haende'; this.emit({ type: 'toolDropped', id }); return { ok: true, id };
+      }
+      case 'takeTool': {
+        syncSlots(s); const l = s.lying.find((q) => q.id === cmd.id); if (!l) return this.fail('invalid');
+        const f = freeSlot(s); if (f < 0) return this.fail('slotsFull');
+        s.lying = s.lying.filter((q) => q !== l); s.slots[f] = { t: l.id }; s.tool = l.id; this.emit({ type: 'equip', id: l.id }); return { ok: true, id: l.id };
+      }
+      case 'storeTool': {   // into the tool chest at the shop
+        syncSlots(s); const i = slotOfTool(s, cmd.id); if (i < 0) return this.fail('invalid');
+        s.slots[i] = null; s.chest.push(cmd.id); if (s.tool === cmd.id) s.tool = 'haende'; return { ok: true };
+      }
+      case 'packTool': {
+        // out of the chest (a tool lying about is brought back) into a place: the given one, a free one, or instead of the same kind of tool / the tool in your hand
+        syncSlots(s); if (!s.chest.includes(cmd.id) && !s.lying.some((q) => q.id === cmd.id)) return this.fail('invalid');
+        let i = cmd.i ?? freeSlot(s);
+        if (i < 0) i = s.slots.findIndex((q) => q && q.t && familyOf(q.t) === familyOf(cmd.id));
+        if (i < 0) i = slotOfTool(s, s.tool);
+        if (i < 0) i = s.slots.findIndex((q) => q && q.t);
+        if (i < 0 || (s.slots[i] && !s.slots[i].t)) return this.fail('slotsFull');
+        const old = s.slots[i] ? s.slots[i].t : null;
+        s.chest = s.chest.filter((q) => q !== cmd.id); s.lying = s.lying.filter((q) => q.id !== cmd.id); if (old) s.chest.push(old);
+        s.slots[i] = { t: cmd.id }; s.tool = cmd.id; this.emit({ type: 'equip', id: cmd.id }); return { ok: true, i, old };
       }
       case 'die': {
         const dropped = s.carry; s.carry = {}; s.health = 100; s.stamina = this.maxStamina();
         const h = this.held();
         if (h && cmd.y > -3005) { Object.assign(h, { where: 'world', x: r3(cmd.x), y: r3(cmd.y), z: r3(cmd.z) }); s.held = null; }
+        syncSlots(s);
         this.emit({ type: 'died', dropped, x: cmd.x, y: cmd.y, z: cmd.z });
         return { ok: true, dropped };
       }
@@ -1105,7 +1177,7 @@ export class Game {
   // hands + held container + standing containers the client reports as being at the scale
   sellLoads(nearUids) {
     const L = [this.s.carry];
-    for (const c of this.s.conts) if (c.where === 'hand' || nearUids.includes(c.uid)) L.push(c.load);
+    for (const c of this.s.conts) if (c.where === 'hand' || c.where === 'belt' || nearUids.includes(c.uid)) L.push(c.load);
     // mine carts standing next to the buyer's scale are sold too
     const B = LAYOUT.buyerScale;
     if (B) for (const p of this.s.placed) if (p.t === 'lore' && p.load && Math.hypot(p.x - B.x, p.z - B.z) < 8) L.push(p.load);

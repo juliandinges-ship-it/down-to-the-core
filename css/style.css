@@ -33,13 +33,20 @@ button { font-family: var(--font); }
 .crosshair.active span { background: var(--acc); width: 6px; height: 6px; }
 #target { position: absolute; left: 50%; top: calc(50% + 22px); transform: translateX(-50%); font-size: 12.5px; color: #fff; text-shadow: 0 1px 3px #000; white-space: nowrap; }
 #target.bad { color: #ffb3a6; background: rgba(12, 16, 20, 0.72); padding: 3px 9px; border-radius: 6px; }
-#prompt .sep { display: inline-block; width: 18px; }
+#prompt > div { display: flex; align-items: baseline; gap: 2px; line-height: 1.35; padding: 3px 0; } #prompt kbd { flex: none; }
+#infocard { position: absolute; right: 22px; top: 46%; transform: translateY(-50%); width: 250px; max-width: 30vw; background: var(--bg); border: 1px solid var(--line); border-right: 3px solid var(--acc); border-radius: 10px; padding: 10px 14px; font-size: 13px; } #infocard .ic + .ic { margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--line); }
+#infocard b { font-size: 15px; } #infocard p { margin: 3px 0; color: #d3d9df; line-height: 1.35; } #infocard p.warn { color: #ffb3a6; font-weight: 600; } #infocard i { display: block; height: 6px; background: #ffffff14; border-radius: 3px; overflow: hidden; margin: 4px 0 6px; } #infocard i u { display: block; height: 100%; background: var(--acc); }
 #prompt { grid-area: prompt; justify-self: start; margin-bottom: 16px; max-width: 460px; background: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 14px; }
 kbd { display: inline-block; min-width: 22px; text-align: center; background: var(--acc); color: #1b1b1b; border-radius: 4px; padding: 1px 6px; font-weight: 800; font-family: var(--font); margin-right: 6px; }
 .hud-low { position: absolute; left: 22px; right: 22px; bottom: 20px; display: grid; grid-template: "prompt mid fps" auto / minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px 14px; align-items: end; } /* 0.5.276: hint, build bar, tool and FPS share one grid and never cover each other */
 .hud-mid { grid-area: mid; display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 0; }
 .hud-bottom { display: flex; gap: 14px; align-items: stretch; }
-.toolcard { display: flex; gap: 10px; align-items: center; background: var(--bg); padding: 8px 14px 8px 8px; border-radius: 10px; min-width: 220px; border: 1px solid var(--line); }
+.toolcard { display: flex; flex-direction: column; gap: 5px; justify-content: center; background: var(--bg); padding: 7px 9px; border-radius: 10px; border: 1px solid var(--line); }
+.bag5, .bagrow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; } .tline { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; white-space: nowrap; max-width: 275px; } .tline .tname { font-size: 13px; } .tline .tsub { font-size: 11px; overflow: hidden; text-overflow: ellipsis; }
+.slot { position: relative; width: 51px; height: 46px; background: #ffffff0d; border: 2px solid transparent; border-radius: 8px; padding: 3px 5px; box-sizing: border-box; color: var(--txt); font-family: var(--font); } .slot.empty { margin: 0; background: none; border: 1px dashed #ffffff30; } .slot.on { border-color: var(--acc); background: #ffb0401f; }
+.slot > svg { width: 100%; height: 100%; } .slot > b { position: absolute; left: 4px; top: 1px; font-size: 11px; color: #ffffffb0; text-shadow: 0 1px 2px #000; } .slot > i { position: absolute; left: 6px; right: 6px; bottom: 3px; height: 4px; background: #0009; border-radius: 2px; overflow: hidden; } .slot > i u { display: block; height: 100%; background: linear-gradient(90deg, #8a5a32, #c78b52); }
+.bagrow { gap: 10px; } .slot.big { width: auto; align-self: start; height: 132px; padding: 16px 8px 8px; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 6px; } .slot.big > svg { width: 56px; height: 56px; flex: none; } .slot.big > b { font-size: 14px; left: 8px; top: 5px; } .slot.big > span { font-size: 12px; text-align: center; line-height: 1.3; } .slot.big > i { position: static; width: 80%; flex: none; } .slot.big.sel { outline: 3px solid #6fd08c; } .slot.big.empty { justify-content: center; }
+.panel.bag { width: min(760px, 94vw); } .bagacts { display: flex; gap: 8px; min-height: 40px; align-items: center; margin: 12px 0 4px; flex-wrap: wrap; }
 .ticon { width: 46px; height: 46px; background: #ffffff0d; border-radius: 8px; padding: 4px; }
 .ticon svg, .ico svg { width: 100%; height: 100%; }
 .tname { font-weight: 700; font-size: 15px; } .tsub { font-size: 12px; color: var(--mut); }
@@ -263,3 +270,5 @@ select, select option { background-color: #1b2128; color: #e6edf3; } select { co
 .lwarn { color: #7a1500; font-size: 12px; font-weight: 700; }
 .scard .sell { width: 100%; margin-top: 6px; }
 .menubtns.wrap { flex-wrap: wrap; } .menubtns.wrap .buy { flex: 1 1 150px; }
+@media (max-width: 1199px), (max-height: 640px) { #infocard { top: 92px; transform: none; } }
+@media (max-width: 900px) { #prompt { max-width: 60vw; padding: 4px 10px; font-size: 13px; } #prompt:not(.hidden) { display: flex; flex-wrap: wrap; column-gap: 14px; } #prompt > div { padding: 1px 0; } #infocard { width: 200px; font-size: 12px; } }

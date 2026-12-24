@@ -29,6 +29,7 @@
       T.key('KeyW', false); if (o.run) T.key('ShiftLeft', false); T.frame(1); return ok ? T.t - t0 : -1; },
     prompt(){ const e = document.querySelector('#prompt'); return e && !e.classList.contains('hidden') ? e.innerText.replace(/\s+/g, ' ').trim() : ''; },
     goal(){ const e = document.querySelector('#tutorial'); return e && !e.classList.contains('hidden') ? e.innerText : ''; },
+    card(){ const e = document.querySelector('#infocard'); return e && !e.classList.contains('hidden') ? e.innerText.replace(/\s+/g, ' ').trim() : ''; },
     hud(){ const g = (s) => { const e = document.querySelector(s); return e ? e.innerText.replace(/\s+/g, ' ').trim() : ''; }; return { geld: g('.money'), uhr: g('.clock'), tiefe: g('.depth'), werkzeug: g('.toolcard'), ziel: T.goal(), prompt: T.prompt(), target: g('#target'), bau: g('#buildbar'), toasts: g('#toasts'), stop: g('#stopline') }; },
     pos(){ const c = window.__dttc.ctrl; return [c.x, c.y, c.z].map((v) => Math.round(v * 100) / 100); },
     shot(){ window.__draw = true; try { window.__loopCb(); window.__loopCb(); } finally { window.__draw = false; } },

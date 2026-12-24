@@ -133,7 +133,7 @@ const SWITCH = E.SWITCH !== undefined ? +E.SWITCH : 0.8, BATCH = +E.BATCH || 40;
 hand.looseHits = 0; hand.looseKg = 0; hand.scoopHits = 0; hand.scoopKg = 0; hand.switches = 0;
 const ownedTools = () => TOOLS.filter((t) => game.s.tools.includes(t.id));
 const bestFor = (pred) => ownedTools().filter(pred).sort((a, b) => b.kg - a.kg)[0];
-function equipBest(tool) { if (tool && game.s.tool !== tool.id) { D({ type: 'equip', id: tool.id }); hand.switches++; bot.tripUntil = tSim + SWITCH; return true; } return false; }
+function equipBest(tool) { if (tool && game.s.tool !== tool.id) { if (!D({ type: 'equip', id: tool.id }).ok) D({ type: 'packTool', id: tool.id }); hand.switches++; bot.tripUntil = tSim + SWITCH; return true; } return false; }
 function handDig(dt) {
   const st = game.s;
   bot.regenDelay -= dt; if (bot.regenDelay <= 0) st.stamina = Math.min(game.maxStamina(), st.stamina + (+E.REGEN || game.staminaRegen()) * dt);   // wie im Spiel: erst nach 0,8 s Pause

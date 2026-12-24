@@ -39,7 +39,7 @@ angezeigt werden – sie muss im Spieltest geprüft werden.
 ## Steuerung
 
 WASD laufen · Maus umsehen · Shift sprinten · Leertaste springen · C halten ducken · Linke Maustaste graben (gedrückt halten) ·
-E interagieren · 1–7 oder Mausrad Werkzeug wechseln · G Behälter aufnehmen/abstellen · F Stirnlampe · B Baumodus (R drehen, X aufheben) · F3 FPS · ESC Menü
+E interagieren · 1–5 oder Mausrad Inventar · I Plätze tauschen · G Behälter und Werkzeug aufnehmen/abstellen · F Stirnlampe · B Baumodus (R drehen, X aufheben) · F3 FPS · ESC Menü
 
 ## Testmodus
 
