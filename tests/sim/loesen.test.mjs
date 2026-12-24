@@ -31,7 +31,7 @@ check(['spitzhacke', 'spitzhacke_plus', 'presslufthammer', 'bohrmaschine', 'bohr
   check(r.ok && r.loose && sum(s.carry) === 0, 'Feldstein mit der Spitzhacke: nichts landet in den Händen');
   check(s.heaps.length === 1 && Math.abs(heapKg(s.heaps[0]) - r.kg) < 1e-6 && s.heaps[0].load.feldstein === r.kg, 'stattdessen liegt ein Haufen mit genau dieser Menge da (' + r.kg + ' kg)');
   check(s.heaps[0].y === ground, 'der Haufen liegt auf dem Boden (y ' + ground + ')');
-  check(s.heaps[0].x < 10 && s.heaps[0].x > 8, 'er liegt vor der Wand, zum Spieler hin (x ' + s.heaps[0].x + ')');
+  check(Math.hypot(s.heaps[0].x - 8, s.heaps[0].z) > 2 && s.heaps[0].x <= 8.1, 'er liegt neben oder hinter dem Spieler, nicht vor der Wand (x ' + s.heaps[0].x + ', z ' + s.heaps[0].z + ')');
   check(Math.abs(r.kg - T('spitzhacke').kg * LOOSE.base) < 0.05, 'Spitzhacke an ihrer Grenze (Härte 3 auf 3): ' + r.kg + ' kg, doppelt so viel wie früher mit Laden (' + (T('spitzhacke').kg * 0.5) + ')');
   check(s.stats.dugKg === r.kg && s.stats.hits === 1 && s.digs.length === 1, 'Lösen zählt als Graben: gegrabene kg, Schläge, Loch');
   const r2 = hit(g, s, 10, 0, 0, 8.4, 0); check(s.heaps.length === 1 && Math.abs(heapKg(s.heaps[0]) - r.kg - r2.kg) < 1e-6, 'weitere Schläge am selben Ort wachsen zu einem Haufen');

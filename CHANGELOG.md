@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.275 – Schuttberg neben dir statt vor der Wand
+- **Gelöster Fels sammelt sich auf einem Berg 2 bis 3 m neben dir**, im engen Stollen hinter dir. Der Platz bleibt, solange du im Umkreis von 10 m arbeitest; danach beginnt ein neuer Berg. Nur in ganz engen Schächten fällt der Fels wie bisher vor die Wand
+- Der Berg meidet Bänder, Gleise und Maschinen. Steht ein Räumband oder der Fuß eines Becherwerks in der Nähe, landet er möglichst in dessen Reichweite
+- **Spitzhacke, Presslufthammer und Bohrer arbeiten durch Haufen hindurch**, wenn dahinter Boden in Reichweite ist
+- Ein paar Steine fliegen sichtbar von der Wand zum Berg
+
 ### 0.5.274 – Abbau: Ausdauer, Erholung, neues Ziel
 - **Elektrowerkzeuge und Sauger kosten keine Ausdauer mehr** – ihre Grenze ist der Strom. Vorher fiel die Leistung nach etwa 9 s Dauerbohren auf unter die Hälfte. Schaufeln und Spitzhacken strengen weiter an
 - **Fähigkeit „Ausdauer“** lässt dich zusätzlich 8 % je Stufe schneller erholen

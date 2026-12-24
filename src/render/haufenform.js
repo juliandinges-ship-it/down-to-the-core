@@ -102,6 +102,13 @@ export function fallChunks(chunks, parts, t, kg) {
   return { chunks: out, done };
 }
 
+// a stone thrown from the face to the pile, f = { a, b (from, to), t, dur, s, spin }: drops to the ground first, then hops along low (you look over it), in a bow past your feet
+export function tossAt(f) {
+  const u = Math.max(0, Math.min(1, f.t / f.dur)), [ax, ay, az] = f.a, [bx, by, bz] = f.b, fall = Math.max(0, 1 - u / 0.3), l = Math.hypot(bx - ax, bz - az) || 1, w = (f.side || 0) * Math.sin(u * Math.PI);
+  const y = by + (ay - by) * fall * fall + 0.22 * Math.abs(Math.sin(u * Math.PI * 2.5)) * (1 - u * 0.6);
+  return { x: ax + (bx - ax) * u - (bz - az) / l * w, y, z: az + (bz - az) * u + (bx - ax) / l * w, sx: f.s, sy: f.s * 0.8, sz: f.s, ax: f.spin + u * 9, ay: f.spin, az: u * 6 };
+}
+
 // 4x4 matrix (Babylon layout) of one chunk: scale, then turn (x, z, y), then place
 export function chunkMatrix(c, buf, o) {
   const cx = Math.cos(c.ax), sx = Math.sin(c.ax), cy = Math.cos(c.ay), sy = Math.sin(c.ay), cz = Math.cos(c.az), sz = Math.sin(c.az);

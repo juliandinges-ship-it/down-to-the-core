@@ -2,10 +2,32 @@
 // so the number of draw calls depends on the kinds of material, not on the number of heaps.
 import { loadMat } from '../game/containers.js';
 import { heapKg, heapSize } from '../game/haufen.js';
-import { heapChunks, chunkMatrix, coreHeight, fallChunks, carsAt, HEAP_CHUNKS } from './haufenform.js';
+import { heapChunks, chunkMatrix, coreHeight, fallChunks, tossAt, carsAt, HEAP_CHUNKS } from './haufenform.js';
 
 export class HeapViews {
-  constructor(scene, game) { this.scene = scene; this.game = game; this.views = new Map(); this.meshes = new Map(); this.t = 0; this.sig = ''; this.falls = new Map(); }
+  constructor(scene, game) { this.scene = scene; this.game = game; this.views = new Map(); this.meshes = new Map(); this.t = 0; this.sig = ''; this.falls = new Map(); this.flying = []; this.flyers = new Map(); }
+  // loosened rock on its way from the face to the pile beside / behind you (0.5.275): a few stones per strike hop low over the ground
+  toss(m, from, to, n = 4) {
+    for (let i = 0; i < n && this.flying.length < 48; i++) {
+      const a = Math.random() * 6.28, r = Math.random() * 0.5, d = Math.hypot(to.x - from.x, to.z - from.z);
+      this.flying.push({ m, t: -i * 0.05, dur: 0.45 + Math.min(0.6, d * 0.08), a: [from.x + (Math.random() - 0.5) * 0.4, from.y, from.z + (Math.random() - 0.5) * 0.4], b: [to.x + Math.cos(a) * r, to.y + 0.25, to.z + Math.sin(a) * r], s: 0.03 + Math.random() * 0.04, side: (0.55 + Math.random() * 0.25) * (Math.random() < 0.5 ? -1 : 1), spin: Math.random() * 6 });
+    }
+  }
+  drawToss(dt) {
+    if (!this.flying.length && !this.tossOn) return;
+    for (const f of this.flying) f.t += Math.min(0.05, dt);
+    this.flying = this.flying.filter((f) => f.t < f.dur);
+    this.tossOn = this.flying.length > 0;
+    const by = new Map();
+    for (const f of this.flying) if (f.t > 0) { let l = by.get(f.m); if (!l) by.set(f.m, (l = [])); l.push(tossAt(f)); }
+    for (const m of by.keys()) if (!this.flyers.has(m)) this.flyers.set(m, this.stone(m));
+    for (const [m, mesh] of this.flyers) {
+      const l = by.get(m); mesh.setEnabled(!!l); if (!l) continue;
+      const mats = new Float32Array(l.length * 16), cols = new Float32Array(l.length * 4).fill(1);
+      l.forEach((c, i) => chunkMatrix(c, mats, i * 16));
+      mesh.thinInstanceSetBuffer('matrix', mats, 16, false); mesh.thinInstanceSetBuffer('color', cols, 4, false);
+    }
+  }
   // piece p was taken down, its load went into these heaps: [{ id, share }]
   fall(p, list) {
     for (const { id, share, at } of list) {
@@ -58,6 +80,7 @@ export class HeapViews {
   }
   // called every frame; the heaps are only compared a few times a second, but drawn every frame while something falls
   update(dt, px, pz) {
+    this.drawToss(dt);
     const falling = this.falls.size > 0;
     for (const f of this.falls.values()) f.t += Math.min(0.05, dt);
     this.t -= dt; if (this.t > 0 && !falling) return; this.t = 0.2;

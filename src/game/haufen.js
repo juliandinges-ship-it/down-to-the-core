@@ -48,6 +48,45 @@ export function addHeap(s, x, y, z, load) {
   return h;
 }
 
+// Where loosened rock collects (0.5.275): on one pile 2 to 3 m beside you, in a narrow tunnel behind you – never in front of the face you work on.
+// The spot stays the same while you work near it, so that one big pile grows; further away a new one begins.
+export const SPOIL = { dist: 2.8, near: 2.2, keep: 10, keepDy: 6, strike: 1.8, step: 2.3, flat: 0.55, eye: 1.4 };
+const SPOIL_DIRS = [100, -100, 135, -135, 160, -160, 180];   // degrees away from where you look: beside, diagonally behind, behind
+// q: { px, py, pz } player, { x, z } strike, old: last spot. avoid(x, z) = number: > 0 a piece stands there, < 0 a clearing machine reaches it.
+// Returns { x, y, z } or null when there is no room anywhere (a tight shaft): then the rock falls down where it was loosened.
+export function spoilSpot(q, old, world, avoid = () => 0) {
+  if (!world.floorY) return null;
+  const { px, py, pz } = q, solid = world.solidAt || (() => false);
+  const clear = (x, y, z) => {   // nothing solid between you and the spot
+    const d = Math.hypot(x - px, z - pz), n = Math.max(1, Math.ceil(d / 0.35));
+    for (let i = 1; i < n; i++) { const u = i / n; if (solid(px + (x - px) * u, py + SPOIL.eye + (y - py) * u, pz + (z - pz) * u)) return false; }
+    return true;
+  };
+  const floor = (x, z) => { for (const h of [0.5, 1.9, -0.8]) { const f = world.floorY(x, py + h, z); if (f !== null && f !== undefined) return f; } return null; };   // (ramps: the ground behind you is higher or lower)
+  const okY = (f, y, dy) => f !== null && f !== undefined && Math.abs(f - y) <= dy;
+  if (old && Math.hypot(old.x - px, old.z - pz) < SPOIL.keep && Math.abs(old.y - py) < SPOIL.keepDy && Math.hypot(old.x - q.x, old.z - q.z) > SPOIL.strike) {
+    const f = world.floorY(old.x, old.y + 0.5, old.z);
+    if (okY(f, old.y, 2.5) && Math.abs(f - py) < SPOIL.keepDy && clear(old.x, f, old.z)) return { x: old.x, y: f, z: old.z };
+  }
+  let fx = q.x - px, fz = q.z - pz; const l = Math.hypot(fx, fz);
+  if (l < 0.2) { fx = 0; fz = 1; } else { fx /= l; fz /= l; }
+  let best = null, bs = 1e9;
+  for (const [k, dist] of [[0, SPOIL.dist], [4, SPOIL.near]]) SPOIL_DIRS.forEach((deg, i) => {
+    const a = deg * Math.PI / 180, x = px + (fx * Math.cos(a) + fz * Math.sin(a)) * dist, z = pz + (fz * Math.cos(a) - fx * Math.sin(a)) * dist;
+    if (Math.hypot(x - q.x, z - q.z) < SPOIL.strike) return;
+    const sc0 = i + k + avoid(x, z);
+    if (sc0 >= bs) return;
+    const f = floor(x, z);
+    if (!okY(f, py, SPOIL.step) || !clear(x, f, z)) return;
+    const around = (d) => [[d, 0], [-d, 0], [0, d], [0, -d]].filter(([u, v]) => okY(floor(x + u, z + v), f, SPOIL.flat * Math.max(1, d))).length;
+    if (around(0.6) < 3) return;   // not on a ledge at the foot of a wall
+    const sc = sc0 + 2 * (4 - around(1.4)) + 2 * Math.abs(f - py);   // rather where the pile has room, rather level with you
+    if (sc >= bs) return;
+    bs = sc; best = { x, y: f, z };
+  });
+  return best;
+}
+
 // too many heaps: the smallest one is poured onto the nearest other one (repeat until the limit holds)
 export function compact(s) {
   while (s.heaps.length > HEAP.max) {

@@ -932,6 +932,9 @@ async function buildGame(state) {
     // a heap on the ground in front of you (not while building): the shovel can take it up
     let hHit = null;
     if (!srDeck && !builder.active) { hHit = rayHeaps(game.s, cp.x, cp.y, cp.z, fw.x, fw.y, fw.z, tool.reach + 1.5); if (hHit && hit && hHit.t > hit.t + 0.05) hHit = null; }
+    // tools that only loosen work right through a heap (0.5.275), as long as there is ground in reach behind it
+    const heapBefore = !!hHit && !!hit && !toolScoops(tool) && Math.hypot(hit.x - ctrl.x, hit.y - (ctrl.y + 1.15), hit.z - ctrl.z) <= tool.reach;
+    if (heapBefore) hHit = null;
     if (hHit) {
       const dist = Math.hypot(hHit.x - ctrl.x, hHit.y - (ctrl.y + 1.15), hHit.z - ctrl.z);
       const ahead = (hHit.x - ctrl.x) * sy + (hHit.z - ctrl.z) * cy > -0.2;
@@ -1005,7 +1008,7 @@ async function buildGame(state) {
         const parts = Object.keys(ld).sort((a, b) => ld[b] - ld[a]).slice(0, 3).map((m) => `${nk(ld[m])} kg ${tn(MATERIALS[m].name)}`);
         ui.target(`${en ? 'Heap' : 'Haufen'} · ${parts.join(' · ')}${Object.keys(ld).length > 3 ? ' …' : ''}${toolScoops(tool) ? '' : en ? ' – needs shovel or hands' : ' – mit Schaufel oder Händen aufnehmen'}`, ok);
       } else if (way) ui.target(t('fail_machineFront').replace('{what}', nameOf(way)), false);
-      else ui.target(own ? `${tn(M_.name)} · ${t('hardness')} ${M_.hardness < 99 ? M_.hardness : '∞'}${M_.hardness > tool.hard ? ' – ' + t('fail_tooHard') : M_.hardness >= LOOSE.from ? (settings.lang === 'en' ? ' – loosens (heap)' : ' – löst (Haufen)') : ''}` : input.mouseDown ? t('fail_outside') : '', ok || !input.mouseDown);
+      else ui.target(own ? `${tn(M_.name)} · ${t('hardness')} ${M_.hardness < 99 ? M_.hardness : '∞'}${M_.hardness > tool.hard ? ' – ' + t('fail_tooHard') : M_.hardness >= LOOSE.from ? (settings.lang === 'en' ? ' – loosens (pile beside or behind you)' : ' – löst (Schutt neben oder hinter dir)') : ''}${heapBefore ? (settings.lang === 'en' ? ' · heap: take a shovel' : ' · Haufen: Schaufel nehmen') : ''}` : input.mouseDown ? t('fail_outside') : '', ok || !input.mouseDown);
       marker.isVisible = own || input.mouseDown; // (0.5.273: off your property only when you really try to dig)
       // close up or seen at a flat angle the ring would fill the picture: smaller there
       { const D = Math.hypot(aim.x - cp.x, aim.y - cp.y, aim.z - cp.z), f = Math.abs(fw.x * aim.n[0] + fw.y * aim.n[1] + fw.z * aim.n[2]); marker.scaling.setAll(ringScale(D, f)); }
@@ -1028,6 +1031,7 @@ async function buildGame(state) {
           spillT = ['shovel', 'small', 'hands'].includes(toolKind(tool.id)) ? (toolKind(tool.id) === 'shovel' ? 0.72 : 0.66) * vmDigDur : -1; spillMat = res.mat;
           trickleT = 1.4; trickle.emitter = V3(aim.x, aim.y + 0.04, aim.z); trickle.color1 = matColor(res.mat, 0.8); trickle.color2 = matColor(res.mat, 0.6); trickle.colorDead = matColor(res.mat, 0);
           if (game.tool().power) sfx.drill(); else sfx.dig(res.mat); if (game.tool().stamina > 0) regenDelay = 0.8; // (electric tools do not tire you: you even recover while they work)
+          if (res.spoil) heapViews.toss(res.mat, aim, res.spoil, tool.power ? 3 : 5);
           builder.checkSupport(game);
         } else if (res.reason !== 'cooldown') game.digCooldown = 0.6;
       }

@@ -14,7 +14,7 @@ import { BULK, LOGI, beltCapOf, BAGGER, RAEUMER, BECHER_PICK } from './logistics
 import { RAIL, capOfCart, isTrack } from './rails.js';
 import { buildClash } from './bauregeln.js';
 import { onRails, railObstacle } from './gleisabstand.js';
-import { dropPieceLoad, takeFromHeap, heapDominant, heapKg, settleHeaps, addHeap } from './haufen.js';
+import { dropPieceLoad, takeFromHeap, heapDominant, heapKg, settleHeaps, addHeap, spoilSpot } from './haufen.js';
 import { bayAdd, bayNight, BAY_START } from './boxen.js';
 import { isSrad, SR, sliceH, pitDepth, sradTick, sradInit, fieldCheck, oldPit } from './srad.js';
 
@@ -251,6 +251,19 @@ export class Game {
     }
     if (best) return { c: best, cap: this.capOf(best), load: best.load, name: CONTAINERS.find((x) => x.id === best.id).name };
     return { c: null, cap: this.handsCap(), load: this.s.carry, name: CONTAINERS[0].name };
+  }
+  // choice of the spot for loosened rock: not onto something you built, gladly where a clearing conveyor or the foot of a bucket elevator reaches it
+  spoilAvoid(x, z, py) {
+    let v = 0;
+    for (const p of this.s.placed) {
+      if (Math.abs(p.y - py) > 2.5) continue;
+      const d0 = Math.hypot(p.x - x, p.z - z), hl = (p.len || 0) / 2;
+      if (d0 > 5 + hl) continue;
+      if (p.t === 'raeumer' || p.t === 'becherwerk') { if (d0 < (p.t === 'raeumer' ? RAEUMER.reach : BECHER_PICK.reach) - 0.3) v = Math.min(v, -10); }
+      const ux = Math.sin(p.yaw || 0), uz = Math.cos(p.yaw || 0), u = p.t === 'becherwerk' ? 0 : Math.max(-hl, Math.min(hl, (x - p.x) * ux + (z - p.z) * uz));
+      if (Math.hypot(p.x + ux * u - x, p.z + uz * u - z) < 1.1) return 20;
+    }
+    return v;
   }
   // the ground under heaps was dug away (by hand, TBM, excavator, bucket-wheel excavator): they sink to the new ground
   settleHeapsAt(x, y, z, R) {
@@ -695,14 +708,19 @@ export class Game {
         if (!this.world.dig(x, y, z, R, A)) return this.fail('nothing');
         s.digs.push([r3(x), r3(y), r3(z), R, r3(A)]);
         this.settleHeapsAt(x, y, z, R);   // heaps sink with the ground
-        let heapId = null;
-        if (loosen) {   // the loosened rock falls to the floor in front of the face, in reach of the shovel
-          const px = cmd.px ?? x, pz = cmd.pz ?? z, dx = px - x, dz = pz - z, dd = Math.hypot(dx, dz) || 1, sh = Math.min(0.9, dd * 0.5);
-          const fl = (a, b) => (this.world.floorY ? this.world.floorY(a, y - 0.4, b) : null);
-          let hx = x + dx / dd * sh, hz = z + dz / dd * sh, hy = fl(hx, hz);
-          if (hy === null || hy === undefined) { hx = x; hz = z; hy = fl(hx, hz); }
-          if (hy === null || hy === undefined) hy = y - R * 0.8;   // no ground found: lies low in the fresh hole
-          const hp = addHeap(s, hx, hy, hz, { [mat]: kg });
+        let heapId = null, spoil = null;
+        if (loosen) {   // the loosened rock collects on one pile beside / behind you (0.5.275); without room it falls to the floor in front of the face
+          let hp = null;
+          const at = cmd.px === undefined ? null : spoilSpot({ px: cmd.px, py: cmd.py, pz: cmd.pz, x, z }, this.spoil, this.world, (a, b) => this.spoilAvoid(a, b, cmd.py));
+          if (at) { this.spoil = at; hp = addHeap(s, at.x, at.y, at.z, { [mat]: kg }); spoil = hp && { x: hp.x, y: hp.y, z: hp.z }; }
+          else {
+            const px = cmd.px ?? x, pz = cmd.pz ?? z, dx = px - x, dz = pz - z, dd = Math.hypot(dx, dz) || 1, sh = Math.min(0.9, dd * 0.5);
+            const fl = (a, b) => (this.world.floorY ? this.world.floorY(a, y - 0.4, b) : null);
+            let hx = x + dx / dd * sh, hz = z + dz / dd * sh, hy = fl(hx, hz);
+            if (hy === null || hy === undefined) { hx = x; hz = z; hy = fl(hx, hz); }
+            if (hy === null || hy === undefined) hy = y - R * 0.8;   // no ground found: lies low in the fresh hole
+            hp = addHeap(s, hx, hy, hz, { [mat]: kg });
+          }
           heapId = hp ? hp.id : null;
         } else tg.load[mat] = r3((tg.load[mat] || 0) + kg);
         if (!s.stats.found) s.stats.found = {};
@@ -715,7 +733,7 @@ export class Game {
         s.stats.minY = Math.min(s.stats.minY ?? 1e9, r3(y - R * 0.6));
         this.digCooldown = this.digInterval(t);
         this.tutorialCheck();
-        const res = { ok: true, mat, kg, x, y, z, into: tg && tg.c ? tg.c.uid : null, loose: loosen, heapId };
+        const res = { ok: true, mat, kg, x, y, z, into: tg && tg.c ? tg.c.uid : null, loose: loosen, heapId, spoil };
         this.emit({ type: 'dug', ...res });
         return res;
       }
