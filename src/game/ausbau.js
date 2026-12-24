@@ -4,13 +4,13 @@
 export const UNLOCK_DEPTH = 150; // the mine must be this deep before the machine can be bought
 export const STAGES = [
   { at: 150, de: 'Stützringe', en: 'Support rings', bars: { eisenbarren: 40 } },
-  { at: 250, de: 'Wasserdichtung', en: 'Water seals', bars: { kupferbarren: 150 }, pumps: 1, sole: 200 },
-  { at: 450, de: 'Verstärkter Antrieb', en: 'Stronger drive', bars: { eisenbarren: 400, zinkbarren: 200 }, pumps: 1, fans: 1, sole: 350 },
-  { at: 700, de: 'Hochstromleitung', en: 'High-current line', bars: { silberbarren: 300, zinnbarren: 250 }, pumps: 1, fans: 1, sole: 550 },
-  { at: 1000, de: 'Kühlkreislauf', en: 'Cooling circuit', bars: { goldbarren: 120, kupferbarren: 300 }, pumps: 1, fans: 1, sole: 850 },
-  { at: 1400, de: 'Hitzeschild', en: 'Heat shield', bars: { silberbarren: 500, zinkbarren: 500 }, pumps: 1, fans: 2, sole: 1200 },
-  { at: 2000, de: 'Druckmantel', en: 'Pressure shell', bars: { platinbarren: 800 }, pumps: 2, fans: 2, sole: 1700 },
-  { at: 2600, de: 'Kernpanzer', en: 'Core armour', bars: { platinbarren: 1000, goldbarren: 200 }, pumps: 2, fans: 2, sole: 2300 },
+  { at: 250, de: 'Wasserdichtung', en: 'Water seals', bars: { kupferbarren: 100 }, pumps: 1, sole: 200 },
+  { at: 450, de: 'Verstärkter Antrieb', en: 'Stronger drive', bars: { eisenbarren: 200, zinkbarren: 150 }, pumps: 1, fans: 1, sole: 350 },
+  { at: 700, de: 'Hochstromleitung', en: 'High-current line', bars: { silberbarren: 200, zinnbarren: 150 }, pumps: 1, fans: 1, sole: 550 },
+  { at: 1000, de: 'Kühlkreislauf', en: 'Cooling circuit', bars: { goldbarren: 80, kupferbarren: 200, eisenbarren: 150 }, pumps: 1, fans: 1, sole: 850 },
+  { at: 1400, de: 'Hitzeschild', en: 'Heat shield', bars: { silberbarren: 250, zinkbarren: 250, goldbarren: 40 }, pumps: 1, fans: 2, sole: 1200 },
+  { at: 2000, de: 'Druckmantel', en: 'Pressure shell', bars: { platinbarren: 500, zinnbarren: 150, goldbarren: 50 }, pumps: 2, fans: 2, sole: 1700 },
+  { at: 2600, de: 'Kernpanzer', en: 'Core armour', bars: { platinbarren: 600, goldbarren: 60, zinnbarren: 100, eisenbarren: 100 }, pumps: 2, fans: 2, sole: 2300 },
 ];
 // where the ore for a bar is found (shown in the menu)
 export const BAR_FROM = { eisenbarren: '5–35 m, 250–450 m', kupferbarren: '35–80 m, 150–250 m', zinkbarren: '250–450 m', zinnbarren: '250–450 m', silberbarren: '450–700 m', goldbarren: '700–1.000 m', platinbarren: '1.400–2.000 m' };
@@ -37,4 +37,33 @@ export const stageStops = (s, sh, depth) => { const S = borderAt(s, depth); retu
 export function firstBore(s) {
   let d = 0; for (const sh of s.shafts || []) d = Math.max(d, sh.top - sh.bottom); for (const p of s.placed || []) if (p.t === 'tbm') d = Math.max(d, (p.oy ?? p.y) - p.y);
   s.bore = { stage: STAGES.filter((S) => d > S.at + 0.3).length, stock: {} };
+}
+
+// ---- wear of the boring head (0.5.281): one repair in every layer below 150 m, sometimes a second one ----
+// p.srv = { k: layer, from, at: depth where the head is used up (null: it lasts to the next layer), n: repairs done in this layer }, p.fix = bars delivered
+export const WEAR = { slow: 0.3, slowMul: 0.5, early: 0.7, end: 3000, minRest: 25 };
+export const RISK = { early: 0.08, slow: 0.18, dead: 0.35 }; // chance of a second repair: looked after in time, only when it was slow, or run until it stood still
+export const FIX = [ // one metal near the surface, more of them further down
+  { eisenbarren: 30 }, { eisenbarren: 40, kupferbarren: 25 }, { eisenbarren: 50, zinkbarren: 40 }, { eisenbarren: 60, silberbarren: 40 },
+  { zinkbarren: 60, silberbarren: 50, goldbarren: 15 }, { eisenbarren: 60, silberbarren: 60, goldbarren: 20 }, { zinnbarren: 60, goldbarren: 25, platinbarren: 80 }, { eisenbarren: 80, silberbarren: 50, goldbarren: 30, platinbarren: 120 },
+];
+const layerOf = (d) => { let k = -1; while (k + 1 < STAGES.length && d >= STAGES[k + 1].at - 0.01) k++; return k; };
+const layerEnd = (k) => (STAGES[k + 1] ? STAGES[k + 1].at : WEAR.end);
+const pick = (from, end, a, b) => (end - from < WEAR.minRest ? null : Math.round((from + (end - from) * (a + (b - a) * Math.random())) * 10) / 10);
+export function wearIn(p, d) { // a new layer: decide where the head will be used up
+  const k = layerOf(d); if (k < 0) { p.srv = null; return; }
+  if (!p.srv || p.srv.k !== k) { p.srv = { k, from: d, at: pick(d, layerEnd(k), 0.45, 0.75), n: 0 }; p.fix = {}; }
+}
+export function headLeft(p, d) { // 1 = new, 0 = used up
+  const w = p.srv; if (!w) return 1;
+  return Math.max(0, w.at === null ? 1 - 0.5 * (d - w.from) / Math.max(1, layerEnd(w.k) - w.from) : 1 - (d - w.from) / Math.max(0.1, w.at - w.from));
+}
+export const fixBars = (p) => { const w = p.srv, out = {}; if (w && w.at !== null) for (const m in FIX[w.k]) out[m] = w.n ? Math.ceil(FIX[w.k][m] / 2) : FIX[w.k][m]; return out; }; // the second one costs half
+export const canFix = (p, d) => !!p.srv && p.srv.at !== null && headLeft(p, d) <= WEAR.early;
+export const fixLeft = (p) => { const n = fixBars(p), out = {}; for (const m in n) { const r = Math.round((n[m] - ((p.fix || {})[m] || 0)) * 1000) / 1000; if (r > 0.001) out[m] = r; } return out; };
+export const fixRisk = (p, d) => { const c = headLeft(p, d); return p.srv && p.srv.n ? 0 : c <= 0.001 ? RISK.dead : c < WEAR.slow ? RISK.slow : RISK.early; };
+export function repair(p, d) { // → true when a second repair will be due in this layer
+  const w = p.srv, again = Math.random() < fixRisk(p, d);
+  w.n++; w.from = d; w.at = again ? pick(d, layerEnd(w.k), 0.4, 0.8) : null; p.fix = {};
+  return w.at !== null;
 }

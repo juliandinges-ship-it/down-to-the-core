@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.281 – Bohrkopf nutzt sich ab, tiefer braucht es mehrere Metalle
+- **Verschleiß:** In jeder Schicht unter 150 m muss der Bohrkopf der Tunnelbohrmaschine einmal mit Barren repariert werden. Unter 30 % bohrt sie halb so schnell, bei 0 % bleibt sie stehen
+- **Kleines Risiko für einen zweiten Schaden** in derselben Schicht: 8 % bei früher Reparatur, 18 % unter 30 %, 35 % nach dem Stillstand. Er kostet die Hälfte, einen dritten gibt es nicht
+- **Mehrere Metalle:** oben eins, tiefer zwei, drei und zuletzt vier, bei Reparaturen und Ausbauten. Mengen der Ausbauten gesenkt, weil ein Schacht oft nicht genug Erz brachte
+- Menü der Bohrmaschine neu geordnet: Start und Stopp oben, dann Bohrkopf, Ausbau und Sohlen
+
 ### 0.5.280 – Bohrmaschine: jede neue Schicht braucht einen Ausbau
 - **Halt an jeder Schichtgrenze** (150, 250, 450, 700, 1.000, 1.400, 2.000 und 2.600 m): Die Tunnelbohrmaschine bleibt stehen, bis ihr Ausbau aus Metallbarren eingebaut ist. Ab 250 m müssen dazu Wasserpumpen, ab 450 m auch Grubenlüfter laufen, und in der Schicht darüber braucht es eine Sohle. Ist alles da, bohrt sie von selbst weiter
 - **Menü der Maschine** zeigt, was fehlt und in welcher Tiefe das Erz liegt. Barren aus Eimer oder Schubkarre einbauen, auch schon im Voraus

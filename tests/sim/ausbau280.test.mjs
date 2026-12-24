@@ -16,7 +16,8 @@ check(STAGES.every((S, i) => !S.sole || (SOHLEN.some((q) => q.d === S.sole) && S
 // ---- Fahrt
 const s = newState(1), g = new Game(s, world), ev = []; g.on((e) => ev.push(e)); g.powerUse = () => ({}); s.items.tbm = 1; s.gear.push('tbm2', 'tbm3', 'tbm4');
 g.dispatch({ type: 'place', item: 'tbm', x: 0, y: 0, z: 0, yaw: 0 }); const tb = s.placed.find((p) => p.t === 'tbm'), I = () => s.placed.indexOf(tb), depth = () => tb.oy - tb.y;
-const run = (n) => { for (let i = 0; i < n && tb.on; i++) { tb.load = {}; g.tbmTick(1); } };
+const fix = () => { while (tb.srv && tb.srv.at !== null) if (!g.dispatch({ type: 'boreFix', index: I(), gift: true }).ok) break; }; // (wear: verschleiss281.test.mjs)
+const run = (n) => { for (let i = 0; i < n && tb.on; i++) { tb.load = {}; g.tbmTick(1); if (tb.state === 'worn') fix(); } };
 g.dispatch({ type: 'tbmToggle', index: I() }); run(900); check(Math.abs(depth() - 150) < 0.35 && tb.state === 'stage' && tb.on, 'steht bei 150 m (' + depth().toFixed(1) + ' m)');
 { const w = makeStopWatch(); let m = []; for (let i = 0; i < 6; i++) m = m.concat(w([tb], 1)); check(m.length === 1 && m[0].reason === 'stage', 'eine Meldung zum Stillstand'); }
 check(g.dispatch({ type: 'boreBars', index: I() }).reason === 'noBars', 'ohne Barren abgelehnt');
@@ -31,7 +32,7 @@ run(3000); check(tb.state === 'done' && Math.abs(depth() - 356) < 0.4, 'Sohle al
 // ---- alles vorbereitet: ohne Halt durch
 s.placed.push({ t: 'pumpe', x: 9, y: 0, z: 9, pw: true }, { t: 'luefter', x: 9, y: 0, z: 9, pw: true }, { t: 'luefter', x: 9, y: 0, z: 9, pw: true });
 while (nextStage(s)) g.dispatch({ type: 'boreBars', index: I(), gift: true }); check(s.bore.stage === STAGES.length, 'alle Ausbauten im Voraus möglich');
-for (const S of SOHLEN) if (S.d > 350) g.dispatch({ type: 'tbmSoles', index: I(), d: S.d }); tb.on = true; let halt = 0; for (let i = 0; i < 12000 && tb.on; i++) { tb.load = {}; g.tbmTick(1); if (tb.state === 'stage') halt++; } check(halt === 0 && tb.state === 'done' && depth() > 2750, 'gut vorbereitet bohrt sie ohne Halt (' + depth().toFixed(0) + ' m)');
+for (const S of SOHLEN) if (S.d > 350) g.dispatch({ type: 'tbmSoles', index: I(), d: S.d }); tb.on = true; let halt = 0; for (let i = 0; i < 12000 && tb.on; i++) { tb.load = {}; g.tbmTick(1); if (tb.state === 'stage') halt++; if (tb.state === 'worn') fix(); } check(halt === 0 && tb.state === 'done' && depth() > 2750, 'gut vorbereitet bohrt sie ohne Halt (' + depth().toFixed(0) + ' m)');
 // ---- alte Spielstände
 { const o = newState(3); delete o.bore; o.placed.push({ t: 'tbm', x: 0, y: -480, oy: 0, ox: 0, oz: 0, z: 0, on: true, soles: [], load: {} }); normalizeState(o); check(o.bore.stage === 3 && nextStage(o).at === 700, 'Maschine bei 480 m: 150, 250 und 450 m gelten als eingebaut');
   const q = newState(3); delete q.bore; normalizeState(q); check(q.bore.stage === 0 && !tbmUnlocked(q), 'ohne Maschine von vorn');

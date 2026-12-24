@@ -9,7 +9,7 @@ import { VERSION } from '../version.js';
 import { itemPrice, sellBack, rises, ownedCount, RISE, boreDepth, nextHead, COAL_SACK, afterOk, TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, BUILD_GROUPS, isUpgradeGear, skillPrice, TOOL_UP, toolUpPrice, LOOSE, PERKS, PRESTIGE_DEPTH, REGIONS, CORE_DEPTH, coreProgress } from '../data/catalog.js';
 import { sradSpec, sradRate, SR, planOf, pitDepth } from '../game/srad.js';
 import { prestigeDraft, buyPerk, tbmUnlocked } from '../game/game.js';
-import { STAGES, BAR_FROM, nextStage, barsLeft, stageNeeds, borderAt } from '../game/ausbau.js';
+import { STAGES, BAR_FROM, nextStage, barsLeft, stageNeeds, borderAt, headLeft, canFix, fixLeft, fixBars, fixRisk, WEAR } from '../game/ausbau.js';
 import { BINDING_ORDER, PAD_ORDER, PAD_BUTTONS } from '../core/input.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -668,9 +668,30 @@ export class UI {
       b.appendChild(h('p', 'hint', `${de ? 'Tiefe' : 'Depth'}: <b>${deep} m</b> · ${slow() || t('tbm_' + (p.on ? (p.state || 'run') : (['done', 'head'].includes(p.state) ? p.state : 'off')))}`));
       const lim = boreDepth(game.s.gear), nh = nextHead(game.s.gear), m0 = (v) => v.toLocaleString(de ? 'de-DE' : 'en-US');
       b.appendChild(h('p', 'hint', `${de ? 'Bohrkopf reicht bis' : 'Head reaches'}: <b>${lim > 1e6 ? (de ? 'Erdkern' : 'the core') : m0(lim) + ' m'}</b>${nh ? ` · ${de ? 'Nächster' : 'Next'}: ${tn(nh.name).replace(/^.*: /, '')} (${eur(nh.price)}, ${de ? 'Katalog „Upgrades“' : 'catalog “Upgrades”'})` : ''}`));
+      const btns = h('div', 'menubtns');
+      const go = h('button', 'buy big', p.on ? t('tbmStop') : t('tbmStart')); go.onclick = () => { game.dispatch({ type: 'tbmToggle', index: idx }); this.refresh(); };
+      const ok = h('button', 'buy big ghost', 'OK'); ok.onclick = () => this.close();
+      btns.append(go, ok); b.appendChild(btns);
       const s = game.s, T = nextStage(s), S0 = borderAt(s, sh.top - p.y) || T;   // the border it stands at, else the next one (0.5.280)
+      const dd = sh.top - p.y; // condition of the boring head (0.5.281)
+      if (p.srv) {
+        const c = headLeft(p, dd), box = h('div', 'bore'), nk = (v) => m0(Math.round(v * 10) / 10), W = p.srv;
+        box.appendChild(h('p', c < WEAR.slow ? 'no' : 'bh', `${de ? 'Bohrkopf' : 'Boring head'}: <b>${Math.round(c * 100)} %</b>${W.at === null ? (de ? ' · hält bis zur nächsten Schicht' : ' · lasts to the next layer') : c <= 0.001 ? (de ? ' · steht' : ' · stopped') : c < WEAR.slow ? (de ? ' · halbes Tempo' : ' · half speed') : ''}`));
+        if (W.at !== null) {
+          const need = fixBars(p), ok = canFix(p, dd), left = fixLeft(p), hd = game.held(), src = hd ? hd.load : s.carry; let kg = 0; for (const m in left) kg += Math.min(left[m], src[m] || 0);
+          box.appendChild(h('p', 'bh', `${de ? 'Reparatur' : 'Repair'}: ${Object.keys(need).map((m) => `${tn(MATERIALS[m].name)} ${nk((p.fix || {})[m] || 0)} / ${nk(need[m])} kg`).join(' · ')}`));
+          box.appendChild(h('p', 'bh', `<small>${!ok ? (de ? 'Möglich ab 70 % oder weniger.' : 'Possible at 70 % or less.') : W.n ? '' : `${de ? 'Risiko für eine zweite Reparatur in dieser Schicht' : 'Risk of a second repair in this layer'}: ${Math.round(fixRisk(p, dd) * 100)} %${c > 0.001 ? (de ? ' (steigt, je länger du wartest)' : ' (grows the longer you wait)') : ''}`}</small>`));
+          if (ok) {
+            const row = h('div', 'menubtns'), bt = h('button', 'buy', kg > 0.001 ? `${de ? 'Reparieren' : 'Repair'} (${nk(kg)} kg)` : de ? 'Barren herbringen (Eimer oder Karre)' : 'Bring bars (bucket or barrow)'); bt.disabled = kg <= 0.001;
+            bt.onclick = () => { game.dispatch({ type: 'boreFix', index: idx }); this.refresh(); }; row.appendChild(bt);
+            if (this.dev) { const g = h('button', 'buy ghost', 'DEV: Barren schenken'); g.onclick = () => { game.dispatch({ type: 'boreFix', index: idx, gift: true }); this.refresh(); }; row.appendChild(g); }
+            box.appendChild(row);
+          }
+        }
+        b.appendChild(box);
+      }
       if (S0) {
-        const nk = (v) => `${m0(Math.round(v * 10) / 10)}`, fitted = STAGES.indexOf(S0) < s.bore.stage, box = h('div', 'bore');
+        const nk = (v) => `${m0(Math.round(v * 10) / 10)}`, fitted = STAGES.indexOf(S0) < s.bore.stage, box = h('div', 'bore two');
         box.appendChild(h('p', 'bh', `${de ? 'Nächste Schichtgrenze' : 'Next layer'}: <b>${m0(S0.at)} m</b> · ${de ? 'Ausbau' : 'Extension'}: <b>${de ? S0.de : S0.en}</b>${fitted ? (de ? ' (eingebaut)' : ' (fitted)') : ''}`));
         for (const q of stageNeeds(s, sh, S0)) {
           const tx = q.k === 'bars' ? `${tn(MATERIALS[q.m].name)}: ${nk(q.have)} / ${nk(q.need)} kg${q.ok ? '' : ` <small>(${de ? 'Erz in' : 'ore at'} ${de ? BAR_FROM[q.m] : BAR_FROM[q.m].replace(/\./g, ',')})</small>`}`
@@ -698,10 +719,6 @@ export class UI {
       const min = goal === null ? null : Math.max(0, Math.round((goal - deep) / 0.35 / 60));
       if (deep < 10) b.appendChild(h('p', 'hint', de ? 'Sie braucht Strom und ein Förderband zur Annahme – ohne Band ist ihr Speicher nach wenigen Metern voll.' : 'It needs power and a belt to the drop pit – without a belt its buffer is full after a few metres.'));
       b.appendChild(h('p', 'hint', goal === null ? (de ? 'Ziel: Erdkern' : 'Goal: the core') : min ? `${de ? 'Noch etwa' : 'About'} ${min} ${de ? 'Minuten bis' : 'minutes to'} ${goal} m` : p.soles.length || p.state !== 'head' ? (de ? 'Ziel erreicht' : 'Goal reached') : (de ? 'Tiefer geht es mit dem nächsten Bohrkopf' : 'The next head goes deeper')));
-      const btns = h('div', 'menubtns');
-      const go = h('button', 'buy big', p.on ? t('tbmStop') : t('tbmStart')); go.onclick = () => { game.dispatch({ type: 'tbmToggle', index: idx }); this.refresh(); };
-      const ok = h('button', 'buy big ghost', 'OK'); ok.onclick = () => this.close();
-      btns.append(go, ok); b.appendChild(btns);
     }, onClose);
   }
 

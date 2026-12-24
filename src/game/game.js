@@ -7,7 +7,7 @@ import { cableAt } from './kabel.js';
 import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, beltMetres, skillPrice, TOOL_UP, toolUpPrice, LOOSE, toolScoops, looseFactor } from '../data/catalog.js';
 import { LAYOUT } from '../world/generator.js';
 import { syncSlots, firstSlots, slotOfTool, slotOfCont, freeSlot, familyOf, isBucket, SLOTS } from './inventar.js';
-import { STAGES, UNLOCK_DEPTH, barsLeft, stageStops, firstBore } from './ausbau.js';
+import { STAGES, UNLOCK_DEPTH, barsLeft, stageStops, firstBore, WEAR, wearIn, headLeft, canFix, fixLeft, repair } from './ausbau.js';
 import { PERKS, shardsFor, isUpgradeGear, afterOk, boreDepth, COAL_SACK, itemPrice, sellBack, rises } from '../data/catalog.js';
 import { ACHIEVEMENTS } from '../data/achievements.js';
 import { WERT, WERT_RATE, FINDS, FIND_RATE, RARITY, findById } from '../data/fundstuecke.js';
@@ -363,6 +363,9 @@ export class Game {
       if (p.soles.length && (p.oy ?? p.y) - p.y >= Math.max(...p.soles) + SCHACHT.sump - 1e-6) { p.on = false; p.state = 'done'; this.emit({ type: 'tbm', on: false, done: true }); continue; }
       if ((p.oy ?? p.y) - p.y >= boreDepth(s.gear) - 1e-6) { p.on = false; p.state = 'head'; this.emit({ type: 'tbm', on: false, head: true }); continue; } // the rock is too hard for this head
       if (stageStops(s, sh, (p.oy ?? p.y) - p.y)) { p.state = 'stage'; continue; } // a new layer: it waits for its extension and goes on by itself (0.5.280)
+      const dNow = (p.oy ?? p.y) - p.y; wearIn(p, dNow); const left = headLeft(p, dNow), worn = left < WEAR.slow;
+      if (worn && !p.wornTold) this.emit({ type: 'tbm', on: true, worn: true }); p.wornTold = worn;
+      if (left <= 0.001) { p.state = 'worn'; continue; } // the head is used up (0.5.281)
       // built-in vertical conveyor: the yield comes up at the start point – a belt there carries it off (logistics); nothing is sold without a belt
       const buf = Object.values(p.load).reduce((a, b) => a + b, 0);
       if (buf >= 600) { p.state = 'full'; continue; }
@@ -370,9 +373,9 @@ export class Game {
       const g = this.powerUse(p, p.ox ?? p.x, p.oy ?? p.y, p.oz ?? p.z, DEMAND.tbm);
       if (!g) { p.state = this.power.fail; continue; }
       p.state = 'run';
-      p.acc = (p.acc || 0) + 0.35 * dt;
+      p.acc = (p.acc || 0) + 0.35 * (worn ? WEAR.slowMul : 1) * dt;
       while (p.acc >= 0.3) {
-        if (stageStops(s, sh, (p.oy ?? p.y) - p.y)) { p.acc = 0; break; }
+        if (stageStops(s, sh, (p.oy ?? p.y) - p.y) || headLeft(p, (p.oy ?? p.y) - p.y) <= 0.001) { p.acc = 0; break; }
         p.acc -= 0.3;
         const by = p.y - 1.1;
         const mat = this.world.materialAt(p.x, by, p.z);
@@ -390,6 +393,12 @@ export class Game {
         s.stats.minY = Math.min(s.stats.minY ?? 1e9, r3(p.y - 1.5));
       }
     }
+  }
+  // bars out of the held container or the hands into `to`, never more than `left` asks for (gift: test mode)
+  giveBars(left, to, gift = false) {
+    const h = this.held(), src = h ? h.load : this.s.carry; let kg = 0;
+    for (const m in left) { const a = gift ? left[m] : r3(Math.min(left[m], src[m] || 0)); if (a <= 0.0005) continue; to[m] = r3((to[m] || 0) + a); kg += a; if (!gift) { src[m] = r3(src[m] - a); if (src[m] <= 0.001) delete src[m]; } }
+    return kg;
   }
   // ---- the shaft of a boring machine (0.5.243, see schacht.js) ----
   // power and hoppers at the soles; chambers cut before 0.5.246 are widened
@@ -1125,13 +1134,17 @@ export class Game {
       }
       case 'boreBars': {   // bars for the next extension out of your bucket, barrow or hands; with the last one it is fitted (0.5.280)
         const p = s.placed[cmd.index]; if (!p || p.t !== 'tbm') return this.fail('invalid');
-        const left = barsLeft(s), h = this.held(), src = h ? h.load : s.carry; let kg = 0;
-        if (cmd.gift) for (const m in left) { s.bore.stock[m] = r3((s.bore.stock[m] || 0) + left[m]); kg += left[m]; } // (test mode)
-        else for (const m in left) { const a = r3(Math.min(left[m], src[m] || 0)); if (a <= 0.0005) continue; s.bore.stock[m] = r3((s.bore.stock[m] || 0) + a); src[m] = r3(src[m] - a); if (src[m] <= 0.001) delete src[m]; kg += a; }
-        if (kg <= 0) return this.fail('noBars');
+        const kg = this.giveBars(barsLeft(s), s.bore.stock, cmd.gift); if (kg <= 0) return this.fail('noBars');
         const S = STAGES[s.bore.stage]; let fitted = null;
         if (!Object.keys(barsLeft(s)).length) { s.bore.stage++; s.bore.stock = {}; fitted = S; this.emit({ type: 'boreStage', S }); }
         return { ok: true, kg: r3(kg), fitted };
+      }
+      case 'boreFix': {   // bars for repairing the boring head; with the last one it is as good as new (0.5.281)
+        const p = s.placed[cmd.index]; if (!p || p.t !== 'tbm') return this.fail('invalid');
+        const d = (p.oy ?? p.y) - p.y; wearIn(p, d); if (!canFix(p, d)) return this.fail('noFix');
+        const kg = this.giveBars(fixLeft(p), p.fix || (p.fix = {}), cmd.gift); if (kg <= 0) return this.fail('noBars');
+        let fixed = false, again = false; if (!Object.keys(fixLeft(p)).length) { fixed = true; again = repair(p, d); p.wornTold = false; this.emit({ type: 'boreFixed', again, at: p.srv.at }); }
+        return { ok: true, kg: r3(kg), fixed, again };
       }
       case 'tbmToggle': {
         const p = s.placed[cmd.index]; if (!p || p.t !== 'tbm') return this.fail('invalid');

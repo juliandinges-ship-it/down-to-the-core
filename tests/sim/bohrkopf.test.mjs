@@ -11,18 +11,18 @@ check(nextHead([]).id === 'tbm2' && nextHead(['tbm2', 'tbm3', 'tbm4']) === null,
 
 const s = newState(1), g = new Game(s, world), ev = []; g.on((e) => { if (e.type === 'tbm') ev.push(e); });
 g.powerUse = () => ({}); s.items.tbm = 1; s.bore.stage = 8; for (let i = 0; i < 2; i++) s.placed.push({ t: 'pumpe', x: 30, y: 0, z: 30, pw: true }, { t: 'luefter', x: 30, y: 0, z: 30, pw: true }); const r = g.dispatch({ type: 'place', item: 'tbm', x: 0, y: 0, z: 0, yaw: 0 }); check(r.ok, 'aufgestellt');
-const tb = s.placed.find((p) => p.t === 'tbm'), i = () => s.placed.indexOf(tb), run = (n) => { for (let t = 0; t < n && tb.on; t += 1) { tb.load = {}; g.tbmTick(1); } }, depth = () => tb.oy - tb.y;
+const tb = s.placed.find((p) => p.t === 'tbm'), i = () => s.placed.indexOf(tb), run = (n) => { for (let t = 0; t < n && tb.on; t += 1) { tb.load = {}; g.tbmTick(1); if (tb.state === 'worn') g.dispatch({ type: 'boreFix', index: i(), gift: true }); } }, depth = () => tb.oy - tb.y;
 check(g.dispatch({ type: 'tbmSoles', index: i(), d: 550 }).reason === 'needHead', '550-m-Sohle geht mit dem ersten Bohrkopf nicht');
 check(g.dispatch({ type: 'tbmSoles', index: i(), d: 350 }).ok, '350-m-Sohle geht'); g.dispatch({ type: 'tbmSoles', index: i(), d: 350 });
 g.shaftOf(tb).soles.push(200, 350, 550, 850, 1200, 1700, 2300); // (extensions, pumps, fans and levels are there: only the head counts here)
-g.dispatch({ type: 'tbmToggle', index: i() }); run(4000);
+g.dispatch({ type: 'tbmToggle', index: i() }); run(9000);
 check(!tb.on && tb.state === 'head' && Math.abs(depth() - 450) < 1, 'hält bei 450 m (' + depth().toFixed(1) + ' m)');
 check(ev.some((e) => e.head) && g.dispatch({ type: 'tbmToggle', index: i() }).reason === 'needHead', 'meldet den Bohrkopf und startet nicht wieder');
 s.money = 1e8; check(g.dispatch({ type: 'buyGear', id: 'tbm3' }).reason === 'requires', 'Bohrköpfe nur der Reihe nach');
 check(g.dispatch({ type: 'buyGear', id: 'tbm2' }).ok && tb.state === 'off', 'Bohrkopf gekauft: wartende Maschine ist wieder startbereit');
-g.dispatch({ type: 'tbmToggle', index: i() }); run(4000); check(tb.state === 'head' && Math.abs(depth() - 1000) < 1, 'hält bei 1.000 m');
+g.dispatch({ type: 'tbmToggle', index: i() }); run(9000); check(tb.state === 'head' && Math.abs(depth() - 1000) < 1, 'hält bei 1.000 m');
 check(GOALS.find((q) => q.id === 'depth1000').check(s) && GOALS.find((q) => q.id === 'depth450').check(s), 'Tiefenziele sind mit dem Bohrkopf erreichbar');
-s.gear.push('tbm3'); tb.state = 'off'; g.dispatch({ type: 'tbmToggle', index: i() }); run(6000); check(Math.abs(depth() - 2000) < 1 && GOALS.find((q) => q.id === 'depth2000').check(s), 'hält bei 2.000 m, Ziel zählt');
+s.gear.push('tbm3'); tb.state = 'off'; g.dispatch({ type: 'tbmToggle', index: i() }); run(12000); check(Math.abs(depth() - 2000) < 1 && GOALS.find((q) => q.id === 'depth2000').check(s), 'hält bei 2.000 m, Ziel zählt');
 
 // alte Spielstände
 const old = (f) => { const o = newState(3); delete o.heads; delete o.coalKg; o.goalVer = 3; f(o); normalizeState(o); return o; };

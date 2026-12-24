@@ -1,4 +1,5 @@
 // Down to the Core – entry point (Babylon.js, browser). Wires world, player, UI and game state.
+import { headLeft } from './game/ausbau.js';
 import { kranCap } from './game/kran.js';
 import { RARITY } from './data/fundstuecke.js';
 import { makeGenerator, LAYOUT, setPropertyLevel } from './world/generator.js';
@@ -450,6 +451,8 @@ async function buildGame(state) {
     if (ev.type === 'srad' && ev.hard) ui.toast(t('srHard'), 'good');
     if (ev.type === 'tbm' && ev.core) ui.toast(t('tbmCore'), 'good');
     if (ev.type === 'tbm' && ev.head) ui.toast(t('tbmHead'), 'bad');
+    if (ev.type === 'tbm' && ev.worn) ui.toast(settings.lang === 'en' ? 'Boring machine: head worn, it bores at half speed. Repair it with bars.' : 'Bohrmaschine: Bohrkopf abgenutzt, sie bohrt nur noch halb so schnell. Mit Barren reparieren.', 'bad');
+    if (ev.type === 'boreFixed') { const en = settings.lang === 'en'; ui.toast(ev.again ? (en ? `Repaired, but a crack is left: next repair at about ${Math.round(ev.at / 10) * 10} m` : `Repariert, aber ein Riss ist geblieben: nächste Reparatur bei etwa ${Math.round(ev.at / 10) * 10} m`) : en ? 'Head repaired, it lasts to the next layer' : 'Bohrkopf repariert, er hält bis zur nächsten Schicht', ev.again ? 'bad' : 'good'); sfx.click(); }
     if (ev.type === 'boreStage') { ui.toast(settings.lang === 'en' ? `Extension fitted: ${ev.S.en}` : `Ausbau fertig: ${ev.S.de}`, 'good'); sfx.sell ? sfx.sell() : sfx.click(); }
     if (ev.type === 'tbm' && ev.done) ui.toast(t('tbmDone'), 'good');
     if (ev.type === 'sole') ui.toast(`${t('soleDone')}: ${ev.d} m`, 'good');
@@ -1154,7 +1157,7 @@ async function buildGame(state) {
     const tbmI = !lockE && !callLift && genI < 0 && !builder.active && !liftN && !inCage(s.shafts, [ctrl.x, ctrl.y, ctrl.z]) ? builder.nearTbm(ctrl.x, ctrl.y, ctrl.z) : -1;
     if (tbmI >= 0) {
       const tp = s.placed[tbmI];
-      pr.push([K('interact'), t('setUp'), `${tn(PLACEABLE_NAME('tbm'))}: ${Math.round((tp.oy ?? tp.y) - tp.y)} m · ${digWarn(tp)}${digState(tp, 'tbm_')}`]);
+      pr.push([K('interact'), t('setUp'), `${tn(PLACEABLE_NAME('tbm'))}: ${Math.round((tp.oy ?? tp.y) - tp.y)} m · ${tp.srv ? `${isDe() ? 'Bohrkopf' : 'Head'} ${Math.round(headLeft(tp, (tp.oy ?? tp.y) - tp.y) * 100)} % · ` : ''}${digWarn(tp)}${digState(tp, 'tbm_')}`]);
     }
     // railway: push / tip / uncouple carts, switch the loco
     // at the shop/buyer counter E belongs to the counter (unless you are pushing a cart)
