@@ -890,6 +890,7 @@ export class UI {
           <label>${t('viewSetting')} <select data-k="view"><option value="fp" ${st.view !== 'tp' ? 'selected' : ''}>${t('viewFp')}</option><option value="tp" ${st.view === 'tp' ? 'selected' : ''}>${t('viewTp')}</option></select></label>
           <label>${t('fovSetting')} <span class="fovv">${Math.round(st.fov || 60)}°</span> <input type="range" min="45" max="85" step="1" value="${st.fov || 60}" data-k="fov"></label>
           <label class="chk"><input type="checkbox" ${st.invertY ? 'checked' : ''} data-k="invertY"> ${t('invertY')}</label>
+          <label class="chk"><input type="checkbox" ${st.shake !== false ? 'checked' : ''} data-k="shake"> ${t('shakeSetting')}</label>
           <label>${t('graphics')} <select data-k="quality">${['ultra', 'hoch', 'mittel', 'niedrig'].map((q) => `<option value="${q}" ${st.quality === q ? 'selected' : ''}>${t(q)}</option>`).join('')}</select></label>
           <label class="chk"><input type="checkbox" ${st.shadows !== false ? 'checked' : ''} data-k="shadows"> ${t('shadowSetting')}</label>
           <label class="chk"><input type="checkbox" ${st.weather !== false ? 'checked' : ''} data-k="weather"> ${t('weatherSetting')}</label>

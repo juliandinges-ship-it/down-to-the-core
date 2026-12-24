@@ -27,6 +27,11 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.285 – Graben ist spürbar
+- **Bohrer und Presslufthammer** lassen das Bild leicht vibrieren, in hartem Gestein stärker; der Sauger nur ganz schwach
+- **Spitzhacke:** kleiner Ruck in dem Moment, in dem sie trifft
+- Das Fadenkreuz-Ziel ändert sich dadurch nicht. Abschaltbar unter Einstellungen, „Bild wackelt beim Graben“; wer im System „Bewegung reduzieren“ eingestellt hat, startet ohne
+
 ### 0.5.284 – Feinschliff: Erschöpfung, Eimer, Steinbrecher, Ziele
 - **Erschöpft weiterarbeiten:** kein Fehlton und keine rote Meldung mehr. Wer die Maustaste hält, arbeitet langsamer weiter, schnauft leise, und der Ausdauerbalken pulsiert. Pausen und die Fähigkeit Ausdauer lohnen sich weiterhin
 - **Volle Eimer am Gürtel** bremsen je 15 statt 5 %, ab zwei halb vollen Eimern geht Rennen nicht mehr. Die Schubkarren lohnen sich damit wieder; die Fähigkeit Tragfähigkeit hilft wie bisher

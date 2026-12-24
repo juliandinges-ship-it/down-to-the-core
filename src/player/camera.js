@@ -8,7 +8,7 @@ export class ShoulderCamera {
     this.yaw = 0; this.pitch = 0.12;
     this.dist = 3.1; this.cur = 3.1; this.side = 0.62; this.curSide = 0.62;
     this.fwd = new BABYLON.Vector3(0, 0, 1);
-    this.mode = 'fp'; this.bob = 0;
+    this.mode = 'fp'; this.bob = 0; this.shake = null; // { pitch, yaw, roll } added to the picture only (ruck.js), never to the aim
   }
   rotate(dx, dy, sens, invertY) {
     this.yaw += dx * sens;
@@ -23,7 +23,7 @@ export class ShoulderCamera {
   update(dt, px, py, pz) {
     const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
     const fx = sy * cp, fy = -sp, fz = cy * cp;
-    this.fwd.set(fx, fy, fz);
+    this.fwd.set(fx, fy, fz); const S = this.shake;
     const rx = cy, rz = -sy;
     this.eye = this.eye ?? 1.62;
     this.eye += ((this.eyeTarget ?? 1.62) - this.eye) * Math.min(1, dt * 10);
@@ -33,7 +33,7 @@ export class ShoulderCamera {
       const hl = Math.hypot(fx, fz) || 1;
       this.cur = 0.12;
       this.cam.position.set(px + fx / hl * 0.12, headY + this.bob, pz + fz / hl * 0.12);
-      this.cam.rotation.set(this.pitch, this.yaw, 0);
+      this.cam.rotation.set(this.pitch + (S ? S.pitch : 0), this.yaw + (S ? S.yaw : 0), S ? S.roll : 0);
       return;
     }
     // shoulder offset shrinks against walls
@@ -49,6 +49,6 @@ export class ShoulderCamera {
     if (allowed < this.cur) this.cur = allowed; else this.cur += (allowed - this.cur) * Math.min(1, dt * 3);
     const c = this.cam;
     c.position.set(pvx - fx * this.cur, pvy - fy * this.cur, pvz - fz * this.cur);
-    c.rotation.set(this.pitch, this.yaw, 0);
+    c.rotation.set(this.pitch + (S ? S.pitch * 0.6 : 0), this.yaw + (S ? S.yaw * 0.6 : 0), S ? S.roll * 0.6 : 0);
   }
 }

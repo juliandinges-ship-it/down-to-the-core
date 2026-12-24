@@ -27,6 +27,7 @@ import { Controller, BARROW_LIFT } from './player/controller.js';
 import { loadSkinned, SkinnedRig } from './player/skinned.js';
 import { ShoulderCamera } from './player/camera.js';
 import { ViewModel, toolKind } from './player/viewmodel.js';
+import { DigShake } from './player/ruck.js';
 import { Input } from './core/input.js';
 import { initAudio, sfx, setVolume, setSfx, setMusic, setAmbience, setLiftHum, setGenHum, sfxOut, setRain, thunder } from './core/audio.js';
 import { makeSradFx, nightOf } from './render/sradfx.js';
@@ -76,7 +77,7 @@ const smooth = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a
 
 // ---------- settings & saves ----------
 function loadSettings() {
-  const d = { v: 3, sens: 1, invertY: false, dynRes: true, shadows: true, quality: 'hoch', volume: 0.6, showFps: true, tutorial: true, lang: 'de', tips: true, view: 'fp', fov: 60, padSens: 1, padDead: 0.18, sfx: true, music: true };
+  const d = { v: 3, sens: 1, invertY: false, dynRes: true, shadows: true, quality: 'hoch', volume: 0.6, showFps: true, tutorial: true, lang: 'de', tips: true, view: 'fp', fov: 60, padSens: 1, padDead: 0.18, sfx: true, music: true, shake: !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) };
   try {
     const o = JSON.parse(localStorage.getItem('dttc_settings') || '{}');
     if (!o.v) { delete o.quality; } // v0.1 defaulted to 'ultra' (too slow) -> new default 'hoch'
@@ -298,6 +299,7 @@ async function buildGame(state) {
   const ctrl = new Controller(grid, colliders);
   // first person: hands + tool in front of the camera; the figure itself is hidden (except arms on the wheelbarrow)
   const vm = new ViewModel(scene, camera.cam);
+  const digShake = new DigShake();
   let vmDig = -1, vmDigDur = 0.5, vmPhase = 0, rigHiddenFp = false;
   const ARM_MESH = /^(fore|palm)[LR]$/; // on the wheelbarrow you see your forearms and hands at the grips
   const isUnder = (m, root) => { for (let n = m; n; n = n.parent) if (n === root) return true; return false; };
@@ -960,6 +962,7 @@ async function buildGame(state) {
       game.dispatch({ type: 'dropCont', x: p.x, y: contViews.groundY(p.x, ctrl.y + 0.6, p.z), z: p.z, yaw: rig.root.rotation.y });
       rig.barrowDropReady = false; rig.barrowAnim = null;
     }
+    camera.shake = digShake.update(dt, settings.shake !== false && playing); // (0.5.285)
     camera.update(dt, ctrl.x, ctrl.y, ctrl.z);
 
     // --- aiming & digging ---
@@ -1057,6 +1060,7 @@ async function buildGame(state) {
         if (res.ok) {
           const beat = Math.max(game.digInterval(tool), game.digCooldown); startDig(rig, (res.tired ? beat : game.digInterval(tool)) * 0.95);
           vmDig = 0; vmDigDur = Math.max(0.3, (res.tired ? beat : game.digInterval(tool)) * 0.95); if (res.tired && time > pantAt) { pantAt = time + 2.6; sfx.pant(); }
+          digShake.strike(tool.sucks ? 'vacuum' : toolKind(tool.id), MATERIALS[res.mat] ? MATERIALS[res.mat].hardness / Math.max(1, tool.hard) : 0.3, vmDigDur);
           clods.emitter = V3(aim.x, aim.y + 0.05, aim.z); dust.emitter = clods.emitter;
           clods.color1 = matColor(res.mat); clods.color2 = matColor(res.mat, 0.9).scale(0.75); clods.color2.a = 1; clods.colorDead = matColor(res.mat, 0);
           dust.color1 = matColor(res.mat, 0.22); dust.color2 = new BABYLON.Color4(0.6, 0.55, 0.48, 0.15); dust.colorDead = new BABYLON.Color4(0.6, 0.55, 0.5, 0);

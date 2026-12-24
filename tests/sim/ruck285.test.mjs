@@ -1,0 +1,12 @@
+// 0.5.285: Bild vibriert beim Bohren, Ruck beim Spitzhackenschlag – klein, abschaltbar, kommt immer zur Ruhe
+import { check, done } from './_helpers.mjs';
+import { DigShake, SHAKE } from '../../src/player/ruck.js';
+const DEG = 180 / Math.PI, size = (o) => Math.max(Math.abs(o.pitch), Math.abs(o.yaw), Math.abs(o.roll));
+const vib = (kind, hard, fps = 45) => { const s = new DigShake(); let m = 0, next = 0; for (let t = 0; t < 3; t += 1 / fps) { if (t >= next) { s.strike(kind, hard, 0.33); next += 0.33; } m = Math.max(m, size(s.update(1 / fps))); } let e = 0; for (let t = 0; t < 2; t += 1 / fps) { s.update(1 / fps); e += 1 / fps; if (size(s.out) === 0) break; } return { m: m * DEG, e }; };
+const H = vib('hammer', 1), D = vib('drill', 1), V = vib('vacuum', 1), W = vib('hammer', 0.2);
+check(H.m > 0.12 && H.m < 0.35, 'Presslufthammer: leicht (' + H.m.toFixed(2) + '°)'); check(H.m > D.m && D.m > V.m && V.m > 0, 'Hammer > Bohrer > Sauger'); check(W.m < H.m * 0.8, 'weicher Boden: schwächer'); check(H.e < 1.8, 'nach dem Loslassen still (' + H.e.toFixed(1) + ' s)');
+const knock = (fps, hard = 1) => { const s = new DigShake(); s.strike('pick', hard, 0.8); let m = 0, at = 0, before = 0, end = 0; for (let t = 0; t < 2; t += 1 / fps) { const o = s.update(1 / fps); if (t < 0.8 * SHAKE.hitAt - 2 / fps) before = Math.max(before, size(o)); if (Math.abs(o.pitch) > m) { m = Math.abs(o.pitch); at = t; } if (size(o)) end = t; } return { m: m * DEG, at, before, end }; };
+const k = [20, 45, 120].map((f) => knock(f)); check(k.every((q) => q.m > 0.35 && q.m < 0.8) && Math.max(...k.map((q) => q.m)) - Math.min(...k.map((q) => q.m)) < 0.08, 'Spitzhacke: Ruck bei 20, 45 und 120 FPS gleich (' + k.map((q) => q.m.toFixed(2)).join(' / ') + '°)');
+check(k[1].before === 0 && k[1].at > 0.8 * SHAKE.hitAt - 0.05 && k[1].end < 1, 'erst beim Auftreffen, dann schnell zurück'); check(knock(45, 0.2).m < k[1].m, 'weicher: kleiner');
+{ const s = new DigShake(); for (const q of ['shovel', 'small', 'hands']) s.strike(q, 1, 0.5); let m = 0; for (let i = 0; i < 60; i++) m = Math.max(m, size(s.update(0.02))); check(m === 0, 'Schaufel und Hände: nichts'); s.strike('hammer', 1, 1); s.update(0.05); check(size(s.update(0.05, false)) === 0, 'abgeschaltet: sofort still'); let x = 0; for (let i = 0; i < 400; i++) { s.strike('pick', 1, 0.01); s.strike('hammer', 1, 0.3); x = Math.max(x, size(s.update(i % 7 ? 0.02 : 0.5))); } check(x <= SHAKE.max + 1e-9 && Number.isFinite(x), 'nie mehr als ' + (SHAKE.max * DEG).toFixed(1) + '°, auch bei Rucklern'); }
+done();
