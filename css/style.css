@@ -283,3 +283,5 @@ select, select option { background-color: #1b2128; color: #e6edf3; } select { co
 .tl h3 { margin: 4px 0 6px; font-size: 14px; } .tl .tr { display: flex; gap: 8px; align-items: center; padding: 3px 0; font-size: 13.5px; } .tl .n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tl .t { font-variant-numeric: tabular-nums; } .tl .buy { padding: 2px 8px; }
 /* exhausted (0.5.284) */
 .bar.stamina.low > div { animation: puste 1s ease-in-out infinite; } @keyframes puste { 50% { box-shadow: 0 0 0 2px rgba(255,176,46,.75); } }
+/* resting (0.5.286) */
+.rclock { font-size: 54px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; margin: 6px 0 10px; }

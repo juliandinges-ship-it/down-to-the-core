@@ -27,6 +27,11 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.286 – Ausruhen bis zum Morgen, Aufträge passend zur Mine
+- **Bank vor dem Laden:** Von 22 bis 6 Uhr mit E bis zum Morgen ausruhen. Die Nacht vergeht im Zeitraffer, alle Maschinen arbeiten dabei ganz normal weiter. Danach steht da, was sie verdient haben und was stehen geblieben ist. Früher aufstehen geht jederzeit
+- Die Zeit zählt für die Bestzeiten mit; Ausdauer und Gesundheit sind am Morgen voll
+- **Aufträge der Händler** richten sich nach den letzten zwei Tagen statt nach dem Durchschnitt seit Tag 1: Menge und Bonus wachsen mit der Mine
+
 ### 0.5.285 – Graben ist spürbar
 - **Bohrer und Presslufthammer** lassen das Bild leicht vibrieren, in hartem Gestein stärker; der Sauger nur ganz schwach
 - **Spitzhacke:** kleiner Ruck in dem Moment, in dem sie trifft

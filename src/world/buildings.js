@@ -172,6 +172,7 @@ export function buildWorldBuildings(scene, gen, lights) {
     colliders.push({ ...aabb(r, 3.5, 5.3, 5.1, 5.42, 1.9), added: true }); // the tool rack on the veranda (0.5.270; added: trees stay where they were)
     colliders.push(aabb(r, -4.85, -3.55, 5.05, 6.15, 1.2));
     interact.push({ id: 'shop', x: LAYOUT.shopDoor.x, z: LAYOUT.shopDoor.z, r: 2.2 });
+    { const b = toWorld(r, 2.6, 5.7); interact.push({ id: 'bank', x: b[0], z: b[1], r: 1.5 }); } // the bench on the veranda: rest until morning (0.5.286)
     const cw = toWorld(r, 3.8, 0.8); // at the counter (inside, on the customer side)
     interact.push({ id: 'shop', x: cw[0], z: cw[1], r: 2.4 });
   }

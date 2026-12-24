@@ -60,6 +60,7 @@ import { hintFor, slowWay, powerWhy, soleWarn, sieveWaste } from './game/hinweis
 import { THROUGH } from './game/bauregeln.js';
 import { ringScale } from './render/markierung.js';
 import { DEMAND } from './game/power.js';
+import { canRest, Rest } from './game/ruhe.js';
 import { makeStopWatch } from './game/meldung.js';
 import { TIPS } from './data/tips.js';
 import { ContainerViews, ToolViews, loadMat } from './game/containers.js';
@@ -759,12 +760,26 @@ async function buildGame(state) {
   if (!ready) terrain.checkFallback();
   else setTimeout(() => terrain.checkFallback(), 10000);
 
+  // ---- rest until 6 o'clock (0.5.286) ----
+  let rest = null; const s0Full = () => { state.stamina = game.maxStamina(); state.health = 100; };
+  const restStep = (h) => {
+    game.tick(h); rest.note(stopWatch(state.placed, h)); game.powerTick(h); logi.tick(h);
+    for (const o of builder.lifts()) { const g = logi.autoTarget(o.lift, h); if (g !== null) builder.callLift(o, g); }
+    game.tbmTick(h); game.raeumerTick(h); game.baggerTick(h); game.sradTick(h); rails.tick(h); builder.tickEimer(h, null, 0, state.stamina); tickCages(state.shafts, h, state.conts); builder.tickLifts(h, ctrl);
+    game.hazardTick(h, ctrl.x, ctrl.y, ctrl.z, 0); achT += h; if (achT >= 1) { achT = 0; game.achCheck(); }
+  };
+  const openRest = () => { if (!canRest(state.minute) || rest) return; rest = new Rest(state); input.unlock(); ui.openRest(rest, () => { rest = null; relockAfterClose(); }); };
+
   engine.runRenderLoop(() => {
     const cpu0 = performance.now(); lastPart.belt = cpuPart.belt; lastPart.draw = cpuPart.draw; // (of the frame before, like cpuMs)
     let dt = Math.min(0.05, engine.getDeltaTime() / 1000);
     if (!(dt > 0)) dt = 0.016;
     time += dt;
     const playing = input.locked && !ui.isOpen();
+    if (rest) { // resting on the bench: the machines run on in small steps, many per picture
+      if (!rest.done && rest.run(restStep, () => performance.now(), undefined, dt)) { s0Full(); doSave(true); }
+      ui.restUpdate(rest, [...rest.stops.values()].map(stopText));
+    }
     if (playing) { game.tick(dt); if (stopWatch(state.placed, dt).length) sfx.error(); }
     const s = state, tool = game.tool();
 
@@ -1324,7 +1339,7 @@ async function buildGame(state) {
     else if (nearPile) pr.push([K('interact'), settings.lang === 'en' ? 'Pick up load' : 'Ladung aufsammeln']);
     else if (look && look.can) pr.push([K('interact'), `${look.inf.name} ${settings.lang === 'en' ? 'buy' : 'kaufen'}`]);
     else if (near && near.id === 'buyer') { const o = scaleOffer(game, scaleNear()); pr.push(o.kg > 0.001 ? [K('interact'), `${t('sellAll')} (${fmtKg(o.kg)} → ${eur(o.eur)})`] : ['ℹ', t('scaleEmpty')]); }
-    else if (near) pr.push([K('interact'), near.id === 'shop' ? t('shop') : near.id === 'zeiten' ? (isDe() ? 'Bestzeiten ansehen' : 'Look at the best times') : t('houseAction')]);
+    else if (near) pr.push([near.id === 'bank' && !canRest(s.minute) ? 'ℹ' : K('interact'), near.id === 'shop' ? t('shop') : near.id === 'bank' ? (canRest(s.minute) ? (isDe() ? 'Bis 6 Uhr ausruhen' : 'Rest until 6 o’clock') : (isDe() ? 'Ausruhen geht von 22 bis 6 Uhr' : 'You can rest from 22 to 6 o’clock')) : near.id === 'zeiten' ? (isDe() ? 'Bestzeiten ansehen' : 'Look at the best times') : t('houseAction')]);
     const heldNow = game.held();
     const nearTool = !game.holdingBarrow() && !builder.active ? toolViews.nearest(ctrl.x, ctrl.y, ctrl.z, 1.8) : null;
     if (heldNow && !nearTool) pr.push([K('container'), `${contName(heldNow)} ${t('putDownShort')}`]);
@@ -1415,6 +1430,7 @@ async function buildGame(state) {
       else if (near && near.id === 'shop') { ui.openShop(game, act, relockAfterClose); input.unlock(); }
       else if (near && near.id === 'buyer') act({ type: 'sell' }); // 0.5.236: at once, without a window
       else if (near && near.id === 'zeiten') openTimes();
+      else if (near && near.id === 'bank') openRest();
       else if (near && near.id === 'save') doSave();
     } else if (!playing && ui.isOpen() && ui.panel.kind === 'shop' && input.hitAction('interact')) ui.close();
     else if (!playing && ui.isOpen() && ((ui.panel.kind === 'overview' && input.hitAction('inventory')) || (ui.panel.kind === 'bag' && input.hitAction('bag')) || (ui.panel.kind === 'minemap' && input.hitAction('map')) || (ui.panel.kind === 'handbook' && input.hitAction('handbook'))) && performance.now() - (ui.openedAt || 0) > 250) ui.close();

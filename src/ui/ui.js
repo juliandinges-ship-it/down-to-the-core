@@ -847,6 +847,20 @@ export class UI {
     }, onClose);
   }
 
+  // resting until morning (0.5.286): a clock that races, then what the night brought
+  openRest(rest, onClose) {
+    const de = getLang() === 'de'; this._rest = null;
+    this.openPanel('rest', de ? 'Feierabend' : 'Time to rest', de ? 'Du ruhst dich aus. Deine Maschinen arbeiten weiter.' : 'You are resting. Your machines keep working.', (b) => {
+      const E = { clock: h('div', 'rclock'), bar: h('div', 'pbar', '<i></i>'), txt: h('p', 'st'), btn: h('button', 'buy big ghost') }; E.btn.onclick = () => this.close();
+      const w = h('div', 'menubtns'); w.appendChild(E.btn); b.append(E.clock, E.bar, E.txt, w); this._rest = E; this.restUpdate(rest, []);
+    }, () => { this._rest = null; onClose(); });
+  }
+  restUpdate(rest, stops) {
+    const E = this._rest; if (!E) return; const de = getLang() === 'de', m = Math.floor(rest.s.minute), p2 = (v) => String(v).padStart(2, '0');
+    E.clock.textContent = `${p2(Math.floor(m / 60))}:${p2(m % 60)}`; E.bar.firstElementChild.style.width = Math.round(rest.part * 100) + '%';
+    E.txt.innerHTML = `${rest.done ? `<b>${de ? 'Guten Morgen! Der Laden hat auf.' : 'Good morning! The shop is open.'}</b><br>` : ''}${de ? 'Über Nacht verdient' : 'Earned overnight'}: <b>${eur(rest.income)}</b> · ${de ? 'verkauft' : 'sold'} ${fmtKgUi(rest.kg)}${stops.length ? '<br>' + stops.join('<br>') : ''}`;
+    E.btn.textContent = rest.done ? (de ? 'Aufstehen' : 'Get up') : (de ? 'Jetzt schon aufstehen' : 'Get up now'); E.btn.className = 'buy big' + (rest.done ? '' : ' ghost');
+  }
   // best times (0.5.283): this run against the best one, and the ten fastest runs to the core
   openTimes(s, best, drop, onClose) {
     const de = getLang() === 'de', L = (a, b) => (de ? a : b), c = catOf(s), R = s.run; let sure = null;
