@@ -107,15 +107,17 @@ class TerrainPlugin extends BABYLON.MaterialPluginBase {
           dC /= dS;
           float dMacro = dttcTri(dttcSoil, vPositionW * 0.017, dTw, 0.017).g;
           dC *= 0.82 + dMacro * 0.5;
-          dgRock = step(0.02, vDA.r + vDA.g + vDA.b);
+          // next to plain soil (all 0) the host colour fades out: keep its brightness and blend instead of running into black (0.5.279)
+          float hs = vDA.r + vDA.g + vDA.b, hc = smoothstep(0.02, 0.8, hs); vec3 host = vDA.rgb * max(1.0, 0.8 / max(0.02, hs));
+          dgRock = step(0.02, hs);
           if (dgRock > 0.5) {
             float ml = (dW.g * 0.342 + dW.b * 0.431 + dW.a * 0.580) / max(0.001, dW.g + dW.b + dW.a), lu = dot(dC, vec3(0.299, 0.587, 0.114));
             vec3 q1 = dttcTri(dttcRock, vPositionW * 0.9, dTw, 0.9), q2 = ${rich ? 'dttcTri(dttcClay, vPositionW * vec3(0.05, 0.5, 0.05), dTw, 0.5)' : 'vec3(0.580)'}, q3 = dttcTri(dttcRock, vPositionW * 0.13 + 0.37, dTw, 0.13);
             dgN = dot(q1, vec3(0.333)) / 0.431;
             float bed = dot(q2, vec3(0.333)) / 0.580, big = dot(q3, vec3(0.333)) / 0.431;
-            vec3 base = vDA.rgb * clamp(lu / ml, 0.25, 2.2);
+            vec3 base = host * clamp(lu / ml, 0.25, 2.2);
             base *= (0.45 + 0.55 * bed) * mix(1.0, 0.55 + 0.45 * big, 0.6);
-            dC = mix(dC, base, 0.88);
+            dC = mix(dC, base, 0.88 * hc);
             if (vDB.a > 0.02) {
               float n = 0.55 * dgN + 0.45 * big;
               vec3 q4 = ${rich ? 'dttcTri(dttcRock, vPositionW * 2.3 + 0.61, dTw, 2.3)' : 'q1'}, q5 = dttcTri(dttcClay, vPositionW * vec3(0.55, 1.5, 0.55), dTw, 1.5);
@@ -126,7 +128,7 @@ class TerrainPlugin extends BABYLON.MaterialPluginBase {
             }
             ${rich ? `// moisture: large patches and streaks that run down the walls
             float st = dot(dttcTri(dttcClay, vPositionW * vec3(0.7, 0.06, 0.7) + 0.2, dTw, 0.7), vec3(0.333)) / 0.580;
-            dgWet = clamp(smoothstep(0.92, 1.18, big * 0.55 + st * 0.45) + smoothstep(0.6, 0.95, dN.y) * 0.35, 0.0, 1.0);
+            dgWet = clamp(smoothstep(0.92, 1.18, big * 0.55 + st * 0.45) + smoothstep(0.6, 0.95, dN.y) * 0.35, 0.0, 1.0) * hc;
             dC *= 1.0 - 0.42 * dgWet;` : ''}
           }
           surfaceAlbedo = toLinearSpace(dC);

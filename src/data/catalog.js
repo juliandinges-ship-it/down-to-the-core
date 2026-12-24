@@ -272,7 +272,7 @@ export const GOALS = [
   { id: 'power', reward: 600, check: (s) => s.placed.some((p) => (p.t === 'generator' && p.fuel > 0) || ['windrad', 'solar', 'geothermie'].includes(p.t)),
     text: { de: 'Stelle einen Generator auf (800 €) und fülle mit {k:interact} Kohle ein.', en: 'Set up a generator (800 €) and fill in coal with {k:interact}.' } },
   { id: 'furnace', reward: 1200, check: (s) => s.placed.some((p) => ['ofen1', 'ofen2', 'ofen3'].includes(p.t)),
-    text: { de: 'Bau einen kleinen Schmelzofen (3.000 €) und wirf Raseneisenerz (ab 10 m) hinein.', en: 'Build a small furnace (3,000 €) and feed it bog iron ore (from 10 m).' } },
+    text: { de: 'Bau einen kleinen Schmelzofen (3.000 €) und wirf Raseneisenerz (ab 5 m) hinein.', en: 'Build a small furnace (3,000 €) and feed it bog iron ore (from 5 m).' } },
   { id: 'depth80', reward: 800, check: (s) => (s.stats.maxDepth || 0) >= 80,
     text: { de: 'Grabe 80 m tief. Dort findest du die erste Kohle.', en: 'Dig 80 m deep. That is where you find the first coal.' } },
   { id: 'pickplus', reward: 400, check: (s) => s.tools.some((id) => ((TOOLS.find((x) => x.id === id) || {}).hard || 0) >= 4),

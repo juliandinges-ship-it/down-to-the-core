@@ -11,7 +11,8 @@ import { Builder } from '../../src/game/building.js';
 const share = (m, a, b) => { let n = 0, k = 0; for (const sd of [1, 7, 42, 99]) { const g = makeGenerator(sd); for (let x = -15; x <= 15; x += 1.5) for (let z = -15; z <= 15; z += 1.5) for (let y = a; y < b; y += (b - a) / 20) { n++; if (g.materialAt(x, -y, z, 0) === m) k++; } } return k / n * 100; };
 const re = share('raseneisen', 13, 32), ma = share('malachit', 40, 75);
 check(re > 3.5 && re < 9.5, 'Raseneisenerz ab 10 m: ' + re.toFixed(1) + ' %'); check(ma > 3.5 && ma < 9, 'Malachit ab 35 m: ' + ma.toFixed(1) + ' %');
-check(share('raseneisen', 0, 7) === 0 && share('malachit', 0, 25) === 0 && share('raseneisen', 90, 140) === 0, 'oben und tiefer kommt keins davon vor');
+{ const f = share('raseneisen', 5.5, 9.5); check(f > 0.7 && f < 5.5 && f < re, 'zwischen 5 und 10 m nur wenig: ' + f.toFixed(1) + ' % (0.5.279)'); }
+check(share('raseneisen', 0, 3.4) === 0 && share('malachit', 0, 25) === 0 && share('raseneisen', 90, 140) === 0, 'oben und tiefer kommt keins davon vor');
 check(MATERIALS.raseneisen.hardness === 3 && MATERIALS.malachit.hardness === 3, 'die Spitzhacke wird gebraucht');
 { const k = Object.keys(MATERIALS); check(k.indexOf('raseneisen') > k.indexOf('grundgestein'), 'am Ende der Liste: Tagespreise alter Spielstände bleiben gleich'); }
 for (const m in POOR) check(BARS.has(SMELT[m]) && POOR[m] === barYield(m) && MATERIALS[SMELT[m]].price * POOR[m] > MATERIALS[m].price * 1.6, m + ': Barren bringen deutlich mehr als das Erz');

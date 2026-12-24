@@ -27,6 +27,10 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.279 – Erste Erznester schon ab etwa 5 m
+- **Raseneisenerz ab rund 5 m Tiefe**, dort noch selten und in kleinen Nestern (etwa 2–4 %), ab 10 m wie bisher. Braucht weiter die Spitzhacke
+- **Fix:** Wo Lehm oder Stein an Erde grenzt, liefen schwarze, gezackte Ränder über die Wand; der Übergang ist jetzt weich
+
 ### 0.5.278 – Erz näher an der Oberfläche, der Ofen lohnt sich früher
 - **Erz näher an der Oberfläche, Ofen lohnt sich früh:** Ab 10 m liegen rostrote Nester aus Raseneisenerz im Lehm, ab 35 m grüner Malachit (Kupfererz) in Sand und Kies, je rund 6–7 % der Menge; beides braucht die Spitzhacke. Die Erze sind arm (100 kg geben 25 bzw. 30 kg Barren), als Barren aber fast doppelt so viel wert. Tiefe Erze unverändert.
 - **Ofen von Hand:** mit E Erz aus Eimer oder Schubkarre hineinwerfen (anderes Material bleibt im Behälter), mit Q fertige Barren nehmen. Ziele „Strom“ und „Schmelzofen“ kommen jetzt direkt nach 35 m Tiefe; laufende Spielstände werden umgestellt.
