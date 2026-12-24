@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.287 – Balancing: Meisterstufen, Belohnungen, Strom, Industriebohrer
+- **Meisterstufen:** Kraft, Ausdauer, Handel und Grabtempo lassen sich nach der letzten Stufe noch zehnmal ausbauen, teuer und mit kleinem Bonus
+- **Ziele im Mittelteil** (Strom bis Steinbrecher) zahlen deutlich mehr, zum Beispiel 80 m Tiefe 4.000 statt 800 €
+- **Akku** kostet 3.000 statt 15.000 €. **Erdwärme** liefert 300 statt 120 kW und kostet 150.000 statt 500.000 €
+- **Industriebohrer** kostet 600.000 statt 350.000 €, damit sich die Verbesserungen des Profibohrers lohnen
+
 ### 0.5.286 – Ausruhen bis zum Morgen, Aufträge passend zur Mine
 - **Bank vor dem Laden:** Von 22 bis 6 Uhr mit E bis zum Morgen ausruhen. Die Nacht vergeht im Zeitraffer, alle Maschinen arbeiten dabei ganz normal weiter. Danach steht da, was sie verdient haben und was stehen geblieben ist. Früher aufstehen geht jederzeit
 - Die Zeit zählt für die Bestzeiten mit; Ausdauer und Gesundheit sind am Morgen voll

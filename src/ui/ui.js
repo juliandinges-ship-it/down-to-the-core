@@ -6,7 +6,7 @@ import { icon } from './icons.js';
 import { WERT, FINDS, RARITY } from '../data/fundstuecke.js';
 import { ACHIEVEMENTS, ACH_SORTED, CATS, TIERS } from '../data/achievements.js';
 import { VERSION } from '../version.js';
-import { itemPrice, sellBack, rises, ownedCount, RISE, boreDepth, nextHead, COAL_SACK, afterOk, TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, BUILD_GROUPS, isUpgradeGear, skillPrice, TOOL_UP, toolUpPrice, LOOSE, PERKS, PRESTIGE_DEPTH, REGIONS, CORE_DEPTH, coreProgress } from '../data/catalog.js';
+import { itemPrice, sellBack, rises, ownedCount, RISE, boreDepth, nextHead, COAL_SACK, afterOk, TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, BUILD_GROUPS, isUpgradeGear, skillPrice, skillMax, skillLabel, skillDesc, TOOL_UP, toolUpPrice, LOOSE, PERKS, PRESTIGE_DEPTH, REGIONS, CORE_DEPTH, coreProgress } from '../data/catalog.js';
 import { sradSpec, sradRate, SR, planOf, pitDepth } from '../game/srad.js';
 import { prestigeDraft, buyPerk, tbmUnlocked } from '../game/game.js';
 import { catOf, BORDERS, hms, diffText } from '../game/zeit.js';
@@ -32,7 +32,7 @@ export const SHOP_SHORT = {
   raeumer: ['räumt Haufen auf · 25 kg/s · ⚡ 6 kW', 'clears heaps · 25 kg/s · ⚡ 6 kW'],
   sieb: ['trennt Wertvolles vom Gestein', 'separates valuables from rock'], brecher: ['holt Resterz aus Gestein · ⚡ 10 kW', 'gets ore out of rock · ⚡ 10 kW'], lager: ['Puffer 5.000 kg · 60 kg/s', 'buffer 5,000 kg · 60 kg/s'], ofen1: ['je 100 kg Erz → Barren · ⚡ 4 kW', '100 kg of ore at a time → bars · ⚡ 4 kW'], ofen2: ['250 kg Erz → 200 kg Barren · ⚡ 10 kW', '250 kg ore → 200 kg bars · ⚡ 10 kW'], ofen3: ['600 kg Erz → 480 kg Barren · ⚡ 25 kW', '600 kg ore → 480 kg bars · ⚡ 25 kW'], zusammen: ['mehrere Bänder zu einem · 60 kg/s', 'merges belts into one · 60 kg/s'], teiler: ['ein Band zu zwei · 50/50, Filter, Überlauf', 'one belt into two · 50/50, filter, overflow'], sortierer2: ['2 Ausgänge · ⚡ 3 kW', '2 outputs · ⚡ 3 kW'], sortierer3: ['3 Ausgänge · ⚡ 4 kW', '3 outputs · ⚡ 4 kW'],
   pumpe: ['pumpt Wasser ab (ab ~250 m) · ⚡ 6 kW', 'pumps water out (from ~250 m) · ⚡ 6 kW'], luefter: ['frische Luft 40 m (ab ~450 m) · ⚡ 4 kW', 'fresh air 40 m (from ~450 m) · ⚡ 4 kW'], bagger: ['gräbt Stollen · Band optional', 'digs tunnels · optional belt'], srad_a: ['45 kg/s · Feld 14 × 18 m · ⚡ 35 kW', '45 kg/s · field 14 × 18 m · ⚡ 35 kW'], srad_b: ['100 kg/s · Feld 20 × 26 m · ⚡ 60 kW', '100 kg/s · field 20 × 26 m · ⚡ 60 kW'], tbm: ['bohrt bis 450 m · 63 kg/s · ⚡ 40 kW', 'bores to 450 m · 63 kg/s · ⚡ 40 kW'],
-  generator: ['⚡ 15 kW aus Kohle', '⚡ 15 kW from coal'], windrad: ['⚡ bis 20 kW, je nach Wind', '⚡ up to 20 kW, depending on wind'], solar: ['⚡ bis 8 kW, nur am Tag', '⚡ up to 8 kW, by day only'], akku: ['1 kWh · gibt bis 25 kW ab', '1 kWh · delivers up to 25 kW'], geothermie: ['⚡ 120 kW, ab 1.000 m', '⚡ 120 kW, from 1,000 m'], verteiler: ['Bodenkabel bis 5 m', 'ground cables up to 5 m'], strommast: ['Freileitung bis 30 m', 'overhead line up to 30 m'],
+  generator: ['⚡ 15 kW aus Kohle', '⚡ 15 kW from coal'], windrad: ['⚡ bis 20 kW, je nach Wind', '⚡ up to 20 kW, depending on wind'], solar: ['⚡ bis 8 kW, nur am Tag', '⚡ up to 8 kW, by day only'], akku: ['1 kWh · gibt bis 25 kW ab', '1 kWh · delivers up to 25 kW'], geothermie: ['⚡ 300 kW, ab 1.000 m', '⚡ 300 kW, from 1,000 m'], verteiler: ['Bodenkabel bis 5 m', 'ground cables up to 5 m'], strommast: ['Freileitung bis 30 m', 'overhead line up to 30 m'],
   eimerzug: ['200-kg-Eimer · Seil bis 40 m', '200 kg bucket · rope to 40 m'], elektrokran: ['400-kg-Eimer · Motor · ⚡ 4 kW', '400 kg bucket · motor · ⚡ 4 kW'], becherwerk: ['22 kg/s senkrecht · ⚡ 6 kW', '22 kg/s vertical · ⚡ 6 kW'], aufzug: ['Seilwinde · Schacht hoch und runter', 'winch · up and down the shaft'],
 };
 // Info für die Karte, wenn man im Laden eine Ware ansieht (0.5.191, erweitert 0.5.192: Fähigkeiten, Ausrüstung, Werkbank)
@@ -50,8 +50,8 @@ export function wareInfo(game, w) {
     return { name: tn(it.name), price: it.price, owned: own, eff: `${L('fasst', 'holds')} ${nf(it.cap, 0)} kg`, shop: true, cmd: { type: 'buyContainer', id: it.id } };
   }
   if (w.kind === 'skill') {
-    const sk = SKILLS.find((x) => x.id === w.id), lvl = s.skills[sk.id] || 0, mx = lvl >= sk.max;
-    return { name: `${tn(sk.name)} · ${lvl} / ${sk.max}`, label: tn(sk.name), price: mx ? 0 : skillPrice(sk, lvl), owned: mx, ownedTxt: `✓ ${t('max')}`, eff: plain(sk.desc), shop: true, cmd: { type: 'buySkill', id: sk.id } };
+    const sk = SKILLS.find((x) => x.id === w.id), lvl = s.skills[sk.id] || 0, mx = lvl >= skillMax(sk);
+    return { name: `${tn(sk.name)} · ${skillLabel(sk, lvl, getLang() === 'de')}`, label: tn(sk.name), price: mx ? 0 : skillPrice(sk, lvl), owned: mx, ownedTxt: `✓ ${t('max')}`, eff: plain(skillDesc(sk, lvl)), shop: true, cmd: { type: 'buySkill', id: sk.id } };
   }
   if (w.kind === 'gear') {
     const chain = w.id === 'lamp' ? ['taschenlampe'] : w.id === 'property' ? ['grund1', 'grund2', 'grund3'] : ['kuehl1', 'kuehl2'];
@@ -370,8 +370,8 @@ export class UI {
       } else {
         for (const sk of SKILLS) {
           const lvl = s.skills[sk.id] || 0, p = skillPrice(sk, lvl);
-          if (lvl >= sk.max) owned.push({ id: sk.id, name: `${tn(sk.name)} · ${t('max')}` });
-          else buy.push({ id: sk.id, name: tn(sk.name), lvl: `${lvl} / ${sk.max}`, eff: tn(sk.desc), desc: tn(sk.desc), price: p, onBuy: () => act({ type: 'buySkill', id: sk.id }) });
+          if (lvl >= skillMax(sk)) owned.push({ id: sk.id, name: `${tn(sk.name)} · ${t('max')}` });
+          else buy.push({ id: sk.id, name: tn(sk.name), lvl: skillLabel(sk, lvl, de), eff: tn(skillDesc(sk, lvl)), desc: tn(skillDesc(sk, lvl)), price: p, onBuy: () => act({ type: 'buySkill', id: sk.id }) });
         }
       }
       for (const c of buy) c.can = open && s.money >= c.price;
@@ -384,7 +384,7 @@ export class UI {
       for (const c of buy) {
         const sel = c.id === this._shopSel;
         const el = h('div', 'scard' + (sel ? ' sel' : ''));
-        el.innerHTML = `<div class="top"><div class="ico">${icon(c.ico || c.id)}</div><div class="tx"><div class="nm">${c.name}${c.lvl ? ` <span class="lvl">${t('level')} ${c.lvl}</span>` : ''}</div><div class="ef">${c.eff || ''}</div>${c.stock ? `<div class="stk">${c.stock}</div>` : ''}</div></div><div class="bot"><span class="pr ${s.money >= c.price ? '' : 'no'}">${c.price > 0 ? eur(c.price) : L('kostenlos', 'free')}</span></div>`;
+        el.innerHTML = `<div class="top"><div class="ico">${icon(c.ico || c.id)}</div><div class="tx"><div class="nm">${c.name}${c.lvl ? ` <span class="lvl">${/^M/.test(c.lvl) ? '' : t('level') + ' '}${c.lvl}</span>` : ''}</div><div class="ef">${c.eff || ''}</div>${c.stock ? `<div class="stk">${c.stock}</div>` : ''}</div></div><div class="bot"><span class="pr ${s.money >= c.price ? '' : 'no'}">${c.price > 0 ? eur(c.price) : L('kostenlos', 'free')}</span></div>`;
         el.title = c.desc ? c.desc.replace(/\{k:[a-z0-9]+\}|<br>/gi, ' ') : '';
         const bt = h('button', 'buy', open ? (s.money >= c.price ? t('buy') : L('Zu wenig Geld', 'Not enough money')) : L('Geschlossen', 'Closed'));
         bt.disabled = !c.can; bt.onclick = (e) => { e.stopPropagation(); this._shopSel = c.id; c.onBuy(); };

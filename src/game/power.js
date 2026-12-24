@@ -10,7 +10,7 @@ export const POWER = {
   gen: 15,            // kW per coal generator (with fuel)
   wind: 20,           // kW per wind turbine at full wind
   solar: 8,           // kW per solar module at noon (only by day, surface)
-  geo: 120,           // kW per geothermal plant
+  geo: 300,           // kW per geothermal plant
   battCap: 3600,      // kWs per battery (= 1 kWh)
   battRate: 25,       // kW a battery can give or take
   coalPerKWs: 0.01 / 15, // kg coal per kWs (full generator: 0.01 kg/s → 50 kg ≈ 83 min)

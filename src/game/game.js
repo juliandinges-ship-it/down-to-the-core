@@ -4,7 +4,7 @@ import { SCHACHT, SOHLEN, ROOM, roomSpec, partsOf } from './schacht.js';
 import { kranFoot, kranCap } from './kran.js';
 import { linkOk } from './netz.js';
 import { cableAt } from './kabel.js';
-import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, beltMetres, skillPrice, TOOL_UP, toolUpPrice, LOOSE, toolScoops, looseFactor } from '../data/catalog.js';
+import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, beltMetres, skillPrice, skillMax, skillWorth, TOOL_UP, toolUpPrice, LOOSE, toolScoops, looseFactor } from '../data/catalog.js';
 import { LAYOUT } from '../world/generator.js';
 import { syncSlots, firstSlots, slotOfTool, slotOfCont, freeSlot, familyOf, isBucket, SLOTS } from './inventar.js';
 import { STAGES, UNLOCK_DEPTH, barsLeft, stageStops, firstBore, WEAR, wearIn, headLeft, canFix, fixLeft, repair } from './ausbau.js';
@@ -203,6 +203,7 @@ export class Game {
 
   tool() { return TOOLS.find((t) => t.id === this.s.tool) || TOOLS[0]; }
   // ---- containers ----
+  sk(id) { return skillWorth(id, this.s.skills[id]); }   // level of a skill, master levels count in part (0.5.287)
   skillCap() { return 1 + 0.12 * this.s.skills.tragkraft; }
   handsCap() { return r3(1.0 * this.skillCap()); }
   // containers have a fixed volume – only bare-hand carrying improves with the carrying skill
@@ -210,7 +211,7 @@ export class Game {
   loadOf(load) { let t = 0; for (const k in load) t += load[k]; return r3(t); }
   held() { return this.s.conts.find((c) => c.uid === this.s.held) || null; }
   isBarrow(c) { return !!c && !!(CONTAINERS.find((x) => x.id === c.id) || {}).barrow; }
-  barrowSpeed() { const h = this.held(); const it = h && CONTAINERS.find((x) => x.id === h.id); return it && it.speed ? Math.min(1, it.speed * (1 + 0.03 * this.s.skills.kraft)) : 1; }
+  barrowSpeed() { const h = this.held(); const it = h && CONTAINERS.find((x) => x.id === h.id); return it && it.speed ? Math.min(1, it.speed * (1 + 0.03 * this.sk('kraft'))) : 1; }
   holdingBarrow() { return this.isBarrow(this.held()); }
   // several buckets with you (0.5.277): is the one in your hand full (room = true) or emptied (room = false), the next one that still has room / something in it takes its place
   turnBucket(room) {
@@ -311,7 +312,7 @@ export class Game {
     const free = tg.cap - this.loadOf(tg.load);
     if (free <= 0.0005) return this.fail('full');
     if (t.power) { this.toolUseT = 0.7; if (!this.powerUse('tool', cmd.px ?? h.x, cmd.py ?? h.y, cmd.pz ?? h.z, t.kw || 5)) return this.fail(this.power.fail); } // the vacuum needs power
-    const per = t.kg * LOOSE.scoopKg * (1 + 0.12 * s.skills.kraft) * (1 + 0.05 * this.perk('bergmann')) * (this.cond('gestein') ? 0.8 : 1) * (1 + TOOL_UP.kgPer * this.toolLvl(t.id));
+    const per = t.kg * LOOSE.scoopKg * (1 + 0.12 * this.sk('kraft')) * (1 + 0.05 * this.perk('bergmann')) * (this.cond('gestein') ? 0.8 : 1) * (1 + TOOL_UP.kgPer * this.toolLvl(t.id));
     const mat = heapDominant(h.load);
     const got = takeFromHeap(s, h.id, Math.min(free, per));
     if (got.kg <= 0) return this.fail('nothing');
@@ -326,10 +327,10 @@ export class Game {
   container() { const h = this.held(); return h ? CONTAINERS.find((x) => x.id === h.id) : CONTAINERS[0]; }
   carried() { return this.loadOf(this.s.carry); }
   capacity() { return this.handsCap(); }
-  maxStamina() { return 100 + 15 * this.s.skills.ausdauer; }
+  maxStamina() { return 100 + 15 * this.sk('ausdauer'); }
   // exhausted: every strike takes as long as catching your breath for it would (so resting in between is neither better nor worse)
   strikeTime(normal, cost, tired) { return tired ? Math.max(normal * 1.3, 0.82 + cost / this.staminaRegen()) : normal; }
-  staminaRegen() { return 16 * (1 + 0.08 * (this.s.skills.ausdauer || 0)); } // per second while you rest (0.5.274: the skill speeds it up)
+  staminaRegen() { return 16 * (1 + 0.08 * this.sk('ausdauer')); } // per second while you rest (0.5.274: the skill speeds it up)
   // ---- tunnel boring machine: bores straight down 0.35 m/s, 18 kg per 0.3 m into its buffer ----
   // clearing machine (0.5.210) and bucket elevator foot (0.5.212): pull heaps in reach into the buffer, the logistics carries them off
   raeumerTick(dt) {
@@ -618,7 +619,7 @@ export class Game {
   liftDual() { return this.s.gear.includes('korb2'); }
   liftSpec() { return [{ speed: 1.6, max: 120 }, { speed: 3, max: 400 }, { speed: 6, max: 1200 }, { speed: 12, max: 3000 }][this.liftLevel()]; }
   toolLvl(id) { return (this.s.toolUp && this.s.toolUp[id]) || 0; }
-  digInterval(t) { return t.interval * (1 - 0.04 * (this.s.skills.grabtempo || 0)) * (1 - TOOL_UP.speedPer * this.toolLvl(t.id)); }
+  digInterval(t) { return t.interval * (1 - 0.04 * this.sk('grabtempo')) * (1 - TOOL_UP.speedPer * this.toolLvl(t.id)); }
   toughMul() { return 1 - 0.1 * (this.s.skills.zaehigkeit || 0); }
   techMul() { return 1 + 0.05 * (this.s.skills.technik || 0); }
   speedMul() { return 1 + 0.05 * this.s.skills.laufen; }
@@ -636,7 +637,7 @@ export class Game {
   isOpen() { return this.s.minute >= OPEN_FROM && this.s.minute < OPEN_TO; }
   priceFactor(matId) {
     const i = Object.keys(MATERIALS).indexOf(matId);
-    return (1 + 0.06 * Math.sin(this.s.day * 1.7 + i * 2.1)) * (1 + 0.04 * this.s.skills.handel);
+    return (1 + 0.06 * Math.sin(this.s.day * 1.7 + i * 2.1)) * (1 + 0.04 * this.sk('handel'));
   }
   // ---- sales log (income rate) and trader orders ----
   recordSale(m, kg, euro, auto) {
@@ -741,7 +742,7 @@ export class Game {
         if (loosen) {
           if (this.holdingBarrow()) return this.fail('barrowHands');
           const f = looseFactor(t.hard, M.hardness);   // a jackhammer in soft rock takes off more than a pickaxe at its limit
-          kg = r3(t.kg * f * (1 + 0.12 * s.skills.kraft) * (1 + 0.05 * this.perk('bergmann')) * (this.cond('gestein') ? 0.8 : 1) * (1 + TOOL_UP.kgPer * this.toolLvl(t.id)) * sense);
+          kg = r3(t.kg * f * (1 + 0.12 * this.sk('kraft')) * (1 + 0.05 * this.perk('bergmann')) * (this.cond('gestein') ? 0.8 : 1) * (1 + TOOL_UP.kgPer * this.toolLvl(t.id)) * sense);
           amount = t.depth * Math.min(LOOSE.hole, Math.sqrt(f / LOOSE.base));
         } else {
           this.turnBucket(true);
@@ -750,8 +751,8 @@ export class Game {
           const free = tg.cap - this.loadOf(tg.load);
           if (free <= 0.0005) return this.fail('full');
           const hf = M.hardness === 1 ? 1 : 0.7;
-          kg = r3(Math.min(free, t.kg * hf * (1 + 0.12 * s.skills.kraft) * (1 + 0.05 * this.perk('bergmann')) * (this.cond('gestein') ? 0.8 : 1) * (1 + TOOL_UP.kgPer * this.toolLvl(t.id)) * sense));
-          amount = t.depth * Math.min(1, kg / (t.kg * hf * (1 + 0.12 * s.skills.kraft) * (1 + 0.05 * this.perk('bergmann')) * (this.cond('gestein') ? 0.8 : 1) * (1 + TOOL_UP.kgPer * this.toolLvl(t.id))));
+          kg = r3(Math.min(free, t.kg * hf * (1 + 0.12 * this.sk('kraft')) * (1 + 0.05 * this.perk('bergmann')) * (this.cond('gestein') ? 0.8 : 1) * (1 + TOOL_UP.kgPer * this.toolLvl(t.id)) * sense));
+          amount = t.depth * Math.min(1, kg / (t.kg * hf * (1 + 0.12 * this.sk('kraft')) * (1 + 0.05 * this.perk('bergmann')) * (this.cond('gestein') ? 0.8 : 1) * (1 + TOOL_UP.kgPer * this.toolLvl(t.id))));
         }
         // hole per strike (0.5.90: bigger – the yield in kg stays the same, you just get down faster)
         const R = r3(t.radius * DIG_SIZE.radius), A = amount * DIG_SIZE.depth * (M.hardness === 3 ? 0.8 : 1);
@@ -849,7 +850,7 @@ export class Game {
         if (!this.isOpen()) return this.fail('closed');
         const sk = SKILLS.find((k) => k.id === cmd.id);
         const lvl = s.skills[cmd.id] || 0;
-        if (!sk || lvl >= sk.max) return this.fail('invalid');
+        if (!sk || lvl >= skillMax(sk)) return this.fail('invalid');
         const p = skillPrice(sk, lvl);
         if (s.money < p) return this.fail('money');
         s.money = Math.round((s.money - p) * 100) / 100;

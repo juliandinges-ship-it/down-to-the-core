@@ -92,7 +92,7 @@ export const TOOLS = [
   { id: 'sauger_industrie', power: true, sucks: true, kw: 12, name: { de: 'Industriesauger', en: 'Industrial vacuum' },    price: 200000, kg: 14, depth: 0.3, radius: 0.5, interval: 0.16, hard: 1, reach: 4.5, stamina: 0 },
   { id: 'bohrmaschine',    power: true, kw: 6, name: { de: 'Elektrische Bohrmaschine', en: 'Electric drill' }, price: 30000, kg: 36,  depth: 0.99, radius: 1.02, interval: 0.32, hard: 7,  reach: 2.8, stamina: 0 },
   { id: 'bohrer_profi',    power: true, kw: 8, name: { de: 'Professioneller Bohrer', en: 'Professional drill' }, price: 150000, kg: 60, depth: 1.17, radius: 1.14, interval: 0.3, hard: 8, reach: 3.0, stamina: 0 },
-  { id: 'bohrer_industrie', power: true, kw: 12, name: { de: 'Industrieller Bohrer', en: 'Industrial drill' }, price: 350000, kg: 104, depth: 1.44, radius: 1.38, interval: 0.28, hard: 10, reach: 3.2, stamina: 0 },
+  { id: 'bohrer_industrie', power: true, kw: 12, name: { de: 'Industrieller Bohrer', en: 'Industrial drill' }, price: 600000, kg: 104, depth: 1.44, radius: 1.38, interval: 0.28, hard: 10, reach: 3.2, stamina: 0 },
   { id: 'thermobohrer', power: true, kw: 18, name: { de: 'Thermischer Kernbohrer', en: 'Thermal core drill' }, price: 2000000, kg: 152, depth: 1.62, radius: 1.5, interval: 0.28, hard: 12, reach: 3.3, stamina: 0 },
 ];
 
@@ -203,8 +203,8 @@ export const PLACEABLES = [
   { id: 'generator',   name: { de: 'Generator', en: 'Generator' }, desc: { de: '15 kW aus Kohle (50 kg Tank, voll ausgelastet ca. 80 min) – Maschinen hängen per Bodenkabel daran (max. 5 m, unter Tage 30 m)', en: '15 kW from coal (50 kg tank, about 80 min at full load) – machines hang on it with ground cables (max. 5 m, underground 30 m)' }, price: 800 },
   { id: 'windrad',     name: { de: 'Windrad', en: 'Wind turbine' }, desc: { de: 'Bis 20 kW kostenlos, je nach Wind (manchmal Flaute). Nur an der Oberfläche', en: 'Up to 20 kW for free, depending on the wind (sometimes calm). Surface only' }, price: 8000 },
   { id: 'solar',       name: { de: 'Solarmodul', en: 'Solar module' }, desc: { de: 'Bis 8 kW kostenlos, aber nur bei Tageslicht (5–22 Uhr, mittags am meisten), nachts nichts. Nur an der Oberfläche. Gut mit einem Akku kombinierbar', en: 'Up to 8 kW for free, but only in daylight (5–22, most at noon), nothing at night. Surface only. Combines well with a battery' }, price: 3000 },
-  { id: 'akku',        name: { de: 'Akku-Speicher', en: 'Battery' }, desc: { de: 'Speichert 1 kWh, gibt bis 25 kW ab. Lädt mit überschüssigem Wind-/Erdwärmestrom und überbrückt Flauten', en: 'Stores 1 kWh, delivers up to 25 kW. Charges from surplus wind/geothermal power and bridges calms' }, price: 15000 },
-  { id: 'geothermie',  name: { de: 'Erdwärme-Kraftwerk', en: 'Geothermal plant' }, desc: { de: '120 kW kostenlos und rund um die Uhr. Nur ab 1.000 m Tiefe, wo das Gestein heiß genug ist', en: '120 kW for free, around the clock. Only from 1,000 m depth where the rock is hot enough' }, price: 500000 },
+  { id: 'akku',        name: { de: 'Akku-Speicher', en: 'Battery' }, desc: { de: 'Speichert 1 kWh, gibt bis 25 kW ab. Lädt mit überschüssigem Wind-/Erdwärmestrom und überbrückt Flauten', en: 'Stores 1 kWh, delivers up to 25 kW. Charges from surplus wind/geothermal power and bridges calms' }, price: 3000 },
+  { id: 'geothermie',  name: { de: 'Erdwärme-Kraftwerk', en: 'Geothermal plant' }, desc: { de: '300 kW kostenlos und rund um die Uhr. Nur ab 1.000 m Tiefe, wo das Gestein heiß genug ist', en: '300 kW for free, around the clock. Only from 1,000 m depth where the rock is hot enough' }, price: 150000 },
   { id: 'verteiler',   name: { de: 'Bodenverteiler', en: 'Ground junction' }, desc: { de: 'Kleiner Verteiler am Boden oder an einem Strommast. Geräte und Maschinen hängen mit Bodenkabeln daran (max. 5 m, unter Tage 30 m)', en: 'Small junction on the ground or on a power pole. Devices and machines hang on it with ground cables (max. 5 m, underground 30 m)' }, price: 40 },
   { id: 'strommast',   name: { de: 'Strommast', en: 'Power pole' }, desc: { de: 'Holzmast mit Freileitung: verbindet sich bis 30 m mit anderen Masten. Für Maschinen einen Bodenverteiler anbauen; der Schaufelradbagger braucht einen Mast in 30 m', en: 'Wooden pole with overhead line: links up to 30 m to other poles. Bolt a ground junction on for machines; the bucket-wheel excavator needs a pole within 30 m' }, price: 120 },
   { id: 'eimerzug',    name: { de: 'Eimerzug', en: 'Bucket hoist' }, desc: { de: 'Günstige Handlösung: Schwenkmast mit Kurbel. Auf den Fuß zielen – der Arm ragt nach vorn, der 200-kg-Eimer hängt 1,7 m davor (bis 40 m tief). Eimer füllen mit {k:interact}, Kurbel halten = hochziehen, {k:action2} halten = ablassen. Oben mit {k:action2} in Trichter, Band, Lore, Annahme oder einen Behälter daneben kippen. Kein Strom, keine Automatik', en: 'Cheap hand solution: a slewing post with a crank. Aim at the foot – the arm reaches forward, the 200 kg bucket hangs 1.7 m ahead (up to 40 m deep). Fill with {k:interact}, hold to crank up, hold {k:action2} to lower. At the top, {k:action2} tips into a hopper, belt, cart, drop pit or container nearby. No power, no automation' }, price: 90 },
@@ -223,12 +223,12 @@ export const itemPrice = (s, it) => (rises(it.id) ? step(it, ownedCount(s, it.id
 export const sellBack = (s, it) => (rises(it.id) ? step(it, Math.max(0, ownedCount(s, it.id) - 1)) : 0);  // the last one bought
 
 export const SKILLS = [
-  { id: 'kraft',     name: { de: 'Kraft', en: 'Strength' },        desc: { de: '+12 % Abbaumenge, +3 % Tempo mit Schubkarre', en: '+12 % dig yield, +3 % wheelbarrow speed' },       max: 10, base: 5,  mult: 1.8 },
-  { id: 'ausdauer',  name: { de: 'Ausdauer', en: 'Stamina' },      desc: { de: '+15 maximale Ausdauer, du erholst dich 8 % schneller', en: '+15 max stamina, you recover 8 % faster' },  max: 8,  base: 4,  mult: 1.7 },
+  { id: 'kraft',     name: { de: 'Kraft', en: 'Strength' },        desc: { de: '+12 % Abbaumenge, +3 % Tempo mit Schubkarre', en: '+12 % dig yield, +3 % wheelbarrow speed' },       max: 10, base: 5,  mult: 1.8, master: { max: 10, base: 25000, mult: 1.5, part: 1 / 3, desc: { de: 'Meisterstufe: +4 % Abbaumenge, +1 % Tempo mit Schubkarre', en: 'Master level: +4 % dig yield, +1 % wheelbarrow speed' } } },
+  { id: 'ausdauer',  name: { de: 'Ausdauer', en: 'Stamina' },      desc: { de: '+15 maximale Ausdauer, du erholst dich 8 % schneller', en: '+15 max stamina, you recover 8 % faster' },  max: 8,  base: 4,  mult: 1.7, master: { max: 10, base: 20000, mult: 1.4, part: 1 / 3, desc: { de: 'Meisterstufe: +5 maximale Ausdauer, du erholst dich 2,7 % schneller', en: 'Master level: +5 max stamina, you recover 2.7 % faster' } } },
   { id: 'tragkraft', name: { de: 'Tragfähigkeit', en: 'Carrying' }, desc: { de: '+12 % mit bloßen Händen, volle Behälter bremsen 10 % weniger', en: '+12 % bare-hand carrying, full containers slow you 10 % less' },    max: 10, base: 6,  mult: 1.8 },
   { id: 'laufen',    name: { de: 'Laufgeschwindigkeit', en: 'Move speed' }, desc: { de: '+5 % Tempo', en: '+5 % speed' },      max: 6,  base: 8,  mult: 1.9 },
-  { id: 'handel',    name: { de: 'Handelsstufe', en: 'Trading' },  desc: { de: '+4 % Verkaufserlös', en: '+4 % sale price' },   max: 8,  base: 25, mult: 2.0 },
-  { id: 'grabtempo', name: { de: 'Grabtempo', en: 'Dig speed' },   desc: { de: '−4 % Pause zwischen zwei Schlägen (alle Werkzeuge und Bohrer)', en: '−4 % pause between two strikes (all tools and drills)' }, max: 10, base: 12, mult: 1.8 },
+  { id: 'handel',    name: { de: 'Handelsstufe', en: 'Trading' },  desc: { de: '+4 % Verkaufserlös', en: '+4 % sale price' },   max: 8,  base: 25, mult: 2.0, master: { max: 10, base: 40000, mult: 1.5, part: 0.5, desc: { de: 'Meisterstufe: +2 % Verkaufserlös', en: 'Master level: +2 % sale price' } } },
+  { id: 'grabtempo', name: { de: 'Grabtempo', en: 'Dig speed' },   desc: { de: '−4 % Pause zwischen zwei Schlägen (alle Werkzeuge und Bohrer)', en: '−4 % pause between two strikes (all tools and drills)' }, max: 10, base: 12, mult: 1.8, master: { max: 10, base: 30000, mult: 1.5, part: 0.25, desc: { de: 'Meisterstufe: −1 % Pause zwischen zwei Schlägen', en: 'Master level: −1 % pause between two strikes' } } },
   { id: 'zaehigkeit', name: { de: 'Zähigkeit', en: 'Toughness' },  desc: { de: '−10 % Schaden durch Wasser, Gas, Hitze und Stürze, Luft reicht länger', en: '−10 % damage from water, gas, heat and falls, air lasts longer' }, max: 5, base: 400, mult: 2.5 },
   { id: 'erzgespuer', name: { de: 'Erzgespür', en: 'Ore sense' }, desc: { de: '+3 % mehr Erz und Edelsteine pro Schlag (nicht bei Erde und Gestein)', en: '+3 % more ore and gems per strike (not soil or plain rock)' }, max: 5, base: 150, mult: 2.4 },
   { id: 'technik',   name: { de: 'Technik', en: 'Engineering' },   desc: { de: '+5 % Leistung aller Stromerzeuger, Kohle reicht 5 % länger', en: '+5 % output of all power sources, coal lasts 5 % longer' }, max: 5, base: 2000, mult: 2.6 },
@@ -272,30 +272,30 @@ export const GOALS = [
     text: { de: 'Grabe 35 m tief bis in die Sand- und Kiesregion.', en: 'Dig 35 m deep into the sand & gravel region.' } },
   { id: 'hopper', reward: 800, check: (s) => s.placed.some((p) => p.t === 'trichter' && !p.shaft) && beltMetres(s) >= 30,
     text: { de: 'Stelle einen Trichter auf (250 €) und verlängere deine Bänder auf 30 m.', en: 'Set up a hopper (250 €) and extend your belts to 30 m.' } },
-  { id: 'power', reward: 600, check: (s) => s.placed.some((p) => (p.t === 'generator' && p.fuel > 0) || ['windrad', 'solar', 'geothermie'].includes(p.t)),
+  { id: 'power', reward: 1000, check: (s) => s.placed.some((p) => (p.t === 'generator' && p.fuel > 0) || ['windrad', 'solar', 'geothermie'].includes(p.t)),
     text: { de: 'Stelle einen Generator auf (800 €) und fülle mit {k:interact} Kohle ein.', en: 'Set up a generator (800 €) and fill in coal with {k:interact}.' } },
-  { id: 'furnace', reward: 1200, check: (s) => s.placed.some((p) => ['ofen1', 'ofen2', 'ofen3'].includes(p.t)),
+  { id: 'furnace', reward: 2000, check: (s) => s.placed.some((p) => ['ofen1', 'ofen2', 'ofen3'].includes(p.t)),
     text: { de: 'Bau einen kleinen Schmelzofen (3.000 €) und wirf Raseneisenerz (ab 5 m) hinein.', en: 'Build a small furnace (3,000 €) and feed it bog iron ore (from 5 m).' } },
-  { id: 'depth80', reward: 800, check: (s) => (s.stats.maxDepth || 0) >= 80,
+  { id: 'depth80', reward: 4000, check: (s) => (s.stats.maxDepth || 0) >= 80,
     text: { de: 'Grabe 80 m tief. Dort findest du die erste Kohle.', en: 'Dig 80 m deep. That is where you find the first coal.' } },
-  { id: 'pickplus', reward: 400, check: (s) => s.tools.some((id) => ((TOOLS.find((x) => x.id === id) || {}).hard || 0) >= 4),
+  { id: 'pickplus', reward: 2000, check: (s) => s.tools.some((id) => ((TOOLS.find((x) => x.id === id) || {}).hard || 0) >= 4),
     text: { de: 'Kaufe die verbesserte Spitzhacke (1.200 €): Ab 80 m ist die alte zu schwach.', en: 'Buy the improved pickaxe (1,200 €): from 80 m on the old one is too weak.' } },
-  { id: 'hammer', reward: 1500, check: (s) => ['presslufthammer', 'bohrmaschine', 'bohrer_profi', 'bohrer_industrie', 'thermobohrer'].some((id) => s.tools.includes(id)),
+  { id: 'hammer', reward: 5000, check: (s) => ['presslufthammer', 'bohrmaschine', 'bohrer_profi', 'bohrer_industrie', 'thermobohrer'].some((id) => s.tools.includes(id)),
     text: { de: 'Kaufe den Presslufthammer (6.000 €). Er braucht Strom und bricht Kalkstein.', en: 'Buy the jackhammer (6,000 €). It needs power and breaks limestone.' } },
-  { id: 'motor', reward: 1500, check: (s) => ['band2', 'band3', 'band4'].some((id) => s.gear.includes(id)),
+  { id: 'motor', reward: 5000, check: (s) => ['band2', 'band3', 'band4'].some((id) => s.gear.includes(id)),
     text: { de: 'Kaufe den stärkeren Bandmotor (5.000 €): Deine Bänder fördern mehr.', en: 'Buy the stronger belt motor (5,000 €): your belts carry more.' } },
-  { id: 'depth150', reward: 2000, check: (s) => (s.stats.maxDepth || 0) >= 150,
+  { id: 'depth150', reward: 8000, check: (s) => (s.stats.maxDepth || 0) >= 150,
     text: { de: 'Erreiche 150 m Tiefe, die Kalksteinregion.', en: 'Reach a depth of 150 m, the limestone region.' } },
   { id: 'srad', reward: 20000, check: (s) => s.placed.some((p) => ['srad_a', 'srad_b'].includes(p.t)),
     text: { de: 'Stelle einen Schaufelradbagger auf (ab 90.000 €). Er gräbt von allein.', en: 'Set up a bucket-wheel excavator (from 90,000 €). It digs by itself.' } },
   // from 150 m to the core (0.5.253): the way into the ore region, then the boring machine head by head
-  { id: 'winch', reward: 8000, check: (s) => ['winde3', 'winde4'].some((id) => s.gear.includes(id)) || (s.shafts || []).length > 0,
+  { id: 'winch', reward: 12000, check: (s) => ['winde3', 'winde4'].some((id) => s.gear.includes(id)) || (s.shafts || []).length > 0,
     text: { de: 'Kaufe die Fördermaschine (25.000 €): Dein Aufzug schafft 2.000 kg je Fahrt.', en: 'Buy the hoisting engine (25,000 €): your lift carries 2,000 kg per trip.' } },
-  { id: 'pump', reward: 3000, check: (s) => s.placed.some((p) => p.t === 'pumpe'),
+  { id: 'pump', reward: 12000, check: (s) => s.placed.some((p) => p.t === 'pumpe'),
     text: { de: 'Ab 250 m dringt Wasser ein: Stelle vorher eine Wasserpumpe auf.', en: 'From 250 m water seeps in: set up a water pump first.' } },
-  { id: 'depth250', reward: 15000, check: (s) => (s.stats.maxDepth || 0) >= 250,
+  { id: 'depth250', reward: 25000, check: (s) => (s.stats.maxDepth || 0) >= 250,
     text: { de: 'Erreiche 250 m, die Erzregion. Ein Kilo bringt dort im Schnitt 3,70 €.', en: 'Reach 250 m, the ore region. A kilo is worth 3.70 € there on average.' } },
-  { id: 'crusher', reward: 5000, check: (s) => s.placed.some((p) => p.t === 'brecher'),
+  { id: 'crusher', reward: 20000, check: (s) => s.placed.some((p) => p.t === 'brecher'),
     text: { de: 'Setz einen Steinbrecher in dein Band (12.000 €): Er holt Erz aus dem Gestein.', en: 'Put a stone crusher into your belt (12,000 €): it gets ore out of the rock.' } },
   { id: 'tbm', reward: 60000, check: (s) => s.placed.some((p) => p.t === 'tbm') || (s.shafts || []).length > 0,
     text: { de: 'Stelle eine Tunnelbohrmaschine auf (600.000 €). Je Schicht braucht sie Barren.', en: 'Set up a tunnel boring machine (600,000 €). It needs metal bars at every layer.' } },
@@ -343,7 +343,12 @@ export function shardsFor(s) {
 // Werkzeug-Upgrades (0.5.109): je Stufe +10 % Abbaumenge und −5 % Pause; Preis 40 % des Werkzeugs, je Stufe ×1,6
 export const TOOL_UP = { max: 3, kgPer: 0.10, speedPer: 0.05, baseFrac: 0.4, mult: 1.6 };
 export const toolUpPrice = (t, lvl) => Math.round(Math.max(1, t.price * TOOL_UP.baseFrac) * Math.pow(TOOL_UP.mult, lvl) * 100) / 100;
-export const skillPrice = (s, lvl) => Math.round(s.base * Math.pow(s.mult, lvl) * 100) / 100;
+// beyond the normal levels some skills have master levels (0.5.287): dear, each worth only a part of a normal one
+export const skillPrice = (s, lvl) => (s.master && lvl >= s.max ? Math.round(s.master.base * Math.pow(s.master.mult, lvl - s.max) / 100) * 100 : Math.round(s.base * Math.pow(s.mult, lvl) * 100) / 100);
+export const skillMax = (s) => s.max + (s.master ? s.master.max : 0);
+export const skillWorth = (id, lvl) => { const k = SKILLS.find((q) => q.id === id), n = lvl || 0; return k && k.master && n > k.max ? k.max + (n - k.max) * k.master.part : n; };
+export const skillLabel = (k, lvl, de = true) => (k.master && lvl >= k.max ? `${de ? 'Meister' : 'Master'} ${lvl - k.max} / ${k.master.max}` : `${lvl} / ${k.max}`);
+export const skillDesc = (k, lvl) => (k.master && lvl >= k.max ? k.master.desc : k.desc);
 
 // ---------- Langfristige Planung (noch nicht spielbar) ----------
 export const PLAN = {

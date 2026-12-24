@@ -1,7 +1,7 @@
 // 0.5.191: Waren im Minenbedarf anschauen und kaufen (Daten, Lage, Info-Karte)
 import { check, done } from './_helpers.mjs';
 const { SHOP_WARES, shopWaresWorld, shopSolidsWorld, SHOP_SOLIDS } = await import('../../src/world/buildings.js');
-const { TOOLS, CONTAINERS, PLACEABLES, SKILLS, GEAR, skillPrice, toolUpPrice } = await import('../../src/data/catalog.js');
+const { TOOLS, CONTAINERS, PLACEABLES, SKILLS, GEAR, skillPrice, skillMax, toolUpPrice } = await import('../../src/data/catalog.js');
 const { LAYOUT } = await import('../../src/world/generator.js');
 const { wareInfo } = await import('../../src/ui/ui.js');
 
@@ -46,7 +46,7 @@ check(sb.price === 140 && /50/.test(sb.eff), 'Schubkarre: 140 €, fasst 50 kg')
 const g2 = { s: { tools: ['haende', 'spaten'], tool: 'spaten', containers: ['haende'], items: {}, gear: [], skills: {}, toolUp: {}, money: 1000 } };
 const k = wareInfo(g2, { kind: 'skill', id: 'kraft' }), ksk = SKILLS.find((x) => x.id === 'kraft');
 check(k.price === skillPrice(ksk, 0) && !k.owned && k.cmd.type === 'buySkill' && /0 \/ 10/.test(k.name) && k.eff.length > 3, 'Fähigkeit: Preis der nächsten Stufe, Stufenanzeige, Kauf-Befehl');
-g2.s.skills.kraft = 10; check(wareInfo(g2, { kind: 'skill', id: 'kraft' }).owned, 'Fähigkeit auf Maximum: Haken statt Kauf');
+g2.s.skills.kraft = 10; check(/Meister 0/.test(wareInfo(g2, { kind: 'skill', id: 'kraft' }).name), 'nach der letzten Stufe: Meisterstufen'); g2.s.skills.kraft = skillMax(ksk); check(wareInfo(g2, { kind: 'skill', id: 'kraft' }).owned, 'Fähigkeit auf Maximum: Haken statt Kauf');
 check(!/\{k:/.test(wareInfo(g2, { kind: 'skill', id: 'geologe' }).eff), 'Tastenplatzhalter im Fähigkeitstext sind entfernt');
 const lamp = wareInfo(g2, { kind: 'gear', id: 'lamp' }); check(lamp.price === GEAR.find((x) => x.id === 'taschenlampe').price && lamp.cmd.id === 'taschenlampe', 'Stirnlampe');
 check(wareInfo(g2, { kind: 'gear', id: 'property' }).cmd.id === 'grund1', 'Grundstück: erste Stufe zuerst');

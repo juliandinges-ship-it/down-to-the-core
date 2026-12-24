@@ -10,7 +10,7 @@ import { VoxelGrid } from '../../src/world/voxel.js';
 import { Game, newState, normalizeState, prestigeDraft, prestigeState, DAY_MINUTES, REAL_SECONDS_PER_DAY, beltHeap } from '../../src/game/game.js';
 import { Logistics, ports, capOf, loadSum } from '../../src/game/logistics.js';
 import { carve } from '../../src/game/srad.js';
-import { PLACEABLES, TOOLS, SKILLS, GEAR, CONTAINERS, MATERIALS, TOOL_UP, toolUpPrice, skillPrice, toolScoops } from '../../src/data/catalog.js';
+import { PLACEABLES, TOOLS, SKILLS, GEAR, CONTAINERS, MATERIALS, TOOL_UP, toolUpPrice, skillPrice, skillMax, toolScoops } from '../../src/data/catalog.js';
 import { writeFileSync } from 'fs';
 
 const E = process.env;
@@ -156,7 +156,7 @@ function botBuy(dt) {
   const sI = game.s; if (!game.isOpen()) return;
   const cand = [];
   for (const t of TOOLS) if (!sI.tools.includes(t.id)) cand.push([t.price, { type: 'buyTool', id: t.id }]);
-  for (const k of SKILLS) if ((sI.skills[k.id] || 0) < k.max) cand.push([skillPrice(k, sI.skills[k.id] || 0), { type: 'buySkill', id: k.id }]);
+  for (const k of SKILLS) if ((sI.skills[k.id] || 0) < skillMax(k)) cand.push([skillPrice(k, sI.skills[k.id] || 0), { type: 'buySkill', id: k.id }]);
   for (const g of GEAR) if (!sI.gear.includes(g.id) && !(g.requires && !sI.gear.includes(g.requires))) cand.push([g.price, { type: 'buyGear', id: g.id }]);
   for (const t of TOOLS) if (sI.tools.includes(t.id) && game.toolLvl(t.id) < TOOL_UP.max) cand.push([toolUpPrice(t, game.toolLvl(t.id)), { type: 'buyToolUp', id: t.id }]);
   cand.sort((a, b) => a[0] - b[0]);
