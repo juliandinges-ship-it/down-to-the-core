@@ -125,6 +125,7 @@ export class UI {
     const bar = (cls, label, v, max, txt) => { const b = $('.bar.' + cls, this.hud); $('label', b).textContent = `${label} ${txt}`; $('i', b).style.width = Math.max(0, Math.min(100, v / max * 100)) + '%'; };
     bar('carry', t('carry'), d.carried, d.capacity, `${kg(d.carried)} / ${kg(d.capacity)}`);
     bar('stamina', t('stamina'), d.stamina, d.maxStamina, '');
+    $('.bar.stamina', this.hud).classList.toggle('low', d.stamina < 9);
     bar('health', t('health'), d.health, 100, '');
     $('.bar.carry', this.hud).classList.toggle('full', d.carried >= d.capacity - 0.001);
   }

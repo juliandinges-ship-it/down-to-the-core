@@ -43,7 +43,7 @@ export const TIPS = [
     text: { de: 'Lässt Wertvolles geradeaus durch und wirft Massengestein rechts aus der Rutsche. Steht dort ein Steinbrecher oder Band, wird es weiterverarbeitet, sonst bleibt es als Haufen daneben liegen (bis 500 kg), der Rest geht verloren. Im Gestein steckt das meiste Geld: Häng also etwas an die Rutsche.', en: 'Lets valuables pass straight on and drops bulk rock out of the right chute. A crusher or belt there processes it, otherwise it stays next to it as a heap (up to 500 kg), the rest is lost. Most of the money is in the rock, so connect something to the chute.' } },
   { id: 'brecher', near: ['brecher'],
     title: { de: 'Steinbrecher', en: 'Stone crusher' },
-    text: { de: 'Holt Resterz aus Gestein und macht aus Erde, Lehm, Sand und Kies Schotter. Braucht Strom (10 kW).', en: 'Recovers leftover ore from rock and turns soil, clay, sand and gravel into crushed stone. Needs power (10 kW).' } },
+    text: { de: 'Holt Resterz aus Gestein und macht aus Sand und Kies Schotter. Erde und Lehm laufen unverändert durch. Braucht Strom (10 kW).', en: 'Recovers leftover ore from rock and turns sand and gravel into crushed stone. Soil and clay pass through unchanged. Needs power (10 kW).' } },
   { id: 'zusammen', near: ['zusammen'],
     title: { de: 'Zusammenführer', en: 'Merger' },
     text: { de: 'Mehrere Förderbänder enden von jeder Seite über dem runden Mund – vorne geht ein Band ab. Kein Strom nötig, bis 60 kg/s.', en: 'Several belts end over the round mouth from any side – one belt leaves at the front. No power needed, up to 60 kg/s.' } },

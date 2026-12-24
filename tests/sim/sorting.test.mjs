@@ -37,7 +37,7 @@ console.log('sorter sides', so.sides, '| generator fuel', g2.fuel.toFixed(2), '|
 
 // ---- checks ----
 
-check((recv.st1.kupfererz||0) > 1 && (recv.st1.schotter||0) > 15, 'Sieb → Steinbrecher: Resterz und Schotter');
+check((recv.st1.kupfererz||0) > 1 && (recv.st1.schotter||0) === 0 && (recv.st1.erde||0) > 15, 'Sieb → Steinbrecher: Resterz, Erde läuft unverändert durch (0.5.284)');
 check(!recv.st2.kalkstein && (recv.st2.kupfererz||0) > 15, 'Sieb lässt nur Wertvolles geradeaus durch');
 check(g2.fuel > 30, 'Sortierer: Kohle läuft in den Generator');
 check((rec.R.kupfererz||0) > 15 && !rec.R.kalkstein && (rec.F.kalkstein||0) > 30, 'Sortierer: rechts Kupfer, geradeaus der Rest');

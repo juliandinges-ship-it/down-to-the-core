@@ -281,3 +281,5 @@ select, select option { background-color: #1b2128; color: #e6edf3; } select { co
 /* best times (0.5.283) */
 .timesgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px; } table.times { border-collapse: collapse; width: 100%; font-size: 13.5px; font-variant-numeric: tabular-nums; } table.times th { text-align: right; color: var(--mut); font-weight: 500; } table.times td { text-align: right; padding: 3px 6px; border-top: 1px solid rgba(255,255,255,.08); } table.times td:first-child, table.times th:first-child { text-align: left; } table.times .ok { color: #7fd18b; } table.times .no { color: #ffb0a0; }
 .tl h3 { margin: 4px 0 6px; font-size: 14px; } .tl .tr { display: flex; gap: 8px; align-items: center; padding: 3px 0; font-size: 13.5px; } .tl .n { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tl .t { font-variant-numeric: tabular-nums; } .tl .buy { padding: 2px 8px; }
+/* exhausted (0.5.284) */
+.bar.stamina.low > div { animation: puste 1s ease-in-out infinite; } @keyframes puste { 50% { box-shadow: 0 0 0 2px rgba(255,176,46,.75); } }

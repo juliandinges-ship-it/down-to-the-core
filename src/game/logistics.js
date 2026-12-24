@@ -105,14 +105,14 @@ export const RAEUMER = { rate: 25, reach: 4.2, cap: 150 };
 // the bucket elevator also takes heaps lying within `reach` of its foot (0.5.212): no extra power, its own rate and 200 kg buffer
 export const BECHER_PICK = { reach: 3.0 };
 export const MACHINES = new Set(['brecher', 'sortierer2', 'sortierer3', 'becherwerk']);
-// stone crusher: what it gets out of a host rock (share of the mass); loose soil becomes gravel
+// stone crusher: what it gets out of a host rock (share of the mass); sand and gravel become crushed stone
 export const CRUSH = {
   // (0.5.273: richer, a crusher in the line is worth about 10 to 20 % in every rock)
   sandstein: [['quarz', 0.012]], schiefer: [['kohle', 0.15]], kalkstein: [['kupfererz', 0.08]], erzgestein: [['eisenerz', 0.12], ['zinnerz', 0.04]],
   quarzgestein: [['quarz', 0.08], ['silbererz', 0.02]], granit: [['golderz', 0.015]], basalt: [['schwefel', 0.05], ['obsidian', 0.03]],
   mantelgestein: [['platin', 0.01]], kernschlacke: [['magmakristall', 0.007]],
 };
-export const TO_GRAVEL = new Set(['erde', 'lehm', 'sand', 'kies']);
+export const TO_GRAVEL = new Set(['sand', 'kies']);   // (0.5.284: no longer soil and clay, that was money for nothing)
 export function crush(load) {
   const out = {};
   const add = (m, k) => { if (k > 0) out[m] = r3((out[m] || 0) + k); };

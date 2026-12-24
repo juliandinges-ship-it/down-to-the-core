@@ -52,7 +52,7 @@ export function newState(seed, name) {
     skills: { kraft: 0, ausdauer: 0, tragkraft: 0, laufen: 0, handel: 0, grabtempo: 0, zaehigkeit: 0, erzgespuer: 0, technik: 0, geologe: 0 },
     carry: {}, stamina: 100, health: 100,
     digs: [], shafts: [], stats: { dugKg: 0, soldKg: 0, earned: 0, maxDepth: 0, beltPit: 0, beltKg: 0 },
-    tutorial: { enabled: true, step: 0 }, goal: 0, goalVer: 7, bore: { stage: 0, stock: {} }, big: { offers: [], job: null, next: 0, done: 0 }, mech: 0, run: newRun(), earnDays: [], earnBase: null, goalDone: [], heads: 1, coalKg: 0,
+    tutorial: { enabled: true, step: 0 }, goal: 0, goalVer: 8, bore: { stage: 0, stock: {} }, big: { offers: [], job: null, next: 0, done: 0 }, mech: 0, run: newRun(), earnDays: [], earnBase: null, goalDone: [], heads: 1, coalKg: 0,
     pos: null, yaw: 0, created: Date.now(),
     meta: { shards: 0, runs: 1, perks: {}, best: { depth: 0, earned: 0 }, ach: {}, finds: {}, wert: {} },   // survives a restart with bonus
     bays: {}, bayMats: [...BAY_START], orders: [], orderDay: 0, nextOrder: 1, known: {},   // known: building pieces ever owned
@@ -108,14 +108,15 @@ const GOALS_V3 = ['dig2', 'sell1', 'upgrade1', 'skill1', 'bucket2', 'trowel', 's
 const GOALS_V4 = ['dig2', 'sell1', 'upgrade1', 'skill1', 'bucket2', 'trowel', 'sold200', 'barrow', 'build1', 'belt', 'belt1000', 'pick', 'lift', 'depth35', 'depth80', 'power', 'sieve', 'hammer', 'motor', 'depth150', 'furnace', 'srad', 'winch', 'pump', 'depth250', 'tbm', 'sole', 'depth450', 'head2', 'depth1000', 'head3', 'depth2000', 'head4', 'core']; // order from 0.5.253 to 0.5.272
 const GOALS_V5 = ['dig2', 'sell1', 'upgrade1', 'skill1', 'bucket2', 'trowel', 'sold200', 'sold500', 'barrow', 'build1', 'belt', 'belt1000', 'pick', 'lift', 'depth35', 'depth80', 'power', 'hopper', 'hammer', 'motor', 'depth150', 'srad', 'winch', 'pump', 'depth250', 'furnace', 'crusher', 'tbm', 'sole', 'depth450', 'head2', 'depth1000', 'head3', 'depth2000', 'head4', 'core']; // order of 0.5.273
 const GOALS_V6 = GOALS_V5.flatMap((id) => (id === 'power' ? ['pickplus', id] : [id])); // order of 0.5.274
+const GOALS_V7 = GOALS_V6.filter((id) => !['power', 'furnace'].includes(id)).flatMap((id) => (id === 'depth80' ? ['power', 'furnace', id] : [id])); // order of 0.5.278
 // the machine can be bought once the mine is 150 m deep; who has or had one keeps it
 export const tbmUnlocked = (s) => (s.stats.maxDepth || 0) >= UNLOCK_DEPTH - 0.5 || s.items.tbm > 0 || !!(s.known && s.known.tbm) || (s.shafts || []).length > 0 || s.placed.some((p) => p.t === 'tbm');
 export function normalizeState(s) {
-  const goalsOld = (s.goalVer || 0) < 7;      // saved before the last goals rework (0.5.203: version 2, 0.5.249: version 3, 0.5.253: version 4, 0.5.273: version 5, 0.5.274: version 6, 0.5.278: version 7)
+  const goalsOld = (s.goalVer || 0) < 8;      // saved before the last goals rework (0.5.203: version 2, 0.5.249: version 3, 0.5.253: version 4, 0.5.273: version 5, 0.5.274: version 6, 0.5.278: version 7, 0.5.284: version 8)
   const slotsOld = s.slots === undefined;     // saved before the five places (0.5.277)
   const headsOld = s.heads === undefined;     // saved before the boring heads (0.5.253)
-  const goalList = { 2: GOALS_V2, 3: GOALS_V3, 4: GOALS_V4, 5: GOALS_V5, 6: GOALS_V6 }[s.goalVer], goalWas = goalList ? goalList.slice(0, s.goal || 0).concat(s.goalDone || []) : [];
-  if (goalWas.includes('barrow')) goalWas.push('sold500'); if (goalWas.includes('sieve')) goalWas.push('hopper'); if (goalWas.includes('power')) goalWas.push('pickplus'); if (goalWas.includes('hopper')) goalWas.push('furnace'); // new in 0.5.273 / 0.5.274, in places already passed
+  const goalList = { 2: GOALS_V2, 3: GOALS_V3, 4: GOALS_V4, 5: GOALS_V5, 6: GOALS_V6, 7: GOALS_V7 }[s.goalVer], goalWas = goalList ? goalList.slice(0, s.goal || 0).concat(s.goalDone || []) : [];
+  if (goalWas.includes('barrow')) goalWas.push('sold500'); if (goalWas.includes('sieve')) goalWas.push('hopper'); if (goalWas.includes('power')) goalWas.push('pickplus'); if (s.goalVer < 7 && goalWas.includes('hopper')) goalWas.push('furnace'); // new in 0.5.273 / 0.5.274, in places already passed
   const d = newState(s.seed, s.name);
   // before 0.5.82 belts and tracks were bought as 2 m pieces (curves: 90°, r = 2 m) – now the stock is in metres
   if (s.metres === undefined && s.items) {
@@ -164,7 +165,7 @@ export function normalizeState(s) {
   // 0.5.249: more and smaller goals; whoever already had the belt goal is not sent back to the first steps
   if (goalsOld) {
     const had = new Set(goalWas), belt = GOALS.findIndex((g) => g.id === 'belt'), past = had.has('belt') || GOALS[belt].check(s);
-    s.goalDone = GOALS.filter((g, i) => had.has(g.id) || (past && i <= belt) || g.check(s)).map((g) => g.id); s.goal = 0; const ver = s.goalVer || 0; s.goalVer = 7;
+    s.goalDone = GOALS.filter((g, i) => had.has(g.id) || (past && i <= belt) || g.check(s)).map((g) => g.id); s.goal = 0; const ver = s.goalVer || 0; s.goalVer = 8;
     const gift = GOALS.find((g) => g.id === 'build1'); if (had.has('build1') && !past && ver < 5) for (const id in gift.gift) s.items[id] = r1((s.items[id] || 0) + gift.gift[id]); // about to build the first belt: the free metres are not missed
     while (s.goal < GOALS.length && s.goalDone.includes(GOALS[s.goal].id)) s.goal++;
   }
@@ -302,7 +303,7 @@ export class Game {
     if (!h) return this.fail('nothing');
     if (!toolScoops(t)) return this.fail('notScoop');   // pickaxes, jackhammers and drills loosen only
     const cost = t.stamina * LOOSE.scoopStamina;
-    if (s.stamina < cost) return this.fail('tired');
+    const tired = s.stamina < cost;
     if (this.underwater) return this.fail('underwater');
     this.turnBucket(true);
     const tg = this.digTarget(cmd.px ?? h.x, cmd.py ?? h.y, cmd.pz ?? h.z);
@@ -316,8 +317,8 @@ export class Game {
     if (got.kg <= 0) return this.fail('nothing');
     for (const m in got.taken) tg.load[m] = r3((tg.load[m] || 0) + got.taken[m]);
     s.stamina = Math.max(0, s.stamina - cost);
-    this.digCooldown = this.digInterval(t) * LOOSE.scoopInterval;
-    const res = { ok: true, heap: true, mat, kg: got.kg, x: h.x, y: h.y, z: h.z, into: tg.c ? tg.c.uid : null };
+    this.digCooldown = this.strikeTime(this.digInterval(t) * LOOSE.scoopInterval, cost, tired);
+    const res = { ok: true, heap: true, tired, mat, kg: got.kg, x: h.x, y: h.y, z: h.z, into: tg.c ? tg.c.uid : null };
     this.emit({ type: 'heapTaken', ...res });
     return res;
   }
@@ -326,6 +327,8 @@ export class Game {
   carried() { return this.loadOf(this.s.carry); }
   capacity() { return this.handsCap(); }
   maxStamina() { return 100 + 15 * this.s.skills.ausdauer; }
+  // exhausted: every strike takes as long as catching your breath for it would (so resting in between is neither better nor worse)
+  strikeTime(normal, cost, tired) { return tired ? Math.max(normal * 1.3, 0.82 + cost / this.staminaRegen()) : normal; }
   staminaRegen() { return 16 * (1 + 0.08 * (this.s.skills.ausdauer || 0)); } // per second while you rest (0.5.274: the skill speeds it up)
   // ---- tunnel boring machine: bores straight down 0.35 m/s, 18 kg per 0.3 m into its buffer ----
   // clearing machine (0.5.210) and bucket elevator foot (0.5.212): pull heaps in reach into the buffer, the logistics carries them off
@@ -622,12 +625,14 @@ export class Game {
   // a full container slows you down (wheelbarrow up to 25 %, bucket 10 %); carrying skill reduces it
   loadSlow() {
     const h = this.held(), k = Math.max(0, 1 - 0.1 * this.s.skills.tragkraft);
-    let belt = 1; for (const c of this.s.conts) if (c.where === 'belt') belt -= 0.05 * k * Math.min(1, this.loadOf(c.load) / this.capOf(c));   // full buckets on the belt
+    let belt = 1; for (const c of this.s.conts) if (c.where === 'belt') belt -= 0.15 * k * Math.min(1, this.loadOf(c.load) / this.capOf(c));   // full buckets on the belt
     if (!h) return belt;
     const f = Math.min(1, this.loadOf(h.load) / this.capOf(h));
     const base = this.isBarrow(h) ? 0.25 : 0.1;
     return belt * (1 - base * f * k);
   }
+  // with two buckets at least half full you walk, you do not run (0.5.284)
+  canRun() { let n = 0; for (const c of this.s.conts) if ((c.where === 'belt' || c.uid === this.s.held && isBucket(c)) && this.loadOf(c.load) >= this.capOf(c) * 0.5) n++; return n < 2; }
   isOpen() { return this.s.minute >= OPEN_FROM && this.s.minute < OPEN_TO; }
   priceFactor(matId) {
     const i = Object.keys(MATERIALS).indexOf(matId);
@@ -722,7 +727,7 @@ export class Game {
         const mat = this.world.materialAt(x, y, z);
         const M = MATERIALS[mat];
         if (M.hardness > t.hard) return this.fail(mat === 'grundgestein' ? 'bedrock' : 'tooHard', { mat });
-        if (s.stamina < t.stamina) return this.fail('tired');
+        const tired = s.stamina < t.stamina;   // (0.5.284: exhausted you go on, only slower)
         if (this.underwater) return this.fail('underwater');
         let gen = null;
         if (t.power) { this.toolUseT = 0.7; gen = this.powerUse('tool', cmd.px ?? x, cmd.py ?? y, cmd.pz ?? z, t.kw || 5); if (!gen) return this.fail(this.power.fail); }
@@ -777,9 +782,9 @@ export class Game {
         if (this.world.depthAt) this.findRoll(kg, this.world.depthAt(x, y, z), 'hand');
         if (this.world.depthAt) s.stats.maxDepth = Math.max(s.stats.maxDepth || 0, r3(this.world.depthAt(x, y, z)));
         s.stats.minY = Math.min(s.stats.minY ?? 1e9, r3(y - R * 0.6));
-        this.digCooldown = this.digInterval(t);
+        this.digCooldown = this.strikeTime(this.digInterval(t), t.stamina, tired);
         this.tutorialCheck();
-        const res = { ok: true, mat, kg, x, y, z, into: tg && tg.c ? tg.c.uid : null, loose: loosen, heapId, spoil };
+        const res = { ok: true, tired, mat, kg, x, y, z, into: tg && tg.c ? tg.c.uid : null, loose: loosen, heapId, spoil };
         this.emit({ type: 'dug', ...res });
         return res;
       }

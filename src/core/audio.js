@@ -134,6 +134,8 @@ export const sfx = {
     setTimeout(() => burst({ dur: 0.2, freq: 220, q: 1, gain: 0.3, pitchDrop: 0.6 }), 40);
   },
   step(surface) { if (surface === 'path' ? playSample('stepPath', 0.35, 1, 0.08) : playSample('step', 0.35, 1, 0.1)) return; burst({ dur: 0.09, freq: surface === 'path' ? 1600 : 900, q: 0.6, gain: 0.07 }); },
+  // out of breath (0.5.284): in and out, quiet
+  pant() { burst({ dur: 0.34, freq: 1500, q: 0.8, gain: 0.07, type: 'bandpass', attack: 0.14 }); setTimeout(() => burst({ dur: 0.5, freq: 850, q: 0.7, gain: 0.1, type: 'bandpass', attack: 0.08, pitchDrop: 0.7 }), 430); },
   land() { if (playSample('land', 0.7, 1, 0.05)) return; burst({ dur: 0.2, freq: 500, gain: 0.35, pitchDrop: 0.5 }); },
   fund(rare) { [880, 1175, 1568, 2093].slice(0, rare ? 4 : 2).forEach((f, i) => tone(f, 0.22, 0.1, 'sine', i * 0.09)); },
   coins() { if (playSample('coins', 0.6, 1, 0.03)) return; [1320, 1760, 2093].forEach((f, i) => tone(f, 0.18, 0.09, 'triangle', i * 0.07)); },

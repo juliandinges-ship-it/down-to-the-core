@@ -39,10 +39,10 @@ check(barYield('eisenerz') === 0.8, 'die tiefen Erze unverändert 80 %');
   check((T.load.raseneisen || 0) <= LOGI.splitWait + 1 && gerade.load.raseneisen > 100 && gerade.load.erde > 150, 'Seite voll: das Band staut nicht, der Überschuss läuft geradeaus (' + (gerade.load.raseneisen || 0).toFixed(0) + ' kg)'); }
 
 // ---- Ziele
-{ const ids = GOALS.map((g) => g.id), i = ids.indexOf('depth35'); check(ids.slice(i, i + 5).join() === 'depth35,power,furnace,depth80,pickplus', 'Ofen-Ziel kommt vor 80 m');
+{ const ids = GOALS.map((g) => g.id), i = ids.indexOf('depth35'); check(ids.slice(i, i + 6).join() === 'depth35,hopper,power,furnace,depth80,pickplus', 'Ofen-Ziel kommt vor 80 m');
   const alt = ['dig2', 'sell1', 'upgrade1', 'skill1', 'bucket2', 'trowel', 'sold200', 'sold500', 'barrow', 'build1', 'belt', 'belt1000', 'pick', 'lift', 'depth35', 'depth80', 'pickplus', 'power', 'hopper', 'hammer', 'motor', 'depth150', 'srad', 'winch', 'pump', 'depth250', 'furnace', 'crusher'];
   const V6 = (id) => { const o = newState(2); o.goalVer = 6; o.goal = alt.indexOf(id); o.money = 5; normalizeState(o); return o; };
   check(GOALS[V6('dig2').goal].id === 'dig2' && GOALS[V6('sold200').goal].id === 'sold200' && GOALS[V6('depth35').goal].id === 'depth35', 'Spielstand aus 0.5.277 am Anfang: selbes Ziel');
-  const o = V6('winch'); check(GOALS[o.goal].id === 'winch' && o.money === 5 && o.goalVer === 7, 'weit gekommen: kein Rücksprung, kein geschenktes Geld (' + GOALS[o.goal].id + ')');
+  const o = V6('winch'); check(GOALS[o.goal].id === 'winch' && o.money === 5 && o.goalVer === 8, 'weit gekommen: kein Rücksprung, kein geschenktes Geld (' + GOALS[o.goal].id + ')');
   check(GOALS[V6('crusher').goal].id === 'crusher', 'Ofen schon gebaut: weiter beim Brecher'); }
 done();

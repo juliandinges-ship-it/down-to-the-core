@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.284 – Feinschliff: Erschöpfung, Eimer, Steinbrecher, Ziele
+- **Erschöpft weiterarbeiten:** kein Fehlton und keine rote Meldung mehr. Wer die Maustaste hält, arbeitet langsamer weiter, schnauft leise, und der Ausdauerbalken pulsiert. Pausen und die Fähigkeit Ausdauer lohnen sich weiterhin
+- **Volle Eimer am Gürtel** bremsen je 15 statt 5 %, ab zwei halb vollen Eimern geht Rennen nicht mehr. Die Schubkarren lohnen sich damit wieder; die Fähigkeit Tragfähigkeit hilft wie bisher
+- **Steinbrecher:** Erde und Lehm laufen unverändert durch, nur Sand und Kies werden zu Schotter
+- **Ziele:** Der Trichter kommt jetzt direkt nach 35 m Tiefe, vor Generator und Schmelzofen
+
 ### 0.5.283 – Eigene Bestzeiten
 - **Uhr bis zum Erdkern:** läuft nur beim Spielen, nicht in Menüs. Im Ziel (100 kg Kernmetall verkauft) stehen Zeit und Platz im Siegfenster
 - **Etappen:** An jeder Schichtgrenze ab 35 m zeigt eine Meldung die Zeit und den Abstand zur Bestzeit

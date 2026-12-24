@@ -30,7 +30,7 @@ const ids = (s) => s.slots.map((q, i) => (q ? slotView(s, i).id : '-')).join(' '
   check(ids(s) === 'eimer_klein eimer_klein eimer_klein - -' && s.conts.filter((c) => c.where === 'belt').length === 2, 'drei Eimer gleichzeitig dabei'); D('buyTool', { id: 'spaten' });
   let n = 0; while (n++ < 40) { g.digCooldown = 0; s.stamina = 100; const r = g.dispatch({ type: 'dig', x: 0, y: -1, z: 1, px: 0, py: 0, pz: 0 }); if (!r.ok) { check(r.reason === 'full', 'Schluss, wenn alle voll sind'); break; } }
   const kg = () => s.conts.reduce((a, c) => a + g.loadOf(c.load), 0); check(Math.abs(kg() - 15) < 0.01, 'graben füllt einen nach dem anderen: ' + kg() + ' kg');
-  check(g.loadSlow() < 0.85 && g.loadSlow() > 0.7, 'volle Eimer am Gürtel bremsen auch');
+  check(Math.abs(g.loadSlow() - 0.7 * 0.9) < 0.001 && !g.canRun(), 'volle Eimer am Gürtel bremsen (0.5.284: je 15 %, kein Rennen)');
   s.placed.push({ t: 'trichter', x: 0, y: 0, z: 0, load: {} }); for (let i = 0; i < 3; i++) check(D('dumpInto', { index: 0 }).ok, 'ausleeren ' + (i + 1)); check(kg() < 0.01 && Math.abs(g.loadOf(s.placed[0].load) - 15) < 0.01, 'dreimal E leert alle drei, nichts geht verloren');
   for (const c of s.conts) c.load = { erde: 5 }; const m = s.money; D('sell', { near: [] }); check(s.money > m && kg() < 0.01, 'auf der Waage zählt auch, was am Gürtel hängt');
   if (s.held === s.slots[1].c) D('slot', { i: 0 }); D('slot', { i: 1 }); check(s.held === s.slots[1].c, 'Taste 2 nimmt den zweiten Eimer in die Hand'); D('slot', { i: 1 }); check(s.held === null, 'noch einmal: an den Gürtel');

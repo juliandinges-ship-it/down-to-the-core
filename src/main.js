@@ -744,7 +744,7 @@ async function buildGame(state) {
   let sunDirNow = V3(0, 1, 0);
   let perf = null, underNow = 0, deepNow = 0, lookNow = lookAt(1, 0, 0);
   if (DEV) { try { perf = new BABYLON.SceneInstrumentation(scene); perf.captureFrameTime = true; perf.captureRenderTime = true; perf.captureActiveMeshesEvaluationTime = true; } catch (e) { perf = null; } }
-  let time = 0, hudT = 0, fpsT = 0, saveT = 0, stepAcc = 0, regenDelay = 0, envT = 0, lastDay = -1, scaleT = 0, scaleKey = '', boardSeen = '', timesSeen = '', aim = null, failT = 0;
+  let time = 0, hudT = 0, fpsT = 0, saveT = 0, stepAcc = 0, regenDelay = 0, envT = 0, lastDay = -1, scaleT = 0, scaleKey = '', boardSeen = '', timesSeen = '', pantAt = 0, aim = null, failT = 0;
   const ctx = {
     setShadows,
     dispose() {
@@ -844,7 +844,7 @@ async function buildGame(state) {
     if (playing && input.down('crouch') && !game.holdingBarrow() && !wasClimbing) ctrl.crouch = true;
     else if (ctrl.crouch && ctrl.canStand()) ctrl.crouch = false;
     camera.eyeTarget = ctrl.crouch ? 1.05 : 1.62;
-    const sprint = playing && moving && !ctrl.crouch && input.down('sprint') && s.stamina > 1 && f >= 0;
+    const sprint = playing && moving && !ctrl.crouch && input.down('sprint') && s.stamina > 1 && f >= 0 && game.canRun();
     // calm worker pace: walk 1.6 m/s, Shift = jog 4.0 m/s; wheelbarrow ~1.3 m/s (no jogging)
     let speed = (rig.skinned ? (sprint && !game.holdingBarrow() ? 4.0 : 1.6) : (sprint && !game.holdingBarrow() ? 6.2 : 3.2)) * game.speedMul() * (game.holdingBarrow() ? game.barrowSpeed() * (rig.skinned ? 0.94 : 1) : 1);
     if (s.stamina <= 0.5 && !sprint) speed *= 0.85;
@@ -1055,8 +1055,8 @@ async function buildGame(state) {
       if (digging) {
         const res = way ? { ok: false, reason: 'machineFront' } : game.dispatch({ type: 'dig', heap: aim.heap ? aim.heap.id : undefined, x: aim.x + fw.x * 0.1, y: aim.y + fw.y * 0.1, z: aim.z + fw.z * 0.1, px: ctrl.x, py: ctrl.y, pz: ctrl.z });
         if (res.ok) {
-          startDig(rig, game.digInterval(tool) * 0.95);
-          vmDig = 0; vmDigDur = Math.max(0.3, game.digInterval(tool) * 0.95);
+          const beat = Math.max(game.digInterval(tool), game.digCooldown); startDig(rig, (res.tired ? beat : game.digInterval(tool)) * 0.95);
+          vmDig = 0; vmDigDur = Math.max(0.3, (res.tired ? beat : game.digInterval(tool)) * 0.95); if (res.tired && time > pantAt) { pantAt = time + 2.6; sfx.pant(); }
           clods.emitter = V3(aim.x, aim.y + 0.05, aim.z); dust.emitter = clods.emitter;
           clods.color1 = matColor(res.mat); clods.color2 = matColor(res.mat, 0.9).scale(0.75); clods.color2.a = 1; clods.colorDead = matColor(res.mat, 0);
           dust.color1 = matColor(res.mat, 0.22); dust.color2 = new BABYLON.Color4(0.6, 0.55, 0.48, 0.15); dust.colorDead = new BABYLON.Color4(0.6, 0.55, 0.5, 0);
@@ -1067,7 +1067,7 @@ async function buildGame(state) {
           spillAt = into && into.where === 'world' ? V3(into.x, (into.y ?? aim.y) + 0.45, into.z) : V3(ctrl.x + fw.x * 1.1, ctrl.y + 0.55, ctrl.z + fw.z * 1.1);
           spillT = ['shovel', 'small', 'hands'].includes(toolKind(tool.id)) ? (toolKind(tool.id) === 'shovel' ? 0.72 : 0.66) * vmDigDur : -1; spillMat = res.mat;
           trickleT = 1.4; trickle.emitter = V3(aim.x, aim.y + 0.04, aim.z); trickle.color1 = matColor(res.mat, 0.8); trickle.color2 = matColor(res.mat, 0.6); trickle.colorDead = matColor(res.mat, 0);
-          if (game.tool().power) sfx.drill(); else sfx.dig(res.mat); if (game.tool().stamina > 0) regenDelay = 0.8; // (electric tools do not tire you: you even recover while they work)
+          if (game.tool().power) sfx.drill(); else sfx.dig(res.mat); if (game.tool().stamina > 0) regenDelay = res.tired ? game.digCooldown + 0.3 : 0.8; // (electric tools do not tire you: you even recover while they work)
           if (res.spoil) heapViews.toss(res.mat, aim, res.spoil, tool.power ? 3 : 5);
           builder.checkSupport(game);
         } else if (res.reason !== 'cooldown') game.digCooldown = 0.6;
