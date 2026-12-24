@@ -136,7 +136,7 @@ const bestFor = (pred) => ownedTools().filter(pred).sort((a, b) => b.kg - a.kg)[
 function equipBest(tool) { if (tool && game.s.tool !== tool.id) { D({ type: 'equip', id: tool.id }); hand.switches++; bot.tripUntil = tSim + SWITCH; return true; } return false; }
 function handDig(dt) {
   const st = game.s;
-  bot.regenDelay -= dt; if (bot.regenDelay <= 0) st.stamina = Math.min(game.maxStamina(), st.stamina + (+E.REGEN || 16) * dt);   // wie im Spiel: erst nach 0,8 s Pause
+  bot.regenDelay -= dt; if (bot.regenDelay <= 0) st.stamina = Math.min(game.maxStamina(), st.stamina + (+E.REGEN || game.staminaRegen()) * dt);   // wie im Spiel: erst nach 0,8 s Pause
   game.player.x = 30; game.player.y = Y0; game.player.z = 20;
   if (tSim < bot.tripUntil || game.digCooldown > 0) return;
   layoutConts();
@@ -156,7 +156,7 @@ function handDig(dt) {
     if (equipBest(bestFor((t) => t.sucks) || bestFor((t) => toolScoops(t)))) return;
     const q = near.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
     const r = game.dispatch({ type: 'dig', heap: q.id, x: q.x, y: q.y + 0.2, z: q.z, ...(h ? { px, py, pz } : {}) });
-    if (r.ok) { hand.scoopHits++; hand.scoopKg += r.kg; bot.regenDelay = 0.8; return; }
+    if (r.ok) { hand.scoopHits++; hand.scoopKg += r.kg; if (game.tool().stamina > 0) bot.regenDelay = 0.8; return; }
     digFail[r.reason] = (digFail[r.reason] || 0) + 1;
     if (r.reason === 'full') { if (!h) { const qq = D({ type: 'sell', near: game.s.conts.map((c) => c.uid) }); if (qq.ok) { hand.trips++; hand.tripKg += qq.kg; bot.tripUntil = tSim + TRIP_S; } } return; }
     return;
@@ -164,7 +164,7 @@ function handDig(dt) {
   // --- sonst graben bzw. lösen mit dem besten Werkzeug, das dieses Material schafft ---
   if (equipBest(bestFor((t) => t.hard >= need))) return;
   const r = game.dispatch({ type: 'dig', x, y, z, ...(h ? { px, py, pz } : {}) });
-  if (r.ok) { hand.hits++; hand.kg += r.kg; if (r.loose) { hand.looseHits++; hand.looseKg += r.kg; } bot.noDig = 0; bot.regenDelay = 0.8; if (bot.mode === 'shaft') bot.depth += 1.1; else bot.hits++; return; }
+  if (r.ok) { hand.hits++; hand.kg += r.kg; if (r.loose) { hand.looseHits++; hand.looseKg += r.kg; } bot.noDig = 0; if (game.tool().stamina > 0) bot.regenDelay = 0.8; if (bot.mode === 'shaft') bot.depth += 1.1; else bot.hits++; return; }
   digFail[r.reason] = (digFail[r.reason] || 0) + 1;
   if (r.reason === 'full') { if (!h) { const q = D({ type: 'sell', near: game.s.conts.map((c) => c.uid) }); if (q.ok) { hand.trips++; hand.tripKg += q.kg; bot.tripUntil = tSim + TRIP_S; } } return; }
   if (r.reason === 'tired' || r.reason === 'cooldown' || r.reason === 'lowPower') return;

@@ -862,7 +862,7 @@ async function buildGame(state) {
     if (ev.jump) s.stamina = Math.max(0, s.stamina - 5);
     if (sprint) { s.stamina = Math.max(0, s.stamina - 11 * dt); regenDelay = 0.6; }
     regenDelay -= dt;
-    if (regenDelay <= 0) s.stamina = Math.min(game.maxStamina(), s.stamina + 16 * dt);
+    if (regenDelay <= 0) s.stamina = Math.min(game.maxStamina(), s.stamina + game.staminaRegen() * dt);
     if (ev.land) {
       rig.land = Math.min(1, ev.land / 12);
       if (ev.land > 5) sfx.land();
@@ -1027,7 +1027,7 @@ async function buildGame(state) {
           spillAt = into && into.where === 'world' ? V3(into.x, (into.y ?? aim.y) + 0.45, into.z) : V3(ctrl.x + fw.x * 1.1, ctrl.y + 0.55, ctrl.z + fw.z * 1.1);
           spillT = ['shovel', 'small', 'hands'].includes(toolKind(tool.id)) ? (toolKind(tool.id) === 'shovel' ? 0.72 : 0.66) * vmDigDur : -1; spillMat = res.mat;
           trickleT = 1.4; trickle.emitter = V3(aim.x, aim.y + 0.04, aim.z); trickle.color1 = matColor(res.mat, 0.8); trickle.color2 = matColor(res.mat, 0.6); trickle.colorDead = matColor(res.mat, 0);
-          if (game.tool().power) sfx.drill(); else sfx.dig(res.mat); regenDelay = 0.8;
+          if (game.tool().power) sfx.drill(); else sfx.dig(res.mat); if (game.tool().stamina > 0) regenDelay = 0.8; // (electric tools do not tire you: you even recover while they work)
           builder.checkSupport(game);
         } else if (res.reason !== 'cooldown') game.digCooldown = 0.6;
       }

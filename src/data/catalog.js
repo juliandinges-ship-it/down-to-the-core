@@ -71,7 +71,7 @@ export const REGIONS = [
 export const regionAt = (depth) => REGIONS.find((r) => depth < r.to) || REGIONS[REGIONS.length - 1];
 
 // kg = Abbaumenge pro Grabung, depth/radius = sichtbarer Abtrag, interval = Sekunden pro Grabung,
-// hard = maximale Materialhärte, reach = Reichweite (m), stamina = Ausdauer pro Grabung.
+// hard = maximale Materialhärte, reach = Reichweite (m), stamina = Ausdauer pro Grabung (Elektrowerkzeuge: 0, ihre Grenze ist der Strom; 0.5.274).
 export const TOOLS = [
   { id: 'haende',         name: { de: 'Bloße Hände', en: 'Bare hands' },        price: 0,   kg: 0.4, depth: 0.22,  radius: 0.64, interval: 0.55, hard: 1, reach: 2.6, stamina: 4 },
   { id: 'loeffel',        name: { de: 'Löffel', en: 'Spoon' },                  price: 1.5, kg: 0.88, depth: 0.27,  radius: 0.64, interval: 0.45, hard: 1, reach: 2.5, stamina: 3 },
@@ -82,14 +82,14 @@ export const TOOLS = [
   { id: 'spitzhacke_plus', name: { de: 'Verbesserte Spitzhacke', en: 'Improved pickaxe' }, price: 1200, kg: 12.8, depth: 0.68, radius: 0.84, interval: 0.8, hard: 4, reach: 3.0, stamina: 9 },
   { id: 'spitzhacke',     name: { de: 'Spitzhacke', en: 'Pickaxe' },            price: 420, kg: 8.8, depth: 0.59,  radius: 0.78, interval: 0.85, hard: 3, reach: 3.0, stamina: 9 },
   // Elektrowerkzeuge: brauchen Strom (Generator mit Kohle, ggf. Stromverteiler); fuel = kg Kohle pro Grabung
-  { id: 'presslufthammer', power: true, kw: 4, name: { de: 'Presslufthammer', en: 'Jackhammer' },        price: 6000,   kg: 24,  depth: 0.81, radius: 0.9, interval: 0.35, hard: 6,  reach: 2.6, stamina: 4 },
+  { id: 'presslufthammer', power: true, kw: 4, name: { de: 'Presslufthammer', en: 'Jackhammer' },        price: 6000,   kg: 24,  depth: 0.81, radius: 0.9, interval: 0.35, hard: 6,  reach: 2.6, stamina: 0 },
   // 0.5.209: vacuum tools – they only take up heaps (fast, electric); kg/pulse x scoopKg / (interval x scoopInterval) = 59 and 164 kg/s on paper, about 55 and 150 at 50 fps
-  { id: 'sauger',          power: true, sucks: true, kw: 5,  name: { de: 'Sauger', en: 'Vacuum' },                          price: 15000,  kg: 5,  depth: 0.3, radius: 0.5, interval: 0.16, hard: 1, reach: 4.0, stamina: 1 },
-  { id: 'sauger_industrie', power: true, sucks: true, kw: 12, name: { de: 'Industriesauger', en: 'Industrial vacuum' },    price: 200000, kg: 14, depth: 0.3, radius: 0.5, interval: 0.16, hard: 1, reach: 4.5, stamina: 1 },
-  { id: 'bohrmaschine',    power: true, kw: 6, name: { de: 'Elektrische Bohrmaschine', en: 'Electric drill' }, price: 30000, kg: 36,  depth: 0.99, radius: 1.02, interval: 0.32, hard: 7,  reach: 2.8, stamina: 4 },
-  { id: 'bohrer_profi',    power: true, kw: 8, name: { de: 'Professioneller Bohrer', en: 'Professional drill' }, price: 150000, kg: 60, depth: 1.17, radius: 1.14, interval: 0.3, hard: 8, reach: 3.0, stamina: 4 },
-  { id: 'bohrer_industrie', power: true, kw: 12, name: { de: 'Industrieller Bohrer', en: 'Industrial drill' }, price: 350000, kg: 104, depth: 1.44, radius: 1.38, interval: 0.28, hard: 10, reach: 3.2, stamina: 5 },
-  { id: 'thermobohrer', power: true, kw: 18, name: { de: 'Thermischer Kernbohrer', en: 'Thermal core drill' }, price: 2000000, kg: 152, depth: 1.62, radius: 1.5, interval: 0.28, hard: 12, reach: 3.3, stamina: 5 },
+  { id: 'sauger',          power: true, sucks: true, kw: 5,  name: { de: 'Sauger', en: 'Vacuum' },                          price: 15000,  kg: 5,  depth: 0.3, radius: 0.5, interval: 0.16, hard: 1, reach: 4.0, stamina: 0 },
+  { id: 'sauger_industrie', power: true, sucks: true, kw: 12, name: { de: 'Industriesauger', en: 'Industrial vacuum' },    price: 200000, kg: 14, depth: 0.3, radius: 0.5, interval: 0.16, hard: 1, reach: 4.5, stamina: 0 },
+  { id: 'bohrmaschine',    power: true, kw: 6, name: { de: 'Elektrische Bohrmaschine', en: 'Electric drill' }, price: 30000, kg: 36,  depth: 0.99, radius: 1.02, interval: 0.32, hard: 7,  reach: 2.8, stamina: 0 },
+  { id: 'bohrer_profi',    power: true, kw: 8, name: { de: 'Professioneller Bohrer', en: 'Professional drill' }, price: 150000, kg: 60, depth: 1.17, radius: 1.14, interval: 0.3, hard: 8, reach: 3.0, stamina: 0 },
+  { id: 'bohrer_industrie', power: true, kw: 12, name: { de: 'Industrieller Bohrer', en: 'Industrial drill' }, price: 350000, kg: 104, depth: 1.44, radius: 1.38, interval: 0.28, hard: 10, reach: 3.2, stamina: 0 },
+  { id: 'thermobohrer', power: true, kw: 18, name: { de: 'Thermischer Kernbohrer', en: 'Thermal core drill' }, price: 2000000, kg: 152, depth: 1.62, radius: 1.5, interval: 0.28, hard: 12, reach: 3.3, stamina: 0 },
 ];
 
 // Loosening vs. scooping (0.5.206): material from hardness 3 up (field stone and harder) is only loosened by a strike –
@@ -220,7 +220,7 @@ export const sellBack = (s, it) => (rises(it.id) ? step(it, Math.max(0, ownedCou
 
 export const SKILLS = [
   { id: 'kraft',     name: { de: 'Kraft', en: 'Strength' },        desc: { de: '+12 % Abbaumenge, +3 % Tempo mit Schubkarre', en: '+12 % dig yield, +3 % wheelbarrow speed' },       max: 10, base: 5,  mult: 1.8 },
-  { id: 'ausdauer',  name: { de: 'Ausdauer', en: 'Stamina' },      desc: { de: '+15 maximale Ausdauer', en: '+15 max stamina' },  max: 8,  base: 4,  mult: 1.7 },
+  { id: 'ausdauer',  name: { de: 'Ausdauer', en: 'Stamina' },      desc: { de: '+15 maximale Ausdauer, du erholst dich 8 % schneller', en: '+15 max stamina, you recover 8 % faster' },  max: 8,  base: 4,  mult: 1.7 },
   { id: 'tragkraft', name: { de: 'Tragfähigkeit', en: 'Carrying' }, desc: { de: '+12 % mit bloßen Händen, volle Behälter bremsen 10 % weniger', en: '+12 % bare-hand carrying, full containers slow you 10 % less' },    max: 10, base: 6,  mult: 1.8 },
   { id: 'laufen',    name: { de: 'Laufgeschwindigkeit', en: 'Move speed' }, desc: { de: '+5 % Tempo', en: '+5 % speed' },      max: 6,  base: 8,  mult: 1.9 },
   { id: 'handel',    name: { de: 'Handelsstufe', en: 'Trading' },  desc: { de: '+4 % Verkaufserlös', en: '+4 % sale price' },   max: 8,  base: 25, mult: 2.0 },
@@ -268,6 +268,8 @@ export const GOALS = [
     text: { de: 'Grabe 35 m tief bis in die Sand- und Kiesregion.', en: 'Dig 35 m deep into the sand & gravel region.' } },
   { id: 'depth80', reward: 800, check: (s) => (s.stats.maxDepth || 0) >= 80,
     text: { de: 'Grabe 80 m tief. Dort findest du die erste Kohle.', en: 'Dig 80 m deep. That is where you find the first coal.' } },
+  { id: 'pickplus', reward: 400, check: (s) => s.tools.some((id) => ((TOOLS.find((x) => x.id === id) || {}).hard || 0) >= 4),
+    text: { de: 'Kaufe die verbesserte Spitzhacke (1.200 €): Ab 80 m ist die alte zu schwach.', en: 'Buy the improved pickaxe (1,200 €): from 80 m on the old one is too weak.' } },
   { id: 'power', reward: 600, check: (s) => s.placed.some((p) => (p.t === 'generator' && p.fuel > 0) || ['windrad', 'solar', 'geothermie'].includes(p.t)),
     text: { de: 'Stelle einen Generator auf (800 €) und fülle mit {k:interact} Kohle ein.', en: 'Set up a generator (800 €) and fill in coal with {k:interact}.' } },
   { id: 'hopper', reward: 800, check: (s) => s.placed.some((p) => p.t === 'trichter' && !p.shaft) && beltMetres(s) >= 30,

@@ -114,7 +114,7 @@ newShaft();
 const hopPos = () => { const h = game.s.placed.find((p) => p.t === 'trichter'); return h || { x: 12, y: Y0, z: 12 }; };
 let digOk = 0, digFail = {}, handKg = 0;
 function botDig(dt) {
-  game.s.stamina = Math.min(game.maxStamina(), game.s.stamina + 16 * dt);   // Ausdauer erholt sich beim Spielen
+  game.s.stamina = Math.min(game.maxStamina(), game.s.stamina + game.staminaRegen() * dt);   // Ausdauer erholt sich beim Spielen
   game.player.x = 30; game.player.y = Y0; game.player.z = 20;                // Spieler steht weit weg vom Bergwerk
   if (game.digCooldown > 0) return;
   const h = hopPos();

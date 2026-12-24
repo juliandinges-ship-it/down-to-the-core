@@ -47,7 +47,7 @@ export function newState(seed, name) {
     skills: { kraft: 0, ausdauer: 0, tragkraft: 0, laufen: 0, handel: 0, grabtempo: 0, zaehigkeit: 0, erzgespuer: 0, technik: 0, geologe: 0 },
     carry: {}, stamina: 100, health: 100,
     digs: [], shafts: [], stats: { dugKg: 0, soldKg: 0, earned: 0, maxDepth: 0, beltPit: 0, beltKg: 0 },
-    tutorial: { enabled: true, step: 0 }, goal: 0, goalVer: 5, goalDone: [], heads: 1, coalKg: 0,
+    tutorial: { enabled: true, step: 0 }, goal: 0, goalVer: 6, goalDone: [], heads: 1, coalKg: 0,
     pos: null, yaw: 0, created: Date.now(),
     meta: { shards: 0, runs: 1, perks: {}, best: { depth: 0, earned: 0 }, ach: {}, finds: {}, wert: {} },   // survives a restart with bonus
     bays: {}, bayMats: [...BAY_START], orders: [], orderDay: 0, nextOrder: 1, known: {},   // known: building pieces ever owned
@@ -99,11 +99,12 @@ const PROP_REFUND = 6;       // price of the former timber prop
 const GOALS_V2 = ['dig2', 'sell1', 'upgrade1', 'depth5', 'belt', 'pit', 'pick', 'depth35', 'depth80', 'hammer', 'depth150', 'pump', 'depth450', 'depth1000', 'tbm', 'core']; // order from 0.5.203 to 0.5.248
 const GOALS_V3 = ['dig2', 'sell1', 'upgrade1', 'skill1', 'bucket2', 'trowel', 'sold200', 'barrow', 'build1', 'belt', 'belt1000', 'pick', 'lift', 'depth35', 'depth80', 'power', 'sieve', 'hammer', 'motor', 'depth150', 'furnace', 'pump', 'depth450', 'srad', 'depth1000', 'tbm', 'sole', 'core']; // order from 0.5.249 to 0.5.252
 const GOALS_V4 = ['dig2', 'sell1', 'upgrade1', 'skill1', 'bucket2', 'trowel', 'sold200', 'barrow', 'build1', 'belt', 'belt1000', 'pick', 'lift', 'depth35', 'depth80', 'power', 'sieve', 'hammer', 'motor', 'depth150', 'furnace', 'srad', 'winch', 'pump', 'depth250', 'tbm', 'sole', 'depth450', 'head2', 'depth1000', 'head3', 'depth2000', 'head4', 'core']; // order from 0.5.253 to 0.5.272
+const GOALS_V5 = ['dig2', 'sell1', 'upgrade1', 'skill1', 'bucket2', 'trowel', 'sold200', 'sold500', 'barrow', 'build1', 'belt', 'belt1000', 'pick', 'lift', 'depth35', 'depth80', 'power', 'hopper', 'hammer', 'motor', 'depth150', 'srad', 'winch', 'pump', 'depth250', 'furnace', 'crusher', 'tbm', 'sole', 'depth450', 'head2', 'depth1000', 'head3', 'depth2000', 'head4', 'core']; // order of 0.5.273
 export function normalizeState(s) {
-  const goalsOld = (s.goalVer || 0) < 5;      // saved before the last goals rework (0.5.203: version 2, 0.5.249: version 3, 0.5.253: version 4, 0.5.273: version 5)
+  const goalsOld = (s.goalVer || 0) < 6;      // saved before the last goals rework (0.5.203: version 2, 0.5.249: version 3, 0.5.253: version 4, 0.5.273: version 5, 0.5.274: version 6)
   const headsOld = s.heads === undefined;     // saved before the boring heads (0.5.253)
-  const goalList = { 2: GOALS_V2, 3: GOALS_V3, 4: GOALS_V4 }[s.goalVer], goalWas = goalList ? goalList.slice(0, s.goal || 0).concat(s.goalDone || []) : [];
-  if (goalWas.includes('barrow')) goalWas.push('sold500'); if (goalWas.includes('sieve')) goalWas.push('hopper'); // new in 0.5.273, in places already passed
+  const goalList = { 2: GOALS_V2, 3: GOALS_V3, 4: GOALS_V4, 5: GOALS_V5 }[s.goalVer], goalWas = goalList ? goalList.slice(0, s.goal || 0).concat(s.goalDone || []) : [];
+  if (goalWas.includes('barrow')) goalWas.push('sold500'); if (goalWas.includes('sieve')) goalWas.push('hopper'); if (goalWas.includes('power')) goalWas.push('pickplus'); // new in 0.5.273 / 0.5.274, in places already passed
   const d = newState(s.seed, s.name);
   // before 0.5.82 belts and tracks were bought as 2 m pieces (curves: 90°, r = 2 m) – now the stock is in metres
   if (s.metres === undefined && s.items) {
@@ -150,8 +151,8 @@ export function normalizeState(s) {
   // 0.5.249: more and smaller goals; whoever already had the belt goal is not sent back to the first steps
   if (goalsOld) {
     const had = new Set(goalWas), belt = GOALS.findIndex((g) => g.id === 'belt'), past = had.has('belt') || GOALS[belt].check(s);
-    s.goalDone = GOALS.filter((g, i) => had.has(g.id) || (past && i <= belt) || g.check(s)).map((g) => g.id); s.goal = 0; s.goalVer = 5;
-    const gift = GOALS.find((g) => g.id === 'build1'); if (had.has('build1') && !past) for (const id in gift.gift) s.items[id] = r1((s.items[id] || 0) + gift.gift[id]); // about to build the first belt: the free metres are not missed
+    s.goalDone = GOALS.filter((g, i) => had.has(g.id) || (past && i <= belt) || g.check(s)).map((g) => g.id); s.goal = 0; const ver = s.goalVer || 0; s.goalVer = 6;
+    const gift = GOALS.find((g) => g.id === 'build1'); if (had.has('build1') && !past && ver < 5) for (const id in gift.gift) s.items[id] = r1((s.items[id] || 0) + gift.gift[id]); // about to build the first belt: the free metres are not missed
     while (s.goal < GOALS.length && s.goalDone.includes(GOALS[s.goal].id)) s.goal++;
   }
   if (!s.goalDone) s.goalDone = [];
@@ -286,6 +287,7 @@ export class Game {
   carried() { return this.loadOf(this.s.carry); }
   capacity() { return this.handsCap(); }
   maxStamina() { return 100 + 15 * this.s.skills.ausdauer; }
+  staminaRegen() { return 16 * (1 + 0.08 * (this.s.skills.ausdauer || 0)); } // per second while you rest (0.5.274: the skill speeds it up)
   // ---- tunnel boring machine: bores straight down 0.35 m/s, 18 kg per 0.3 m into its buffer ----
   // clearing machine (0.5.210) and bucket elevator foot (0.5.212): pull heaps in reach into the buffer, the logistics carries them off
   raeumerTick(dt) {

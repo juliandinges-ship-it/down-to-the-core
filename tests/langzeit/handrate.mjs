@@ -17,15 +17,15 @@ function run(toolId, mat, scoopId = E.SCOOP || 'spaten') {
   const tool = () => TOOLS.find((q) => q.id === s.tool);
   while (t < SECS) {
     t += DT; g.digCooldown = Math.max(0, g.digCooldown - DT); regen -= DT; wait -= DT;
-    if (regen <= 0) s.stamina = Math.min(g.maxStamina(), s.stamina + 16 * DT);
+    if (regen <= 0) s.stamina = Math.min(g.maxStamina(), s.stamina + g.staminaRegen() * DT);
     const drain = Math.min(sum(hop.load), BELT * DT); if (drain > 0) { const f = drain / sum(hop.load); for (const m in hop.load) hop.load[m] -= hop.load[m] * f; out += drain; }
     if (wait > 0 || g.digCooldown > 0) continue;
-    if (!NEW) { const r = g.dispatch({ type: 'dig', x: 5, y: -1, z: 0, px: 0, py: 0, pz: 0 }); if (r.ok) { hits++; regen = 0.8; } continue; }
+    if (!NEW) { const r = g.dispatch({ type: 'dig', x: 5, y: -1, z: 0, px: 0, py: 0, pz: 0 }); if (r.ok) { hits++; regen = g.tool().stamina > 0 ? 0.8 : regen; } continue; }
     const heapKg = s.heaps.reduce((a, h) => a + sum(h.load), 0);
     if (!scoop && heapKg >= BATCH) { scoop = true; s.tool = scoopId; wait = SWITCH; sw++; continue; }
     if (scoop && heapKg < 0.01) { scoop = false; s.tool = toolId; wait = SWITCH; sw++; continue; }
     const r = scoop ? g.dispatch({ type: 'dig', heap: s.heaps[0].id, x: 0, y: 0.2, z: 0, px: 0, py: 0, pz: 0 }) : g.dispatch({ type: 'dig', x: 5, y: -1, z: 0, px: 0, py: 0, pz: 0 });
-    if (r.ok) { regen = 0.8; if (scoop) scoops++; else hits++; }
+    if (r.ok) { regen = g.tool().stamina > 0 ? 0.8 : regen; if (scoop) scoops++; else hits++; }
   }
   return { rate: out / SECS, hits, scoops, sw, left: s.heaps.reduce((a, h) => a + sum(h.load), 0) + sum(hop.load) };
 }

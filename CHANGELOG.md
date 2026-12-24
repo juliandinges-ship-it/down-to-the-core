@@ -27,6 +27,11 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.274 – Abbau: Ausdauer, Erholung, neues Ziel
+- **Elektrowerkzeuge und Sauger kosten keine Ausdauer mehr** – ihre Grenze ist der Strom. Vorher fiel die Leistung nach etwa 9 s Dauerbohren auf unter die Hälfte. Schaufeln und Spitzhacken strengen weiter an
+- **Fähigkeit „Ausdauer“** lässt dich zusätzlich 8 % je Stufe schneller erholen
+- **Neues Ziel nach 80 m:** verbesserte Spitzhacke kaufen (400 €). Wer schon weiter war, springt nicht zurück
+
 ### 0.5.273 – Verbesserungen aus dem Komplett-Test
 - **Aufzug und Bahn:** Der Aufzug holt Loren jetzt ab, egal von welcher Seite du das Gleis gebaut hast und wie lang es ist. Die Lok kippt auch aus, wenn das Gleis bis 2,4 m vor der Schachtmitte endet. Vorher wartete sie ewig.
 - **Zwei Züge auf einem Gleis:** Treffen sie sich, fahren sie als ein langer Zug weiter, eine Lok führt, die andere zieht mit. Vorher schafften zwei Züge weniger als einer.
