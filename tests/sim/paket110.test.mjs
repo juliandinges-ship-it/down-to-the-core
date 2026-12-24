@@ -2,7 +2,7 @@ import { check, done } from './_helpers.mjs';
 import { makeGenerator } from '../../src/world/generator.js';
 import { VoxelGrid } from '../../src/world/voxel.js';
 import { Game, newState } from '../../src/game/game.js';
-import { Logistics, ports, OFEN, SMELT, BARS, LOGI, capOf, LAGER_REACH } from '../../src/game/logistics.js';
+import { Logistics, ports, OFEN, SMELT, BARS, POOR, LOGI, capOf, LAGER_REACH } from '../../src/game/logistics.js';
 import { POWER, sunAt } from '../../src/game/power.js';
 import { MATERIALS, PLACEABLES } from '../../src/data/catalog.js';
 // 0.5.110: Solarmodul, Überlauf-Modus am Teiler, Lager (Silo), Schmelzofen (3 Größen) mit Barren
@@ -46,7 +46,7 @@ s.placed.length = 0;
 
 // ---- Schmelzofen
 check(Object.values(SMELT).every((b) => MATERIALS[b] && BARS.has(b)), 'jedes schmelzbare Erz hat einen Barren');
-check(Object.entries(SMELT).every(([ore, bar]) => Math.abs(MATERIALS[bar].price / MATERIALS[ore].price - 2) < 1e-9), 'Barren kosten pro kg doppelt so viel wie das Erz');
+check(Object.entries(SMELT).filter(([ore]) => !POOR[ore]).every(([ore, bar]) => Math.abs(MATERIALS[bar].price / MATERIALS[ore].price - 2) < 1e-9), 'Barren kosten pro kg doppelt so viel wie das Erz');
 check(0.8 * 2 > 1.5, '100 kg Erz → 80 kg Barren sind mehr wert als 100 kg Erz (+60 %)');
 game.s.placed.push({ t: 'generator', x: X + 3, y: y0, z: Z + 3, fuel: 50 }); game.power.sig = ''; game.powerTick(0.1);
 const GEN = { t: 'generator', x: X + 3, y: y0, z: Z + 3, fuel: 50 };

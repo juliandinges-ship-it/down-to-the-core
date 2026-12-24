@@ -11,7 +11,7 @@ const len = (x) => x.replace(/\{k:\w+\}/g, 'E').length;
 check(GOALS.every((g) => g.text.de && g.text.en && g.reward >= 0 && len(g.text.de) <= 90 && len(g.text.en) <= 90), 'alle Texte deutsch und englisch, höchstens 90 Zeichen');
 const r = GOALS.slice(12, -1).map((g) => g.reward); check(G('depth35').reward >= 400 && G('depth1000').reward > G('depth450').reward && r.every((v) => v >= 150), 'nach dem Band spürbare Belohnungen');
 check(TIPS.some((x) => x.id === 'erstesband'), 'Anleitung zum ersten Band steht im Handbuch');
-const s0 = newState(1); check(s0.goalVer === 6 && s0.goalDone.length === 0, 'neuer Spielstand: Zielversion 6, nichts erledigt');
+const s0 = newState(1); check(s0.goalVer === 7 && s0.goalDone.length === 0, 'neuer Spielstand: Zielversion 7, nichts erledigt');
 check(GOALS.every((g) => g.check(s0) === false), 'auf einem leeren Spielstand ist jedes Ziel offen');
 
 // Spielverlauf bis zum Band
@@ -39,12 +39,12 @@ check(G('sole').check({ shafts: [{ soles: [40] }] }) && !G('sole').check({ shaft
 // alte Spielstände (Version 2, Reihenfolge bis 0.5.248): nichts doppelt bezahlt, kein Rücksprung an den Anfang
 const load = (goal, f) => { const o = newState(2); o.goalVer = 2; o.goal = goal; o.goalDone = []; o.money = 123; delete o.stats.beltKg; f(o); normalizeState(o); new Game(o, { insideProperty: () => true, materialAt: () => 'erde', dig: () => true, depthAt: () => 1 }).goalCheck(); return o; };
 const a = load(8, (o) => { o.tools = ['haende', 'spaten', 'spitzhacke']; o.stats.maxDepth = 40; o.stats.soldKg = 4000; o.stats.pitKg = 3500; o.stats.beltPit = 1; o.placed.push({ t: 'band', x: 1, y: 0, z: 0, len: 14 }); });
-check(GOALS[a.goal].id === 'lift' && a.money === 123 && a.goalVer === 6, 'Spielstand mit Band: weiter beim ersten neuen offenen Ziel, ohne Nachzahlung (' + GOALS[a.goal].id + ')');
+check(GOALS[a.goal].id === 'lift' && a.money === 123 && a.goalVer === 7, 'Spielstand mit Band: weiter beim ersten neuen offenen Ziel, ohne Nachzahlung (' + GOALS[a.goal].id + ')');
 const b = load(8, (o) => { o.tools = ['haende', 'spitzhacke']; o.stats.maxDepth = 40; }); // Band wieder abgebaut
 check(b.goalDone.includes('belt') && b.goalDone.includes('skill1') && b.goal > ids.indexOf('belt') && b.money === 123, 'Band wieder abgebaut: kein Rücksprung');
 const c = load(3, (o) => { o.tools = ['haende', 'kinderschaufel']; o.stats.soldKg = 60; o.stats.hits = 9; o.conts.push({ uid: 9, id: 'eimer_klein', where: 'hand', load: {} }); });
 check(GOALS[c.goal].id === 'skill1' && c.money === 123, 'wer bei „5 m tief“ stand, ist jetzt bei der ersten Fähigkeit');
 const d = load(15, (o) => { o.stats.maxDepth = 2900; o.shafts = [{ soles: [40] }]; o.stats.soldKg = 1e6; }); check(!d.goalDone.includes('core') && d.goalDone.includes('tbm') && d.goalDone.includes('sole') && d.money === 123, 'später Spielstand: Erreichtes ist abgehakt');
 const copy = JSON.parse(JSON.stringify(a)); normalizeState(copy); check(copy.goal === a.goal && copy.goalDone.length === a.goalDone.length, 'Speichern und Laden behält den Fortschritt');
-const v1 = newState(3); v1.goalVer = undefined; delete v1.goalDone; v1.goal = 9; v1.stats.soldKg = 5; normalizeState(v1); check(v1.goalVer === 6 && v1.goalDone.includes('sell1'), 'sehr alte Spielstände werden auch umgestellt');
+const v1 = newState(3); v1.goalVer = undefined; delete v1.goalDone; v1.goal = 9; v1.stats.soldKg = 5; normalizeState(v1); check(v1.goalVer === 7 && v1.goalDone.includes('sell1'), 'sehr alte Spielstände werden auch umgestellt');
 done();

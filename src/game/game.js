@@ -11,7 +11,7 @@ import { PERKS, shardsFor, isUpgradeGear, afterOk, boreDepth, COAL_SACK, itemPri
 import { ACHIEVEMENTS } from '../data/achievements.js';
 import { WERT, WERT_RATE, FINDS, FIND_RATE, RARITY, findById } from '../data/fundstuecke.js';
 import { Power, DEMAND, NODE_TYPES, sunAt } from './power.js';
-import { BULK, LOGI, beltCapOf, BAGGER, RAEUMER, BECHER_PICK } from './logistics.js';
+import { BULK, LOGI, beltCapOf, BAGGER, RAEUMER, BECHER_PICK, OFEN, SMELT, BARS } from './logistics.js';
 import { RAIL, capOfCart, isTrack } from './rails.js';
 import { buildClash } from './bauregeln.js';
 import { onRails, railObstacle } from './gleisabstand.js';
@@ -48,7 +48,7 @@ export function newState(seed, name) {
     skills: { kraft: 0, ausdauer: 0, tragkraft: 0, laufen: 0, handel: 0, grabtempo: 0, zaehigkeit: 0, erzgespuer: 0, technik: 0, geologe: 0 },
     carry: {}, stamina: 100, health: 100,
     digs: [], shafts: [], stats: { dugKg: 0, soldKg: 0, earned: 0, maxDepth: 0, beltPit: 0, beltKg: 0 },
-    tutorial: { enabled: true, step: 0 }, goal: 0, goalVer: 6, goalDone: [], heads: 1, coalKg: 0,
+    tutorial: { enabled: true, step: 0 }, goal: 0, goalVer: 7, goalDone: [], heads: 1, coalKg: 0,
     pos: null, yaw: 0, created: Date.now(),
     meta: { shards: 0, runs: 1, perks: {}, best: { depth: 0, earned: 0 }, ach: {}, finds: {}, wert: {} },   // survives a restart with bonus
     bays: {}, bayMats: [...BAY_START], orders: [], orderDay: 0, nextOrder: 1, known: {},   // known: building pieces ever owned
@@ -103,12 +103,13 @@ const GOALS_V2 = ['dig2', 'sell1', 'upgrade1', 'depth5', 'belt', 'pit', 'pick', 
 const GOALS_V3 = ['dig2', 'sell1', 'upgrade1', 'skill1', 'bucket2', 'trowel', 'sold200', 'barrow', 'build1', 'belt', 'belt1000', 'pick', 'lift', 'depth35', 'depth80', 'power', 'sieve', 'hammer', 'motor', 'depth150', 'furnace', 'pump', 'depth450', 'srad', 'depth1000', 'tbm', 'sole', 'core']; // order from 0.5.249 to 0.5.252
 const GOALS_V4 = ['dig2', 'sell1', 'upgrade1', 'skill1', 'bucket2', 'trowel', 'sold200', 'barrow', 'build1', 'belt', 'belt1000', 'pick', 'lift', 'depth35', 'depth80', 'power', 'sieve', 'hammer', 'motor', 'depth150', 'furnace', 'srad', 'winch', 'pump', 'depth250', 'tbm', 'sole', 'depth450', 'head2', 'depth1000', 'head3', 'depth2000', 'head4', 'core']; // order from 0.5.253 to 0.5.272
 const GOALS_V5 = ['dig2', 'sell1', 'upgrade1', 'skill1', 'bucket2', 'trowel', 'sold200', 'sold500', 'barrow', 'build1', 'belt', 'belt1000', 'pick', 'lift', 'depth35', 'depth80', 'power', 'hopper', 'hammer', 'motor', 'depth150', 'srad', 'winch', 'pump', 'depth250', 'furnace', 'crusher', 'tbm', 'sole', 'depth450', 'head2', 'depth1000', 'head3', 'depth2000', 'head4', 'core']; // order of 0.5.273
+const GOALS_V6 = GOALS_V5.flatMap((id) => (id === 'power' ? ['pickplus', id] : [id])); // order of 0.5.274
 export function normalizeState(s) {
-  const goalsOld = (s.goalVer || 0) < 6;      // saved before the last goals rework (0.5.203: version 2, 0.5.249: version 3, 0.5.253: version 4, 0.5.273: version 5, 0.5.274: version 6)
+  const goalsOld = (s.goalVer || 0) < 7;      // saved before the last goals rework (0.5.203: version 2, 0.5.249: version 3, 0.5.253: version 4, 0.5.273: version 5, 0.5.274: version 6, 0.5.278: version 7)
   const slotsOld = s.slots === undefined;     // saved before the five places (0.5.277)
   const headsOld = s.heads === undefined;     // saved before the boring heads (0.5.253)
-  const goalList = { 2: GOALS_V2, 3: GOALS_V3, 4: GOALS_V4, 5: GOALS_V5 }[s.goalVer], goalWas = goalList ? goalList.slice(0, s.goal || 0).concat(s.goalDone || []) : [];
-  if (goalWas.includes('barrow')) goalWas.push('sold500'); if (goalWas.includes('sieve')) goalWas.push('hopper'); if (goalWas.includes('power')) goalWas.push('pickplus'); // new in 0.5.273 / 0.5.274, in places already passed
+  const goalList = { 2: GOALS_V2, 3: GOALS_V3, 4: GOALS_V4, 5: GOALS_V5, 6: GOALS_V6 }[s.goalVer], goalWas = goalList ? goalList.slice(0, s.goal || 0).concat(s.goalDone || []) : [];
+  if (goalWas.includes('barrow')) goalWas.push('sold500'); if (goalWas.includes('sieve')) goalWas.push('hopper'); if (goalWas.includes('power')) goalWas.push('pickplus'); if (goalWas.includes('hopper')) goalWas.push('furnace'); // new in 0.5.273 / 0.5.274, in places already passed
   const d = newState(s.seed, s.name);
   // before 0.5.82 belts and tracks were bought as 2 m pieces (curves: 90°, r = 2 m) – now the stock is in metres
   if (s.metres === undefined && s.items) {
@@ -155,7 +156,7 @@ export function normalizeState(s) {
   // 0.5.249: more and smaller goals; whoever already had the belt goal is not sent back to the first steps
   if (goalsOld) {
     const had = new Set(goalWas), belt = GOALS.findIndex((g) => g.id === 'belt'), past = had.has('belt') || GOALS[belt].check(s);
-    s.goalDone = GOALS.filter((g, i) => had.has(g.id) || (past && i <= belt) || g.check(s)).map((g) => g.id); s.goal = 0; const ver = s.goalVer || 0; s.goalVer = 6;
+    s.goalDone = GOALS.filter((g, i) => had.has(g.id) || (past && i <= belt) || g.check(s)).map((g) => g.id); s.goal = 0; const ver = s.goalVer || 0; s.goalVer = 7;
     const gift = GOALS.find((g) => g.id === 'build1'); if (had.has('build1') && !past && ver < 5) for (const id in gift.gift) s.items[id] = r1((s.items[id] || 0) + gift.gift[id]); // about to build the first belt: the free metres are not missed
     while (s.goal < GOALS.length && s.goalDone.includes(GOALS[s.goal].id)) s.goal++;
   }
@@ -985,24 +986,32 @@ export class Game {
       }
       case 'dumpInto': {
         // empty what you carry (bucket, wheelbarrow, hands) into a hopper, the Annahme at the buyer or straight onto a belt or into a mine cart
-        const p = cmd.pit ? this.pit : s.placed[cmd.index]; if (!p || !['trichter', 'abwurf', 'band', 'becherwerk', 'lore'].includes(p.t)) return this.fail('invalid');
-        const h = this.held(), src = h ? h.load : s.carry;
-        let have = 0; for (const m in src) have += src[m];
-        if (have <= 0.001) return this.fail('nothingCarried');
+        const p = cmd.pit ? this.pit : s.placed[cmd.index], oven = p && OFEN[p.t]; if (!p || !oven && !['trichter', 'abwurf', 'band', 'becherwerk', 'lore'].includes(p.t)) return this.fail('invalid');
+        const h = this.held(), src = h ? h.load : s.carry, takes = (m) => !oven || !!SMELT[m];   // a furnace takes only ore out of your bucket (0.5.278)
+        let have = 0; for (const m in src) if (takes(m)) have += src[m];
+        if (have <= 0.001) return this.fail(oven && this.loadOf(src) > 0.001 ? 'noOre' : 'nothingCarried');
         if (!p.load) p.load = {};
         let inside = 0; for (const m in p.load) inside += p.load[m];
         // a belt takes a heap of up to 3× its running load (at least 60 kg) and carries it off at its normal rate
-        const room = (p.t === 'trichter' ? LOGI.hopperCap : p.t === 'band' ? beltHeap(p) : p.t === 'becherwerk' ? LOGI.becherCap : p.t === 'lore' ? capOfCart(p) : LOGI.pitCap) - inside;
+        const room = (oven ? oven.cap : p.t === 'trichter' ? LOGI.hopperCap : p.t === 'band' ? beltHeap(p) : p.t === 'becherwerk' ? LOGI.becherCap : p.t === 'lore' ? capOfCart(p) : LOGI.pitCap) - inside;
         if (room <= 0.01) return this.fail('targetFull');
         const amt = Math.min(have, room);
         let worth = 0; if (cmd.pit) for (const m in src) worth += src[m] * amt / have * this.sellPrice(m);
         for (const m in src) {
+          if (!takes(m)) continue;
           const part = src[m] * amt / have;
           p.load[m] = r3((p.load[m] || 0) + part); src[m] = r3(src[m] - part);
           if (src[m] <= 0.001) delete src[m];
         }
         this.emit({ type: 'dumped', kg: amt, into: p.t });
         return { ok: true, kg: amt, worth: Math.round(worth * 100) / 100 };
+      }
+      case 'takeBars': {   // bars out of a furnace by hand (0.5.278)
+        const p = s.placed[cmd.index]; if (!p || !OFEN[p.t] || !p.load) return this.fail('invalid');
+        const h = this.held(), dst = h ? h.load : s.carry; let room = (h ? this.capOf(h) : this.handsCap()) - this.loadOf(dst), kg = 0;
+        if (room <= 0.001) return this.fail('targetFull');
+        for (const m in p.load) { if (!BARS.has(m) || room <= 0.001) continue; const a = r3(Math.min(p.load[m], room)); p.load[m] = r3(p.load[m] - a); if (p.load[m] <= 0.001) delete p.load[m]; dst[m] = r3((dst[m] || 0) + a); room -= a; kg += a; }
+        if (kg <= 0) return this.fail('nothingCarried'); this.emit({ type: 'dumped', kg, into: 'hand' }); return { ok: true, kg: r3(kg) };
       }
       case 'pourCont': {
         // between what you carry (container or hands) and a container standing next to you; take = the other way round

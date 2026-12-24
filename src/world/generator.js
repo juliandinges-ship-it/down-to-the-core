@@ -98,11 +98,13 @@ export function makeGenerator(seed) {
     const dd = d + wob;
     if (dd < 35) {
       if (d > 0.9 && N.n3(x * 0.42 + 11, y * 0.42, z * 0.42 - 5) > 0.83) return 'feldstein';
+      if (dd > 10 && vein(x, y, z, 0.2, 201, 0.79)) return 'raseneisen';   // (0.5.278) nests of poor ore near the surface
       const clay = 6.5 + N.fbm2(x * 0.04 + 3, z * 0.04 - 7, 3) * 4 + (N.n3(x * 0.2, y * 0.2, z * 0.2) - 0.5) * 1.6;
       return d > clay ? 'lehm' : 'erde';
     }
     if (dd < 80) {
       if (N.n3(x * 0.42 + 11, y * 0.42, z * 0.42 - 5) > 0.86) return 'feldstein';
+      if (vein(x, y, z, 0.2, 207, 0.795)) return 'malachit';
       return N.n3(x * 0.09 + 7, y * 0.12, z * 0.09) > 0.5 ? 'kies' : 'sand';
     }
     if (dd < 150) {
@@ -151,7 +153,7 @@ export function makeGenerator(seed) {
   }
 
   // the vein closest to this point and how far inside it is (0.5 = edge): smooth, so the walls can show round edges
-  const VEINS = [[80, 150, ['kohle', 0.16, 21, 0.74]], [150, 250, ['kupfererz', 0.2, 33, 0.86], ['kohle', 0.16, 21, 0.84]], [250, 450, ['nickelerz', 0.22, 51, 0.89], ['zinkerz', 0.2, 57, 0.87], ['zinnerz', 0.2, 63, 0.86], ['bleierz', 0.18, 69, 0.85], ['eisenerz', 0.15, 75, 0.78]], [450, 700, ['topas', 0.26, 81, 0.9], ['amethyst', 0.24, 87, 0.88], ['silbererz', 0.2, 93, 0.86], ['quarz', 0.18, 99, 0.8]], [700, 1000, ['smaragd', 0.26, 105, 0.88], ['golderz', 0.22, 111, 0.87]], [1000, 1400, ['rubin', 0.28, 117, 0.91], ['saphir', 0.28, 123, 0.9], ['obsidian', 0.2, 129, 0.86], ['schwefel', 0.18, 135, 0.84]], [1400, 2000, ['diamant', 0.3, 141, 0.91], ['platin', 0.24, 147, 0.88]], [2000, 2600, ['magmakristall', 0.26, 153, 0.86]]];
+  const VEINS = [[10, 35, ['raseneisen', 0.2, 201, 0.79]], [35, 80, ['malachit', 0.2, 207, 0.795]], [80, 150, ['kohle', 0.16, 21, 0.74]], [150, 250, ['kupfererz', 0.2, 33, 0.86], ['kohle', 0.16, 21, 0.84]], [250, 450, ['nickelerz', 0.22, 51, 0.89], ['zinkerz', 0.2, 57, 0.87], ['zinnerz', 0.2, 63, 0.86], ['bleierz', 0.18, 69, 0.85], ['eisenerz', 0.15, 75, 0.78]], [450, 700, ['topas', 0.26, 81, 0.9], ['amethyst', 0.24, 87, 0.88], ['silbererz', 0.2, 93, 0.86], ['quarz', 0.18, 99, 0.8]], [700, 1000, ['smaragd', 0.26, 105, 0.88], ['golderz', 0.22, 111, 0.87]], [1000, 1400, ['rubin', 0.28, 117, 0.91], ['saphir', 0.28, 123, 0.9], ['obsidian', 0.2, 129, 0.86], ['schwefel', 0.18, 135, 0.84]], [1400, 2000, ['diamant', 0.3, 141, 0.91], ['platin', 0.24, 147, 0.88]], [2000, 2600, ['magmakristall', 0.26, 153, 0.86]]];
   function oreNear(x, y, z, h0) {
     const dd = h0 - y + (N.n3(x * 0.05 + 40, y * 0.02, z * 0.05 - 40) - 0.5) * 6; let best = null;
     for (const [a, b, ...L] of VEINS) { if (dd < a || dd >= b) continue; for (const [m, f, o, thr] of L) { const v = N.n3(x * f + o, y * f - o * 0.7, z * f + o * 1.3) - thr; if (v > 0) return [m, Math.min(1, 0.5 + v * 0.55 / f * 1.6)]; if (!best || v > best[1]) best = [m, v, f]; } }
@@ -175,7 +177,7 @@ export function makeGenerator(seed) {
     if (d < 0.2) { const pw = pathWeight(x, z); if (pw > 0) { w3 += pw * 1.3; w1 += pw * 0.3; } } // sandy field paths
     if (d < 0.3 && ny < 0.75 && y > 2) w2 += (0.75 - ny) * 3.2;
     if (y > 120 && ny > 0.6) w2 += 0.6;
-    return [w0, w1, w2, w3, ...rockOf(m, d, d > 75 ? oreNear(x, y - 0.15, z, h0) : null)];
+    return [w0, w1, w2, w3, ...rockOf(m, d, d > 6 ? oreNear(x, y - 0.15, z, h0) : null)];
   }
 
   function insideProperty(x, z, margin = 0) {

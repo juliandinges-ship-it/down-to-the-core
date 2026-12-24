@@ -14,7 +14,7 @@ import { loadBarrowModels } from './render/models.js';
 import { makeMotes } from './render/staub.js';
 import { loadHands } from './render/hand.js';
 import { loadModelLibrary } from './render/library.js';
-import { Logistics, loadSum, LOGI, RAEUMER, BECHER_PICK, ports, capOf } from './game/logistics.js';
+import { Logistics, loadSum, LOGI, RAEUMER, BECHER_PICK, ports, capOf, SMELT, BARS } from './game/logistics.js';
 import { POWER, sunAt, sunAngle } from './game/power.js';
 import { makeNightSky } from './render/nacht.js';
 import { updateMachineSounds, liftLoudness } from './core/maschinenton.js';
@@ -1270,9 +1270,20 @@ async function buildGame(state) {
       const src = game.held() ? game.held().load : s.carry; let carried = 0; for (const m in src) carried += src[m];
       if (carried > 0.001) { const bi = builder.nearBelt(ctrl.x, ctrl.y, ctrl.z); if (bi >= 0) { pr.push([K('interact'), `${t('dumpOnBelt')} (${fmtKg(carried)})`]); dumpI = bi; } }
     }
+    // a furnace next to you: E throws in the ore you carry, Q takes the finished bars (0.5.278)
+    let barsI = -1;
+    if (dumpI === -1 && logiI < 0 && !lockE && !callLift && !onLift && !ez && !railV && genI < 0 && tbmI < 0 && sradI < 0 && !near && !builder.active) {
+      const i = builder.nearPlaced(['ofen1', 'ofen2', 'ofen3'], ctrl.x, ctrl.y, ctrl.z, 2.6);
+      if (i >= 0) {
+        const h = game.held(), src = h ? h.load : s.carry, L = s.placed[i].load || {}; let ore = 0, bars = 0; for (const m in src) if (SMELT[m]) ore += src[m]; for (const m in L) if (BARS.has(m)) bars += L[m];
+        const free = (h ? game.capOf(h) : game.handsCap()) - game.loadOf(src);
+        if (ore > 0.001) { pr.push([K('interact'), `${t('oreIn')} (${fmtKg(ore)})`]); dumpI = i; }
+        if (bars > 0.001 && free > 0.001) { pr.push([K('action2'), `${t('barsOut')} (${fmtKg(Math.min(bars, free))})`]); barsI = i; }
+      }
+    }
     // a container standing next to you: E pours what you carry into it, Q takes out of it
     let pourC = null, takeC = null;
-    if (nearCont && dumpI < 0 && logiI < 0 && !railV && !onLift && !ez && !callLift && genI < 0 && tbmI < 0 && sradI < 0 && !nearPile && !near && !builder.active) {
+    if (nearCont && dumpI < 0 && barsI < 0 && logiI < 0 && !railV && !onLift && !ez && !callLift && genI < 0 && tbmI < 0 && sradI < 0 && !nearPile && !near && !builder.active) {
       const h = game.held(), mine = game.loadOf(h ? h.load : s.carry), inIt = game.loadOf(nearCont.load);
       const free = game.capOf(nearCont) - inIt, myFree = (h ? game.capOf(h) : game.handsCap()) - mine;
       if (mine > 0.001 && free > 0.001) { pourC = nearCont; pr.push([K('interact'), `${t('pourInto')}: ${contName(nearCont)} (${fmtKg(Math.min(mine, free))})`]); }
@@ -1290,7 +1301,7 @@ async function buildGame(state) {
     }
     if (callLift) pr.push([K('interact'), `${t('liftCall')} (${Math.round(-callLift.o.lift.y)} m)`]);
     const sortI = logiI >= 0 && (/^sortierer/.test(s.placed[logiI].t) || s.placed[logiI].t === 'teiler' || s.placed[logiI].t === 'bagger') ? logiI : -1;
-    if (onLift || ez || callLift || genI >= 0 || tbmI >= 0 || railAct || sortI >= 0 || sradI >= 0 || ridePrio || dumpI !== -1 || gateI >= 0 || pourC || takeC) { /* lift / generator / TBM / railway prompts only */ }
+    if (onLift || ez || callLift || genI >= 0 || tbmI >= 0 || railAct || sortI >= 0 || sradI >= 0 || ridePrio || dumpI !== -1 || barsI >= 0 || gateI >= 0 || pourC || takeC) { /* lift / generator / TBM / railway prompts only */ }
     else if (nearPile) pr.push([K('interact'), settings.lang === 'en' ? 'Pick up load' : 'Ladung aufsammeln']);
     else if (look && look.can) pr.push([K('interact'), `${look.inf.name} ${settings.lang === 'en' ? 'buy' : 'kaufen'}`]);
     else if (near && near.id === 'buyer') { const o = scaleOffer(game, scaleNear()); pr.push(o.kg > 0.001 ? [K('interact'), `${t('sellAll')} (${fmtKg(o.kg)} → ${eur(o.eur)})`] : ['ℹ', t('scaleEmpty')]); }
@@ -1356,6 +1367,7 @@ async function buildGame(state) {
     }
     const pourAct = playing && pourC && input.hitAction('interact') ? { uid: pourC.uid } : playing && takeC && input.hitAction('action2') ? { uid: takeC.uid, take: true } : null;
     const catOpen = playing && builder.active && !lockE && !builder.route && !builder.moving && !builder.bechFoot && input.hitAction('interact');
+    if (playing && barsI >= 0 && input.hitAction('action2')) { const r = game.dispatch({ type: 'takeBars', index: barsI }); if (r.ok) { ui.toast(`${t('barsOut')}: ${fmtKg(r.kg)}`, 'good'); sfx.click(); } else sfx.error(); }
     if (catOpen) { ui.openShop(game, act, relockAfterClose, 'catalog', builder.selId); input.unlock(); }
     else if (pourAct) { const r = game.dispatch({ type: 'pourCont', ...pourAct }); if (r.ok) { ui.toast(`${t('poured')}: ${fmtKg(r.kg)}`, 'good'); sfx.pour(r.kg); } else sfx.error(); }
     else if (playing && railAct && input.hitAction('interact')) {

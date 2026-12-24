@@ -8,7 +8,7 @@ import { pointAt as railPoint, pieceLen as railLen, isTrack } from './rails.js';
 import { DEMAND, NODE_TYPES } from './power.js';
 import { isSrad, sradSpec, sradRate, sradOut } from './srad.js';
 
-export const LOGI = {
+export const LOGI = { splitWait: 50,
   hopperCap: 400, beltCap: 30, sieveCap: 100, pitCap: 5000, tbmCap: 600, becherCap: 200,
   beltSpeed: 1.2,   // m/s the rubber runs: that long material really travels (0.5.232), the same as what is seen (bandfluss.js)
   mul: 1,           // belt motors of the running game (set every tick): a stronger belt also carries a thicker layer
@@ -81,8 +81,9 @@ export const OFEN = {
   ofen2: { cap: 2500, charge: 250, time: 150, kw: 10 },
   ofen3: { cap: 6000, charge: 600, time: 180, kw: 25 },
 };
-export const BAR_YIELD = 0.8;
-export const SMELT = { eisenerz: 'eisenbarren', kupfererz: 'kupferbarren', zinnerz: 'zinnbarren', bleierz: 'bleibarren', zinkerz: 'zinkbarren', nickelerz: 'nickelbarren', silbererz: 'silberbarren', golderz: 'goldbarren', platin: 'platinbarren' };
+export const BAR_YIELD = 0.8, POOR = { raseneisen: 0.25, malachit: 0.3 };   // kg of bars per kg of ore; the poor ores near the surface give little (0.5.278)
+export const barYield = (ore) => POOR[ore] || BAR_YIELD;
+export const SMELT = { eisenerz: 'eisenbarren', kupfererz: 'kupferbarren', zinnerz: 'zinnbarren', bleierz: 'bleibarren', zinkerz: 'zinkbarren', nickelerz: 'nickelbarren', silbererz: 'silberbarren', golderz: 'goldbarren', platin: 'platinbarren', raseneisen: 'eisenbarren', malachit: 'kupferbarren' };
 export const BARS = new Set(Object.values(SMELT));
 export const MERGE_REACH = 1.1, MERGE_DOCK = 0.8; // merger mouth: belts end 0.8 m from its centre
 export const HOPPER_TOP = 0.9, TOP_DOCK = 0.45; // mouth height of hoppers filled from above; belts to them end 0.45 m before the middle
@@ -354,7 +355,7 @@ export class Logistics {
     p.st = 'run';
     p.melt.left -= dt;
     if (p.melt.left <= 0) {
-      const bar = SMELT[p.melt.m], out = r3(p.melt.kg * BAR_YIELD);
+      const bar = SMELT[p.melt.m], out = r3(p.melt.kg * barYield(p.melt.m));
       p.load[bar] = r3((p.load[bar] || 0) + out);
       if (this.game.s.stats) { if (!this.game.s.stats.found) this.game.s.stats.found = {}; this.game.s.stats.found[bar] = 1; }
       this.game.emit({ type: 'smelted', mat: bar, kg: out });
@@ -454,8 +455,11 @@ export class Logistics {
           if (tr && rate - k > 0.0001) moved += this.deliver(p, tr, rate - k);
         } else if (mode === 3) {
           const R = new Set((p.sel || {}).R || []);
-          if (tr) moved += this.deliver(p, tr, rate, (m) => R.has(m));
+          const kr = tr ? this.deliver(p, tr, rate, (m) => R.has(m)) : 0; moved += kr; if (kr > 0.0001 || !p.sideAt || p.sideAt > this.clock) p.sideAt = this.clock;
           if (tgt) moved += this.deliver(p, tgt, rate, (m) => !R.has(m));
+          // the side has not taken anything for 3 s (furnace or generator full): before the belt jams, the rest goes straight on (0.5.278)
+          let w = 0; for (const m in p.load) if (R.has(m)) w += p.load[m];
+          if (tgt && w > LOGI.splitWait && this.clock - p.sideAt > 3) moved += this.deliver(p, tgt, Math.min(rate, w - LOGI.splitWait), (m) => R.has(m));
         } else {
           // 50/50: each outlet gets half; what one cannot take (full or missing) goes to the other
           p.flip = !p.flip;

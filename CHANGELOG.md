@@ -27,6 +27,11 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.278 – Erz näher an der Oberfläche, der Ofen lohnt sich früher
+- **Erz näher an der Oberfläche, Ofen lohnt sich früh:** Ab 10 m liegen rostrote Nester aus Raseneisenerz im Lehm, ab 35 m grüner Malachit (Kupfererz) in Sand und Kies, je rund 6–7 % der Menge; beides braucht die Spitzhacke. Die Erze sind arm (100 kg geben 25 bzw. 30 kg Barren), als Barren aber fast doppelt so viel wert. Tiefe Erze unverändert.
+- **Ofen von Hand:** mit E Erz aus Eimer oder Schubkarre hineinwerfen (anderes Material bleibt im Behälter), mit Q fertige Barren nehmen. Ziele „Strom“ und „Schmelzofen“ kommen jetzt direkt nach 35 m Tiefe; laufende Spielstände werden umgestellt.
+- **Teiler „nach Material“ staut nicht mehr:** Nimmt die Seite nichts mehr an (Ofen oder Generator voll), läuft der Überschuss nach 3 Sekunden geradeaus weiter.
+
 ### 0.5.277 – Inventar mit fünf Plätzen, Tasten und Angaben getrennt
 - **Inventar:** Du trägst fünf Dinge bei dir. Käufe gehen auf den nächsten freien Platz, **1–5** nimmt sie in die Hand (dieselbe Taste noch einmal: weglegen), das Mausrad geht nur noch durch Werkzeuge, die du dabeihast
 - **Plätze tauschen** im neuen Fenster „Inventar“ (Taste **I**, änderbar): einen Platz anklicken, dann den zweiten
