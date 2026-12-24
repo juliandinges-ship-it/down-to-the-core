@@ -27,6 +27,9 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.276 – Anzeigen am unteren Rand
+- **Fehler behoben:** Hinweis, Bauleiste, Werkzeug, Balken und FPS-Anzeige am unteren Rand überdecken sich nicht mehr, auch in kleinen Fenstern. Unter 1200 Pixel Breite stehen Hinweis und FPS über dem Werkzeug. Neuer Browser-Test `smoke_anzeige.py`
+
 ### 0.5.275 – Schuttberg neben dir statt vor der Wand
 - **Gelöster Fels sammelt sich auf einem Berg 2 bis 3 m neben dir**, im engen Stollen hinter dir. Der Platz bleibt, solange du im Umkreis von 10 m arbeitest; danach beginnt ein neuer Berg. Nur in ganz engen Schächten fällt der Fels wie bisher vor die Wand
 - Der Berg meidet Bänder, Gleise und Maschinen. Steht ein Räumband oder der Fuß eines Becherwerks in der Nähe, landet er möglichst in dessen Reichweite

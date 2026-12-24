@@ -34,9 +34,11 @@ button { font-family: var(--font); }
 #target { position: absolute; left: 50%; top: calc(50% + 22px); transform: translateX(-50%); font-size: 12.5px; color: #fff; text-shadow: 0 1px 3px #000; white-space: nowrap; }
 #target.bad { color: #ffb3a6; background: rgba(12, 16, 20, 0.72); padding: 3px 9px; border-radius: 6px; }
 #prompt .sep { display: inline-block; width: 18px; }
-#prompt { position: absolute; left: 22px; bottom: 34px; max-width: calc(50vw - 300px); min-width: 220px; background: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 14px; }
+#prompt { grid-area: prompt; justify-self: start; margin-bottom: 16px; max-width: 460px; background: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 14px; }
 kbd { display: inline-block; min-width: 22px; text-align: center; background: var(--acc); color: #1b1b1b; border-radius: 4px; padding: 1px 6px; font-weight: 800; font-family: var(--font); margin-right: 6px; }
-.hud-bottom { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; gap: 14px; align-items: stretch; }
+.hud-low { position: absolute; left: 22px; right: 22px; bottom: 20px; display: grid; grid-template: "prompt mid fps" auto / minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px 14px; align-items: end; } /* 0.5.276: hint, build bar, tool and FPS share one grid and never cover each other */
+.hud-mid { grid-area: mid; display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 0; }
+.hud-bottom { display: flex; gap: 14px; align-items: stretch; }
 .toolcard { display: flex; gap: 10px; align-items: center; background: var(--bg); padding: 8px 14px 8px 8px; border-radius: 10px; min-width: 220px; border: 1px solid var(--line); }
 .ticon { width: 46px; height: 46px; background: #ffffff0d; border-radius: 8px; padding: 4px; }
 .ticon svg, .ico svg { width: 100%; height: 100%; }
@@ -48,7 +50,7 @@ kbd { display: inline-block; min-width: 22px; text-align: center; background: va
 .bar.carry i { background: linear-gradient(90deg, #8a5a32, #c78b52); } .bar.carry.full i { background: var(--acc); }
 .bar.stamina i { background: linear-gradient(90deg, #3f9b6a, #6fd08c); } .bar.health i { background: linear-gradient(90deg, #b23a3a, #e2605a); }
 .bar.stamina, .bar.health { grid-template-columns: 80px 1fr; align-items: center; } .bar.stamina > div, .bar.health > div { margin: 0; }
-#fps { position: absolute; right: 22px; bottom: 18px; font: 12px ui-monospace, monospace; color: var(--mut); background: var(--bg); padding: 4px 8px; border-radius: 6px; }
+#fps { grid-area: fps; justify-self: end; text-align: right; font: 12px ui-monospace, monospace; color: var(--mut); background: var(--bg); padding: 4px 8px; border-radius: 6px; }
 
 /* toasts */
 #stopline { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; align-items: center; white-space: nowrap; }
@@ -111,8 +113,9 @@ kbd { display: inline-block; min-width: 22px; text-align: center; background: va
 #errors { position: fixed; left: 10px; bottom: 10px; max-width: 60vw; z-index: 10; font: 12px ui-monospace, monospace; }
 #errors div { background: #3a0f0fe6; color: #ffd6d0; padding: 8px 10px; border-radius: 6px; margin-top: 6px; white-space: pre-wrap; pointer-events: auto; user-select: text; }
 @media (max-width: 900px) { .start { flex-direction: column; gap: 20px; } .logo .l2 { font-size: 80px; } .bars { width: 200px; } }
+@media (max-width: 1199px) { .hud-low { grid-template: "prompt fps" auto "mid mid" auto / minmax(0, 1fr) minmax(0, 1fr); } #prompt { margin-bottom: 0; } } /* small windows: hint and FPS sit above the tool */
 
-#buildbar { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); background: var(--bg); border: 1px solid var(--line); border-top: 3px solid #6fd08c; padding: 8px 12px; border-radius: 10px; font-size: 13px; display: flex; flex-direction: column; gap: 6px; align-items: stretch; max-width: min(640px, 92vw); }
+#buildbar { background: var(--bg); border: 1px solid var(--line); border-top: 3px solid #6fd08c; padding: 8px 12px; border-radius: 10px; font-size: 13px; display: flex; flex-direction: column; gap: 6px; align-items: stretch; max-width: min(640px, 92vw); }
 #buildbar .btabs { display: flex; gap: 4px; flex-wrap: wrap; } #buildbar .btab { padding: 2px 8px; border-radius: 6px; color: var(--mut); font-size: 12px; background: #ffffff08; } #buildbar .btab b { color: var(--mut); margin-right: 2px; } #buildbar .btab.on { background: #6fd08c26; color: var(--txt); } #buildbar .btab.on b { color: #6fd08c; }
 #buildbar .bsel { display: flex; align-items: center; gap: 10px; } #buildbar .bsel > .ico { width: 42px; height: 42px; flex: none; } #buildbar .bnm { font-weight: 700; font-size: 15px; } #buildbar .bcnt { font-size: 12px; color: var(--mut); } #buildbar .bcnt b { color: var(--acc2); }
 #buildbar .bothers { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-left: auto; flex: 1; min-width: 0; } #buildbar .bsel > div:nth-child(2) { flex: 0 1 auto; } #buildbar .bmini { position: relative; width: 30px; height: 30px; opacity: .55; } #buildbar .bmini svg { width: 30px; height: 30px; } #buildbar .bmini b { position: absolute; right: -4px; bottom: -4px; font-size: 10px; background: var(--bg2); border-radius: 4px; padding: 0 3px; color: var(--acc2); }
