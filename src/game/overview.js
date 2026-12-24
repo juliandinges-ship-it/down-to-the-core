@@ -37,7 +37,7 @@ export function collectIssues(game, logi, rails) {
         break;
       }
       case 'pumpe': case 'luefter': if (p.pw === false) add(p, p.pf === 'lowPower' ? 'lowPower' : 'noPower'); break;
-      case 'tbm': if (p.on && ['noPower', 'lowPower', 'full'].includes(p.state)) add(p, p.state === 'full' ? fullWhy(p) : p.state); break;
+      case 'tbm': if (p.on && ['noPower', 'lowPower', 'full', 'stage'].includes(p.state)) add(p, p.state === 'full' ? fullWhy(p) : p.state); break;
       case 'bagger': if (p.on && ['noPower', 'lowPower', 'full', 'money', 'blocked'].includes(p.state)) add(p, p.state === 'full' ? fullWhy(p) : p.state === 'money' ? 'bgMoney' : p.state === 'blocked' ? 'bgBlocked' : p.state); break;
       case 'srad_a': case 'srad_b': if (p.on && ['noPower', 'lowPower', 'full', 'money', 'blocked'].includes(p.state)) add(p, p.state === 'full' ? fullWhy(p) : p.state === 'money' ? 'srMoney' : p.state === 'blocked' ? 'srBlocked' : p.state); break;
       case 'lok': if (p.on && ['noPower', 'lowPower', 'noTarget', 'targetFull', 'noCart', 'noTrack'].includes(p.st)) add(p, 'loco_' + p.st); break;

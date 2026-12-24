@@ -97,7 +97,7 @@ const DEV = /[?&]dev\b/.test(location.search);
 let devStamina = false;
 setLang(settings.lang);
 const canvas = document.getElementById('c');
-const ui = new UI(document.getElementById('ui'), settings);
+const ui = new UI(document.getElementById('ui'), settings); ui.dev = /[?&]dev\b/.test(location.search);
 const input = new Input(canvas);
 input.lang = settings.lang;
 setKeyResolver((a) => input.key(a));
@@ -450,6 +450,7 @@ async function buildGame(state) {
     if (ev.type === 'srad' && ev.hard) ui.toast(t('srHard'), 'good');
     if (ev.type === 'tbm' && ev.core) ui.toast(t('tbmCore'), 'good');
     if (ev.type === 'tbm' && ev.head) ui.toast(t('tbmHead'), 'bad');
+    if (ev.type === 'boreStage') { ui.toast(settings.lang === 'en' ? `Extension fitted: ${ev.S.en}` : `Ausbau fertig: ${ev.S.de}`, 'good'); sfx.sell ? sfx.sell() : sfx.click(); }
     if (ev.type === 'tbm' && ev.done) ui.toast(t('tbmDone'), 'good');
     if (ev.type === 'sole') ui.toast(`${t('soleDone')}: ${ev.d} m`, 'good');
     if (ev.type === 'fund') { const R = RARITY[ev.find.r], L = settings.lang === 'en' ? 'en' : 'de'; ui.toast(`${ev.find.ic} ${t('fundDone')}: ${ev.find.name[L]} (${R.name[L]}${ev.isNew ? ' · ' + t('fundNew') : ''}) · ${eur(ev.find.v)}${ev.by !== 'hand' ? ' · ' + (ev.by === 'bagger' ? t('bagger') : 'TBM') : ''}`, 'good'); sfx.fund(ev.find.r === 'rare' || ev.find.r === 'legend'); }

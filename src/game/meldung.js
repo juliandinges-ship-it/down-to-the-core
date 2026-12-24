@@ -1,7 +1,7 @@
 // Wenn eine eingeschaltete Abbaumaschine stehen bleibt: neue Meldung (mit Ton) einmal je Stillstand, dazu eine Liste für die feste Zeile.
 export const STOP = { wait: 3, quiet: 180 }; // erst nach 3 s Stillstand; derselbe Grund höchstens alle 3 Minuten
 const MACHINES = ['srad_a', 'srad_b', 'bagger', 'tbm'];
-const REASONS = ['noPower', 'lowPower', 'full', 'money', 'blocked', 'outside'];
+const REASONS = ['noPower', 'lowPower', 'full', 'money', 'blocked', 'outside', 'stage'];
 
 export function makeStopWatch() {
   const seen = new WeakMap(); let clock = 0;

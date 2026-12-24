@@ -10,7 +10,7 @@ const game=new Game(s,{ insideProperty:()=>true, materialAt:(x,y,z)=>gen.materia
 const top=g.heightAt(0,0);
 s.placed.push({t:'generator',x:4,y:top,z:0,fuel:50},{t:'generator',x:5,y:top,z:0,fuel:50},{t:'generator',x:6,y:top,z:0,fuel:50});
 game.dispatch({type:'place',item:'tbm',x:0,y:top,z:0,yaw:0}); // fails without item
-s.gear.push('tbm2','tbm3','tbm4'); s.items.tbm=1; game.dispatch({type:'place',item:'tbm',x:0,y:top,z:0,yaw:0});
+s.gear.push('tbm2','tbm3','tbm4'); s.items.tbm=1; s.bore.stage=8; game.dispatch({type:'place',item:'tbm',x:0,y:top,z:0,yaw:0});
 const tb=s.placed.find(p=>p.t==='tbm'); game.dispatch({type:'tbmToggle',index:s.placed.indexOf(tb)});
 // without a belt: the buffer fills up, nothing is sold
 const L=new Logistics(game,()=>[]);

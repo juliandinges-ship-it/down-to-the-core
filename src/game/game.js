@@ -7,6 +7,7 @@ import { cableAt } from './kabel.js';
 import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, beltMetres, skillPrice, TOOL_UP, toolUpPrice, LOOSE, toolScoops, looseFactor } from '../data/catalog.js';
 import { LAYOUT } from '../world/generator.js';
 import { syncSlots, firstSlots, slotOfTool, slotOfCont, freeSlot, familyOf, isBucket, SLOTS } from './inventar.js';
+import { STAGES, UNLOCK_DEPTH, barsLeft, stageStops, firstBore } from './ausbau.js';
 import { PERKS, shardsFor, isUpgradeGear, afterOk, boreDepth, COAL_SACK, itemPrice, sellBack, rises } from '../data/catalog.js';
 import { ACHIEVEMENTS } from '../data/achievements.js';
 import { WERT, WERT_RATE, FINDS, FIND_RATE, RARITY, findById } from '../data/fundstuecke.js';
@@ -48,7 +49,7 @@ export function newState(seed, name) {
     skills: { kraft: 0, ausdauer: 0, tragkraft: 0, laufen: 0, handel: 0, grabtempo: 0, zaehigkeit: 0, erzgespuer: 0, technik: 0, geologe: 0 },
     carry: {}, stamina: 100, health: 100,
     digs: [], shafts: [], stats: { dugKg: 0, soldKg: 0, earned: 0, maxDepth: 0, beltPit: 0, beltKg: 0 },
-    tutorial: { enabled: true, step: 0 }, goal: 0, goalVer: 7, goalDone: [], heads: 1, coalKg: 0,
+    tutorial: { enabled: true, step: 0 }, goal: 0, goalVer: 7, bore: { stage: 0, stock: {} }, goalDone: [], heads: 1, coalKg: 0,
     pos: null, yaw: 0, created: Date.now(),
     meta: { shards: 0, runs: 1, perks: {}, best: { depth: 0, earned: 0 }, ach: {}, finds: {}, wert: {} },   // survives a restart with bonus
     bays: {}, bayMats: [...BAY_START], orders: [], orderDay: 0, nextOrder: 1, known: {},   // known: building pieces ever owned
@@ -104,6 +105,8 @@ const GOALS_V3 = ['dig2', 'sell1', 'upgrade1', 'skill1', 'bucket2', 'trowel', 's
 const GOALS_V4 = ['dig2', 'sell1', 'upgrade1', 'skill1', 'bucket2', 'trowel', 'sold200', 'barrow', 'build1', 'belt', 'belt1000', 'pick', 'lift', 'depth35', 'depth80', 'power', 'sieve', 'hammer', 'motor', 'depth150', 'furnace', 'srad', 'winch', 'pump', 'depth250', 'tbm', 'sole', 'depth450', 'head2', 'depth1000', 'head3', 'depth2000', 'head4', 'core']; // order from 0.5.253 to 0.5.272
 const GOALS_V5 = ['dig2', 'sell1', 'upgrade1', 'skill1', 'bucket2', 'trowel', 'sold200', 'sold500', 'barrow', 'build1', 'belt', 'belt1000', 'pick', 'lift', 'depth35', 'depth80', 'power', 'hopper', 'hammer', 'motor', 'depth150', 'srad', 'winch', 'pump', 'depth250', 'furnace', 'crusher', 'tbm', 'sole', 'depth450', 'head2', 'depth1000', 'head3', 'depth2000', 'head4', 'core']; // order of 0.5.273
 const GOALS_V6 = GOALS_V5.flatMap((id) => (id === 'power' ? ['pickplus', id] : [id])); // order of 0.5.274
+// the machine can be bought once the mine is 150 m deep; who has or had one keeps it
+export const tbmUnlocked = (s) => (s.stats.maxDepth || 0) >= UNLOCK_DEPTH - 0.5 || s.items.tbm > 0 || !!(s.known && s.known.tbm) || (s.shafts || []).length > 0 || s.placed.some((p) => p.t === 'tbm');
 export function normalizeState(s) {
   const goalsOld = (s.goalVer || 0) < 7;      // saved before the last goals rework (0.5.203: version 2, 0.5.249: version 3, 0.5.253: version 4, 0.5.273: version 5, 0.5.274: version 6, 0.5.278: version 7)
   const slotsOld = s.slots === undefined;     // saved before the five places (0.5.277)
@@ -117,6 +120,7 @@ export function normalizeState(s) {
     s.items.gleis = Math.round(((s.items.gleis || 0) * 2 + (s.items.gleis_kurve || 0) * Math.PI) * 10) / 10;
     if (s.items.gleis_kurve) s.items.gleis_kurve = 0;
   }
+  if (s.bore === undefined) firstBore(s);   // extensions of the boring machine (0.5.280)
   for (const k in d) if (s[k] === undefined) s[k] = d[k];
   // 0.5.86: the transfer station is gone (replaced by the Annahme at the buyer) – built and stored ones are refunded
   if (s.items.station || s.placed.some((p) => p.t === 'station')) {
@@ -358,6 +362,7 @@ export class Game {
       if (!p.on) continue;
       if (p.soles.length && (p.oy ?? p.y) - p.y >= Math.max(...p.soles) + SCHACHT.sump - 1e-6) { p.on = false; p.state = 'done'; this.emit({ type: 'tbm', on: false, done: true }); continue; }
       if ((p.oy ?? p.y) - p.y >= boreDepth(s.gear) - 1e-6) { p.on = false; p.state = 'head'; this.emit({ type: 'tbm', on: false, head: true }); continue; } // the rock is too hard for this head
+      if (stageStops(s, sh, (p.oy ?? p.y) - p.y)) { p.state = 'stage'; continue; } // a new layer: it waits for its extension and goes on by itself (0.5.280)
       // built-in vertical conveyor: the yield comes up at the start point – a belt there carries it off (logistics); nothing is sold without a belt
       const buf = Object.values(p.load).reduce((a, b) => a + b, 0);
       if (buf >= 600) { p.state = 'full'; continue; }
@@ -367,6 +372,7 @@ export class Game {
       p.state = 'run';
       p.acc = (p.acc || 0) + 0.35 * dt;
       while (p.acc >= 0.3) {
+        if (stageStops(s, sh, (p.oy ?? p.y) - p.y)) { p.acc = 0; break; }
         p.acc -= 0.3;
         const by = p.y - 1.1;
         const mat = this.world.materialAt(p.x, by, p.z);
@@ -832,6 +838,7 @@ export class Game {
         if (!it || (cmd.type === 'buyGear' && s.gear.includes(it.id))) return this.fail('invalid');
         if (it.requires && !s.gear.includes(it.requires)) return this.fail('requires');
         if (cmd.type !== 'buyGear' && !afterOk(it, s)) return this.fail('needLok');
+        if (cmd.id === 'tbm' && !tbmUnlocked(s)) return this.fail('needDeep');
         const qty = it.pack || 1, price = Math.round((cmd.type === 'buyItem' ? itemPrice(s, it) : it.price) * qty * 100) / 100;
         if (s.money < price) return this.fail('money');
         s.money = Math.round((s.money - price) * 100) / 100;
@@ -1115,6 +1122,16 @@ export class Game {
         if (sh.top - p.y >= d + SCHACHT.sump && p.soles.includes(d)) this.buildSole(sh, d); // already passed: cut it now
         if (p.state === 'done') p.state = 'off';
         return { ok: true, soles: p.soles };
+      }
+      case 'boreBars': {   // bars for the next extension out of your bucket, barrow or hands; with the last one it is fitted (0.5.280)
+        const p = s.placed[cmd.index]; if (!p || p.t !== 'tbm') return this.fail('invalid');
+        const left = barsLeft(s), h = this.held(), src = h ? h.load : s.carry; let kg = 0;
+        if (cmd.gift) for (const m in left) { s.bore.stock[m] = r3((s.bore.stock[m] || 0) + left[m]); kg += left[m]; } // (test mode)
+        else for (const m in left) { const a = r3(Math.min(left[m], src[m] || 0)); if (a <= 0.0005) continue; s.bore.stock[m] = r3((s.bore.stock[m] || 0) + a); src[m] = r3(src[m] - a); if (src[m] <= 0.001) delete src[m]; kg += a; }
+        if (kg <= 0) return this.fail('noBars');
+        const S = STAGES[s.bore.stage]; let fitted = null;
+        if (!Object.keys(barsLeft(s)).length) { s.bore.stage++; s.bore.stock = {}; fitted = S; this.emit({ type: 'boreStage', S }); }
+        return { ok: true, kg: r3(kg), fitted };
       }
       case 'tbmToggle': {
         const p = s.placed[cmd.index]; if (!p || p.t !== 'tbm') return this.fail('invalid');

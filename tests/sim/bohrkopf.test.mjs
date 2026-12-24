@@ -10,10 +10,11 @@ check(boreDepth([]) === 450 && boreDepth(['tbm2']) === 1000 && boreDepth(['tbm2'
 check(nextHead([]).id === 'tbm2' && nextHead(['tbm2', 'tbm3', 'tbm4']) === null, 'nächster Bohrkopf');
 
 const s = newState(1), g = new Game(s, world), ev = []; g.on((e) => { if (e.type === 'tbm') ev.push(e); });
-g.powerUse = () => ({}); s.items.tbm = 1; const r = g.dispatch({ type: 'place', item: 'tbm', x: 0, y: 0, z: 0, yaw: 0 }); check(r.ok, 'aufgestellt');
+g.powerUse = () => ({}); s.items.tbm = 1; s.bore.stage = 8; for (let i = 0; i < 2; i++) s.placed.push({ t: 'pumpe', x: 30, y: 0, z: 30, pw: true }, { t: 'luefter', x: 30, y: 0, z: 30, pw: true }); const r = g.dispatch({ type: 'place', item: 'tbm', x: 0, y: 0, z: 0, yaw: 0 }); check(r.ok, 'aufgestellt');
 const tb = s.placed.find((p) => p.t === 'tbm'), i = () => s.placed.indexOf(tb), run = (n) => { for (let t = 0; t < n && tb.on; t += 1) { tb.load = {}; g.tbmTick(1); } }, depth = () => tb.oy - tb.y;
 check(g.dispatch({ type: 'tbmSoles', index: i(), d: 550 }).reason === 'needHead', '550-m-Sohle geht mit dem ersten Bohrkopf nicht');
 check(g.dispatch({ type: 'tbmSoles', index: i(), d: 350 }).ok, '350-m-Sohle geht'); g.dispatch({ type: 'tbmSoles', index: i(), d: 350 });
+g.shaftOf(tb).soles.push(200, 350, 550, 850, 1200, 1700, 2300); // (extensions, pumps, fans and levels are there: only the head counts here)
 g.dispatch({ type: 'tbmToggle', index: i() }); run(4000);
 check(!tb.on && tb.state === 'head' && Math.abs(depth() - 450) < 1, 'hält bei 450 m (' + depth().toFixed(1) + ' m)');
 check(ev.some((e) => e.head) && g.dispatch({ type: 'tbmToggle', index: i() }).reason === 'needHead', 'meldet den Bohrkopf und startet nicht wieder');

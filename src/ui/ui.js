@@ -8,7 +8,8 @@ import { ACHIEVEMENTS, ACH_SORTED, CATS, TIERS } from '../data/achievements.js';
 import { VERSION } from '../version.js';
 import { itemPrice, sellBack, rises, ownedCount, RISE, boreDepth, nextHead, COAL_SACK, afterOk, TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, BUILD_GROUPS, isUpgradeGear, skillPrice, TOOL_UP, toolUpPrice, LOOSE, PERKS, PRESTIGE_DEPTH, REGIONS, CORE_DEPTH, coreProgress } from '../data/catalog.js';
 import { sradSpec, sradRate, SR, planOf, pitDepth } from '../game/srad.js';
-import { prestigeDraft, buyPerk } from '../game/game.js';
+import { prestigeDraft, buyPerk, tbmUnlocked } from '../game/game.js';
+import { STAGES, BAR_FROM, nextStage, barsLeft, stageNeeds, borderAt } from '../game/ausbau.js';
 import { BINDING_ORDER, PAD_ORDER, PAD_BUTTONS } from '../core/input.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -338,6 +339,7 @@ export class UI {
         for (const id of grp ? grp.items : []) {
           const it = PLACEABLES.find((x) => x.id === id); if (!it || it.hidden) continue;
           if (it.requires && !s.gear.includes(it.requires) && !(s.items[it.id] > 0)) { locked.push({ id: it.id, name: tn(it.name), req: `${L('Benötigt', 'Requires')}: ${gearName(it.requires)}` }); continue; }
+          if (id === 'tbm' && !tbmUnlocked(s)) { locked.push({ id: it.id, name: tn(it.name), req: `${L('Benötigt', 'Requires')}: ${L('Mine 150 m tief', 'mine 150 m deep')} (${L('jetzt', 'now')} ${num(Math.floor(s.stats.maxDepth || 0))} m)` }); continue; }
           if (!afterOk(it, s)) { locked.push({ id: it.id, name: tn(it.name), req: `${L('Benötigt', 'Requires')}: ${tn(PLACEABLES.find((x) => x.id === it.after).name)}` }); continue; }
           const n = s.items[it.id] || 0, pk = it.pack || 1, pr = itemPrice(s, it) * pk, up = rises(it.id), own = up ? ownedCount(s, it.id) : 0;
           const sh = SHOP_SHORT[it.id], stock = it.unit === 'm' ? `${num(n, 1)} m` : num(n);
@@ -661,11 +663,29 @@ export class UI {
 
   openTbm(game, p, onClose, slow = () => '') {
     const de = getLang() === 'de', idx = game.s.placed.indexOf(p);
-    this.openPanel('sorter', tn(PLACEABLES.find((x) => x.id === 'tbm').name), de ? 'Hake die Sohlen an: Dort baut sie eine Kammer. Bei der tiefsten hält sie an. Ohne Haken bohrt sie, so tief der Bohrkopf reicht.' : 'Tick the levels: it cuts a chamber there and stops at the deepest one. Without ticks it goes as deep as its head allows.', (b) => {
+    this.openPanel('sorter', tn(PLACEABLES.find((x) => x.id === 'tbm').name), de ? 'Hake die Sohlen an: Dort baut sie eine Kammer. Bei der tiefsten hält sie an. Ohne Haken bohrt sie, so tief Ausbau und Bohrkopf reichen.' : 'Tick the levels: it cuts a chamber there and stops at the deepest one. Without ticks it goes as deep as its extensions and head allow.', (b) => {
       const sh = game.shaftOf(p), deep = Math.max(0, Math.round(sh.top - p.y));
       b.appendChild(h('p', 'hint', `${de ? 'Tiefe' : 'Depth'}: <b>${deep} m</b> · ${slow() || t('tbm_' + (p.on ? (p.state || 'run') : (['done', 'head'].includes(p.state) ? p.state : 'off')))}`));
       const lim = boreDepth(game.s.gear), nh = nextHead(game.s.gear), m0 = (v) => v.toLocaleString(de ? 'de-DE' : 'en-US');
       b.appendChild(h('p', 'hint', `${de ? 'Bohrkopf reicht bis' : 'Head reaches'}: <b>${lim > 1e6 ? (de ? 'Erdkern' : 'the core') : m0(lim) + ' m'}</b>${nh ? ` · ${de ? 'Nächster' : 'Next'}: ${tn(nh.name).replace(/^.*: /, '')} (${eur(nh.price)}, ${de ? 'Katalog „Upgrades“' : 'catalog “Upgrades”'})` : ''}`));
+      const s = game.s, T = nextStage(s), S0 = borderAt(s, sh.top - p.y) || T;   // the border it stands at, else the next one (0.5.280)
+      if (S0) {
+        const nk = (v) => `${m0(Math.round(v * 10) / 10)}`, fitted = STAGES.indexOf(S0) < s.bore.stage, box = h('div', 'bore');
+        box.appendChild(h('p', 'bh', `${de ? 'Nächste Schichtgrenze' : 'Next layer'}: <b>${m0(S0.at)} m</b> · ${de ? 'Ausbau' : 'Extension'}: <b>${de ? S0.de : S0.en}</b>${fitted ? (de ? ' (eingebaut)' : ' (fitted)') : ''}`));
+        for (const q of stageNeeds(s, sh, S0)) {
+          const tx = q.k === 'bars' ? `${tn(MATERIALS[q.m].name)}: ${nk(q.have)} / ${nk(q.need)} kg${q.ok ? '' : ` <small>(${de ? 'Erz in' : 'ore at'} ${de ? BAR_FROM[q.m] : BAR_FROM[q.m].replace(/\./g, ',')})</small>`}`
+            : q.k === 'pumps' ? `${de ? 'Laufende Wasserpumpen' : 'Running water pumps'}: ${q.have} / ${q.need}` : q.k === 'fans' ? `${de ? 'Laufende Grubenlüfter' : 'Running mine fans'}: ${q.have} / ${q.need}` : `${de ? 'Sohle bei' : 'Level at'} ${m0(q.need)} m`;
+          box.appendChild(h('p', q.ok ? 'ok' : 'no', `${q.ok ? '✓' : '✗'} ${tx}`));
+        }
+        if (T) {
+          const left = barsLeft(s), hd = game.held(), src = hd ? hd.load : s.carry; let kg = 0; for (const m in left) kg += Math.min(left[m], src[m] || 0);
+          const row = h('div', 'menubtns'), bt = h('button', 'buy', kg > 0.001 ? `${de ? 'Barren einbauen' : 'Fit bars'} (${nk(kg)} kg)` : de ? 'Barren herbringen (Eimer oder Karre)' : 'Bring bars (bucket or barrow)'); bt.disabled = kg <= 0.001;
+          bt.onclick = () => { game.dispatch({ type: 'boreBars', index: idx }); this.refresh(); }; row.appendChild(bt);
+          if (this.dev) { const g = h('button', 'buy ghost', 'DEV: Barren schenken'); g.onclick = () => { game.dispatch({ type: 'boreBars', index: idx, gift: true }); this.refresh(); }; row.appendChild(g); }
+          box.appendChild(row);
+        }
+        b.appendChild(box);
+      }
       const r = h('div', 'menubtns wrap');
       for (const S of SOHLEN) {
         const built = sh.soles.includes(S.d), on = built || p.soles.includes(S.d);
@@ -676,7 +696,7 @@ export class UI {
       b.appendChild(r);
       const goal = p.soles.length ? Math.max(...p.soles) + SCHACHT.sump : lim > 1e6 ? null : lim;
       const min = goal === null ? null : Math.max(0, Math.round((goal - deep) / 0.35 / 60));
-      b.appendChild(h('p', 'hint', de ? 'Sie braucht Strom und ein Förderband zur Annahme – ohne Band ist ihr Speicher nach wenigen Metern voll.' : 'It needs power and a belt to the drop pit – without a belt its buffer is full after a few metres.'));
+      if (deep < 10) b.appendChild(h('p', 'hint', de ? 'Sie braucht Strom und ein Förderband zur Annahme – ohne Band ist ihr Speicher nach wenigen Metern voll.' : 'It needs power and a belt to the drop pit – without a belt its buffer is full after a few metres.'));
       b.appendChild(h('p', 'hint', goal === null ? (de ? 'Ziel: Erdkern' : 'Goal: the core') : min ? `${de ? 'Noch etwa' : 'About'} ${min} ${de ? 'Minuten bis' : 'minutes to'} ${goal} m` : p.soles.length || p.state !== 'head' ? (de ? 'Ziel erreicht' : 'Goal reached') : (de ? 'Tiefer geht es mit dem nächsten Bohrkopf' : 'The next head goes deeper')));
       const btns = h('div', 'menubtns');
       const go = h('button', 'buy big', p.on ? t('tbmStop') : t('tbmStart')); go.onclick = () => { game.dispatch({ type: 'tbmToggle', index: idx }); this.refresh(); };

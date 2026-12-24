@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.280 – Bohrmaschine: jede neue Schicht braucht einen Ausbau
+- **Halt an jeder Schichtgrenze** (150, 250, 450, 700, 1.000, 1.400, 2.000 und 2.600 m): Die Tunnelbohrmaschine bleibt stehen, bis ihr Ausbau aus Metallbarren eingebaut ist. Ab 250 m müssen dazu Wasserpumpen, ab 450 m auch Grubenlüfter laufen, und in der Schicht darüber braucht es eine Sohle. Ist alles da, bohrt sie von selbst weiter
+- **Menü der Maschine** zeigt, was fehlt und in welcher Tiefe das Erz liegt. Barren aus Eimer oder Schubkarre einbauen, auch schon im Voraus
+- **Freischaltung:** Die Maschine gibt es erst, wenn die Mine 150 m tief ist. Wer schon eine hat, behält sie; durchbohrte Schichten gelten als ausgebaut
+- Testmodus: Knopf „Barren schenken“ im Menü der Maschine
+
 ### 0.5.279 – Erste Erznester schon ab etwa 5 m
 - **Raseneisenerz ab rund 5 m Tiefe**, dort noch selten und in kleinen Nestern (etwa 2–4 %), ab 10 m wie bisher. Braucht weiter die Spitzhacke
 - **Fix:** Wo Lehm oder Stein an Erde grenzt, liefen schwarze, gezackte Ränder über die Wand; der Übergang ist jetzt weich
