@@ -11,6 +11,7 @@ import { buildPit } from './annahme.js';
 import { buildScale, SCALE_SOLIDS } from './waage.js';
 import { SKILLS } from '../data/catalog.js';
 import { buildBoard, BOARD_POS } from '../render/tafel.js';
+import { buildTimes, TIMES_POS } from '../render/zeittafel.js';
 
 const ROOTS = [];
 function root(scene, name, x, y, z, rot) {
@@ -200,6 +201,12 @@ export function buildWorldBuildings(scene, gen, lights) {
     interact.push({ id: 'buyer', x: LAYOUT.buyerScale.x, z: LAYOUT.buyerScale.z, r: 2.6 });
   }
 
+  // ---------------- board with the best times beside the shop (0.5.283) ----------------
+  let times = null;
+  { const P = TIMES_POS, r = root(scene, 'zeittafel', P.x, gen.height(P.x, P.z), P.z, P.rot); times = buildTimes(scene, r, m.woodDark);
+    const e = [-1, 1].map((q) => aabb(r, q * 1.85, q * 1.85, 0, 0, 3.3)); colliders.push({ seg: [e[0].minX, e[0].minZ, e[1].minX, e[1].minZ], r: 0.12, maxY: e[0].maxY, added: true });
+    interact.push({ id: 'zeiten', x: P.x + Math.sin(P.rot) * 1.8, z: P.z + Math.cos(P.rot) * 1.8, r: 3 }); }
+
   // ---------------- Grenzsteine statt Zaun (0.5.183) ----------------
   {
     const P = LAYOUT.property;
@@ -221,5 +228,5 @@ export function buildWorldBuildings(scene, gen, lights) {
     console.info('buildings merged', st);
   } catch (e) { console.warn('merge failed', e); }
   const wares = shopWaresWorld(gen.height(LAYOUT.shop.x, LAYOUT.shop.z));
-  return { colliders, natureBlocks: blocks(colliders), interact, scaleScreen, board, buyerY, shopY, halle, wares };
+  return { colliders, natureBlocks: blocks(colliders), interact, scaleScreen, board, times, buyerY, shopY, halle, wares };
 }

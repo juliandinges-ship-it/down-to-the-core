@@ -9,6 +9,7 @@ import { VERSION } from '../version.js';
 import { itemPrice, sellBack, rises, ownedCount, RISE, boreDepth, nextHead, COAL_SACK, afterOk, TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, BUILD_GROUPS, isUpgradeGear, skillPrice, TOOL_UP, toolUpPrice, LOOSE, PERKS, PRESTIGE_DEPTH, REGIONS, CORE_DEPTH, coreProgress } from '../data/catalog.js';
 import { sradSpec, sradRate, SR, planOf, pitDepth } from '../game/srad.js';
 import { prestigeDraft, buyPerk, tbmUnlocked } from '../game/game.js';
+import { catOf, BORDERS, hms, diffText } from '../game/zeit.js';
 import { CLIENTS } from '../game/gross.js';
 import { MECH } from '../game/mechaniker.js';
 import { WORLDS, worldPlus } from '../data/welten.js';
@@ -845,13 +846,30 @@ export class UI {
     }, onClose);
   }
 
+  // best times (0.5.283): this run against the best one, and the ten fastest runs to the core
+  openTimes(s, best, drop, onClose) {
+    const de = getLang() === 'de', L = (a, b) => (de ? a : b), c = catOf(s), R = s.run; let sure = null;
+    this.openPanel('times', L('Bestzeiten', 'Best times'), L('Die Uhr läuft nur, während du spielst, nicht in Menüs. Ziel: 100 kg Kernmetall verkaufen.', 'The clock runs only while you play, not in menus. Finish: 100 kg of core metal sold.'), (b) => {
+      b.appendChild(h('p', 'hint', R.bad ? L('Dieser Durchgang zählt nicht: Es wurden Tasten des Testmodus benutzt.', 'This run does not count: test mode keys were used.') : `${L('Dieser Durchgang', 'This run')}: <b>${R.est ? '≈ ' : ''}${hms(R.t)}</b> · ${c === 'bonus' ? L('mit Neustart-Bonus', 'with restart bonus') : L('ohne Neustart-Bonus', 'without restart bonus')}${R.est ? ` · ${L('geschätzt aus den Spieltagen, weil der Spielstand älter ist als die Uhr. Etappen zählen erst in einem neuen Spiel.', 'worked out from the game days, because this save is older than the clock. Layers count from a new game on.')}` : ''}`));
+      const rows = BORDERS.map((d) => { const n = R.split[d], o = best[c].split[d]; return `<tr><td>${d.toLocaleString(de ? 'de-DE' : 'en-US')} m</td><td>${n ? hms(n) : '–'}</td><td>${o ? hms(o) : '–'}</td><td class="${n && o ? (n <= o ? 'ok' : 'no') : ''}">${n && o ? (n <= o ? L('Bestzeit', 'best') : diffText(n - o)) : ''}</td></tr>`; }).join('');
+      b.appendChild(h('div', 'timesgrid', `<table class="times"><tr><th>${L('Schichtgrenze', 'Layer')}</th><th>${L('jetzt', 'now')}</th><th>${L('Bestzeit', 'best')}</th><th></th></tr>${rows}</table><div class="tl"></div>`));
+      const tl = b.querySelector('.tl');
+      for (const [k, title] of [['frei', L('Bis zum Erdkern · ohne Neustart-Bonus', 'To the core · without restart bonus')], ['bonus', L('Bis zum Erdkern · mit Neustart-Bonus', 'To the core · with restart bonus')]]) {
+        tl.appendChild(h('h3', '', title)); if (!best[k].times.length) { tl.appendChild(h('p', 'empty', L('Noch niemand angekommen.', 'Nobody there yet.'))); continue; }
+        best[k].times.forEach((e, i) => { const r = h('div', 'tr'), nm = h('span', 'n'); nm.textContent = e.name; r.append(h('b', '', `${i + 1}.`), nm, h('span', 'st', `${L('Tag', 'day')} ${e.day}${e.cond && e.cond.length ? ` · ${e.cond.length}× ${L('erschwert', 'harder')}` : ''}`), h('b', 't', `${e.est ? '≈ ' : ''}${hms(e.t)}`));
+          const x = h('button', 'buy ghost', sure === e.id ? L('Löschen?', 'Delete?') : '✕'); x.title = L('Eintrag löschen', 'Delete entry'); x.onclick = () => { if (sure === e.id) { drop(e.id); sure = null; } else sure = e.id; this.refresh(); }; r.appendChild(x); tl.appendChild(r); });
+      }
+      const btns = h('div', 'menubtns'), ok = h('button', 'buy big', 'OK'); ok.onclick = () => this.close(); btns.appendChild(ok); b.appendChild(btns);
+    }, onClose);
+  }
   // end of the game: stats + keep playing
-  victory(s, onClose) {
+  victory(s, onClose, tm = null) {
     if (document.pointerLockElement) document.exitPointerLock();
     this.openPanel('victory', t('victoryTitle'), t('victoryText'), (b) => {
       const st = s.stats, nf = (v) => Math.round(v).toLocaleString(getLang() === 'de' ? 'de-DE' : 'en-US');
       b.appendChild(h('div', 'settings', `
         <h3>${s.name}</h3>
+        <p>⏱ ${getLang() === 'de' ? 'Zeit' : 'Time'}: <b>${s.run.est ? '≈ ' : ''}${hms(s.run.t)}</b>${s.run.bad ? (getLang() === 'de' ? ' · zählt nicht (Testmodus)' : ' · does not count (test mode)') : tm && tm.rank ? ` · <b>${getLang() === 'de' ? `Platz ${tm.rank} deiner Bestzeiten` : `no. ${tm.rank} of your best times`}</b>` : ''}</p>
         <p>${t('day')}: <b>${s.day}</b> · ${t('depth')}: <b>${nf(st.maxDepth || 0)} m</b></p>
         <p>${getLang() === 'de' ? 'Gegraben' : 'Dug'}: <b>${nf(st.dugKg)} kg</b> · ${getLang() === 'de' ? 'Verkauft' : 'Sold'}: <b>${nf(st.soldKg)} kg</b></p>
         <p>${getLang() === 'de' ? 'Verdient' : 'Earned'}: <b>${eur(st.earned)}</b> · ${getLang() === 'de' ? 'Materialien entdeckt' : 'Materials found'}: <b>${Object.keys(st.found || {}).length}</b></p>`));

@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.283 – Eigene Bestzeiten
+- **Uhr bis zum Erdkern:** läuft nur beim Spielen, nicht in Menüs. Im Ziel (100 kg Kernmetall verkauft) stehen Zeit und Platz im Siegfenster
+- **Etappen:** An jeder Schichtgrenze ab 35 m zeigt eine Meldung die Zeit und den Abstand zur Bestzeit
+- **Tafel neben dem Laden** mit den Etappen und den fünf besten Läufen, getrennt nach „ohne“ und „mit Neustart-Bonus“. Mit E (oder im Pausenmenü unter „Bestzeiten“) öffnet sich die Liste mit den zehn schnellsten, Einträge lassen sich löschen
+- Bei älteren Spielständen wird die Zeit aus den Spieltagen geschätzt (≈). Durchgänge mit Tasten des Testmodus zählen nicht
+
 ### 0.5.282 – Endgame: Großaufträge, Mechaniker und Bedingungen für den Neustart
 - **Großaufträge:** Ab 150 m Tiefe stehen in der Betriebsübersicht zwei Angebote zur Wahl, ein kleines (3 Tage) und ein großes (5 Tage). Gefragt sind Metallbarren, tiefer auch Edelsteine. Nach dem Annehmen zählt alles, was verkauft wird. Der Bonus wächst mit den Einnahmen der letzten zwei Tage, dazu gibt es Kernsplitter für den nächsten Neustart. Verpasste Aufträge kosten nichts
 - **Mechaniker:** im Menü der Bohrmaschine für 10.000 € je Tag. Er repariert die Bohrköpfe rechtzeitig mit Barren aus den Silos und meldet, was fehlt. Die Ausbauten an den Schichtgrenzen bleiben deine Sache

@@ -43,6 +43,9 @@ import { Game, newState, normalizeState, prestigeState } from './game/game.js';
 import { shopFloors, nearShopFloor } from './world/laden.js';
 import { scaleFloors, nearScale, onScale } from './world/waage.js';
 import { boardData, boardKey, scaleOffer } from './game/tafel.js';
+import { addSplit, addTime, dropTime, timesBoard, hms, diffText } from './game/zeit.js';
+import { loadBest, saveBest } from './core/bestzeiten.js';
+import { TIMES_POS } from './render/zeittafel.js';
 import { carve, pitDepth, isSrad, liftSpot, liftEnds, liftPath, safeSpot } from './game/srad.js';
 import { migrateLocal, listSlots, loadSlot, saveSlot, deleteSlot, exportSlot, importFile, lastSlot, SLOTS } from './core/storage.js';
 import { itemPrice, COAL_SACK, TOOLS, MATERIALS, PLACEABLES, CONTAINERS, GOALS, regionAt, REGIONS, LOOSE, toolScoops } from './data/catalog.js';
@@ -96,6 +99,7 @@ const settings = loadSettings();
 setTimeout(() => { input.settings = settings; input.uiNav = (a) => ui.padNav(a); input.onPad = (id, on) => ui.toast(on ? (settings.lang === 'en' ? 'Controller connected – press A' : 'Controller verbunden – A drücken') : (settings.lang === 'en' ? 'Controller disconnected' : 'Controller getrennt'), on ? 'good' : 'bad'); }, 0);
 const DEV = /[?&]dev\b/.test(location.search);
 let devStamina = false;
+const best = loadBest(); // best times of all runs on this computer (0.5.283)
 setLang(settings.lang);
 const canvas = document.getElementById('c');
 const ui = new UI(document.getElementById('ui'), settings); ui.dev = /[?&]dev\b/.test(location.search);
@@ -452,6 +456,7 @@ async function buildGame(state) {
     if (ev.type === 'tbm' && ev.core) ui.toast(t('tbmCore'), 'good');
     if (ev.type === 'tbm' && ev.head) ui.toast(t('tbmHead'), 'bad');
     if (ev.type === 'tbm' && ev.worn) ui.toast(settings.lang === 'en' ? 'Boring machine: head worn, it bores at half speed. Repair it with bars.' : 'Bohrmaschine: Bohrkopf abgenutzt, sie bohrt nur noch halb so schnell. Mit Barren reparieren.', 'bad');
+    if (ev.type === 'split') { const df = addSplit(best, state, ev.d, ev.t); saveBest(best); if (ev.d >= 35 && !state.run.bad) { const en = settings.lang === 'en'; ui.toast(`⏱ ${ev.d.toLocaleString(en ? 'en-US' : 'de-DE')} m · ${hms(ev.t)}${df === null ? '' : ` · ${diffText(df)} ${en ? 'to your best time' : 'zur Bestzeit'}`}`, df !== null && df > 0 ? '' : 'good', 5000); } }
     if (ev.type === 'big') { const en = settings.lang === 'en', key = K('inventory'); ui.toast(ev.what === 'late' ? (en ? 'The time for your big order is up' : 'Die Zeit für deinen Großauftrag ist um') : en ? `New big orders: choose one in the overview (${key})` : `Neue Großaufträge: Such dir in der Betriebsübersicht (${key}) einen aus`, ev.what === 'late' ? 'bad' : 'good', 6000); }
     if (ev.type === 'bigDone') { ui.toast(`${settings.lang === 'en' ? 'Big order fulfilled' : 'Großauftrag erfüllt'} · +${eur(ev.job.bonus)}`, 'good', 6000); sfx.coins(); }
     if (ev.type === 'mechMiss') ui.toast(`${settings.lang === 'en' ? 'Mechanic: missing in the silos' : 'Mechaniker: In den Silos fehlen'} ${Object.keys(ev.miss).map((m) => `${fmtKg(ev.miss[m])} ${tn(MATERIALS[m].name)}`).join(', ')}`, 'bad', 6000);
@@ -691,6 +696,7 @@ async function buildGame(state) {
     input.unlock();
     ui.openMap({ dug, objs, regions: REGIONS, axis: mapAxis, player: { a: mapAxis === 'x' ? ctrl.x : ctrl.z, d: grid.heightAt(ctrl.x, ctrl.z) - ctrl.y }, swap: () => { mapAxis = mapAxis === 'x' ? 'z' : 'x'; openMap(); } }, relockAfterClose);
   };
+  const openTimes = () => { input.unlock(); ui.openTimes(game.s, best, (id) => { dropTime(best, id); saveBest(best); }, relockAfterClose); };
   // restart with bonus: new world, Kernsplitter and perks carry over
   const openPrestige = () => {
     menuOpen = false; input.unlock();
@@ -725,6 +731,7 @@ async function buildGame(state) {
     const add = (host, txt, fn) => { if (!host) return; const x = document.createElement('button'); x.className = 'buy big ghost'; x.textContent = txt; x.onclick = fn; host.appendChild(x); };
     add(mb, en ? '🎒 Inventory' : '🎒 Inventar', () => { menuOpen = false; openBag(); });
     add(mb, en ? '🏠 Back to the shop' : '🏠 Zurück zum Laden', () => { spawn(); ui.close(); });
+    add(mb, en ? '⏱ Best times' : '⏱ Bestzeiten', () => { menuOpen = false; openTimes(); });
     add(mb, en ? '🔄 Restart with bonus …' : '🔄 Neustart-Bonus …', () => openPrestige());
     add(tb, en ? 'Bug report (F9)' : 'Fehlerbericht (F9)', () => openReport());
     add(tb, en ? 'Performance test' : 'Leistungstest', () => { ui.close(); menuOpen = false; relockAfterClose(); startPerfTest(); });
@@ -737,7 +744,7 @@ async function buildGame(state) {
   let sunDirNow = V3(0, 1, 0);
   let perf = null, underNow = 0, deepNow = 0, lookNow = lookAt(1, 0, 0);
   if (DEV) { try { perf = new BABYLON.SceneInstrumentation(scene); perf.captureFrameTime = true; perf.captureRenderTime = true; perf.captureActiveMeshesEvaluationTime = true; } catch (e) { perf = null; } }
-  let time = 0, hudT = 0, fpsT = 0, saveT = 0, stepAcc = 0, regenDelay = 0, envT = 0, lastDay = -1, scaleT = 0, scaleKey = '', boardSeen = '', aim = null, failT = 0;
+  let time = 0, hudT = 0, fpsT = 0, saveT = 0, stepAcc = 0, regenDelay = 0, envT = 0, lastDay = -1, scaleT = 0, scaleKey = '', boardSeen = '', timesSeen = '', aim = null, failT = 0;
   const ctx = {
     setShadows,
     dispose() {
@@ -818,9 +825,9 @@ async function buildGame(state) {
       if (input.hit('F9')) openReport();
       // ---- test mode (only with ?dev in the address) ----
       if (DEV) {
-        if (input.hit('F8')) { s.money = Math.round((s.money + 1e6) * 100) / 100; ui.toast('DEV: +1.000.000 €', 'good'); }
-        if (input.hit('F6')) { game.tick(3600 * 1200 / 86400 * 1); ui.toast('DEV: +1 Stunde', 'good'); }
-        if (input.hit('F7')) { devStamina = !devStamina; ui.toast('DEV: Unendliche Ausdauer ' + (devStamina ? 'an' : 'aus'), 'good'); }
+        if (input.hit('F8')) { s.money = Math.round((s.money + 1e6) * 100) / 100; s.run.bad = 'dev'; ui.toast('DEV: +1.000.000 €', 'good'); }
+        if (input.hit('F6')) { s.run.bad = 'dev'; game.tick(3600 * 1200 / 86400 * 1); ui.toast('DEV: +1 Stunde', 'good'); }
+        if (input.hit('F7')) { s.run.bad = 'dev'; devStamina = !devStamina; ui.toast('DEV: Unendliche Ausdauer ' + (devStamina ? 'an' : 'aus'), 'good'); }
         if (devStamina) s.stamina = game.maxStamina();
       }
     }
@@ -942,7 +949,7 @@ async function buildGame(state) {
     autoSoldT += dt; if (autoSoldT > 15) { autoSoldT = 0; if (autoSoldAcc > 0.05) { ui.toast(`${t('autoSold')}: +${eur(autoSoldAcc)}`, 'good'); sfx.coins(); autoSoldAcc = 0; } }
     cableT -= dt; if (cableT <= 0) {
       cableT = 1; builder.updateCables();
-      if (!s.won && (s.stats.coreSold || 0) >= 100) { s.won = true; doSave(true); input.unlock(); ui.victory(s, () => relockAfterClose()); sfx.coins(); } terrain.setLamps(builder.lampPoints(nightOf(dayNow)), ctrl.x, ctrl.y, ctrl.z);
+      if (!s.won && (s.stats.coreSold || 0) >= 100) { s.won = true; const tm = addTime(best, s, new Date().toISOString().slice(0, 10)); saveBest(best); doSave(true); input.unlock(); ui.victory(s, () => relockAfterClose(), tm); sfx.coins(); } terrain.setLamps(builder.lampPoints(nightOf(dayNow)), ctrl.x, ctrl.y, ctrl.z);
       let gd = 99; for (const p of s.placed) if (p.t === 'generator' && p.fuel > 0) gd = Math.min(gd, Math.hypot(p.x - ctrl.x, p.y - ctrl.y, p.z - ctrl.z));
       setGenHum(gd < 25 ? 1 - gd / 25 : 0);
     }
@@ -1313,7 +1320,7 @@ async function buildGame(state) {
     else if (nearPile) pr.push([K('interact'), settings.lang === 'en' ? 'Pick up load' : 'Ladung aufsammeln']);
     else if (look && look.can) pr.push([K('interact'), `${look.inf.name} ${settings.lang === 'en' ? 'buy' : 'kaufen'}`]);
     else if (near && near.id === 'buyer') { const o = scaleOffer(game, scaleNear()); pr.push(o.kg > 0.001 ? [K('interact'), `${t('sellAll')} (${fmtKg(o.kg)} → ${eur(o.eur)})`] : ['ℹ', t('scaleEmpty')]); }
-    else if (near) pr.push([K('interact'), near.id === 'shop' ? t('shop') : t('houseAction')]);
+    else if (near) pr.push([K('interact'), near.id === 'shop' ? t('shop') : near.id === 'zeiten' ? (isDe() ? 'Bestzeiten ansehen' : 'Look at the best times') : t('houseAction')]);
     const heldNow = game.held();
     const nearTool = !game.holdingBarrow() && !builder.active ? toolViews.nearest(ctrl.x, ctrl.y, ctrl.z, 1.8) : null;
     if (heldNow && !nearTool) pr.push([K('container'), `${contName(heldNow)} ${t('putDownShort')}`]);
@@ -1403,6 +1410,7 @@ async function buildGame(state) {
       else if (look && look.can) { const m0 = s.money; act({ ...look.inf.cmd }); if (s.money < m0) { sfx.click(); ui.toast(`${look.inf.label || look.inf.name} ${settings.lang === 'en' ? 'bought' : 'gekauft'}`, 'good'); } }
       else if (near && near.id === 'shop') { ui.openShop(game, act, relockAfterClose); input.unlock(); }
       else if (near && near.id === 'buyer') act({ type: 'sell' }); // 0.5.236: at once, without a window
+      else if (near && near.id === 'zeiten') openTimes();
       else if (near && near.id === 'save') doSave();
     } else if (!playing && ui.isOpen() && ui.panel.kind === 'shop' && input.hitAction('interact')) ui.close();
     else if (!playing && ui.isOpen() && ((ui.panel.kind === 'overview' && input.hitAction('inventory')) || (ui.panel.kind === 'bag' && input.hitAction('bag')) || (ui.panel.kind === 'minemap' && input.hitAction('map')) || (ui.panel.kind === 'handbook' && input.hitAction('handbook'))) && performance.now() - (ui.openedAt || 0) > 250) ui.close();
@@ -1487,6 +1495,7 @@ async function buildGame(state) {
       const o = near && near.id === 'buyer' ? scaleOffer(game, scaleNear()) : { kg: 0, eur: 0 }, key = o.kg.toFixed(2) + o.eur.toFixed(2);
       if (key !== scaleKey) { scaleKey = key; const kgT = o.kg.toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' kg', eurT = eur(o.eur), F = (s, m) => `bold ${Math.min(m, Math.floor(470 / (s.length * 0.61)))}px monospace`;
         B.scaleScreen.drawText(kgT, 24, 112, F(kgT, 92), '#7dff9a', '#061008', true, false); B.scaleScreen.drawText(eurT, 24, 218, F(eurT, 80), '#ffd27a', null, true, true); }
+      if (B.times && Math.hypot(ctrl.x - TIMES_POS.x, ctrl.z - TIMES_POS.z) < 60) { const d = timesBoard(s, best), k = settings.lang + JSON.stringify(d); if (k !== timesSeen) { timesSeen = k; B.times.draw(d, settings.lang); } }
       // price and order board: painted anew only when something on it has changed and somebody is there to see it
       if (B.board && Math.hypot(ctrl.x - LAYOUT.buyerScale.x, ctrl.z - LAYOUT.buyerScale.z) < 60) { const d = boardData(game), k = boardKey(d, settings.lang); if (k !== boardSeen) { boardSeen = k; B.board.draw(d, settings.lang); } }
     }

@@ -8,6 +8,7 @@ import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, beltMetr
 import { LAYOUT } from '../world/generator.js';
 import { syncSlots, firstSlots, slotOfTool, slotOfCont, freeSlot, familyOf, isBucket, SLOTS } from './inventar.js';
 import { STAGES, UNLOCK_DEPTH, barsLeft, stageStops, firstBore, WEAR, wearIn, headLeft, canFix, fixLeft, repair } from './ausbau.js';
+import { newRun, firstRun, runTick } from './zeit.js';
 import { bigTick, takeBig, dropBig, bigSale } from './gross.js';
 import { MECH, mechTick, mechPay } from './mechaniker.js';
 import { PERKS, shardsFor, isUpgradeGear, afterOk, boreDepth, COAL_SACK, itemPrice, sellBack, rises } from '../data/catalog.js';
@@ -51,7 +52,7 @@ export function newState(seed, name) {
     skills: { kraft: 0, ausdauer: 0, tragkraft: 0, laufen: 0, handel: 0, grabtempo: 0, zaehigkeit: 0, erzgespuer: 0, technik: 0, geologe: 0 },
     carry: {}, stamina: 100, health: 100,
     digs: [], shafts: [], stats: { dugKg: 0, soldKg: 0, earned: 0, maxDepth: 0, beltPit: 0, beltKg: 0 },
-    tutorial: { enabled: true, step: 0 }, goal: 0, goalVer: 7, bore: { stage: 0, stock: {} }, big: { offers: [], job: null, next: 0, done: 0 }, mech: 0, earnDays: [], earnBase: null, goalDone: [], heads: 1, coalKg: 0,
+    tutorial: { enabled: true, step: 0 }, goal: 0, goalVer: 7, bore: { stage: 0, stock: {} }, big: { offers: [], job: null, next: 0, done: 0 }, mech: 0, run: newRun(), earnDays: [], earnBase: null, goalDone: [], heads: 1, coalKg: 0,
     pos: null, yaw: 0, created: Date.now(),
     meta: { shards: 0, runs: 1, perks: {}, best: { depth: 0, earned: 0 }, ach: {}, finds: {}, wert: {} },   // survives a restart with bonus
     bays: {}, bayMats: [...BAY_START], orders: [], orderDay: 0, nextOrder: 1, known: {},   // known: building pieces ever owned
@@ -122,6 +123,7 @@ export function normalizeState(s) {
     s.items.gleis = Math.round(((s.items.gleis || 0) * 2 + (s.items.gleis_kurve || 0) * Math.PI) * 10) / 10;
     if (s.items.gleis_kurve) s.items.gleis_kurve = 0;
   }
+  if (s.run === undefined) firstRun(s, REAL_SECONDS_PER_DAY, DAY_MINUTES);   // clock for the best times (0.5.283)
   if (s.bore === undefined) firstBore(s);   // extensions of the boring machine (0.5.280)
   for (const k in d) if (s[k] === undefined) s[k] = d[k];
   // 0.5.86: the transfer station is gone (replaced by the Annahme at the buyer) – built and stored ones are refunded
@@ -693,7 +695,7 @@ export class Game {
     s.minute += dt * DAY_MINUTES / REAL_SECONDS_PER_DAY;
     if (before < OPEN_TO - 60 && s.minute >= OPEN_TO - 60) this.emit({ type: 'closingSoon' }); // one in-game hour before the shop shuts
     if (s.minute >= DAY_MINUTES) { s.minute -= DAY_MINUTES; s.day++; bayNight(s); this.dayEnd(); this.emit({ type: 'newDay', day: s.day }); }
-    this.clock = (this.clock || 0) + dt;
+    this.clock = (this.clock || 0) + dt; runTick(s, dt, (e) => this.emit(e));
     if (this.orderT === undefined || (this.orderT -= dt) <= 0) { this.orderT = 5; this.orderTick(); const b = bigTick(s); if (b) this.emit({ type: 'big', what: b }); }
     this.digCooldown = Math.max(0, this.digCooldown - dt);
   }
@@ -1141,6 +1143,7 @@ export class Game {
       }
       case 'boreBars': {   // bars for the next extension out of your bucket, barrow or hands; with the last one it is fitted (0.5.280)
         const p = s.placed[cmd.index]; if (!p || p.t !== 'tbm') return this.fail('invalid');
+        if (cmd.gift) s.run.bad = 'dev';
         const kg = this.giveBars(barsLeft(s), s.bore.stock, cmd.gift); if (kg <= 0) return this.fail('noBars');
         const S = STAGES[s.bore.stage]; let fitted = null;
         if (!Object.keys(barsLeft(s)).length) { s.bore.stage++; s.bore.stock = {}; fitted = S; this.emit({ type: 'boreStage', S }); }
@@ -1149,6 +1152,7 @@ export class Game {
       case 'boreFix': {   // bars for repairing the boring head; with the last one it is as good as new (0.5.281)
         const p = s.placed[cmd.index]; if (!p || p.t !== 'tbm') return this.fail('invalid');
         const d = (p.oy ?? p.y) - p.y; wearIn(p, d); if (!canFix(p, d)) return this.fail('noFix');
+        if (cmd.gift) s.run.bad = 'dev';
         const kg = this.giveBars(fixLeft(p), p.fix || (p.fix = {}), cmd.gift); if (kg <= 0) return this.fail('noBars');
         let fixed = false, again = false; if (!Object.keys(fixLeft(p)).length) { fixed = true; again = repair(p, d); p.wornTold = false; this.emit({ type: 'boreFixed', again, at: p.srv.at }); }
         return { ok: true, kg: r3(kg), fixed, again };
