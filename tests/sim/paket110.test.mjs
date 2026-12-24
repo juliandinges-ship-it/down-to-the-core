@@ -51,13 +51,15 @@ check(0.8 * 2 > 1.5, '100 kg Erz → 80 kg Barren sind mehr wert als 100 kg Erz 
 game.s.placed.push({ t: 'generator', x: X + 3, y: y0, z: Z + 3, fuel: 50 }); game.power.sig = ''; game.powerTick(0.1);
 const GEN = { t: 'generator', x: X + 3, y: y0, z: Z + 3, fuel: 50 };
 const mk = (type, load) => { s.placed.length = 0; s.placed.push(GEN); game.power.sig = ''; game.powerTick(0.1); const F = { t: type, x: X, y: y0, z: Z, yaw: 0, load, mode: 0 }; const out = { t: 'trichter', x: ports(F).out.x, y: y0, z: ports(F).out.z + 0.5, yaw: 0, load: {}, shut: true }; s.placed.push(F, out); return { F, out }; };
-let r = mk('ofen1', { eisenerz: 60 }); run(150);
-check(!r.F.melt && sum(r.out.load) === 0 && r.F.load.eisenerz === 60, 'klein: unter 100 kg Erz wird nicht geschmolzen');
+let r = mk('ofen1', { eisenerz: 60 }); run(40);
+check(!r.F.melt && sum(r.out.load) === 0 && r.F.load.eisenerz === 60, 'klein: unter 100 kg wartet er erst einmal auf mehr Erz');
+run(10); check(r.F.melt && r.F.melt.kg === 60, 'klein: kommt 45 s nichts dazu, schmilzt er die kleine Menge (0.5.288)'); run(80); check(Math.abs(sum(r.out.load) - 48) < 0.01, 'klein: 60 kg Erz → 48 kg Barren');
+r = mk('ofen1', { eisenerz: 5 }); run(120); check(!r.F.melt && r.F.load.eisenerz === 5, 'klein: unter 10 kg nichts');
 r.F.load.eisenerz = 130; run(10);
 check(!!r.F.melt && r.F.melt.kg === 100 && r.F.load.eisenerz === 30, 'klein: ab 100 kg beginnt eine Charge (100 kg entnommen, 30 kg bleiben)');
 run(60);
 check(sum(r.out.load) === 0, 'klein: nach 70 s ist noch nichts fertig (2 Minuten)');
-run(70);
+run(62);
 check(Math.abs((r.out.load.eisenbarren || 0) - 80) < 0.01 && !r.F.melt, 'klein: nach 2 Minuten kommen 80 kg Eisenbarren heraus (' + (r.out.load.eisenbarren || 0).toFixed(1) + ')');
 s.placed.length = 0;
 r = mk('ofen2', { kupfererz: 250, zinnerz: 90 }); run(10);

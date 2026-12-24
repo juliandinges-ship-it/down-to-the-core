@@ -3,7 +3,7 @@ import { makeGenerator } from '../../src/world/generator.js';
 import { VoxelGrid } from '../../src/world/voxel.js';
 import { Game, newState, normalizeState, prestigeDraft, prestigeState } from '../../src/game/game.js';
 import { Logistics } from '../../src/game/logistics.js';
-import { TOOLS, PLACEABLES, GEAR } from '../../src/data/catalog.js';
+import { TOOLS, PLACEABLES, GEAR, SKILLS, CONTAINERS, MATERIALS } from '../../src/data/catalog.js';
 // Affentest (0.5.120): ein Spiel mit Zufallsbefehlen (feste Startzahl), danach muss alles heil sein: keine Fehler, keine kaputten Zahlen, Speichern/Laden und Neustart gehen
 let seed = +(process.env.SEED || 20261215); const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296); const pick = (a) => a[Math.floor(rnd() * a.length)];
 Math.random = rnd;
@@ -16,7 +16,9 @@ const errors = [];
 const top = g.heightAt(0, 0);
 const bad = (v, path, out) => { if (typeof v === 'number') { if (!Number.isFinite(v)) out.push(path); } else if (v && typeof v === 'object') for (const k in v) bad(v[k], path + '.' + k, out); };
 const guard = (name, f) => { try { return f(); } catch (e) { errors.push(name + ': ' + (e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e)); } };
-const cmds = ['dig', 'dig', 'dig', 'dig', 'dig', 'dig', 'dig', 'dig', 'buyTool', 'buyGear', 'buyItem', 'equip', 'sell', 'place', 'refuel'];
+const cmds = ['dig', 'dig', 'dig', 'dig', 'dig', 'dig', 'dig', 'dig', 'buyTool', 'buyGear', 'buyItem', 'equip', 'sell', 'place', 'refuel', 'neu', 'neu', 'neu'];
+const NEU = ['buyContainer', 'buySkill', 'slot', 'swapSlots', 'dropTool', 'takeTool', 'storeTool', 'packTool', 'dumpInto', 'takeBars', 'boreBars', 'boreFix', 'mech', 'bigTake', 'bigDrop', 'tbmToggle', 'tbmSoles', 'unplace', 'dropCont', 'takeCont', 'buyToolUp']; // (0.5.288: alles, was seit 0.5.273 dazukam)
+s.stats.maxDepth = 160;
 let dug = 0, deepest = 0;
 for (let step = 0; step < 6000; step++) {
   const c = pick(cmds), dt = 0.2 + rnd() * 0.3;
@@ -33,6 +35,7 @@ for (let step = 0; step < 6000; step++) {
     else if (c === 'equip' && rnd() < 0.2) game.dispatch({ type: 'equip', id: pick(s.tools) });
     else if (c === 'sell') game.dispatch({ type: 'sell', near: [] });
     else if (c === 'place') { const it = pick(PLACEABLES); game.dispatch({ type: 'place', item: it.id, x: (rnd() - 0.5) * 30, y: top, z: (rnd() - 0.5) * 30, yaw: rnd() * 6.28 }); }
+    else if (c === 'neu') { const b = Object.keys(MATERIALS).filter((m) => /barren/.test(m)), h = game.held(); if (rnd() < 0.3) (h ? h.load : s.carry)[pick(b)] = 5; game.dispatch({ type: pick(NEU), id: pick([...TOOLS, ...CONTAINERS, ...SKILLS]).id, i: Math.floor(rnd() * 6), a: Math.floor(rnd() * 6), b: Math.floor(rnd() * 6), index: Math.floor(rnd() * Math.max(1, s.placed.length)), d: pick([40, 100, 200, 350]), uid: 1 + Math.floor(rnd() * 12), gift: rnd() < 0.1, x: 1, y: top, z: 1, drop: { x: 1, y: top, z: 1 } }); if (step % 600 === 0) s.day++; }
     else if (c === 'refuel') game.dispatch({ type: 'refuel', index: Math.floor(rnd() * Math.max(1, s.placed.length)) });
   });
   guard('tick', () => { game.digCooldown = 0; s.stamina = 100; game.tick(dt); game.powerTick(dt); game.baggerTick(dt); game.tbmTick(dt); L.tick(dt); if (step % 5 === 0) game.achCheck(); });

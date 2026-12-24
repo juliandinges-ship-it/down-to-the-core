@@ -77,8 +77,8 @@ function sum0(p) { return loadSum(p.load); }
 check(loadSum(H1.load) < 1 && loadSum(H2.load) < 1, 'beide Trichter sind leergelaufen');
 check(Z.load && loadSum(Z.load) < 1, 'Zusammenführer hat beide Ströme durchgelassen');
 const zinnIn = ofen1.load.zinnerz || 0;
-check(Math.abs((smelted.kupferbarren || 0) - 80) < 1e-6, 'Ofen 1: 100 kg Kupfererz → 80 kg Kupferbarren (' + (smelted.kupferbarren || 0) + ' kg geschmolzen)');
-check(Math.abs(zinnIn - 60) < 1e-6, 'Zinnerz aus dem zweiten Trichter kam über den Zusammenführer im Ofen 1 an (' + zinnIn + ' kg Erz, zu wenig für eine Charge)');
+check(Math.abs((smelted.kupferbarren || 0) - 96) < 1e-6, 'Ofen 1: 120 kg Kupfererz → 96 kg Kupferbarren, auch der Rest (' + (smelted.kupferbarren || 0) + ' kg geschmolzen)');
+check(zinnIn < 10 && (smelted.zinnbarren || 0) + zinnIn * 0.8 >= 47.9, 'Zinnerz aus dem zweiten Trichter kam über den Zusammenführer im Ofen 1 an und wurde geschmolzen (' + (smelted.zinnbarren || 0) + ' kg Barren)');
 const eisen = (smelted.eisenbarren || 0) / 0.8, eisenRest = ofen2.load.eisenerz || 0, crushed = 0.12 * (280 + ore);
 check(Math.abs(eisen + eisenRest - crushed) < 1 && eisen >= 100, `Brecher → Sortieranlage → Ofen 2: ${crushed.toFixed(0)} kg Eisenerz aus dem Gestein, ${eisen.toFixed(0)} kg geschmolzen, ${eisenRest.toFixed(1)} kg warten auf die nächste Charge`);
 check(bars(ofen1).length === 0 && bars(ofen2).length === 0, 'fertige Barren laufen sofort aufs Band zur Annahme (nichts bleibt im Ofen)');

@@ -27,6 +27,11 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.288 – Funde aus dem Gesamttest
+- **Schmelzofen:** Kommt 45 Sekunden kein Erz dazu, schmilzt er auch kleine Mengen ab 10 kg. Vorher blieben zum Beispiel 60 kg für immer liegen. Die Anzeige sagt, wann es losgeht
+- **Aufträge:** Keine unmöglichen Mengen mehr (zum Beispiel 31 t Raseneisenerz oder 16 t Bleibarren). Erze und Edelsteine richten sich danach, was du davon verkaufst, Barren wollen nur die Großkunden
+- **Graben:** Ist die Stelle zu weit weg, steht das jetzt unter dem Fadenkreuz. Vorher passierte einfach nichts
+
 ### 0.5.287 – Balancing: Meisterstufen, Belohnungen, Strom, Industriebohrer
 - **Meisterstufen:** Kraft, Ausdauer, Handel und Grabtempo lassen sich nach der letzten Stufe noch zehnmal ausbauen, teuer und mit kleinem Bonus
 - **Ziele im Mittelteil** (Strom bis Steinbrecher) zahlen deutlich mehr, zum Beispiel 80 m Tiefe 4.000 statt 800 €

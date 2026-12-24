@@ -52,7 +52,7 @@ export function newState(seed, name) {
     skills: { kraft: 0, ausdauer: 0, tragkraft: 0, laufen: 0, handel: 0, grabtempo: 0, zaehigkeit: 0, erzgespuer: 0, technik: 0, geologe: 0 },
     carry: {}, stamina: 100, health: 100,
     digs: [], shafts: [], stats: { dugKg: 0, soldKg: 0, earned: 0, maxDepth: 0, beltPit: 0, beltKg: 0 },
-    tutorial: { enabled: true, step: 0 }, goal: 0, goalVer: 8, bore: { stage: 0, stock: {} }, big: { offers: [], job: null, next: 0, done: 0 }, mech: 0, run: newRun(), earnDays: [], earnBase: null, soldDays: [], soldBase: null, goalDone: [], heads: 1, coalKg: 0,
+    tutorial: { enabled: true, step: 0 }, goal: 0, goalVer: 8, bore: { stage: 0, stock: {} }, big: { offers: [], job: null, next: 0, done: 0 }, mech: 0, run: newRun(), earnDays: [], earnBase: null, soldDays: [], soldBase: null, matNow: {}, matDays: [], goalDone: [], heads: 1, coalKg: 0,
     pos: null, yaw: 0, created: Date.now(),
     meta: { shards: 0, runs: 1, perks: {}, best: { depth: 0, earned: 0 }, ach: {}, finds: {}, wert: {} },   // survives a restart with bonus
     bays: {}, bayMats: [...BAY_START], orders: [], orderDay: 0, nextOrder: 1, known: {},   // known: building pieces ever owned
@@ -642,6 +642,7 @@ export class Game {
   // ---- sales log (income rate) and trader orders ----
   recordSale(m, kg, euro, auto) {
     bayAdd(this.s, m, kg); if (auto) { this.pitT = this.clock || 0; this.pitMat = m; } // heaps in the buyer's hall
+    { const N = this.s.matNow || (this.s.matNow = {}); N[m] = r3((N[m] || 0) + kg); } // sold today, per material (size of orders, 0.5.288)
     const J = bigSale(this.s, m, kg);
     if (J) { this.s.money = Math.round((this.s.money + J.bonus) * 100) / 100; this.s.stats.earned = Math.round((this.s.stats.earned + J.bonus) * 100) / 100; this.emit({ type: 'bigDone', job: J }); }
     if (!this.sales) this.sales = [];
@@ -674,7 +675,7 @@ export class Game {
     if (s.orderDay === s.day || s.day < 2) return;
     s.orderDay = s.day;
     // what can be ordered: materials you have found and that are worth something
-    const found = Object.keys(s.stats.found || {}).filter((m) => MATERIALS[m] && MATERIALS[m].price > 0.3 && !['erde', 'schotter', 'grundgestein'].includes(m));
+    const found = Object.keys(s.stats.found || {}).filter((m) => MATERIALS[m] && MATERIALS[m].price > 0.3 && !['erde', 'schotter', 'grundgestein'].includes(m) && !BARS.has(m)); // (bars are for the big orders)
     if (!found.length) return;
     // (0.5.286: what the last two days brought, not the average since day 1 – that lagged far behind a growing mine)
     const mean = (L, all) => (L && L.length ? L.reduce((a, b) => a + b, 0) / L.length : (all || 0) / Math.max(1, s.day - 1));
@@ -685,7 +686,10 @@ export class Game {
       if (s.orders.some((o) => o.mat === m)) { if (found.length <= s.orders.length) break; continue; }
       // worth about a third of a day's income, but never more kilos than you sell in ~half a day
       const dailyKg = Math.max(80, mean(s.soldDays, s.stats.soldKg));
-      const kg = Math.max(10, Math.round(Math.min(daily * (0.25 + Math.random() * 0.35) / MATERIALS[m].price, dailyKg * 0.5) / 5) * 5);
+      // ores, coal and gems: about what you sell of them in a day – 31 t of an ore that lies in small nests was impossible (0.5.288)
+      const own = Math.max(0, ...(s.matDays || []).map((q) => q[m] || 0), (s.matNow || {})[m] || 0), host = m === 'lehm' || m === 'sand' || m === 'kies' || BULK.has(m);
+      const most = host ? dailyKg * 0.5 : own > 0 ? own * (0.8 + Math.random() * 0.8) : 60;
+      const kg = Math.max(10, Math.round(Math.min(daily * (0.25 + Math.random() * 0.35) / MATERIALS[m].price, most) / 5) * 5);
       const reward = Math.round(kg * MATERIALS[m].price * 0.5 / 10) * 10 + 20;
       s.orders.push({ id: s.nextOrder++, mat: m, kg, done: 0, reward, until: s.day + 2 + Math.floor(Math.random() * 3) });
       added++;
@@ -710,7 +714,7 @@ export class Game {
 
   // what the last two days brought (size of the bonus of big orders), wages
   dayEnd() { const s = this.s, e = s.stats.earned || 0; if (s.earnBase !== null) s.earnDays = [...(s.earnDays || []), Math.max(0, e - s.earnBase)].slice(-2); s.earnBase = e;
-    const k = s.stats.soldKg || 0; if (s.soldBase != null) s.soldDays = [...(s.soldDays || []), Math.max(0, k - s.soldBase)].slice(-2); s.soldBase = k; mechPay(s, (q) => this.emit(q)); }
+    const k = s.stats.soldKg || 0; if (s.soldBase != null) s.soldDays = [...(s.soldDays || []), Math.max(0, k - s.soldBase)].slice(-2); s.soldBase = k; s.matDays = [...(s.matDays || []), s.matNow || {}].slice(-2); s.matNow = {}; mechPay(s, (q) => this.emit(q)); }
   dispatch(cmd) {
     const r = this._dispatch(cmd);
     if (r && r.ok && ['dumpInto', 'eimerFill', 'pourCont', 'refuel'].includes(cmd.type) && !cmd.take) this.turnBucket(false);

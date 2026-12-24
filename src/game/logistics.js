@@ -8,7 +8,7 @@ import { pointAt as railPoint, pieceLen as railLen, isTrack } from './rails.js';
 import { DEMAND, NODE_TYPES } from './power.js';
 import { isSrad, sradSpec, sradRate, sradOut } from './srad.js';
 
-export const LOGI = { splitWait: 50,
+export const LOGI = { splitWait: 50, ofenWait: 45,
   hopperCap: 400, beltCap: 30, sieveCap: 100, pitCap: 5000, tbmCap: 600, becherCap: 200,
   beltSpeed: 1.2,   // m/s the rubber runs: that long material really travels (0.5.232), the same as what is seen (bandfluss.js)
   mul: 1,           // belt motors of the running game (set every tick): a stronger belt also carries a thicker layer
@@ -345,6 +345,8 @@ export class Logistics {
       for (const m in p.load) if (SMELT[m] && p.load[m] >= M.charge && p.load[m] > bk) { best = m; bk = p.load[m]; }
       // the buffer is almost full and no ore has a full charge: melt the biggest heap anyway (min. 10 kg), so nothing jams
       if (!best && sum(p.load) >= M.cap * 0.95) for (const m in p.load) if (SMELT[m] && p.load[m] >= 10 && p.load[m] > bk) { best = m; bk = p.load[m]; }
+      // 0.5.288: no full charge comes together for a while: it melts what is there (min. 10 kg, takes accordingly less time)
+      if (best) p.ruht = 0; else { let k = null; for (const m in p.load) if (SMELT[m] && p.load[m] >= 10 && (!k || p.load[m] > p.load[k])) k = m; p.ruht = k ? (p.ruht || 0) + dt : 0; if (p.ruht >= LOGI.ofenWait) { best = k; p.ruht = 0; } }
       if (!best) { p.st = undefined; return; } // (nothing to melt: it asks for no power)
       const amt = Math.min(p.load[best], M.charge);
       p.load[best] = r3(p.load[best] - amt); if (p.load[best] <= 0.0005) delete p.load[best];

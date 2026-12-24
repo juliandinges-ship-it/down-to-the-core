@@ -58,7 +58,7 @@ export function hintFor(game, logi, p, de) {
     const left = Math.max(0, Math.ceil(p.melt.left)); return { txt: `${de ? 'schmilzt' : 'melting'} ${matName(p.melt.m, de)} · ${de ? 'noch' : ''} ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} min${de ? '' : ' left'}`.replace('  ', ' ') + noOut, bad: !!noOut };
   }
   let best = null; for (const m in load) if (SMELT[m] && (!best || load[m] > load[best])) best = m;
-  return { txt: (best ? (de ? `wartet auf Erz: ${num(load[best], de)} / ${M.charge} kg ${matName(best, de)}` : `waiting for ore: ${num(load[best], de)} / ${M.charge} kg ${matName(best, de)}`) : de ? `wartet auf Erz: braucht ${M.charge} kg von einer Sorte` : `waiting for ore: needs ${M.charge} kg of one kind`) + noOut, bad: !!noOut };
+  return { txt: (best ? (de ? `wartet auf Erz: ${num(load[best], de)} / ${M.charge} kg ${matName(best, de)}${p.ruht > 5 ? `, sonst geht es in ${Math.max(1, Math.ceil(LOGI.ofenWait - p.ruht))} s los` : ''}` : `waiting for ore: ${num(load[best], de)} / ${M.charge} kg ${matName(best, de)}${p.ruht > 5 ? `, else it starts in ${Math.max(1, Math.ceil(LOGI.ofenWait - p.ruht))} s` : ''}`) : de ? `wartet auf Erz: braucht ${M.charge} kg von einer Sorte` : `waiting for ore: needs ${M.charge} kg of one kind`) + noOut, bad: !!noOut };
 }
 
 // ---- lift menu: is this level dangerous as things are? ----

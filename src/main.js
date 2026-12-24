@@ -1093,7 +1093,7 @@ async function buildGame(state) {
       }
     } else {
       marker.isVisible = false;
-      ui.target(aim && !aim.inReach && aim.dist < 6 ? '' : '', null);
+      ui.target(playing && input.mouseDown && aim && !aim.inReach && aim.dist < 8 && !builder.active ? (isDe() ? 'Zu weit weg – geh näher heran' : 'Too far away – step closer') : '', null); // (0.5.288: said nothing at all before)
     }
     terrain.update(performance.now() - carveT < 4000 && performance.now() - digT > 600 ? 2 : 6); // (an excavator at work: fewer pieces per frame, so nothing stutters)
 
