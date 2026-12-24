@@ -452,7 +452,11 @@ async function buildGame(state) {
     if (ev.type === 'tbm' && ev.core) ui.toast(t('tbmCore'), 'good');
     if (ev.type === 'tbm' && ev.head) ui.toast(t('tbmHead'), 'bad');
     if (ev.type === 'tbm' && ev.worn) ui.toast(settings.lang === 'en' ? 'Boring machine: head worn, it bores at half speed. Repair it with bars.' : 'Bohrmaschine: Bohrkopf abgenutzt, sie bohrt nur noch halb so schnell. Mit Barren reparieren.', 'bad');
-    if (ev.type === 'boreFixed') { const en = settings.lang === 'en'; ui.toast(ev.again ? (en ? `Repaired, but a crack is left: next repair at about ${Math.round(ev.at / 10) * 10} m` : `Repariert, aber ein Riss ist geblieben: nächste Reparatur bei etwa ${Math.round(ev.at / 10) * 10} m`) : en ? 'Head repaired, it lasts to the next layer' : 'Bohrkopf repariert, er hält bis zur nächsten Schicht', ev.again ? 'bad' : 'good'); sfx.click(); }
+    if (ev.type === 'big') { const en = settings.lang === 'en', key = K('inventory'); ui.toast(ev.what === 'late' ? (en ? 'The time for your big order is up' : 'Die Zeit für deinen Großauftrag ist um') : en ? `New big orders: choose one in the overview (${key})` : `Neue Großaufträge: Such dir in der Betriebsübersicht (${key}) einen aus`, ev.what === 'late' ? 'bad' : 'good', 6000); }
+    if (ev.type === 'bigDone') { ui.toast(`${settings.lang === 'en' ? 'Big order fulfilled' : 'Großauftrag erfüllt'} · +${eur(ev.job.bonus)}`, 'good', 6000); sfx.coins(); }
+    if (ev.type === 'mechMiss') ui.toast(`${settings.lang === 'en' ? 'Mechanic: missing in the silos' : 'Mechaniker: In den Silos fehlen'} ${Object.keys(ev.miss).map((m) => `${fmtKg(ev.miss[m])} ${tn(MATERIALS[m].name)}`).join(', ')}`, 'bad', 6000);
+    if (ev.type === 'mechGone') ui.toast(settings.lang === 'en' ? 'Not enough money for the wage: the mechanic has left' : 'Kein Geld für den Lohn: Der Mechaniker ist gegangen', 'bad', 6000);
+    if (ev.type === 'boreFixed') { const en = settings.lang === 'en'; ui.toast((ev.mech ? (en ? 'Mechanic: ' : 'Mechaniker: ') : '') + (ev.again ? (en ? `Repaired, but a crack is left: next repair at about ${Math.round(ev.at / 10) * 10} m` : `Repariert, aber ein Riss ist geblieben: nächste Reparatur bei etwa ${Math.round(ev.at / 10) * 10} m`) : en ? 'Head repaired, it lasts to the next layer' : 'Bohrkopf repariert, er hält bis zur nächsten Schicht'), ev.again ? 'bad' : 'good'); sfx.click(); }
     if (ev.type === 'boreStage') { ui.toast(settings.lang === 'en' ? `Extension fitted: ${ev.S.en}` : `Ausbau fertig: ${ev.S.de}`, 'good'); sfx.sell ? sfx.sell() : sfx.click(); }
     if (ev.type === 'tbm' && ev.done) ui.toast(t('tbmDone'), 'good');
     if (ev.type === 'sole') ui.toast(`${t('soleDone')}: ${ev.d} m`, 'good');
@@ -1360,6 +1364,7 @@ async function buildGame(state) {
       if ((s.stats.maxDepth || 0) >= 250) wantTip('gefahren');
       if ((s.stats.maxDepth || 0) >= 1000) wantTip('neustart');
       if (s.orders && s.orders.length) wantTip('auftraege');
+      if (s.big && (s.big.offers.length || s.big.job)) wantTip('grossauftrag');
       if (s.day >= 3) wantTip('uebersicht');
       if ((s.skills.geologe || 0) > 0) wantTip('geologe');
       flushTips();

@@ -8,6 +8,8 @@ import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, beltMetr
 import { LAYOUT } from '../world/generator.js';
 import { syncSlots, firstSlots, slotOfTool, slotOfCont, freeSlot, familyOf, isBucket, SLOTS } from './inventar.js';
 import { STAGES, UNLOCK_DEPTH, barsLeft, stageStops, firstBore, WEAR, wearIn, headLeft, canFix, fixLeft, repair } from './ausbau.js';
+import { bigTick, takeBig, dropBig, bigSale } from './gross.js';
+import { MECH, mechTick, mechPay } from './mechaniker.js';
 import { PERKS, shardsFor, isUpgradeGear, afterOk, boreDepth, COAL_SACK, itemPrice, sellBack, rises } from '../data/catalog.js';
 import { ACHIEVEMENTS } from '../data/achievements.js';
 import { WERT, WERT_RATE, FINDS, FIND_RATE, RARITY, findById } from '../data/fundstuecke.js';
@@ -49,7 +51,7 @@ export function newState(seed, name) {
     skills: { kraft: 0, ausdauer: 0, tragkraft: 0, laufen: 0, handel: 0, grabtempo: 0, zaehigkeit: 0, erzgespuer: 0, technik: 0, geologe: 0 },
     carry: {}, stamina: 100, health: 100,
     digs: [], shafts: [], stats: { dugKg: 0, soldKg: 0, earned: 0, maxDepth: 0, beltPit: 0, beltKg: 0 },
-    tutorial: { enabled: true, step: 0 }, goal: 0, goalVer: 7, bore: { stage: 0, stock: {} }, goalDone: [], heads: 1, coalKg: 0,
+    tutorial: { enabled: true, step: 0 }, goal: 0, goalVer: 7, bore: { stage: 0, stock: {} }, big: { offers: [], job: null, next: 0, done: 0 }, mech: 0, earnDays: [], earnBase: null, goalDone: [], heads: 1, coalKg: 0,
     pos: null, yaw: 0, created: Date.now(),
     meta: { shards: 0, runs: 1, perks: {}, best: { depth: 0, earned: 0 }, ach: {}, finds: {}, wert: {} },   // survives a restart with bonus
     bays: {}, bayMats: [...BAY_START], orders: [], orderDay: 0, nextOrder: 1, known: {},   // known: building pieces ever owned
@@ -75,7 +77,7 @@ export function buyPerk(draft, id) {
 }
 export function prestigeState(old, draft = prestigeDraft(old)) {
   const n = newState((Math.random() * 2 ** 31) >>> 0, old.name);
-  n.meta = { shards: draft.shards, runs: draft.runs, perks: { ...draft.perks }, best: draft.best, ach: { ...(draft.ach || old.meta?.ach || {}) }, finds: JSON.parse(JSON.stringify(draft.finds || old.meta?.finds || {})), wert: { ...(draft.wert || old.meta?.wert || {}) } };
+  n.meta = { cond: [...(draft.cond || [])], shards: draft.shards, runs: draft.runs, perks: { ...draft.perks }, best: draft.best, ach: { ...(draft.ach || old.meta?.ach || {}) }, finds: JSON.parse(JSON.stringify(draft.finds || old.meta?.finds || {})), wert: { ...(draft.wert || old.meta?.wert || {}) } };
   applyPerks(n);
   n.tutorial.enabled = false;
   return n;
@@ -306,7 +308,7 @@ export class Game {
     const free = tg.cap - this.loadOf(tg.load);
     if (free <= 0.0005) return this.fail('full');
     if (t.power) { this.toolUseT = 0.7; if (!this.powerUse('tool', cmd.px ?? h.x, cmd.py ?? h.y, cmd.pz ?? h.z, t.kw || 5)) return this.fail(this.power.fail); } // the vacuum needs power
-    const per = t.kg * LOOSE.scoopKg * (1 + 0.12 * s.skills.kraft) * (1 + 0.05 * this.perk('bergmann')) * (1 + TOOL_UP.kgPer * this.toolLvl(t.id));
+    const per = t.kg * LOOSE.scoopKg * (1 + 0.12 * s.skills.kraft) * (1 + 0.05 * this.perk('bergmann')) * (this.cond('gestein') ? 0.8 : 1) * (1 + TOOL_UP.kgPer * this.toolLvl(t.id));
     const mat = heapDominant(h.load);
     const got = takeFromHeap(s, h.id, Math.min(free, per));
     if (got.kg <= 0) return this.fail('nothing');
@@ -354,7 +356,7 @@ export class Game {
   beltMulOf() { return [1, 2, 4, 8][this.beltLevel()]; }
   tbmTick(dt) {
     this.shaftParts();
-    const s = this.s;
+    const s = this.s; if (s.mech) mechTick(s, dt, (e) => this.emit(e));
     for (const p of s.placed) {
       if (p.t !== 'tbm') continue;
       if (!p.load) p.load = {};
@@ -373,7 +375,7 @@ export class Game {
       const g = this.powerUse(p, p.ox ?? p.x, p.oy ?? p.y, p.oz ?? p.z, DEMAND.tbm);
       if (!g) { p.state = this.power.fail; continue; }
       p.state = 'run';
-      p.acc = (p.acc || 0) + 0.35 * (worn ? WEAR.slowMul : 1) * dt;
+      p.acc = (p.acc || 0) + 0.35 * (worn ? WEAR.slowMul : 1) * (this.cond('gestein') ? 0.8 : 1) * dt;
       while (p.acc >= 0.3) {
         if (stageStops(s, sh, (p.oy ?? p.y) - p.y) || headLeft(p, (p.oy ?? p.y) - p.y) <= 0.001) { p.acc = 0; break; }
         p.acc -= 0.3;
@@ -539,7 +541,7 @@ export class Game {
     // pumps and fans draw power all the time; each remembers whether it got some (p.pw)
     for (const p of s.placed) if (p.t === 'pumpe' || p.t === 'luefter') { p.pw = !!this.powerUse(p, p.x, p.y, p.z, DEMAND[p.t]); if (p.pw) delete p.pf; else p.pf = this.power ? this.power.fail : 'noPower'; }
     const pumps = s.placed.filter((p) => p.t === 'pumpe' && p.pw);
-    const inflow = deep > 250 ? 0.3 * (1 + (deep - 250) / 750) : 0; // m per minute
+    const wet = this.cond('wasser'), wd = wet ? 100 : 250, inflow = deep > wd ? 0.3 * (1 + (deep - wd) / 750) * (wet ? 1.5 : 1) : 0; // m per minute
     H.water = Math.max(0, Math.min(30, H.water + (inflow - pumps.length * 0.8) * dt / 60));
     const waterY = (s.stats.minY ?? -1e9) + H.water;
     const inWater = H.water > 0.05 ? waterY - py : -1;
@@ -547,7 +549,7 @@ export class Game {
     const fan = s.placed.some((p) => p.t === 'luefter' && Math.hypot(p.x - px, p.y - py, p.z - pz) < 40 && p.pw);
     if (depth > 450 && !fan) H.air = Math.max(0, H.air - dt * 0.012 * (1 + (depth - 450) / 600) * this.toughMul());
     else H.air = Math.min(1, H.air + dt * 0.12);
-    const temp = 15 + Math.max(0, depth) * 0.035;
+    const temp = 15 + Math.max(0, depth) * (this.cond('hitze') ? 0.0525 : 0.035);
     const limit = s.gear.includes('kuehl2') ? 999 : s.gear.includes('kuehl1') ? 75 : 45;
     let dmg = 0;
     if (inWater > 1.55) dmg += 9 * dt;            // head under water
@@ -632,6 +634,8 @@ export class Game {
   // ---- sales log (income rate) and trader orders ----
   recordSale(m, kg, euro, auto) {
     bayAdd(this.s, m, kg); if (auto) { this.pitT = this.clock || 0; this.pitMat = m; } // heaps in the buyer's hall
+    const J = bigSale(this.s, m, kg);
+    if (J) { this.s.money = Math.round((this.s.money + J.bonus) * 100) / 100; this.s.stats.earned = Math.round((this.s.stats.earned + J.bonus) * 100) / 100; this.emit({ type: 'bigDone', job: J }); }
     if (!this.sales) this.sales = [];
     this.sales.push([this.clock || 0, euro, auto ? 1 : 0]);
     while (this.sales.length && this.sales[0][0] < (this.clock || 0) - 900) this.sales.shift();
@@ -678,21 +682,24 @@ export class Game {
     }
     if (added) this.emit({ type: 'orders', n: added });
   }
+  cond(id) { const m = this.s.meta; return !!(m && m.cond && m.cond.includes(id)); }   // condition of this world (welten.js)
   perk(id) { return (this.s.meta && this.s.meta.perks && this.s.meta.perks[id]) || 0; }
   coalPrice() { return Math.max(COAL_SACK.price, Math.ceil(COAL_SACK.kg * COAL_SACK.over * this.sellPrice('kohle'))); } // one sack
-  sellPrice(matId) { return Math.round(MATERIALS[matId].price * this.priceFactor(matId) * (1 + 0.05 * this.perk('kontakte')) * 1000) / 1000; }
+  sellPrice(matId) { return Math.round(MATERIALS[matId].price * this.priceFactor(matId) * (1 + 0.05 * this.perk('kontakte')) * (this.cond('markt') ? 0.8 : 1) * 1000) / 1000; }
 
   tick(dt) {
     const s = this.s;
     const before = s.minute;
     s.minute += dt * DAY_MINUTES / REAL_SECONDS_PER_DAY;
     if (before < OPEN_TO - 60 && s.minute >= OPEN_TO - 60) this.emit({ type: 'closingSoon' }); // one in-game hour before the shop shuts
-    if (s.minute >= DAY_MINUTES) { s.minute -= DAY_MINUTES; s.day++; bayNight(s); this.emit({ type: 'newDay', day: s.day }); }
+    if (s.minute >= DAY_MINUTES) { s.minute -= DAY_MINUTES; s.day++; bayNight(s); this.dayEnd(); this.emit({ type: 'newDay', day: s.day }); }
     this.clock = (this.clock || 0) + dt;
-    if (this.orderT === undefined || (this.orderT -= dt) <= 0) { this.orderT = 5; this.orderTick(); }
+    if (this.orderT === undefined || (this.orderT -= dt) <= 0) { this.orderT = 5; this.orderTick(); const b = bigTick(s); if (b) this.emit({ type: 'big', what: b }); }
     this.digCooldown = Math.max(0, this.digCooldown - dt);
   }
 
+  // what the last two days brought (size of the bonus of big orders), wages
+  dayEnd() { const s = this.s, e = s.stats.earned || 0; if (s.earnBase !== null) s.earnDays = [...(s.earnDays || []), Math.max(0, e - s.earnBase)].slice(-2); s.earnBase = e; mechPay(s, (q) => this.emit(q)); }
   dispatch(cmd) {
     const r = this._dispatch(cmd);
     if (r && r.ok && ['dumpInto', 'eimerFill', 'pourCont', 'refuel'].includes(cmd.type) && !cmd.take) this.turnBucket(false);
@@ -724,7 +731,7 @@ export class Game {
         if (loosen) {
           if (this.holdingBarrow()) return this.fail('barrowHands');
           const f = looseFactor(t.hard, M.hardness);   // a jackhammer in soft rock takes off more than a pickaxe at its limit
-          kg = r3(t.kg * f * (1 + 0.12 * s.skills.kraft) * (1 + 0.05 * this.perk('bergmann')) * (1 + TOOL_UP.kgPer * this.toolLvl(t.id)) * sense);
+          kg = r3(t.kg * f * (1 + 0.12 * s.skills.kraft) * (1 + 0.05 * this.perk('bergmann')) * (this.cond('gestein') ? 0.8 : 1) * (1 + TOOL_UP.kgPer * this.toolLvl(t.id)) * sense);
           amount = t.depth * Math.min(LOOSE.hole, Math.sqrt(f / LOOSE.base));
         } else {
           this.turnBucket(true);
@@ -733,8 +740,8 @@ export class Game {
           const free = tg.cap - this.loadOf(tg.load);
           if (free <= 0.0005) return this.fail('full');
           const hf = M.hardness === 1 ? 1 : 0.7;
-          kg = r3(Math.min(free, t.kg * hf * (1 + 0.12 * s.skills.kraft) * (1 + 0.05 * this.perk('bergmann')) * (1 + TOOL_UP.kgPer * this.toolLvl(t.id)) * sense));
-          amount = t.depth * Math.min(1, kg / (t.kg * hf * (1 + 0.12 * s.skills.kraft) * (1 + 0.05 * this.perk('bergmann')) * (1 + TOOL_UP.kgPer * this.toolLvl(t.id))));
+          kg = r3(Math.min(free, t.kg * hf * (1 + 0.12 * s.skills.kraft) * (1 + 0.05 * this.perk('bergmann')) * (this.cond('gestein') ? 0.8 : 1) * (1 + TOOL_UP.kgPer * this.toolLvl(t.id)) * sense));
+          amount = t.depth * Math.min(1, kg / (t.kg * hf * (1 + 0.12 * s.skills.kraft) * (1 + 0.05 * this.perk('bergmann')) * (this.cond('gestein') ? 0.8 : 1) * (1 + TOOL_UP.kgPer * this.toolLvl(t.id))));
         }
         // hole per strike (0.5.90: bigger – the yield in kg stays the same, you just get down faster)
         const R = r3(t.radius * DIG_SIZE.radius), A = amount * DIG_SIZE.depth * (M.hardness === 3 ? 0.8 : 1);
@@ -1145,6 +1152,13 @@ export class Game {
         const kg = this.giveBars(fixLeft(p), p.fix || (p.fix = {}), cmd.gift); if (kg <= 0) return this.fail('noBars');
         let fixed = false, again = false; if (!Object.keys(fixLeft(p)).length) { fixed = true; again = repair(p, d); p.wornTold = false; this.emit({ type: 'boreFixed', again, at: p.srv.at }); }
         return { ok: true, kg: r3(kg), fixed, again };
+      }
+      case 'bigTake': return takeBig(s, cmd.i) ? { ok: true } : this.fail('invalid');
+      case 'bigDrop': return dropBig(s) ? { ok: true } : this.fail('invalid');
+      case 'mech': { // hire (first day paid at once) or let go
+        if (s.mech) { s.mech = 0; return { ok: true, on: false }; }
+        if (s.money < MECH.wage) return this.fail('money');
+        s.money = Math.round((s.money - MECH.wage) * 100) / 100; s.mech = 1; return { ok: true, on: true };
       }
       case 'tbmToggle': {
         const p = s.placed[cmd.index]; if (!p || p.t !== 'tbm') return this.fail('invalid');

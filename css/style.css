@@ -277,3 +277,4 @@ select, select option { background-color: #1b2128; color: #e6edf3; } select { co
 .bore { margin-top: 10px; padding: 8px 12px; border-left: 3px solid var(--acc, #f0a23c); background: rgba(255,255,255,.04); }
 .bore p { margin: 3px 0; font-size: 13.5px; } .bore .ok { color: #7fd18b; } .bore .no { color: #ffb0a0; } .bore small { color: var(--mut); }
 .bore.two { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; } .bore.two .bh, .bore.two .menubtns { grid-column: 1 / -1; } .bore .menubtns { margin: 6px 0 2px; }
+.order.bigo { display: block; } .bigsec .orders { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; } .bigo .st { margin: 3px 0; } .bigo .buy { margin-top: 6px; } /* big orders (0.5.282) */

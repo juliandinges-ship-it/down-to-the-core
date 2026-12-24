@@ -27,6 +27,11 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.282 – Endgame: Großaufträge, Mechaniker und Bedingungen für den Neustart
+- **Großaufträge:** Ab 150 m Tiefe stehen in der Betriebsübersicht zwei Angebote zur Wahl, ein kleines (3 Tage) und ein großes (5 Tage). Gefragt sind Metallbarren, tiefer auch Edelsteine. Nach dem Annehmen zählt alles, was verkauft wird. Der Bonus wächst mit den Einnahmen der letzten zwei Tage, dazu gibt es Kernsplitter für den nächsten Neustart. Verpasste Aufträge kosten nichts
+- **Mechaniker:** im Menü der Bohrmaschine für 10.000 € je Tag. Er repariert die Bohrköpfe rechtzeitig mit Barren aus den Silos und meldet, was fehlt. Die Ausbauten an den Schichtgrenzen bleiben deine Sache
+- **Neustart-Bonus:** vier freiwillige Bedingungen für die nächste Welt (Nasse Erde, Heißer Boden, Zähes Gestein, Schwacher Markt), zusammen bis zu 85 % mehr Kernsplitter
+
 ### 0.5.281 – Bohrkopf nutzt sich ab, tiefer braucht es mehrere Metalle
 - **Verschleiß:** In jeder Schicht unter 150 m muss der Bohrkopf der Tunnelbohrmaschine einmal mit Barren repariert werden. Unter 30 % bohrt sie halb so schnell, bei 0 % bleibt sie stehen
 - **Kleines Risiko für einen zweiten Schaden** in derselben Schicht: 8 % bei früher Reparatur, 18 % unter 30 %, 35 % nach dem Stillstand. Er kostet die Hälfte, einen dritten gibt es nicht

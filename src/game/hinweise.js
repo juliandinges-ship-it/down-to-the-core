@@ -47,7 +47,7 @@ export function hintFor(game, logi, p, de) {
   if (p.t === 'pumpe' || p.t === 'luefter') {
     if (p.pw === false) return { txt: powerWhy(game, p, kw, de), bad: true };
     if (p.t === 'luefter') return { txt: de ? 'läuft, frische Luft im Umkreis von 40 m' : 'running, fresh air within 40 m', bad: false };
-    const deep = (game.s.stats.maxDepth || 0) > 250;
+    const deep = (game.s.stats.maxDepth || 0) > (game.cond && game.cond('wasser') ? 100 : 250);
     return { txt: deep ? (de ? `läuft, pumpt 0,8 m pro Minute ab · Wasserstand ${num((game.s.haz || {}).water || 0, de, 1)} m` : `running, pumps 0.8 m a minute · water level ${num((game.s.haz || {}).water || 0, de, 1)} m`) : de ? 'läuft, gebraucht wird sie erst ab 250 m Tiefe' : 'running, only needed from 250 m depth', bad: false };
   }
   const M = OFEN[p.t]; if (!M) return null;
@@ -65,7 +65,7 @@ export function hintFor(game, logi, p, de) {
 export function soleWarn(game, sh, d, de) {
   const s = game.s, out = [], y = sh.top - d;
   if (d > 450 && !s.placed.some((p) => p.t === 'luefter' && p.pw && Math.hypot(p.x - sh.x, p.y - y, p.z - sh.z) < 38)) out.push(de ? 'Grubenlüfter nötig' : 'mine fan needed');
-  if (15 + d * 0.035 > (s.gear.includes('kuehl2') ? 999 : s.gear.includes('kuehl1') ? 75 : 45)) out.push(s.gear.includes('kuehl1') ? (de ? 'Hitzeschutzanzug nötig' : 'heat suit needed') : de ? 'Kühlweste nötig' : 'cooling vest needed');
+  if (15 + d * (((s.meta || {}).cond || []).includes('hitze') ? 0.0525 : 0.035) > (s.gear.includes('kuehl2') ? 999 : s.gear.includes('kuehl1') ? 75 : 45)) out.push(s.gear.includes('kuehl1') ? (de ? 'Hitzeschutzanzug nötig' : 'heat suit needed') : de ? 'Kühlweste nötig' : 'cooling vest needed');
   if ((s.haz || {}).water > 0.05 && (s.stats.minY ?? -1e9) + s.haz.water > y + 0.5) out.push(de ? 'steht unter Wasser' : 'flooded');
   return out.join(', ');
 }

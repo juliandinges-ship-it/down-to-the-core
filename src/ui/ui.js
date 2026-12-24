@@ -9,6 +9,9 @@ import { VERSION } from '../version.js';
 import { itemPrice, sellBack, rises, ownedCount, RISE, boreDepth, nextHead, COAL_SACK, afterOk, TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, BUILD_GROUPS, isUpgradeGear, skillPrice, TOOL_UP, toolUpPrice, LOOSE, PERKS, PRESTIGE_DEPTH, REGIONS, CORE_DEPTH, coreProgress } from '../data/catalog.js';
 import { sradSpec, sradRate, SR, planOf, pitDepth } from '../game/srad.js';
 import { prestigeDraft, buyPerk, tbmUnlocked } from '../game/game.js';
+import { CLIENTS } from '../game/gross.js';
+import { MECH } from '../game/mechaniker.js';
+import { WORLDS, worldPlus } from '../data/welten.js';
 import { STAGES, BAR_FROM, nextStage, barsLeft, stageNeeds, borderAt, headLeft, canFix, fixLeft, fixBars, fixRisk, WEAR } from '../game/ausbau.js';
 import { BINDING_ORDER, PAD_ORDER, PAD_BUTTONS } from '../core/input.js';
 
@@ -540,6 +543,22 @@ export class UI {
         <div class="pbar"><i style="width:${pct}%"></i></div><div class="st">${fmtKgUi(o.done)} / ${fmtKgUi(o.kg)} · ${de ? 'Bonus' : 'bonus'} <b>${eur(o.reward)}</b> ${de ? 'zusätzlich zum Verkaufspreis' : 'on top of the sale price'}</div></div></div>`;
     }).join('')}</div>`;
   }
+  // big orders (0.5.282): two offers to choose from, or the one that is running
+  bigBox(game) {
+    const de = getLang() === 'de', B = game.s.big, d = h('div', 'ovsec bigsec'), day = (n) => (de ? `${n} Tag${n === 1 ? '' : 'e'}` : `${n} day${n === 1 ? '' : 's'}`), J = B.job;
+    d.innerHTML = `<h3>${de ? 'Großaufträge' : 'Big orders'}</h3>`;
+    const card = (o, run) => { const c = h('div', 'order bigo'), left = run ? o.until - game.s.day : 0;
+      c.innerHTML = `<div class="info"><div class="nm">${CLIENTS[o.who][de ? 0 : 1]} <span class="lvl">${run ? (left <= 0 ? (de ? 'heute letzter Tag' : 'last day today') : (de ? 'noch ' : '') + day(left) + (de ? '' : ' left')) : `${de ? 'Zeit' : 'time'}: ${day(o.days)}`}</span></div>
+        ${o.items.map((q) => `<div class="st">${run ? `${fmtKgUi(q.done)} / ` : ''}${fmtKgUi(q.kg)} ${tn(MATERIALS[q.m].name)}${run && q.done >= q.kg ? ' ✓' : ''}</div>${run ? `<div class="pbar"><i style="width:${Math.round(q.done / q.kg * 100)}%"></i></div>` : ''}`).join('')}
+        <div class="st">${de ? 'Bonus' : 'Bonus'} <b>${eur(o.bonus)}</b> ${de ? 'zusätzlich zum Verkaufspreis' : 'on top of the sale price'} · +${o.shards} ◆ ${de ? 'beim nächsten Neustart' : 'at the next restart'}</div></div>`;
+      return c; };
+    const wrap = h('div', 'orders');
+    if (J) { const c = card(J, true), x = h('button', 'buy ghost', this._bigDrop ? (de ? 'Wirklich abgeben?' : 'Really give it up?') : (de ? 'Auftrag abgeben' : 'Give it up')); x.onclick = () => { if (!this._bigDrop) this._bigDrop = true; else { this._bigDrop = false; game.dispatch({ type: 'bigDrop' }); } this.refresh(); }; c.firstElementChild.appendChild(x); wrap.appendChild(c); }
+    else B.offers.forEach((o, i) => { const c = card(o, false), x = h('button', 'buy', de ? 'Annehmen' : 'Accept'); x.onclick = () => { this._bigDrop = false; game.dispatch({ type: 'bigTake', i }); this.refresh(); }; c.firstElementChild.appendChild(x); wrap.appendChild(c); });
+    if (J || B.offers.length) { d.appendChild(wrap); d.appendChild(h('p', 'st', J ? (de ? 'Alles, was du jetzt verkaufst, zählt mit – an der Waage und in der Annahme.' : 'Everything you sell now counts – at the scale and in the drop pit.') : (de ? 'Such dir einen aus. Es zählt, was du nach dem Annehmen verkaufst.' : 'Choose one. What you sell after accepting counts.'))); }
+    else d.appendChild(h('p', 'empty', (game.s.stats.maxDepth || 0) < 150 ? (de ? 'Ab 150 m Tiefe wollen große Kunden Barren von dir.' : 'From 150 m depth big customers want bars from you.') : (de ? 'Gerade keine – bald kommen neue.' : 'None right now – new ones soon.')));
+    return d;
+  }
   // operations overview (Tab)
   openOverview(game, data, onClose) {
     const de = getLang() === 'de';
@@ -549,6 +568,7 @@ export class UI {
       const sec = (title, html) => { const d = h('div', 'ovsec'); d.innerHTML = `<h3>${title}</h3>${html}`; b.appendChild(d); };
       sec(de ? 'Einnahmen' : 'Income', `<p><b>${eur(inc.perHour)}</b> ${de ? 'pro Stunde (letzte 10 Minuten)' : 'per hour (last 10 minutes)'} · ${de ? 'davon automatisch' : 'automatic'} ${Math.round(inc.autoShare * 100)} %</p>
         <p class="st">${de ? 'Insgesamt verdient' : 'Earned in total'} ${eur(st.earned)} · ${de ? 'verkauft' : 'sold'} ${nf(st.soldKg)} kg · ${de ? 'tiefster Punkt' : 'deepest point'} ${nf(st.maxDepth || 0)} m · ${de ? 'Aufträge erfüllt' : 'orders done'} ${st.orders || 0}</p>`);
+      b.appendChild(this.bigBox(game));
       sec(de ? 'Aufträge' : 'Orders', this.ordersHtml(game));
       sec(de ? 'Stromnetze' : 'Power grids', data.grids.length ? data.grids.map((g, i) => {
         const pct = g.cap > 0 ? Math.min(100, Math.round(g.used / g.cap * 100)) : 100;
@@ -690,6 +710,10 @@ export class UI {
         }
         b.appendChild(box);
       }
+      if (sh.top - p.y > 100 || s.mech) { // the mechanic (0.5.282)
+        const box = h('div', 'bore'), on = !!s.mech; box.appendChild(h('p', 'bh', `${de ? 'Mechaniker' : 'Mechanic'}: <b>${on ? (de ? 'eingestellt' : 'hired') : (de ? 'keiner' : 'none')}</b> · <small>${de ? `repariert alle Bohrköpfe rechtzeitig, mit Barren aus deinen Silos. ${m0(MECH.wage)} € je Tag` : `repairs all heads in time, with bars from your silos. ${m0(MECH.wage)} € a day`}</small>`));
+        const row = h('div', 'menubtns'), bt = h('button', on ? 'buy ghost' : 'buy', on ? (de ? 'Entlassen' : 'Let go') : (de ? 'Einstellen' : 'Hire')); bt.disabled = !on && s.money < MECH.wage; bt.onclick = () => { game.dispatch({ type: 'mech' }); this.refresh(); }; row.appendChild(bt); box.appendChild(row); b.appendChild(box);
+      }
       if (S0) {
         const nk = (v) => `${m0(Math.round(v * 10) / 10)}`, fitted = STAGES.indexOf(S0) < s.bore.stage, box = h('div', 'bore two');
         box.appendChild(h('p', 'bh', `${de ? 'Nächste Schichtgrenze' : 'Next layer'}: <b>${m0(S0.at)} m</b> · ${de ? 'Ausbau' : 'Extension'}: <b>${de ? S0.de : S0.en}</b>${fitted ? (de ? ' (eingebaut)' : ' (fitted)') : ''}`));
@@ -782,6 +806,8 @@ export class UI {
     this.openPanel('prestige', de ? 'Neustart-Bonus' : 'Restart with bonus', de
       ? `Durchgang ${(s.meta && s.meta.runs) || 1} · Neu beginnen in einer neuen Welt – Kernsplitter und Freischaltungen bleiben für immer.`
       : `Run ${(s.meta && s.meta.runs) || 1} · Start over in a new world – Kernsplitter and unlocks stay forever.`, (b) => {
+      const now = (s.meta && s.meta.cond) || [];
+      if (now.length) b.appendChild(h('p', 'hint', `${de ? 'Bedingungen dieser Welt' : 'Conditions of this world'}: <b>${WORLDS.filter((w) => now.includes(w.id)).map((w) => tn(w.name)).join(', ')}</b> (+${Math.round(worldPlus(now) * 100)} %)`));
       const head = h('div', 'settings');
       head.innerHTML = can
         ? `<p>${de ? 'Für diesen Durchgang bekommst du' : 'This run gives you'} <b>+${draft.gained} ${de ? 'Kernsplitter' : 'Kernsplitter'}</b> · ${de ? 'verfügbar' : 'available'}: <b>${draft.shards}</b></p>
@@ -800,6 +826,14 @@ export class UI {
         row.appendChild(btn); list.appendChild(row);
       }
       b.appendChild(list);
+      if (can) { // conditions of the next world (0.5.282)
+        draft.cond = draft.cond || [];
+        b.appendChild(h('p', 'hint', `<b>${de ? 'Bedingungen der nächsten Welt' : 'Conditions of the next world'}</b> · ${de ? 'freiwillig, auch mehrere. Dafür gibt es am Ende des Durchgangs mehr Kernsplitter' : 'optional, several at once. They bring more Kernsplitter at the end of the run'}: <b>+${Math.round(worldPlus(draft.cond) * 100)} %</b>`));
+        const wl = h('div', 'items');
+        for (const W of WORLDS) { const on = draft.cond.includes(W.id), row = h('div', 'item'); row.innerHTML = `<div class="ico">${{ wasser: '💧', hitze: '🔥', gestein: '⛏️', markt: '📉' }[W.id]}</div><div class="info"><div class="nm">${tn(W.name)}<span class="lvl">+${Math.round(W.plus * 100)} %</span></div><div class="st">${tn(W.desc)}</div></div><div></div>`;
+          const x = h('button', on ? 'buy' : 'buy ghost', on ? (de ? '✓ gewählt' : '✓ chosen') : (de ? 'Wählen' : 'Choose')); x.onclick = () => { draft.cond = on ? draft.cond.filter((q) => q !== W.id) : [...draft.cond, W.id]; confirm = false; this.refresh(); }; row.appendChild(x); wl.appendChild(row); }
+        b.appendChild(wl);
+      }
       const btns = h('div', 'menubtns');
       if (can) {
         const go = h('button', 'buy big' + (confirm ? ' danger' : ''), confirm ? (de ? 'Wirklich? Alles außer Splittern und Freischaltungen geht verloren' : 'Sure? Everything except shards and unlocks is lost') : (de ? 'Neu beginnen' : 'Start over'));

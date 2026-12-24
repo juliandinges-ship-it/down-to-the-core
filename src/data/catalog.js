@@ -1,6 +1,7 @@
 // Masterkatalog. `status`: 'aktiv' (in dieser Version spielbar) | 'geplant'.
 // Werte sind vorläufig und werden im Balancing angepasst.
 
+import { worldPlus } from './welten.js';
 // Materialien: price €/kg, hardness (Werkzeug-Härte nötig), color (Ladung/Haufen), region (Tiefe, s. REGIONS).
 const mat = (de, en, price, hardness, color) => ({ name: { de, en }, price, hardness, color, status: 'aktiv' });
 export const MATERIALS = {
@@ -337,7 +338,7 @@ export const PERKS = [
 export function shardsFor(s) {
   const st = s.stats || {};
   if ((st.maxDepth || 0) < PRESTIGE_DEPTH) return 0;
-  return Math.floor(10 * Math.sqrt((st.earned || 0) / 1e6) + ((st.maxDepth || 0) - PRESTIGE_DEPTH) / 100 + (st.coreSold || 0) / 10) + 5;
+  return Math.floor((Math.floor(10 * Math.sqrt((st.earned || 0) / 1e6) + ((st.maxDepth || 0) - PRESTIGE_DEPTH) / 100 + (st.coreSold || 0) / 10) + 5 + (st.bigShards || 0)) * (1 + worldPlus(s.meta && s.meta.cond)));   // big orders and hard worlds bring more (0.5.282)
 }
 // Werkzeug-Upgrades (0.5.109): je Stufe +10 % Abbaumenge und −5 % Pause; Preis 40 % des Werkzeugs, je Stufe ×1,6
 export const TOOL_UP = { max: 3, kgPer: 0.10, speedPer: 0.05, baseFrac: 0.4, mult: 1.6 };
