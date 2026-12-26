@@ -244,9 +244,9 @@ export const GOALS = [
   { id: 'sell1', reward: 3, check: (s) => s.stats.soldKg > 0,
     text: { de: 'Verkaufe deine Erde beim Rohstoffankauf im Osten: auf die Waage und {k:interact}.', en: 'Sell your soil at the raw material buyer in the east: onto the scale, then {k:interact}.' } },
   { id: 'upgrade1', reward: 4, check: (s) => s.tools.length > 1 || anyCont(s, (c) => c.id !== 'haende'),
-    text: { de: 'Kaufe im Minenbedarf deinen ersten Eimer (4 €) oder ein besseres Werkzeug.', en: 'Buy your first bucket (4 €) or a better tool at the mining supply.' } },
+    text: { de: 'Kauf im Minenbedarf einen Eimer (4 €) oder ein Werkzeug: ansehen, {k:interact}, Enter.', en: 'Buy a bucket (4 €) or a tool in the mining supply: look at it, {k:interact}, Enter.' } },
   { id: 'skill1', reward: 5, check: (s) => Object.values(s.skills || {}).some((v) => v > 0),
-    text: { de: 'Lerne im Minenbedarf eine Fähigkeit, zum Beispiel Kraft (5 €): So gräbst du mehr.', en: 'Learn a skill at the mining supply, for example Strength (5 €): you dig more.' } },
+    text: { de: 'Lerne am Computer im Minenbedarf eine Fähigkeit, zum Beispiel Kraft (5 €).', en: 'Learn a skill at the computer in the mining supply, for example Strength (5 €).' } },
   { id: 'bucket2', reward: 6, check: (s) => anyCont(s, (c) => c.id === 'eimer_gross' || c.id.startsWith('schubkarre')) || !!s.stats.beltPit,
     text: { de: 'Kaufe den großen Eimer (18 €): Er trägt 12 kg statt 5.', en: 'Buy the large bucket (18 €): it carries 12 kg instead of 5.' } },
   { id: 'trowel', reward: 10, check: (s) => s.tools.some((id) => ((TOOLS.find((x) => x.id === id) || {}).kg || 0) >= 4.8),
@@ -343,6 +343,11 @@ export function shardsFor(s) {
 // Werkzeug-Upgrades (0.5.109): je Stufe +10 % Abbaumenge und −5 % Pause; Preis 40 % des Werkzeugs, je Stufe ×1,6
 export const TOOL_UP = { max: 3, kgPer: 0.10, speedPer: 0.05, baseFrac: 0.4, mult: 1.6 };
 export const toolUpPrice = (t, lvl) => Math.round(Math.max(1, t.price * TOOL_UP.baseFrac) * Math.pow(TOOL_UP.mult, lvl) * 100) / 100;
+// 0.5.290: tools and containers can be sold back at the shop for half of what they cost (upgrades of the tool included)
+export const RESALE = 0.5;
+const half = (v) => Math.round(v * RESALE * 100) / 100;
+export function resaleTool(s, t) { let v = t.price; const n = (s.toolUp && s.toolUp[t.id]) || 0; for (let i = 0; i < n; i++) v += toolUpPrice(t, i); return half(v); }
+export const resaleCont = (c) => half(c.price);
 // beyond the normal levels some skills have master levels (0.5.287): dear, each worth only a part of a normal one
 export const skillPrice = (s, lvl) => (s.master && lvl >= s.max ? Math.round(s.master.base * Math.pow(s.master.mult, lvl - s.max) / 100) * 100 : Math.round(s.base * Math.pow(s.mult, lvl) * 100) / 100);
 export const skillMax = (s) => s.max + (s.master ? s.master.max : 0);

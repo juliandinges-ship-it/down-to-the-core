@@ -11,7 +11,7 @@ import { STAGES, UNLOCK_DEPTH, barsLeft, stageStops, firstBore, WEAR, wearIn, he
 import { newRun, firstRun, runTick } from './zeit.js';
 import { bigTick, takeBig, dropBig, bigSale } from './gross.js';
 import { MECH, mechTick, mechPay } from './mechaniker.js';
-import { PERKS, shardsFor, isUpgradeGear, afterOk, boreDepth, COAL_SACK, itemPrice, sellBack, rises } from '../data/catalog.js';
+import { resaleTool, resaleCont, PERKS, shardsFor, isUpgradeGear, afterOk, boreDepth, COAL_SACK, itemPrice, sellBack, rises } from '../data/catalog.js';
 import { ACHIEVEMENTS } from '../data/achievements.js';
 import { WERT, WERT_RATE, FINDS, FIND_RATE, RARITY, findById } from '../data/fundstuecke.js';
 import { Power, DEMAND, NODE_TYPES, sunAt } from './power.js';
@@ -829,15 +829,31 @@ export class Game {
           s.conts.push(c); if (up) { h.where = 'belt'; s.held = c.uid; } belt = true;
         } else {
           // 0.5.273: an empty smaller bucket in your hand makes room for the bigger one
+          // 0.5.290: a wheelbarrow bought in the shop waits in front of it (cmd.deliver), also with free hands
+          const out = it.barrow && cmd.deliver;
           const h = this.held(), swap = h && !this.isBarrow(h) && !it.barrow && this.capOf(h) < it.cap && this.loadOf(h.load) < 0.01;
           if (swap) { Object.assign(h, { where: 'world', x: cmd.deliver?.x ?? 0, y: cmd.deliver?.y ?? null, z: cmd.deliver?.z ?? 0, yaw: cmd.deliver?.yaw ?? 0 }); s.held = null; swapped = h.id; }
-          const c = { uid: s.nextUid++, id: it.id, where: s.held ? 'world' : 'hand', x: cmd.deliver?.x ?? 0, y: cmd.deliver?.y ?? null, z: cmd.deliver?.z ?? 0, yaw: cmd.deliver?.yaw ?? 0, load: {} };
-          s.conts.push(c); if (!s.held) s.held = c.uid;
+          const c = { uid: s.nextUid++, id: it.id, where: s.held || out ? 'world' : 'hand', x: cmd.deliver?.x ?? 0, y: cmd.deliver?.y ?? null, z: cmd.deliver?.z ?? 0, yaw: cmd.deliver?.yaw ?? 0, load: {} };
+          s.conts.push(c); if (!s.held && !out) s.held = c.uid;
         }
         syncSlots(s);
         this.tutorialCheck();
         this.emit({ type: 'bought', id: it.id });
         return { ok: true, swapped, chest, belt };
+      }
+      case 'sellTool': {
+        // back to the shop for half the price; only what you have with you or in the tool chest
+        if (!this.isOpen()) return this.fail('closed');
+        const tl = TOOLS.find((x) => x.id === cmd.id); if (!tl || tl.id === 'haende' || !s.tools.includes(tl.id) || s.lying.some((l) => l.id === tl.id)) return this.fail('invalid');
+        const back = resaleTool(s, tl); s.tools = s.tools.filter((id) => id !== tl.id); if (s.toolUp) delete s.toolUp[tl.id]; s.chest = s.chest.filter((id) => id !== tl.id);
+        syncSlots(s); s.money = Math.round((s.money + back) * 100) / 100; this.emit({ type: 'wareSold', kind: 'tool', id: tl.id, back }); return { ok: true, back };
+      }
+      case 'sellCont': {
+        if (!this.isOpen()) return this.fail('closed');
+        const c = s.conts.find((x) => x.uid === cmd.uid), it = c && CONTAINERS.find((x) => x.id === c.id); if (!it) return this.fail('invalid');
+        if (this.loadOf(c.load) > 0.01) return this.fail('notEmpty');
+        const back = resaleCont(it); if (s.held === c.uid) s.held = null; s.conts = s.conts.filter((x) => x !== c); if (!s.conts.some((x) => x.id === c.id)) s.containers = s.containers.filter((id) => id !== c.id);
+        syncSlots(s); s.money = Math.round((s.money + back) * 100) / 100; this.emit({ type: 'wareSold', kind: 'cont', id: it.id, back }); return { ok: true, back };
       }
       case 'buyToolUp': {
         if (!this.isOpen()) return this.fail('closed');

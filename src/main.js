@@ -446,6 +446,7 @@ async function buildGame(state) {
     if (ev.type === 'fail' && ev.reason && t('fail_' + ev.reason)) { const it = ev.what && PLACEABLES.find((x) => x.id === ev.what); ui.toast(t('fail_' + ev.reason).replace('{what}', it ? tn(it.name) : ''), 'bad'); if (ev.reason !== 'cooldown') sfx.error(); }
     if (ev.type === 'sold') { ui.toast(`${t('sold')}: ${fmtKg(ev.kg)} → ${eur(ev.total)}`, 'good'); sfx.coins(); }
     if (ev.type === 'bought' || ev.type === 'skill') sfx.buy();
+    if (ev.type === 'wareSold') { ui.toast(`${t('sold')}: ${tn((ev.kind === 'tool' ? TOOLS : CONTAINERS).find((x) => x.id === ev.id).name)} · +${eur(ev.back)}`, 'good'); sfx.coins(); contViews.update(); }
     if (ev.type === 'itemSold') { ui.toast(`${t('sold')}: ${tn(PLACEABLE_NAME(ev.id))} · +${eur(ev.back)}`, 'good'); sfx.coins(); }
     if (ev.type === 'bought' && /^grund\d$/.test(ev.id)) {
       // new property size: rebuild the world (fence, trees, grass) with the saved state
@@ -612,7 +613,7 @@ async function buildGame(state) {
   const act = (cmd) => {
     if (cmd.type === 'buyContainer') {
       const D = LAYOUT.shopDoor, off = (s0) => (s0.conts.length % 4) * 0.9 - 1.3;
-      cmd.deliver = { x: D.x - 1.6, y: null, z: D.z + off(state), yaw: -Math.PI / 2 };
+      cmd.deliver = { x: D.x - 2.7, y: null, z: D.z + off(state), yaw: -Math.PI / 2 };
       const before = state.held;
       const r = game.dispatch(cmd);
       if (r.ok && before) { const c = CONTAINERS.find((x) => x.id === (r.swapped || cmd.id)); ui.toast(`${tn(c.name)} ${t(r.belt ? 'onBelt' : 'delivered')}`, 'good'); }
@@ -624,7 +625,8 @@ async function buildGame(state) {
   window.__dttc = { game, heapViews, ui, act, ctrl, camera, vm, terrain, setView: (m) => setView(m), openShop: () => ui.openShop(game, act, relockAfterClose), openMenu: () => openMenu(), state, rails, builder, grid, save: (q) => doSave(q), overview: () => openOverview(), map: () => openMap(), report: () => buildReport(), perfTest: () => startPerfTest(), perfResult: () => ({ lastPerf, perfRun }), camera, input, handbook: () => openHandbook(), tips: () => ({ seen: [...seenTips], queue: tipQueue.slice() }) };
 
   // interaction & menus
-  let menuOpen = false;
+  let menuOpen = false, wareLook = null;
+  game.shopNear = (c) => Math.hypot(c.x - LAYOUT.shopDoor.x, c.z - LAYOUT.shopDoor.z) < 14;   // containers standing here can be sold back
   const relockAfterClose = () => {
     input.lock();
     setTimeout(() => { if (!input.locked && !ui.isOpen() && G) requestPlay(); }, 250);
@@ -1060,7 +1062,7 @@ async function buildGame(state) {
     if (!builder.active && aim && aim.inReach) {
       const own = aim.heap ? true : gen.insideProperty(aim.x, aim.z);
       const M_ = MATERIALS[aim.mat];
-      const digging = playing && input.mouseDown && game.digCooldown <= 0; // (a machine in front of the ground: 10 times a second for the display, anew for every strike)
+      const digging = playing && !wareLook && input.mouseDown && game.digCooldown <= 0; // (a machine in front of the ground: 10 times a second for the display, anew for every strike)
       const way = aim.heap ? null : builder.inTheWay({ o: cp, d: fw }, camera.cur, Math.hypot(aim.x - cp.x, aim.y - cp.y, aim.z - cp.z), digging ? 0 : dt);
       const ok = aim.heap ? toolScoops(tool) : own && !way && M_.hardness <= tool.hard;
       if (aim.heap) {
@@ -1107,7 +1109,7 @@ async function buildGame(state) {
     for (const it of B.interact) if (Math.hypot(ctrl.x - it.x, ctrl.z - it.z) < it.r) near = it;
     // 0.5.191: Ware im Minenbedarf anschauen -> Karte, E kauft
     let look = null;
-    if (playing && !builder.active && B.wares) {
+    if (playing && !builder.active && B.wares && Math.hypot(ctrl.x - LAYOUT.shop.x, ctrl.z - LAYOUT.shop.z) < 12) {
       const ex = ctrl.x, ey = ctrl.y + (ctrl.crouch ? 1.0 : 1.55), ez0 = ctrl.z, cp = Math.cos(camera.pitch);
       const fx = Math.sin(camera.yaw) * cp, fy = -Math.sin(camera.pitch), fz = Math.cos(camera.yaw) * cp;
       let best = 1e9;
@@ -1119,17 +1121,19 @@ async function buildGame(state) {
         if (lat < w.r && lat < best) { best = lat; look = w; }
       }
     }
+    wareLook = look;
     if (look) {
       const inf = wareInfo(game, look), en = settings.lang === 'en';
-      let status, cls = '', can = false;
+      let status, cls = '', can = false; const card = look.kind !== 'toolup'; // (tools and containers open their profile)
       if (inf.blocked) { status = inf.blocked; cls = 'bad'; }
       else if (inf.owned) { status = inf.ownedTxt || (en ? '✓ Owned' : '✓ Gekauft'); cls = 'own'; }
       else if (inf.need) { status = `${en ? 'Requires' : 'Benötigt'}: ${inf.need}`; cls = 'bad'; }
       else if (inf.shop && !game.isOpen()) { status = en ? 'Shop closed (open 6–24)' : 'Laden geschlossen (6–24 Uhr)'; cls = 'bad'; }
       else if (s.money < inf.price) { status = `${eur(inf.price)} · ${en ? 'not enough money' : 'zu wenig Geld'}`; cls = 'bad'; }
-      else { status = `${eur(inf.price)} · ${en ? 'E to buy' : 'E zum Kaufen'}`; can = true; }
+      else { status = `${eur(inf.price)}${card ? '' : ` · ${en ? 'E to buy' : 'E zum Kaufen'}`}`; can = true; }
+      if (card) status += ` · ${en ? 'E: all values' : 'E: Steckbrief'}`;
       if (inf.stock > 0) status += ` · ${en ? 'in storage' : 'im Lager'}: ${inf.stock}`;
-      look.can = can; look.inf = inf;
+      look.can = can; look.inf = inf; look.card = card;
       ui.wareCard({ name: inf.name, eff: inf.eff, status, cls });
     } else ui.wareCard(null);
     let nearPile = null;
@@ -1343,9 +1347,10 @@ async function buildGame(state) {
     const sortI = logiI >= 0 && (/^sortierer/.test(s.placed[logiI].t) || s.placed[logiI].t === 'teiler' || s.placed[logiI].t === 'bagger') ? logiI : -1;
     if (onLift || ez || callLift || genI >= 0 || tbmI >= 0 || railAct || sortI >= 0 || sradI >= 0 || ridePrio || dumpI !== -1 || barsI >= 0 || gateI >= 0 || pourC || takeC) { /* lift / generator / TBM / railway prompts only */ }
     else if (nearPile) pr.push([K('interact'), settings.lang === 'en' ? 'Pick up load' : 'Ladung aufsammeln']);
+    else if (look && look.card) pr.push([K('interact'), `${look.inf.name}: ${settings.lang === 'en' ? 'all values and buying' : 'Steckbrief und Kauf'}`]);
     else if (look && look.can) pr.push([K('interact'), `${look.inf.name} ${settings.lang === 'en' ? 'buy' : 'kaufen'}`]);
     else if (near && near.id === 'buyer') { const o = scaleOffer(game, scaleNear()); pr.push(o.kg > 0.001 ? [K('interact'), `${t('sellAll')} (${fmtKg(o.kg)} → ${eur(o.eur)})`] : ['ℹ', t('scaleEmpty')]); }
-    else if (near) pr.push([near.id === 'bank' && !canRest(s.minute) ? 'ℹ' : K('interact'), near.id === 'shop' ? t('shop') : near.id === 'bank' ? (canRest(s.minute) ? (isDe() ? 'Bis 6 Uhr ausruhen' : 'Rest until 6 o’clock') : (isDe() ? 'Ausruhen geht von 22 bis 6 Uhr' : 'You can rest from 22 to 6 o’clock')) : near.id === 'zeiten' ? (isDe() ? 'Bestzeiten ansehen' : 'Look at the best times') : t('houseAction')]);
+    else if (near) pr.push([near.id === 'bank' && !canRest(s.minute) ? 'ℹ' : K('interact'), near.id === 'shop' ? t('shopPc') : near.id === 'bank' ? (canRest(s.minute) ? (isDe() ? 'Bis 6 Uhr ausruhen' : 'Rest until 6 o’clock') : (isDe() ? 'Ausruhen geht von 22 bis 6 Uhr' : 'You can rest from 22 to 6 o’clock')) : near.id === 'zeiten' ? (isDe() ? 'Bestzeiten ansehen' : 'Look at the best times') : t('houseAction')]);
     const heldNow = game.held();
     const nearTool = !game.holdingBarrow() && !builder.active ? toolViews.nearest(ctrl.x, ctrl.y, ctrl.z, 1.8) : null;
     if (heldNow && !nearTool) pr.push([K('container'), `${contName(heldNow)} ${t('putDownShort')}`]);
@@ -1430,15 +1435,17 @@ async function buildGame(state) {
       else if (q) builder.rideLift(onLift, -1);
       else builder.rideLift(onLift, L.y > -0.05 ? -1 : 1);
       sfx.click();
+    } else if (playing && look && look.card && input.mouseHit) { ui.openWare(game, act, look, relockAfterClose); input.unlock(); sfx.click(); // (a click on a good does the same as E)
     } else if (playing && input.hitAction('interact')) {
       if (nearPile) { game.dispatch({ type: 'pickup', items: nearPile.items }); nearPile.mesh.dispose(); piles.splice(piles.indexOf(nearPile), 1); ui.toast(t('pickup'), 'good'); }
+      else if (look && look.card) { ui.openWare(game, act, look, relockAfterClose); input.unlock(); sfx.click(); }
       else if (look && look.can) { const m0 = s.money; act({ ...look.inf.cmd }); if (s.money < m0) { sfx.click(); ui.toast(`${look.inf.label || look.inf.name} ${settings.lang === 'en' ? 'bought' : 'gekauft'}`, 'good'); } }
       else if (near && near.id === 'shop') { ui.openShop(game, act, relockAfterClose); input.unlock(); }
       else if (near && near.id === 'buyer') act({ type: 'sell' }); // 0.5.236: at once, without a window
       else if (near && near.id === 'zeiten') openTimes();
       else if (near && near.id === 'bank') openRest();
       else if (near && near.id === 'save') doSave();
-    } else if (!playing && ui.isOpen() && ui.panel.kind === 'shop' && input.hitAction('interact')) ui.close();
+    } else if (!playing && ui.isOpen() && (ui.panel.kind === 'shop' || ui.panel.kind === 'ware') && input.hitAction('interact')) ui.close();
     else if (!playing && ui.isOpen() && ((ui.panel.kind === 'overview' && input.hitAction('inventory')) || (ui.panel.kind === 'bag' && input.hitAction('bag')) || (ui.panel.kind === 'minemap' && input.hitAction('map')) || (ui.panel.kind === 'handbook' && input.hitAction('handbook'))) && performance.now() - (ui.openedAt || 0) > 250) ui.close();
 
     // --- character animation & held items ---

@@ -27,6 +27,14 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.290 – Laden zum Anfassen
+- **Alle Werkzeuge im Laden:** Schaufeln und Spitzhacken hängen an der Rückwand, Bohrer und Presslufthammer an der rechten Wand, Sauger und Kleines liegen auf den Tischen. Eimer und alle drei Schubkarren stehen im Raum. An jeder Ware hängt ein Schild mit Name und Preis.
+- **Steckbrief:** Ansehen und E oder Mausklick öffnet alle Werte der Ware, daneben die deines besten Werkzeugs dieser Art (grün = besser, rot = schlechter). Enter oder der Knopf kauft.
+- **Computer auf der Theke:** Fähigkeiten, Ausrüstung, Verbesserungen und Verkaufen. Das Menü vor der Tür und die Tafeln an den Wänden sind weg.
+- **Rückverkauf:** Werkzeuge, Eimer und Schubkarren gibst du am Computer zum halben Preis zurück, bezahlte Verbesserungen zählen mit. Behälter müssen leer sein.
+- Gekaufte Schubkarren stehen immer vor dem Laden bereit, auch wenn du die Hände frei hast.
+- Generator, Akku und Sortieranlage stehen nicht mehr im Laden, es gibt sie wie alle Maschinen im Baumenü.
+
 ### 0.5.289 – Rohstoffankauf in der Mitte
 - Der Rohstoffankauf steht jetzt mittig vor dem Grundstück: Von der Grundstücksgrenze zur Annahme sind es 11 statt 19 m. Der Minenbedarf steht daneben, 6 m weiter nördlich.
 - Neu: eine zweite Annahme für Loren rechts neben der Halle. Beide nehmen alles an (Band, Lore, Schubkarre) und verkaufen sofort.

@@ -53,7 +53,8 @@ export function buildShopInside(scene, r, m) {
   box('shopMat', 1.8, 0.02, 0.9, r, [0, 0.222, 2.7], m.anthracite, null, false); box('shopRug', 2.4, 0.015, 2.6, r, [0.2, 0.218, 0.85], p.red, null, false);
   // shelves with goods
   const card = pbr('shopCard', { color: '#b08a5a', roughness: 0.95 }), tape = p.ceil, sm = m.steelDark;
-  for (let i = -1; i <= 1; i++) { const sx = i * 3.8; for (const x of [-1.75, 1.75]) for (const z of [-4.18, -3.74]) box('shelfPost', 0.06, 2.75, 0.06, r, [sx + x, 1.58, z], sm, null, false);
+  for (let i = 0; i <= 1; i++) { const sx = i * 3.8; // (the third one made room for the tool wall, 0.5.290)
+    for (const x of [-1.75, 1.75]) for (const z of [-4.18, -3.74]) box('shelfPost', 0.06, 2.75, 0.06, r, [sx + x, 1.58, z], sm, null, false);
     for (let j = 0; j < 4; j++) { const y = 0.5 + j * 0.66; box('shelfBoard', 3.5, 0.05, 0.52, r, [sx, y, -3.96], m.woodWarm, null, false); box('shelfEdge', 3.5, 0.07, 0.03, r, [sx, y - 0.01, -3.69], sm, null, false);
       for (let k = 0; k < 4; k++) { const x = sx - 1.3 + k * 0.87, b = y + 0.03, q = (i * 5 + j * 3 + k * 2 + 20) % 7, z = -3.95; box('shelfTag', 0.2, 0.06, 0.01, r, [x, y - 0.01, -3.67], tape, null, false);
         const B = (w, h, d, X, Y, Z, mt) => box('goods', w, h, d, r, [x + X, b + Y, z + Z], mt, null, false), C = (d1, d2, h, X, Y, Z, mt, rot, t = 14) => cyl('goods', d1, d2, h, r, [x + X, b + Y, z + Z], mt, rot, t, false);
@@ -66,7 +67,7 @@ export function buildShopInside(scene, r, m) {
         if (q === 6) for (let h = 0; h < 5; h++) C(0.07, 0.07, 0.62, 0, 0.04 + (h > 2 ? 0.07 : 0), (h % 3 - 1) * 0.08 + (h > 2 ? 0.04 : 0), m.steel, [0, 0, HP], 8); // pipes
       } } }
   // names above the shelves (one picture with three rows)
-  const N = ['WERKZEUG', 'TECHNIK', 'AUSRÜSTUNG'], sg = signMat('shopRows', canvas(640, 270, (g, w) => { g.fillStyle = '#6e2419'; g.fillRect(0, 0, w, 270); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#f4e9d2'; g.font = '800 48px "Rockwell", Georgia, serif'; N.forEach((t, i) => g.fillText(t, w / 2, i * 90 + 47, w * 0.9)); }), 0.5);
+  const N = ['WERKZEUG', 'EIMER UND SAUGER', 'SCHUBKARREN'], sg = signMat('shopRows', canvas(640, 270, (g, w) => { g.fillStyle = '#6e2419'; g.fillRect(0, 0, w, 270); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#f4e9d2'; g.font = '800 48px "Rockwell", Georgia, serif'; N.forEach((t, i) => g.fillText(t, w / 2, i * 90 + 47, w * 0.9)); }), 0.5);
   for (let i = 0; i < 3; i++) { const x = (i - 1) * 3.8; box('shelfSignBox', 2.7, 0.46, 0.05, r, [x, 3.4, -4.22], sm, null, false); const q = plane('shelfSign', 2.6, 0.366, r, [x, 3.4, -4.18], sg, [0, Math.PI, 0]), uv = q && q.getVerticesData && q.getVerticesData('uv'); if (uv && uv.length) { for (let k = 1; k < uv.length; k += 2) uv[k] = 1 - (i + 1 - uv[k]) / 3; q.setVerticesData('uv', uv); } }
   const L = []; for (const [x, z] of [[-3.2, -0.6], [-0.2, -0.6], [3.7, -1.6], [3.8, 1.6], [-3.6, 1.9]]) { cyl('shopCord', 0.015, 0.015, 1.0, r, [x, 3.7, z], sm, null, 6, false); cyl('shopShade', 0.1, 0.56, 0.24, r, [x, 3.1, z], p.red, null, 24, false); L.push(cyl('shopBulb', 0.42, 0.42, 0.03, r, [x, 2.99, z], m.lampOn, null, 20, false)); }
   return BABYLON.Mesh.MergeMeshes(L, true, true) || L[0];

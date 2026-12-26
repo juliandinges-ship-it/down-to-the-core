@@ -26,14 +26,14 @@ async def main():
         hud = await pg.evaluate("document.querySelector('.money').textContent + ' / ' + document.querySelector('.clock').textContent + ' / ' + document.querySelector('.tname').textContent")
         print('hud:', hud)
         r = await pg.evaluate('''() => { const d=window.__dttc; d.state.money=50; d.state.carry={erde:0.8,lehm:0.3};
-          d.openShop(); const n1=document.querySelectorAll('.panel .scard:not(.lock)').length; document.querySelectorAll('.panel .scard .buy')[1].click();
-          const t1=d.state.tool; document.querySelectorAll('.shoptabs button')[1].click(); const n2=document.querySelectorAll('.panel .scard:not(.lock)').length;
-          document.querySelectorAll('.panel .scard .buy')[1].click(); document.querySelectorAll('.shoptabs button')[2].click(); document.querySelectorAll('.panel .scard .buy')[2].click();
-          d.ui.close(); const n3=0; d.act({type:'sell'}); const m=d.state.money;
-          d.ui.close(); d.state.money=500; d.openShop(); document.querySelectorAll('.shoptabs button')[2].click(); const nb=document.querySelectorAll('.panel .scard:not(.lock)').length; document.querySelectorAll('.panel .scard .buy')[0].click(); document.querySelectorAll('.panel .scard .buy')[0].click(); document.querySelectorAll('.shoptabs button')[1].click(); document.querySelectorAll('.panel .scard .buy')[3].click(); document.querySelectorAll('.shoptabs button')[0].click(); const lastBtn=[...document.querySelectorAll('.panel .scard .buy')].pop(); lastBtn.click(); window.__b=[nb, d.state.items.leiter, JSON.stringify(d.state.containers), JSON.stringify(d.state.gear)];
+          const K=(k)=>dispatchEvent(new KeyboardEvent('keydown',{code:k})), buyW=(kind,id)=>{ d.ui.openWare(d.game,d.act,{kind,id}); const n=document.querySelectorAll('.warefacts tbody tr').length; document.querySelector('.panel.ware .buy').click(); return n; };
+          d.state.minute=720; const n1=buyW('tool','loeffel'); const t1=d.state.tool; const n2=buyW('container','eimer_klein');
+          d.openShop(); document.querySelectorAll('.shoptabs button')[0].click(); document.querySelectorAll('.panel .scard .buy')[0].click(); d.ui.close(); d.act({type:'sell'}); const n3=0, m=d.state.money;
+          d.state.money=500; d.openShop(); document.querySelectorAll('.shoptabs button')[1].click(); document.querySelectorAll('.panel .scard .buy')[0].click(); document.querySelectorAll('.shoptabs button')[3].click(); const nb=document.querySelectorAll('.panel .scard.back').length; document.querySelector('.panel .scard.back .buy').click(); window.__b=[nb, document.querySelectorAll('.panel .scard.back').length, JSON.stringify(d.state.containers), JSON.stringify(d.state.gear)];
           d.ui.close(); d.openMenu(); const n4=document.querySelectorAll('.settings [data-k]').length; d.ui.close();
           return [window.__b, n1,t1,n2,n3,m,JSON.stringify(d.state.containers),JSON.stringify(d.state.skills),n4]; }''')
         print('panels:', r)
+        assert r[1] >= 11 and r[2] == 'loeffel' and r[3] >= 4 and r[0][0] == 2 and r[0][1] == 1 and 'eimer_klein' in r[6], 'Laden: Steckbrief, Computer oder Rückverkauf geht nicht'
         await pg.wait_for_timeout(600)
         await pg.screenshot(path=D + 'out_s2.png')
         errs = await pg.evaluate("window.__errs")

@@ -2,14 +2,15 @@
 import { box, cyl, sphere, prism, plane, blob, mergeStatic, removeCaster } from '../render/geo.js';
 import { M, pbr, canvasTexture } from '../render/materials.js';
 import { paintSign } from '../render/textures.js';
-import { buildTool, buildPlaceable, buildWheelbarrow } from '../render/models.js';
+import { buildTool, buildBucket, buildWheelbarrow } from '../render/models.js';
 import { place, hasModel } from '../render/library.js';
 import { LAYOUT } from './generator.js';
 import { buildHall, HalleLive } from './halle.js';
 import { buildShopFront, buildShopInside, PORCH_RAILS } from './laden.js';
 import { buildPit } from './annahme.js';
 import { buildScale, SCALE_SOLIDS } from './waage.js';
-import { SKILLS } from '../data/catalog.js';
+import { TOOLS, CONTAINERS } from '../data/catalog.js';
+import { wbox } from './hallteile.js';
 import { buildBoard, BOARD_POS } from '../render/tafel.js';
 import { buildTimes, TIMES_POS } from '../render/zeittafel.js';
 
@@ -28,29 +29,27 @@ function aabb(r, x0, x1, z0, z1, top) {
   const a = toWorld(r, x0, z0), b = toWorld(r, x1, z1);
   return { minX: Math.min(a[0], b[0]), maxX: Math.max(a[0], b[0]), minZ: Math.min(a[1], b[1]), maxZ: Math.max(a[1], b[1]), maxY: r.position.y + top };
 }
+const HP = Math.PI / 2;
 // Minenbedarf solids in local shop coordinates [x0, x1, z0, z1, top] (0.5.191: the shop can be walked into – open doorway 2.8 m wide, furniture is solid)
 export const SHOP_DOOR_HALF = 1.4;
 export const SHOP_SOLIDS = [
-  [-6.3, 6.3, -4.8, -3.65, 5.5],            // back wall with the shelf wall in front of it
+  [-6.3, 6.3, -4.8, -4.1, 5.5], [-1.85, 5.7, -4.2, -3.65, 5.5],   // back wall, in front of it shelves (left and middle)
   [-6.3, -5.7, -4.8, 3.9, 5.5], [5.7, 6.3, -4.8, 3.9, 5.5],    // side walls
   [-6.3, -SHOP_DOOR_HALF, 3.1, 3.9, 5.5], [SHOP_DOOR_HALF, 6.3, 3.1, 3.9, 5.5],  // front wall left and right of the doorway
   [-4.3, -2.1, -1.1, -0.1, 1.3], [-1.3, 0.9, -1.1, -0.1, 1.3],  // display tables
-  [2.25, 4.95, -2.6, -0.6, 2.2],            // podium
-  [2.15, 5.45, 1.15, 2.05, 1.5],            // counter
-  [-5.35, -4.45, -3.5, -2.0, 1.0],          // wheelbarrow
+  [1.75, 5.35, -3.4, -1.65, 1.3],           // the three wheelbarrows
+  [2.15, 5.45, 1.15, 2.05, 1.5],            // counter with the computer
   [-5.2, -3.6, 2.1, 2.9, 1.2],              // Werkbank (Werkzeug-Upgrades)
 ];
-const SKILL_ROWS = [2.45, 2.12, 1.79, 1.46, 1.13];
 // Waren, die man im Laden anschauen und kaufen kann (Laden-Koordinaten x, y, z der Warenmitte; r = Zielradius)
+// 0.5.290 (Julian: Vorschlag A): alle Werkzeuge hängen an der Wand oder liegen auf den Tischen, alle Behälter stehen im Laden; Fähigkeiten und Ausrüstung am Computer
+export const HANG = { back: ['spitzhacke_plus', 'spitzhacke', 'spaten', 'schaufel'], side: ['presslufthammer', 'bohrmaschine', 'bohrer_profi', 'bohrer_industrie', 'thermobohrer'], backX: (i) => -5.05 + i * 0.95, sideZ: (i) => -2.95 + i * 1.02, backY: 2.3, sideY: 2.55 };
+export const TABLE = [['sauger', -3.75, -0.6], ['sauger_industrie', -2.75, -0.6], ['eimer_klein', -1.02, -0.6], ['eimer_gross', -0.56, -0.6], ['loeffel', -0.1, -0.6], ['gartenschaufel', 0.24, -0.6], ['kinderschaufel', 0.62, -0.6]];
+export const BARROWS = [['schubkarre', 2.35], ['schubkarre_m', 3.55], ['schubkarre_g', 4.75]];
 export const SHOP_WARES = [
-  { kind: 'tool', id: 'spaten', p: [-2.3, 1.12, -0.6], r: 0.5 }, { kind: 'tool', id: 'schaufel', p: [-2.3, 1.12, -0.9], r: 0.5 }, { kind: 'tool', id: 'spitzhacke', p: [-2.3, 1.12, -0.3], r: 0.5 },
-  { kind: 'tool', id: 'presslufthammer', p: [-3.2, 1.12, -0.45], r: 0.45 }, { kind: 'tool', id: 'bohrmaschine', p: [-3.2, 1.12, -0.15], r: 0.45 },
-  { kind: 'item', id: 'generator', p: [-0.8, 1.3, -0.6], r: 0.6 }, { kind: 'item', id: 'akku', p: [0.35, 1.3, -0.6], r: 0.5 },
-  { kind: 'item', id: 'sortierer2', p: [3.6, 1.0, -1.6], r: 0.9 },
-  { kind: 'container', id: 'schubkarre', p: [-4.9, 0.8, -2.7], r: 0.8 },
-  // 0.5.192: Fähigkeiten-Tafel an der linken Wand (2 Spalten × 5 Zeilen), Ausrüstungs-Tafel an der rechten Wand, Werkbank vorn links
-  ...SKILLS.map((sk, i) => ({ kind: 'skill', id: sk.id, p: [-5.6, SKILL_ROWS[i % 5], i < 5 ? 0.8 : -0.8], r: 0.15 })),
-  { kind: 'gear', id: 'lamp', p: [5.6, 1.9, 0.3], r: 0.16 }, { kind: 'gear', id: 'property', p: [5.6, 1.55, 0.3], r: 0.16 }, { kind: 'gear', id: 'cooling', p: [5.6, 1.2, 0.3], r: 0.16 },
+  ...HANG.back.map((id, i) => ({ kind: 'tool', id, p: [HANG.backX(i), HANG.backY - 0.55, -4.1], r: 0.46 })), ...HANG.side.map((id, i) => ({ kind: 'tool', id, p: [-5.55, HANG.sideY - 0.7, HANG.sideZ(i)], r: 0.5 })),
+  ...TABLE.map(([id, x, z]) => ({ kind: id.startsWith('eimer') ? 'container' : 'tool', id, p: [x, 1.12, z], r: id.startsWith('sauger') ? 0.48 : 0.24 })),
+  ...BARROWS.map(([id, x]) => ({ kind: 'container', id, p: [x, 0.8, -2.4], r: 0.62 })),
   { kind: 'toolup', id: 'bench', p: [-4.4, 1.25, 2.5], r: 0.55 },
 ];
 export function shopWaresWorld(y0 = 0) {
@@ -120,38 +119,30 @@ export function buildWorldBuildings(scene, gen, lights) {
     for (const [px, pz] of [[-6.0, 6.95], [6.0, 6.95], [-3.4, 6.95], [3.4, 6.95]]) colliders.push(aabb(r, px - 0.14, px + 0.14, pz - 0.14, pz + 0.14, 3));
     for (const q of PORCH_RAILS) { const c = aabb(r, ...q); c.added = true; colliders.push(c); } // (added: built later, trees do not know it)
     for (const tx of [-3.2, -0.2]) { box('table', 2.2, 0.08, 1.0, r, [tx, 0.95, -0.6], m.woodWarm, null, false); box('tableLeg', 2.0, 0.76, 0.8, r, [tx, 0.55, -0.6], m.steelDark, null, false); }
-    // display pieces: the real game models (0.5.189)
-    const show = (obj, x, y, z, ry = 0, sc = 1, rx = 0) => { for (const q of obj.getChildMeshes(false)) removeCaster(q); /* inside the shop, behind glass: no shadow pass */ obj.parent = r; obj.position.set(x, y, z); obj.rotation.set(rx, ry, 0); obj.scaling.setAll(sc); return obj; };
-    ['spaten', 'schaufel', 'spitzhacke'].forEach((id, k) => show(buildTool(id, scene, 'disp'), -2.3, 1.05, -0.9 + k * 0.3, Math.PI / 2, 1, Math.PI / 2));
-    ['presslufthammer', 'bohrmaschine'].forEach((id, k) => show(buildTool(id, scene, 'disp'), -3.2, 1.05, -0.45 + k * 0.3, 0, 1, 0).rotation.set(Math.PI / 2, -Math.PI / 2, 0));
-    show(buildPlaceable(scene, 'generator'), -0.8, 0.99, -0.6, 0.3, 0.8);
-    show(buildPlaceable(scene, 'akku'), 0.35, 0.99, -0.6, -0.2, 0.5);
-    box('podium', 2.6, 0.2, 1.9, r, [3.6, 0.31, -1.6], m.anthracite, null, false); box('podiumTop', 2.7, 0.04, 2.0, r, [3.6, 0.43, -1.6], m.woodWarm, null, false);
-    show(buildPlaceable(scene, 'sortierer2'), 3.6, 0.45, -1.6, Math.PI / 2, 0.8);
-    show(buildWheelbarrow(scene, 'klein').root, -4.9, 0.55, -2.7, 0.5, 1);
-    // 0.5.192: Tafeln für Fähigkeiten (links) und Ausrüstung (rechts), Werkbank für Werkzeug-Upgrades
-    const board = (name, w, h, pos, rotY, cnv) => {
-      box(name + 'Frame', 0.05, h + 0.1, w + 0.1, r, [pos[0], pos[1], pos[2]], m.woodWarm, null, false);
-      const tx = canvasTexture(name + 'Tex', cnv), bm = pbr(name, { tex: tx, roughness: 0.6 }); bm.emissiveTexture = tx; bm.emissiveColor = new BABYLON.Color3(0.25, 0.25, 0.25);
-      plane(name, w, h, r, [pos[0] + (rotY < 0 ? 0.03 : -0.03), pos[1], pos[2]], bm, [0, rotY, 0]);
-    };
-    const paintBoard = (title, cells, w, h, ppm, cols, rowsY, y0) => {
-      const c = document.createElement('canvas'); c.width = Math.round(w * ppm); c.height = Math.round(h * ppm); const g = c.getContext('2d');
-      g.fillStyle = '#2a2f36'; g.fillRect(0, 0, c.width, c.height); g.strokeStyle = '#f2a541'; g.lineWidth = 8; g.strokeRect(10, 10, c.width - 20, c.height - 20);
-      g.fillStyle = '#f2a541'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `800 ${Math.round(ppm * 0.17)}px Inter, Arial, sans-serif`; g.fillText(title, c.width / 2, ppm * 0.2);
-      cells.forEach(([txt, ci, ri]) => {
-        const cx = c.width * cols[ci], cy = (y0 - rowsY[ri]) * ppm; g.fillStyle = '#3b424b'; g.fillRect(cx - ppm * 0.7, cy - ppm * 0.14, ppm * 1.4, ppm * 0.28);
-        g.fillStyle = '#f4efe4'; g.font = `700 ${Math.round(ppm * 0.115)}px Inter, Arial, sans-serif`; g.fillText(txt, cx, cy);
-      });
-      return c;
-    };
-    // Fähigkeiten: Tafel 3.4 × 2.0 m, Mitte y 1.95 (0.95–2.95); Spalte 0 links (z = +0.8), Spalte 1 rechts (z = -0.8) vom Betrachter aus
-    board('skillBoard', 3.4, 2.0, [-5.72, 1.95, 0], -Math.PI / 2, paintBoard('FÄHIGKEITEN', SKILLS.map((sk, i) => [({ kraft: 'Kraft', ausdauer: 'Ausdauer', tragkraft: 'Tragfähigkeit', laufen: 'Laufen', handel: 'Handel', grabtempo: 'Grabtempo', zaehigkeit: 'Zähigkeit', erzgespuer: 'Erzgespür', technik: 'Technik', geologe: 'Geologe' })[sk.id] || sk.id, i < 5 ? 0 : 1, i % 5]), 3.4, 2.0, 300, [0.25, 0.75], SKILL_ROWS, 2.95));
-    board('gearBoard', 1.4, 1.5, [5.72, 1.7, 0.3], Math.PI / 2, paintBoard('AUSRÜSTUNG', [['Stirnlampe', 0, 0], ['Grundstück', 0, 1], ['Hitzeschutz', 0, 2]], 1.4, 1.5, 300, [0.5], [1.9, 1.55, 1.2], 2.45));
+    // goods: the real game models. lay: turned, then moved so that its middle is over (x, z) and its lowest point at y
+    const calm = (obj) => { for (const q of obj.getChildMeshes(false)) removeCaster(q); /* inside the shop, behind glass: no shadow pass */ return obj; };
+    const lay = (obj, x, y, z, rot = [0, 0, 0]) => { calm(obj); obj.parent = null; obj.position.set(0, 0, 0); obj.rotation.set(...rot); const bb = obj.getHierarchyBoundingVectors && obj.getHierarchyBoundingVectors(true), a = bb && bb.min, b = bb && bb.max; obj.parent = r; if (a && b && isFinite(a.x) && isFinite(b.x)) obj.position.set(x - (a.x + b.x) / 2, y - a.y, z - (a.z + b.z) / 2); else obj.position.set(x, y, z); return obj; };
+    const hang = (id, x, y, z, ry) => { const o = calm(buildTool(id, scene, 'disp')); o.parent = r; o.position.set(x, y, z); o.rotation.set(0, ry, 0); };
+    wbox('pegBoard', 3.95, 2.0, 0.06, r, [-3.75, 1.85, -4.22], m.woodWarm, null, false); wbox('pegBoard', 0.06, 2.3, 5.4, r, [-5.73, 1.95, -0.92], m.woodWarm, null, false);
+    HANG.back.forEach((id, i) => { const x = HANG.backX(i); hang(id, x, HANG.backY, -4.1, id.startsWith('spitz') ? HP : 0); box('peg', 0.05, 0.05, 0.16, r, [x, HANG.backY + 0.05, -4.13], m.steelDark, null, false); });
+    HANG.side.forEach((id, i) => { const z = HANG.sideZ(i); hang(id, -5.55, HANG.sideY, z, HP); box('peg', 0.2, 0.05, 0.05, r, [-5.62, HANG.sideY + 0.05, z], m.steelDark, null, false); });
+    for (const [id, x, z] of TABLE) { if (id.startsWith('eimer')) lay(buildBucket(scene, id === 'eimer_gross').root, x, 0.99, z); else lay(buildTool(id, scene, 'disp'), x, 0.99, z, [HP, id.startsWith('sauger') ? 0.25 : 0.15, 0]); }
+    BARROWS.forEach(([id, x], i) => lay(buildWheelbarrow(scene, ['klein', 'mittel', 'gross'][i]).root, x, 0.21, -2.5, [0, 0, 0]));
+    // name and price of every good: one picture, one tag each
+    { const T = [], tag = (id, pos, ry) => T.push([id, pos, ry]); const cols = 4, w = 340, hh = 112, all = [...TOOLS, ...CONTAINERS];
+      HANG.back.forEach((id, i) => tag(id, [HANG.backX(i), HANG.backY + 0.3, -4.175], Math.PI)); HANG.side.forEach((id, i) => tag(id, [-5.685, HANG.sideY + 0.3, HANG.sideZ(i)], -HP));
+      TABLE.forEach(([id, x], i) => tag(id, [x, 0.8 - (i > 1 ? (i % 2) * 0.16 : 0), -0.08], Math.PI)); BARROWS.forEach(([id, x]) => tag(id, [x, 1.72, -3.62], Math.PI));
+      const rows = Math.ceil(T.length / cols), c = document.createElement('canvas'); c.width = cols * w; c.height = rows * hh; const g = c.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle';
+      T.forEach(([id], k) => { const it = all.find((q) => q.id === id), X = (k % cols) * w, Y = Math.floor(k / cols) * hh; g.fillStyle = '#efe6d2'; g.fillRect(X, Y, w, hh); g.strokeStyle = '#7a3a1c'; g.lineWidth = 6; g.strokeRect(X + 5, Y + 5, w - 10, hh - 10); g.fillStyle = '#3a2a1a'; g.font = '700 32px Inter, Arial, sans-serif'; g.fillText(it.name.de.replace('Elektrische ', '').replace('Verbesserte', 'Bessere').replace('Professioneller Bohrer', 'Profi-Bohrer').replace('Industrieller Bohrer', 'Industriebohrer').replace('Thermischer ', '').replace(' (2 Räder)', ''), X + w / 2, Y + 36, w - 30); g.fillStyle = '#9a3412'; g.font = '800 42px Inter, Arial, sans-serif'; g.fillText(it.price.toLocaleString('de-DE', { minimumFractionDigits: it.price % 1 ? 2 : 0 }) + ' €', X + w / 2, Y + 80, w - 30); });
+      const tx = canvasTexture('shopTags', c), tm = pbr('shopTagsM', { tex: tx, roughness: 0.7 }); tm.emissiveTexture = tx; tm.emissiveColor = new BABYLON.Color3(0.3, 0.3, 0.3);
+      T.forEach(([id, pos, ry], k) => { const small = !id.startsWith('sauger') && TABLE.some((q) => q[0] === id), q = plane('shopTag', small ? 0.42 : 0.7, small ? 0.138 : 0.23, r, pos, tm, [0, ry, 0]), uv = q && q.getVerticesData && q.getVerticesData('uv'); if (!uv || !uv.length) return; const X = k % cols, Y = Math.floor(k / cols); for (let i = 0; i < uv.length; i += 2) { uv[i] = (X + uv[i]) / cols; uv[i + 1] = 1 - (Y + 1 - uv[i + 1]) / rows; } q.setVerticesData('uv', uv); }); }
     box('bench', 1.6, 0.08, 0.8, r, [-4.4, 1.0, 2.5], m.woodWarm, null, false); box('benchLegs', 1.5, 0.78, 0.7, r, [-4.4, 0.6, 2.5], m.steelDark, null, false);
     box('vise', 0.3, 0.16, 0.2, r, [-3.95, 1.12, 2.5], m.steel, null, false); box('anvilBlock', 0.35, 0.14, 0.2, r, [-4.5, 1.11, 2.5], m.anthracite, null, false);
     plane('benchSign', 1.3, 0.32, r, [-4.4, 1.5, 2.88], signMat('benchSign', 'WERKBANK', 'Werkzeug verbessern', '#efe6d2', '#9a4b17', '#5a4a38'), [0, 0, 0]);
-    box('counter', 3.2, 1.05, 0.8, r, [3.8, 0.72, 1.6], m.woodWarm, null, false); box('counterTop', 3.3, 0.06, 0.9, r, [3.8, 1.27, 1.6], m.steel, null, false); box('register', 0.5, 0.35, 0.4, r, [4.6, 1.47, 1.6], m.anthracite, null, false);
+    box('counter', 3.2, 1.05, 0.8, r, [3.8, 0.72, 1.6], m.woodWarm, null, false); box('counterTop', 3.3, 0.06, 0.9, r, [3.8, 1.27, 1.6], m.steel, null, false); 
+    // computer on the counter: skills, equipment, upgrades, selling back
+    box('pcFoot', 0.26, 0.03, 0.2, r, [3.6, 1.315, 1.62], m.steelDark, null, false); box('pcNeck', 0.06, 0.16, 0.05, r, [3.6, 1.4, 1.66], m.steelDark, null, false); box('pcCase', 0.78, 0.48, 0.06, r, [3.6, 1.7, 1.66], m.anthracite, null, false); box('pcKeys', 0.46, 0.025, 0.16, r, [3.6, 1.312, 1.34], m.anthracite, null, false); box('pcMouse', 0.07, 0.03, 0.1, r, [3.98, 1.312, 1.34], m.anthracite, null, false);
+    plane('pcScreen', 0.72, 0.42, r, [3.6, 1.7, 1.626], signMat('pcScreen', 'COMPUTER', 'Fähigkeiten · Ausrüstung · Verkauf', '#123a2a', '#7dffb0', '#c8ffe0'), [0, 0, 0]);
     // outside display under the canopy
     if (!prop('deko_sackstapel', r, -4.2, 5.6, 0)) {
       box('pallet', 1.2, 0.15, 1.0, r, [-4.2, 0.2, 5.6], m.wood);
@@ -171,10 +162,9 @@ export function buildWorldBuildings(scene, gen, lights) {
     for (const q of SHOP_SOLIDS) colliders.push(aabb(r, ...q));
     colliders.push({ ...aabb(r, 3.5, 5.3, 5.1, 5.42, 1.9), added: true }); // the tool rack on the veranda (0.5.270; added: trees stay where they were)
     colliders.push(aabb(r, -4.85, -3.55, 5.05, 6.15, 1.2));
-    interact.push({ id: 'shop', x: LAYOUT.shopDoor.x, z: LAYOUT.shopDoor.z, r: 2.2 });
     { const b = toWorld(r, 2.6, 5.7); interact.push({ id: 'bank', x: b[0], z: b[1], r: 1.5 }); } // the bench on the veranda: rest until morning (0.5.286)
-    const cw = toWorld(r, 3.8, 0.8); // at the counter (inside, on the customer side)
-    interact.push({ id: 'shop', x: cw[0], z: cw[1], r: 2.4 });
+    const cw = toWorld(r, 3.7, 0.6); // at the computer on the counter (inside, on the customer side)
+    interact.push({ id: 'shop', x: cw[0], z: cw[1], r: 1.7 });
   }
 
   // ---------------- Rohstoffankauf (0.5.184: Industriehalle, Stahlbau mit dunklen Paneelen, Oberlichtband, Sektionaltor, Silos) ----------------

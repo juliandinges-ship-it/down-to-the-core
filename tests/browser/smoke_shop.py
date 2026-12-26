@@ -20,22 +20,24 @@ async def main():
         await pg.wait_for_timeout(6000)
         res = {}
         res['tabs'] = await pg.evaluate("() => { const d=window.__dttc; d.state.minute=600; d.state.money=3000; d.openShop(); return [...document.querySelectorAll('.shoptabs button')].map(b=>b.textContent); }")
-        await pg.keyboard.press('Digit3'); await pg.wait_for_timeout(100)
+        await pg.keyboard.press('Digit2'); await pg.wait_for_timeout(100)
         res['gear'] = await pg.evaluate("() => ({ on: document.querySelector('.shoptabs button.on').textContent, buy: document.querySelectorAll('.shopgrid .scard:not(.lock)').length, locked: [...document.querySelectorAll('.scard.lock .ef')].map(e=>e.textContent), secs: [...document.querySelectorAll('.shopsec span')].map(e=>e.textContent) })")
         # mouse: buy the Stirnlampe (cheap) by clicking its button
         res['mouse'] = await pg.evaluate("() => { const c=[...document.querySelectorAll('.scard')].find(e=>e.textContent.includes('Stirnlampe')); c.querySelector('.buy').click(); return window.__dttc.state.gear.includes('taschenlampe'); }")
         res['owned'] = await pg.evaluate("() => [...document.querySelectorAll('.schip')].map(e=>e.textContent)")
-        # keyboard: tab 1, arrow right twice, Enter buys the selected tool
+        # keyboard: tab 1, arrow right twice, Enter buys the selected skill
         await pg.keyboard.press('Digit1'); await pg.wait_for_timeout(100)
-        before = await pg.evaluate("() => [document.querySelector('.scard.sel .nm').textContent, JSON.stringify(window.__dttc.state.tools)]")
+        before = await pg.evaluate("() => [document.querySelector('.scard.sel .nm').textContent, JSON.stringify(window.__dttc.state.skills)]")
         await pg.keyboard.press('ArrowRight'); await pg.keyboard.press('ArrowRight'); await pg.wait_for_timeout(100)
         sel = await pg.evaluate("() => document.querySelector('.scard.sel .nm').textContent")
         await pg.keyboard.press('Enter'); await pg.wait_for_timeout(100)
-        after = await pg.evaluate("() => JSON.stringify(window.__dttc.state.tools)")
+        after = await pg.evaluate("() => JSON.stringify(window.__dttc.state.skills)")
         res['keys'] = [before, sel, after]
-        # 0.5.109: upgrade cards for owned tools (tab 1) – buy one with the mouse
+        # 0.5.109: upgrade cards for owned tools (tab 3) – buy one with the mouse
+        await pg.evaluate("() => { const d=window.__dttc; d.act({type:'buyTool',id:'schaufel'}); }"); await pg.keyboard.press('Digit3'); await pg.wait_for_timeout(100)
+        res['sell'] = await pg.evaluate("() => { document.querySelectorAll('.shoptabs button')[3].click(); const n=document.querySelectorAll('.scard.back').length; document.querySelectorAll('.shoptabs button')[2].click(); return n; }")
         res['up'] = await pg.evaluate("() => { const d=window.__dttc; d.state.money=5000; d.ui.refresh(); const c=[...document.querySelectorAll('.scard')].find(e=>e.textContent.includes('Verbesserung')); if(!c) return null; const nm=c.querySelector('.nm').textContent; c.querySelector('.buy').click(); return [nm, JSON.stringify(d.state.toolUp)]; }")
-        res['red'] = await pg.evaluate("() => document.querySelectorAll('.scard .pr.no').length")
+        res['red'] = await pg.evaluate("() => { window.__dttc.state.money = 1; window.__dttc.ui.refresh(); return document.querySelectorAll('.scard .pr.no').length; }")
         # 0.5.190: Bauteile liegen im Katalog des Baumenüs (E im Baumodus), kein Reiter im Laden mehr
         await pg.evaluate("() => { const d=window.__dttc; d.ui.close(); d.state.minute=180; d.ui.openShop(d.game, (c) => d.game.dispatch(c), null, 'catalog', 'teiler'); }"); await pg.wait_for_timeout(200)
         res['cat_tabs'] = await pg.evaluate("() => [...document.querySelectorAll('.shoptabs button')].map(b=>b.textContent)")
@@ -47,7 +49,7 @@ async def main():
         await pg.keyboard.press('Escape'); await pg.wait_for_timeout(500)
         res['closed'] = await pg.evaluate("() => !window.__dttc.ui.isOpen()")
         print(json.dumps(res, ensure_ascii=False, indent=1))
-        ok = (len(res['tabs']) == 4 and len(res['cat_tabs']) == 6 and 'Katalog' in res['cat_open'] and 'Ausrüstung' in res['gear']['on'] and res['gear']['buy'] > 0 and any('Benötigt' in x for x in res['gear']['locked'])
+        ok = (len(res['tabs']) == 4 and res['sell'] == 1 and len(res['cat_tabs']) == 6 and 'Katalog' in res['cat_open'] and 'Ausrüstung' in res['gear']['on'] and res['gear']['buy'] > 0 and any('Benötigt' in x for x in res['gear']['locked'])
               and res['mouse'] and any('Stirnlampe' in x for x in res['owned']) and before[0] != sel and json.loads(after) != json.loads(before[1])
               and res['up'] and 'Verbesserung' in res['up'][0] and json.loads(res['up'][1]) and all(res['newparts']) and res['red'] > 0 and res['build'][0] > 10 and 'Lager' in res['build'][1] and res['closed'])
         errs = [l for l in logs if 'PAGEERROR' in l or l.startswith('error')]
