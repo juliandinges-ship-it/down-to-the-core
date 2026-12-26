@@ -1,7 +1,7 @@
 // 0.5.240: rectangular openings in the fixed landscape (outside the diggable block), used for the shaft of the Annahme.
 // Triangles that touch a rectangle are cut along its sides; the parts outside stay exactly in the plane of the old triangle.
 import { LAYOUT } from './generator.js';
-import { SHAFT } from './annahme.js';
+import { SHAFT, SHAFTS } from './annahme.js';
 const EPS = 1e-6;
 // keep the part of polygon P (points [x, y, z]) where k·p[axis] <= k·at
 function clip(P, axis, at, k) {
@@ -23,5 +23,5 @@ export function cutHoles(pos, idx, rects) {
 // openings in world coordinates: shaft and trench of the Annahme (given in the buyer's coordinates)
 export function pitHoles() {
   const L = LAYOUT.buyer, c = Math.cos(L.rot), s = Math.sin(L.rot), W = (x, z) => [L.x + x * c + z * s, L.z - x * s + z * c], S = SHAFT;
-  return [[S.x - S.in, S.x + S.in, S.z - S.in, S.z + S.in], [S.x - S.slot, S.x + S.slot, S.trench, S.z - S.in + 0.05]].map(([a, b, d, e]) => { const p = W(a, d), q = W(b, e); return { x0: Math.min(p[0], q[0]), x1: Math.max(p[0], q[0]), z0: Math.min(p[1], q[1]), z1: Math.max(p[1], q[1]) }; });
+  return [...SHAFTS.map((q) => [q.x - S.in, q.x + S.in, q.z - S.in, q.z + S.in]), [S.x - S.slot, S.x + S.slot, S.trench, S.end - 0.15]].map(([a, b, d, e]) => { const p = W(a, d), q = W(b, e); return { x0: Math.min(p[0], q[0]), x1: Math.max(p[0], q[0]), z0: Math.min(p[1], q[1]), z1: Math.max(p[1], q[1]) }; });
 }

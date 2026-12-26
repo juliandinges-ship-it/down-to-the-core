@@ -76,13 +76,17 @@ function roughen(r, N, i) {
   }
   BABYLON.VertexData.ComputeNormals(p, r.getIndices(), n); r.setVerticesData('position', p); r.setVerticesData('normal', n);
 }
-export function buildNature(scene, gen, colliders, buildingColliders, quality, models, terrainMat = null, grid = null) {
+// buildingColliders: where the buildings stood until 0.5.288 (decides where plants grow, so that they stay in place); now = the buildings as they stand today (0.5.289)
+export function buildNature(scene, gen, allColliders, buildingColliders, quality, models, terrainMat = null, grid = null, now = buildingColliders) {
+  now = now.filter((c) => c.minX !== undefined);
+  const onSite = (x, z, pad = 2.5) => gen.pathDist(x, z) < 1.4 || now.some((c) => x > c.minX - pad && x < c.maxX + pad && z > c.minZ - pad && z < c.maxZ + pad);
+  const colliders = { push: (c) => { if (!onSite(c.x, c.z)) allColliders.push(c); } };
   const N = makeNoise(777);
   const m = M();
   const rnd = mulberry(99);
   const blocked = (x, z, pad = 0) => {
     if (gen.insideProperty(x, z, -1.5 - pad)) return true;
-    if (gen.pathDist(x, z) < 2.2 + pad) return true;
+    if (gen.pathDist(x, z, true) < 2.2 + pad) return true;
     for (const c of buildingColliders) if (x > c.minX - 3 - pad && x < c.maxX + 3 + pad && z > c.minZ - 3 - pad && z < c.maxZ + 3 + pad) return true;
     const L = LAYOUT.lake; if (Math.hypot(x - L.x, z - L.z) < L.r + 2) return true;
     if (gen.streamInfo(x, z).dx < 3.5) return true;
@@ -95,6 +99,7 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
   const thin = new Map();
   const mtx = new BABYLON.Matrix(), tq = new BABYLON.Quaternion(), tsc = new BABYLON.Vector3(), tps = new BABYLON.Vector3();
   const putThin = (src, x, y, z, sx, sy, sz, ry) => {
+    if (onSite(x, z)) return;
     let a = thin.get(src); if (!a) thin.set(src, a = []);
     tsc.set(sx, sy, sz); BABYLON.Quaternion.RotationYawPitchRollToRef(ry, 0, 0, tq); tps.set(x, y, z);
     BABYLON.Matrix.ComposeToRef(tsc, tq, tps, mtx); const o = a.length; a.length += 16; mtx.copyToArray(a, o);
@@ -356,7 +361,7 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
     for (let i = 0; i < count * 4 && n < count; i++) {
       const ang = rnd() * Math.PI * 2, rr = Math.sqrt(rnd()) * radius;
       const x = 6 + Math.cos(ang) * rr, z = -2 + Math.sin(ang) * rr;
-      if (blocked(x, z, -1.2) || gen.insideProperty(x, z, -0.8)) continue;
+      if (blocked(x, z, -1.2) || gen.insideProperty(x, z, -0.8) || onSite(x, z, 1.8)) continue;
       const dense = N.fbm2(x * 0.08, z * 0.08, 2);
       if (rnd() > dense * 1.6) continue;
       const y = gen.height(x, z);
@@ -384,7 +389,7 @@ export function buildNature(scene, gen, colliders, buildingColliders, quality, m
   const grassBlocked = (x, z) => {
     if (noGrass && noGrass(x, z)) return true;
     if (gen.pathDist(x, z) < 1.0) return true;
-    for (const c of buildingColliders) if (x > c.minX - 1.8 && x < c.maxX + 1.8 && z > c.minZ - 1.8 && z < c.maxZ + 1.8) return true;
+    for (const c of now) if (x > c.minX - 1.8 && x < c.maxX + 1.8 && z > c.minZ - 1.8 && z < c.maxZ + 1.8) return true;
     const L = LAYOUT.lake; if (Math.hypot(x - L.x, z - L.z) < L.r + 0.8) return true;
     if (gen.streamInfo(x, z).dx < 2.3) return true;
     return false;

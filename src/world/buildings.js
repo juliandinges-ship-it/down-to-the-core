@@ -194,11 +194,12 @@ export function buildWorldBuildings(scene, gen, lights) {
     board = buildBoard(scene, r, m.steelDark);
     for (const q of [-1, 1]) { const px = BOARD_POS.x + Math.cos(BOARD_POS.rot) * q * BOARD_POS.post, pz = BOARD_POS.z - Math.sin(BOARD_POS.rot) * q * BOARD_POS.post; colliders.push(aabb(r, px - 0.12, px + 0.12, pz - 0.12, pz + 0.12, 3.3)); }
     { const e = [-1, 1].map((q) => aabb(r, ...[0, 0].map(() => BOARD_POS.x + Math.cos(BOARD_POS.rot) * q * 1.85), ...[0, 0].map(() => BOARD_POS.z - Math.sin(BOARD_POS.rot) * q * 1.85), 3.3)); colliders.push({ seg: [e[0].minX, e[0].minZ, e[1].minX, e[1].minZ], r: 0.1, maxY: e[0].maxY }); } // the board itself (0.5.270)
-    prop('deko_bauzaun', r, -9.3, 10.6, 0, 1.8, 0.3, 2);
     const pl = new BABYLON.PointLight('buyerLight', BABYLON.Vector3.Zero(), scene); pl.parent = r; pl.position.set(0, 4.1, 3.2); pl.range = 20; pl.diffuse = new BABYLON.Color3(1, 0.9, 0.75);
     lights.push({ light: pl, power: 24, day: 9, mesh: H.lamps, always: true });
     // trees, rocks and bushes were placed around the buildings as they stood before 0.5.236; they must not move when a building changes
-    blocks = (all) => [...all.slice(0, c0).filter((c) => !c.added), ...[[7.0, 9.8, -3.0, -0.2], [7.0, 9.8, -6.6, -3.8], [-6.3, 6.3, -7.3, 7.3], [-10.6, -6.6, -6.4, 8.4], [6.5, 9.5, 3.3, 5.7], [0.45, 0.75, 10.25, 10.55], [5.8, 6.4, 6.0, 6.6], [6.45, 7.05, 5.7, 6.3], [5.8, 7.0, 8.2, 9.0], [-10.4, -6.8, 10.3, 10.9], [2.0, 5.2, 7.4, 10.6]].map((q) => aabb(r, ...q, 1)), ...all.slice(c1)]; const c1 = colliders.length;
+    // (0.5.289: and not when the buildings move either: these are the places until 0.5.288)
+    const was = (c, dz) => ({ ...c, minZ: c.minZ + dz, maxZ: c.maxZ + dz });
+    blocks = (all) => [...all.slice(0, c0).filter((c) => !c.added).map((c) => was(c, -6)), ...[[7.0, 9.8, -3.0, -0.2], [7.0, 9.8, -6.6, -3.8], [-6.3, 6.3, -7.3, 7.3], [-10.6, -6.6, -6.4, 8.4], [6.5, 9.5, 3.3, 5.7], [0.45, 0.75, 10.25, 10.55], [5.8, 6.4, 6.0, 6.6], [6.45, 7.05, 5.7, 6.3], [5.8, 7.0, 8.2, 9.0], [-10.4, -6.8, 10.3, 10.9], [2.0, 5.2, 7.4, 10.6]].map((q) => was(aabb(r, ...q, 1), -14)), ...all.slice(c1).filter((c) => c.minX !== undefined).map((c) => was(c, -6))]; const c1 = colliders.length;
     interact.push({ id: 'buyer', x: LAYOUT.buyerScale.x, z: LAYOUT.buyerScale.z, r: 2.6 });
   }
 

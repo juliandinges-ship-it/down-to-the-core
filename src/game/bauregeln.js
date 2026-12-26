@@ -6,6 +6,7 @@ import { isSrad } from './srad.js';
 import { liftPoint, stopsOf, SCHACHT } from './schacht.js';
 import { TOWER } from './tower.js';
 import { LAYOUT } from '../world/generator.js';
+import { SHAFTS, GANTRY } from '../world/schachtmass.js';
 
 export const SLACK = 0.06; // touching is fine
 // two machines side by side: footprints are 4 cm smaller than the models on each side, so this makes them touch, not overlap (0.5.270)
@@ -69,7 +70,7 @@ export function beltThrough(b, p, belts) {
 const box = (x0, x1, z0, z1) => ({ x: 0, z: 0, c: 1, s: 0, x0, x1, z0, z1, y0: -3, y1: 60 });
 // local rectangle of a building (its front looks to local +z) → world
 const inB = (B, x0, x1, z0, z1) => { const c = Math.round(Math.cos(B.rot)), s = Math.round(Math.sin(B.rot)), P = [[x0, z0], [x1, z1]].map(([a, b]) => [B.x + a * c + b * s, B.z - a * s + b * c]); return box(Math.min(P[0][0], P[1][0]), Math.max(P[0][0], P[1][0]), Math.min(P[0][1], P[1][1]), Math.max(P[0][1], P[1][1])); };
-const S = LAYOUT.shop, H = LAYOUT.buyer, P = LAYOUT.sellPit, V = LAYOUT.savePost, W = LAYOUT.spawn;
+const S = LAYOUT.shop, H = LAYOUT.buyer, V = LAYOUT.savePost, W = LAYOUT.spawn;
 // all: nothing at all; otherwise belts, steep belts and tracks may pass
 export const ZONES = [
   { id: 'shop', all: true, f: inB(S, -6.4, 6.4, -4.8, 7.1) }, { id: 'shopDoor', all: true, f: inB(S, -3.4, 3.4, 7.1, 9.1) },
@@ -77,8 +78,11 @@ export const ZONES = [
   { id: 'hall', all: true, f: inB(H, -6.2, 6.2, -7.15, 7.1) }, { id: 'hall', all: true, f: inB(H, 7.0, 9.8, -6.6, -0.2) },
   { id: 'hallGate', f: inB(H, -6.0, 1.6, 7.1, 8.5) },
   { id: 'scale', all: true, f: inB(H, -4.0, -0.6, 8.5, 14.0) }, { id: 'scale', f: inB(H, -4.0, -0.6, 14.0, 15.6) }, { id: 'board', all: true, f: inB(H, -7.2, -4.2, 8.0, 11.0) },
-  { id: 'pit', f: box(P.x - P.half, P.x + P.half, P.z - P.half, P.z + P.half) },
+  ...[LAYOUT.sellPit, LAYOUT.cartPit].map((P) => ({ id: 'pit', f: box(P.x - P.half, P.x + P.half, P.z - P.half, P.z + P.half) })),
+  ...SHAFTS.flatMap((q) => [-1, 1].map((s) => ({ id: 'pit', all: true, f: inB(H, q.x + s * GANTRY.half - 0.12, q.x + s * GANTRY.half + 0.12, q.z + GANTRY.dz - 0.12, q.z + GANTRY.dz + 0.12) }))), // posts of the signs
 ];
+// the kept-clear place at a point (r = radius), or null
+export const zoneAt = (x, z, r = 0.3) => { const Z = ZONES.find((q) => q.id !== 'pit' && shapesHit({ x, z, r, y0: -2, y1: 50 }, q.f)); return Z ? Z.id : null; };
 const trackShapes = (q) => { const L = pieceLen(q), n = Math.max(1, Math.ceil(L / 0.5)); return Array.from({ length: n + 1 }, (_, i) => { const A = pointAt(q, L * i / n); return { x: A.x, z: A.z, r: 0.55, y0: A.y - 0.1, y1: A.y + 1.5 }; }); };
 export function zoneOf(p, shafts = []) {
   const line = p.t === 'band' || isTrack(p.t); if (isVehicle(p.t) || isSrad(p.t)) return null;

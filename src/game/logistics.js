@@ -153,7 +153,7 @@ export class Logistics {
 
   nodes() {
     const N = this.game.s.placed.filter((p) => ['trichter', 'band', 'sieb', 'abwurf', 'tbm', 'bagger', 'srad_a', 'srad_b', 'lore', 'raeumer', 'brecher', 'sortierer2', 'sortierer3', 'generator', 'becherwerk', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'].includes(p.t));
-    if (this.game.pit) N.push(this.game.pit); // the fixed drop pit at the buyer (not a placed object)
+    if (this.game.pits && this.game.pits.length) N.push(...this.game.pits); else if (this.game.pit) N.push(this.game.pit); // the fixed drop pits at the buyer (not placed objects)
     return N;
   }
   // belts whose input lies at the top of a lift: the lift unloads onto them
@@ -522,7 +522,7 @@ export class Logistics {
     if (this.sellT >= 2) {
       this.sellT = 0;
       let kg = 0;
-      for (const st of nodes) if (st.t === 'abwurf') kg += autoSell(this.game, st.load);
+      for (const st of nodes) if (st.t === 'abwurf') { const k = autoSell(this.game, st.load); if (k > 0) this.game.pitN = st.n || 0; kg += k; }
       if (kg > 0) { s.stats.pitKg = r3((s.stats.pitKg || 0) + kg); if (this.beltFed) { s.stats.beltPit = 1; s.stats.beltKg = r3((s.stats.beltKg || 0) + kg); } this.beltFed = false; this.game.goalCheck(); } // beltPit: a belt really delivers here (goal 5)
     }
   }

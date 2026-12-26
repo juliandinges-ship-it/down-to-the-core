@@ -3,7 +3,7 @@ import { REGIONS } from '../data/catalog.js';
 import { hms } from '../game/zeit.js';
 import { tn } from '../ui/i18n.js';
 import { box, plane } from './geo.js';
-export const TIMES_POS = { x: 31.2, z: 20.6, rot: -Math.PI / 2 - 0.5, half: 1.55 };
+export const TIMES_POS = { x: 31.2, z: 26.6, rot: -Math.PI / 2 - 0.5, half: 1.55 };
 const W = 1280, H = 787, FONT = 'px "Segoe UI", Arial, sans-serif';
 export function buildTimes(scene, n, wood) {
   const B = BABYLON;

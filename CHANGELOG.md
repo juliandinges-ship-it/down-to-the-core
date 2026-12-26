@@ -27,6 +27,14 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.289 – Rohstoffankauf in der Mitte
+- Der Rohstoffankauf steht jetzt mittig vor dem Grundstück: Von der Grundstücksgrenze zur Annahme sind es 11 statt 19 m. Der Minenbedarf steht daneben, 6 m weiter nördlich.
+- Neu: eine zweite Annahme für Loren rechts neben der Halle. Beide nehmen alles an (Band, Lore, Schubkarre) und verkaufen sofort.
+- Die Loren-Annahme liegt genau dort, wo bisher die einzige Annahme war: Alte Bänder und Gleise bleiben angeschlossen.
+- Loren kippen jetzt auch aus, wenn das Gleis bis zu etwa 4 m vor der Mitte der Annahme endet (bisher 3 m).
+- Gilt auch für alte Spielstände: Was den Gebäuden im Weg steht, kommt ins Lager zurück, Haufen dort werden verkauft, Behälter warten vor dem Laden. Bäume und Felsen bleiben, wo sie waren.
+- Hinweise zu Band, Annahme und Lok angepasst (die Lok gehört auf die Seite der Annahme, sie zieht).
+
 ### 0.5.288 – Funde aus dem Gesamttest
 - **Schmelzofen:** Kommt 45 Sekunden kein Erz dazu, schmilzt er auch kleine Mengen ab 10 kg. Vorher blieben zum Beispiel 60 kg für immer liegen. Die Anzeige sagt, wann es losgeht
 - **Aufträge:** Keine unmöglichen Mengen mehr (zum Beispiel 31 t Raseneisenerz oder 16 t Bleibarren). Erze und Edelsteine richten sich danach, was du davon verkaufst, Barren wollen nur die Großkunden

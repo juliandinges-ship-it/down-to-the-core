@@ -260,7 +260,7 @@ export const GOALS = [
   { id: 'build1', reward: 10, gift: { band: 5 }, check: (s) => !!s.stats.build || s.placed.length > 0,
     text: { de: 'Öffne mit {k:build} den Baumodus. Dort baust du Leitern, Bänder und Maschinen.', en: 'Open build mode with {k:build}. There you build ladders, belts and machines.' } },
   { id: 'belt', reward: 200, check: (s) => !!s.stats.beltPit && beltMetres(s) >= 8,
-    text: { de: 'Baue ein Förderband von deiner Grube bis in die Annahme (etwa 415 €, 5 m sind geschenkt).', en: 'Build a conveyor belt from your pit into the drop pit (about 415 €, 5 m are free).' } },
+    text: { de: 'Baue ein Förderband von deiner Grube bis in die Annahme (etwa 220 €, 5 m sind geschenkt).', en: 'Build a conveyor belt from your pit into the drop pit (about 220 €, 5 m are free).' } },
   { id: 'belt1000', reward: 300, check: (s) => (s.stats.beltKg || 0) >= 1000,
     text: { de: 'Grab direkt neben dem Band 1.000 kg. Wird der Platz knapp, verlängere das Band.', en: 'Dig 1,000 kg right next to the belt. If you run out of room, make the belt longer.' } },
   // danach: jede neue Maschine und jede Region ist ein Ziel; Belohnung etwa ein Drittel bis die Hälfte des nötigen Kaufs

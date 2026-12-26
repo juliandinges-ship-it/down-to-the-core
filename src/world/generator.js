@@ -11,21 +11,25 @@ export const BEDROCK_Y = -3000;
 
 export const LAYOUT = {
   property: { x: 0, z: 0, half: 16, x0: -16, x1: 16, z0: -16, z1: 16 },
-  shop: { x: 37, z: 11, rot: -Math.PI / 2 },     // front faces -x
-  buyer: { x: 40, z: -15, rot: -Math.PI / 2 },
+  shop: { x: 37, z: 17, rot: -Math.PI / 2 },     // front faces -x
+  buyer: { x: 40, z: -1, rot: -Math.PI / 2 },     // 0.5.289: in the middle, opposite the property (before: z -15; the shop stood at z 11)
   lake: { x: -58, z: 34, r: 15, level: -0.7 },
-  spawn: { x: 27.2, z: 11 },                     // in front of the Minenbedarf (restart point), looking at the shop
+  spawn: { x: 27.2, z: 17 },                     // in front of the Minenbedarf (restart point), looking at the shop
   spawnYaw: Math.PI / 2,
-  savePost: { x: 28.6, z: 13.4 },
-  shopDoor: { x: 31.2, z: 11 },
-  buyerScale: { x: 29.7, z: -17.3 },
-  sellPit: { x: 31.0, z: -11.4, half: 1.6 },     // Annahme (drop pit) next to the scale: belts, carts and containers unload here and it sells at once
+  savePost: { x: 28.6, z: 19.4 },
+  shopDoor: { x: 31.2, z: 17 },
+  buyerScale: { x: 29.7, z: -3.3 },
+  sellPit: { x: 27.0, z: 2.6, half: 1.6 },       // Annahme (drop pit) in front of the hall: belts, carts and containers unload here and it sells at once
+  cartPit: { x: 31.0, z: -11.4, half: 1.6 },     // second one, meant for mine carts; stands where the only one was until 0.5.288, so old belts still end there
 };
 
 const PATHS = [
-  [[16.2, -1], [20, -1.5], [27, 6], [31.5, 11]],
-  [[20, -1.5], [26, -11], [29.5, -17.3]],
+  [[16.2, -1], [20, -1.5], [23, 6], [26.5, 13.5], [31.5, 17]],
+  [[20, -1.5], [23.5, -3.3], [29.5, -3.3]],
+  [[23.5, -3.3], [26, -8.5], [29, -11.4]],
 ];
+// the paths until 0.5.288: trees, rocks and bushes were placed around them and stay where they are
+const PATHS_OLD = [[[16.2, -1], [20, -1.5], [27, 6], [31.5, 11]], [[20, -1.5], [26, -11], [29.5, -17.3]]];
 
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -52,9 +56,9 @@ export function makeGenerator(seed) {
   const L = LAYOUT.lake;
   const streamX = (z) => L.x + 3 + Math.sin(z * 0.021 + 1) * 9 + Math.sin(z * 0.006) * 16;
 
-  function pathDist(x, z) {
+  function pathDist(x, z, old = false) {
     let d = 1e9;
-    for (const p of PATHS) for (let i = 0; i < p.length - 1; i++) d = Math.min(d, segDist(x, z, p[i][0], p[i][1], p[i + 1][0], p[i + 1][1]));
+    for (const p of old ? PATHS_OLD : PATHS) for (let i = 0; i < p.length - 1; i++) d = Math.min(d, segDist(x, z, p[i][0], p[i][1], p[i + 1][0], p[i + 1][1]));
     return d;
   }
   function pathWeight(x, z) { return 1 - sm(0.8, 1.7, pathDist(x, z)); }

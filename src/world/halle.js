@@ -3,7 +3,7 @@
 import { box, cyl, plane, prism } from '../render/geo.js';
 import { pbr } from '../render/materials.js';
 import { wbox, signTex } from './hallteile.js';
-import { BELT, SHAFT, beltY, PIT_SOLIDS } from './annahme.js';
+import { BELT, SHAFT, SHAFTS, beltY, PIT_SOLIDS } from './annahme.js';
 import { MATERIALS } from '../data/catalog.js';
 import { tn } from '../ui/i18n.js';
 import { loadMat } from '../game/containers.js';
@@ -48,7 +48,7 @@ export function buildHall(scene, r, m, prop) {
   // two silos beside the hall
   for (const z of [-1.6, -5.2]) { cyl('silo', 2.6, 2.6, 5.6, r, [8.4, 4.4, z], m.corrugated, null, 28); cyl('siloCone', 2.6, 0.5, 1.4, r, [8.4, 0.9, z], m.corrugated, null, 28); cyl('siloRoof', 0.4, 2.7, 0.7, r, [8.4, 7.55, z], m.steelDark, null, 28); for (const y of [2.0, 6.8]) cyl('siloBand', 2.66, 2.66, 0.12, r, [8.4, y, z], m.steelDark, null, 28);
     for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box('siloLeg', 0.16, 1.9, 0.16, r, [8.4 + a * 0.85, 0.9, z + b * 0.85], m.steelDark); for (const o of [-0.2, 0.2]) box('siloRail', 0.05, 6.0, 0.05, r, [8.4 + o, 4.4, z + 1.42], m.yellow, null, false); for (let i = 0; i < 17; i++) box('siloRung', 0.4, 0.04, 0.04, r, [8.4, 1.6 + i * 0.35, z + 1.42], m.yellow, null, false); }
-  const L = []; for (const s of [-1, 1]) for (const z of [-4.2, 0.4, 5]) L.push(box('hallLampS', 0.24, 0.06, 1.5, r, [s * 2.9, 5.22, z], m.lampOn, null, false)); for (const s of [-1, 1]) L.push(box('hallLampS', 0.05, 0.1, 1.1, r, [SHAFT.x + s * (SHAFT.in - 0.03), -0.2, SHAFT.z], m.lampOn, null, false)); const lamps = BABYLON.Mesh.MergeMeshes(L, true, true) || L[0]; lamps.name = 'hallLamps';
+  const L = []; for (const s of [-1, 1]) for (const z of [-4.2, 0.4, 5]) L.push(box('hallLampS', 0.24, 0.06, 1.5, r, [s * 2.9, 5.22, z], m.lampOn, null, false)); for (const q of SHAFTS) for (const s of [-1, 1]) L.push(box('hallLampS', 0.05, 0.1, 1.1, r, [q.x + s * (SHAFT.in - 0.03), -0.2, q.z], m.lampOn, null, false)); const lamps = BABYLON.Mesh.MergeMeshes(L, true, true) || L[0]; lamps.name = 'hallLamps';
   const solids = [[-6.2, 6.2, -7.15, -6.6, 5.2], [-6.2, -5.8, -7.1, 7.1, 5.2], [5.8, 6.2, -7.1, 7.1, 5.2], [-5.9, -3.5, 3.45, 5.95, 2.8], [-5.5, -4.1, -0.1, 0.9, 1], [-5.7, -5.0, 1.65, 3.05, 1.1], [4.65, 5.6, 0.4, 1.6, 0.9], [7.0, 9.8, -3.0, -0.2, 7.5], [7.0, 9.8, -6.6, -3.8, 7.5], ...PIT_SOLIDS];
   for (let i = 0; i < 4; i++) { const x = -5.8 + i * 3.867; solids.push([x - 0.15, x + 0.15, -6.8, BAY.front, F + BAY.wall]); }
   return { lamps, solids };
@@ -92,6 +92,6 @@ export class HalleLive {
       if (this.pm !== pm) { this.pm = pm; const C = BABYLON.Color3.FromHexString(MATERIALS[pm].color || '#888888').toLinearSpace(); for (let i = 0; i < this.nB + this.nF; i++) { const sh = 0.75 + (i * 0.37 % 1) * 0.5; this.col.set([C.r * sh, C.g * sh, C.b * sh, 1], (o + i) * 4); } this.rock.thinInstanceBufferUpdated('color'); }
       for (let i = 0; i < this.nB; i++) { const f = (i / this.nB + this.ph) % 1, u = Math.min(1, f / 0.93), g = Math.max(0, f - 0.93) / 0.07; this.put(o + i, BELT.x + Math.sin(i * 7.3) * 0.22, BELT.y0 + 0.13 + (BELT.y1 - BELT.y0) * u - g * g * 1.6, BELT.z0 + (BELT.z1 - BELT.z0) * u - g * 0.35, this.flow * (0.075 + (i * 0.61 % 1) * 0.075), i * 1.9); }
       // … and falling through the grate onto the chute plates
-      this.fl = (this.fl || 0) + dt * 1.5; for (let i = 0; i < this.nF; i++) { const f = (this.fl + i / this.nF * 1.7 + (i * 0.37 % 1)) % 1.4, g = Math.min(1, f), n = Math.floor((this.fl + i / this.nF * 1.7 + (i * 0.37 % 1)) / 1.4), q = (k) => { const v = Math.sin(i * 12.9 + n * 4.1 + k * 78.2) * 43758.5; return v - Math.floor(v); }, X = (q(1) - 0.5) * 1.9, Z = (q(2) - 0.5) * 1.9; this.put(o + this.nB + i, SHAFT.x + X * (1 - 0.35 * g * g), 0.05 - g * g * 1.0, SHAFT.z + Z, f < 1 ? this.flow * (0.05 + q(3) * 0.05) : 0, i + f * 5); } this.rock.thinInstanceBufferUpdated('matrix'); }
+      this.fl = (this.fl || 0) + dt * 1.5; for (let i = 0; i < this.nF; i++) { const f = (this.fl + i / this.nF * 1.7 + (i * 0.37 % 1)) % 1.4, g = Math.min(1, f), n = Math.floor((this.fl + i / this.nF * 1.7 + (i * 0.37 % 1)) / 1.4), q = (k) => { const v = Math.sin(i * 12.9 + n * 4.1 + k * 78.2) * 43758.5; return v - Math.floor(v); }, X = (q(1) - 0.5) * 1.9, Z = (q(2) - 0.5) * 1.9; this.put(o + this.nB + i, (SHAFTS[game.pitN || 0] || SHAFT).x + X * (1 - 0.35 * g * g), 0.05 - g * g * 1.0, (SHAFTS[game.pitN || 0] || SHAFT).z + Z, f < 1 ? this.flow * (0.05 + q(3) * 0.05) : 0, i + f * 5); } this.rock.thinInstanceBufferUpdated('matrix'); }
   }
 }

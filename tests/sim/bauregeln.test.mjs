@@ -34,13 +34,13 @@ for (const t of ['trichter', 'lager', 'zusammen']) check(lay(line(0, -6, 6), at(
 check(lay([at('band', 0, 0, { len: 12 })], at('generator', 0.1, 1.3)) === 'overlap', 'auch lange Bandstücke laufen durch keine Maschine');
 { const b = []; for (let i = 0; i < 4; i++) b.push(at('band', (i * 2 + 1) * 0.707, (i * 2 + 1) * 0.707, { yaw: Math.PI / 4, len: 2 })); check(lay(b, at('lager', 0, 0)) === 'frei', 'vom Silo geht ein Band in jede Richtung weg, auch schräg'); }
 // --- Sperrzonen
-const Z = { Ladentür: [31.2, 11], 'im Laden': [35, 11], Speicherpult: [28.6, 13.4], Startpunkt: [27.2, 11], Waage: [29.7, -17.3], Halle: [40, -15], Annahme: [LAYOUT.sellPit.x, LAYOUT.sellPit.z], Preistafel: [30.5, -20.7] };
+const Z = { Ladentür: [31.2, 17], 'im Laden': [35, 17], Speicherpult: [28.6, 19.4], Startpunkt: [27.2, 17], Waage: [29.7, -3.3], Halle: [40, -1], Annahme: [LAYOUT.sellPit.x, LAYOUT.sellPit.z], 'Loren-Annahme': [LAYOUT.cartPit.x, LAYOUT.cartPit.z], Preistafel: [30.5, -6.7] };
 for (const [name, [x, z]] of Object.entries(Z)) check(['generator', 'ofen3', 'trichter', 'verteiler', 'windrad', 'lager'].every((t) => why(at(t, x, z)) === 'keepClear'), name + ' bleibt frei');
 check(shopSolidsWorld().every((c) => zoneOf(at('verteiler', (c.minX + c.maxX) / 2, (c.minZ + c.maxZ) / 2))), 'die Laden-Zone deckt jede Wand und jedes Möbel ab'); void SHOP_WARES;
 check(why(at('generator', 20, 0)) === 'frei' && why(at('ofen3', 24, 6)) === 'frei' && why(at('windrad', 100, 60)) === 'frei', 'Weg und Umland bleiben bebaubar');
 const P = LAYOUT.sellPit; check(['band', 'gleis'].every((t) => why({ t, x: P.x - 1.8, y: 0, z: P.z, yaw: Math.PI / 2, len: 2 }) === 'frei'), 'Band und Gleis dürfen zur Annahme');
 check(why(at('trichter', P.x - 2.7, P.z, { yaw: Math.PI / 2 })) === 'frei', 'ein Trichter darf direkt neben der Annahme stehen');
-check(why({ t: 'band', x: 40, y: 0, z: -8, yaw: 0, len: 4 }) === 'keepClear' && why({ t: 'gleis', x: 30, y: 0, z: 11, yaw: Math.PI / 2, len: 4 }) === 'keepClear', 'kein Band durch die Hallenwand, kein Gleis durch den Laden');
+check(why({ t: 'band', x: 40, y: 0, z: 5.5, yaw: 0, len: 4 }) === 'keepClear' && why({ t: 'gleis', x: 30, y: 0, z: 17, yaw: Math.PI / 2, len: 4 }) === 'keepClear', 'kein Band durch die Hallenwand, kein Gleis durch den Laden');
 check(ZONES.every((q) => q.f.r !== undefined || (q.f.x1 > q.f.x0 && q.f.z1 > q.f.z0)) && ZONES.every((q) => q.id === 'x' || !shapesHit(q.f, { x: 0, z: 0, c: 1, s: 0, x0: -24, x1: 24, z0: -24, z1: 24, y0: -1, y1: 1 })), 'keine Zone ragt in das Grundstück, auch nicht in das größte');
 // --- Schacht: Platz für Bunker und Verteiler, Gitter frei
 { const T = at('tbm', 0, 0, { ox: 0, oy: 0, oz: 0 }), sh = { id: 1, x: 0, z: 0, yaw: 0, top: 0, bottom: -60, lb: -50, soles: [40] }; const parts = partsOf(sh).filter((q) => !q.sole);
@@ -50,8 +50,8 @@ check(ZONES.every((q) => q.f.r !== undefined || (q.f.x1 > q.f.x0 && q.f.z1 > q.f
 const tunnel = (h) => (x, y) => y < 0 || y > h; check(!roomAbove(at('lager', 0, 0), tunnel(2.8)) && roomAbove(at('trichter', 0, 0), tunnel(2.8)) && roomAbove(at('lager', 0, 0), tunnel(9)), 'ein Silo passt nicht in eine 2,8 m hohe Sohle, ein Trichter schon');
 // --- im Spielkern: gesperrt kostet nichts, Bestehendes bleibt und lässt sich abbauen
 { const s = newState(1); s.items.ofen1 = 3; const g = new Game(s, { insideProperty: () => true, canBuild: () => true }); const put = (x, z) => g.dispatch({ type: 'place', item: 'ofen1', x, y: 0, z, yaw: 0 });
-  check(put(0, 0).ok && !put(0, 1).ok && !put(40, -15).ok && s.items.ofen1 === 2, 'abgelehnt: Teil bleibt im Lager');
-  s.placed.push(at('ofen1', 0, 0.6), at('ofen1', 40, -15)); check(g.dispatch({ type: 'unplace', index: 1 }).ok && g.dispatch({ type: 'unplace', index: 1 }).ok && s.placed.length === 1, 'was früher ineinander oder in der Halle gebaut wurde, bleibt und lässt sich abbauen'); }
+  check(put(0, 0).ok && !put(0, 1).ok && !put(40, -1).ok && s.items.ofen1 === 2, 'abgelehnt: Teil bleibt im Lager');
+  s.placed.push(at('ofen1', 0, 0.6), at('ofen1', 40, -1)); check(g.dispatch({ type: 'unplace', index: 1 }).ok && g.dispatch({ type: 'unplace', index: 1 }).ok && s.placed.length === 1, 'was früher ineinander oder in der Halle gebaut wurde, bleibt und lässt sich abbauen'); }
 // --- Rechenzeit
 { const big = []; for (let i = 0; i < 150; i++) big.push(at('band', -20 + (i % 20) * 2, -10 + Math.floor(i / 20) * 2, { yaw: Math.PI / 2, len: 2 }), at('generator', -20 + (i % 20) * 2, 20 + Math.floor(i / 20) * 2)); const t0 = performance.now(); for (let i = 0; i < 300; i++) buildClash(at('ofen3', i / 30, 5), big); const ms = (performance.now() - t0) / 300; check(ms < 1, `Prüfung bei 300 Teilen: ${ms.toFixed(2)} ms`); }
 done();

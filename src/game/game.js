@@ -47,7 +47,7 @@ export function newState(seed, name) {
     v: 1, seed: seed >>> 0, name: name || 'Meine Mine',
     money: 0, day: 1, minute: 8 * 60,
     tools: ['haende'], tool: 'haende', containers: ['haende'], container: null, gear: [],
-    items: { leiter: 0, baustrahler: 0 }, placed: [], metres: 1, // belts and tracks are counted in metres
+    items: { leiter: 0, baustrahler: 0 }, placed: [], site: 2, metres: 1, // belts and tracks are counted in metres
     conts: [], held: null, nextUid: 1, toolUp: {},   // container instances: { uid, id, where: 'hand'|'belt'|'world', x,y,z,yaw, load }
     skills: { kraft: 0, ausdauer: 0, tragkraft: 0, laufen: 0, handel: 0, grabtempo: 0, zaehigkeit: 0, erzgespuer: 0, technik: 0, geologe: 0 },
     carry: {}, stamina: 100, health: 100,
@@ -117,7 +117,7 @@ export function normalizeState(s) {
   const headsOld = s.heads === undefined;     // saved before the boring heads (0.5.253)
   const goalList = { 2: GOALS_V2, 3: GOALS_V3, 4: GOALS_V4, 5: GOALS_V5, 6: GOALS_V6, 7: GOALS_V7 }[s.goalVer], goalWas = goalList ? goalList.slice(0, s.goal || 0).concat(s.goalDone || []) : [];
   if (goalWas.includes('barrow')) goalWas.push('sold500'); if (goalWas.includes('sieve')) goalWas.push('hopper'); if (goalWas.includes('power')) goalWas.push('pickplus'); if (s.goalVer < 7 && goalWas.includes('hopper')) goalWas.push('furnace'); // new in 0.5.273 / 0.5.274, in places already passed
-  const d = newState(s.seed, s.name);
+  const d = newState(s.seed, s.name); if (s.site === undefined) s.site = 1;   // buildings still at their places of before 0.5.289, see umzug.js
   // before 0.5.82 belts and tracks were bought as 2 m pieces (curves: 90°, r = 2 m) – now the stock is in metres
   if (s.metres === undefined && s.items) {
     if (s.items.band) s.items.band = s.items.band * 2;
@@ -192,8 +192,9 @@ export class Game {
     this.s = state;
     this.world = world;        // { dig(x,y,z,R,a)->bool, materialAt(x,y,z), insideProperty(x,z), sellPit? {x,y,z} }
     // the Annahme (drop pit) next to the buyer's scale: a fixed logistics sink that sells at once
-    const P = world && world.sellPit;
-    this.pit = P ? { t: 'abwurf', x: P.x, y: P.y, z: P.z, yaw: 0, load: {}, fixed: true } : null;
+    // (0.5.289: two of them, the second one is meant for mine carts)
+    this.pits = [world && world.sellPit, world && world.cartPit].filter(Boolean).map((P, n) => ({ t: 'abwurf', x: P.x, y: P.y, z: P.z, yaw: 0, load: {}, fixed: true, n }));
+    this.pit = this.pits[0] || null; this.pitN = 0;
     this.listeners = [];
     this.digCooldown = 0;
     this.power = new Power(this); this.toolUseT = 0; this.player = { x: 0, y: 0, z: 0 };
@@ -1024,7 +1025,7 @@ export class Game {
       }
       case 'dumpInto': {
         // empty what you carry (bucket, wheelbarrow, hands) into a hopper, the Annahme at the buyer or straight onto a belt or into a mine cart
-        const p = cmd.pit ? this.pit : s.placed[cmd.index], oven = p && OFEN[p.t]; if (!p || !oven && !['trichter', 'abwurf', 'band', 'becherwerk', 'lore'].includes(p.t)) return this.fail('invalid');
+        const p = cmd.pit ? this.pits[cmd.n || 0] : s.placed[cmd.index], oven = p && OFEN[p.t]; if (!p || !oven && !['trichter', 'abwurf', 'band', 'becherwerk', 'lore'].includes(p.t)) return this.fail('invalid');
         const h = this.held(), src = h ? h.load : s.carry, takes = (m) => !oven || !!SMELT[m];   // a furnace takes only ore out of your bucket (0.5.278)
         let have = 0; for (const m in src) if (takes(m)) have += src[m];
         if (have <= 0.001) return this.fail(oven && this.loadOf(src) > 0.001 ? 'noOre' : 'nothingCarried');
@@ -1092,7 +1093,7 @@ export class Game {
           const room = (q.t === 'band' ? beltHeap(q) : q.t === 'lore' ? capOfCart(q) : cap[q.t]) - inside(q);
           if (d < td && Math.abs(q.y - p.y) < 2.5 && room > 0.01) { td = d; target = { load: q.load || (q.load = {}), room, into: q.t }; }
         }
-        const pt = this.pit; if (pt && Math.hypot(pt.x - p.x, pt.z - p.z) < LAYOUT.sellPit.half + 2.4 && Math.abs(pt.y - p.y) < 2.5) { const room = LOGI.pitCap - inside(pt); if (room > 0.01 && (!target || Math.hypot(pt.x - p.x, pt.z - p.z) < td)) target = { load: pt.load || (pt.load = {}), room, into: 'abwurf' }; }
+        const pt = this.pitNear(p.x, p.z); if (pt && Math.hypot(pt.x - p.x, pt.z - p.z) < LAYOUT.sellPit.half + 2.4 && Math.abs(pt.y - p.y) < 2.5) { const room = LOGI.pitCap - inside(pt); if (room > 0.01 && (!target || Math.hypot(pt.x - p.x, pt.z - p.z) < td)) target = { load: pt.load || (pt.load = {}), room, into: 'abwurf' }; }
         // otherwise a container: the one in your hands (also a wheelbarrow) or one standing next to the frame
         if (!target) {
           const h = this.held();
@@ -1245,6 +1246,7 @@ export class Game {
   }
 
   // hands + held container + standing containers the client reports as being at the scale
+  pitNear(x, z) { let b = null, bd = 1e9; for (const p of this.pits) { const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; b = p; } } return b; }
   sellLoads(nearUids) {
     const L = [this.s.carry];
     for (const c of this.s.conts) if (c.where === 'hand' || c.where === 'belt' || nearUids.includes(c.uid)) L.push(c.load);
