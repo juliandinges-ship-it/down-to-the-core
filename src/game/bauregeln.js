@@ -15,7 +15,7 @@ const GAP = -0.08;
 const rearOf = (p) => ({ x: p.x, z: p.z, c: Math.cos(p.yaw || 0), s: Math.sin(p.yaw || 0), x0: -1.2, x1: 1.2, z0: -2.55, z1: -1.7, y0: p.y - 0.3, y1: p.y + 2.4, of: p });
 const SMALL = new Set(['leiter', 'grubenlampe']); // fit in anywhere (only not into the very same spot, see building.js)
 // no belt may run into or over these … (not the silo: a belt may leave it at any angle, also past a post)
-const PASSIVE = new Set(['akku', 'solar', 'geothermie', 'windrad', 'strommast', 'verteiler', 'pumpe', 'luefter', 'baustrahler']);
+const PASSIVE = new Set(['akku', 'bleispeicher', 'solar', 'geothermie', 'windrad', 'strommast', 'verteiler', 'pumpe', 'luefter', 'baustrahler']);
 // … and these take belts at their openings, but no belt runs right through them
 const SHUT = ['ofen1', 'ofen2', 'ofen3', 'brecher', 'generator'];
 export const THROUGH = new Set([...SHUT, 'sieb', 'teiler', 'sortierer2', 'sortierer3']); // (the last four since 0.5.273: a belt from the front ran out through the outlet; they may still be put over a belt that lies there)

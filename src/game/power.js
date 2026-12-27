@@ -11,14 +11,19 @@ export const POWER = {
   wind: 20,           // kW per wind turbine at full wind
   solar: 8,           // kW per solar module at noon (only by day, surface)
   geo: 300,           // kW per geothermal plant
-  battCap: 3600,      // kWs per battery (= 1 kWh)
-  battRate: 25,       // kW a battery can give or take
+  battCap: 3600,      // kWs per small battery (= 1 kWh)
+  battRate: 25,       // kW a small battery can give or take
   coalPerKWs: 0.01 / 15, // kg coal per kWs (full generator: 0.01 kg/s → 50 kg ≈ 83 min)
   geoDepth: 1000,     // geothermal plant only works this deep
 };
+// the batteries: cap = kWs they store, rate = kW they give or take (0.5.300: big lead battery, a night for the SR 100)
+export const BATT = { akku: { cap: POWER.battCap, rate: POWER.battRate }, bleispeicher: { cap: 36000, rate: 60 } };
+export const isBatt = (t) => !!BATT[t];
+export const chargeOf = (p) => (BATT[p.t] ? Math.max(0, Math.min(1, (p.e || 0) / BATT[p.t].cap)) : 0);
+const rateOf = (list) => list.reduce((a, b) => a + ((b.e || 0) > 1 ? BATT[b.t].rate : 0), 0); // an empty one gives nothing
 // demand of the consumers (kW)
 export const DEMAND = { ofen1: 4, ofen2: 10, ofen3: 25, aufzug: 8, elkran: 4, lok: 8, tbm: 40, bagger: 30, srad_a: 35, srad_b: 60, becherwerk: 6, brecher: 10, sortierer2: 3, sortierer3: 4, pumpe: 6, luefter: 4, raeumer: 6 };
-export const NODE_TYPES = new Set(['generator', 'verteiler', 'strommast', 'windrad', 'solar', 'akku', 'geothermie']);
+export const NODE_TYPES = new Set(['generator', 'verteiler', 'strommast', 'windrad', 'solar', 'akku', 'bleispeicher', 'geothermie']);
 // daylight from SUN_UP to SUN_DOWN (minutes of the day)
 export const SUN_UP = 5 * 60, SUN_DOWN = 22 * 60;
 // position of the sun as an angle: 0 = sunrise, π = sunset, π…2π = below the horizon (without a jump at midnight)
@@ -76,11 +81,11 @@ export class Power {
     this.rebuild();
     for (const g of this.grids) {
       const U = g.used, free = this.freeOf(g);
-      const batts = g.nodes.filter((n) => n.t === 'akku'), gens = g.nodes.filter((n) => n.t === 'generator' && n.fuel > 0);
+      const batts = g.nodes.filter((n) => isBatt(n.t)), gens = g.nodes.filter((n) => n.t === 'generator' && n.fuel > 0);
       let rem = Math.max(0, U - free);
       // batteries
       const stored = batts.reduce((a, b) => a + (b.e || 0), 0);
-      const dis = Math.min(rem, POWER.battRate * batts.length, stored / Math.max(dt, 1e-6));
+      const dis = Math.min(rem, rateOf(batts), stored / Math.max(dt, 1e-6));
       if (dis > 0) for (const b of batts) b.e = r3(Math.max(0, (b.e || 0) - dis * dt * ((b.e || 0) / stored)));
       rem -= dis;
       // coal
@@ -90,9 +95,9 @@ export class Power {
       }
       // surplus free power charges the batteries
       let sur = Math.max(0, free - U);
-      if (sur > 0) for (const b of batts) { const add = Math.min(sur, POWER.battRate, (POWER.battCap - (b.e || 0)) / Math.max(dt, 1e-6)); if (add > 0) { b.e = r3((b.e || 0) + add * dt); sur -= add; } }
-      g.last = U; g.free = free; g.batt = batts.length ? batts.reduce((a, b) => a + (b.e || 0), 0) / (POWER.battCap * batts.length) : null;
-      g.cap = free + (batts.some((b) => (b.e || 0) > 1) ? POWER.battRate * batts.length : 0) + POWER.gen * this.tech() * g.nodes.filter((n) => n.t === 'generator' && n.fuel > 0).length;
+      if (sur > 0) for (const b of batts) { const add = Math.min(sur, BATT[b.t].rate, (BATT[b.t].cap - (b.e || 0)) / Math.max(dt, 1e-6)); if (add > 0) { b.e = r3((b.e || 0) + add * dt); sur -= add; } }
+      g.last = U; g.free = free; g.batt = batts.length ? batts.reduce((a, b) => a + (b.e || 0), 0) / batts.reduce((a, b) => a + BATT[b.t].cap, 0) : null;
+      g.cap = free + rateOf(batts) + POWER.gen * this.tech() * g.nodes.filter((n) => n.t === 'generator' && n.fuel > 0).length;
       g.used = 0; g.keys = new Set();
     }
   }

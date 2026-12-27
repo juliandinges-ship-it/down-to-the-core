@@ -4,7 +4,7 @@ import { headLeft, canFix, fixLeft, repair } from './ausbau.js';
 export const MECH = { wage: 10000, at: 0.6, time: 45 }; // € a day, starts at this condition, seconds of work
 const r3 = (v) => Math.round(v * 1000) / 1000;
 export function siloHas(s, need) { const miss = {}; for (const m in need) { let n = 0; for (const p of s.placed) if (p.t === 'lager' && p.load) n += p.load[m] || 0; n += inPallets(pallets(s), m); if (n < need[m] - 0.001) miss[m] = r3(need[m] - n); } return miss; }
-function takeOut(s, want) { const got = takeBars(s, pallets(s), want), need = {}; for (const m in want) need[m] = want[m] - (got[m] || 0);   // pallets first
+export function takeOut(s, want) { const got = takeBars(s, pallets(s), want), need = {}; for (const m in want) need[m] = want[m] - (got[m] || 0);   // pallets first
   for (const m in need) { let n = need[m]; for (const p of s.placed) { if (n <= 0.0005) break; if (p.t !== 'lager' || !p.load || !p.load[m]) continue; const a = Math.min(n, p.load[m]); p.load[m] = r3(p.load[m] - a); if (p.load[m] <= 0.001) delete p.load[m]; n -= a; } } }
 export function mechTick(s, dt, emit) {
   if (!s.mech) return;

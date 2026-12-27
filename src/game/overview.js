@@ -52,7 +52,7 @@ export function gridSummary(game) {
   return game.power.grids.map((g) => ({
     used: g.last || 0, cap: g.cap || 0, batt: g.batt, x: g.nodes[0].x, y: g.nodes[0].y, z: g.nodes[0].z,
     gens: g.nodes.filter((n) => n.t === 'generator').length, wind: g.nodes.filter((n) => n.t === 'windrad').length,
-    geo: g.nodes.filter((n) => n.t === 'geothermie').length, batts: g.nodes.filter((n) => n.t === 'akku').length,
+    geo: g.nodes.filter((n) => n.t === 'geothermie').length, batts: g.nodes.filter((n) => n.t === 'akku').length, leads: g.nodes.filter((n) => n.t === 'bleispeicher').length,
     fuel: g.nodes.filter((n) => n.t === 'generator').reduce((a, n) => a + (n.fuel || 0), 0),
     windPct: Math.round(game.power.wind * 100), max: POWER,
   }));

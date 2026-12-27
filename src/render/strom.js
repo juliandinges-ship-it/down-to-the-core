@@ -7,7 +7,7 @@ import { FAM } from './srad.js';
 import { addCaster } from './geo.js';
 
 const PI = Math.PI, TAU = PI * 2;
-const COL = { white: ['lack', '#d9dbd5'], whiteDark: ['lack', '#c3c6c0'], red: ['lack', '#a8321f'], copper: ['blank', '#c07a45'], led: ['glow', '#58e07a'], ledPaint: ['lack', '#58e07a'], wood: ['lack', '#7a5a38'], woodDark: ['lack', '#5c4229'], cableOff: ['lack', '#6e2a22'] };
+const COL = { white: ['lack', '#d9dbd5'], whiteDark: ['lack', '#c3c6c0'], red: ['lack', '#a8321f'], copper: ['blank', '#c07a45'], led: ['glow', '#58e07a'], ledPaint: ['lack', '#58e07a'], wood: ['lack', '#7a5a38'], woodDark: ['lack', '#5c4229'], cableOff: ['lack', '#6e2a22'], zelle: ['lack', '#7d8693'], zelleDark: ['lack', '#5c6470'] };
 for (const k in COL) if (!FAM[k]) FAM[k] = COL[k];
 const rotY = (a) => { const c = Math.cos(a), s = Math.sin(a); return (q) => [q[0] * c + q[2] * s, q[1], -q[0] * s + q[2] * c]; };
 
@@ -123,6 +123,39 @@ function akku(K) {
   bar(G, 'black', [-0.22, 1.62, -0.12], [-0.1, 1.68, -0.12], 0.04); bar(G, 'black', [-0.1, 1.68, -0.12], [0.1, 1.68, -0.12], 0.04); bar(G, 'black', [0.1, 1.68, -0.12], [0.22, 1.62, -0.12], 0.04);
   for (const x of [-0.45, 0.45]) for (const z of [-0.26, 0.26]) boltY(x, 1.505, z, 0.035);
 }
+// ---------------------------------------------------------------- big lead battery (0.5.300): open rack with two tiers of lead cells, copper bars, cabinet with a charge column
+const LEAD = { n: 7, dx: 0.232, x0: -0.955, tiers: [0.16, 1.03], col: [0.9, 0.42, 1.12] }; // col: x, foot and height of the charge column
+function bleispeicher(K) {
+  const { G, box, boltZ, boltY, haz, ghost } = K;
+  for (const x of [-0.9, 0, 0.9]) box('frame', 0.14, 0.09, 1.0, x, 0.045, 0, 0.012);
+  for (const x of [-1.1, 0.6, 1.1]) for (const z of [-0.45, 0.45]) box('paint', 0.07, 1.86, 0.07, x, 1.0, z, 0.012);
+  for (const y of LEAD.tiers) { box('frame', 1.7, 0.05, 0.94, -0.25, y - 0.035, 0, 0.006); for (const z of [-0.45, 0.45]) box('paint', 1.64, 0.07, 0.035, -0.25, y + 0.02, z * 1.02, 0.006); }
+  box('frame', 2.34, 0.05, 1.06, 0, 1.955, 0, 0.012); box('paint', 2.2, 0.03, 0.92, 0, 1.99, 0, 0.01);
+  for (const s of [-1, 1]) bar(G, 'frame', [-1.08, s < 0 ? 0.2 : 1.85, -0.47], [0.58, s < 0 ? 1.85 : 0.2, -0.47], 0.035); // cross bracing at the back
+  bar(G, 'frame', [-1.12, 0.2, -0.42], [-1.12, 1.85, 0.42], 0.035); bar(G, 'frame', [-1.12, 1.85, -0.42], [-1.12, 0.2, 0.42], 0.035);
+  LEAD.tiers.forEach((y, k) => { for (let i = 0; i < LEAD.n; i++) for (const z of [0.21, -0.21]) { const x = LEAD.x0 + i * LEAD.dx;
+      box('zelle', 0.208, 0.5, 0.38, x, y + 0.255, z, 0.016); box('dark', 0.214, 0.045, 0.386, x, y + 0.52, z, 0.01);
+      if (!ghost && z > 0) { for (let q = 0; q < 3; q++) box('zelleDark', 0.02, 0.36, 0.008, x - 0.06 + q * 0.06, y + 0.25, z + 0.192, 0.002); box('white', 0.09, 0.05, 0.004, x, y + 0.44, z + 0.192, 0.001); }
+      for (const [dz, c] of [[0.1, i % 2 ? 'red' : 'black'], [-0.1, i % 2 ? 'black' : 'red']]) { G.cyl(c, 0.05, 0.035, x, y + 0.555, z + dz, id, 10, UP); if (!ghost) G.cyl('copper', 0.024, 0.05, x, y + 0.585, z + dz, id, 8, UP); }
+      if (i < LEAD.n - 1) box('copper', LEAD.dx + 0.03, 0.014, 0.034, x + LEAD.dx / 2, y + 0.59, z + (i % 2 ? 0.1 : -0.1), 0.003); // from cell to cell, plus to minus
+    }
+    bar(G, 'black', [0.44, y + 0.59, 0.21], [0.64, y + 0.66, 0.1], 0.045); bar(G, 'black', [0.44, y + 0.59, -0.21], [0.64, y + 0.66, -0.1], 0.045); void k; });
+  // cabinet: converter, charge column, meters
+  box('paint', 0.45, 1.72, 0.84, 0.86, 1.03, -0.01, 0.025); box('dark', 0.4, 1.62, 0.012, 0.86, 1.03, 0.412, 0.004); box('grey', 0.38, 1.6, 0.02, 0.86, 1.03, 0.42, 0.006);
+  const [cx, cy, ch] = LEAD.col, f = 0.433; box('black', 0.15, ch + 0.05, 0.012, cx, cy + ch / 2, f, 0.004);
+  if (!ghost) { for (let i = 0; i <= 10; i++) box('white', i % 5 ? 0.02 : 0.035, 0.007, 0.004, cx - 0.098, cy + ch * i / 10, f, 0.001);
+    for (const y of [1.62, 1.72]) box('dark', 0.3, 0.05, 0.01, 0.86, y + 0.03, f, 0.002);
+    G.cyl('chrome', 0.1, 0.014, 0.735, 1.42, f, id, 16, ALONG); box('red', 0.006, 0.04, 0.004, 0.735, 1.43, f + 0.01, 0.001, rotZ(-0.6)); G.cyl('chrome', 0.1, 0.014, 0.735, 1.28, f, id, 16, ALONG); box('red', 0.006, 0.04, 0.004, 0.735, 1.29, f + 0.01, 0.001, rotZ(0.5));
+    box('dark', 0.022, 0.17, 0.028, 0.705, 0.95, f + 0.012, 0.006); haz([[0.69, 0.3, f], [1.03, 0.3, f], [1.03, 0.37, f], [0.69, 0.37, f]], [0, 0, 1], 2);
+    for (let i = 0; i < 7; i++) box('dark', 0.006, 0.02, 0.5, 1.088, 0.45 + i * 0.055, 0, 0.001); for (const x of [0.69, 1.03]) for (const y of [0.26, 1.8]) boltZ(x, y, f, 0.025); for (const x of [-1.08, 1.08]) for (const z of [-0.44, 0.44]) boltY(x, 2.0, z, 0.04); }
+  G.cyl('red', 0.12, 0.06, 0.78, 2.03, -0.15, id, 14, UP); G.cyl('black', 0.12, 0.06, 0.98, 2.03, -0.15, id, 14, UP);
+}
+// the lit part of the charge column: a mesh of its own that grows with the charge
+function chargeColumn(scene, root) {
+  const [cx, cy, ch] = LEAD.col, K = kit(false); K.G.box('led', 0.1, 1, 0.01, 0, 0.5, 0, id, 0);
+  const n = new BABYLON.TransformNode('blCharge', scene), list = emit(scene, K.G, n, null, 'blCharge_'); n.parent = root; n.position.set(cx, cy, 0.443); for (const m of list) { m.metadata = { keep: true }; m.receiveShadows = false; }
+  let last = -1; return (f) => { if (Math.abs(f - last) < 0.004 && (f > 0.004) === (last > 0.004)) return; last = f; n.setEnabled(f > 0.004); n.scaling.y = Math.max(0.01, ch * f); };
+}
 // ---------------------------------------------------------------- junction box on a post
 // wooden pole; `at` moves it into place. The crossarms are separate (they turn with the lines, see render/kabel.js).
 export function pole(G, at, H = 4.25) {
@@ -181,9 +214,10 @@ function generator(K) {
 export function buildStrom(scene, type, ghost, mounted = false) {
   const K = kit(ghost); K.ghost = !!ghost;
   if (type === 'windrad') return windrad(scene, K, ghost);
-  ({ akku, verteiler, generator, strommast: (k) => { pole(k.G, id); if (ghost) arm(k.G, { x: 0, y: 4.25, z: 0, ux: 1, uz: 0 }); } })[type](K, mounted);
+  ({ akku, bleispeicher, verteiler, generator, strommast: (k) => { pole(k.G, id); if (ghost) arm(k.G, { x: 0, y: 4.25, z: 0, ux: 1, uz: 0 }); } })[type](K, mounted);
   const root = new BABYLON.TransformNode('pl_' + type, scene);
   for (const m of emit(scene, fold(K.G), root, ghost, type + '_')) if (!ghost && m.name.endsWith('lack') && type !== 'verteiler') addCaster(m);
-  root.metadata = { cableY: type === 'generator' ? 0.6 : type === 'akku' ? 1.4 : type === 'strommast' ? 4.25 : 1.2 };
+  root.metadata = { cableY: type === 'generator' ? 0.6 : type === 'akku' ? 1.4 : type === 'bleispeicher' ? 1.7 : type === 'strommast' ? 4.25 : 1.2 };
+  if (type === 'bleispeicher' && !ghost) { root.metadata.charge = chargeColumn(scene, root); root.metadata.charge(0); }
   return root;
 }

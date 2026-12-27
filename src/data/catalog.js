@@ -156,7 +156,7 @@ export const BUILD_GROUPS = [
   { id: 'ausbau', items: ['leiter', 'baustrahler', 'grubenlampe'] },
   { id: 'foerderung', items: ['eimerzug', 'elektrokran', 'aufzug', 'becherwerk', 'trichter', 'band', 'steilband', 'raeumer', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'] },
   { id: 'bahn', items: ['gleis', 'lore', 'lok', 'lore_gross'] },
-  { id: 'strom', items: ['generator', 'verteiler', 'strommast', 'windrad', 'solar', 'akku', 'geothermie'] },
+  { id: 'strom', items: ['generator', 'verteiler', 'strommast', 'windrad', 'solar', 'akku', 'bleispeicher', 'geothermie'] },
   { id: 'sonstiges', items: ['pumpe', 'luefter', 'bagger', 'srad_a', 'srad_b', 'tbm'] },
 ];
 
@@ -204,6 +204,7 @@ export const PLACEABLES = [
   { id: 'windrad',     name: { de: 'Windrad', en: 'Wind turbine' }, desc: { de: 'Bis 20 kW kostenlos, je nach Wind (manchmal Flaute). Nur an der Oberfläche', en: 'Up to 20 kW for free, depending on the wind (sometimes calm). Surface only' }, price: 8000 },
   { id: 'solar',       name: { de: 'Solarmodul', en: 'Solar module' }, desc: { de: 'Bis 8 kW kostenlos, aber nur bei Tageslicht (5–22 Uhr, mittags am meisten), nachts nichts. Nur an der Oberfläche. Gut mit einem Akku kombinierbar', en: 'Up to 8 kW for free, but only in daylight (5–22, most at noon), nothing at night. Surface only. Combines well with a battery' }, price: 3000 },
   { id: 'akku',        name: { de: 'Akku-Speicher', en: 'Battery' }, desc: { de: 'Speichert 1 kWh, gibt bis 25 kW ab. Lädt mit überschüssigem Wind-/Erdwärmestrom und überbrückt Flauten', en: 'Stores 1 kWh, delivers up to 25 kW. Charges from surplus wind/geothermal power and bridges calms' }, price: 3000 },
+  { id: 'bleispeicher', needs: { bleibarren: 150 }, name: { de: 'Bleispeicher', en: 'Lead battery' }, desc: { de: 'Großer Stromspeicher aus Bleizellen: 10 kWh, gibt bis 60 kW ab. Voll geladen läuft der große Schaufelradbagger damit eine ganze Nacht. Lädt mit überschüssigem Strom aus Wind, Sonne und Erdwärme. Braucht 150 kg Bleibarren (Bleierz gibt es in 250–450 m): Sie werden aus deinem Behälter, von Paletten und aus Silos genommen', en: 'Big power store made of lead cells: 10 kWh, delivers up to 60 kW. Fully charged it runs the big bucket-wheel excavator for a whole night. Charges from surplus wind, solar and geothermal power. Needs 150 kg of lead bars (lead ore is found at 250–450 m), taken from your container, pallets and silos' }, price: 15000 },
   { id: 'geothermie',  name: { de: 'Erdwärme-Kraftwerk', en: 'Geothermal plant' }, desc: { de: '300 kW kostenlos und rund um die Uhr. Nur ab 1.000 m Tiefe, wo das Gestein heiß genug ist', en: '300 kW for free, around the clock. Only from 1,000 m depth where the rock is hot enough' }, price: 150000 },
   { id: 'verteiler',   name: { de: 'Bodenverteiler', en: 'Ground junction' }, desc: { de: 'Kleiner Verteiler am Boden oder an einem Strommast. Geräte und Maschinen hängen mit Bodenkabeln daran (max. 5 m, unter Tage 30 m)', en: 'Small junction on the ground or on a power pole. Devices and machines hang on it with ground cables (max. 5 m, underground 30 m)' }, price: 40 },
   { id: 'strommast',   name: { de: 'Strommast', en: 'Power pole' }, desc: { de: 'Holzmast mit Freileitung: verbindet sich bis 30 m mit anderen Masten. Für Maschinen einen Bodenverteiler anbauen; der Schaufelradbagger braucht einen Mast in 30 m', en: 'Wooden pole with overhead line: links up to 30 m to other poles. Bolt a ground junction on for machines; the bucket-wheel excavator needs a pole within 30 m' }, price: 120 },
@@ -215,12 +216,13 @@ export const PLACEABLES = [
 
 // Rising prices (0.5.254, Julian): every further machine of a kind costs 15 % more; selling one pays back its price and takes the step back.
 // Only machines that bring power or money. Belts, tracks, ladders, lamps and junctions keep their price, so rebuilding is never punished.
-export const RISE = { mul: 1.15, ids: ['generator', 'windrad', 'solar', 'akku', 'geothermie', 'ofen1', 'ofen2', 'ofen3', 'bagger', 'srad_a', 'srad_b'] };
+export const RISE = { mul: 1.15, ids: ['generator', 'windrad', 'solar', 'akku', 'bleispeicher', 'geothermie', 'ofen1', 'ofen2', 'ofen3', 'bagger', 'srad_a', 'srad_b'] };
 export const rises = (id) => RISE.ids.includes(id);
 export const ownedCount = (s, id) => (s.items[id] || 0) + (s.placed || []).reduce((n, p) => n + (p.t === id && !p.fixed ? 1 : 0), 0);
 const step = (it, n) => (n > 0 ? Math.round(it.price * RISE.mul ** n / 10) * 10 : it.price);
 export const itemPrice = (s, it) => (rises(it.id) ? step(it, ownedCount(s, it.id)) : it.price);          // the next one
-export const sellBack = (s, it) => (rises(it.id) ? step(it, Math.max(0, ownedCount(s, it.id) - 1)) : 0);  // the last one bought
+const metalWorth = (it) => Object.keys(it.needs || {}).reduce((a, m) => a + it.needs[m] * MATERIALS[m].price, 0); // bars that went into it are paid back as money (0.5.300)
+export const sellBack = (s, it) => (rises(it.id) ? step(it, Math.max(0, ownedCount(s, it.id) - 1)) + metalWorth(it) : 0);  // the last one bought
 
 export const SKILLS = [
   { id: 'kraft',     name: { de: 'Kraft', en: 'Strength' },        desc: { de: '+12 % Abbaumenge, +3 % Tempo mit Schubkarre', en: '+12 % dig yield, +3 % wheelbarrow speed' },       max: 10, base: 5,  mult: 1.8, master: { max: 10, base: 25000, mult: 1.5, part: 1 / 3, desc: { de: 'Meisterstufe: +4 % Abbaumenge, +1 % Tempo mit Schubkarre', en: 'Master level: +4 % dig yield, +1 % wheelbarrow speed' } } },

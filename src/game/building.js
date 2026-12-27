@@ -23,7 +23,7 @@ import { makeBuckets } from '../render/becher.js';
 import { makeMover, MOVING } from '../render/maschinen.js';
 import { planCables, KABEL } from './kabel.js';
 import { onRails, railObstacle, inTrack, besideTrack } from './gleisabstand.js';
-import { NODE_TYPES, DEMAND } from './power.js';
+import { NODE_TYPES, DEMAND, chargeOf } from './power.js';
 import { drawCables, makeAirCable } from '../render/kabel.js';
 import { AIR } from '../render/srad.js';
 import { isSrad, sradDark, SRAD, fieldCheck, oldPit, fieldLoop, toWorld, toLocal, sradOut, OUT2, fieldHalf, pitColliders, dischargeBelt, rimPoints } from './srad.js';
@@ -42,7 +42,7 @@ import { makeSigns } from '../render/schilder.js';
 import { M } from '../render/materials.js';
 const STATIC_TYPES = new Set(['band', 'becherwerk', 'trichter', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3', 'pumpe', 'generator', 'verteiler', 'strommast', 'akku', 'geothermie', 'leiter', 'grubenlampe']); // (baustrahler not: its light hangs on the lamp head part)
 // flat or small pieces: no shadow (each caster is drawn once more per shadow cascade)
-const CABLE_H = { generator: 0.6, windrad: 0.8, solar: 0.4, akku: 1.4, geothermie: 1.6 };
+const CABLE_H = { generator: 0.6, windrad: 0.8, solar: 0.4, akku: 1.4, bleispeicher: 1.7, geothermie: 1.6 };
 const NO_SHADOW = new Set(['band', 'gleis', 'gleis_kurve', 'grubenlampe', 'leiter']);
 export const BELT_MAX_DEG = 30, BELT_MAX_LEG = 8; // inclined belts: max angle, max trestle height
 export const ROUTE_MAX = 60; // metres per click
@@ -233,7 +233,7 @@ export class Builder {
       // material on the belt: one continuous bed (grows with the load) and many lumps riding along
       this.dressBelt(o, node, p, J);
     }
-    if (['generator', 'verteiler', 'strommast', 'windrad', 'solar', 'akku', 'geothermie'].includes(p.t)) { o.collider = deviceHit(p); this.col.push(o.collider); }
+    if (['generator', 'verteiler', 'strommast', 'windrad', 'solar', 'akku', 'bleispeicher', 'geothermie'].includes(p.t)) { o.collider = deviceHit(p); this.col.push(o.collider); }
     if (p.t === 'leiter') { o.colliders = ladderColliders(p); this.col.push(...o.colliders); } // 0.5.229: you cannot walk through a ladder
     if (p.t === 'aufzug') {
       o.lift = { p, y: Math.min(0, p.py || 0), bottom: this.scanBottom(p.x, p.y, p.z, p.yaw), target: null };
@@ -941,7 +941,7 @@ export class Builder {
   }
   // wind turbine rotors turn with the wind
   syncPower(dt, wind) {
-    for (const o of this.objs) { const r = o.node.metadata && o.node.metadata.rotor; if (r) r.rotation.z += dt * wind * 4.5; }
+    for (const o of this.objs) { const r = o.node.metadata && o.node.metadata.rotor; if (r) r.rotation.z += dt * wind * 4.5; const ch = o.node.metadata && o.node.metadata.charge; if (ch && o.p) ch(chargeOf(o.p)); }
   }
   // carts and locos follow their logical position; cart shows its load
   syncRail() {
@@ -1215,7 +1215,7 @@ export class Builder {
   }
   generatorNear(px, py, pz) {
     const s = this.game.s.placed;
-    for (let i = 0; i < s.length; i++) if (['generator', 'windrad', 'solar', 'akku', 'geothermie', 'verteiler', 'strommast'].includes(s[i].t) && Math.hypot(s[i].x - px, s[i].z - pz) < (s[i].t === 'geothermie' ? 3 : 1.9) && Math.abs(s[i].y - py) < 1.5) return i;
+    for (let i = 0; i < s.length; i++) if (['generator', 'windrad', 'solar', 'akku', 'bleispeicher', 'geothermie', 'verteiler', 'strommast'].includes(s[i].t) && Math.hypot(s[i].x - px, s[i].z - pz) < (s[i].t === 'geothermie' ? 3 : s[i].t === 'bleispeicher' ? 2.3 : 1.9) && Math.abs(s[i].y - py) < 1.5) return i;
     return -1;
   }
 

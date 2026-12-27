@@ -15,7 +15,7 @@ import { makeMotes } from './render/staub.js';
 import { loadHands } from './render/hand.js';
 import { loadModelLibrary } from './render/library.js';
 import { Logistics, loadSum, LOGI, RAEUMER, BECHER_PICK, ports, capOf, SMELT, BARS } from './game/logistics.js';
-import { POWER, sunAt, sunAngle } from './game/power.js';
+import { POWER, sunAt, sunAngle, BATT, isBatt, chargeOf } from './game/power.js';
 import { makeNightSky } from './render/nacht.js';
 import { updateMachineSounds, liftLoudness } from './core/maschinenton.js';
 import { VERSION, BUILD_TIME } from './version.js';
@@ -705,7 +705,7 @@ async function buildGame(state) {
       const a = mapAxis === 'x' ? p.x : p.z, d = grid.heightAt(p.x, p.z) - p.y;
       if (p.t === 'aufzug') objs.push({ t: 'aufzug', a, d, d2: d - (o.lift ? o.lift.bottom : 0) });
       else if (p.t === 'gleis' || p.t === 'gleis_kurve') objs.push({ t: 'gleis', a, d });
-      else if (!['leiter', 'grubenlampe', 'baustrahler', 'verteiler', 'strommast'].includes(p.t)) objs.push({ t: p.t, a, d, c: ['generator', 'windrad', 'solar', 'akku', 'geothermie'].includes(p.t) ? '#7be07b' : '#e0a21a' });
+      else if (!['leiter', 'grubenlampe', 'baustrahler', 'verteiler', 'strommast'].includes(p.t)) objs.push({ t: p.t, a, d, c: ['generator', 'windrad', 'solar', 'akku', 'bleispeicher', 'geothermie'].includes(p.t) ? '#7be07b' : '#e0a21a' });
     }
     input.unlock();
     ui.openMap({ dug, objs, regions: REGIONS, axis: mapAxis, player: { a: mapAxis === 'x' ? ctrl.x : ctrl.z, d: grid.heightAt(ctrl.x, ctrl.z) - ctrl.y }, swap: () => { mapAxis = mapAxis === 'x' ? 'z' : 'x'; openMap(); } }, relockAfterClose);
@@ -1051,7 +1051,7 @@ async function buildGame(state) {
       const tabs = grps.map((g, i) => `<span class="btab ${g === cur ? 'on' : ''}"><b>${i + 1}</b> ${t('grp_' + g.id)}</span>`).join('');
       const stockTxt = (id) => { const n = s.items[id] || 0, pl = PLACEABLES.find((x) => x.id === id); return pl && pl.unit === 'm' ? `${n.toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 1 })} m` : n; };
       const others = cur ? cur.items.filter((id) => id !== it.id).map((id) => `<span class="bmini${(s.items[id] || 0) > 0 ? '' : ' off'}" title="${tn(PLACEABLES.find((x) => x.id === id).name)}">${icon(id)}<b>${(s.items[id] || 0) > 0 ? stockTxt(id) : '–'}</b></span>`).join('') : '';
-      const slots = it ? `<div class="btabs">${tabs}</div><div class="bsel"><div class="ico">${icon(it.id)}</div><div><div class="bnm">${tn(it.name)}</div><div class="bcnt">${t('inStock')}: <b>${stockTxt(it.id)}</b>${(s.items[it.id] || 0) > 0 ? '' : ` · ${(itemPrice(s, it) * (it.pack || 1)).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 2 })} €${it.unit === 'm' ? ` / ${it.pack} m` : ''}`} · <b>${K('interact')}</b> ${t('catalogHint')}</div></div>${others ? `<div class="bothers">${others}</div>` : ''}</div>` : `<div class="bsel"><span class="why">${t('nothingToBuild')}</span></div>`;
+      const slots = it ? `<div class="btabs">${tabs}</div><div class="bsel"><div class="ico">${icon(it.id)}</div><div><div class="bnm">${tn(it.name)}</div><div class="bcnt">${t('inStock')}: <b>${stockTxt(it.id)}</b>${(s.items[it.id] || 0) > 0 ? '' : ` · ${(itemPrice(s, it) * (it.pack || 1)).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 2 })} €${it.unit === 'm' ? ` / ${it.pack} m` : ''}${it.needs ? Object.keys(it.needs).map((m) => ` + ${it.needs[m]} kg ${tn(MATERIALS[m].name)}`).join('') : ''}`} · <b>${K('interact')}</b> ${t('catalogHint')}</div></div>${others ? `<div class="bothers">${others}</div>` : ''}</div>` : `<div class="bsel"><span class="why">${t('nothingToBuild')}</span></div>`;
       const why = builder.target && !builder.valid && builder.reason ? `<span class="why">${buildWhy()}</span>` : builder.target && builder.valid && builder.noDrop ? `<span class="why">${t(builder.noDrop).replace('{k}', input.key('rotate'))}</span>` : builder.target && builder.valid && builder.selId === 'aufzug' ? `<span class="help">${t('liftShaftInfo').replace('{m}', (builder.shaftFree || 0).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 1, minimumFractionDigits: 1 }))}</span>` : '';
       const hp = builder.hoverIndex >= 0 ? s.placed[builder.hoverIndex] : null;
       const lineable = hp && (hp.t === 'band' || hp.t === 'gleis' || hp.t === 'gleis_kurve');
@@ -1360,7 +1360,7 @@ async function buildGame(state) {
       if (gp.t === 'generator') { const own = (src.kohle || 0) > 0, st = (s.coalKg || 0) > 0, room = 50 - (gp.fuel || 0) >= 1, sub = own ? t('refuel') : st ? `${t('coalStock')} (${fmtKg(s.coalKg)})` : `${t('coalBuy')} (${COAL_SACK.kg} kg, ${eur(game.coalPrice())})`; if (room) pr.push([K('interact'), sub]); pr.push(['⚡', `${nm}: ${tn(MATERIALS.kohle.name)} ${fmtKg(gp.fuel || 0)} / 50 kg`]); }
       else if (gp.t === 'windrad') pr.push(['⚡', `${nm}: ${Math.round(game.power.wind * 20)} kW · ${t('windNow')} ${Math.round(game.power.wind * 100)} %`]);
       else if (gp.t === 'solar') pr.push(['⚡', `${nm}: ${num1(POWER.solar * sunAt(s.minute))} kW · ${settings.lang === 'en' ? 'sun' : 'Sonne'} ${Math.round(sunAt(s.minute) * 100)} %`]);
-      else if (gp.t === 'akku') pr.push(['⚡', `${nm}: ${Math.round((gp.e || 0) / 36)} %`]);
+      else if (isBatt(gp.t)) pr.push(['⚡', `${nm}: ${Math.round(chargeOf(gp) * 100)} % · ${num1((gp.e || 0) / 3600)} / ${num1(BATT[gp.t].cap / 3600)} kWh`]);
       else pr.push(['⚡', nm]);
       if (gr) pr.push(['ℹ', `${t('grid')}: ${Math.round(gr.last)} / ${Math.round(gr.cap)} kW${gr.batt !== null && gr.batt !== undefined ? ' · ' + t('battery') + ' ' + Math.round(gr.batt * 100) + ' %' : ''}`]);
     }

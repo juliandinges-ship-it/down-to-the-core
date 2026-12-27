@@ -10,12 +10,12 @@ import { syncSlots, firstSlots, slotOfTool, slotOfCont, freeSlot, familyOf, isBu
 import { STAGES, UNLOCK_DEPTH, barsLeft, stageStops, firstBore, WEAR, wearIn, headLeft, canFix, fixLeft, repair } from './ausbau.js';
 import { newRun, firstRun, runTick } from './zeit.js';
 import { bigTick, takeBig, dropBig, bigSale } from './gross.js';
-import { MECH, mechTick, mechPay } from './mechaniker.js';
+import { MECH, mechTick, mechPay, siloHas, takeOut } from './mechaniker.js';
 import { PAL, stackBars, takeBars, palletsAt, inPallets } from './palette.js';
 import { resaleTool, resaleCont, PERKS, shardsFor, isUpgradeGear, afterOk, boreDepth, COAL_SACK, itemPrice, sellBack, rises } from '../data/catalog.js';
 import { ACHIEVEMENTS } from '../data/achievements.js';
 import { WERT, WERT_RATE, FINDS, FIND_RATE, RARITY, findById } from '../data/fundstuecke.js';
-import { Power, DEMAND, NODE_TYPES, sunAt } from './power.js';
+import { Power, DEMAND, NODE_TYPES, sunAt, isBatt } from './power.js';
 import { BULK, LOGI, beltCapOf, BAGGER, RAEUMER, BECHER_PICK, OFEN, SMELT, BARS } from './logistics.js';
 import { RAIL, capOfCart, isTrack } from './rails.js';
 import { buildClash } from './bauregeln.js';
@@ -407,6 +407,10 @@ export class Game {
   // bars out of the held container or the hands into `to`, never more than `left` asks for (gift: test mode)
   // bars you have ready for the machine p: what you carry and the pallets around it (0.5.292)
   barsReady(left, p) { const h = this.held(), src = h ? h.load : this.s.carry, L = palletsAt(this.s, p); let kg = 0; for (const m in left) kg += Math.min(left[m], (src[m] || 0) + inPallets(L, m)); return kg; }
+  // bars for a purchase: what you carry, all pallets, all silos → what is still missing · take them (0.5.300)
+  carriedLoad() { const h = this.held(); return h ? h.load : this.s.carry; }
+  needsMiss(need) { const src = this.carriedLoad(), rest = {}; for (const m in need) { const r = need[m] - (src[m] || 0); if (r > 0.001) rest[m] = r; } return siloHas(this.s, rest); }
+  takeNeeds(need) { const src = this.carriedLoad(), rest = {}; for (const m in need) { const a = Math.min(need[m], src[m] || 0); if (a > 0) { src[m] = r3(src[m] - a); if (src[m] <= 0.001) delete src[m]; } if (need[m] - a > 0.0005) rest[m] = r3(need[m] - a); } takeOut(this.s, rest); }
   giveBars(left, to, gift = false, p = null) {
     const h = this.held(), src = h ? h.load : this.s.carry, had = { ...src }; let kg = 0;
     for (const m in left) { const a = gift ? left[m] : r3(Math.min(left[m], src[m] || 0)); if (a <= 0.0005) continue; to[m] = r3((to[m] || 0) + a); kg += a; if (!gift) { src[m] = r3(src[m] - a); if (src[m] <= 0.001) delete src[m]; } }
@@ -575,7 +579,7 @@ export class Game {
   // Returns the connected nodes that carry power.
   powerNodes() {
     const nodes = this.s.placed.filter((p) => NODE_TYPES.has(p.t));
-    const on = new Set(nodes.filter((p) => (p.t === 'generator' && p.fuel > 0) || p.t === 'windrad' || (p.t === 'solar' && sunAt(this.s.minute) > 0.02) || p.t === 'geothermie' || (p.t === 'akku' && (p.e || 0) > 1)));
+    const on = new Set(nodes.filter((p) => (p.t === 'generator' && p.fuel > 0) || p.t === 'windrad' || (p.t === 'solar' && sunAt(this.s.minute) > 0.02) || p.t === 'geothermie' || (isBatt(p.t) && (p.e || 0) > 1)));
     let grew = true;
     while (grew) {
       grew = false;
@@ -893,6 +897,9 @@ export class Game {
         if (cmd.id === 'tbm' && !tbmUnlocked(s)) return this.fail('needDeep');
         const qty = it.pack || 1, price = Math.round((cmd.type === 'buyItem' ? itemPrice(s, it) : it.price) * qty * 100) / 100;
         if (s.money < price) return this.fail('money');
+        if (it.needs && cmd.type === 'buyItem') { // metal bars go into it (0.5.300): from your hands or barrow, pallets and silos
+          if (cmd.gift) s.run.bad = 'dev'; else { if (Object.keys(this.needsMiss(it.needs)).length) return this.fail('noMetal'); this.takeNeeds(it.needs); }
+        }
         s.money = Math.round((s.money - price) * 100) / 100;
         if (it.bore) for (const p of s.placed) if (p.t === 'tbm' && p.state === 'head') p.state = 'off'; // a waiting machine can go on
         if (cmd.type === 'buyGear') s.gear.push(it.id); else { s.items[it.id] = r1((s.items[it.id] || 0) + qty); if (!s.known) s.known = {}; s.known[it.id] = 1; }

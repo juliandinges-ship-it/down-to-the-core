@@ -83,7 +83,7 @@ const pwrMat = () => pwrMatC || (pwrMatC = wear(pbr('powerToolPaint', { color: '
 
 // Generator and power junction (procedural)
 export function buildPowerPlaceable(scene, type, ghost, mounted) {
-  if (['windrad', 'akku', 'verteiler', 'strommast', 'generator'].includes(type)) return buildStrom(scene, type, ghost, mounted);
+  if (['windrad', 'akku', 'bleispeicher', 'verteiler', 'strommast', 'generator'].includes(type)) return buildStrom(scene, type, ghost, mounted);
   if (type === 'solar') return buildSolar(scene, ghost);
   if (type === 'geothermie') return buildGeo(scene, ghost);
   const m = M(), cast = !ghost, g = (x) => ghost || x;
@@ -189,7 +189,7 @@ export function buildPlaceable(scene, type, opts = {}) {
   if (type === 'aufzug') { root.dispose(); return newLift(scene, ghost); }
   if (type === 'eimerzug' || type === 'elektrokran') { root.dispose(); return newKran(scene, ghost, type === 'elektrokran' ? 'b' : 'a'); }
   if (type === 'becherwerk') { root.dispose(); return buildBecherwerk(scene, { ghostMat: ghost, len: opts.len }); }
-  if (['generator', 'verteiler', 'strommast', 'windrad', 'solar', 'akku', 'geothermie'].includes(type)) { root.dispose(); return buildPowerPlaceable(scene, type, ghost, !!(opts.m || (opts.p && opts.p.m))); }
+  if (['generator', 'verteiler', 'strommast', 'windrad', 'solar', 'akku', 'bleispeicher', 'geothermie'].includes(type)) { root.dispose(); return buildPowerPlaceable(scene, type, ghost, !!(opts.m || (opts.p && opts.p.m))); }
   if (type === 'raeumer') { root.dispose(); return buildRaeumer(scene, ghost); }
   if (type === 'pumpe' || type === 'luefter') { root.dispose(); return (type === 'pumpe' ? buildPump : buildFan)(scene, { ghostMat: ghost }); }
   if (['trichter', 'band', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'].includes(type)) { root.dispose(); return buildLogistics(scene, type, ghost, opts); }

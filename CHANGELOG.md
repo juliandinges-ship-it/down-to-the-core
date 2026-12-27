@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.300 – Bleispeicher
+- **Neues Gerät: Bleispeicher** (Baumenü „Strom“). Er speichert 10 kWh und gibt bis zu 60 kW ab, der Akku schafft 1 kWh und 25 kW. Voll geladen läuft der große Schaufelradbagger damit eine ganze Nacht
+- Kostet 15.000 € und **150 kg Bleibarren**. Die Barren werden aus deinem Behälter, von Paletten und aus Silos genommen; die Karte im Baumenü zeigt, wie viel noch fehlt. Beim Zurückverkaufen bekommst du auch den Wert der Barren
+- Eigenes Modell: offenes Gestell mit 28 Bleizellen, Kupferschienen und einer Ladesäule, die mit dem Ladestand steigt
+- Gerätekarte von Akku und Bleispeicher zeigt jetzt auch die Kilowattstunden
+
 ### 0.5.299 – Neuer Tunnelbagger, Schritt 2 von 2
 - **Ladung:** Das gefräste Gestein liegt in seiner echten Farbe auf der Ladeschaufel, läuft über das Kettenband durch die Maschine und fällt hinten auf das Förderband. Wechselt das Gestein vorn an der Wand, wandert die neue Farbe nach hinten durch
 - **Staub und Krümel** am Fräskopf, solange er wirklich Gestein schneidet (nur beim nächstgelegenen Bagger, spart Leistung)
