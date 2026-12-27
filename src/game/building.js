@@ -32,9 +32,9 @@ import { heapNear, heapKg, heapShape, PAL } from './haufen.js';
 import { isBar } from '../render/barren.js';
 import { isCrystal } from '../render/brocken.js';
 import { isGem, under } from '../render/haufenform.js';
-import { TB, lagOf, glide, standOn } from '../render/fraese.js';
+import { TB, lagOf, glide, standOn, signalOf, lampsOn, darkAt, lightsOf } from '../render/fraese.js';
 const shareOf = (mix, m) => { let t = 0; for (const k in mix) t += mix[k]; return t > 0 ? (mix[m] || 0) / t : 1; };
-import { ports, capOf, PIT_REACH, PIT_DOCK, HOPPER_REACH, HOPPER_DOCK, MERGE_REACH, MERGE_DOCK, LAGER_REACH, LAGER_DOCK, HOPPER_TOP, TOP_DOCK, liftDockDir } from './logistics.js';
+import { ports, capOf, PIT_REACH, PIT_DOCK, HOPPER_REACH, HOPPER_DOCK, MERGE_REACH, MERGE_DOCK, LAGER_REACH, LAGER_DOCK, HOPPER_TOP, TOP_DOCK, liftDockDir, BAGGER } from './logistics.js';
 const LIFT_EDGE = 1.15; // a belt leaving a lift top starts this far from the shaft centre
 import { PLACEABLES as PL_ALL } from '../data/catalog.js';
 import { PortView, PORT_COL } from '../render/portview.js';
@@ -1111,8 +1111,12 @@ export class Builder {
       if (!M) continue;
       o.runK = (o.runK || 0) + ((run ? 1 : 0) - (o.runK || 0)) * Math.min(1, dt / (run ? 0.5 : 0.35)); if (o.runK < 0.01 && !run) o.runK = 0;
       // the floor under the tracks (round tunnel, open ground), felt twice a second
-      if ((o.feel = (o.feel || 0) - dt) <= 0) { o.feel = 0.5; const W = this.game && this.game.world, sn = Math.sin(p.yaw), cs = Math.cos(p.yaw), sl = p.slope || 0; if (W && W.floorY) o.want = standOn([-1, 1].flatMap((a) => [-0.6, 0.1, 0.8].map((b) => { const f = b - o.lag, y0 = p.y + sl * f, y = W.floorY(p.x + cs * a * TB.trackX + sn * f, y0 + 1.1, p.z - sn * a * TB.trackX + cs * f); return y === null || y === undefined ? null : y - y0; }))); if (o.stand === undefined) o.stand = o.want || 0; }
+      if ((o.feel = (o.feel || 0) - dt) <= 0) { o.feel = 0.5; const W = this.game && this.game.world, sn = Math.sin(p.yaw), cs = Math.cos(p.yaw), sl = p.slope || 0; if (W && W.floorY) o.want = standOn([-1, 1].flatMap((a) => [-0.6, 0.1, 0.8].map((b) => { const f = b - o.lag, y0 = p.y + sl * f, y = W.floorY(p.x + cs * a * TB.trackX + sn * f, y0 + 1.1, p.z - sn * a * TB.trackX + cs * f); return y === null || y === undefined ? null : y - y0; }))); if (o.stand === undefined) o.stand = o.want || 0;
+        // which rock the head cuts (null: air, e.g. through a tunnel that is already there), how dark it is here
+        if (W && W.solidAt && W.materialAt) { const f = BAGGER.reach + 0.5, y0 = p.y + sl * f + BAGGER.R, X = p.x + sn * f, Z = p.z + cs * f; o.rock = [[0, 0.75], [0, 0], [0, -0.75], [0.75, 0], [-0.75, 0]].some(([a, h]) => W.solidAt(X + cs * a + sn * 1.2, y0 + h + sl * 1.2, Z - sn * a + cs * 1.2)) ? W.materialAt(X, y0, Z) : null; o.dark0 = W.depthAt ? W.depthAt(p.x, p.y + 1.5, p.z) : 0; } }
       const st0 = o.stand || 0; o.stand = st0 + ((o.want || 0) - st0) * Math.min(1, dt * 2); if (Math.abs(o.stand - (o.want || 0)) < 0.002) o.stand = o.want || 0;
+      if (M.lights) { o.blink = ((o.blink || 0) + dt) % 1; o.dark = darkAt(o.dark0 || 0, this.night || 0); M.lights(signalOf(p), lampsOn(p), o.blink < 0.5); M.mat = o.rock || null;
+        const near = this.eye ? Math.hypot(this.eye.x - p.x, this.eye.y - p.y, this.eye.z - p.z) < 40 : true; M.near = near; M.show(near); if (!o.filled) { o.filled = true; const ld = p.load || {}, k = Object.keys(ld).sort((a, b) => ld[b] - ld[a])[0]; if (u > 0 && (k || o.rock)) M.fill(k || o.rock); } }
       const e = this.eye, far = e ? Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z) > 70 : false, drove = Math.max(0, moved + was - o.lag);
       if (far ? (o.skip = (o.skip || 0) + 1) % 20 : false) { o.owe = (o.owe || 0) + drove; continue; }
       if (o.runK > 0 || drove > 1e-6 || !o.shown || Math.abs((o.shownLag || 0) - o.lag) > 1e-6 || o.stand !== st0) { if (!(M.rest && !run && u === 0 && !o.runK)) { M.rest = false; M.step(dt, drove + (o.owe || 0), o.runK, o.lag, o.stand, p.slope || 0); } o.owe = 0; o.shown = true; o.shownLag = o.lag; }
@@ -1411,13 +1415,15 @@ export class Builder {
   }
   // 0 … 1: how much the lamps of a lit excavator fill the pit where you stand (full within 10 m, gone at 24 m)
   lampFill(px, py, pz, night = 0) {
-    let f = 0; for (const o of this.objs) { if (!o.p || !isSrad(o.p.t)) continue; const p = o.p, dark = sradDark(p, night); if (dark < 0.05) continue; const [x, z] = toWorld(p, SRAD[p.t].beltV, SRAD[p.t].zT);
+    let f = 0; for (const o of this.objs) if (o.p && o.p.t === 'bagger' && lampsOn(o.p)) { const d = Math.hypot(o.p.x - px, o.p.y - py, o.p.z - pz); f = Math.max(f, 0.85 * darkAt(o.dark0 || 0, night) * Math.max(0, Math.min(1, (13 - d) / 8))); }
+    for (const o of this.objs) { if (!o.p || !isSrad(o.p.t)) continue; const p = o.p, dark = sradDark(p, night); if (dark < 0.05) continue; const [x, z] = toWorld(p, SRAD[p.t].beltV, SRAD[p.t].zT);
       const d = Math.min(Math.hypot(p.x - px, p.y - py, p.z - pz), Math.hypot(x - px, p.y - py, z - pz)); f = Math.max(f, dark * Math.max(0, Math.min(1, (24 - d) / 14))); }
     return f;
   }
   // light points of placed mine lamps (a little in front of the surface)
   lampPoints(night = 0) {
     const ex = []; for (const o of this.objs) if (o.p && isSrad(o.p.t) && o.node.metadata) { const dark = sradDark(o.p, night); if (dark > 0.08) ex.push(...o.node.metadata.glows(dark, night)); }
+    this.night = night; for (const o of this.objs) if (o.p && o.p.t === 'bagger' && lampsOn(o.p)) { const dark = darkAt(o.dark0 || 0, night); if (dark > 0.08) ex.push(...lightsOf(o.p, o.lag || 0, dark)); }
     for (const sh of this.game.s.shafts || []) if (this.eye && Math.hypot(sh.x - this.eye.x, sh.z - this.eye.z) < 20 && this.eye.y < sh.top - 0.5) ex.push(...lampsOf(sh, this.eye.y));
     return ex.concat(this.game.s.placed.filter((p) => p.t === 'grubenlampe').map((p) => { const n = decodeNormal(p.h); return { x: p.x + n[0] * 0.25, y: p.y + n[1] * 0.25, z: p.z + n[2] * 0.25 }; }));
   }

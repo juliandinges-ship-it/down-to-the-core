@@ -36,3 +36,22 @@ const WAY = [[0.1, 1.95], [0.3, 1.2], [0.72, 0.45], [1.12, -2.08]];
 const WL = WAY.slice(1).map((b, i) => Math.hypot(b[0] - WAY[i][0], b[1] - WAY[i][1]));
 export const wayLen = WL.reduce((a, b) => a + b, 0), apronLen = WL[0];
 export function wayAt(s) { let i = 0, q = Math.max(0, Math.min(wayLen - 1e-6, s)); while (i < WL.length - 1 && q > WL[i]) q -= WL[i++]; const a = WAY[i], b = WAY[i + 1], k = q / WL[i]; return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, Math.atan2(b[0] - a[0], a[1] - b[1]), i ? 0.17 : 0.72 - 0.55 * k]; }
+// ---- load, lights (0.5.299) ----
+// one lump on its way: s metres from the front edge of the apron, u = -1 … 1 across. After the tail drum it falls onto the belt.
+export const LOAD = { n: 170, v: 0.55, fall: 0.42, high: 0.5 };
+export const loadLen = wayLen + LOAD.fall;
+export function lumpAt(s, u) {
+  const q = Math.min(s, wayLen), [y, z, , w] = wayAt(q), x = u * w, out = Math.max(0, s - wayLen);
+  const wing = q < apronLen ? Math.max(0, Math.abs(x) - 0.42) / 0.56 * 0.2 : 0;               // wings of the apron rise outwards
+  const pile = q < apronLen ? 0.05 : 0.09 * Math.sqrt(Math.max(0, 1 - u * u));                  // heaped up in the narrow trough
+  return [x, y + wing + pile * ((s * 7.3 + u * 3.1) % 1 + 1) / 2 - 4.905 * (out / 0.9) ** 2, z - out];
+}
+// what the signal light and the lamps show: 'run' green · 'wait' amber, blinking (full, no power, no money, blocked) · 'off' (switched off, done)
+export const signalOf = (p) => (!p.on ? 'off' : !p.state || p.state === 'run' ? 'run' : 'wait');
+export const lampsOn = (p) => !!p.on && p.state !== 'noPower' && p.state !== 'lowPower';
+// 0 … 1: how dark it is around the machine (depth of its place below the untouched ground)
+export const darkAt = (depth, night = 0) => { const d = Math.max(0, Math.min(1, (depth - 1.2) / 2.5)); return Math.max(night, d * d * (3 - 2 * d)); };
+// light on the rock: one point between head and machine, a weak one behind it. → world points for the terrain shader
+export function lightsOf(p, lag = 0, dark = 1) {
+  const s = Math.sin(p.yaw), c = Math.cos(p.yaw), sl = p.slope || 0, at = (f, h, r) => ({ x: p.x + s * (f - lag), y: p.y + sl * (f - lag) + h, z: p.z + c * (f - lag), r: r * Math.sqrt(dark) }); return [at(1.6, 1.75, 4.2), at(-2.4, 1.7, 2.9)];
+}

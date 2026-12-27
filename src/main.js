@@ -30,6 +30,7 @@ import { DigShake } from './player/ruck.js';
 import { Input } from './core/input.js';
 import { initAudio, sfx, setVolume, setSfx, setMusic, setAmbience, setLiftHum, setGenHum, sfxOut, setRain, thunder } from './core/audio.js';
 import { makeSradFx, nightOf } from './render/sradfx.js';
+import { makeFraeseFx } from './render/fraesefx.js';
 import { loadDriver } from './render/fahrer.js';
 import { makeShadowFilter } from './render/schatten.js';
 import { skipDarkLights, drawOrder } from './render/spar.js';
@@ -483,6 +484,7 @@ async function buildGame(state) {
   });
   const builder = new Builder(scene, grid, game, colliders); builder.sunOn = () => sun.shadowEnabled !== false;
   builder.onTrackChange = () => nature.grassDirty && nature.grassDirty(); // no grass through new ballast, grass back after removing track
+  const fraeseFx = makeFraeseFx({ builder, mkPS, matColor, quality: () => settings.quality });
   const sradFx = makeSradFx({ scene, builder, mkPS, matColor, audio: sfxOut, quality: () => settings.quality, driver: (seat, parent) => loadDriver(scene, seat, parent) });
   builder.checkSupport(game); // hoppers from older saves get their stand down to the ground
   const oreScan = new OreScan(scene);
@@ -1524,7 +1526,7 @@ async function buildGame(state) {
     if (flashlight && s.gear.includes('taschenlampe')) { headLamp.intensity = 45; headLamp.range = 38; headLamp.angle = 0.85; }
     else headLamp.intensity = 0;
     dayNow = dayF; builder.updateLights(ctrl.x, ctrl.z, nightOf(dayF));
-    sradFx.update(dt, { x: cp.x, y: cp.y, z: cp.z, yaw: camera.yaw }, dayF, playing || !ui.isOpen(), under);
+    sradFx.update(dt, { x: cp.x, y: cp.y, z: cp.z, yaw: camera.yaw }, dayF, playing || !ui.isOpen(), under); fraeseFx.update(cp, dayF, playing || !ui.isOpen());
     // lamp sits just in front of the face, so it never lights the character's own head/neck from inside
     { const hl = Math.hypot(fw.x, fw.z) || 1; headLamp.position.set(ctrl.x + fw.x / hl * 0.35, ctrl.y + (ctrl.crouch ? 1.2 : 1.75), ctrl.z + fw.z / hl * 0.35); }
     headLamp.direction.set(fw.x, fw.y, fw.z);

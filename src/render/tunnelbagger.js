@@ -6,7 +6,8 @@ import { UP } from './belt.js';
 import { fold, bar } from './strom.js';
 import { trackAt, trackLen } from './srad.js';
 import { addCaster } from './geo.js';
-import { TB, headAt, boomTo, cylAt, wayAt, wayLen, apronLen } from './fraese.js';
+import { TB, headAt, boomTo, cylAt, wayAt, wayLen, apronLen, LOAD, loadLen, lumpAt } from './fraese.js';
+import { lumpMat, markOf, lumpScale } from './brocken.js';
 
 const PI = Math.PI, TAU = PI * 2;
 function kit(ghost) {
@@ -23,6 +24,7 @@ function kit(ghost) {
 const slopeOf = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]);
 const tiltX = (a) => { const c = Math.cos(a), s = Math.sin(a); return (q) => [q[0], q[1] * c + q[2] * s, -q[1] * s + q[2] * c]; };   // forward end up by a
 
+const SIG = [-0.36, 0, -1.02];
 function body(K) {
   const { G, box, cyl, side, bolt, haz, ghost } = K, X = TB.trackX;
   for (const s of [-1, 1]) {
@@ -42,7 +44,7 @@ function body(K) {
   // bridge that carries the turret, over the channel
   side('paint', [[0.02, 1.2], [0.8, 1.2], [0.72, 1.32], [0.1, 1.32]], -0.66, 0.66); cyl('dark', 0.72, 0.05, 0, 1.345, TB.pivot[2], 28, UP); if (!ghost) for (let i = 0; i < 14; i++) { const a = i / 14 * TAU; bolt(Math.sin(a) * 0.32, 1.375, TB.pivot[2] + Math.cos(a) * 0.32, UP, 0.035); }
   // front lamps on the bridge
-  for (const s of [-1, 1]) { box('dark', 0.13, 0.13, 0.1, s * 0.62, 1.4, 0.72, 0.015); cyl('lamp', 0.1, 0.012, s * 0.62, 1.4, 0.777, 16, ALONG); box('frame', 0.03, 0.06, 0.03, s * 0.62, 1.33, 0.7, 0.003); }
+  for (const s of [-1, 1]) { box('dark', 0.13, 0.13, 0.1, s * 0.62, 1.4, 0.72, 0.015); cyl('grey', 0.1, 0.012, s * 0.62, 1.4, 0.777, 16, ALONG); box('frame', 0.03, 0.06, 0.03, s * 0.62, 1.33, 0.7, 0.003); }
   // chain conveyor: trough with side walls, tail boom with drum over the belt
   const seg = (a, b, w, h) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), t = slopeOf([a[1], a[0]], [b[1], b[0]]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], R = tiltX(Math.atan2(b[0] - a[0], b[1] - a[1])); void t;
     box('dark', w, 0.03, l, 0, m[0] - 0.035, m[1], 0.003, R); for (const s of [-1, 1]) box('frame', 0.025, h, l + 0.04, s * (w / 2 + 0.01), m[0] + h / 2 - 0.05, m[1], 0.004, R); };
@@ -54,7 +56,9 @@ function body(K) {
   for (const x of [-0.76, -0.3]) for (const z of [-1.08, -0.1]) box('frame', 0.045, 0.7, 0.045, x, 1.54, z, 0.008);
   box('paint', 0.56, 0.045, 1.14, -0.53, 1.89, -0.59, 0.015); for (const x of [-0.7, -0.53, -0.36]) box('paint', 0.05, 0.018, 1.04, x, 1.92, -0.59, 0.004); box('frame', 0.045, 0.045, 0.98, -0.76, 1.45, -0.59, 0.006);
   if (!ghost) for (let i = 0; i < 5; i++) K.bar('tread', [-0.76, 1.56 + i * 0.07, -0.1], [-0.3, 1.56 + i * 0.07, -0.1], 0.012);                                                 // guard in front
-  box('dark', 0.12, 0.1, 0.09, -0.32, 1.81, 0.02, 0.012); cyl('lamp', 0.085, 0.012, -0.32, 1.81, 0.07, 14, ALONG); box('dark', 0.12, 0.09, 0.08, -0.55, 1.81, -1.19, 0.012); cyl('lampRed', 0.07, 0.012, -0.55, 1.81, -1.235, 12, ALONG);
+  box('dark', 0.12, 0.1, 0.09, -0.32, 1.81, 0.02, 0.012); cyl('grey', 0.085, 0.012, -0.32, 1.81, 0.07, 14, ALONG); box('dark', 0.12, 0.09, 0.08, -0.55, 1.81, -1.19, 0.012); cyl('red', 0.07, 0.012, -0.55, 1.81, -1.235, 12, ALONG);
+  // signal light on the canopy: amber on top, green below (both dark here; the lit glasses are meshes of their own)
+  cyl('dark', 0.1, 0.03, SIG[0], 1.925, SIG[2], 14, UP); cyl('grey', 0.075, 0.05, SIG[0], 1.965, SIG[2], 14, UP); cyl('dark', 0.082, 0.012, SIG[0], 1.996, SIG[2], 14, UP); cyl('grey', 0.075, 0.05, SIG[0], 2.027, SIG[2], 14, UP); cyl('dark', 0.082, 0.014, SIG[0], 2.059, SIG[2], 14, UP);
   // right: power pack with cooler, exhaust-free electric motor, cabinet, cable reel
   side('paint', [[-0.75, 1.2], [0.1, 1.2], [0.02, 1.52], [-0.68, 1.52]], 0.32, 0.8); box('dark', 0.36, 0.012, 0.5, 0.56, 1.527, -0.34, 0.002); for (let i = 0; i < 9; i++) box('tread', 0.34, 0.02, 0.014, 0.56, 1.535, -0.55 + i * 0.053, 0.003);
   box('grey', 0.012, 0.22, 0.3, 0.8, 1.36, -0.36, 0.003); cyl('screen', 0.03, 0.02, 0.81, 1.42, -0.42, 10); cyl('lampRed', 0.03, 0.02, 0.81, 1.42, -0.32, 10);
@@ -106,18 +110,38 @@ export function buildTunnelbagger(scene, ghost) {
     bars = one('tbBar_', (K) => { K.box('tread', 0.4, 0.035, 0.03, 0, 0, 0, 0.005); for (const s of [-1, 1]) K.box('dark', 0.04, 0.03, 0.1, s * 0.17, -0.004, 0, 0.004); });
     if (shoes && shoes.thinInstanceSetBuffer) { sb = new Float32Array(TB.shoes * 32); bb = new Float32Array(NB * 16); }
   }
+  // lit glasses: headlamps + tail lamp, green, amber. Switched as whole meshes (one draw call each, only while lit)
+  const lit = (name, fill) => { if (ghost) return null; const m = part(name, hull, fill, false)[0]; m.receiveShadows = false; m.setEnabled(false); return m; };
+  const lamps = lit('tbL_', ({ cyl }) => { for (const s of [-1, 1]) cyl('lamp', 0.104, 0.014, s * 0.62, 1.4, 0.779, 16, ALONG); cyl('lamp', 0.089, 0.014, -0.32, 1.81, 0.072, 14, ALONG); cyl('lampRed', 0.074, 0.014, -0.55, 1.81, -1.237, 12, ALONG); });
+  const green = lit('tbG_', ({ cyl }) => cyl('led', 0.08, 0.05, SIG[0], 1.965, SIG[2], 14, UP)), amber = lit('tbA_', ({ cyl }) => cyl('amber', 0.08, 0.05, SIG[0], 2.027, SIG[2], 14, UP));
+  // the rock on apron and conveyor: thin instances of one stone, each names its material (brocken.js)
+  let rocks = null, lb = null, lc = null, ls = null; const lk = new Array(LOAD.n).fill(null), last = new Float32Array(LOAD.n), rnd = (i, k) => { const v = Math.sin((i + 1) * 127.1 + k * 311.7) * 43758.5; return v - Math.floor(v); };
+  if (!ghost && BABYLON.MeshBuilder.CreateIcoSphere) { rocks = BABYLON.MeshBuilder.CreateIcoSphere('tbRock', { radius: 1, subdivisions: 1, flat: true }, scene); rocks.parent = hull; rocks.material = lumpMat('erde'); rocks.isPickable = false; rocks.receiveShadows = true; if (!rocks.thinInstanceSetBuffer) rocks.setEnabled(false); }
+  if (rocks && rocks.thinInstanceSetBuffer) { lb = new Float32Array(LOAD.n * 16); lc = new Float32Array(LOAD.n * 4); const q = new BABYLON.Quaternion(), mt = new BABYLON.Matrix(), V = (x, y, z) => new BABYLON.Vector3(x, y, z);
+    for (let i = 0; i < LOAD.n; i++) { const r = 0.034 * (0.7 + rnd(i, 1) ** 2 * 1.4), t = 0.75 + rnd(i, 7) * 0.5; BABYLON.Quaternion.RotationYawPitchRollToRef(rnd(i, 4) * 6, rnd(i, 5) * 6, rnd(i, 6) * 6, q); BABYLON.Matrix.ComposeToRef(V(r * 1.15, r * 0.8, r), q, V(0, 0, 0), mt); mt.copyToArray(lb, i * 16); lc.set([t, t, t, 2], i * 4); } ls = lb.slice(); }
+  let rode = 0, laid = false;
+  const layRocks = (mat) => { let dye = false; for (let i = 0; i < LOAD.n; i++) { const s = (i * 0.6180339887 + rode / loadLen) % 1 * loadLen; if (s < last[i]) { lk[i] = mat; if (mat) { lc[i * 4 + 3] = markOf(mat); dye = true; } } last[i] = s;   // a lump takes its material where it enters and keeps it
+      const m = lk[i], k = m ? lumpScale(m) * Math.min(1, s * 6, (loadLen - s) * 12) : 0, [x, y, z] = lumpAt(s, (rnd(i, 2) - 0.5) * 1.84); for (let j = 0; j < 12; j++) lb[i * 16 + j] = ls[i * 16 + j] * k; lb[i * 16 + 12] = x; lb[i * 16 + 13] = y; lb[i * 16 + 14] = z; }
+    if (!laid) { rocks.thinInstanceSetBuffer('color', lc, 4, false); rocks.thinInstanceSetBuffer('matrix', lb, 16, false); if (rocks.thinInstanceRefreshBoundingInfo) { for (let i = 0; i < LOAD.n; i++) lb[i * 16] = lb[i * 16] || 0; rocks.thinInstanceRefreshBoundingInfo(true); } rocks.alwaysSelectAsActiveMesh = false; laid = true; } else { rocks.thinInstanceBufferUpdated('matrix'); if (dye) rocks.thinInstanceBufferUpdated('color'); } };
   const put = (buf, k, x, y, z, a) => { const c = Math.cos(a), s = Math.sin(a); buf.set([1, 0, 0, 0, 0, c, -s, 0, 0, s, c, 0, x, y, z, 1], k * 16); };
   let drove = 0, chain = 0, first = true;
   const layShoes = () => { const per = trackLen(TB.hl, TB.th); [-1, 1].forEach((s, j) => { for (let i = 0; i < TB.shoes; i++) { const [y, z, a] = trackAt(i / TB.shoes * per - drove, TB.hl, TB.th); put(sb, j * TB.shoes + i, s * TB.trackX, y, z, a); } }); };
   const layBars = () => { const L = wayLen - apronLen; for (let i = 0; i < NB; i++) { const [y, z, a] = wayAt(apronLen + (i / NB * L + chain) % L); put(bb, i, 0, y + 0.012, z, -a); } };
   const pose = (h) => { const q = boomTo(h), c = cylAt(q.pitch); yaw.rotation.y = q.yaw; pitch.rotation.x = -q.pitch; slide.position.z = q.len - TB.lref; cylB.position.set(0, -0.34, 0.12); cylB.rotation.x = -c.ang; rod.position.z = c.len; };
-  const M = { hull, head, t: 6, lag: 0, run: 0,
+  const M = { hull, head, t: 6, lag: 0, run: 0, sig: 'off',
+    // rock that enters the apron now (null = nothing is cut); fill: a loaded machine starts with its conveyor full
+    mat: null, near: true, fill(mat) { if (ls && mat) { for (let i = 0; i < LOAD.n; i++) { lk[i] = mat; lc[i * 4 + 3] = markOf(mat); last[i] = 0; } if (laid) rocks.thinInstanceBufferUpdated('color'); layRocks(mat); } },
+    carries: () => lk.filter(Boolean).length, kinds: () => [...new Set(lk.filter(Boolean))],
+    lights(sig, on, blink) { M.sig = sig; for (const [m, v] of [[lamps, on], [green, sig === 'run'], [amber, sig === 'wait' && blink]]) if (m && m.isEnabled(false) !== v) m.setEnabled(v); },
+    show(v) { if (rocks && ls && rocks.isVisible !== v) rocks.isVisible = v; },
+    headWorld() { root.computeWorldMatrix(true); return BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(M.at[0], M.at[1] + (M.lift || 0), M.at[2] + hull.position.z), root.getWorldMatrix()); },
     // dt, forward: metres driven since the last call, run: 0 … 1, lag / lift: see fraese.js
     step(dt, forward, run, lag, lift, slope = 0) {
       M.lag = lag; M.lift = lift; if (run > 0) M.t += dt * 1.15 * run; hull.position.y = lift; hull.position.z = -lag * Math.hypot(1, slope);
       M.at = headAt(M.t, lag, lift, slope); pose(M.at); head.rotation.z -= dt * 9 * run; stars.forEach((q, i) => { q.rotation.y += (i ? -1 : 1) * dt * 3.2 * run; });
       if (sb && (first || Math.abs(forward) > 1e-6)) { drove += forward; layShoes(); if (first) shoes.thinInstanceSetBuffer('matrix', sb, 16, false); else shoes.thinInstanceBufferUpdated('matrix'); }
       if (bb && (first || run > 0)) { chain = (chain + dt * 0.55 * run) % (wayLen - apronLen); layBars(); if (first) bars.thinInstanceSetBuffer('matrix', bb, 16, false); else bars.thinInstanceBufferUpdated('matrix'); }
+      if (ls && (first || run > 0)) { if (!first) rode = (rode + dt * LOAD.v * run) % (loadLen * 1000); if (M.near || first) layRocks(M.mat); }
       if (first && bb) for (const m of [shoes, bars]) if (m.thinInstanceRefreshBoundingInfo) m.thinInstanceRefreshBoundingInfo(true);
       first = false;
     } };

@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.299 – Neuer Tunnelbagger, Schritt 2 von 2
+- **Ladung:** Das gefräste Gestein liegt in seiner echten Farbe auf der Ladeschaufel, läuft über das Kettenband durch die Maschine und fällt hinten auf das Förderband. Wechselt das Gestein vorn an der Wand, wandert die neue Farbe nach hinten durch
+- **Staub und Krümel** am Fräskopf, solange er wirklich Gestein schneidet (nur beim nächstgelegenen Bagger, spart Leistung)
+- **Scheinwerfer:** Im Stollen und nachts leuchtet der Tunnelbagger die Wand vor sich und den Gang hinter sich aus. Ohne Strom gehen sie aus
+- **Signalleuchte auf dem Dach:** Grün = läuft, Orange blinkend = wartet (kein Strom, Puffer voll, Geld fehlt, blockiert), aus = ausgeschaltet oder fertig
+
 ### 0.5.298 – Neuer Tunnelbagger, Schritt 1 von 2
 - **Der Tunnelbagger ist jetzt eine Teilschnittmaschine:** flach auf Raupen, mit schwenkbarem Teleskoparm und Fräskopf, Ladeschaufel mit Greifsternen, Kettenband durch die Maschine, Fahrerstand und Kabeltrommel (bisher ein Kasten mit Scheibe)
 - **Bewegung:** Der Fräskopf fährt in Bahnen über die ganze Wand, Raupen, Greifsterne und Kettenband laufen mit. Bei Strommangel, vollem Puffer oder Stopp steht alles still
