@@ -23,3 +23,13 @@ export function splitPrompt(pr) {
   for (const q of pr || []) { if (!q) continue; const [k, x, card] = q; if (SIGN.has(k)) add(k, x); else if (x) keys.push([k, x]); if (card) add('ℹ', card); }
   return { keys, cards };
 }
+
+// 0.5.307: size of the display. All texts and windows grow together (CSS zoom on #ui); on a small window only as far as everything still fits.
+export const UI_SIZES = [0.9, 1, 1.15, 1.3, 1.5];
+export const uiZoom = (want, w, h) => { const z = Number(want) || 1; return z <= 1 ? Math.max(0.8, z) : Math.max(1, Math.min(z, w / 960, h / 540)); };
+export function applyZoom(want, doc = document, win = window) {
+  const z = uiZoom(want, win.innerWidth, win.innerHeight); doc.documentElement.style.setProperty('--ui', String(z));
+  // the rules for small windows count what is left after enlarging
+  for (const s of doc.styleSheets) { let R; try { R = s.cssRules; } catch (e) { continue; } for (const r of R) if (r.media && /px/.test(r.dttc || r.media.mediaText)) { r.dttc = r.dttc || r.media.mediaText; const x = r.dttc.replace(/([\d.]+)px/g, (_, v) => `${Math.round(v * z)}px`); if (r.media.mediaText !== x) r.media.mediaText = x; } }
+  return z;
+}

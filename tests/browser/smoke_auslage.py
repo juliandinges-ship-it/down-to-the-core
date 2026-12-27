@@ -12,7 +12,7 @@ async def main():
         pg.on('pageerror', lambda e: logs.append('PAGEERROR: ' + str(e)))
         async def route(r):
             await r.fulfill(body=STUB if 'babylon.js' in r.request.url else '', content_type='application/javascript')
-        await pg.route('https://cdn.babylonjs.com/**', route)
+        await pg.route('**/lib/babylon/**', route)
         await pg.add_init_script("localStorage.setItem('dttc_save_v1', " + json.dumps(open(D + 'save_rail.json').read()) + ")")
         await pg.goto('http://localhost:8765/index.html?dev')
         await pg.wait_for_selector('.cont', timeout=20000); await pg.click('.cont'); await pg.wait_for_timeout(6000)

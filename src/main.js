@@ -49,7 +49,7 @@ import { addSplit, addTime, dropTime, timesBoard, hms, diffText } from './game/z
 import { loadBest, saveBest } from './core/bestzeiten.js';
 import { TIMES_POS } from './render/zeittafel.js';
 import { carve, pitDepth, isSrad, liftSpot, liftEnds, liftPath, safeSpot } from './game/srad.js';
-import { migrateLocal, listSlots, loadSlot, saveSlot, deleteSlot, exportSlot, importFile, lastSlot, SLOTS } from './core/storage.js';
+import { migrateLocal, listSlots, loadSlot, saveSlot, restoreCopy, keepSaves, deleteSlot, exportSlot, importFile, lastSlot, SLOTS } from './core/storage.js';
 import { itemPrice, COAL_SACK, TOOLS, MATERIALS, PLACEABLES, CONTAINERS, GOALS, regionAt, REGIONS, LOOSE, toolScoops } from './data/catalog.js';
 import { Builder } from './game/building.js';
 import { Rails, RAIL, railLoad, capOfCart, trackFloors } from './game/rails.js';
@@ -58,14 +58,14 @@ const PLACEABLE_NAME = (id) => PLACEABLES.find((x) => x.id === id).name;
 import { OreScan, SCAN } from './render/scan.js';
 import { collectIssues, gridSummary, atRails } from './game/overview.js';
 import { hintFor, slowWay, powerWhy, soleWarn, sieveWaste } from './game/hinweise.js';
-import { THROUGH, zoneAt } from './game/bauregeln.js';
+import { THROUGH, zoneAt, canMove } from './game/bauregeln.js';
 import { ringScale } from './render/markierung.js';
 import { DEMAND } from './game/power.js';
 import { canRest, Rest } from './game/ruhe.js';
 import { makeStopWatch } from './game/meldung.js';
 import { TIPS } from './data/tips.js';
 import { ContainerViews, ToolViews, loadMat } from './game/containers.js';
-import { splitPrompt } from './ui/anzeige.js';
+import { splitPrompt, applyZoom } from './ui/anzeige.js';
 import { SLOTS as PLACES, CHEST_REACH, slotView, wheelSlot } from './game/inventar.js';
 import { coverCache, coverKey } from './world/bewuchs.js';
 import { HeapViews } from './render/haufen.js';
@@ -120,7 +120,7 @@ const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeou
 
 if (!window.BABYLON) throw new Error('Babylon.js nicht geladen');
 const engine = new BABYLON.Engine(canvas, true, { stencil: true, powerPreference: 'high-performance', antialias: true }, true);
-addEventListener('resize', () => engine.resize());
+addEventListener('resize', () => { engine.resize(); applyZoom(settings.uiScale); }); applyZoom(settings.uiScale);
 if (engine.webGLVersion < 2) window.__dttcError && window.__dttcError(t('noWebGL'));
 loading.classList.add('hidden');
 
@@ -146,7 +146,7 @@ async function showStartMenu() {
   const load = async (n) => {
     await waitMenuWorld();
     if (G && G.menu && G.slot === n) { menuMode = false; G.menu = false; slot = n; loading.classList.add('hidden'); ui.showHUD(true); requestPlay(); return; }
-    const s = await loadSlot(n); if (s) startGame(s, n);
+    const s = await loadSlot(n); if (!s) return; if (s.fromCopy) setTimeout(() => ui.toast(t('copyUsed'), 'bad', 9000), 4000); startGame(s, n);
   };
   const lastOk0 = () => (slots[lastSlot() - 1] ? lastSlot() : slots.findIndex(Boolean) + 1);
   ui.showStart(slots, lastSlot(), {
@@ -154,6 +154,7 @@ async function showStartMenu() {
     newGame: (n, name) => startGame(newState((Math.random() * 2 ** 31) >>> 0, name), n),
     del: async (n) => { await waitMenuWorld(); dropMenuWorld(); await deleteSlot(n); showStartMenu(); },
     exp: (n) => exportSlot(n),
+    copy: async (n) => { await waitMenuWorld(); dropMenuWorld(); const ok = await restoreCopy(n).catch(() => false); if (ok) ui.toast(t('copyBack'), 'good'); showStartMenu(); },
     input,
     achOf: async (n) => { const sv = await loadSlot(n); return (sv && sv.meta && sv.meta.ach) || {}; },
     settingsChanged: (k) => { if (k === 'menuWorld') { if (settings.menuWorld === false) { if (!menuJob) dropMenuWorld(); } else if (lastOk0()) buildMenuWorld(lastOk0()); } if (k === 'volume') { try { setVolume(settings.volume); } catch (e) { /* audio not started yet */ } } if (k === 'sfx') setSfx(settings.sfx !== false); if (k === 'music') setMusic(settings.music !== false); if (k === 'shadows' && G && G.setShadows) G.setShadows(settings.shadows !== false); },
@@ -165,7 +166,7 @@ async function showStartMenu() {
 showStartMenu();
 
 async function startGame(state, n = slot) {
-  slot = n;
+  slot = n; keepSaves();
   await waitMenuWorld();
   if (G) { G.dispose(); G = null; menuMode = false; }
   setLoading(t('newGame') === 'Neues Spiel' ? 'Erzeuge Welt …' : 'Generating world …', 0.1);
@@ -802,11 +803,11 @@ async function buildGame(state) {
         if (!builder.active && (srDeck || game.held() || rig.digT >= 0 || wasClimbing || rig.barrowAnim)) ui.toast(t('buildBusy'), 'bad');
         else { builder.toggle(); if (builder.active && !s.stats.build) { s.stats.build = 1; game.goalCheck(); } ui.toast(builder.active ? t('buildMode') : t('buildMode') + ' ✕'); }
       }
-      if (playing && input.hitAction('move') && !builder.moving && builder.hoverIndex >= 0 && s.placed[builder.hoverIndex] && s.placed[builder.hoverIndex].t === 'trichter' && !s.placed[builder.hoverIndex].fixed) {
-        // move a hopper: works from normal play too (switches into build mode) – only with free hands
+      if (playing && input.hitAction('move') && !builder.moving && builder.hoverIndex >= 0 && canMove(s.placed[builder.hoverIndex])) {
+        // move a machine: works from normal play too (switches into build mode) – only with free hands
         const hi = builder.hoverIndex;
         if (!builder.active && (srDeck || game.held() || rig.digT >= 0 || wasClimbing || rig.barrowAnim)) ui.toast(t('buildBusy'), 'bad');
-        else { if (!builder.active) builder.toggle(true); if (builder.startMove(hi)) sfx.click(); }
+        else { const was = builder.active; if (!was) builder.toggle(true); if (builder.startMove(hi)) { builder.moveOnly = !was; sfx.click(); } } // (from normal play: back to it afterwards)
       }
       if (builder.active && game.held()) builder.toggle(false);
       if (builder.active) {
@@ -910,9 +911,9 @@ async function buildGame(state) {
     if (playing || !ui.isOpen()) { for (const sh of tickCages(s.shafts, dt, s.conts)) if (Math.hypot(sh.x - ctrl.x, sh.z - ctrl.z) < 20) sfx.liftClunk(); }
     if (eimerCmd.dir > 0 && eimerCmd.o && !eimerCmd.o.eimer.p.el && eimerCmd.o.eimer.moving) { s.stamina = Math.max(0, s.stamina - 3 * dt); regenDelay = 0.6; }
     ctrl.floors = builder.tickLifts(dt, ctrl); ctrl.floors.push(...trackFloors(s.placed, ctrl.x, ctrl.y, ctrl.z), ...shaftFloors(s.shafts, ctrl.x, ctrl.y, ctrl.z)); builder.eye = ctrl; builder.syncShafts(ctrl.x, ctrl.y, ctrl.z); if (nearScale(ctrl.x, ctrl.z)) ctrl.floors.push(...scaleFloors(B.buyerY)); if (nearShopFloor(ctrl.x, ctrl.z)) ctrl.floors.push(...shopFloors(B.shopY)); contViews.floors = ctrl.floors; // (tracks are walkable like a path)
-    if (builder.moving !== liftWasMoving) { sfx.liftClunk(); liftWasMoving = builder.moving; }
-    { let lv = 0; if (builder.moving) for (const o of builder.lifts()) { if (o.lift.target === null) continue; const lp = o.lift.p; lv = Math.max(lv, liftLoudness(Math.hypot(lp.x - ctrl.x, lp.y + o.lift.y - ctrl.y, lp.z - ctrl.z), builder.liftAt(ctrl.x, ctrl.y, ctrl.z) === o)); }
-      setLiftHum(builder.moving && lv > 0.01, builder.movingSpeed || 1, lv); }
+    if (builder.liftMoving !== liftWasMoving) { sfx.liftClunk(); liftWasMoving = builder.liftMoving; }
+    { let lv = 0; if (builder.liftMoving) for (const o of builder.lifts()) { if (o.lift.target === null) continue; const lp = o.lift.p; lv = Math.max(lv, liftLoudness(Math.hypot(lp.x - ctrl.x, lp.y + o.lift.y - ctrl.y, lp.z - ctrl.z), builder.liftAt(ctrl.x, ctrl.y, ctrl.z) === o)); }
+      setLiftHum(builder.liftMoving && lv > 0.01, builder.movingSpeed || 1, lv); }
     if (srDeck && !builder.objs.includes(srDeck.o)) srDeck = null; // it was taken down: you drop to the ground
     const wish = [mx, mz]; if (srRide) srRide.t += dt; if (srRide || srDeck) { mx = 0; mz = 0; }
     const ev = ctrl.update(dt, { mx, mz, jump: playing && !srDeck && !climb && !liftR && !barrowHeld && !ctrl.crouch && input.hitAction('jump') && s.stamina > 5, jumpSpeed: 6.2, }, speed);
@@ -1024,7 +1025,7 @@ async function buildGame(state) {
       const routeItem = !!it && (it.id === 'gleis' || it.id === 'band' || it.id === 'steilband');
       if (playing && input.mouseHit && builder.moving) {
         const r = builder.moveClick();
-        if (r.ok) sfx.click(); else { ui.toast(t('fail_' + r.reason) || '', 'bad'); sfx.error(); }
+        if (r.ok) { sfx.click(); if (builder.moveOnly) builder.toggle(false); } else { ui.toast(t('fail_' + r.reason) || '', 'bad'); sfx.error(); }
       } else if (playing && input.mouseHit && builder.target) {
         if (routeItem) {
           const r = builder.valid ? builder.routeClick() : null;
@@ -1039,7 +1040,7 @@ async function buildGame(state) {
         } else if (builder.valid) game.dispatch(builder.target.extend !== undefined ? { type: 'ladderUp', index: builder.target.extend, k: builder.target.k } : { type: 'place', ...builder.target });
         else { ui.toast(buildWhy() || '', 'bad'); sfx.error(); }
       }
-      if (playing && (builder.route || builder.bechFoot || builder.moving) && (input.rightHit || input.hitAction('action2'))) { builder.cancelRoute(); sfx.click(); }
+      if (playing && (builder.route || builder.bechFoot || builder.moving) && (input.rightHit || input.hitAction('action2'))) { const back = builder.moving && builder.moveOnly; builder.cancelRoute(); if (back) builder.toggle(false); sfx.click(); }
       if (playing && input.hitAction('pickup') && builder.hoverIndex >= 0) {
         // Shift+X: the whole line (all connected track pieces / belts)
         const idx = input.down('sprint') ? builder.lineOf(builder.hoverIndex) : [builder.hoverIndex];
@@ -1060,7 +1061,7 @@ async function buildGame(state) {
       const bt = it && it.id === 'becherwerk' ? `<span class="help">${builder.bechFoot ? `${t('bechTop')} · ${(builder.bechLen || 0).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 1 })} m · <b>${t('rightClick')}/${K('action2')}</b> ${t('routeEnd')}` : t('bechFootHint')}</span>` : '';
       const ln = it && it.id === 'leiter' && builder.target && builder.note ? `<span class="help">${t(['ladderNeed', 'ladderMore', 'ladderLonger'][builder.note[2] || 0]).replace('{n}', builder.note[0]).replace('{m}', builder.note[0] * 3)}${builder.note[1] < builder.note[0] ? ' ' + t('ladderShort').replace('{n}', builder.note[0] - Math.max(0, builder.note[1])) : ''}</span>` : '';
       const dk = (it && it.id === 'trichter' || builder.moving) && builder.snapDock ? `<span class="help"><b class="dock">⚓ ${t('dockOn')} ${dockName(builder.snapDock)}</b></span>` : '';
-      const mv = builder.moving ? `<span class="help">${t('moveBar')}</span>` : (hp && hp.t === 'trichter' ? `<span class="help"><b>${K('move')}</b> ${t('moveHint')}</span>` : '');
+      const mv = builder.moving ? `<span class="help">${t(builder.moving.p.t === 'trichter' ? 'moveBar' : 'moveAny')}</span>` : (canMove(hp) ? `<span class="help"><b>${K('move')}</b> ${t('moveHint')}</span>` : '');
       ui.buildbar(`${slots}<div class="binfo">${why}${rt}${bt}${ln}${dk}${mv}${hov}</div><div class="help">${t('buildHelp')}</div>`);
     } else ui.buildbar(null);
     if (!builder.active && aim && aim.inReach) {
@@ -1380,7 +1381,7 @@ async function buildGame(state) {
     if (!builder.active && !srDeck && builder.hoverIndex >= 0) {
       const hp = s.placed[builder.hoverIndex], nm = tn(PLACEABLES.find((x) => x.id === (hp.steil ? 'steilband' : hp.el ? 'elektrokran' : hp.t)).name) + (hp.heavy && hp.st && hp.st !== 'run' ? ' · ⚡ ' + t('noPowerShort') : '');
       const lineable = hp.t === 'band' || hp.t === 'gleis' || hp.t === 'gleis_kurve';
-      if (hp.t === 'trichter' && !hp.fixed) pr.push([K('move'), t('moveHint')]);
+      if (canMove(hp)) pr.push([K('move'), t('moveHint')]);
       if (!hp.fixed) pr.push([K('pickup'), `${nm} ${t('pickUpHint').replace(/^X: ?/, '')}`]); if (!hp.fixed && lineable) pr.push([`${K('sprint')}+${K('pickup')}`, t('removeLine')]);
       if (playing && !hp.fixed && input.hitAction('pickup')) {
         const idx = lineable && input.down('sprint') ? builder.lineOf(builder.hoverIndex) : [builder.hoverIndex];

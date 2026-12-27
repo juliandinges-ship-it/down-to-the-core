@@ -111,6 +111,13 @@ export function buildClash(p, placed, { shafts = [], skip = null, more = [] } = 
   }
   return null;
 }
+// 0.5.307: what can be moved with T and keeps its load, charge and settings (belts, tracks, lifts, cranes and the big diggers belong to their place)
+export const MOVABLE = new Set(['trichter', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3', 'raeumer', 'generator', 'verteiler', 'strommast', 'windrad', 'solar', 'akku', 'bleispeicher', 'geothermie', 'pumpe', 'luefter', 'baustrahler']);
+export const canMove = (p) => !!p && MOVABLE.has(p.t) && !p.fixed && !p.m;
+export const MOVE_FULL = 15; // metres a loaded one may go: moving is for setting things right, not for carrying five tonnes to the buyer
+const loadKg = (p) => { let n = p.melt ? p.melt.kg || 0 : 0; for (const m in p.load || {}) n += p.load[m]; return n; };
+export const tooFarFull = (p, x, y, z) => loadKg(p) > 1 && Math.hypot(x - p.x, y - p.y, z - p.z) > MOVE_FULL;
+export const onPoleOf = (placed, p) => (p.t !== 'strommast' ? [] : placed.filter((q) => q.m && q.t === 'verteiler' && Math.hypot(q.x - p.x, q.z - p.z) < 0.3 && Math.abs(q.y - p.y) < 0.5)); // junctions bolted to a pole come along
 // does it fit under the roof here (tunnel, sole)? solid(x, y, z) -> bool
 export function roomAbove(p, isSolid) {
   if (p.t === 'becherwerk' || p.t === 'aufzug' || p.t === 'band' || isTrack(p.t) || SMALL.has(p.t)) return true;

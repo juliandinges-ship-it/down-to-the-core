@@ -11,7 +11,7 @@ async def main():
         async def route(r):
             if 'babylon.js' in r.request.url: await r.fulfill(body=STUB, content_type='application/javascript')
             else: await r.fulfill(body='', content_type='application/javascript')
-        await pg.route('https://cdn.babylonjs.com/**', route)
+        await pg.route('**/lib/babylon/**', route)
         await pg.add_init_script("localStorage.setItem('dttc_save_v1', " + repr(open(D + 'save_pre.json').read()) + ")")
         await pg.goto('http://localhost:8765/index.html')
         await pg.wait_for_selector('.cont', timeout=20000)

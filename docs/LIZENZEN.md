@@ -2,7 +2,7 @@
 
 | Ressource | Lizenz | Kommerziell | Verwendet in |
 |---|---|---|---|
-| Babylon.js (inkl. Materials Library) | Apache-2.0 | ja | Engine (CDN) |
+| Babylon.js (inkl. Materials Library) | Apache-2.0 | ja | Engine, seit 0.5.306 im Spiel (lib/babylon, Version 9.38.1, Lizenztext dabei) |
 | Eigener Code, prozedurale Texturen, Modelle, Icons, Sounds | Eigentum des Projekts | ja | gesamtes Spiel |
 | Poly Haven – Grass Ground (Texture) | CC0 | ja | Gelände: Gras |
 | Schubkarren klein/mittel/groß (assets/models/schubkarre_*.glb) | Eigene Erstellung für das Projekt (mit ChatGPT/Blender erzeugt, keine Fremdmodelle) – **KI-generiert, bei Steam angeben** | ja | Schubkarren |

@@ -8,7 +8,7 @@ async def main():
         b = await p.chromium.launch(); pg = await b.new_page(viewport={'width': 1280, 'height': 800}); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
         async def route(r): await r.fulfill(body=STUB if 'babylon.js' in r.request.url else '', content_type='application/javascript')
-        await pg.route('https://cdn.babylonjs.com/**', route); await pg.add_init_script("localStorage.setItem('dttc_save_v1', " + repr(open(D + 'save.json').read()) + ")")
+        await pg.route('**/lib/babylon/**', route); await pg.add_init_script("localStorage.setItem('dttc_save_v1', " + repr(open(D + 'save.json').read()) + ")")
         await pg.goto('http://localhost:8765/index.html?dev'); await pg.wait_for_selector('.cont', timeout=20000); await pg.click('.cont'); await pg.wait_for_selector('.clickplay', timeout=40000); await pg.click('.clickplay'); await pg.wait_for_timeout(800)
         a = await pg.evaluate("() => { const d=window.__dttc, g=d.grid, x=7, z=7, y=g.heightAt(x,z)-6; for (const h of [0.3,0.9,1.5,2.1]) g.dig(x, y+h, z, 1.6, 3); d.ctrl.setPos(x+0.95, y+0.1, z); window.__p=[x,y,z]; return [d.ctrl.freeDirs(), d.ctrl.penetration(d.ctrl.x,d.ctrl.y,d.ctrl.z)]; }")
         await pg.keyboard.down('w'); 

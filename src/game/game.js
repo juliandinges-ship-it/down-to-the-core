@@ -18,7 +18,7 @@ import { WERT, WERT_RATE, FINDS, FIND_RATE, RARITY, findById } from '../data/fun
 import { Power, DEMAND, NODE_TYPES, sunAt, isBatt, storeCharge, takeCharge, trimCharge } from './power.js';
 import { BULK, LOGI, beltCapOf, BAGGER, RAEUMER, BECHER_PICK, OFEN, SMELT, BARS } from './logistics.js';
 import { RAIL, capOfCart, isTrack } from './rails.js';
-import { buildClash } from './bauregeln.js';
+import { buildClash, MOVABLE, tooFarFull, onPoleOf } from './bauregeln.js';
 import { onRails, railObstacle } from './gleisabstand.js';
 import { dropPieceLoad, takeFromHeap, heapDominant, heapKg, settleHeaps, addHeap, spoilSpot } from './haufen.js';
 import { bayAdd, bayNight, BAY_START } from './boxen.js';
@@ -985,16 +985,18 @@ export class Game {
         this.emit({ type: 'ladderUp', p, index: cmd.index }); return { ok: true, p };
       }
       case 'moveObj': {
-        // move a hopper (keeps its load): new place, heading and stand height
-        const p = s.placed[cmd.index];
-        if (!p || p.t !== 'trichter') return this.fail('invalid');
+        // move a machine (keeps its load, charge and settings): new place, heading and, for a hopper, stand height (since 0.5.307 not only hoppers)
+        const p = s.placed[cmd.index]; if (!p || !MOVABLE.has(p.t) || p.m) return this.fail('invalid');
         if (p.fixed) return this.fail('fixed');
         if (!(this.world.canBuild ? this.world.canBuild(cmd.x, cmd.z) : this.world.insideProperty(cmd.x, cmd.z))) return this.fail('outside');
-        if (onRails({ t: p.t, x: cmd.x, y: cmd.y, z: cmd.z, yaw: cmd.yaw, lg: cmd.lg }, s.placed)) return this.fail('onRails');
-        { const c = buildClash({ t: p.t, top: p.top, x: cmd.x, y: cmd.y, z: cmd.z, yaw: cmd.yaw, lg: cmd.lg }, s.placed, { shafts: s.shafts || [], skip: p }); if (c) return this.fail(c.reason); }
-        p.x = r3(cmd.x); p.y = r3(cmd.y); p.z = r3(cmd.z); p.yaw = r3(cmd.yaw);
+        const along = onPoleOf(s.placed, p), rest = s.placed.filter((q) => q !== p && !along.includes(q));
+        if (p.t === 'windrad' && rest.some((q) => q.t === 'windrad' && Math.hypot(q.x - cmd.x, q.z - cmd.z) < 7)) return this.fail('windClose');
+        if (p.t !== 'trichter' && tooFarFull(p, cmd.x, cmd.y, cmd.z)) return this.fail('moveFar');
+        { const at = { t: p.t, top: p.top, x: cmd.x, y: cmd.y, z: cmd.z, yaw: cmd.yaw, lg: cmd.lg }; if (onRails(at, rest)) return this.fail('onRails'); const c = buildClash(at, rest, { shafts: s.shafts || [] }); if (c) return this.fail(c.reason); }
+        const was = { ...p }; p.x = r3(cmd.x); p.y = r3(cmd.y); p.z = r3(cmd.z); p.yaw = r3(cmd.yaw);
+        for (const q of along) { q.x = p.x; q.y = p.y; q.z = p.z; }
         if (cmd.lg > 0) p.lg = r3(cmd.lg); else delete p.lg; if (cmd.rl) p.rl = 1; else delete p.rl;
-        this.emit({ type: 'moved', p, index: cmd.index });
+        this.emit({ type: 'moved', p, index: cmd.index, was, along });
         return { ok: true, p };
       }
       case 'unplace': {

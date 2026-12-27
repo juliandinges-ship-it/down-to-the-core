@@ -3,7 +3,7 @@ import { setTbm } from '../render/tbm.js';
 import { makeShaftLayer } from '../render/schacht.js';
 import { SCHACHT, railSegs, liftSegs, lampsOf, rimPointsOf } from './schacht.js';
 import { KRAN, kranOf, kranAt, kranFoot, kranFromFoot, kranCap } from './kran.js';
-import { buildClash, roomAbove, bodyOf, shapesHit, depthAt } from './bauregeln.js';
+import { buildClash, roomAbove, bodyOf, shapesHit, depthAt, canMove, tooFarFull, onPoleOf } from './bauregeln.js';
 import { ladderDims, ladderInView, ladderFoot, fitLadder, reachesTop, SECTION } from './leiter.js';
 import { buildPlaceable, LIFT, setLiftGeometry, setEimerGeometry, EIMER, mergeUnder, setBeltSlope } from '../render/models.js';
 import { addCaster, removeCaster, shadowGen } from '../render/geo.js';
@@ -352,7 +352,11 @@ export class Builder {
     }
     this.computeHover(aim);
     this.markHover();
-    if (this.moving) { this.hoverIndex = -1; if (!aim) { if (this.ghost) this.ghost.setEnabled(false); return; } return this.updateMove(aim, camYaw, px, py, pz); }
+    if (this.moving) { this.hoverIndex = -1; if (!aim) { if (this.ghost) this.ghost.setEnabled(false); return; } return this.moving.p.t === 'trichter' ? this.updateMove(aim, camYaw, px, py, pz) : this.updateMoveAny(aim, camYaw, px, py, pz); }
+    this.preview(aim, camYaw, px, py, pz);
+  }
+  // what the piece in hand would look like where you aim, and whether it may stand there → this.target, valid, reason
+  preview(aim, camYaw, px, py, pz) {
     const it = this.selected();
     if (!it) { if (this.ghost) this.ghost.setEnabled(false); this.hidePool(); return; }
     const count = this.game.s.items[it.id] || 0;
@@ -1316,7 +1320,7 @@ export class Builder {
     return best;
   }
   startMove(index) {
-    const p = this.game.s.placed[index]; if (!p || p.t !== 'trichter' || !this.active) return false;
+    const p = this.game.s.placed[index]; if (!canMove(p) || !this.active) return false;
     this.cancelMove(); this.moving = { index, p };
     const o = this.objs[index]; if (o && o.node) o.node.setEnabled(false);
     this.clearGhost(); this.hidePool(); return true;
@@ -1325,6 +1329,15 @@ export class Builder {
     if (!this.moving) return;
     const o = this.objs[this.moving.index]; if (o && o.node) o.node.setEnabled(true);
     this.moving = null; this.clearGhost(); this.snapDock = null;
+  }
+  // every other machine (0.5.307): the same preview and rules as for a new one, only that it does not stand in its own way
+  updateMoveAny(aim, camYaw, px, py, pz) {
+    const M = this.moving, p = M.p, s = this.game.s, all = s.placed, along = onPoleOf(all, p), sel = this.selId, n = s.items[p.t];
+    s.placed = all.filter((q) => q !== p && !along.includes(q)); s.items[p.t] = 1; this.selId = p.t; this.moving = null;
+    try { this.preview(aim, camYaw, px, py, pz); } finally { s.placed = all; if (n === undefined) delete s.items[p.t]; else s.items[p.t] = n; this.selId = sel; this.moving = M; }
+    const T = this.target; if (!T) return; T.move = true;
+    if (T.m) { this.valid = false; this.reason = 'occupied'; } // (a junction on the ground stays one)
+    else if (this.valid && tooFarFull(p, T.x, T.y, T.z)) { this.valid = false; this.reason = 'moveFar'; if (this.ghost) this.paintGhost(this.ghost, this.ghostBad); }
   }
   updateMove(aim, camYaw, px, py, pz) {
     const M = this.moving, p = M.p;
@@ -1353,10 +1366,11 @@ export class Builder {
   moveClick() {
     const M = this.moving, T = this.target; if (!M || !T || !T.move) return { ok: false, reason: 'invalid' };
     if (!this.valid) return { ok: false, reason: this.reason || 'invalid' };
-    const r = this.game.dispatch({ type: 'moveObj', index: M.index, x: T.x, y: T.y, z: T.z, yaw: T.yaw, lg: T.lg, rl: T.rl });
+    const was = { ...M.p }, r = this.game.dispatch({ type: 'moveObj', index: M.index, x: T.x, y: T.y, z: T.z, yaw: T.yaw, lg: T.lg, rl: T.rl });
     if (!r.ok) return r;
     const o = this.objs[M.index]; if (o) this.despawn(o);
-    this.objs[M.index] = this.spawn(M.p);
+    this.objs[M.index] = this.spawn(M.p); this.refreshBelts(was); this.refreshBelts(M.p);
+    for (const q of onPoleOf(this.game.s.placed, M.p)) { const i = this.game.s.placed.indexOf(q); if (this.objs[i]) { this.despawn(this.objs[i]); this.objs[i] = this.spawn(q); } }
     this.moving = null; this.clearGhost(); this.snapDock = null;
     return { ok: true };
   }
@@ -1488,7 +1502,7 @@ export class Builder {
   // move platforms; carries the player standing on one. Returns platform floors for the controller.
   tickLifts(dt, ctrl) {
     const floors = [];
-    this.moving = false;
+    this.liftMoving = false;
     for (const o of this.lifts()) {
       const L = o.lift, p = L.p;
       if (L.target !== null) {
@@ -1506,7 +1520,7 @@ export class Builder {
           const dx = c.x - p.x, dz = c.z - p.z, cs = Math.cos(p.yaw), sn = Math.sin(p.yaw);
           if (Math.abs(dx * cs - dz * sn) <= LIFT.half + 0.1 && Math.abs(dx * sn + dz * cs) <= LIFT.half + 0.1) c.y = Math.round((c.y + step) * 1000) / 1000;
         }
-        this.moving = true; this.movingSpeed = spd;
+        this.liftMoving = true; this.movingSpeed = spd;
         if (onIt && L.dual) L.dual = false; // somebody rides along: no swapping
         if (Math.abs(L.target - L.y) < 1e-4) {
           L.y = L.target; L.target = null;

@@ -9,7 +9,7 @@ async def main():
         pg = await b.new_page(viewport={'width': 1280, 'height': 800}); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'ERR_' not in m.text and '404' not in m.text else None)
         async def route(r): await r.fulfill(body=STUB if 'babylon.js' in r.request.url else '', content_type='application/javascript')
-        await pg.route('https://cdn.babylonjs.com/**', route)
+        await pg.route('**/lib/babylon/**', route)
         sv = json.load(open(D + 'save.json')); sv.update(money=500000, gear=['taschenlampe'], placed=[], digs=[], minute=600)
         await pg.add_init_script("if(!sessionStorage.x){sessionStorage.x=1;localStorage.setItem('dttc_save_v1', " + repr(json.dumps(sv)) + ")}")
         async def start():

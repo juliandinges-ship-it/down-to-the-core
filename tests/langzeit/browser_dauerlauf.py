@@ -28,9 +28,9 @@ PATCH = """
 })();
 """
 FILES = {
-    'https://cdn.babylonjs.com/v9.38.1/babylon.js': BJS + '/babylonjs/babylon.js',
-    'https://cdn.babylonjs.com/v9.38.1/materialsLibrary/babylonjs.materials.min.js': BJS + '/babylonjs-materials/babylonjs.materials.min.js',
-    'https://cdn.babylonjs.com/v9.38.1/loaders/babylonjs.loaders.min.js': BJS + '/babylonjs-loaders/babylonjs.loaders.min.js',
+    '**/lib/babylon/babylon.js': BJS + '/babylonjs/babylon.js',
+    '**/lib/babylon/babylonjs.materials.min.js': BJS + '/babylonjs-materials/babylonjs.materials.min.js',
+    '**/lib/babylon/babylonjs.loaders.min.js': BJS + '/babylonjs-loaders/babylonjs.loaders.min.js',
 }
 
 METRICS = """() => {
@@ -68,7 +68,7 @@ async def main():
                         body += PATCH
                     return await r.fulfill(body=body, content_type='application/javascript')
             return await r.fulfill(body='', content_type='application/javascript')
-        await pg.route('https://cdn.babylonjs.com/**', route)
+        await pg.route('**/lib/babylon/**', route)
         settings = json.dumps({'v': 3, 'quality': QUAL, 'dynRes': False, 'tutorial': False, 'tips': False, 'view': 'fp', 'viewHint': 1, 'showFps': False,
                                'sfx': False, 'music': False, 'caveins': True})
         await pg.add_init_script("localStorage.setItem('dttc_settings', %s); localStorage.setItem('dttc_save_v1', %s); window.__dtms = 50;" % (json.dumps(settings), json.dumps(save)))

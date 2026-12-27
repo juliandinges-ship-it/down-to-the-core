@@ -27,6 +27,15 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.306 – Schneller laden, sichere Spielstände, Geräte versetzen
+- **Laden:** Der Start braucht 208 statt 295 Dateien und 27 statt 41 MB. Alte Baum- und Blumenmodelle, die seit den neuen Bäumen niemand mehr sieht, werden nicht mehr mitgeladen.
+- **Sicherung:** Neben jedem Spielstand liegt jetzt ein älterer Stand. Unter „Spielstände“ holst du ihn mit „Zurückholen“ wieder. Ist ein Stand beschädigt, lädt das Spiel die Sicherung von selbst.
+- **Start ohne Internet:** Die Grafik-Engine liegt jetzt im Spiel und kommt nicht mehr aus dem Netz.
+- **Größe der Anzeige:** In den Einstellungen lassen sich Schrift und Fenster von 90 bis 150 % einstellen.
+- **Geräte versetzen:** Mit T geht das jetzt bei allen Maschinen, nicht nur beim Trichter. Inhalt, Ladung und Einstellungen bleiben. Mit Inhalt höchstens 15 m weit.
+- **Fehler behoben:** Das Verschieben des Trichters mit T brach sofort wieder ab.
+- **Silo:** Der Füllstand ist breiter, leuchtet und steht auf zwei Seiten. Ab 95 % wird er orange.
+
 ### 0.5.305 – Akkus behalten ihre Ladung
 - **Akku und Bleispeicher** behalten beim Aufheben ihre Ladung und haben sie beim Hinstellen wieder. Hast du mehrere im Lager, kommt der vollste zuerst; beim Verkaufen geht der leerste zuerst weg.
 - Im Baumenü steht dabei, wie voll der nächste ist.

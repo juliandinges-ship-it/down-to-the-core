@@ -16,6 +16,7 @@ import { MECH } from '../game/mechaniker.js';
 import { WORLDS, worldPlus } from '../data/welten.js';
 import { STAGES, BAR_FROM, nextStage, barsLeft, stageNeeds, borderAt, headLeft, canFix, fixLeft, fixBars, fixRisk, WEAR, NICKEL, nickelIn, nickelLeft, nickelTo } from '../game/ausbau.js';
 import { BINDING_ORDER, PAD_ORDER, PAD_BUTTONS } from '../core/input.js';
+import { UI_SIZES, applyZoom } from './anzeige.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
@@ -449,7 +450,7 @@ export class UI {
       if (!sl) return `<div class="saveslot empty" data-n="${n}"><div class="sn">${de ? 'Platz' : 'Slot'} ${n}</div><div class="si">${de ? 'leer' : 'empty'}</div><div class="sb"><button class="buy sm snew" data-n="${n}">${de ? 'Neues Spiel' : 'New game'}</button><button class="buy sm ghost simp" data-n="${n}">${de ? 'Importieren' : 'Import'}</button></div></div>`;
       return `<div class="saveslot" data-n="${n}"><div class="sn">${de ? 'Platz' : 'Slot'} ${n}: <b>${sl.name}</b></div>
         <div class="si">${t('day')} ${sl.day} · ${eur(sl.money)} · ${nf(sl.depth)} m${sl.runs > 1 ? ` · ${de ? 'Durchgang' : 'Run'} ${sl.runs}` : ''}</div>
-        <div class="sb"><button class="buy sm sload" data-n="${n}">${de ? 'Laden' : 'Load'}</button><button class="buy sm ghost sexp" data-n="${n}">${de ? 'Exportieren' : 'Export'}</button><button class="buy sm ghost simp" data-n="${n}">${de ? 'Importieren' : 'Import'}</button><button class="buy sm ghost sdel" data-n="${n}">${de ? 'Löschen' : 'Delete'}</button></div></div>`;
+        <div class="sb"><button class="buy sm sload" data-n="${n}">${de ? 'Laden' : 'Load'}</button><button class="buy sm ghost sexp" data-n="${n}">${de ? 'Exportieren' : 'Export'}</button><button class="buy sm ghost simp" data-n="${n}">${de ? 'Importieren' : 'Import'}</button><button class="buy sm ghost sdel" data-n="${n}">${de ? 'Löschen' : 'Delete'}</button></div>${sl.old ? `<div class="sold">${de ? 'Sicherung' : 'Backup'}: ${sl.old.name !== sl.name ? `<b>${sl.old.name}</b> · ` : ''}${new Date(sl.old.updated).toLocaleString(de ? 'de-DE' : 'en-GB', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · ${t('day')} ${sl.old.day} · ${eur(sl.old.money)} <button class="buy sm ghost scopy" data-n="${n}">${de ? 'Zurückholen' : 'Restore'}</button></div>` : ''}</div>`;
     };
     const again = (v) => this.showStart(slots, last, cb, v);
     const back = `<button class="buy big ghost sback">${t('back')}</button>`;
@@ -505,6 +506,7 @@ export class UI {
       p.querySelectorAll('.sload').forEach((b) => { b.onclick = () => { leave(); cb.load(+b.dataset.n); }; });
       p.querySelectorAll('.sexp').forEach((b) => { b.onclick = () => cb.exp(+b.dataset.n); });
       p.querySelectorAll('.sdel').forEach((b) => { b.onclick = () => { if (confirm(de ? `Spielstand in Platz ${b.dataset.n} wirklich löschen?` : `Really delete the save in slot ${b.dataset.n}?`)) cb.del(+b.dataset.n); }; });
+      p.querySelectorAll('.scopy').forEach((b) => { b.onclick = () => { if (confirm(de ? 'Die Sicherung laden? Der jetzige Stand wird dafür zur Sicherung, du kannst also zurück.' : 'Load the backup? The current save becomes the backup, so you can go back.')) cb.copy(+b.dataset.n); }; });
       const fi = $('.impfile', p); let impN = 1;
       p.querySelectorAll('.simp').forEach((b) => { b.onclick = () => { impN = +b.dataset.n; if (slots[impN - 1] && !confirm(t('overwrite'))) return; fi.value = ''; fi.click(); }; });
       fi.onchange = () => { if (fi.files[0]) cb.imp(fi.files[0], impN); };
@@ -920,6 +922,7 @@ export class UI {
           <label class="chk"><input type="checkbox" ${st.shadows !== false ? 'checked' : ''} data-k="shadows"> ${t('shadowSetting')}</label>
           <label class="chk"><input type="checkbox" ${st.weather !== false ? 'checked' : ''} data-k="weather"> ${t('weatherSetting')}</label>
           <label class="chk"><input type="checkbox" ${st.dynRes ? 'checked' : ''} data-k="dynRes"> ${t('dynRes')}</label>
+          <label>${t('uiSize')} <select data-k="uiScale">${UI_SIZES.map((v) => `<option value="${v}" ${Math.abs((+st.uiScale || 1) - v) < 0.01 ? 'selected' : ''}>${Math.round(v * 100)} %</option>`).join('')}</select></label>
           <label>${t('volume')} <input type="range" min="0" max="1" step="0.05" value="${st.volume}" data-k="volume"></label>
           <label class="chk"><input type="checkbox" ${st.sfx !== false ? 'checked' : ''} data-k="sfx"> ${t('sfxSetting')}</label>
           <label class="chk"><input type="checkbox" ${st.music !== false ? 'checked' : ''} data-k="music"> ${t('musicSetting')}</label>
@@ -975,7 +978,7 @@ export class UI {
           inp.onchange = inp.oninput = () => {
             const k = inp.dataset.k;
             st[k] = inp.type === 'checkbox' ? inp.checked : inp.type === 'range' ? parseFloat(inp.value) : inp.value;
-            st.save(); cb.settingsChanged(k);
+            st.save(); if (k === 'uiScale') applyZoom(st.uiScale); cb.settingsChanged(k);
             if (k === 'fov') { const sp = inp.parentElement.querySelector('.fovv'); if (sp) sp.textContent = Math.round(st.fov) + '°'; }
           if (k === 'padSens' || k === 'padDead') { const sp = inp.parentElement.querySelector('.' + k + 'v'); if (sp) sp.textContent = (+st[k]).toFixed(2); }
             if (k === 'lang') { setLang(st.lang); this.refresh(); }

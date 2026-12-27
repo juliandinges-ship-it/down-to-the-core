@@ -41,9 +41,10 @@ class WindPlugin extends BABYLON.MaterialPluginBase {
 // Quaternius Stylized Nature MegaKit (CC0). Each model is merged into one multi-material mesh for instancing.
 export const NATURE_MODELS = ['CommonTree_1', 'CommonTree_2', 'CommonTree_3', 'CommonTree_4', 'CommonTree_5', 'Pine_1', 'Pine_2', 'Pine_3', 'Pine_4', 'Pine_5',
   'Bush_Common', 'Bush_Common_Flowers', 'Rock_Medium_1', 'Rock_Medium_2', 'Rock_Medium_3', 'Flower_3_Group', 'Flower_4_Group', 'Fern_1', 'Plant_1', 'Plant_7'];
-export async function loadNatureModels(scene) {
+// 0.5.306: only the fern is still taken from the kit – trees, bushes and rocks have photo textures of their own since long. The other files are no longer loaded.
+export async function loadNatureModels(scene, names = ['Fern_1']) {
   const out = {};
-  await Promise.all(NATURE_MODELS.map(async (name) => {
+  await Promise.all(names.map(async (name) => {
     const res = await BABYLON.SceneLoader.ImportMeshAsync('', 'assets/nature/', name + '.gltf', scene);
     const parts = res.meshes.filter((x) => x.getTotalVertices && x.getTotalVertices() > 0);
     for (const x of parts) x.computeWorldMatrix(true);
@@ -173,10 +174,11 @@ export function buildNature(scene, gen, allColliders, buildingColliders, quality
     const bushes = [1, 2, 3].map((i) => { const b = buildPhotoBush(scene, tm, i, low ? 0.45 : detail, Q.bush); if (quality === 'ultra') addCaster(b); return b; });
     photo = { list, bushes, mats: tm };
   } catch (e) { console.warn('photo trees failed, using fallback', e); photo = null; }
+  if (!photo || !terrainMat) models = models && NATURE_MODELS.every((n) => models[n]) ? models : null; // without the photo trees: the painted ones
   if (models) {
     const tpl = (n, r) => { const mm = models[n]; mm.addLODLevel(380, null); addCaster(mm); return { trunk: mm, crown: null, r }; };
     decid = photo ? photo.list : [1, 2, 3, 4, 5].map((i) => tpl('CommonTree_' + i, 0.35));
-    conif = [1, 2, 3, 4, 5].map((i) => tpl('Pine_' + i, 0.3));
+    conif = photo ? [] : [1, 2, 3, 4, 5].map((i) => tpl('Pine_' + i, 0.3));
   } else {
     templates.push(mkDeciduous(0, '#4d7a2c'), mkDeciduous(1, '#5f8a35'), mkDeciduous(2, '#3f6b2a'), mkConifer(0), mkConifer(1));
     for (const t of templates) { t.trunk.isVisible = false; t.crown.isVisible = false; t.trunk.receiveShadows = t.crown.receiveShadows = true; addCaster(t.trunk); addCaster(t.crown); }
