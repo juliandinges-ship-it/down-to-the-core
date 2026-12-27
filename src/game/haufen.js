@@ -116,6 +116,8 @@ export function dropPieceLoad(s, p, floorY) {
   const load = {};
   if (p.load) for (const m in p.load) if (p.load[m] > 0) load[m] = p.load[m];
   if (p.t === 'generator' && p.fuel > 0) load.kohle = r3((load.kohle || 0) + p.fuel);
+  if (p.melt && p.melt.kg > 0) load[p.melt.m] = r3((load[p.melt.m] || 0) + p.melt.kg);        // the charge in the furnace (0.5.304)
+  if (p.load2) for (const m in p.load2) if (p.load2[m] > 0) load[m] = r3((load[m] || 0) + p.load2[m]); // the second cage of a lift
   if (sumKg(load) < HEAP.minKg) { return []; }
   const out = [];
   const len = p.t === 'band' ? (p.len || 2) : 0;
@@ -130,7 +132,7 @@ export function dropPieceLoad(s, p, floorY) {
   } else {
     const h = addHeap(s, p.x, fy(p.x, p.y, p.z), p.z, load); if (h) out.push(h);
   }
-  if (p.load) p.load = {};
+  if (p.load) p.load = {}; if (p.load2) p.load2 = {}; if (p.melt) p.melt = null;
   if (p.t === 'generator') p.fuel = 0;
   return out;
 }

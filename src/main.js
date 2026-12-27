@@ -56,7 +56,7 @@ import { Rails, RAIL, railLoad, capOfCart, trackFloors } from './game/rails.js';
 import { BARROW } from './render/models.js';
 const PLACEABLE_NAME = (id) => PLACEABLES.find((x) => x.id === id).name;
 import { OreScan, SCAN } from './render/scan.js';
-import { collectIssues, gridSummary } from './game/overview.js';
+import { collectIssues, gridSummary, atRails } from './game/overview.js';
 import { hintFor, slowWay, powerWhy, soleWarn, sieveWaste } from './game/hinweise.js';
 import { THROUGH, zoneAt } from './game/bauregeln.js';
 import { ringScale } from './render/markierung.js';
@@ -1307,7 +1307,7 @@ async function buildGame(state) {
       }
       if (lp.t === 'becherwerk') pr.push(['ℹ', `${t('bechState')}: ${fmtKg(amt)} / ${LOGI.becherCap} kg · ${Math.round(lp.len || 0)} m${lp.st === 'noPower' ? ' · ⚡ ' + t('noPowerShort') : lp.st === 'lowPower' ? ' · ⚡ ' + t('lowPower') : ''}${lp.out ? '' : ' · ⚠ ' + t('bechOut')}${(() => { const nh = (s.heaps || []).filter((h) => Math.hypot(h.x - lp.x, h.z - lp.z) < BECHER_PICK.reach).length; return nh ? ' · ' + nh + ' ' + (settings.lang === 'en' ? 'heaps in reach' : 'Haufen in Reichweite') : ''; })()}`]);
       else if (lp.t === 'lager') { if (builder.hoverIndex !== logiI) pr.push(['ℹ', storeLine(lp, nm)]); }
-      else if (lp.t !== 'sortierer2' && lp.t !== 'sortierer3' && lp.t !== 'teiler' && lp.t !== 'brecher' && lp.t !== 'raeumer' && lp.t !== 'bagger') pr.push(['ℹ', lp.t === 'trichter' ? `${nm}: ${fmtKg(amt)} / ${LOGI.hopperCap} kg · ${lp.shut ? t('gateShut') : t('gateOpenState')}${amt >= LOGI.hopperCap - 2 ? ' · ⚠ ' + t('hopperFullShort') : ''}${lp.shut || lp.out ? '' : ' · ⚠ ' + t('noOutput')}${!lp.sole ? '' : lp.st === 'noPower' || lp.st === 'lowPower' ? ' · ⚡ ' + powerWhy(game, lp, DEMAND.becherwerk, isDe()) : ' · ' + t('fillUp')}` : lp.t === 'sieb' ? `${nm}: ${sieveWaste(lp) ? '⚠ ' + t('sieveWaste') : `${t('sieved')} ${fmtKg(lp.sieved || 0)}`}${lp.out ? '' : ' · ⚠ ' + t('noOutput')}` : nm]);
+      else if (lp.t !== 'sortierer2' && lp.t !== 'sortierer3' && lp.t !== 'teiler' && lp.t !== 'brecher' && lp.t !== 'raeumer' && lp.t !== 'bagger') pr.push(['ℹ', lp.t === 'trichter' ? `${nm}: ${fmtKg(amt)} / ${LOGI.hopperCap} kg · ${lp.shut ? t('gateShut') : t('gateOpenState')}${amt >= LOGI.hopperCap - 2 ? ' · ⚠ ' + t('hopperFullShort') : ''}${lp.shut || lp.out ? '' : atRails(logi, s.placed, lp) ? ' · ' + t('cartWait') : ' · ⚠ ' + t('noOutput')}${!lp.sole ? '' : lp.st === 'noPower' || lp.st === 'lowPower' ? ' · ⚡ ' + powerWhy(game, lp, DEMAND.becherwerk, isDe()) : ' · ' + t('fillUp')}` : lp.t === 'sieb' ? `${nm}: ${sieveWaste(lp) ? '⚠ ' + t('sieveWaste') : `${t('sieved')} ${fmtKg(lp.sieved || 0)}`}${lp.out ? '' : ' · ⚠ ' + t('noOutput')}` : nm]);
     }
     // standing at the Annahme next to the buyer's scale: tip what you carry in, it is sold at once
     const pitN = game.pitNear(ctrl.x, ctrl.z);
@@ -1398,7 +1398,7 @@ async function buildGame(state) {
         const nmid = hp.steil ? 'steilband' : hp.el ? 'elektrokran' : hp.t, def = PLACEABLES.find((x) => x.id === nmid);
         const cap = capOf(hp), fill = cap > 0 ? Math.min(100, Math.round(loadSum(hp.load || {}) / cap * 100)) : 0, fl = logi.flow.get(hp) || 0;
         const en = settings.lang === 'en';
-        const why = hp.t === 'lager' && hp.shut ? '' : hp.st === 'noPower' ? ` · ⚡ ${t('noPowerShort')}` : hp.st === 'lowPower' ? ` · ⚡ ${t('lowPower')}` : (ports(hp).out && !logi.targetOf(hp, logi.nodes()) && loadSum(hp.load || {}) > 0) ? ` · ⚠ ${t('noOutput')}` : fill >= 90 && logi.jammed(hp) ? ` · ⚠ ${en ? 'backed up' : 'staut sich'}` : '';
+        const why = hp.t === 'lager' && hp.shut ? '' : hp.st === 'noPower' ? ` · ⚡ ${t('noPowerShort')}` : hp.st === 'lowPower' ? ` · ⚡ ${t('lowPower')}` : (ports(hp).out && !logi.targetOf(hp, logi.nodes()) && loadSum(hp.load || {}) > 0) ? (atRails(logi, s.placed, hp) ? (hp.t === 'lager' ? ` · ${t('cartWait')}` : '') : ` · ⚠ ${t('noOutput')}`) : fill >= 90 && logi.jammed(hp) ? ` · ⚠ ${en ? 'backed up' : 'staut sich'}` : '';
         if (hp.t === 'lager') pr.push(['⇄', `${storeLine(hp, tn(def.name))} · ${fl.toLocaleString(en ? 'en-US' : 'de-DE', { maximumFractionDigits: 1 })} kg/s${why}`]);
         else if (/^ofen/.test(hp.t)) { const hn = hintFor(game, logi, hp, isDe()); hintP = hp; pr.push([hn.bad ? '⚠' : 'ℹ', `${tn(def.name)}: ${hn.txt} · ${en ? 'filled' : 'gefüllt'} ${fill} %`]); }
         else if (why) pr.push(['⚠', `${def ? tn(def.name) : hp.t}: ${why.replace(/^ · [⚠⚡]? ?/, '')}`]);   // belts, junctions: only what is wrong (0.5.277)
@@ -1478,7 +1478,7 @@ async function buildGame(state) {
     // both hands on the wheelbarrow → tool is put away while pushing
     if (rig.tool && rig.tool.setEnabled) rig.tool.setEnabled(!game.holdingBarrow());
     if (heldC) updateBucket(rig, game.loadOf(heldC.load) / game.capOf(heldC), loadMat(heldC.load));
-    contViews.update(); toolViews.update(dt);
+    contViews.update(dt, ctrl); toolViews.update(dt);
     heapViews.update(dt, ctrl.x, ctrl.z);
     // HUD shows where the next shovel load goes
     const tg = game.digTarget(ctrl.x, ctrl.y, ctrl.z);

@@ -86,7 +86,7 @@ export const barYield = (ore) => POOR[ore] || BAR_YIELD;
 export const SMELT = { eisenerz: 'eisenbarren', kupfererz: 'kupferbarren', zinnerz: 'zinnbarren', bleierz: 'bleibarren', zinkerz: 'zinkbarren', nickelerz: 'nickelbarren', silbererz: 'silberbarren', golderz: 'goldbarren', platin: 'platinbarren', raseneisen: 'eisenbarren', malachit: 'kupferbarren' };
 export const BARS = new Set(Object.values(SMELT));
 // carts are filled over their rim (0.5.302): a belt built to a track climbs `belt` m above it, a hopper that feeds a track stands `hopper` m higher; up = an outlet may lie this far above the rails
-export const CART = { belt: 0.85, hopper: 1.1, up: 1.35 };
+export const CART = { belt: 0.85, hopper: 1.1, lifts: [1.1, 0.8], up: 1.35 };
 export const MERGE_REACH = 1.1, MERGE_DOCK = 0.8; // merger mouth: belts end 0.8 m from its centre
 export const HOPPER_TOP = 0.9, TOP_DOCK = 0.45; // mouth height of hoppers filled from above; belts to them end 0.45 m before the middle
 // lift: the winch stands behind the tower (local +z), a belt never leaves towards it – it takes the nearer side instead

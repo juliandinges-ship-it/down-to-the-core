@@ -3,7 +3,7 @@ import { setTbm } from '../render/tbm.js';
 import { makeShaftLayer } from '../render/schacht.js';
 import { SCHACHT, railSegs, liftSegs, lampsOf, rimPointsOf } from './schacht.js';
 import { KRAN, kranOf, kranAt, kranFoot, kranFromFoot, kranCap } from './kran.js';
-import { buildClash, roomAbove, bodyOf, shapesHit } from './bauregeln.js';
+import { buildClash, roomAbove, bodyOf, shapesHit, depthAt } from './bauregeln.js';
 import { ladderDims, ladderInView, ladderFoot, fitLadder, reachesTop, SECTION } from './leiter.js';
 import { buildPlaceable, LIFT, setLiftGeometry, setEimerGeometry, EIMER, mergeUnder, setBeltSlope } from '../render/models.js';
 import { addCaster, removeCaster, shadowGen } from '../render/geo.js';
@@ -22,12 +22,13 @@ import { bechPowerY } from './netz.js';
 import { makeBuckets } from '../render/becher.js';
 import { makeMover, MOVING } from '../render/maschinen.js';
 import { planCables, KABEL } from './kabel.js';
-import { onRails, railObstacle, inTrack, besideTrack } from './gleisabstand.js';
+import { onRails, railObstacle, inTrack, besideTrack, footprint } from './gleisabstand.js';
 import { NODE_TYPES, DEMAND, chargeOf } from './power.js';
 import { drawCables, makeAirCable } from '../render/kabel.js';
 import { AIR } from '../render/srad.js';
 import { isSrad, sradDark, SRAD, fieldCheck, oldPit, fieldLoop, toWorld, toLocal, sradOut, OUT2, fieldHalf, pitColliders, dischargeBelt, rimPoints } from './srad.js';
 import { RAIL, capOfCart, gapOf, isTrack, isVehicle, trackBed, openEnds, placeFrom, pieceLen, pointAt, nearest, connectedTrack, buildNet, railLeg, railLegTo } from './rails.js';
+import { pallets } from './palette.js';
 import { heapNear, heapKg, heapShape, PAL } from './haufen.js';
 import { isBar } from '../render/barren.js';
 import { isCrystal } from '../render/brocken.js';
@@ -481,9 +482,16 @@ export class Builder {
   clashOf(p, opt = {}) {
     const s = this.game.s, c = buildClash(p, s.placed, { shafts: s.shafts || [], ...opt }); this.blockBy = c && c.by ? c.by : null; this.blockZone = c && c.zone ? c.zone : '';
     if (c) return c.reason;
+    if (this.thingClash(p)) return 'thingThere';
     if (this.natureClash(p)) return 'nature';
     if (this.grid && this.grid.sample && !standsFirm(p, (x, y, z) => this.grid.sample(x, y, z) > 0)) return 'overEdge';
     return this.grid && this.grid.sample && !roomAbove(p, (x, y, z) => this.grid.sample(x, y, z) > 0) ? 'noHeadroom' : '';
+  }
+  // a pallet, a wheelbarrow or a bucket stands where the machine would go: it would be shut in (0.5.304)
+  thingClash(p) {
+    if (p.t === 'band' || p.t === 'leiter' || p.t === 'grubenlampe' || isTrack(p.t) || isVehicle(p.t) || isSrad(p.t)) return false;
+    const s = this.game.s, fs = footprint(p), y0 = p.y - (p.lg || 0), hit = (x, y, z, r) => Math.abs(y - y0) < 1.2 && fs.some((f) => depthAt(f, x, z) < r);
+    return pallets(s).some((h) => hit(h.x, h.y, h.z, 0.25)) || (s.conts || []).some((c) => c.where === 'world' && c.y !== null && hit(c.x, c.y, c.z, /^schubkarre/.test(c.id) ? 0.35 : 0.12));
   }
   // 0.5.270: a tree, a rock or something standing around the buildings is in the way (belts: only trees and rocks)
   natureClash(p) {
@@ -675,7 +683,10 @@ export class Builder {
   // hopper aimed at a track → { aim, yaw } beside it, or null
   railSide(aim, yaw, skip, px, pz) {
     const c = besideTrack({ t: 'trichter', x: aim.x, y: aim.y, z: aim.z, yaw }, this.game.s.placed.filter((q) => q !== skip), { x: px, z: pz }); if (!c) return null;
-    const g = this.groundY(c.x, c.z, aim.y); return g === null ? null : { aim: { ...aim, x: c.x, y: g + 0.02 + (c.feeds ? CART.hopper : 0), z: c.z, n: [0, 1, 0] }, yaw: c.yaw, lg: c.feeds ? CART.hopper : 0 };
+    const g = this.groundY(c.x, c.z, aim.y); if (g === null) return null;
+    // as high as the roof allows: under a low one it stands on the floor as before (0.5.304)
+    const fits = (h) => !(this.grid && this.grid.sample) || roomAbove({ t: 'trichter', top: 1, x: c.x, y: g + h, z: c.z, yaw: c.yaw, lg: h }, (x, y, z) => this.grid.sample(x, y, z) > 0), up = c.feeds ? CART.lifts.find(fits) || 0 : 0;
+    return { aim: { ...aim, x: c.x, y: g + 0.02 + up, z: c.z, n: [0, 1, 0] }, yaw: c.yaw, lg: up };
   }
   // steep belt: one straight piece from S to the target, STEIL_MIN_DEG … STEIL_MAX_DEG, may end anywhere (also on a middle level).
   // It hangs on its own frame (no trestle; hitbox only along the belt itself), so the pit stays free. At a free input nearby it docks.

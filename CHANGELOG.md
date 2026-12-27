@@ -27,6 +27,14 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.304 – Fehlersuche: fünf Fehler behoben
+- **Trichter im Stollen:** Neben einem Gleis ließ er sich unter niedriger Decke nicht mehr bauen (Fehler aus 0.5.302). Er richtet seine Höhe jetzt nach der Decke und füllt die Lore weiter.
+- **Material beim Abbauen:** Erz, das gerade im Ofen schmilzt, und die Ladung im zweiten Korb des Aufzugs gingen verloren. Beides liegt jetzt als Haufen da.
+- **Bohrmaschine:** Aufheben und wieder hinstellen machte den verschlissenen Bohrkopf kostenlos neu und verschluckte schon gebrachte Barren und den Nickelstahl. Der Zustand bleibt jetzt beim Schacht.
+- **Bauen auf Paletten:** Maschinen lassen sich nicht mehr auf eine Palette, eine Schubkarre oder einen Eimer setzen, die Barren waren danach nicht mehr erreichbar. Beim Bauen steht der Grund dabei.
+- **Falscher Alarm:** Ein Trichter über dem Gleis meldete „kein Ausgang verbunden“, solange keine Lore darunter stand. Jetzt steht dort „wartet auf eine Lore“.
+- Eine Schubkarre auf der Aufzugbühne schwebt nicht mehr in der Luft, wenn du den Aufzug abbaust. Sie fällt samt Ladung auf den Grund.
+
 ### 0.5.303 – Steilband in Silo und Trichter
 - Ein Steilband dockt jetzt an, wenn du irgendwo auf das Silo oder den Trichter zielst (bisher nur knapp an der Öffnung, sonst kam „zu flach“). Es endet über der Öffnung und so hoch, dass es nicht durch den Rand geht
 

@@ -42,7 +42,13 @@ export class ContainerViews {
     if (v.collider) { const i = this.col.indexOf(v.collider); if (i >= 0) this.col.splice(i, 1); }
     v.model.root.dispose(false, false);
   }
-  update() {
+  // what stood on a platform or on ground that is gone falls (0.5.304). Only close to you: the platforms and floors around you are the only ones known
+  fall(c, v, dt, me) {
+    if (c.y === null || Math.hypot(c.x - me.x, c.z - me.z) > 6 || Math.abs(c.y - me.y) > 2.5 && !v.vy) return;
+    if (!v.vy) { if ((v.look = (v.look || 0) - dt) > 0) return; v.look = 0.3; if (c.y - this.groundY(c.x, c.y, c.z) < 0.6) return; v.vy = 0.01; }
+    v.vy += 9.8 * dt; const g = this.groundY(c.x, c.y, c.z), y = c.y - v.vy * dt; if (y <= g) { c.y = g; v.vy = 0; } else c.y = y;
+  }
+  update(dt = 0, me = null) {
     const s = this.game.s, alive = new Set();
     for (const c of s.conts) {
       if (c.where !== 'world') continue;
@@ -50,6 +56,7 @@ export class ContainerViews {
       alive.add(c.uid);
       let v = this.views.get(c.uid);
       if (!v) { v = this.make(c); this.views.set(c.uid, v); }
+      if (me && dt > 0) this.fall(c, v, dt, me);
       const r = v.model.root;
       r.position.set(c.x, c.y + (v.barrow ? 0 : (v.model.gripH ?? 0.355)), c.z); r.rotation.y = c.yaw; r.rotation.x = 0;
       if (v.collider) { v.collider.x = c.x; v.collider.z = c.z; v.collider.c = Math.cos(c.yaw); v.collider.s = Math.sin(c.yaw); v.collider.minY = c.y - 0.3; v.collider.maxY = c.y + 1.2; }

@@ -445,7 +445,7 @@ export class Game {
       s.shafts.push(sh);
       this.carveShaft(sh, Math.min(p.y, top) - 0.7, top + 2);
       if (p.y < top - 0.5) this.shaftGrow(sh, p);
-    } else { p.y = sh.bottom; p.x = sh.x; p.z = sh.z; p.oy = sh.top; p.ox = sh.x; p.oz = sh.z; p.yaw = sh.yaw; }
+    } else { p.y = sh.bottom; p.x = sh.x; p.z = sh.z; p.oy = sh.top; p.ox = sh.x; p.oz = sh.z; p.yaw = sh.yaw; if (sh.head) { Object.assign(p, sh.head); delete sh.head; } } // (its head is as worn as it was, 0.5.304)
     p.sid = sh.id;
     return sh;
   }
@@ -1015,6 +1015,8 @@ export class Game {
         const heaps = dropPieceLoad(s, p, fy);
         const falls = heaps.map((h) => ({ id: h.id, share: 1 - (had.get(h.id) || 0) / heapKg(h) }));
         s.placed.splice(cmd.index, 1);
+        // the state of the boring head and the bars already delivered stay with the shaft: picking the machine up is no free repair (0.5.304)
+        if (p.t === 'tbm' && p.srv) { const sh = (s.shafts || []).find((q) => q.id === p.sid); if (sh) sh.head = JSON.parse(JSON.stringify({ srv: p.srv, fix: p.fix || {}, ...(p.ni !== undefined ? { ni: p.ni } : {}), ...(p.wornTold ? { wornTold: true } : {}) })); }
         // picked up before it drilled: no shaft, no railing stays behind (0.5.270)
         if (p.t === 'tbm' && s.shafts) s.shafts = s.shafts.filter((q) => q.id !== p.sid || q.soles.length || q.top - q.bottom > 0.25);
         const back = p.steil ? 'steilband' : p.el ? 'elektrokran' : p.big ? 'lore_gross' : stockOf(p.t);

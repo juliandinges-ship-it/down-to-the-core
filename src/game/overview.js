@@ -10,9 +10,11 @@ const sum = (L) => { let s = 0; for (const k in L || {}) s += L[k]; return s; };
 // does a track run under this silo? then carts are its way out, and an empty spot under it is nothing to report
 export function overTrack(placed, x, y, z) {
   return placed.some((q) => { if (q.t !== 'gleis' && q.t !== 'gleis_kurve') return false; const L = pieceLen(q);
-    for (let s = 0; s <= L + 0.01; s += 0.25) { const a = pointAt(q, Math.min(s, L)); if (Math.hypot(a.x - x, a.z - z) < 1 && Math.abs(a.y - y) < 1) return true; }
+    for (let s = 0; s <= L + 0.01; s += 0.25) { const a = pointAt(q, Math.min(s, L)); if (Math.hypot(a.x - x, a.z - z) < 1 && a.y - y < 1 && y - a.y < 1.35) return true; }
     return false; });
 }
+// its way out are carts on a track (belt end, hopper, silo): with none there right now it only waits (0.5.304)
+export const atRails = (logi, placed, p) => { if (p.t === 'band') return !!(logi.waitsForCart && logi.waitsForCart(p)); if (p.t !== 'trichter' && p.t !== 'lager') return false; const o = ports(p).out; return overTrack(placed, o.x, o.y, o.z) || (p.t === 'lager' && overTrack(placed, p.x, p.y, p.z)); };
 // problems: [{ p, kind }] – kind is an i18n key suffix (issue_*)
 export function collectIssues(game, logi, rails) {
   const s = game.s, out = [], add = (p, kind) => out.push({ p, kind }), fullWhy = (p) => (logi.beltMul && slowWay(logi, p, true) ? 'slowBelt' : 'tbmFull');
@@ -28,8 +30,7 @@ export function collectIssues(game, logi, rails) {
         if ((p.t === 'trichter' || p.t === 'lager') && p.shut) { if (full) add(p, 'blocked'); break; } // gate closed on purpose: only collecting
         if (p.st === 'noPower') add(p, 'noPower'); else if (p.st === 'lowPower') add(p, 'lowPower');
         else if (ports(p).out && !logi.targetOf(p, nodes)) {
-          if (p.t === 'lager' && overTrack(s.placed, p.x, p.y, p.z)) { if (full) add(p, 'blocked'); } // waiting for a cart: only worth a word when full
-          else if (p.t === 'band' && logi.waitsForCart && logi.waitsForCart(p)) { /* waits for the next cart */ }
+          if (atRails(logi, s.placed, p)) { if (full && p.t !== 'band') add(p, 'blocked'); } // waiting for a cart: only worth a word when full
           else if (p.t === 'teiler' && p.mode !== 1 && logi.targetOf(p, nodes, 'R')) { if (full) add(p, 'blocked'); } // only its side is connected: fine
           else if (sum(p.load) > 0) add(p, 'noOutput');
         }
