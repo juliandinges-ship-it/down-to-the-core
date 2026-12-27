@@ -27,6 +27,14 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.292 – Echte Metallbarren und Paletten
+- Barren sind jetzt gegossene Barren aus Metall statt bunter Brocken: lose durcheinander im Haufen, in Schubkarre, Eimer und Lore, einzeln hintereinander auf dem Förderband. Am Ofen kommen sie glühend heraus.
+- **Paletten:** Trägst du Barren, stapelst du sie mit E geordnet auf eine Palette (bis 2.000 kg, mehrere Metalle möglich). Mit Q nimmst du sie wieder mit. Endet ein Band direkt über einer Palette, stapelt es weiter darauf.
+- Die Bohrmaschine nimmt Barren für Ausbau und Reparatur auch von Paletten im Umkreis von 7 m, der Mechaniker von allen Paletten und aus den Silos.
+- Schon gelieferte Barren für Ausbau oder Reparatur liegen sichtbar auf einer Palette neben der Bohrmaschine.
+- Barrenhaufen sind kleiner als gleich schwere Erdhaufen (Metall ist schwerer).
+- Behoben: Sobald eine Bohrmaschine stand, schwebte mitten auf dem Grundstück ein schwarzer Kasten.
+
 ### 0.5.291 – Weniger Zeichenaufrufe durch den Laden
 - Die Waren im Laden werden nur noch gezeichnet, wenn du höchstens 17 m entfernt bist. Der Blick vom Grundstück nach Osten braucht jetzt 564 statt 632 Zeichenaufrufe (Vergleich mit 0.5.288).
 

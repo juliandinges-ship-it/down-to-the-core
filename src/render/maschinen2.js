@@ -1,5 +1,6 @@
 // Sorter, splitter, merger, storage silo and furnaces in the look of the excavator (second part of maschinen.js, same rules:
 // origin on the ground, +z = flow, belt surface 0.5 m above the ports; the merger is fed at 0.8 m, the silo at 0.9 m from every side).
+import { ingotMesh } from './barren.js';
 import { TOWER } from '../game/tower.js';
 import { collector, rotZ, UP } from './belt.js';
 import { emit, id, ALONG, rotX } from './becher.js';
@@ -210,14 +211,14 @@ export function makeMover2(scene, type, p0 = null) {
   if (type[0] === 's') scan = lit('scan', 0.8, 0.012, 0.03, 0, 1.0, -0.31, beam);
   if (furn) { const G = collector(); G.box('fire', 2 * furn.door - 0.04, 0.34, 0.012, 0, 0.78, furn.w + 0.02, id, 0.002); for (const s of [-1, 1]) G.box('fire', 0.012, 0.05, furn.w * 0.5, s * (furn.w + 0.002), 0.78, s > 0 ? -0.22 : 0.35, id, 0.002); if (type === 'ofen3') for (let i = 0; i < 8; i++) G.box('fire', 0.05, 0.05, 0.02, 0, 1.49, 0.845, rotY((i + 0.5) / 8 * 2 * PI), 0.002);
     fire = emit(scene, G, root, null, 'fire_'); for (const q of fire) q.material = cold; // (one mesh, its material switches between embers and fire)
-    for (let i = 0; i < 2; i++) bars.push(lit('bar', 0.26, 0.05, 0.1, 0, 0.6, furn.w + 0.1, hot)); for (const b of bars) b.isVisible = false; }
+    for (let i = 0; i < 2; i++) { const q = ingotMesh(scene, 'bar'); q.parent = root; q.material = hot; q.rotation.y = PI / 2; q.receiveShadows = false; bars.push(q); } /* glowing cast bars on their way out */ for (const b of bars) b.isVisible = false; }
   let v = 0, t = rnd(type.length, 4) * 9, last = null, lvl = -1, ang = 0;
   if (furn && root.onDisposeObservable && root.onDisposeObservable.add) root.onDisposeObservable.add(() => { if (smoke) smoke.dispose(); });
   const arrows = type === 'teiler' ? [arrow(scene, 0, root), arrow(scene, PI / 2, root)] : null;
   return { root, step(dt, on, mat, fill, p, eye) {
     t = (t + dt) % 600; const work = furn ? melting(p) : on; v += ((work ? 1 : 0) - v) * Math.min(1, dt * 2); if (!work && v < 0.004) v = 0;
     if (stream) { stream.isVisible = !!mat && on; stream.rotation.y = t * 9 % (2 * PI); heap.isVisible = !!mat; if (mat && mat !== last) stream.material = heap.material = mat; }
-    if (flow) flow.isVisible = !!mat && (on || !!furn || type === 'teiler'); if (dish) dish.isVisible = !!mat; if (mat && mat !== last) { last = mat; if (flow) flow.material = mat; if (dish) dish.material = mat; }
+    if (flow) flow.isVisible = !!mat && !(furn && mat.barren) && (on || !!furn || type === 'teiler'); if (dish) dish.isVisible = !!mat; if (mat && mat !== last) { last = mat; if (flow) flow.material = mat; if (dish) dish.material = mat; }
     if (type === 'zusammen' && v > 0) { ang = (ang + dt * v * 1.1) % (2 * PI); turn.rotation.y = ang; }
     if (type === 'teiler') { const m = (p && p.mode) || 0, want = m === 1 ? 0 : m === 2 ? PI / 2 : m === 0 && v > 0.1 ? (Math.sin(t * 1.6) > 0 ? 0 : PI / 2) : PI / 4; ang += (want - ang) * Math.min(1, dt * 6); turn.rotation.y = ang;
       const M2 = arrowMats(scene), lit = splitterLights(m, on && !(p && p.st === 'noPower'), t); arrows.forEach((q, i) => { if (q.material !== M2[lit[i]]) q.material = M2[lit[i]]; }); }
@@ -225,6 +226,6 @@ export function makeMover2(scene, type, p0 = null) {
     if (scan) { scan.isVisible = v > 0.1; scan.position.z = -0.31 + Math.sin(t * 5) * 0.2; }
     if (furn) { const d = eye && p ? Math.hypot(eye.x - p.x, eye.y - p.y, eye.z - p.z) : 0; if (!smoke && work && d < 70 && p) smoke = makeSmoke(scene, type, root); if (smoke) smoke.set(work && d < 80 ? 1 : 0);
       const h = v > 0.15; for (const q of fire) if (q.material !== (h ? hot : cold)) q.material = h ? hot : cold; if (h && t - seen.t !== 0) { seen.t = t; const k = 0.86 + 0.1 * Math.sin(t * 7.3) + 0.06 * Math.sin(t * 17.1); hot.emissiveColor.set(1.1 * k, 0.62 * k, 0.16 * k); }
-      bars.forEach((b, i) => { const f = (t * 0.22 + i / bars.length) % 1; b.isVisible = h; b.position.z = furn.w + 0.05 + f * (1.22 - furn.w); b.position.y = 0.612 - f * 0.035; }); }
+      bars.forEach((b, i) => { const f = (t * 0.22 + i / bars.length) % 1; b.isVisible = h; b.position.z = furn.w + 0.05 + f * (1.22 - furn.w); b.position.y = 0.587 - f * 0.035; }); }
   } };
 }

@@ -14,32 +14,41 @@ export const sumKg = (load) => { let t = 0; for (const k in load) t += load[k]; 
 export const heapKg = (h) => sumKg(h.load);
 // size of the heap on the ground: radius and height grow with the cube root of the mass (a dome)
 export function heapSize(kg) { const r = Math.min(3.2, 0.3 + 0.25 * Math.cbrt(Math.max(0, kg))); return { r, h: 0.6 * r }; }
+// 0.5.292: metal bars are heavy, a heap of them is small. BAR = one bar (m, kg); PAL = pallet: kg it holds, reach of your hands, radius around a boring machine
+export const BAR = { kg: 8, h: 0.056 };
+export const PAL = { cap: 2000, w: 0.6, d: 0.4, h: 0.144, join: 0.9, reach: 1.9, work: 7 };
+const isBar = (m) => m.endsWith('barren');
+export const onlyBars = (load) => { let n = 0; for (const m in load) if (load[m] > 0.0005) { if (!isBar(m)) return false; n++; } return n > 0; };
+// size of a heap by what lies in it
+export function heapShape(load) {
+  let bars = 0, rest = 0; for (const m in load) if (isBar(m)) bars += load[m]; else rest += load[m];
+  if (!bars) return heapSize(rest);
+  const rb = 0.12 + 0.075 * Math.cbrt(bars); if (!rest) return { r: Math.min(3.2, rb), h: 0.5 * Math.min(3.2, rb) };
+  const r = Math.min(3.2, Math.cbrt(rb ** 3 + heapSize(rest).r ** 3)); return { r, h: 0.6 * r };
+}
 export const heapDominant = (load) => { let dom = 'erde', best = -1; for (const k in load) if (load[k] > best) { best = load[k]; dom = k; } return dom; };
 
 function join(into, load) { for (const m in load) if (load[m] > 0) into.load[m] = r3((into.load[m] || 0) + load[m]); }
 
-// the heap that a load dropped at (x, y, z) would join (same rule as addHeap), or null
-export function heapNear(s, x, y, z) {
-  let best = null, bd = 1e9;
+// the heap that a load dropped at (x, y, z) would join (same rule as addHeap), or null. A pallet only takes bars, and only right above it.
+export function heapNear(s, x, y, z, load = null) {
+  let best = null, bd = 1e9; const bars = !!load && onlyBars(load);
   for (const h of s.heaps || []) {
-    const d = Math.hypot(h.x - x, h.z - z), reach = Math.max(HEAP.mergeR, heapSize(heapKg(h)).r + 0.4);
-    if (d < reach && Math.abs(h.y - y) < HEAP.mergeDy && d < bd) { bd = d; best = h; }
+    if (h.pal && !bars) continue;
+    const d = Math.hypot(h.x - x, h.z - z), reach = h.pal ? PAL.join : Math.max(HEAP.mergeR, heapShape(h.load).r + 0.4), e = h.pal ? d - 5 : d;
+    if (d < reach && Math.abs(h.y - y) < HEAP.mergeDy && e < bd) { bd = e; best = h; }
   }
   return best;
 }
 // room left for a belt end at this spot (kg)
-export const endRoom = (s, x, y, z) => { const h = heapNear(s, x, y, z); return Math.max(0, HEAP.beltCap - (h ? heapKg(h) : 0)); };
+export const endRoom = (s, x, y, z, load = null) => { const h = heapNear(s, x, y, z, load); return Math.max(0, (h && h.pal ? PAL.cap : HEAP.beltCap) - (h ? heapKg(h) : 0)); };
 
 // put a load on the ground at (x, y, z): joins a heap nearby or starts a new one. Returns the heap (or null for dust).
 export function addHeap(s, x, y, z, load) {
   if (!s.heaps) s.heaps = [];
   if (!s.nextHeap) s.nextHeap = 1;
   if (sumKg(load) < HEAP.minKg) return null;
-  let best = null, bd = 1e9;
-  for (const h of s.heaps) {
-    const d = Math.hypot(h.x - x, h.z - z), reach = Math.max(HEAP.mergeR, heapSize(heapKg(h)).r + 0.4);
-    if (d < reach && Math.abs(h.y - y) < HEAP.mergeDy && d < bd) { bd = d; best = h; }
-  }
+  const best = heapNear(s, x, y, z, load);
   if (best) { join(best, load); return best; }
   const h = { id: s.nextHeap++, x: r3(x), y: r3(y), z: r3(z), load: {} };
   join(h, load);
@@ -91,10 +100,10 @@ export function spoilSpot(q, old, world, avoid = () => 0) {
 export function compact(s) {
   while (s.heaps.length > HEAP.max) {
     let si = 0, sk = 1e18;
-    s.heaps.forEach((h, i) => { const k = heapKg(h); if (k < sk) { sk = k; si = i; } });
+    s.heaps.forEach((h, i) => { const k = h.pal ? 1e17 : heapKg(h); if (k < sk) { sk = k; si = i; } });
     const small = s.heaps[si];
     let near = null, nd = 1e18;
-    for (const h of s.heaps) { if (h === small) continue; const d = Math.hypot(h.x - small.x, h.z - small.z, (h.y - small.y) * 2); if (d < nd) { nd = d; near = h; } }
+    for (const h of s.heaps) { if (h === small || h.pal !== small.pal) continue; const d = Math.hypot(h.x - small.x, h.z - small.z, (h.y - small.y) * 2); if (d < nd) { nd = d; near = h; } }
     if (near) join(near, small.load);
     s.heaps.splice(si, 1);
   }
@@ -144,7 +153,8 @@ export function takeFromHeap(s, id, kg) {
 export function rayHeaps(s, ox, oy, oz, dx, dy, dz, maxDist) {
   let best = null;
   for (const h of s.heaps || []) {
-    const { r, h: hh } = heapSize(heapKg(h));
+    if (h.pal) continue;   // (bars on a pallet are taken by hand, not dug)
+    const { r, h: hh } = heapShape(h.load);
     if (Math.hypot(h.x - ox, h.z - oz) > maxDist + r + 1) continue;
     // ellipsoid -> unit sphere
     const px = (ox - h.x) / r, py = (oy - h.y) / hh, pz = (oz - h.z) / r, vx = dx / r, vy = dy / hh, vz = dz / r;

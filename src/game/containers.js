@@ -2,10 +2,12 @@
 import { buildTool, buildBucket, setBucketFill, buildWheelbarrow, setBarrowFill } from '../render/models.js';
 import { CONTAINERS, MATERIALS } from '../data/catalog.js';
 import { M } from '../render/materials.js';
+import { barMat, isBar } from '../render/barren.js';
 
 export function loadMat(load) {
   let dom = 'erde', best = 0;
   for (const k in load) if (load[k] > best) { best = load[k]; dom = k; }
+  if (isBar(dom)) return barMat(dom);
   if (dom === 'lehm') return M().clayHeap;
   if (dom === 'erde') return M().dirtHeap;
   if (dom === 'feldstein') return M().gravelHeap;

@@ -68,6 +68,8 @@ import { ContainerViews, ToolViews, loadMat } from './game/containers.js';
 import { splitPrompt } from './ui/anzeige.js';
 import { SLOTS as PLACES, CHEST_REACH, slotView, wheelSlot } from './game/inventar.js';
 import { HeapViews } from './render/haufen.js';
+import { isBar, barMat } from './render/barren.js';
+import { palletNear, palletSpot, barsIn, PAL } from './game/palette.js';
 import { Resolution, Meter, reportLines } from './render/aufloesung.js';
 import { rayHeaps, heapDominant } from './game/haufen.js';
 import { icon } from './ui/icons.js';
@@ -381,7 +383,7 @@ async function buildGame(state) {
   let trickleT = 0, spillAt = null, spillT = -1, spillMat = 'erde';
   // heaps on the belts in the colour of what they carry (one shared material per raw material)
   const lumpMats = {};
-  const lumpMat = (m) => lumpMats[m] || (lumpMats[m] = (() => { const x = M().dirtHeap.clone('lump_' + m); x.albedoColor = BABYLON.Color3.FromHexString(MATERIALS[m]?.color || '#6b4a2f').toLinearSpace().scale(0.85); x.roughness = 1; return x; })());
+  const lumpMat = (m) => (isBar(m) ? barMat(m) : null) || lumpMats[m] || (lumpMats[m] = (() => { const x = M().dirtHeap.clone('lump_' + m); x.albedoColor = BABYLON.Color3.FromHexString(MATERIALS[m]?.color || '#6b4a2f').toLinearSpace().scale(0.85); x.roughness = 1; return x; })());
   const matColor = (m, a = 1) => { const c = BABYLON.Color3.FromHexString(MATERIALS[m]?.color || '#6b4a2f'); return new BABYLON.Color4(c.r, c.g, c.b, a); };
 
   // dig target marker
@@ -467,7 +469,7 @@ async function buildGame(state) {
     if (ev.type === 'split') { const df = addSplit(best, state, ev.d, ev.t); saveBest(best); if (ev.d >= 35 && !state.run.bad) { const en = settings.lang === 'en'; ui.toast(`⏱ ${ev.d.toLocaleString(en ? 'en-US' : 'de-DE')} m · ${hms(ev.t)}${df === null ? '' : ` · ${diffText(df)} ${en ? 'to your best time' : 'zur Bestzeit'}`}`, df !== null && df > 0 ? '' : 'good', 5000); } }
     if (ev.type === 'big') { const en = settings.lang === 'en', key = K('inventory'); ui.toast(ev.what === 'late' ? (en ? 'The time for your big order is up' : 'Die Zeit für deinen Großauftrag ist um') : en ? `New big orders: choose one in the overview (${key})` : `Neue Großaufträge: Such dir in der Betriebsübersicht (${key}) einen aus`, ev.what === 'late' ? 'bad' : 'good', 6000); }
     if (ev.type === 'bigDone') { ui.toast(`${settings.lang === 'en' ? 'Big order fulfilled' : 'Großauftrag erfüllt'} · +${eur(ev.job.bonus)}`, 'good', 6000); sfx.coins(); }
-    if (ev.type === 'mechMiss') ui.toast(`${settings.lang === 'en' ? 'Mechanic: missing in the silos' : 'Mechaniker: In den Silos fehlen'} ${Object.keys(ev.miss).map((m) => `${fmtKg(ev.miss[m])} ${tn(MATERIALS[m].name)}`).join(', ')}`, 'bad', 6000);
+    if (ev.type === 'mechMiss') ui.toast(`${settings.lang === 'en' ? 'Mechanic: missing on pallets and in silos' : 'Mechaniker: Auf Paletten und in Silos fehlen'} ${Object.keys(ev.miss).map((m) => `${fmtKg(ev.miss[m])} ${tn(MATERIALS[m].name)}`).join(', ')}`, 'bad', 6000);
     if (ev.type === 'mechGone') ui.toast(settings.lang === 'en' ? 'Not enough money for the wage: the mechanic has left' : 'Kein Geld für den Lohn: Der Mechaniker ist gegangen', 'bad', 6000);
     if (ev.type === 'boreFixed') { const en = settings.lang === 'en'; ui.toast((ev.mech ? (en ? 'Mechanic: ' : 'Mechaniker: ') : '') + (ev.again ? (en ? `Repaired, but a crack is left: next repair at about ${Math.round(ev.at / 10) * 10} m` : `Repariert, aber ein Riss ist geblieben: nächste Reparatur bei etwa ${Math.round(ev.at / 10) * 10} m`) : en ? 'Head repaired, it lasts to the next layer' : 'Bohrkopf repariert, er hält bis zur nächsten Schicht'), ev.again ? 'bad' : 'good'); sfx.click(); }
     if (ev.type === 'boreStage') { ui.toast(settings.lang === 'en' ? `Extension fitted: ${ev.S.en}` : `Ausbau fertig: ${ev.S.de}`, 'good'); sfx.sell ? sfx.sell() : sfx.click(); }
@@ -486,7 +488,7 @@ async function buildGame(state) {
   builder.checkSupport(game); // hoppers from older saves get their stand down to the ground
   const oreScan = new OreScan(scene);
   const contViews = new ContainerViews(scene, grid, game, colliders);
-  const heapViews = new HeapViews(scene, game);
+  const heapViews = new HeapViews(scene, game, colliders);
   const logi = new Logistics(game, () => builder.lifts().map((o) => o.lift));
   // railway: carts tip into hoppers, the Annahme at the buyer and lift platforms
   const rails = new Rails(game, () => {
@@ -1327,9 +1329,23 @@ async function buildGame(state) {
         if (bars > 0.001 && free > 0.001) { pr.push([K('action2'), `${t('barsOut')} (${fmtKg(Math.min(bars, free))})`]); barsI = i; }
       }
     }
+    // metal bars in order on a pallet: E stacks what you carry (on the one next to you, otherwise on a new one in front of you), Q takes some (0.5.292)
+    let palAct = null, palTake = null;
+    if (dumpI === -1 && barsI < 0 && logiI < 0 && !lockE && !callLift && !onLift && !ez && !railV && genI < 0 && tbmI < 0 && sradI < 0 && !nearPile && !near && !look && !builder.active && ctrl.grounded !== false) {
+      const h = game.held(), src = h ? h.load : s.carry, bars = loadSum(barsIn(src)), fx = Math.sin(camera.yaw), fz = Math.cos(camera.yaw), barrow = game.holdingBarrow(), P = palletNear(s, ctrl.x + fx * (barrow ? 1.2 : 0.7), ctrl.y, ctrl.z + fz * (barrow ? 1.2 : 0.7), barrow ? 1.6 : 1.3);
+      const free = (h ? game.capOf(h) : game.handsCap()) - game.loadOf(src);
+      if (P) {
+        const kg = loadSum(P.load); pr.push(['ℹ', `${t('pallet')}: ${Object.keys(P.load).map((m) => `${tn(MATERIALS[m].name)} ${fmtKg(P.load[m])}`).join(' · ')} (${fmtKg(kg)} / ${fmtKg(PAL.cap)})`]);
+        if (bars > 0.02 && kg < PAL.cap - 0.01) { pr.push([K('interact'), `${t('palStack')} (${fmtKg(Math.min(bars, PAL.cap - kg))})`]); palAct = { id: P.id }; }
+        if (free > 0.001) { pr.push([K('action2'), `${t('barsOut')} (${fmtKg(Math.min(kg, free))})`]); palTake = P; }
+      } else if (bars > 0.02 && !nearCont) {
+        const d = barrow ? 2.5 : 1.6, x = ctrl.x + fx * d, z = ctrl.z + fz * d, y = palletSpot(s, game.world, x, ctrl.y, z, (a, b, c) => ctrl.blockedBody(a, b + 0.1, c) || !!zoneAt(a, c, 0.7));
+        if (y !== null) { pr.push([K('interact'), `${t('palNew')} (${fmtKg(Math.min(bars, PAL.cap))})`]); palAct = { x, y, z, yaw: camera.yaw }; }
+      }
+    }
     // a container standing next to you: E pours what you carry into it, Q takes out of it
     let pourC = null, takeC = null;
-    if (nearCont && dumpI < 0 && barsI < 0 && logiI < 0 && !railV && !onLift && !ez && !callLift && genI < 0 && tbmI < 0 && sradI < 0 && !nearPile && !near && !builder.active) {
+    if (nearCont && !palAct && !palTake && dumpI < 0 && barsI < 0 && logiI < 0 && !railV && !onLift && !ez && !callLift && genI < 0 && tbmI < 0 && sradI < 0 && !nearPile && !near && !builder.active) {
       const h = game.held(), mine = game.loadOf(h ? h.load : s.carry), inIt = game.loadOf(nearCont.load);
       const free = game.capOf(nearCont) - inIt, myFree = (h ? game.capOf(h) : game.handsCap()) - mine;
       if (mine > 0.001 && free > 0.001) { pourC = nearCont; pr.push([K('interact'), `${t('pourInto')}: ${contName(nearCont)} (${fmtKg(Math.min(mine, free))})`]); }
@@ -1347,7 +1363,7 @@ async function buildGame(state) {
     }
     if (callLift) pr.push([K('interact'), `${t('liftCall')} (${Math.round(-callLift.o.lift.y)} m)`]);
     const sortI = logiI >= 0 && (/^sortierer/.test(s.placed[logiI].t) || s.placed[logiI].t === 'teiler' || s.placed[logiI].t === 'bagger') ? logiI : -1;
-    if (onLift || ez || callLift || genI >= 0 || tbmI >= 0 || railAct || sortI >= 0 || sradI >= 0 || ridePrio || dumpI !== -1 || barsI >= 0 || gateI >= 0 || pourC || takeC) { /* lift / generator / TBM / railway prompts only */ }
+    if (onLift || ez || callLift || genI >= 0 || tbmI >= 0 || railAct || sortI >= 0 || sradI >= 0 || ridePrio || dumpI !== -1 || barsI >= 0 || gateI >= 0 || pourC || takeC || palAct || palTake) { /* lift / generator / TBM / railway prompts only */ }
     else if (nearPile) pr.push([K('interact'), settings.lang === 'en' ? 'Pick up load' : 'Ladung aufsammeln']);
     else if (look && look.card) pr.push([K('interact'), `${look.inf.name}: ${settings.lang === 'en' ? 'all values and buying' : 'Steckbrief und Kauf'}`]);
     else if (look && look.can) pr.push([K('interact'), `${look.inf.name} ${settings.lang === 'en' ? 'buy' : 'kaufen'}`]);
@@ -1416,8 +1432,10 @@ async function buildGame(state) {
     const pourAct = playing && pourC && input.hitAction('interact') ? { uid: pourC.uid } : playing && takeC && input.hitAction('action2') ? { uid: takeC.uid, take: true } : null;
     const catOpen = playing && builder.active && !lockE && !builder.route && !builder.moving && !builder.bechFoot && input.hitAction('interact');
     if (playing && barsI >= 0 && input.hitAction('action2')) { const r = game.dispatch({ type: 'takeBars', index: barsI }); if (r.ok) { ui.toast(`${t('barsOut')}: ${fmtKg(r.kg)}`, 'good'); sfx.click(); } else sfx.error(); }
+    if (playing && palTake && input.hitAction('action2')) { const r = game.dispatch({ type: 'unstackBars', id: palTake.id }); if (r.ok) { ui.toast(`${t('barsOut')}: ${fmtKg(r.kg)}`, 'good'); sfx.click(); } else sfx.error(); }
     if (catOpen) { ui.openShop(game, act, relockAfterClose, 'catalog', builder.selId); input.unlock(); }
     else if (pourAct) { const r = game.dispatch({ type: 'pourCont', ...pourAct }); if (r.ok) { ui.toast(`${t('poured')}: ${fmtKg(r.kg)}`, 'good'); sfx.pour(r.kg); } else sfx.error(); }
+    else if (playing && palAct && input.hitAction('interact')) { const r = game.dispatch({ type: 'stackBars', ...palAct }); if (r.ok) { ui.toast(`${t('palDone')}: ${fmtKg(r.kg)}`, 'good'); sfx.click(); } else { ui.toast(t('fail_' + r.reason) || '', 'bad'); sfx.error(); } }
     else if (playing && railAct && input.hitAction('interact')) {
       if (railAct === 'loco') { rails.toggleLoco(railV); sfx.liftClunk(); }
       else if (railAct === 'release') { pushCart = null; pushPrev = null; sfx.click(); }

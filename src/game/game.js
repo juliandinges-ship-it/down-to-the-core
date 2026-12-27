@@ -11,6 +11,7 @@ import { STAGES, UNLOCK_DEPTH, barsLeft, stageStops, firstBore, WEAR, wearIn, he
 import { newRun, firstRun, runTick } from './zeit.js';
 import { bigTick, takeBig, dropBig, bigSale } from './gross.js';
 import { MECH, mechTick, mechPay } from './mechaniker.js';
+import { PAL, stackBars, takeBars, palletsAt, inPallets } from './palette.js';
 import { resaleTool, resaleCont, PERKS, shardsFor, isUpgradeGear, afterOk, boreDepth, COAL_SACK, itemPrice, sellBack, rises } from '../data/catalog.js';
 import { ACHIEVEMENTS } from '../data/achievements.js';
 import { WERT, WERT_RATE, FINDS, FIND_RATE, RARITY, findById } from '../data/fundstuecke.js';
@@ -343,7 +344,7 @@ export class Game {
       const cap = rae ? RAEUMER.cap : LOGI.becherCap, reach = rae ? RAEUMER.reach : BECHER_PICK.reach;
       const buf = this.loadOf(p.load);
       if (buf >= cap - 0.01) { if (rae) p.st = 'full'; continue; }
-      const near = (s.heaps || []).filter((h) => Math.hypot(h.x - p.x, h.z - p.z) < reach && h.y > p.y - 2.5 && h.y < p.y + 2.5);
+      const near = (s.heaps || []).filter((h) => !h.pal && Math.hypot(h.x - p.x, h.z - p.z) < reach && h.y > p.y - 2.5 && h.y < p.y + 2.5);
       if (!near.length) { if (rae) p.st = 'idle'; continue; }
       if (rae) { // the clearing conveyor needs power to pull; the elevator foot only fills its buffer (its motor runs at the head)
         if (!this.powerUse(p, p.x, p.y, p.z, DEMAND.raeumer)) { p.st = this.power.fail || 'noPower'; continue; }
@@ -404,9 +405,12 @@ export class Game {
     }
   }
   // bars out of the held container or the hands into `to`, never more than `left` asks for (gift: test mode)
-  giveBars(left, to, gift = false) {
-    const h = this.held(), src = h ? h.load : this.s.carry; let kg = 0;
+  // bars you have ready for the machine p: what you carry and the pallets around it (0.5.292)
+  barsReady(left, p) { const h = this.held(), src = h ? h.load : this.s.carry, L = palletsAt(this.s, p); let kg = 0; for (const m in left) kg += Math.min(left[m], (src[m] || 0) + inPallets(L, m)); return kg; }
+  giveBars(left, to, gift = false, p = null) {
+    const h = this.held(), src = h ? h.load : this.s.carry, had = { ...src }; let kg = 0;
     for (const m in left) { const a = gift ? left[m] : r3(Math.min(left[m], src[m] || 0)); if (a <= 0.0005) continue; to[m] = r3((to[m] || 0) + a); kg += a; if (!gift) { src[m] = r3(src[m] - a); if (src[m] <= 0.001) delete src[m]; } }
+    if (!gift && p) { const need = {}; for (const m in left) need[m] = Math.max(0, left[m] - Math.min(left[m], had[m] || 0)); const got = takeBars(this.s, palletsAt(this.s, p), need); for (const m in got) { to[m] = r3((to[m] || 0) + got[m]); kg += got[m]; } }
     return kg;
   }
   // ---- the shaft of a boring machine (0.5.243, see schacht.js) ----
@@ -1068,6 +1072,19 @@ export class Game {
         for (const m in p.load) { if (!BARS.has(m) || room <= 0.001) continue; const a = r3(Math.min(p.load[m], room)); p.load[m] = r3(p.load[m] - a); if (p.load[m] <= 0.001) delete p.load[m]; dst[m] = r3((dst[m] || 0) + a); room -= a; kg += a; }
         if (kg <= 0) return this.fail('nothingCarried'); this.emit({ type: 'dumped', kg, into: 'hand' }); return { ok: true, kg: r3(kg) };
       }
+      case 'stackBars': {   // bars out of your hands, bucket or barrow in order onto a pallet: an old one (id) or a new one at x, y, z (0.5.292)
+        const h = this.held(), src = h ? h.load : s.carry, P = cmd.id !== undefined ? (s.heaps || []).find((q) => q.id === cmd.id && q.pal) : null;
+        if (cmd.id !== undefined && !P) return this.fail('invalid');
+        if (P && heapKg(P) >= PAL.cap - 0.01) return this.fail('palFull');
+        const r = stackBars(s, src, P, cmd); if (r.kg <= 0) return this.fail('noBars');
+        this.emit({ type: 'dumped', kg: r.kg, into: 'pallet' }); return { ok: true, kg: r.kg, id: r.h.id };
+      }
+      case 'unstackBars': {
+        const P = (s.heaps || []).find((q) => q.id === cmd.id && q.pal); if (!P) return this.fail('invalid');
+        const h = this.held(), dst = h ? h.load : s.carry, room = (h ? this.capOf(h) : this.handsCap()) - this.loadOf(dst); if (room <= 0.001) return this.fail('targetFull');
+        const got = takeFromHeap(s, P.id, room); for (const m in got.taken) dst[m] = r3((dst[m] || 0) + got.taken[m]);
+        this.emit({ type: 'dumped', kg: got.kg, into: 'hand' }); return { ok: true, kg: got.kg };
+      }
       case 'pourCont': {
         // between what you carry (container or hands) and a container standing next to you; take = the other way round
         const c = s.conts.find((x) => x.uid === cmd.uid && x.where === 'world'); if (!c) return this.fail('invalid');
@@ -1174,7 +1191,7 @@ export class Game {
       case 'boreBars': {   // bars for the next extension out of your bucket, barrow or hands; with the last one it is fitted (0.5.280)
         const p = s.placed[cmd.index]; if (!p || p.t !== 'tbm') return this.fail('invalid');
         if (cmd.gift) s.run.bad = 'dev';
-        const kg = this.giveBars(barsLeft(s), s.bore.stock, cmd.gift); if (kg <= 0) return this.fail('noBars');
+        const kg = this.giveBars(barsLeft(s), s.bore.stock, cmd.gift, p); if (kg <= 0) return this.fail('noBars');
         const S = STAGES[s.bore.stage]; let fitted = null;
         if (!Object.keys(barsLeft(s)).length) { s.bore.stage++; s.bore.stock = {}; fitted = S; this.emit({ type: 'boreStage', S }); }
         return { ok: true, kg: r3(kg), fitted };
@@ -1183,7 +1200,7 @@ export class Game {
         const p = s.placed[cmd.index]; if (!p || p.t !== 'tbm') return this.fail('invalid');
         const d = (p.oy ?? p.y) - p.y; wearIn(p, d); if (!canFix(p, d)) return this.fail('noFix');
         if (cmd.gift) s.run.bad = 'dev';
-        const kg = this.giveBars(fixLeft(p), p.fix || (p.fix = {}), cmd.gift); if (kg <= 0) return this.fail('noBars');
+        const kg = this.giveBars(fixLeft(p), p.fix || (p.fix = {}), cmd.gift, p); if (kg <= 0) return this.fail('noBars');
         let fixed = false, again = false; if (!Object.keys(fixLeft(p)).length) { fixed = true; again = repair(p, d); p.wornTold = false; this.emit({ type: 'boreFixed', again, at: p.srv.at }); }
         return { ok: true, kg: r3(kg), fixed, again };
       }

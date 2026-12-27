@@ -1,6 +1,6 @@
 // Shape of a heap (0.5.214): which chunks lie where. Pure numbers, no graphics – render/haufen.js draws them, the tests check them.
 import { MATERIALS } from '../data/catalog.js';
-import { heapKg, heapSize } from '../game/haufen.js';
+import { heapKg, heapSize, heapShape, BAR, PAL } from '../game/haufen.js';
 
 const rnd = (a, b) => {   // integer hash: the values for different b must not depend on each other
   let v = Math.imul(a + 1, 0x27d4eb2d) ^ Math.imul(b + 1, 0x165667b1);
@@ -20,7 +20,7 @@ export const coreHeight = (rho) => CORE_H * heapProfile(rho);
 export const CAR = { lore: { w: 0.6, l: 0.75 }, lore_gross: { w: 0.68, l: 1.12 }, lok: { w: 0.7, l: 1.3 }, floor: 0.4 };
 // the wagons (from the placed pieces) that stand in heap h
 export function carsAt(h, placed) {
-  const { r, h: hh } = heapSize(heapKg(h)), out = [];
+  const { r, h: hh } = heapShape(h.load), out = [];
   for (const p of placed) {
     if (p.t !== 'lore' && p.t !== 'lok') continue;
     const s = CAR[p.t === 'lore' && p.big ? 'lore_gross' : p.t], floor = p.y + CAR.floor;
@@ -35,7 +35,8 @@ const local = (c, x, z) => [(x - c.x) * c.cos - (z - c.z) * c.sin, (x - c.x) * c
 // chunks of one heap: [{ m, x, y, z (world), sx, sy, sz, ax, ay, az, tint }]. thin < 1 = fewer pieces (far away).
 export function heapChunks(h, thin = 1, ground = null, cars = []) {
   const floor = (x, z) => { const y = ground && ground(x, z); return Number.isFinite(y) ? Math.max(h.y - 2.5, Math.min(h.y + 0.4, y)) : h.y; };
-  const kg = heapKg(h), { r, h: full } = heapSize(kg), out = [];
+  if (h.pal) return palletChunks(h);
+  const kg = heapKg(h), { r, h: full } = heapShape(h.load), out = [];
   let hh = full;   // under a wagon the mound stays below its floor
   for (const c of cars) {
     const [u, v] = local(c, h.x, h.z), near = Math.hypot(Math.max(0, Math.abs(u) - c.w), Math.max(0, Math.abs(v) - c.l)) / r;
@@ -44,18 +45,29 @@ export function heapChunks(h, thin = 1, ground = null, cars = []) {
   const mats = Object.keys(h.load).filter((m) => h.load[m] > 0).sort((a, b) => h.load[b] - h.load[a]);
   if (!mats.length) return out;
   const matAt = (v) => { let t = 0; for (const m of mats) { t += h.load[m] / kg; if (v <= t) return m; } return mats[0]; };
+  const bar = (m) => m.endsWith('barren'), bars = bar(mats[0]);   // (metal bars: 0.5.292)
   const hard = (m) => ((MATERIALS[m] || {}).hardness || 1) >= 3;
   // rock breaks into bigger pieces than soil; a small heap has smaller pieces than a big one
   const size = (m) => (hard(m) ? 0.078 : 0.042) * Math.min(1.4, 0.6 + r * 0.35);
   const s0 = size(mats[0]);
-  const n = Math.max(24, Math.round(Math.min(HEAP_CHUNKS.perHeap, (hard(mats[0]) ? 2.2 : 1) * r * r / (s0 * s0)) * thin));
+  const real = Math.ceil(kg / BAR.kg), n = bars ? Math.max(1, Math.round(Math.min(HEAP_CHUNKS.perHeap, real <= 12 ? real : Math.max(Math.min(real, 40), r * r * 420)) * (real > 40 ? thin : 1))) : Math.max(24, Math.round(Math.min(HEAP_CHUNKS.perHeap, (hard(mats[0]) ? 2.2 : 1) * r * r / (s0 * s0)) * thin));
   // the core: a solid mound, the pieces lie on its surface
-  out.push({ core: true, m: mats[0], x: h.x, y: h.y, z: h.z, sx: r, sy: hh, sz: r, ax: 0, ay: h.id * 2.4, az: 0, tint: 0.7 });
+  if (!bars || real > 40) out.push({ core: true, m: mats[0], x: h.x, y: h.y, z: h.z, sx: r, sy: hh, sz: r, ax: 0, ay: h.id * 2.4, az: 0, tint: bars ? 1 : 0.7 });
   for (let i = 0; i < n; i++) {
     const k = h.id * 4099 + i;
     const stray = i % 13 === 12;                       // a few pieces that rolled down and lie around the foot
     const rho = stray ? 1 + rnd(k, 2) * 0.22 : Math.sqrt(rnd(k, 2)), a = rnd(k, 3) * Math.PI * 2;
     const m = matAt(rnd(k, 1)), s = size(m) * (0.6 + rnd(k, 4) ** 2 * 1.2), sy = s * (hard(m) ? 0.72 : 0.7);
+    if (bars && real <= 40 && bar(m)) {   // a few bars: lying across each other in up to three layers
+      const l1 = Math.ceil(n * 0.58), l2 = l1 + Math.ceil(n * 0.3), k3 = i < l1 ? 0 : i < l2 ? 1 : 2, w = Math.sqrt(rnd(k, 2)) * [1, 0.6, 0.3][k3] * r, bx = h.x + Math.cos(a) * w, bz = h.z + Math.sin(a) * w;
+      out.push({ m, bar: true, x: bx, z: bz, y: floor(bx, bz) + k3 * BAR.h + rnd(k, 5) * 0.012, sx: 1, sy: 1, sz: 1, ax: 0, ay: rnd(k, 8) * 6.28, az: (rnd(k, 9) - 0.5) * (k3 ? 0.16 : 0.05), tint: 0.88 + rnd(k, 10) * 0.24 });
+      continue;
+    }
+    if (bar(m)) {   // a cast bar, thrown on: it lies along the slope, a few have slid to the foot
+      const w = stray ? 1.05 + rnd(k, 2) * 0.25 : rho * 0.97, bx = h.x + Math.cos(a) * w * r, bz = h.z + Math.sin(a) * w * r, g = floor(bx, bz), up = hh * coreHeight(w), flat = stray || w > 0.92 ? 0.12 : 0.7;
+      out.push({ m, bar: true, x: bx, z: bz, y: (w < 0.9 ? Math.max(g, h.y + up) : g + up) + 0.004 + rnd(k, 5) * 0.03, sx: 1, sy: 1, sz: 1, ax: (rnd(k, 7) - 0.5) * flat, ay: rnd(k, 8) * 6.28, az: (rnd(k, 9) - 0.5) * flat, tint: 0.88 + rnd(k, 10) * 0.24 });
+      continue;
+    }
     let x = h.x + Math.cos(a) * rho * r, z = h.z + Math.sin(a) * rho * r;
     for (const c of cars) {   // inside a wagon: aside, next to its long wall
       const [u, v] = local(c, x, z);
@@ -75,6 +87,24 @@ export function heapChunks(h, thin = 1, ground = null, cars = []) {
   return out;
 }
 
+// Bars in order on a pallet (0.5.292): layer on layer crosswise, one metal after the other. Bars nobody can see inside the stack are left out.
+export const LAYERS = [[4, 7], [11, 3]];   // [along the pallet, across it]: bars lying lengthwise, then crosswise
+export function palletChunks(h) {
+  const out = [{ pallet: true, m: 'holz', x: h.x, y: h.y, z: h.z, sx: 1, sy: 1, sz: 1, ax: 0, ay: h.yaw || 0, az: 0, tint: 1 }], c = Math.cos(h.yaw || 0), s = Math.sin(h.yaw || 0), list = [];
+  for (const m of Object.keys(h.load).filter((q) => h.load[q] > 0.0005).sort((a, b) => h.load[b] - h.load[a])) for (let i = 0, n = Math.max(1, Math.round(h.load[m] / BAR.kg)); i < n; i++) list.push(m);
+  let i = 0;
+  for (let k = 0; i < list.length; k++) {
+    const [nx, nz] = LAYERS[k % 2], cross = k % 2 === 1, px = cross ? 0.108 : 0.287, pz = cross ? 0.265 : 0.112, left = list.length - i - nx * nz;   // left: bars in the layers above
+    for (let a = 0; a < nx && i < list.length; a++) for (let b = 0; b < nz && i < list.length; b++, i++) {
+      if (left >= LAYERS[(k + 1) % 2][0] * LAYERS[(k + 1) % 2][1] && a > 0 && a < nx - 1 && b > 0 && b < nz - 1) continue;
+      const q = h.id * 977 + i, u = (a + 0.5 - nx / 2) * px + (rnd(q, 1) - 0.5) * 0.006, v = (b + 0.5 - nz / 2) * pz + (rnd(q, 2) - 0.5) * 0.006;
+      out.push({ m: list[i], bar: true, x: h.x + u * c + v * s, y: h.y + PAL.h + k * BAR.h, z: h.z - u * s + v * c, sx: 1, sy: 1, sz: 1, ax: 0, ay: (h.yaw || 0) + (cross ? Math.PI / 2 : 0) + (rnd(q, 3) - 0.5) * 0.03, az: 0, tint: 0.92 + rnd(q, 4) * 0.16 });
+    }
+  }
+  return out;
+}
+export const palletTop = (kg) => { let n = Math.max(0, Math.round(kg / BAR.kg)), k = 0; while (n > 0) { n -= LAYERS[k % 2][0] * LAYERS[k % 2][1]; k++; } return PAL.h + k * BAR.h; };
+
 // Falling load (0.5.223): when you take a loaded piece down, the pieces drop from where it was onto the heap. Only looks.
 export const FALL = { g: 9.81, spread: 0.3, grow: 0.6 };
 const LIFT = { band: 0.75, lore: 0.9, lore_gross: 1.1, silo: 2.2, trichter: 1.3 };
@@ -86,10 +116,11 @@ export function fallSource(p, u, v, at = null) {
 }
 // the chunks of one heap t seconds after the drop. parts = [{ p, share }]: which piece, and which part of the heap is new from it.
 export function fallChunks(chunks, parts, t, kg) {
-  const share = Math.min(1, parts.reduce((a, q) => a + q.share, 0)), was = share > 0.999 ? { r: 0, h: 0 } : heapSize(kg * (1 - share));
+  const share = Math.min(1, parts.reduce((a, q) => a + q.share, 0)), core = chunks.find((c) => c.core), f0 = Math.cbrt(Math.max(0, 1 - share)), was = share > 0.999 || !core ? { r: 0, h: 0 } : core.m.endsWith('barren') ? { r: core.sx * f0, h: core.sy * f0 } : heapSize(kg * (1 - share));
   const g = Math.max(0, Math.min(1, (t - FALL.spread) / FALL.grow)), e = g * g * (3 - 2 * g);
   let done = g >= 1;
   const out = chunks.map((c, i) => {
+    if (c.pallet) return c;
     if (c.core) return { ...c, sx: was.r + (c.sx - was.r) * e, sz: was.r + (c.sz - was.r) * e, sy: was.h + (c.sy - was.h) * e };
     let pick = rnd(i, 11) - 0, q = null;
     for (const part of parts) { if (pick < part.share) { q = part; break; } pick -= part.share; }

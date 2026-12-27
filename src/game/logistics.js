@@ -332,7 +332,7 @@ export class Logistics {
   dropEnd(p, rate, at = null, filter = null) {
     const g = this.game, s = g.s, o = at || ports(p).out, fy = g.world && g.world.floorY ? g.world.floorY(o.x, o.y, o.z) : null, y = fy === null || fy === undefined ? o.y : fy;
     if (this.lifts().some((L) => Math.hypot(L.p.x - o.x, L.p.z - o.z) < 3)) return 0;   // ends at a shaft: the lift finds it itself
-    const room = endRoom(s, o.x, y, o.z); if (room <= 0.01) return 0;
+    const room = endRoom(s, o.x, y, o.z, filter ? null : p.load); if (room <= 0.01) return 0;
     const tmp = {}, k = this.move(p.load, tmp, room, rate, filter);
     if (k > 0) { const h = addHeap(s, o.x, y, o.z, tmp); if (g.emit && h) g.emit({ type: 'beltDrop', p, heap: h.id, kg: k }); }
     return k;

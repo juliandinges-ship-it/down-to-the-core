@@ -706,11 +706,11 @@ export class UI {
         const c = headLeft(p, dd), box = h('div', 'bore'), nk = (v) => m0(Math.round(v * 10) / 10), W = p.srv;
         box.appendChild(h('p', c < WEAR.slow ? 'no' : 'bh', `${de ? 'Bohrkopf' : 'Boring head'}: <b>${Math.round(c * 100)} %</b>${W.at === null ? (de ? ' · hält bis zur nächsten Schicht' : ' · lasts to the next layer') : c <= 0.001 ? (de ? ' · steht' : ' · stopped') : c < WEAR.slow ? (de ? ' · halbes Tempo' : ' · half speed') : ''}`));
         if (W.at !== null) {
-          const need = fixBars(p), ok = canFix(p, dd), left = fixLeft(p), hd = game.held(), src = hd ? hd.load : s.carry; let kg = 0; for (const m in left) kg += Math.min(left[m], src[m] || 0);
+          const need = fixBars(p), ok = canFix(p, dd), left = fixLeft(p), kg = game.barsReady(left, p);
           box.appendChild(h('p', 'bh', `${de ? 'Reparatur' : 'Repair'}: ${Object.keys(need).map((m) => `${tn(MATERIALS[m].name)} ${nk((p.fix || {})[m] || 0)} / ${nk(need[m])} kg`).join(' · ')}`));
           box.appendChild(h('p', 'bh', `<small>${!ok ? (de ? 'Möglich ab 70 % oder weniger.' : 'Possible at 70 % or less.') : W.n ? '' : `${de ? 'Risiko für eine zweite Reparatur in dieser Schicht' : 'Risk of a second repair in this layer'}: ${Math.round(fixRisk(p, dd) * 100)} %${c > 0.001 ? (de ? ' (steigt, je länger du wartest)' : ' (grows the longer you wait)') : ''}`}</small>`));
           if (ok) {
-            const row = h('div', 'menubtns'), bt = h('button', 'buy', kg > 0.001 ? `${de ? 'Reparieren' : 'Repair'} (${nk(kg)} kg)` : de ? 'Barren herbringen (Eimer oder Karre)' : 'Bring bars (bucket or barrow)'); bt.disabled = kg <= 0.001;
+            const row = h('div', 'menubtns'), bt = h('button', 'buy', kg > 0.001 ? `${de ? 'Reparieren' : 'Repair'} (${nk(kg)} kg)` : de ? 'Barren herbringen (Karre oder Palette)' : 'Bring bars (barrow or pallet)'); bt.disabled = kg <= 0.001;
             bt.onclick = () => { game.dispatch({ type: 'boreFix', index: idx }); this.refresh(); }; row.appendChild(bt);
             if (this.dev) { const g = h('button', 'buy ghost', 'DEV: Barren schenken'); g.onclick = () => { game.dispatch({ type: 'boreFix', index: idx, gift: true }); this.refresh(); }; row.appendChild(g); }
             box.appendChild(row);
@@ -719,7 +719,7 @@ export class UI {
         b.appendChild(box);
       }
       if (sh.top - p.y > 100 || s.mech) { // the mechanic (0.5.282)
-        const box = h('div', 'bore'), on = !!s.mech; box.appendChild(h('p', 'bh', `${de ? 'Mechaniker' : 'Mechanic'}: <b>${on ? (de ? 'eingestellt' : 'hired') : (de ? 'keiner' : 'none')}</b> · <small>${de ? `repariert alle Bohrköpfe rechtzeitig, mit Barren aus deinen Silos. ${m0(MECH.wage)} € je Tag` : `repairs all heads in time, with bars from your silos. ${m0(MECH.wage)} € a day`}</small>`));
+        const box = h('div', 'bore'), on = !!s.mech; box.appendChild(h('p', 'bh', `${de ? 'Mechaniker' : 'Mechanic'}: <b>${on ? (de ? 'eingestellt' : 'hired') : (de ? 'keiner' : 'none')}</b> · <small>${de ? `repariert alle Bohrköpfe rechtzeitig, mit Barren von deinen Paletten und aus deinen Silos. ${m0(MECH.wage)} € je Tag` : `repairs all heads in time, with bars from your pallets and silos. ${m0(MECH.wage)} € a day`}</small>`));
         const row = h('div', 'menubtns'), bt = h('button', on ? 'buy ghost' : 'buy', on ? (de ? 'Entlassen' : 'Let go') : (de ? 'Einstellen' : 'Hire')); bt.disabled = !on && s.money < MECH.wage; bt.onclick = () => { game.dispatch({ type: 'mech' }); this.refresh(); }; row.appendChild(bt); box.appendChild(row); b.appendChild(box);
       }
       if (S0) {
@@ -731,8 +731,8 @@ export class UI {
           box.appendChild(h('p', q.ok ? 'ok' : 'no', `${q.ok ? '✓' : '✗'} ${tx}`));
         }
         if (T) {
-          const left = barsLeft(s), hd = game.held(), src = hd ? hd.load : s.carry; let kg = 0; for (const m in left) kg += Math.min(left[m], src[m] || 0);
-          const row = h('div', 'menubtns'), bt = h('button', 'buy', kg > 0.001 ? `${de ? 'Barren einbauen' : 'Fit bars'} (${nk(kg)} kg)` : de ? 'Barren herbringen (Eimer oder Karre)' : 'Bring bars (bucket or barrow)'); bt.disabled = kg <= 0.001;
+          const left = barsLeft(s), kg = game.barsReady(left, p);
+          const row = h('div', 'menubtns'), bt = h('button', 'buy', kg > 0.001 ? `${de ? 'Barren einbauen' : 'Fit bars'} (${nk(kg)} kg)` : de ? 'Barren herbringen (Karre oder Palette)' : 'Bring bars (barrow or pallet)'); bt.disabled = kg <= 0.001;
           bt.onclick = () => { game.dispatch({ type: 'boreBars', index: idx }); this.refresh(); }; row.appendChild(bt);
           if (this.dev) { const g = h('button', 'buy ghost', 'DEV: Barren schenken'); g.onclick = () => { game.dispatch({ type: 'boreBars', index: idx, gift: true }); this.refresh(); }; row.appendChild(g); }
           box.appendChild(row);

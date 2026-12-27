@@ -1,6 +1,7 @@
 // Mine railway in the look of the excavator: ore cart, battery locomotive and ballasted track.
 // Root frame of a vehicle: y = 0.05 above the track ground, rail top at y = 0.15, +z = front. Gauge (rail centres ±0.38),
 // wheel positions (±0.45), coupling distance (1.85) and outer size are those of the old models, so saves and the silo keep working.
+import { isBar, barMat, meshOf, ingots, tubBars } from './barren.js';
 import { collector, FAMX } from './bahnkit.js';
 import { emit, id, SIDE, ALONG, rotX } from './becher.js';
 import { sradMats } from './srad.js';
@@ -224,6 +225,8 @@ function makeLoad(scene, root) {
     if (next === key) return; key = next;
     if (mesh) { mesh.dispose(); mesh = null; }
     if (!next) return;
+    const top = Object.keys(load).sort((a, b) => load[b] - load[a])[0];
+    if (isBar(top)) { mesh = meshOf(scene, 'lumpLoad', ingots(tubBars(step / 12, 0.42, (y) => halfAt(0.58 + y) - 0.03, () => TUB_Z - 0.04).map((v) => ({ ...v, y: v.y + 0.58 })))); mesh.material = barMat(top); mesh.parent = root; return; }
     const g = loadGeometry(load, step / 12), vd = new BABYLON.VertexData();
     Object.assign(vd, { positions: g.positions, normals: g.normals, colors: g.colors, indices: g.indices });
     mesh = new BABYLON.Mesh('lumpLoad', scene); vd.applyToMesh(mesh); mesh.material = loadMat; mesh.parent = root; mesh.receiveShadows = true; mesh.isPickable = false;

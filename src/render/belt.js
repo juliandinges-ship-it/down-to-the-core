@@ -3,6 +3,7 @@
 // (colour = vertex colour), so a piece is only one mesh per material family – cheap to build and to draw.
 // Local frame: +z = flow, belt surface at y 0.5 (the ports), origin on the ground in the middle of the piece.
 import { lumpMaterial } from './bandfluss.js';
+import { ingotMesh } from './barren.js';
 import { MATERIALS } from '../data/catalog.js';
 import { pbr } from './materials.js';
 import { wear } from './wear.js';
@@ -247,14 +248,19 @@ function tint(m, dom) {
   }
   return f;
 }
-export function makeRocks(scene, L, seed, J = {}) {
+export const BAR_GAP = 0.33; // metres of belt per metal bar
+export function makeRocks(scene, L, seed, J = {}, bars = false) {
   // way of a lump: along the straight part, through the round bends this piece carries (s = metres along the belt)
   const ca = J.len ? J.len / L : 1, sa = (J.h || 0) / L, A0 = J.len && arcOf(J, 0, J.len, J.h || 0), A1 = J.len && arcOf(J, 1, J.len, J.h || 0), za = -L / 2 + (J.cIn || 0) / ca, zb = L / 2 - (J.cOut || 0) / ca, s0 = za - (A0 ? A0.len : 0), s1 = zb + (A1 ? A1.len : 0), W0 = s1 - s0, free = J.len ? freeEnds(J) : [false, false], falls = free[1] && !J.steil, W = W0 + (falls ? (J.lg > 2.5 ? DROP.high : DROP.ext) : 0), zd = L / 2 - END.R;
   const put = (i, s, x, y) => { let q = [x, y, s]; const A = s < za ? A0 : s > zb ? A1 : null; if (A) { const r = A.at(Math.max(0, Math.min(1, A === A0 ? (s - s0) / A.len : (s - zb) / A.len)))([x, y, 0]), d = r[1] - 0.5; q = [r[0], d * ca - r[2] * sa, r[2] * ca + d * sa]; } else if (falls && s > zd) { const d = dropAt(s - zd); q[1] -= d * ca; q[2] -= d * sa; } buf[i * 16 + 12] = q[0]; buf[i * 16 + 13] = q[1]; buf[i * 16 + 14] = q[2]; };
-  const S = beltSize(), n = Math.min(ROCKS.max, Math.max(12, Math.round(W * ROCKS.perMetre))), xs = new Float32Array(n), m = BABYLON.MeshBuilder.CreateIcoSphere('beltRock', { radius: 1, subdivisions: 1, flat: true }, scene), buf = new Float32Array(n * 16), col = new Float32Array(n * 4);
+  const S = beltSize(), n = bars ? Math.max(2, Math.round(W / BAR_GAP)) : Math.min(ROCKS.max, Math.max(12, Math.round(W * ROCKS.perMetre))), xs = new Float32Array(n), m = bars ? ingotMesh(scene, 'beltRockBars') : BABYLON.MeshBuilder.CreateIcoSphere('beltRock', { radius: 1, subdivisions: 1, flat: true }, scene), buf = new Float32Array(n * 16), col = new Float32Array(n * 4);
   const at0 = new Float32Array(n), top = new Float32Array(n), floor = new Float32Array(n), up = new Float32Array(n), half = (S.W - S.f) / 2;
   const rnd = (i, k) => { const v = Math.sin((i + 1) * 127.1 + k * 311.7 + seed * 5.3) * 43758.5; return v - Math.floor(v); }, q = new BABYLON.Quaternion(), mt = new BABYLON.Matrix(), V = (x, y, w) => new BABYLON.Vector3(x, y, w);
-  for (let i = 0; i < n; i++) { const r = 0.034 * (0.6 + rnd(i, 1) ** 2 * 1.3), x = (rnd(i, 2) - 0.5) * 0.86, t = 0.75 + rnd(i, 7) * 0.5;
+  // bars: one behind the other, a little askew; a fixed step through the places, so that fewer of them are spread too
+  let hop = 1; if (bars && n > 2) { const gcd = (a, b) => (b ? gcd(b, a % b) : a); hop = Math.max(1, Math.round(n * 0.618)); while (gcd(hop, n) !== 1) hop++; }
+  if (bars) for (let i = 0; i < n; i++) { const x = (rnd(i, 2) - 0.5) * 0.07, t = 0.92 + rnd(i, 7) * 0.16; xs[i] = x; at0[i] = ((i * hop) % n + 0.5 + (rnd(i, 3) - 0.5) * 0.12) / n * W; top[i] = 0; floor[i] = 0; up[i] = 0.004;
+    BABYLON.Quaternion.RotationYawPitchRollToRef(Math.PI / 2 + (rnd(i, 4) - 0.5) * 0.35, 0, 0, q); BABYLON.Matrix.ComposeToRef(V(1, 1, 1), q, V(x, 0, s0 + at0[i]), mt); mt.copyToArray(buf, i * 16); col[i * 4] = col[i * 4 + 1] = col[i * 4 + 2] = t; col[i * 4 + 3] = 1; }
+  else for (let i = 0; i < n; i++) { const r = 0.034 * (0.6 + rnd(i, 1) ** 2 * 1.3), x = (rnd(i, 2) - 0.5) * 0.86, t = 0.75 + rnd(i, 7) * 0.5;
     // golden-ratio places: any first part of the lumps is spread over the whole belt, so fewer lumps never leave a gap
     xs[i] = x * S.W; at0[i] = ((i * 0.6180339887 + seed * 0.137) % 1 + 1) % 1 * W; top[i] = S.rise * 0.6 + Math.cos(x / 0.45 * Math.PI / 2) ** 0.7 * S.W * 0.2; floor[i] = Math.max(0, (Math.abs(x) * S.W - S.f / 2) / half) * S.rise; up[i] = r * 0.15;
     BABYLON.Quaternion.RotationYawPitchRollToRef(rnd(i, 4) * 6, rnd(i, 5) * 6, rnd(i, 6) * 6, q); BABYLON.Matrix.ComposeToRef(V(r * 1.15, r * 0.75, r), q, V(x * S.W, 0, s0 + at0[i]), mt); mt.copyToArray(buf, i * 16); col[i * 4] = col[i * 4 + 1] = col[i * 4 + 2] = t; col[i * 4 + 3] = 1; }
@@ -280,10 +286,10 @@ export function makeRocks(scene, L, seed, J = {}) {
       if (tone && paint(i, s, w, tone)) dirty = true;
       for (let k = 0; k < 12; k++) buf[i * 16 + k] = shape[i * 16 + k] * Math.min(1, w * 4); // (full size already on the slope at the front)
       const u = free[0] || z > zone ? troughAt(Math.min(z, zd), L, free) : 1;
-      const lo = floor[i] * u, hi = Math.max(lo, (top[i] - S.rise * 0.6 * (1 - u)) * fill * BED_FLAT);
+      const lo = floor[i] * u, hi = bars ? lo : Math.max(lo, (top[i] - S.rise * 0.6 * (1 - u)) * fill * BED_FLAT);
       put(i, z, xs[i], lo + (hi - lo) * (out ? 1 : Math.min(1, w)) + up[i]);
     }
     if (m.thinInstancePartialBufferUpdate) m.thinInstancePartialBufferUpdate('matrix', count, 0); else m.thinInstanceBufferUpdated('matrix'); if (dirty) m.thinInstanceBufferUpdated('color'); };
   set(1, n); if (m.thinInstanceRefreshBoundingInfo) m.thinInstanceRefreshBoundingInfo(true);
-  return { mesh: m, n, s0, len: W0, falls, step: (dz, fill, thin = 1, seen = null, tone = null, depth = 9) => { run = (run + dz) % W; const count = Math.max(3, Math.round(n * Math.min(1, 0.35 + fill * 0.65) * thin)); set(fill, count, seen, tone, depth); m.thinInstanceCount = count; } };
+  return { mesh: m, n, s0, len: W0, falls, step: (dz, fill, thin = 1, seen = null, tone = null, depth = 9) => { run = (run + dz) % W; const count = bars ? Math.max(1, Math.round(n * Math.min(1, 0.4 + fill * 0.8))) : Math.max(3, Math.round(n * Math.min(1, 0.35 + fill * 0.65) * thin)); set(fill, count, seen, tone, depth); m.thinInstanceCount = count; } };
 }

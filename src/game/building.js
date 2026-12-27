@@ -28,7 +28,8 @@ import { drawCables, makeAirCable } from '../render/kabel.js';
 import { AIR } from '../render/srad.js';
 import { isSrad, sradDark, SRAD, fieldCheck, oldPit, fieldLoop, toWorld, toLocal, sradOut, OUT2, fieldHalf, pitColliders, dischargeBelt, rimPoints } from './srad.js';
 import { RAIL, capOfCart, gapOf, isTrack, isVehicle, trackBed, openEnds, placeFrom, pieceLen, pointAt, nearest, connectedTrack, buildNet, railLeg, railLegTo } from './rails.js';
-import { heapNear, heapKg, heapSize } from './haufen.js';
+import { heapNear, heapKg, heapShape, PAL } from './haufen.js';
+import { isBar } from '../render/barren.js';
 import { ports, capOf, PIT_REACH, PIT_DOCK, HOPPER_REACH, HOPPER_DOCK, MERGE_REACH, MERGE_DOCK, LAGER_REACH, LAGER_DOCK, HOPPER_TOP, TOP_DOCK, liftDockDir } from './logistics.js';
 const LIFT_EDGE = 1.15; // a belt leaving a lift top starts this far from the shaft centre
 import { PLACEABLES as PL_ALL } from '../data/catalog.js';
@@ -256,7 +257,7 @@ export class Builder {
   dressBelt(o, node, p, J) {
     const lp = (node.metadata && node.metadata.tilt) || node;
     const bl = Math.hypot(p.len || 2, p.h || 0), seed = Math.round((p.x + p.z) * 10);
-    if (this.scene) { const Jl = { ...J, len: p.len || 2, h: p.h || 0, lg: p.lg || 0, steil: p.steil }; o.bed = makeBed(this.scene, bl, seed, Jl); if (o.bed.bow) { const w = o.bed.bow.mesh; w.parent = node; w.position.y = 0.005; w.isVisible = false; } o.bed.parent = lp; o.bed.position.y = 0.005; o.bed.isVisible = false; o.rocks = makeRocks(this.scene, bl, seed, Jl); o.rocks.mesh.parent = lp; if (!p.steil) { o.path = beltPath(bl, Jl); o.tilt = lp; o.run = 0; } }
+    if (this.scene) { const Jl = { ...J, len: p.len || 2, h: p.h || 0, lg: p.lg || 0, steil: p.steil }; o.bed = makeBed(this.scene, bl, seed, Jl); if (o.bed.bow) { const w = o.bed.bow.mesh; w.parent = node; w.position.y = 0.005; w.isVisible = false; } o.bed.parent = lp; o.bed.position.y = 0.005; o.bed.isVisible = false; o.rocks = makeRocks(this.scene, bl, seed, Jl); o.newBars = () => { const q = makeRocks(this.scene, bl, seed, Jl, true); q.mesh.parent = o.rocks.mesh.parent; return q; }; o.rocks.mesh.parent = lp; if (!p.steil) { o.path = beltPath(bl, Jl); o.tilt = lp; o.run = 0; } }
   }
   // the discharge belts of the excavators: built like every other belt and rebuilt when something joins or leaves
   syncDischarge() {
@@ -985,7 +986,7 @@ export class Builder {
     if (tg && !tg.node) return 0.9;                                                   // lift platform
     if (tg) return { trichter: 0.55, lager: 0.7, abwurf: 1.25, zusammen: 0.35, becherwerk: 0.35, lore: 0.12 }[tg.node.t] ?? 0.08; // machines: straight into their mouth
     const g = this.groundY(out.x, out.z, out.y), r = g === null ? this.grid.raycast(out.x, out.y + 0.3, out.z, 0, -1, 0, 9, 0.05) : { y: g }, y = r ? r.y : out.y - 9;
-    const h = heapNear(this.game.s, out.x, y, out.z), H = h ? heapSize(heapKg(h)).h * 0.6 : 0;
+    const h = heapNear(this.game.s, out.x, y, out.z, p.load), H = h ? (h.pal ? PAL.h + heapKg(h) / PAL.cap * 0.45 : heapShape(h.load).h * 0.6) : 0;
     return Math.max(0.1, top - y - H);
   }
   animateBelts(dt, flow, matFor) {
@@ -1013,7 +1014,7 @@ export class Builder {
         o.mover.step(dt, h.run > 0, h.t > 0 && main && matFor ? matFor(main) : null, h.t > 0 ? h.kg / Math.max(1, capOf(p)) : 0, p, e); continue;
       }
       if (!o.rocks) continue;
-      const p = o.p, rk = o.rocks.mesh; // (what moves on an excavator's belt is booked with the machine)
+      const p = o.p; let rk = o.rocks.mesh; // (what moves on an excavator's belt is booked with the machine)
       if (p.srad) { const M = p.srad, on = !!flow && flow.get(M) > 0; o.disT = on ? 0.4 : Math.max(0, (o.disT || 0) - dt); let n = 0; for (const k in M.load) n += M.load[k]; p.load = {}; if (n > 0.01) for (const k in M.load) p.load[k] = M.load[k] / n * capOf(p) * 0.45; else if (o.disT > 0 && o.disL) p.load = o.disL; if (n > 0.01) o.disL = p.load; }
       let main = null, best = 0, kg = 0; for (const k in (p && p.load) || {}) { kg += p.load[k]; if (p.load[k] > best) { best = p.load[k]; main = k; } }
       // a belt that hands everything on within one moment holds nothing when we look: it still shows what just passed (0.5.231)
@@ -1027,6 +1028,8 @@ export class Builder {
       if (before && before.segs.length && before.mat) { colour = st.mat = before.mat; st.mix = { ...before.mix }; }
       else if (!Object.keys(st.mix).length) { const up = o.ups && o.ups.find((u) => u.st.segs.length && Object.keys(u.st.mix).length); if (up) st.mix = { ...up.st.mix }; }
       if (colour && matFor) o.mat = matFor(colour);
+      // metal bars ride one behind the other instead of a heap with lumps (0.5.292)
+      const bars = isBar(colour); if (colour && o.newBars && bars !== !!o.asBars) { o.asBars = bars; rk.isVisible = false; if (bars) { o.stones = o.rocks; o.rocks = o.barRocks || (o.barRocks = o.newBars()); } else o.rocks = o.stones; rk = o.rocks.mesh; o.rkRun = null; if (o.mat) rk.material = o.mat; }
       const has = st.segs.length > 0, mat = o.mat || null, runs = !stopped && st.still <= FLOW.jam;
       // far away or out of the picture it is drawn anew less often (0.5.260); the logic above still runs every frame
       const dist = e ? Math.max(0, Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z) - (p.len || 2) / 2) : 0, inView = !e || inPicture(this.scene.frustumPlanes, p.x, p.y, p.z, (p.len || 2) / 2 + 2);
@@ -1037,7 +1040,7 @@ export class Builder {
         if (runs) o.run = (o.run + Math.min(0.1, dt) * FLOW.speed / RIB.spacing) % 1;
         if (inView) ribs.keep(o, o.path, o.run, o.world || (o.world = o.tilt.computeWorldMatrix(true).m.slice()), due);
       }
-      o.bed.isVisible = has; if (o.bed.bow) o.bed.bow.mesh.isVisible = has;
+      o.bed.isVisible = has && !o.asBars; if (o.bed.bow) o.bed.bow.mesh.isVisible = has && !o.asBars;
       // the lumps only near you: further away the heap alone is enough
       const near = !e || !(Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z) > 34 + (p.len || 2) / 2);
       // lumps falling off the end finish their fall when the belt has just run empty
@@ -1049,7 +1052,7 @@ export class Builder {
       if (!due) continue;
       if (o.rocks.falls && (o.dropT = (o.dropT ?? 0) - dt) <= 0) { o.dropT = 0.5; o.drop = this.dropDepth(o); }
       const sc = has ? layer(st) : o.rkSc || 0.5;
-      o.bed.scaling.y = sc * BED_FLAT; if (o.bed.bow) o.bed.bow.set(sc * BED_FLAT); if (mat && o.bed.material !== mat) { o.bed.material = mat; rk.material = mat; if (o.bed.bow) o.bed.bow.mesh.material = mat; }
+      o.bed.scaling.y = sc * BED_FLAT; if (o.bed.bow) o.bed.bow.set(sc * BED_FLAT); if (mat && (o.bed.material !== mat || rk.material !== mat)) { o.bed.material = mat; rk.material = mat; if (o.bed.bow) o.bed.bow.mesh.material = mat; }
       const mark = st.segs.map((g) => Math.round(g.a * 50) + '_' + Math.round(g.b * 50)).join() + ':' + Math.round(sc * 50);
       o.bed.cover(mark, (z) => weight(st, z - s0));
       const thin = e ? rockThin(Math.max(0, Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z) - (p.len || 2) / 2)) : 1;

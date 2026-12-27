@@ -1,11 +1,13 @@
 // Heaps on the ground: a pile of single chunks (0.5.214). All heaps together share one mesh per material (thin instances),
 // so the number of draw calls depends on the kinds of material, not on the number of heaps.
 import { loadMat } from '../game/containers.js';
-import { heapKg, heapSize } from '../game/haufen.js';
-import { heapChunks, chunkMatrix, coreHeight, fallChunks, tossAt, carsAt, HEAP_CHUNKS } from './haufenform.js';
+import { heapKg, heapShape } from '../game/haufen.js';
+import { ingotMesh, palletMesh, isBar, barCoreMat } from './barren.js';
+import { sideStock } from '../game/palette.js';
+import { heapChunks, chunkMatrix, coreHeight, palletTop, fallChunks, tossAt, carsAt, HEAP_CHUNKS } from './haufenform.js';
 
 export class HeapViews {
-  constructor(scene, game) { this.scene = scene; this.game = game; this.views = new Map(); this.meshes = new Map(); this.t = 0; this.sig = ''; this.falls = new Map(); this.flying = []; this.flyers = new Map(); }
+  constructor(scene, game, colliders = null) { this.col = colliders; this.hits = new Map(); this.scene = scene; this.game = game; this.views = new Map(); this.meshes = new Map(); this.t = 0; this.sig = ''; this.falls = new Map(); this.flying = []; this.flyers = new Map(); }
   // loosened rock on its way from the face to the pile beside / behind you (0.5.275): a few stones per strike hop low over the ground
   toss(m, from, to, n = 4) {
     for (let i = 0; i < n && this.flying.length < 48; i++) {
@@ -54,6 +56,13 @@ export class HeapViews {
     mesh.material = loadMat({ [mat]: 1 }); mesh.isPickable = false; mesh.receiveShadows = true; mesh.alwaysSelectAsActiveMesh = true;
     return mesh;
   }
+  bar(mat) { const m = ingotMesh(this.scene, 'heapLumpBar_' + mat); m.material = loadMat({ [mat]: 1 }); m.alwaysSelectAsActiveMesh = true; return m; }
+  pallet() { const m = palletMesh(this.scene); m.alwaysSelectAsActiveMesh = true; return m; }
+  // you walk around a pallet
+  hit(h) {
+    if (!this.col) return; let c = this.hits.get(h.id); if (!c) { this.hits.set(h.id, (c = { obb: true, x0: -0.6, x1: 0.6, z0: -0.4, z1: 0.4, prop: true })); this.col.push(c); }
+    c.x = h.x; c.z = h.z; c.c = Math.cos(h.yaw || 0); c.s = Math.sin(h.yaw || 0); c.minY = h.y - 0.3; c.maxY = h.y + palletTop(heapKg(h));
+  }
   // the solid mound under the pieces: radius 1, height 1, with a skirt that reaches into the ground (slopes, edges)
   core(mat) {
     const mesh = new BABYLON.Mesh('heapLumpCore_' + mat, this.scene);
@@ -63,14 +72,14 @@ export class HeapViews {
     for (let i = 0; i < all.length - 1; i++) for (let j = 0; j < seg; j++) { const p = i * (seg + 1) + j, q = p + seg + 1; ind.push(p, q, p + 1, p + 1, q, q + 1); }
     BABYLON.VertexData.ComputeNormals(pos, ind, nor);
     const vd = new BABYLON.VertexData(); vd.positions = pos; vd.indices = ind; vd.normals = nor; vd.uvs = uv; vd.applyToMesh(mesh);
-    mesh.material = loadMat({ [mat]: 1 }); mesh.isPickable = false; mesh.receiveShadows = true; mesh.alwaysSelectAsActiveMesh = true;
+    mesh.material = isBar(mat) ? barCoreMat() : loadMat({ [mat]: 1 }); mesh.isPickable = false; mesh.receiveShadows = true; mesh.alwaysSelectAsActiveMesh = true;
     return mesh;
   }
   // the ground around a heap, sampled on a small grid and smoothed between the points
   ground(h) {
     const g = this.game.world && this.game.world.floorY;
     if (!g) return null;
-    const R = heapSize(heapKg(h)).r * 1.3, N = 6, v = [];
+    const R = heapShape(h.load).r * 1.3, N = 6, v = [];
     for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) { const y = g.call(this.game.world, h.x - R + 2 * R * i / N, h.y + 0.6, h.z - R + 2 * R * j / N); v.push(Number.isFinite(y) ? y : h.y - 2.5); }
     return (x, z) => {
       const u = Math.max(0, Math.min(N - 1e-6, (x - h.x + R) / (2 * R) * N)), w = Math.max(0, Math.min(N - 1e-6, (z - h.z + R) / (2 * R) * N));
@@ -84,17 +93,18 @@ export class HeapViews {
     const falling = this.falls.size > 0;
     for (const f of this.falls.values()) f.t += Math.min(0.05, dt);
     this.t -= dt; if (this.t > 0 && !falling) return; this.t = 0.2;
-    const hs = this.game.s.heaps || [], seen = new Set();
+    const hs = [...(this.game.s.heaps || []), ...sideStock(this.game.s)], seen = new Set();
     let sig = '';
     for (const h of hs) {
-      seen.add(h.id);
+      seen.add(h.id); if (h.pal) this.hit(h);
       const d = Math.hypot(h.x - px, h.z - pz), thin = d > 90 ? 0 : d > 30 ? 0.45 : 1;
-      const cars = thin ? carsAt(h, this.game.s.placed) : [];
-      const kg = heapKg(h), key = `${Math.round(kg * 2)}|${h.y}|${thin}|${Object.keys(h.load).length}|${cars.map((c) => Math.round(c.x * 4) + ':' + Math.round(c.z * 4)).join()}`;
+      const cars = thin && !h.pal ? carsAt(h, this.game.s.placed) : [];
+      const kg = heapKg(h), key = `${Math.round(kg * 2)}|${h.y}|${thin}|${Object.keys(h.load).map((m) => (h.pal ? m[0] + Math.round(h.load[m]) : '')).join() + Object.keys(h.load).length}|${cars.map((c) => Math.round(c.x * 4) + ':' + Math.round(c.z * 4)).join()}`;
       let v = this.views.get(h.id);
-      if (!v || v.key !== key) { v = { key, kg, chunks: thin ? heapChunks(h, thin, this.ground(h), cars) : [] }; this.views.set(h.id, v); }
+      if (!v || v.key !== key) { v = { key, kg, chunks: thin ? heapChunks(h, thin, h.pal ? null : this.ground(h), cars) : [] }; this.views.set(h.id, v); }
       sig += h.id + ':' + key + ';';
     }
+    for (const [id, c] of this.hits) if (!seen.has(id)) { const i = this.col.indexOf(c); if (i >= 0) this.col.splice(i, 1); this.hits.delete(id); }
     for (const id of this.views.keys()) if (!seen.has(id)) this.views.delete(id);
     for (const id of this.falls.keys()) if (!seen.has(id)) this.falls.delete(id);
     if (sig === this.sig && !falling) return;
@@ -111,8 +121,8 @@ export class HeapViews {
     for (const c of shown) want += c.length;
     const keep = Math.min(1, HEAP_CHUNKS.total / Math.max(1, want));   // too much at once: every heap gets thinner
     const by = new Map();
-    for (const list of shown) for (const c of list.slice(0, Math.ceil(list.length * keep))) { const k = (c.core ? 'core:' : '') + c.m; let a = by.get(k); if (!a) by.set(k, (a = [])); a.push(c); }
-    for (const m of by.keys()) if (!this.meshes.has(m)) this.meshes.set(m, m.startsWith('core:') ? this.core(m.slice(5)) : this.stone(m));
+    for (const list of shown) for (const c of list.slice(0, Math.ceil(list.length * keep))) { const k = c.pallet ? 'pallet:' : (c.core ? 'core:' : c.bar ? 'bar:' : '') + c.m; let a = by.get(k); if (!a) by.set(k, (a = [])); a.push(c); }
+    for (const m of by.keys()) if (!this.meshes.has(m)) this.meshes.set(m, m === 'pallet:' ? this.pallet() : m.startsWith('core:') ? this.core(m.slice(5)) : m.startsWith('bar:') ? this.bar(m.slice(4)) : this.stone(m));
     for (const [m, mesh] of this.meshes) {
       const list = by.get(m);
       mesh.setEnabled(!!list);

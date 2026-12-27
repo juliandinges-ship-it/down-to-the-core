@@ -1,4 +1,5 @@
 // Procedural props: hand tools and buckets (placeholders until real models are imported).
+import { barFill, bucketBars, tubBars } from './barren.js';
 import { ladderDims } from '../game/leiter.js';
 import { buildTbm } from './tbm.js';
 import { buildLift, buildSolar, buildGeo, buildKran, buildPump, buildFan } from './anlagen.js';
@@ -185,6 +186,7 @@ export function buildBucket(scene, large = false) {
 export function setBucketFill(b, f, colorMat) {
   if (b.glb) {
     const D = b.dims, k = Math.max(0, Math.min(1, f)), H = D.rim - D.bottom;
+    if (barFill(b, k, colorMat, (q) => bucketBars(q, D.rBot, H).map((v) => ({ ...v, y: v.y + D.bottom })))) return;
     b.fill.isVisible = k > 0.01;
     const sx = (D.rBot + (D.rTop - D.rBot) * k) / D.rTop;
     b.fill.scaling.set(sx, Math.max(0.02, k), sx);
@@ -325,6 +327,7 @@ export function setBarrowFill(model, k, mat) {
   const f = model.fill; if (!f) return;
   const B = model.dims;
   k = Math.max(0, Math.min(1, k));
+  if (barFill(model, k, mat, (q) => tubBars(q, B.rim - B.bottom + 0.03, (y) => B.w * (0.3 + 0.14 * Math.min(1, y / (B.rim - B.bottom))), (y) => B.d * (0.3 + 0.12 * Math.min(1, y / (B.rim - B.bottom)))).map((v) => ({ ...v, y: v.y + B.bottom + 0.02, z: v.z + B.cz })))) return;
   f.isVisible = k > 0.01;
   if (!f.isVisible) return;
   const h = 0.04 + k * (B.rim - B.bottom + 0.06);
