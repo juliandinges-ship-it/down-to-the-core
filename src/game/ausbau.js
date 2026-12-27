@@ -13,7 +13,7 @@ export const STAGES = [
   { at: 2600, de: 'Kernpanzer', en: 'Core armour', bars: { platinbarren: 600, goldbarren: 60, zinnbarren: 100, eisenbarren: 100 }, pumps: 2, fans: 2, sole: 2300 },
 ];
 // where the ore for a bar is found (shown in the menu)
-export const BAR_FROM = { eisenbarren: '5–35 m, 250–450 m', kupferbarren: '35–80 m, 150–250 m', zinkbarren: '250–450 m', zinnbarren: '250–450 m', silberbarren: '450–700 m', goldbarren: '700–1.000 m', platinbarren: '1.400–2.000 m' };
+export const BAR_FROM = { eisenbarren: '5–35 m, 250–450 m', kupferbarren: '35–80 m, 150–250 m', zinkbarren: '250–450 m', zinnbarren: '250–450 m', silberbarren: '450–700 m', goldbarren: '700–1.000 m', platinbarren: '1.400–2.000 m', bleibarren: '250–450 m', nickelbarren: '250–450 m' };
 export const nextStage = (s) => STAGES[s.bore ? s.bore.stage : 0] || null;
 export const barsLeft = (s) => { const S = nextStage(s), out = {}; if (S) for (const m in S.bars) { const r = Math.round((S.bars[m] - (s.bore.stock[m] || 0)) * 1000) / 1000; if (r > 0.001) out[m] = r; } return out; };
 const running = (s, t) => s.placed.filter((p) => p.t === t && p.pw).length;
@@ -50,9 +50,14 @@ export const FIX = [ // one metal near the surface, more of them further down
 const layerOf = (d) => { let k = -1; while (k + 1 < STAGES.length && d >= STAGES[k + 1].at - 0.01) k++; return k; };
 const layerEnd = (k) => (STAGES[k + 1] ? STAGES[k + 1].at : WEAR.end);
 const pick = (from, end, a, b) => (end - from < WEAR.minRest ? null : Math.round((from + (end - from) * (a + (b - a) * Math.random())) * 10) / 10);
+// nickel steel (0.5.301, voluntary): 50 kg of nickel bars added to a repair → no second damage in this layer, no repair in the next one. p.ni = last layer it holds
+export const NICKEL = { m: 'nickelbarren', kg: 50 };
+export const nickelIn = (p) => (p.fix || {})[NICKEL.m] || 0;
+export const nickelLeft = (p) => { const r = Math.round((NICKEL.kg - nickelIn(p)) * 1000) / 1000; return r > 0.001 ? { [NICKEL.m]: r } : {}; };
+export const nickelTo = (p) => (p.ni === undefined ? 0 : p.ni >= STAGES.length - 1 ? Infinity : layerEnd(p.ni)); // down to this depth the head lasts
 export function wearIn(p, d) { // a new layer: decide where the head will be used up
   const k = layerOf(d); if (k < 0) { p.srv = null; return; }
-  if (!p.srv || p.srv.k !== k) { p.srv = { k, from: d, at: pick(d, layerEnd(k), 0.45, 0.75), n: 0 }; p.fix = {}; }
+  if (!p.srv || p.srv.k !== k) { if (p.ni !== undefined && p.ni < k) delete p.ni; p.srv = { k, from: d, at: p.ni !== undefined ? null : pick(d, layerEnd(k), 0.45, 0.75), n: 0 }; p.fix = nickelIn(p) ? { [NICKEL.m]: nickelIn(p) } : {}; }
 }
 export function headLeft(p, d) { // 1 = new, 0 = used up
   const w = p.srv; if (!w) return 1;
@@ -63,7 +68,8 @@ export const canFix = (p, d) => !!p.srv && p.srv.at !== null && headLeft(p, d) <
 export const fixLeft = (p) => { const n = fixBars(p), out = {}; for (const m in n) { const r = Math.round((n[m] - ((p.fix || {})[m] || 0)) * 1000) / 1000; if (r > 0.001) out[m] = r; } return out; };
 export const fixRisk = (p, d) => { const c = headLeft(p, d); return p.srv && p.srv.n ? 0 : c <= 0.001 ? RISK.dead : c < WEAR.slow ? RISK.slow : RISK.early; };
 export function repair(p, d) { // → true when a second repair will be due in this layer
-  const w = p.srv, again = Math.random() < fixRisk(p, d);
+  const w = p.srv, ni = nickelIn(p) >= NICKEL.kg - 0.001, again = !ni && Math.random() < fixRisk(p, d);
+  if (ni) p.ni = w.k + 1;
   w.n++; w.from = d; w.at = again ? pick(d, layerEnd(w.k), 0.4, 0.8) : null; p.fix = {};
   return w.at !== null;
 }

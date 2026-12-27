@@ -1149,6 +1149,7 @@ export class Builder {
       if (!o.p || o.p.t !== 'tbm') continue;
       o.node.position.y = o.p.y;
       if (o.collider) { o.collider.minY = o.p.y - 0.5; o.collider.maxY = o.p.y + 5.4; }
+      if (o.node.metadata && o.node.metadata.nickel) o.node.metadata.nickel(o.p.ni !== undefined);
       if (o.node.metadata && o.node.metadata.top) setTbm(o.node, ((o.p.oy ?? o.p.y) - o.p.y) / SCHACHT.S, o.p.on && o.p.state === 'run' ? dt : 0);
       if (o.p.on && o.p.state === 'run' && o.node.metadata && o.node.metadata.head) o.node.metadata.head.rotation.y += dt * 2.5;
     }

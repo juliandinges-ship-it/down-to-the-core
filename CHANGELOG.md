@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.301 – Nickelstahl-Bohrkopf, Großaufträge mit Blei und Nickel
+- **Nickelstahl (freiwillig):** Bei einer Reparatur der Bohrmaschine kannst du 50 kg Nickelbarren dazugeben. Dann gibt es in dieser Schicht keinen zweiten Schaden, und in der nächsten entfällt die Reparatur. Das Menü zeigt, bis zu welcher Tiefe der Kopf hält
+- Am Bohrkopf sind Zähne, Rollen und Randplatten dann hell statt stahlgrau
+- **Mechaniker:** Liegen 50 kg Nickel auf Paletten oder in Silos, baut er Nickelstahl ein
+- **Großaufträge** ab 300 m verlangen jetzt auch Blei- und Nickelbarren, aber nur, wenn du das Erz schon gefunden hast. Neue Kunden: Batteriefabrik und Edelstahlwerk
+
 ### 0.5.300 – Bleispeicher
 - **Neues Gerät: Bleispeicher** (Baumenü „Strom“). Er speichert 10 kWh und gibt bis zu 60 kW ab, der Akku schafft 1 kWh und 25 kW. Voll geladen läuft der große Schaufelradbagger damit eine ganze Nacht
 - Kostet 15.000 € und **150 kg Bleibarren**. Die Barren werden aus deinem Behälter, von Paletten und aus Silos genommen; die Karte im Baumenü zeigt, wie viel noch fehlt. Beim Zurückverkaufen bekommst du auch den Wert der Barren

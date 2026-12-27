@@ -83,3 +83,5 @@ Silo: `siloLadder`/`siloFloors` in `building.js`, Schieber `p.shut` wie beim Tri
 - `skipDarkLights` ergänzt Babylons Baustein `lightFragment` um eine Abfrage: Punkt- und Spotlichter mit Intensität 0 werden übersprungen. Muss vor dem ersten Material laufen. Passt der Baustein nicht (andere Babylon-Version), bleibt er unverändert und es gibt eine Warnung.
 - `TRI_GLSL(pre, gl2)`: triplanare Texturzugriffe mit festen Ableitungen (`textureGrad`). In `if`-Zweigen NIE `texture2D` ohne feste Ableitungen verwenden: Unter Windows (ANGLE/Direct3D) wird der Zweig sonst aufgelöst und immer ausgeführt.
 - `drawOrder`: Bauten, Boden (`tgroup_`), Ferne (`farTerrain`), Himmel.
+
+Barren als Baustoff (0.5.300/301): `needs: { barren: kg }` an einem Eintrag in `PLACEABLES` verlangt Barren beim Kauf (`game.needsMiss`, `game.takeNeeds`: Behälter → Paletten → Silos). Stromspeicher stehen in `BATT` (`src/game/power.js`). Nickelstahl: `NICKEL`, `p.ni` (letzte Schicht, in der der Kopf hält) in `src/game/ausbau.js`.

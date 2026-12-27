@@ -14,7 +14,7 @@ import { catOf, BORDERS, hms, diffText } from '../game/zeit.js';
 import { CLIENTS } from '../game/gross.js';
 import { MECH } from '../game/mechaniker.js';
 import { WORLDS, worldPlus } from '../data/welten.js';
-import { STAGES, BAR_FROM, nextStage, barsLeft, stageNeeds, borderAt, headLeft, canFix, fixLeft, fixBars, fixRisk, WEAR } from '../game/ausbau.js';
+import { STAGES, BAR_FROM, nextStage, barsLeft, stageNeeds, borderAt, headLeft, canFix, fixLeft, fixBars, fixRisk, WEAR, NICKEL, nickelIn, nickelLeft, nickelTo } from '../game/ausbau.js';
 import { BINDING_ORDER, PAD_ORDER, PAD_BUTTONS } from '../core/input.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -705,22 +705,26 @@ export class UI {
       const dd = sh.top - p.y; // condition of the boring head (0.5.281)
       if (p.srv) {
         const c = headLeft(p, dd), box = h('div', 'bore'), nk = (v) => m0(Math.round(v * 10) / 10), W = p.srv;
-        box.appendChild(h('p', c < WEAR.slow ? 'no' : 'bh', `${de ? 'Bohrkopf' : 'Boring head'}: <b>${Math.round(c * 100)} %</b>${W.at === null ? (de ? ' · hält bis zur nächsten Schicht' : ' · lasts to the next layer') : c <= 0.001 ? (de ? ' · steht' : ' · stopped') : c < WEAR.slow ? (de ? ' · halbes Tempo' : ' · half speed') : ''}`));
+        box.appendChild(h('p', c < WEAR.slow ? 'no' : 'bh', `${de ? 'Bohrkopf' : 'Boring head'}: <b>${Math.round(c * 100)} %</b>${W.at === null ? (p.ni !== undefined ? (nickelTo(p) > 1e6 ? (de ? ' · Nickelstahl, hält bis zum Erdkern' : ' · nickel steel, lasts to the core') : `${de ? ' · Nickelstahl, hält bis' : ' · nickel steel, lasts to'} ${m0(nickelTo(p))} m`) : de ? ' · hält bis zur nächsten Schicht' : ' · lasts to the next layer') : c <= 0.001 ? (de ? ' · steht' : ' · stopped') : c < WEAR.slow ? (de ? ' · halbes Tempo' : ' · half speed') : ''}`));
         if (W.at !== null) {
           const need = fixBars(p), ok = canFix(p, dd), left = fixLeft(p), kg = game.barsReady(left, p);
           box.appendChild(h('p', 'bh', `${de ? 'Reparatur' : 'Repair'}: ${Object.keys(need).map((m) => `${tn(MATERIALS[m].name)} ${nk((p.fix || {})[m] || 0)} / ${nk(need[m])} kg`).join(' · ')}`));
           box.appendChild(h('p', 'bh', `<small>${!ok ? (de ? 'Möglich ab 70 % oder weniger.' : 'Possible at 70 % or less.') : W.n ? '' : `${de ? 'Risiko für eine zweite Reparatur in dieser Schicht' : 'Risk of a second repair in this layer'}: ${Math.round(fixRisk(p, dd) * 100)} %${c > 0.001 ? (de ? ' (steigt, je länger du wartest)' : ' (grows the longer you wait)') : ''}`}</small>`));
+          if (ok) { // nickel steel, voluntary (0.5.301)
+            const inn = nickelIn(p), last = W.k >= STAGES.length - 1; box.appendChild(h('p', inn ? 'ok' : 'bh', `<small>${inn ? '✓ ' : ''}${de ? `Nickelstahl${inn ? ' ist dabei' : ' (freiwillig, 50 kg Nickelbarren dazu)'}: kein zweiter Schaden in dieser Schicht${last ? '' : ', in der nächsten keine Reparatur'}.${inn ? '' : ' Nickelerz gibt es in 250–450 m.'}` : `Nickel steel${inn ? ' is added' : ' (voluntary, 50 kg of nickel bars on top)'}: no second damage in this layer${last ? '' : ', no repair in the next one'}.${inn ? '' : ' Nickel ore is found at 250–450 m.'}`}</small>`));
+          }
           if (ok) {
             const row = h('div', 'menubtns'), bt = h('button', 'buy', kg > 0.001 ? `${de ? 'Reparieren' : 'Repair'} (${nk(kg)} kg)` : de ? 'Barren herbringen (Karre oder Palette)' : 'Bring bars (barrow or pallet)'); bt.disabled = kg <= 0.001;
             bt.onclick = () => { game.dispatch({ type: 'boreFix', index: idx }); this.refresh(); }; row.appendChild(bt);
-            if (this.dev) { const g = h('button', 'buy ghost', 'DEV: Barren schenken'); g.onclick = () => { game.dispatch({ type: 'boreFix', index: idx, gift: true }); this.refresh(); }; row.appendChild(g); }
+            const nl = nickelLeft(p), nn = nl[NICKEL.m]; if (nn && game.barsReady(nl, p) >= nn - 0.001) { const nb = h('button', 'buy', `${de ? 'Mit Nickelstahl' : 'With nickel steel'} (${nk(kg + nn)} kg)`); nb.onclick = () => { game.dispatch({ type: 'boreFix', index: idx, nickel: true }); this.refresh(); }; row.appendChild(nb); }
+            if (this.dev) { const g = h('button', 'buy ghost', 'DEV: Barren schenken'); g.onclick = () => { game.dispatch({ type: 'boreFix', index: idx, gift: true }); this.refresh(); }; row.appendChild(g); const gn = h('button', 'buy ghost', 'DEV: mit Nickel'); gn.onclick = () => { game.dispatch({ type: 'boreFix', index: idx, gift: true, nickel: true }); this.refresh(); }; row.appendChild(gn); }
             box.appendChild(row);
           }
         }
         b.appendChild(box);
       }
       if (sh.top - p.y > 100 || s.mech) { // the mechanic (0.5.282)
-        const box = h('div', 'bore'), on = !!s.mech; box.appendChild(h('p', 'bh', `${de ? 'Mechaniker' : 'Mechanic'}: <b>${on ? (de ? 'eingestellt' : 'hired') : (de ? 'keiner' : 'none')}</b> · <small>${de ? `repariert alle Bohrköpfe rechtzeitig, mit Barren von deinen Paletten und aus deinen Silos. ${m0(MECH.wage)} € je Tag` : `repairs all heads in time, with bars from your pallets and silos. ${m0(MECH.wage)} € a day`}</small>`));
+        const box = h('div', 'bore'), on = !!s.mech; box.appendChild(h('p', 'bh', `${de ? 'Mechaniker' : 'Mechanic'}: <b>${on ? (de ? 'eingestellt' : 'hired') : (de ? 'keiner' : 'none')}</b> · <small>${de ? `repariert alle Bohrköpfe rechtzeitig, mit Barren von deinen Paletten und aus deinen Silos. Liegen 50 kg Nickel bereit, baut er Nickelstahl ein. ${m0(MECH.wage)} € je Tag` : `repairs all heads in time, with bars from your pallets and silos. If 50 kg of nickel is there, he uses nickel steel. ${m0(MECH.wage)} € a day`}</small>`));
         const row = h('div', 'menubtns'), bt = h('button', on ? 'buy ghost' : 'buy', on ? (de ? 'Entlassen' : 'Let go') : (de ? 'Einstellen' : 'Hire')); bt.disabled = !on && s.money < MECH.wage; bt.onclick = () => { game.dispatch({ type: 'mech' }); this.refresh(); }; row.appendChild(bt); box.appendChild(row); b.appendChild(box);
       }
       if (S0) {

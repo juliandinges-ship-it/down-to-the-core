@@ -7,7 +7,7 @@ import { cableAt } from './kabel.js';
 import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, beltMetres, skillPrice, skillMax, skillWorth, TOOL_UP, toolUpPrice, LOOSE, toolScoops, looseFactor } from '../data/catalog.js';
 import { LAYOUT } from '../world/generator.js';
 import { syncSlots, firstSlots, slotOfTool, slotOfCont, freeSlot, familyOf, isBucket, SLOTS } from './inventar.js';
-import { STAGES, UNLOCK_DEPTH, barsLeft, stageStops, firstBore, WEAR, wearIn, headLeft, canFix, fixLeft, repair } from './ausbau.js';
+import { STAGES, UNLOCK_DEPTH, barsLeft, stageStops, firstBore, WEAR, wearIn, headLeft, canFix, fixLeft, repair, NICKEL, nickelLeft, nickelTo } from './ausbau.js';
 import { newRun, firstRun, runTick } from './zeit.js';
 import { bigTick, takeBig, dropBig, bigSale } from './gross.js';
 import { MECH, mechTick, mechPay, siloHas, takeOut } from './mechaniker.js';
@@ -1207,8 +1207,9 @@ export class Game {
         const p = s.placed[cmd.index]; if (!p || p.t !== 'tbm') return this.fail('invalid');
         const d = (p.oy ?? p.y) - p.y; wearIn(p, d); if (!canFix(p, d)) return this.fail('noFix');
         if (cmd.gift) s.run.bad = 'dev';
-        const kg = this.giveBars(fixLeft(p), p.fix || (p.fix = {}), cmd.gift, p); if (kg <= 0) return this.fail('noBars');
-        let fixed = false, again = false; if (!Object.keys(fixLeft(p)).length) { fixed = true; again = repair(p, d); p.wornTold = false; this.emit({ type: 'boreFixed', again, at: p.srv.at }); }
+        let kn = 0; if (cmd.nickel && Object.keys(nickelLeft(p)).length) { const nl = nickelLeft(p); if (!cmd.gift && this.barsReady(nl, p) < nl[NICKEL.m] - 0.001) return this.fail('noNickel'); kn = this.giveBars(nl, p.fix || (p.fix = {}), cmd.gift, p); }
+        const kg = kn + this.giveBars(fixLeft(p), p.fix || (p.fix = {}), cmd.gift, p); if (kg <= 0) return this.fail('noBars');
+        let fixed = false, again = false; if (!Object.keys(fixLeft(p)).length) { fixed = true; again = repair(p, d); p.wornTold = false; this.emit({ type: 'boreFixed', again, at: p.srv.at, ni: p.ni !== undefined, to: nickelTo(p) }); }
         return { ok: true, kg: r3(kg), fixed, again };
       }
       case 'bigTake': return takeBig(s, cmd.i) ? { ok: true } : this.fail('invalid');

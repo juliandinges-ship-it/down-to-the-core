@@ -4,6 +4,7 @@ import { emit, id, ALONG } from './becher.js';
 import { kit } from './maschinen.js';
 import { fold, bar } from './strom.js';
 import { addCaster } from './geo.js';
+import { FAM } from './srad.js';
 import { KUEBEL, kibbleAt } from '../game/kuebel.js';
 
 const PI = Math.PI, TAU = PI * 2;
@@ -39,10 +40,18 @@ function head(K) {
   const { G } = K;
   G.cyl('dark', 2.5, 0.16, 0, 0, 0, id, 32, UP); G.cyl('rust', 0.8, 0.14, 0, -0.14, 0, id, 20, UP); G.cyl('steel', 0.3, 0.2, 0, -0.26, 0, id, 12, UP);
   for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; at(G, 'paint', a, 0.78, -0.13, 0.24, 0.1, 0.9, 0.02);
-    for (const r of [0.52, 0.84, 1.14]) { const p = P(a, r, -0.22); G.cyl('steel', 0.2, 0.07, p[0], p[1], p[2], (q, k) => q, 14, ALONG); }
-    at(G, 'black', a + PI / 6, 0.85, -0.085, 0.3, 0.012, 0.6, 0.002);
-    for (const r of [0.95, 1.22]) G.cyl('steel', 0.09, 0.14, ...P(a + PI / 6, r, -0.15), id, 6, UP); }
+        at(G, 'black', a + PI / 6, 0.85, -0.085, 0.3, 0.012, 0.6, 0.002);
+    }
 }
+// what cuts: discs, teeth and the wear plates round the rim. Drawn twice, in steel and in nickel steel (0.5.301), one of them is shown
+function cutters(K, mat) {
+  const { G } = K;
+  for (let i = 0; i < 6; i++) { const a = i / 6 * TAU;
+    for (const r of [0.52, 0.84, 1.14]) { const p = P(a, r, -0.22); G.cyl(mat, 0.2, 0.07, p[0], p[1], p[2], (q) => q, 14, ALONG); }
+    for (const r of [0.95, 1.22]) G.cyl(mat, 0.09, 0.14, ...P(a + PI / 6, r, -0.15), id, 6, UP); }
+  for (let i = 0; i < 24; i++) at(G, mat, i / 24 * TAU, 1.265, 0, 0.22, 0.15, 0.03, 0.006);
+}
+if (!FAM.nickel) FAM.nickel = ['blank', '#ece3bd'];
 // vertical muck conveyor: a covered chain of buckets up the side
 function lift(G, a, r, y0, y1) {
   const T = rotY(a), h = y1 - y0;
@@ -103,11 +112,12 @@ export function buildTbm(scene, opts = {}) {
   const ghost = opts.ghostMat, root = new BABYLON.TransformNode('pl_tbm', scene);
   part(scene, 'tbBody', root, ghost, gripper);
   const h = part(scene, 'tbHead', root, ghost, head); h.position.y = -0.17;
+  const cut = ['steel', 'nickel'].map((mat, i) => { if (i && ghost) return null; const n = part(scene, i ? 'tbCutN' : 'tbCut', h, ghost, (K) => cutters(K, mat)); if (i) n.setEnabled(false); return n; });
   const top = new BABYLON.TransformNode('tbTop', scene); top.parent = root; // stays at the start height
   part(scene, 'tbFrame', top, ghost, frame);
   const kib = part(scene, 'tbKibble', top, ghost, kibble); kib.position.z = 0.95;
   const rope = line(scene, 'tbRope', top, ghost, 0, 0.95, 0.03), cable = line(scene, 'tbCable', top, ghost, CABLE_X, 0, 0.07);
-  root.metadata = { head: h, top, kib, rope, cable, t: 0 };
+  root.metadata = { nickel: (on) => { if (cut[1] && cut[1].isEnabled(false) !== on) { cut[1].setEnabled(on); cut[0].setEnabled(!on); } }, head: h, top, kib, rope, cable, t: 0 };
   setTbm(root, 0, 0);
   return root;
 }
