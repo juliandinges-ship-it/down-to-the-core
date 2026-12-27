@@ -27,6 +27,11 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.296 – Neue Werkzeuge in der Hand, Schritt 2 von 3
+- **Profibohrer:** großer Motor im Schutzrahmen, dicker Schneckenbohrer
+- **Industriebohrer:** dunkler Stahlblock mit Warnring und breiter Bohrkrone mit Zähnen, die sich schwer und langsam dreht
+- **Thermobohrer:** rot, mit Hitzeschild und Kühlleitungen; die Krone glüht beim Bohren auf und kühlt danach langsam ab
+
 ### 0.5.295 – Neue Werkzeuge in der Hand, Schritt 1 von 3
 - **Presslufthammer und Bohrmaschine sind richtige Maschinen:** Gehäuse mit Lüftungsschlitzen, gefederter Griff hinten, Seitengriff für die linke Hand, Flachmeißel bzw. Spiralbohrer (bisher Kästen)
 - **Neue Haltung:** Das Gerät liegt schräg vor dir und zeigt auf die Stelle, an der du abbaust. Der Meißel schlägt, der Bohrer dreht sich, und beides läuft zwischen den Schlägen durch und danach aus

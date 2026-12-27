@@ -3,7 +3,7 @@
 // Pure pose maths (vmPose) is separate from the meshes so it can be tested without a renderer.
 import { lumpMat } from '../render/brocken.js';
 import { buildTool, buildBucket, setBucketFill } from '../render/models.js';
-import { LEFT } from '../render/elektro.js';
+import { LEFT, AIM } from '../render/elektro.js';
 import { M, pbr } from '../render/materials.js';
 import { buildGlove, gloveMaterials } from '../render/glove.js';
 import { removeCaster } from '../render/geo.js';
@@ -49,7 +49,7 @@ export function vmPose(st) {
   if (k === 'hammer') { P.R = { x: 0.03 + (st.half || 0.17), y: -0.2, z: 0.42 }; P.rx = -1.05; P.rz = 0; P.twoHand = true; }
   if (k === 'drill') { P.R = { x: 0.03 + (st.half || 0.14), y: -0.2, z: 0.42 }; P.rx = -1.45; P.rz = 0; P.twoHand = true; }
   // machines with a D-handle and a side handle (0.5.295): held at the lower right, the tip points at what you aim at
-  if (st.arm) { P.R = { x: 0.27, y: -0.29, z: 0.28 }; P.rx = -1.84; P.ry = -0.27; P.rz = 0; }
+  if (st.arm) { P.R = { x: 0.27, y: -0.29, z: 0.28 }; P.rx = -1.84 + (st.aim || 0); P.ry = -0.27; P.rz = 0; }
   if (k === 'small') { P.rx = -1.05; P.rz = -0.75; } // (pointing inwards, so it shows beside the fist)
   if (k === 'hands') { P.R = { x: 0.21, y: -0.21, z: 0.46 }; P.L = { x: -0.21, y: -0.22, z: 0.46 }; }
   // walking bob (figure-eight), a bit stronger when sprinting; tiny breathing when standing
@@ -200,7 +200,7 @@ export class ViewModel {
     if (!this.enabled) return;
     // how much the machine runs (0 … 1): stays on between two strokes, runs down after the last one
     this.runT = st.dig >= 0 ? 0.14 : (this.runT || 0) - st.dt; this.run = lerp(this.run || 0, this.runT > 0 ? 1 : 0, Math.min(1, st.dt / (this.runT > 0 ? 0.07 : 0.16))); if (this.run < 0.004) this.run = 0;
-    const P = vmPose({ ...st, kind: toolKind(this.toolId), bucket: !!this.bucket, half: HALF[this.toolId], arm: !!LEFT[this.toolId], run: this.run });
+    const P = vmPose({ ...st, kind: toolKind(this.toolId), bucket: !!this.bucket, half: HALF[this.toolId], arm: !!LEFT[this.toolId], aim: AIM[this.toolId], run: this.run });
     const k = Math.min(1, st.dt * 20);
     const H = (n, p) => { n.position.x = lerp(n.position.x, p.x, k); n.position.y = lerp(n.position.y, p.y, k); n.position.z = lerp(n.position.z, p.z, k); };
     H(this.hR, P.R);

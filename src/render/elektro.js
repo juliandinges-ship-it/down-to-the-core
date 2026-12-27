@@ -10,7 +10,7 @@ import { addCaster } from './geo.js';
 const TAU = Math.PI * 2;
 // own colours: painted, bare metal, rubber (vertex colours, three materials for all tools)
 const COL = { tGelb: ['tLack', '#d99a18'], tBlau: ['tLack', '#2f6590'], tRot: ['tLack', '#9c2c1c'], tDunkel: ['tLack', '#33383e'], tOrange: ['tLack', '#d8661e'], tSchild: ['tLack', '#c9ccc8'],
-  tStahl: ['tMetall', '#a2a8ae'], tHell: ['tMetall', '#d5dade'], tBlank: ['tMetall', '#737a82'], tBlauStahl: ['tMetall', '#56616f'], tGummi: ['tGummi', '#1d1f22'], tSchlitz: ['tGummi', '#0c0d0e'], tGrau: ['tGummi', '#3b3f44'] };
+  tStahl: ['tMetall', '#a2a8ae'], tHell: ['tMetall', '#d5dade'], tBlank: ['tMetall', '#737a82'], tBlauStahl: ['tMetall', '#56616f'], tGummi: ['tGummi', '#1d1f22'], tSchlitz: ['tGummi', '#0c0d0e'], tGrau: ['tGummi', '#3b3f44'], tGlut: ['tGlut', '#6b5048'] };
 for (const k in COL) FAM[k] = COL[k];
 let mats = null, owner = null;
 function toolMats() {
@@ -55,20 +55,28 @@ function kit() {
   };
   // side handle for the left hand: from the collar of the body to the left, rubber grip in the middle of the hand
   K.side = (x, y, z, r) => { K.rod('tStahl', 0.02, [-r * 0.8, y, z], [x - 0.07, y, z], 10); K.rod('tGummi', 0.036, [x + 0.062, y, z], [x - 0.062, y, z], 16); K.rod('tGummi', 0.052, [x + 0.07, y, z], [x + 0.058, y, z], 16); K.rod('tGummi', 0.046, [x - 0.06, y, z], [x - 0.072, y, z], 16); for (let i = -3; i <= 3; i++) K.rod('tSchlitz', 0.0385, [x + i * 0.015 - 0.002, y, z], [x + i * 0.015 + 0.002, y, z], 16); };
+  // ring of yellow and black fields
+  K.stripes = (y0, y1, r, n = 16) => { for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) { const w = TAU / n / 3, A = i / n * TAU + j * w, B = A + w, lean = 0.55 * TAU / n, P = (y, a, o) => [Math.sin(a + o) * r, y, Math.cos(a + o) * r], N = (a) => [Math.sin(a), 0, Math.cos(a)]; K.G.face(i & 1 ? 'tSchlitz' : 'tGelb', [P(y0, A, 0), P(y0, B, 0), P(y1, B, lean), P(y1, A, lean)], [N(A), N(B), N(B), N(A)], id); } };
+  K.cable = (y, z) => K.pipe('tGummi', 0.019, [[0, y, z], [0, y + 0.03, z - 0.035], [0.005, y + 0.09, z - 0.065], [0.02, y + 0.19, z - 0.08], [0.05, y + 0.29, z - 0.12]], 8);
   // cooling slots on both sides of the body
   K.slots = (x, y, z, n, dy, h, d) => { for (const s of [-1, 1]) for (let i = 0; i < n; i++) K.box('tSchlitz', 0.004, h, d, s * x, y - i * dy, z, 0.001); };
   K.bolt = (x, y, z, axis = 'x', s = 0.014) => { const e = axis === 'x' ? [Math.sign(x) * 0.006, 0, 0] : [0, 0, Math.sign(z) * 0.006]; K.rod('tHell', s, [x - e[0], y - e[1], z - e[2]], [x + e[0], y + e[1], z + e[2]], 6); };
   return K;
 }
 const collector = () => base(false);
-export function meshes(scene, G, parent, name, cast = true) {
+// the hot parts have a material of their own per use (held, on the wall …), so only the one that works glows
+const glow = {};
+function glowMat(use) { toolMats(); if (!glow[use] || glow[use].sc !== owner) glow[use] = { sc: owner, m: pbr('tGlut_' + use, { color: '#ffffff', metallic: 0.3, roughness: 0.6 }) }; return glow[use].m; }
+export function meshes(scene, G, parent, name, cast = true, use = '') {
   const T = toolMats(), out = [];
-  for (const k in G.fam) { const g = G.fam[k], m = new BABYLON.Mesh(name + k, scene), v = new BABYLON.VertexData(); v.positions = g.p; v.normals = g.n; v.uvs = g.u; v.indices = g.i; v.colors = g.c; v.applyToMesh(m); m.parent = parent; m.material = T[k]; m.receiveShadows = true; m.isPickable = false; if (cast) addCaster(m); out.push(m); }
+  for (const k in G.fam) { const g = G.fam[k], m = new BABYLON.Mesh(name + k, scene), v = new BABYLON.VertexData(); v.positions = g.p; v.normals = g.n; v.uvs = g.u; v.indices = g.i; v.colors = g.c; v.applyToMesh(m); m.parent = parent; m.material = k === 'tGlut' ? glowMat(use) : T[k]; m.receiveShadows = true; m.isPickable = false; if (cast) addCaster(m); out.push(m); }
   return out;
 }
 
 // left hand on each tool (tool space)
-export const LEFT = { presslufthammer: [-0.17, -0.3, 0.03], bohrmaschine: [-0.155, -0.33, 0.01] };
+export const LEFT = { presslufthammer: [-0.17, -0.3, 0.03], bohrmaschine: [-0.155, -0.33, 0.01], bohrer_profi: [-0.185, -0.42, 0.01], bohrer_industrie: [-0.2, -0.45, 0.01], thermobohrer: [-0.2, -0.47, 0.01] };
+// tools with a wide head are aimed a little lower, so the crown does not cover the spot
+export const AIM = { bohrer_profi: 0.03, bohrer_industrie: 0.13, thermobohrer: 0.13 };
 const DRAW = {
   // breaker hammer: ribbed cylinder in a yellow housing, flat chisel
   presslufthammer(K, B) {
@@ -103,16 +111,68 @@ const DRAW = {
     B.lathe('tStahl', [[-0.45, 0.012], [-0.9, 0.012], [-0.955, 0.0]], 12); B.helix('tStahl', -0.485, -0.935, 0.011, 0.026, 5, 0.012, 2, 'tHell');
     return { spin: 34 };
   },
+  // professional drill: bigger motor inside a tube frame, thick auger
+  bohrer_profi(K, B) {
+    K.handle(-0.1, 0.086);
+    K.lathe('tDunkel', [[-0.085, 0.0], [-0.085, 0.066], [-0.095, 0.078], [-0.15, 0.082]], 30); K.lathe('tGelb', [[-0.15, 0.082], [-0.153, 0.09], [-0.315, 0.09], [-0.34, 0.076], [-0.36, 0.07]], 30); for (const y of [-0.2, -0.27]) K.lathe('tDunkel', [[y, 0.0915], [y - 0.014, 0.0915]], 30);
+    for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, s = Math.sin(a), c = Math.cos(a); K.rod('tSchlitz', 0.01, [s * 0.0815, -0.105, c * 0.0815], [s * 0.083, -0.14, c * 0.083], 6); }
+    // tube frame: two hoops, four bars
+    const R = 0.118, hoop = (y) => { for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, b = (i + 1) / 16 * TAU; K.rod('tDunkel', 0.017, [Math.sin(a) * R, y, Math.cos(a) * R], [Math.sin(b) * R, y, Math.cos(b) * R], 8); } }; hoop(-0.13); hoop(-0.37);
+    for (const a of [0.78, 2.36, 3.93, 5.5]) { const s = Math.sin(a), c = Math.cos(a); K.rod('tDunkel', 0.017, [s * R, -0.13, c * R], [s * R, -0.37, c * R], 8); for (const y of [-0.13, -0.37]) K.rod('tDunkel', 0.013, [s * R, y, c * R], [s * 0.07, y, c * 0.07], 6); }
+    K.box('tDunkel', 0.05, 0.1, 0.02, 0, -0.24, 0.093, 0.006); K.box('tOrange', 0.02, 0.03, 0.012, 0, -0.215, 0.103, 0.003); K.box('tSchild', 0.004, 0.034, 0.06, -0.0905, -0.18, 0.01, 0.001);
+    K.lathe('tStahl', [[-0.36, 0.07], [-0.365, 0.062], [-0.44, 0.062], [-0.455, 0.048], [-0.475, 0.044]], 30); K.lathe('tBlank', [[-0.4, 0.064], [-0.402, 0.069], [-0.436, 0.069], [-0.438, 0.064]], 30); for (let i = 0; i < 6; i++) { const a = (i + 0.5) / 6 * TAU; K.rod('tHell', 0.013, [Math.sin(a) * 0.055, -0.435, Math.cos(a) * 0.055], [Math.sin(a) * 0.055, -0.452, Math.cos(a) * 0.055], 6); }
+    K.side(-0.185, -0.42, 0.01, 0.066); K.cable(-0.09, -0.07);
+    B.lathe('tBlank', [[-0.47, 0.034], [-0.473, 0.046], [-0.53, 0.046], [-0.56, 0.032], [-0.561, 0.018]], 24); for (let i = 0; i < 3; i++) { const a = i / 3 * TAU; B.box('tStahl', 0.018, 0.03, 0.018, Math.sin(a) * 0.045, -0.5, Math.cos(a) * 0.045, 0.004); }
+    B.lathe('tStahl', [[-0.555, 0.018], [-0.99, 0.018], [-1.05, 0.0]], 14); B.helix('tStahl', -0.585, -1.02, 0.017, 0.044, 4, 0.014, 2, 'tHell');
+    return { spin: 26 };
+  },
+  // industrial drill: dark steel block with warning ring, wide crown with teeth that turns slowly and heavily
+  bohrer_industrie(K, B) {
+    K.handle(-0.105, 0.092);
+    K.G.extrude('tDunkel', [[-0.1, -0.09], [0.095, -0.09], [0.12, -0.13], [0.12, -0.31], [0.09, -0.36], [-0.09, -0.36], [-0.115, -0.32], [-0.115, -0.13]], () => -0.078, () => 0.078, SIDE);
+    K.G.extrude('tGrau', [[-0.075, -0.12], [0.075, -0.12], [0.088, -0.14], [0.088, -0.29], [0.066, -0.33], [-0.068, -0.33], [-0.085, -0.3], [-0.085, -0.14]], () => -0.086, () => 0.086, SIDE);
+    K.slots(0.0875, -0.15, 0.0, 7, 0.02, 0.009, 0.13); for (const s of [-1, 1]) { K.box('tGelb', 0.012, 0.17, 0.014, s * 0.072, -0.225, 0.121, 0.004); for (const [y, z] of [[-0.105, 0.082], [-0.105, -0.09], [-0.345, 0.075], [-0.345, -0.078]]) K.bolt(s * 0.079, y, z, 'x', 0.018); }
+    K.box('tBlank', 0.07, 0.17, 0.02, 0, -0.22, 0.125, 0.006); K.box('tOrange', 0.024, 0.036, 0.012, 0, -0.175, 0.138, 0.003); K.rod('tHell', 0.02, [0, -0.24, 0.132], [0, -0.24, 0.142], 14);
+    K.lathe('tStahl', [[-0.36, 0.0], [-0.36, 0.088], [-0.375, 0.094]], 32); K.stripes(-0.375, -0.415, 0.094); K.lathe('tStahl', [[-0.415, 0.094], [-0.43, 0.08], [-0.49, 0.078], [-0.52, 0.056], [-0.55, 0.052]], 32); for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * TAU; K.rod('tHell', 0.015, [Math.sin(a) * 0.079, -0.445, Math.cos(a) * 0.079], [Math.sin(a) * 0.085, -0.445, Math.cos(a) * 0.085], 6); }
+    K.side(-0.2, -0.45, 0.01, 0.08); K.cable(-0.095, -0.09);
+    B.lathe('tBlank', [[-0.54, 0.03], [-0.545, 0.04], [-0.76, 0.04]], 20); B.lathe('tDunkel', [[-0.745, 0.04], [-0.75, 0.085], [-0.775, 0.1]], 28); B.disc('tDunkel', -0.745, 0.03, 0.085, 1, 28);
+    crown(B, -0.775, -0.96, 0.1, 10, 'tStahl', 'tHell');
+    return { spin: 9 };
+  },
+  // thermal core drill: red, heat shield, ring crown that glows while it works
+  thermobohrer(K, B) {
+    K.handle(-0.105, 0.092);
+    K.G.extrude('tRot', [[-0.1, -0.09], [0.09, -0.09], [0.125, -0.15], [0.125, -0.3], [0.085, -0.38], [-0.085, -0.38], [-0.118, -0.32], [-0.118, -0.13]], () => -0.08, () => 0.08, SIDE);
+    K.G.extrude('tDunkel', [[-0.07, -0.13], [0.07, -0.13], [0.092, -0.17], [0.092, -0.29], [0.062, -0.34], [-0.062, -0.34], [-0.085, -0.3], [-0.085, -0.15]], () => -0.087, () => 0.087, SIDE);
+    K.slots(0.0885, -0.165, 0.0, 6, 0.021, 0.01, 0.12); for (const s of [-1, 1]) for (const [y, z] of [[-0.105, 0.078], [-0.105, -0.088], [-0.365, 0.07], [-0.365, -0.072]]) K.bolt(s * 0.081, y, z, 'x', 0.018);
+    // two coolant lines along the top, gauge
+    for (const s of [-1, 1]) K.pipe('tHell', 0.017, [[s * 0.035, -0.13, 0.115], [s * 0.035, -0.17, 0.142], [s * 0.035, -0.36, 0.142], [s * 0.045, -0.45, 0.09]], 10); K.box('tDunkel', 0.045, 0.06, 0.03, 0, -0.21, 0.132, 0.006); K.rod('tSchild', 0.034, [0, -0.21, 0.145], [0, -0.21, 0.151], 16); K.box('tOrange', 0.004, 0.014, 0.004, 0.004, -0.213, 0.153, 0.001);
+    K.lathe('tStahl', [[-0.38, 0.0], [-0.38, 0.082], [-0.4, 0.086], [-0.5, 0.084], [-0.53, 0.06], [-0.56, 0.055]], 32); for (const y of [-0.415, -0.44]) K.lathe('tBlank', [[y, 0.088], [y - 0.012, 0.088]], 32);
+    // heat shield: dished sheet with slots
+    K.lathe('tSchild', [[-0.555, 0.05], [-0.56, 0.09], [-0.585, 0.135], [-0.6, 0.14]], 36); K.lathe('tSchild', [[-0.6, 0.14], [-0.59, 0.133], [-0.566, 0.088]], 36); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, p = (r, y) => [Math.sin(a) * r, y, Math.cos(a) * r]; K.rod('tSchlitz', 0.012, p(0.1, -0.5625), p(0.124, -0.576), 6); }
+    K.side(-0.2, -0.47, 0.01, 0.08); K.cable(-0.095, -0.09);
+    B.lathe('tBlank', [[-0.55, 0.03], [-0.555, 0.038], [-0.74, 0.038]], 20); B.lathe('tDunkel', [[-0.72, 0.038], [-0.725, 0.078], [-0.75, 0.09]], 28); B.disc('tDunkel', -0.72, 0.03, 0.078, 1, 28);
+    crown(B, -0.75, -0.95, 0.09, 12, 'tBlank', 'tGlut'); B.helix('tGlut', -0.765, -0.905, 0.088, 0.099, 3.5, 0.012, 1);
+    return { spin: 14, hot: true };
+  },
 };
+// hollow core crown with teeth, open at the front
+function crown(B, y0, y1, r, n, mat, tooth) {
+  B.lathe(mat, [[y0, r], [y1 + 0.03, r]], 32); B.lathe(tooth, [[y1 + 0.03, r + 0.002], [y1, r + 0.002]], 32); B.disc(tooth, y1, r - 0.016, r + 0.002, -1, 32); for (let i = 0; i < 32; i++) { const a = i / 32 * TAU, b = (i + 1) / 32 * TAU, q = r - 0.016, P = (A, y) => [Math.sin(A) * q, y, Math.cos(A) * q]; B.G.face('tSchlitz', [P(a, y1), P(b, y1), P(b, y0), P(a, y0)], [-Math.sin((a + b) / 2), 0, -Math.cos((a + b) / 2)], id); }
+  B.disc('tSchlitz', y0 - 0.02, 0, r - 0.016, -1, 24);
+  for (let i = 0; i < n; i++) { const a = i / n * TAU, c = Math.cos(a), s = Math.sin(a); B.box(tooth, 0.03, 0.04, 0.026, s * (r - 0.004), y1 - 0.006, c * (r - 0.004), 0.007, (q) => [q[0] * c + q[2] * s, q[1], -q[0] * s + q[2] * c]);
+    if (i % 2 === 0) B.box('tSchlitz', 0.012, (y0 - y1) * 0.45, 0.003, s * (r + 0.0005), (y0 + y1) / 2 + 0.01, c * (r + 0.0005), 0.001, (q) => [q[0] * c + q[2] * s, q[1], -q[0] * s + q[2] * c]); }
+}
 export const isPower = (t) => !!DRAW[t];
 // geometry only (for the tests): { body, bit, o }
 export function drawPower(t) { const K = kit(), B = kit(), o = DRAW[t](K, B); return { body: K.G.fam, bit: B.G.fam, o }; }
 export function buildPower(t, scene, name = 'tool') {
   const root = new BABYLON.TransformNode(name + '_' + t, scene), bit = new BABYLON.TransformNode('bit', scene); bit.parent = root;
-  const K = kit(), B = kit(), o = DRAW[t](K, B); meshes(scene, K.G, root, 'e_'); meshes(scene, B.G, bit, 'bit_');
-  let a = 0, ph = 0;
+  const K = kit(), B = kit(), o = DRAW[t](K, B); meshes(scene, K.G, root, 'e_', true, name); meshes(scene, B.G, bit, 'bit_', true, name);
+  let a = 0, ph = 0, heat = 0, was = -1; const hot = o.hot ? glowMat(name) : null;
   root.metadata = { power: { bit, spin: !!o.spin, step(dt, run) {
     if (o.spin) { a = (a + dt * o.spin * run) % TAU; bit.rotation.y = -a; }
+    if (hot) { heat += ((run > 0.05 ? 1 : 0) - heat) * Math.min(1, dt / (run > 0.05 ? 0.7 : 1.8)); if (Math.abs(heat - was) > 0.004) { was = heat; hot.emissiveColor.set(0.95 * heat, 0.13 * heat * heat, 0.012 * heat * heat * heat); } } // heats up quickly, cools down slowly
     if (o.hit) { ph += dt * run; bit.position.y = run > 0.02 ? -o.hit * run * Math.max(0, Math.sin(ph * 95)) : 0; }
   } } };
   return root;
