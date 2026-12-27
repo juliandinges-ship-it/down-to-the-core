@@ -24,7 +24,7 @@ for (const k of ['hands', 'shovel', 'pick', 'hammer']) {
   check(maxD > 0.05 && back < 0.02, `Grabbewegung „${k}“: sichtbarer Ausschlag (${maxD.toFixed(2)}), endet in Ruhehaltung`);
 }
 // pick: wind-up raises the tool
-check(vmPose({ ...base, kind: 'pick', dig: 0.42 }).rx > vmPose({ ...base, kind: 'pick' }).rx + 1, 'Spitzhacke holt aus');
+{ const up = vmPose({ ...base, kind: 'pick', dig: 0.42 }).rx, hit = vmPose({ ...base, kind: 'pick', dig: 0.56 }).rx; check(-Math.cos(up) > 0.9 && -Math.cos(hit) < 0.1, 'Spitzhacke holt nach oben aus und schlägt nach vorn unten'); }
 // walking bob
 const a = vmPose({ ...base, kind: 'shovel', walk: 1, phase: 1.2 }), b = vmPose({ ...base, kind: 'shovel', walk: 1, phase: 2.6 });
 check(Math.hypot(a.R.x - b.R.x, a.R.y - b.R.y) > 0.005, 'Hände wippen beim Laufen');

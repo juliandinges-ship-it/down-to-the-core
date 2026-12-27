@@ -27,6 +27,13 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.295 – Neue Werkzeuge in der Hand, Schritt 1 von 3
+- **Presslufthammer und Bohrmaschine sind richtige Maschinen:** Gehäuse mit Lüftungsschlitzen, gefederter Griff hinten, Seitengriff für die linke Hand, Flachmeißel bzw. Spiralbohrer (bisher Kästen)
+- **Neue Haltung:** Das Gerät liegt schräg vor dir und zeigt auf die Stelle, an der du abbaust. Der Meißel schlägt, der Bohrer dreht sich, und beides läuft zwischen den Schlägen durch und danach aus
+- **Verbesserte Spitzhacke mit eigenem Modell:** Kopf aus gebläutem Stahl mit geschliffener Spitze, schwarzer Stiel mit Gummigriff
+- **Behoben:** Die Spitzhacke schwang von unten nach oben. Jetzt holst du über die Schulter aus und schlägst nach vorn; in Ruhe ist ihr Kopf zu sehen
+- Die neuen Modelle hängen auch im Laden
+
 ### 0.5.294 – Rohstoffe sehen aus wie Rohstoffe
 - **Erze sind jetzt Gestein mit Adern** in der Farbe des Metalls (bisher einfarbiges Geröll); Gold, Silber, Platin, Nickel und Blei glänzen metallisch
 - **Edelsteine sind Kristalle**, dazwischen liegt dunkles Gestein; Diamanten haben eine eigene Form

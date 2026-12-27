@@ -10,6 +10,7 @@ import { MOVING2, buildMachine2 } from './maschinen2.js';
 import { buildSrad, buildSradGhost } from './srad.js';
 import { box, cyl, sphere, addCaster } from './geo.js';
 import { M, pbr } from './materials.js';
+import { buildPower, buildPick, isPower } from './elektro.js';
 import { wear } from './wear.js';
 import { hasModel, place, localPoint } from './library.js';
 import { pieceLen, pointAt } from '../game/rails.js';
@@ -18,14 +19,15 @@ import { buildStrom } from './strom.js';
 
 // Tool node: grip at origin, tool extends along local -y.
 export function buildTool(id, scene, name = 'tool') {
+  if (isPower(id)) return buildPower(id, scene, name);
+  if (id === 'spitzhacke_plus') return buildPick(scene, name);
   const m = M();
   const root = new BABYLON.TransformNode(name + '_' + id, scene);
-  const modelId = id === 'spitzhacke_plus' ? 'spitzhacke' : id;
+  const modelId = id;
   if (hasModel('werkzeug_' + modelId)) {
     // model: grip at origin, head along +Y, working side +Z → turn upside down (about Z) to match "extends along -y"
     const holder = new BABYLON.TransformNode('toolHolder', scene); holder.parent = root; holder.rotation.z = Math.PI;
     const c = place('werkzeug_' + modelId, scene, { parent: holder, cast: id !== 'loeffel' });
-    if (id === 'spitzhacke_plus') holder.scaling.setAll(1.08); // a bit heavier
     return root;
   }
   const sc = (mesh, s) => { mesh.scaling.set(s[0], s[1], s[2]); return mesh; };

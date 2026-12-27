@@ -18,7 +18,7 @@ check(ok, 'Handachsen immer rechtwinklig, Stiel läuft durch die Faust, Zeigefin
 check(handAxes([0, 0.3, 1], 1, null, 0).y[1] > 0.8 && handAxes([0, 0.3, 1], 1, null, 1).y[1] < -0.7, 'beim Graben mit bloßen Händen drehen sich die Handflächen nach oben');
 check(Math.abs(turn(handAxes([0, 0, 1], 1, [-1, 0, 0]), [1, 0, 0])[0] - 1) < 1e-6, 'quer gehaltener Griff: Hand gerade');
 // T-Griffe: beide Hände an verschiedenen Enden, neben dem Motor
-const MOTOR = { presslufthammer: [0.065, 0.21], bohrmaschine: [0.08, 0.18], bohrer_profi: [0.1, 0.225], bohrer_industrie: [0.124, 0.279], thermobohrer: [0.136, 0.306], sauger: [0.1, 0.17], sauger_industrie: [0.135, 0.23] };
+const MOTOR = { bohrer_profi: [0.1, 0.225], bohrer_industrie: [0.124, 0.279], thermobohrer: [0.136, 0.306], sauger: [0.1, 0.17], sauger_industrie: [0.135, 0.23] };
 for (const id in MOTOR) { const r = -toolOfs(id)[0], l = secondGrip(id)[0], [m, end] = MOTOR[id]; check(r > m && r < end && l < -m && l > -end && Math.abs(r + l) < 1e-9 && HANDLE[toolKind(id)] && HALF[id] === r, id + ': je eine Hand an jedem Ende'); }
 check(vmPose({ kind: 'drill', half: 0.23, dig: -1, phase: 0, walk: 0, time: 0 }).R.x > vmPose({ kind: 'drill', half: 0.14, dig: -1, phase: 0, walk: 0, time: 0 }).R.x, 'breiter Griff: Hände weiter auseinander');
 const fin = (o) => [...o.positions, ...o.normals].every(Number.isFinite) && o.indices.every((i) => i < o.positions.length / 3); check(fin(cuffShape()) && fin(sleeveShape(0.09)), 'Bund und Ärmel sind gültig');
