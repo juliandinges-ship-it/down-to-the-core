@@ -1,4 +1,4 @@
-// Build mode: placing ladders, timber props and work lights; ladder climbing helper.
+// Build mode: placing ladders, timber props, work lights, machines, belts and tracks.
 import { setTbm } from '../render/tbm.js';
 import { makeShaftLayer } from '../render/schacht.js';
 import { SCHACHT, railSegs, liftSegs, lampsOf, rimPointsOf } from './schacht.js';
@@ -21,13 +21,13 @@ import { guardPoints, standsFirm } from './standflaeche.js';
 import { bechPowerY } from './netz.js';
 import { makeBuckets } from '../render/becher.js';
 import { makeMover, MOVING } from '../render/maschinen.js';
-import { planCables, KABEL } from './kabel.js';
+import { planCables } from './kabel.js';
 import { onRails, railObstacle, inTrack, besideTrack, footprint } from './gleisabstand.js';
 import { NODE_TYPES, DEMAND, chargeOf } from './power.js';
 import { drawCables, makeAirCable } from '../render/kabel.js';
 import { AIR } from '../render/srad.js';
 import { isSrad, sradDark, SRAD, fieldCheck, oldPit, fieldLoop, toWorld, toLocal, sradOut, OUT2, fieldHalf, pitColliders, dischargeBelt, rimPoints } from './srad.js';
-import { RAIL, capOfCart, gapOf, isTrack, isVehicle, trackBed, openEnds, placeFrom, pieceLen, pointAt, nearest, connectedTrack, buildNet, railLeg, railLegTo } from './rails.js';
+import { RAIL, capOfCart, gapOf, isTrack, isVehicle, trackBed, openEnds, placeFrom, pieceLen, pointAt, nearest, connectedTrack, railLeg, railLegTo } from './rails.js';
 import { pallets } from './palette.js';
 import { heapNear, heapKg, heapShape, PAL } from './haufen.js';
 import { isBar } from '../render/barren.js';
@@ -40,7 +40,6 @@ const LIFT_EDGE = 1.15; // a belt leaving a lift top starts this far from the sh
 import { PLACEABLES as PL_ALL } from '../data/catalog.js';
 import { PortView, PORT_COL } from '../render/portview.js';
 import { makeSigns } from '../render/schilder.js';
-import { M } from '../render/materials.js';
 const STATIC_TYPES = new Set(['band', 'becherwerk', 'trichter', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3', 'pumpe', 'generator', 'verteiler', 'strommast', 'akku', 'geothermie', 'leiter', 'grubenlampe']); // (baustrahler not: its light hangs on the lamp head part)
 // flat or small pieces: no shadow (each caster is drawn once more per shadow cascade)
 const CABLE_H = { generator: 0.6, windrad: 0.8, solar: 0.4, akku: 1.4, bleispeicher: 1.7, geothermie: 1.6 };
@@ -387,14 +386,11 @@ export class Builder {
       this.snapDock = sn ? sn.dock : null; h = lgS; this.dockPt = sn ? { x: sn.x, y: sn.y, z: sn.z } : null;
     }
     // bucket elevator: reaches up to the original ground level above the aimed spot (3–60 m, paid by the metre)
-    let bwLen = 0, bwFail = '';
+    let bwLen = 0;
     if (it.id === 'becherwerk' && this.bechFoot) return this.updateBecherTop(it, count, aim);
     if (it.id === 'becherwerk') {
-      bwLen = Math.round((this.grid.heightAt(aim.x, aim.z) - aim.y) * 10) / 10;
-      bwFail = bwLen < 3 ? 'bechMin' : bwLen > BECHER_MAX ? 'bechMax' : !this.bechColumnFree(aim.x, aim.y, aim.z, yaw, bwLen) ? 'bechBlocked' : '';
-      h = bwLen;
       // 1st click only sets the foot (the head is chosen with the 2nd click): the preview shows the way up to the surface
-      bwFail = ''; bwLen = Math.max(3, Math.min(BECHER_MAX, bwLen)); h = bwLen;
+      h = bwLen = Math.max(3, Math.min(BECHER_MAX, Math.round((this.grid.heightAt(aim.x, aim.z) - aim.y) * 10) / 10));
     }
     let floor = aim.n[1] > 0.55;
     let reach = Math.hypot(aim.x - px, aim.z - pz) < 4.2 && Math.abs(aim.y - lgS * 0.7 - py) < 3.5;
@@ -433,8 +429,8 @@ export class Builder {
     const rails = !onPole && onRails({ t: crane ? 'eimerzug' : it.id, el: el ? 1 : 0, top: 1, x: aim.x, y: liftTop !== null ? liftTop : aim.y, z: aim.z, yaw, lg: lgS, len: bwLen || undefined }, this.game.s.placed);
     const asPlaced = { t: crane ? 'eimerzug' : it.id, el: el ? 1 : 0, top: 1, x: aim.x, y: liftTop !== null ? liftTop : aim.y, z: aim.z, yaw, lg: lgS, len: bwLen || undefined, m: onPole ? 1 : 0, n: lad ? lad.n : undefined };
     const clash = this.clashOf(asPlaced);
-    this.valid = !clash && !rails && floor && reach && own && free && count >= need - 0.051 && liftShaft && depthOk && legsOk && standOk && !bwFail && !windClose;
-    this.reason = windClose ? 'windClose' : count <= 0 ? 'noItem' : count < need - 0.051 ? 'noMetres' : !own ? 'buildArea' : !liftShaft ? 'noShaft' : !depthOk ? ((it.id === 'windrad' || it.id === 'solar') ? 'onlySurface' : 'tooShallow') : !floor ? 'notFloor' : !legsOk ? 'noLegs' : !standOk ? 'noStand' : bwFail ? bwFail : !reach ? 'tooFar' : rails ? 'onRails' : clash ? clash : !free ? 'occupied' : '';
+    this.valid = !clash && !rails && floor && reach && own && free && count >= need - 0.051 && liftShaft && depthOk && legsOk && standOk && !windClose;
+    this.reason = windClose ? 'windClose' : count <= 0 ? 'noItem' : count < need - 0.051 ? 'noMetres' : !own ? 'buildArea' : !liftShaft ? 'noShaft' : !depthOk ? ((it.id === 'windrad' || it.id === 'solar') ? 'onlySurface' : 'tooShallow') : !floor ? 'notFloor' : !legsOk ? 'noLegs' : !standOk ? 'noStand' : !reach ? 'tooFar' : rails ? 'onRails' : clash ? clash : !free ? 'occupied' : '';
     if (!this.ghost || this.ghostType !== it.id || !!this.ghostM !== !!onPole || ((it.id === 'becherwerk' || it.id === 'trichter') && Math.abs(this.ghostH - h) > 0.05) || (lad && this.ghostN !== lad.n)) {
       this.clearGhost();
       this.ghost = buildPlaceable(this.scene, it.id, { ghostMat: this.ghostOk, h, lg: it.id === 'trichter' ? lgS : undefined, len: it.id === 'becherwerk' ? bwLen : undefined, m: onPole ? 1 : 0, n: lad ? lad.n : undefined });
@@ -563,7 +559,6 @@ export class Builder {
   // outside build mode: aim at objects in reach to pick them up with X
   // (dt given: ten times a second is enough – what you aim at is found among all models, that was a fifth of the whole calculation; 0.5.255)
   hoverOnly(aim, px, py, pz, dt) {
-    this.lastAim = aim;
     if (dt !== undefined) { const pl = this.game.s.placed, n = pl.length; this.hovT = (this.hovT || 0) - dt; if (this.hovT > 0 && n === this.hovN && (this.hoverIndex < 0 || pl[this.hoverIndex] === this.hovP)) return; this.hovT = 0.1; this.hovN = n; }
     this.computeHover(aim, px, py, pz, 4.5, 0.7); this.markHover(); this.hovP = this.game.s.placed[this.hoverIndex];
   }
@@ -785,13 +780,13 @@ export class Builder {
       const clash = this.clashOf({ ...first, len: 0.3, x: S.x, z: S.z });
       this.valid = reach && own && !rails && !clash; this.reason = !own ? 'buildArea' : !reach ? 'tooFar' : rails ? 'onRails' : clash;
       this.showPool([first], [this.valid]);
-      this.routeInfo = ''; this.routeDock = S.fixed ? (S.dock || 'gleis') : null; this.dockPt = S.fixed ? { x: S.x, y: S.y, z: S.z } : null;
+      this.routeDock = S.fixed ? (S.dock || 'gleis') : null; this.dockPt = S.fixed ? { x: S.x, y: S.y, z: S.z } : null;
       this.target = { routeStart: S };
       return;
     }
     const S = this.route.S;
     const plan = it.id === 'gleis' ? this.planRailLeg(S, aim) : it.id === 'steilband' ? this.planSteil(S, aim) : this.planBelt(S, aim);
-    if (plan.err) { this.valid = false; this.reason = plan.err; this.showPool([], []); this.routeInfo = ''; this.routeLen = 0; this.routeCost = 0; this.target = { route: [] }; return; }
+    if (plan.err) { this.valid = false; this.reason = plan.err; this.showPool([], []); this.routeLen = 0; this.routeCost = 0; this.target = { route: [] }; return; }
     const placed = s.placed, ok = [];
     let why = '';
     for (const p of plan.pieces) {
@@ -1047,7 +1042,7 @@ export class Builder {
       if (!o.rocks) continue;
       const p = o.p; let rk = o.rocks.mesh; // (what moves on an excavator's belt is booked with the machine)
       if (p.srad) { const M = p.srad, on = !!flow && flow.get(M) > 0; o.disT = on ? 0.4 : Math.max(0, (o.disT || 0) - dt); let n = 0; for (const k in M.load) n += M.load[k]; p.load = {}; if (n > 0.01) for (const k in M.load) p.load[k] = M.load[k] / n * capOf(p) * 0.45; else if (o.disT > 0 && o.disL) p.load = o.disL; if (n > 0.01) o.disL = p.load; }
-      let main = null, best = 0, kg = 0; for (const k in (p && p.load) || {}) { kg += p.load[k]; if (p.load[k] > best) { best = p.load[k]; main = k; } }
+      let kg = 0; for (const k in (p && p.load) || {}) kg += p.load[k];
       // a belt that hands everything on within one moment holds nothing when we look: it still shows what just passed (0.5.231)
       let seenLoad = p.load || {}; if (kg <= 0.001 && flow && flow.get(p) > 0 && this.logi && this.logi.passed) { const m = this.logi.passed.get(p); if (m) { kg = Math.max(0.1, capOf(p) * 0.01); seenLoad = { [m]: kg }; } }
       // what is seen follows the logic calmly: stretches that travel along the line (bandfluss.js)
@@ -1204,7 +1199,6 @@ export class Builder {
   // ---- power cables: sagging cable between linked generators/junctions (rebuilt when the picture changes) ----
   updateCables() {
     const s = this.game.s, live = this.game.powerNodes ? this.game.powerNodes() : new Set(), grid = this.grid;
-    const under = (p) => p.y < grid.heightAt(p.x, p.z) - KABEL.under;
     const nodes = s.placed.filter((p) => NODE_TYPES.has(p.t)).map((p) => ({ t: p.t, x: p.x, y: p.y, z: p.z, m: p.m, on: live.has(p), h: p.t === 'verteiler' ? (p.m ? 1.0 : 0.45) : p.t === 'strommast' ? 1.0 : CABLE_H[p.t] || 0.6 }));
     const users = s.placed.filter((p) => (DEMAND[p.t] || (p.t === 'eimerzug' && p.el)) && p.t !== 'lok');
     const machines = users.map((p) => {
@@ -1631,23 +1625,6 @@ export class Builder {
       out.push({ s: Math.round(sv * 100) / 100, len });
     }
     return out;
-  }
-
-  // Ladder the player can climb right now (or null). Player stands in front of the ladder.
-  ladderAt(px, py, pz) {
-    const s = this.game.s.placed;
-    for (let i = 0; i < s.length; i++) {
-      const p = s[i];
-      if (p.t === 'lager' && p.top) { const q = siloLadder(p), t = py - p.y, ex = px - q.x, ez = pz - q.z, l = ex * q.fx + ez * q.fz, w = ex * q.fz - ez * q.fx; if (t > -0.4 && t < TOWER.rim + 0.04 && Math.abs(w) < 0.5 && l > (t > 1.5 ? -1.5 : -0.95) && l < 0.3) return { p, fx: q.fx, fz: q.fz, pull: 2, hold: true }; continue; }
-      if (p.t !== 'leiter') continue;
-      const t = py - p.y;
-      const LD = ladderDims(p); if (t < -0.4 || t > LD.H + 0.1) continue;
-      const dx = px - p.x, dz = pz - p.z, sy = Math.sin(p.yaw), cy = Math.cos(p.yaw);
-      const lz = dx * sy + dz * cy, lx = dx * cy - dz * sy;
-      const zl = Math.max(0, t) * LD.k;
-      if (Math.abs(lx) < 0.5 && lz > zl - 0.95 && lz < zl + 0.3) return { p, fx: sy, fz: cy };
-    }
-    return null;
   }
 
   // Keep only the two closest work lights switched on (light limit per material).

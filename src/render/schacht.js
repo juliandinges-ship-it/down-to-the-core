@@ -20,7 +20,7 @@ export function makeShaftLayer(scene) {
     const set = () => ({ paint: mk('paint'), steel: mk('steel'), glow: mk('glow'), wood: mk('wood'), dark: mk('dark') });
     const set2 = (k0) => Object.fromEntries(Object.entries(set()).map(([k, m]) => [k, (m.name = k0 + k + sh.id, m)]));
     const one = (k0) => { const m = mk('paint'); m.name = k0 + 'paint' + sh.id; m.setEnabled(false); return m; };   // (0.5.292: the four unused parts of each were left over as black boxes in the middle of the property)
-    return { sig: '', off: 0, up: one('auf_'), down: one('ab_'), meshes: set(), cage: buildCage(set2('korb_'), mk('steel')), headframe: true };
+    return { sig: '', off: 0, up: one('auf_'), down: one('ab_'), meshes: set(), cage: buildCage(set2('korb_'), mk('steel')) };
   };
   // the cage, built once around its own floor centre; only its position changes while it drives
   function buildCage(meshes, cable) {

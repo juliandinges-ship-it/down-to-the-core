@@ -85,7 +85,6 @@ export function blob(name, radius, noise, seed, amount, opts = {}) {
   const sy = opts.squashY ?? 1;
   for (let i = 0; i < pos.length; i += 3) {
     const x = pos[i], y = pos[i + 1], z = pos[i + 2];
-    const l = Math.hypot(x, y, z) || 1;
     const f = opts.freq ?? 1.6;
     const n = noise.fbm3(x * f + seed, y * f - seed * 0.7, z * f + seed * 1.3, 3) - 0.5;
     const k = 1 + n * amount;

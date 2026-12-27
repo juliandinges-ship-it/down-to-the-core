@@ -34,7 +34,7 @@ export class Controller {
     for (const c of colliders || []) if (c.r !== undefined && !c.seg && !c.obb && !c.prop && c.minY !== undefined) { c.still = true; for (let i = Math.floor((c.x - c.r - 1) / 8); i <= Math.floor((c.x + c.r + 1) / 8); i++) for (let j = Math.floor((c.z - c.r - 1) / 8); j <= Math.floor((c.z + c.r + 1) / 8); j++) { const k = i * 100003 + j, L = this.still.get(k); if (L) L.push(c); else this.still.set(k, [c]); } }
     this.x = 0; this.y = 0; this.z = 0; this.vx = 0; this.vy = 0; this.vz = 0;
     this.grounded = false; this.radius = 0.3; this.height = 1.8; this.crouch = false;
-    this.fallSpeed = 0; this.maxStep = 0.5;
+    this.maxStep = 0.5;
   }
   setPos(x, y, z) { this.x = x; this.y = y; this.z = z; this.vx = this.vy = this.vz = 0; }
 
@@ -176,16 +176,8 @@ export class Controller {
     }
     if (this.barrow) this.clearBarrow(dt);
     // vertical
-    if (input.ladder) {
-      // climbing: no gravity, vertical speed from input; small push along the ladder lean
-      this.vy = input.climb * 2.6; if (input.ladder.hold && input.climb < 0) this.vx = this.vz = 0; // (no momentum carries you past the ladder)
-      if (input.climb > 0) { const g = 0.5 * (input.ladder.pull || 1) * dt, nx2 = this.x + input.ladder.fx * g, nz2 = this.z + input.ladder.fz * g; this.tryMove(nx2, nz2); }
-      if (input.climb < 0 && this.solidAt(this.x, this.y - 0.03, this.z)) this.vy = 0;
-      this.grounded = false; ev.climbing = true;
-    } else {
-      if (this.grounded && input.jump) { this.vy = input.jumpSpeed || 6.2; this.grounded = false; ev.jump = true; }
-      this.vy -= 22 * dt;
-    }
+    if (this.grounded && input.jump) { this.vy = input.jumpSpeed || 6.2; this.grounded = false; ev.jump = true; }
+    this.vy -= 22 * dt;
     if (this.vy < -40) this.vy = -40;
     const ny = this.y + this.vy * dt;
     if (this.vy > 0 && this.solidAt(this.x, ny + (this.crouch ? 1.2 : this.height) + 0.05, this.z)) this.vy = 0;
@@ -197,9 +189,9 @@ export class Controller {
       let lo = Math.max(0, lift - 0.02), hi = lift;
       for (let k = 0; k < 8; k++) { const mid = (lo + hi) / 2; if (this.solidAt(this.x, this.y + mid, this.z)) lo = mid; else hi = mid; }
       this.y += hi;
-      if (!this.grounded && this.vy < 0 && !input.ladder) { ev.land = -this.vy; }
+      if (!this.grounded && this.vy < 0) { ev.land = -this.vy; }
       this.vy = 0; this.grounded = true;
-    } else if (this.grounded && this.vy <= 0 && !input.ladder) {
+    } else if (this.grounded && this.vy <= 0) {
       // stick to ground when walking down slopes
       let drop = 0;
       while (drop < 0.35 && !this.solidAt(this.x, this.y - drop - 0.02, this.z)) drop += 0.02;

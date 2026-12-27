@@ -66,7 +66,6 @@ export class BeltRibs {
     return (this.one = { mesh, buf, n: 0 });
   }
   begin() { if (this.one) this.one.n = 0; }
-  add(path, phase, world) { const s = this.set(); s.n = ribs(path, phase, world, s.buf, s.n); }
   // the ribs of one piece are kept and only worked out anew when it is its turn
   keep(o, path, phase, world, fresh) {
     const s = this.set(); let k = o.ribs;

@@ -9,7 +9,6 @@ import { addCaster } from './geo.js';
 const PI = Math.PI, TAU = PI * 2;
 const COL = { white: ['lack', '#d9dbd5'], whiteDark: ['lack', '#c3c6c0'], red: ['lack', '#a8321f'], copper: ['blank', '#c07a45'], led: ['glow', '#58e07a'], ledPaint: ['lack', '#58e07a'], wood: ['lack', '#7a5a38'], woodDark: ['lack', '#5c4229'], cableOff: ['lack', '#6e2a22'], zelle: ['lack', '#7d8693'], zelleDark: ['lack', '#5c6470'] };
 for (const k in COL) if (!FAM[k]) FAM[k] = COL[k];
-const rotY = (a) => { const c = Math.cos(a), s = Math.sin(a); return (q) => [q[0] * c + q[2] * s, q[1], -q[0] * s + q[2] * c]; };
 
 // draw calls: metal and bare steel go into the paint mesh (colours are per vertex), so only paint, lamps and stripes remain
 export function fold(G) {
@@ -69,7 +68,7 @@ function nacelle(K) {
 }
 // switch box at the foot: door with hinges, handle, meter window, lamps and warning stripes
 function footBox(K, x, y0, z) {
-  const { G, box, bolt, boltZ, haz, ghost } = K, y = y0 + 0.36;
+  const { G, box, haz, ghost } = K, y = y0 + 0.36;
   box('frame', 0.07, 0.42, 0.07, x, y0 - 0.02, z, 0.006);
   box('paint', 0.4, 0.56, 0.24, x, y + 0.06, z, 0.018); box('frame', 0.46, 0.035, 0.3, x, y + 0.36, z, 0.008);
   box('dark', 0.33, 0.47, 0.012, x, y + 0.05, z + 0.122, 0.003); box('paint', 0.31, 0.45, 0.014, x, y + 0.05, z + 0.128, 0.004);
@@ -103,7 +102,7 @@ function windrad(scene, K, ghost) {
 }
 // ---------------------------------------------------------------- battery cabinet
 function akku(K) {
-  const { G, box, boltZ, boltY, bolt, haz, ghost } = K;
+  const { G, box, boltY, haz, ghost } = K;
   for (const x of [-0.4, 0.4]) box('frame', 0.12, 0.09, 0.66, x, 0.045, 0, 0.012); // skids
   box('frame', 0.98, 0.04, 0.6, 0, 0.11, 0, 0.008);
   box('grey', 0.94, 1.3, 0.54, 0, 0.78, -0.01, 0.025);

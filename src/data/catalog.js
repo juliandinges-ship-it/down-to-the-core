@@ -111,7 +111,6 @@ export const LOOSE = {
   scoopInterval: 0.8, // time per scoop, relative to digging
 };
 export const toolScoops = (t) => !!t.sucks || (!t.power && t.hard <= 2);     // can take up a heap (shovels, hands, and the vacuum tools)
-export const toolLoosens = (t) => t.hard >= LOOSE.from;        // pickaxes, jackhammer, drills
 export const looseFactor = (toolHard, matHard) => Math.min(LOOSE.cap, LOOSE.base + LOOSE.per * Math.max(0, toolHard / matHard - 1));
 
 export const CONTAINERS = [
@@ -356,29 +355,6 @@ export const skillMax = (s) => s.max + (s.master ? s.master.max : 0);
 export const skillWorth = (id, lvl) => { const k = SKILLS.find((q) => q.id === id), n = lvl || 0; return k && k.master && n > k.max ? k.max + (n - k.max) * k.master.part : n; };
 export const skillLabel = (k, lvl, de = true) => (k.master && lvl >= k.max ? `${de ? 'Meister' : 'Master'} ${lvl - k.max} / ${k.master.max}` : `${lvl} / ${k.max}`);
 export const skillDesc = (k, lvl) => (k.master && lvl >= k.max ? k.master.desc : k.desc);
-
-// ---------- Langfristige Planung (noch nicht spielbar) ----------
-export const PLAN = {
-  regionen: [
-    ['Oberboden', 0, 10], ['Lehmregion', 10, 35], ['Sand- und Kiesregion', 35, 80], ['Sedimentgestein', 80, 150],
-    ['Kalksteinregion', 150, 250], ['Erzregion', 250, 450], ['Kristallregion', 450, 700], ['Tiefengestein', 700, 1000],
-    ['Vulkanregion', 1000, 1400], ['Erdmantel', 1400, 2000], ['Äußerer Kernbereich', 2000, 2600], ['Innerer Erdkern', 2600, 3000],
-  ],
-  rohstoffe: ['Erde', 'Lehm', 'Sand', 'Kies', 'Feldstein', 'Kalkstein', 'Sandstein', 'Schiefer', 'Granit', 'Basalt', 'Kohle',
-    'Kupfer', 'Eisen', 'Zinn', 'Zink', 'Blei', 'Nickel', 'Silber', 'Gold', 'Platin', 'Quarz', 'Amethyst', 'Topas', 'Smaragd',
-    'Saphir', 'Rubin', 'Diamant', 'Obsidian', 'Schwefel', 'Magma-Kristall', 'Mantelgestein', 'Kernmetall'],
-  werkzeuge: ['Bloße Hände', 'Löffel', 'Kinderschaufel', 'Gartenschaufel', 'Große Schaufel', 'Spaten', 'Spitzhacke',
-    'Verbesserte Spitzhacke', 'Presslufthammer', 'Elektrische Bohrmaschine', 'Professioneller Bohrer', 'Industrieller Bohrer',
-    'Dynamit', 'Minibagger', 'Bagger', 'Tunnelbohrmaschine'],
-  transport: ['Hände', 'Kleiner Eimer', 'Großer Eimer', 'Schubkarre', 'Größere Schubkarre', 'Elektrische Schubkarre',
-    'Motorisierter Dumper', 'Kleiner Radlader', 'Transport-LKW', 'Lore', 'Förderband', 'Lastenaufzug', 'Rohrtransport'],
-  faehigkeiten: ['Kraft', 'Handabbau', 'Ausdauer', 'Ausdauerregeneration', 'Laufgeschwindigkeit', 'Sprintgeschwindigkeit',
-    'Tragfähigkeit', 'Grabungsgeschwindigkeit', 'Werkzeughandhabung', 'Sprungfähigkeit', 'Widerstandsfähigkeit',
-    'Handelsstufe', 'Reparaturgeschwindigkeit', 'Baugeschwindigkeit', 'Effizienz'],
-  maschinen: ['Einfaches Sieb', 'Rüttelsieb', 'Sortiermaschine', 'Steinbrecher', 'Materialfilter', 'Schmelzofen',
-    'Förderband (offen/geschlossen/schräg)', 'Verteiler', 'Zusammenführung', 'Annahme (Abwurfschacht)', 'Lastenaufzug', 'Personenaufzug',
-    'Wasserpumpe', 'Belüftung', 'Solarmodul', 'Windkraftanlage', 'Kohlegenerator', 'Geothermiekraftwerk', 'Batterie', 'Akku'],
-};
 
 // 0.5.208: some parts only appear in the shop once another part has been bought / placed (it.after = part id)
 export const afterOk = (it, s) => !it.after || (s.items && s.items[it.after] > 0) || !!(s.known && s.known[it.after]) || (s.placed || []).some((p) => p.t === it.after);

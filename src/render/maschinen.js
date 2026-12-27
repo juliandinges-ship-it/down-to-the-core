@@ -11,7 +11,6 @@ export function kit(ghost) {
   const G = collector(!!ghost), K = { G };
   K.box = (mat, w, h, d, x, y, z, c = 0.01, r = null) => G.box(mat, w, h, d, x, y, z, id, c, r);
   K.plate = (mat, zy, x, t) => G.extrude(mat, zy, () => x - t / 2, () => x + t / 2, SIDE);            // sheet standing across x, outline in z/y
-  K.wall = (mat, xy, z, t) => G.extrude(mat, xy, () => z - t / 2, () => z + t / 2, id);                // sheet standing across z, outline in x/y
   K.bolt = (x, y, z, s = 0.035) => ghost || G.cyl('steel', s, 0.02, x, y, z, id, 6);                  // head facing ±x
   K.boltZ = (x, y, z, s = 0.035) => ghost || G.cyl('steel', s, 0.02, x, y, z, id, 6, ALONG);
   K.boltY = (x, y, z, s = 0.035) => ghost || G.cyl('steel', s, 0.02, x, y, z, id, 6, UP);

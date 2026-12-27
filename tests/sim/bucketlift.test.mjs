@@ -2,7 +2,7 @@ import { check, done } from './_helpers.mjs';
 import { makeGenerator } from '../../src/world/generator.js';
 import { VoxelGrid } from '../../src/world/voxel.js';
 import { Builder } from '../../src/game/building.js';
-import { Game, newState, EIMER_CAP } from '../../src/game/game.js';
+import { Game, newState } from '../../src/game/game.js';
 import { PLACEABLES } from '../../src/data/catalog.js';
 // 0.5.95: Eimerzug – Handkurbel, 200-kg-Eimer am Seil, Schacht darunter, Kippen von Hand
 const gen = makeGenerator(7), g = new VoxelGrid(gen);
@@ -93,7 +93,7 @@ s.placed.splice(s.placed.indexOf(cart), 1);
 // pour into the bucket by hand (E)
 s.carry = { erde: 40 }; p.load = { erde: 180 };
 const rf = game.dispatch({ type: 'eimerFill', index: s.placed.indexOf(p) });
-check(rf.ok && Math.abs(rf.kg - 20) < 0.01 && Math.abs(Object.values(p.load).reduce((a, b) => a + b, 0) - EIMER_CAP) < 0.01 && Math.abs(s.carry.erde - 20) < 0.01, 'Einschütten füllt höchstens bis 200 kg (Rest bleibt in den Händen)');
+check(rf.ok && Math.abs(rf.kg - 20) < 0.01 && Math.abs(Object.values(p.load).reduce((a, b) => a + b, 0) - 200) < 0.01 && Math.abs(s.carry.erde - 20) < 0.01, 'Einschütten füllt höchstens bis 200 kg (Rest bleibt in den Händen)');
 // removing it with a load inside is refused, empty it is fine
 const ru = game.dispatch({ type: 'unplace', index: s.placed.indexOf(p) });
 check(!ru.ok && ru.reason === 'notEmpty', 'mit Last im Eimer lässt sich der Eimerzug nicht abbauen');

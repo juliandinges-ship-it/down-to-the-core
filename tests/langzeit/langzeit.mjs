@@ -41,7 +41,6 @@ const mkWorld = (g) => ({
 
 // ---------- Spielstand mit Startausstattung ----------
 let s = newState(WORLD, 'Langzeittest');
-s.tutorial.enabled = false;
 s.money = 150000;
 Object.assign(s.items, { trichter: 2, band: 700, strommast: 14, verteiler: 14, generator: 6, windrad: 2, solar: 6, akku: 2, tbm: 1, bagger: 1, srad_a: 1, leiter: 50, grubenlampe: 10, pumpe: 2, luefter: 2 });
 s.tools.push('presslufthammer', 'spitzhacke_plus'); s.tool = 'presslufthammer';

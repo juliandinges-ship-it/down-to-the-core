@@ -1,6 +1,6 @@
 // 0.5.292: bars (Barren) are kept in order on pallets. A pallet is a heap with pal = 1 and a yaw in s.heaps: { id, x, y, z, yaw, pal, load }.
 // By hand you stack bars on it; bars from a belt that ends over it are stacked too; everything else makes a loose heap. Pure logic.
-import { addHeap, heapKg, sumKg, onlyBars, PAL } from './haufen.js';
+import { heapKg, sumKg, onlyBars, PAL } from './haufen.js';
 export { PAL, onlyBars };
 const r3 = (v) => Math.round(v * 1000) / 1000;
 export const pallets = (s) => (s.heaps || []).filter((h) => h.pal);

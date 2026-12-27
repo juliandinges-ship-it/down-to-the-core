@@ -32,7 +32,7 @@ export class Input {
     this.bind = { ...DEFAULT_BINDINGS };
     try { Object.assign(this.bind, JSON.parse(localStorage.getItem(KEYS_STORE) || '{}')); } catch (e) { /* defaults */ }
     this.capture = null; // set by the settings menu while waiting for a key
-    this.plocked = false; this.padMode = false; this.onLockChange = null; this.blockGame = false;
+    this.plocked = false; this.padMode = false; this.onLockChange = null;
     this.padDown = new Set(); this.padHit = new Set(); this.lastPadT = 0; this.lastKbT = 0; this.padSprint = false;
     this.padBind = { ...PAD_DEFAULT }; this.settings = null; this.padCapture = null;
     try { Object.assign(this.padBind, JSON.parse(localStorage.getItem(PAD_STORE) || '{}')); } catch (e) { /* defaults */ }

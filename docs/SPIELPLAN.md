@@ -95,3 +95,14 @@ führen bis zum Kern. M1 enthält die Ziele bis „Förderschacht ansparen“; w
 - **M5 Kern:** Sohlen 10–11, Spielende, Statistik, Neustart-Bonus.
 - **M6 Release:** Hauptmenü, Tastenbelegung, Musik/Sound, Desktop-Build, Steam-Seite, Errungenschaften, Testrunde.
 - **Parallel:** Grafik (Gebäude, Maschinen via ChatGPT; am Ende Spielfigur), Fundstücke/Easter-Eggs nach M5.
+
+## 7. Ideenliste (frühe Sammlung)
+
+Stand früher als Liste im Programmcode, ohne Wirkung im Spiel; vieles davon ist längst eingebaut.
+
+- **Rohstoffe:** Erde, Lehm, Sand, Kies, Feldstein, Kalkstein, Sandstein, Schiefer, Granit, Basalt, Kohle, Kupfer, Eisen, Zinn, Zink, Blei, Nickel, Silber, Gold, Platin, Quarz, Amethyst, Topas, Smaragd, Saphir, Rubin, Diamant, Obsidian, Schwefel, Magma-Kristall, Mantelgestein, Kernmetall
+- **Werkzeuge:** Bloße Hände, Löffel, Kinderschaufel, Gartenschaufel, Große Schaufel, Spaten, Spitzhacke, Verbesserte Spitzhacke, Presslufthammer, Elektrische Bohrmaschine, Professioneller Bohrer, Industrieller Bohrer, Dynamit, Minibagger, Bagger, Tunnelbohrmaschine
+- **Transport:** Hände, Kleiner Eimer, Großer Eimer, Schubkarre, Größere Schubkarre, Elektrische Schubkarre, Motorisierter Dumper, Kleiner Radlader, Transport-LKW, Lore, Förderband, Lastenaufzug, Rohrtransport
+- **Fähigkeiten:** Kraft, Handabbau, Ausdauer, Ausdauerregeneration, Laufgeschwindigkeit, Sprintgeschwindigkeit, Tragfähigkeit, Grabungsgeschwindigkeit, Werkzeughandhabung, Sprungfähigkeit, Widerstandsfähigkeit, Handelsstufe, Reparaturgeschwindigkeit, Baugeschwindigkeit, Effizienz
+- **Maschinen:** Einfaches Sieb, Rüttelsieb, Sortiermaschine, Steinbrecher, Materialfilter, Schmelzofen, Förderband (offen/geschlossen/schräg), Verteiler, Zusammenführung, Annahme (Abwurfschacht), Lastenaufzug, Personenaufzug, Wasserpumpe, Belüftung, Solarmodul, Windkraftanlage, Kohlegenerator, Geothermiekraftwerk, Batterie, Akku
+- **Regionen (m Tiefe):** Oberboden 0–10, Lehmregion 10–35, Sand- und Kiesregion 35–80, Sedimentgestein 80–150, Kalksteinregion 150–250, Erzregion 250–450, Kristallregion 450–700, Tiefengestein 700–1000, Vulkanregion 1000–1400, Erdmantel 1400–2000, Äußerer Kernbereich 2000–2600, Innerer Erdkern 2600–3000

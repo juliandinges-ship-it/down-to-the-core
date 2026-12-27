@@ -17,7 +17,7 @@ import { ACHIEVEMENTS } from '../data/achievements.js';
 import { WERT, WERT_RATE, FINDS, FIND_RATE, RARITY, findById } from '../data/fundstuecke.js';
 import { Power, DEMAND, NODE_TYPES, sunAt, isBatt, storeCharge, takeCharge, trimCharge } from './power.js';
 import { BULK, LOGI, beltCapOf, BAGGER, RAEUMER, BECHER_PICK, OFEN, SMELT, BARS } from './logistics.js';
-import { RAIL, capOfCart, isTrack } from './rails.js';
+import { capOfCart, isTrack } from './rails.js';
 import { buildClash, MOVABLE, tooFarFull, onPoleOf } from './bauregeln.js';
 import { onRails, railObstacle } from './gleisabstand.js';
 import { dropPieceLoad, takeFromHeap, heapDominant, heapKg, settleHeaps, addHeap, spoilSpot } from './haufen.js';
@@ -32,7 +32,6 @@ export const SAVE_KEY = 'dttc_save_v1';
 // belts and tracks are stocked and paid by the metre (curves come out of the track stock)
 const r1 = (v) => Math.round(v * 10) / 10;
 // a belt takes a heap of up to 3× its running load (at least 60 kg) when you shovel or dig onto it
-export const EIMER_CAP = 200; // bucket hoist: kg per trip
 export const beltHeap = (p) => Math.max(60, beltCapOf(p) * 3);
 export const stockOf = (t) => (t === 'gleis_kurve' ? 'gleis' : t);
 export function unitsOf(p) {
@@ -53,7 +52,7 @@ export function newState(seed, name) {
     skills: { kraft: 0, ausdauer: 0, tragkraft: 0, laufen: 0, handel: 0, grabtempo: 0, zaehigkeit: 0, erzgespuer: 0, technik: 0, geologe: 0 },
     carry: {}, stamina: 100, health: 100,
     digs: [], shafts: [], stats: { dugKg: 0, soldKg: 0, earned: 0, maxDepth: 0, beltPit: 0, beltKg: 0 },
-    tutorial: { enabled: true, step: 0 }, goal: 0, goalVer: 8, bore: { stage: 0, stock: {} }, big: { offers: [], job: null, next: 0, done: 0 }, mech: 0, run: newRun(), earnDays: [], earnBase: null, soldDays: [], soldBase: null, matNow: {}, matDays: [], goalDone: [], heads: 1, coalKg: 0,
+    goal: 0, goalVer: 8, bore: { stage: 0, stock: {} }, big: { offers: [], job: null, next: 0, done: 0 }, mech: 0, run: newRun(), earnDays: [], earnBase: null, soldDays: [], soldBase: null, matNow: {}, matDays: [], goalDone: [], heads: 1, coalKg: 0,
     pos: null, yaw: 0, created: Date.now(),
     meta: { shards: 0, runs: 1, perks: {}, best: { depth: 0, earned: 0 }, ach: {}, finds: {}, wert: {} },   // survives a restart with bonus
     bays: {}, bayMats: [...BAY_START], orders: [], orderDay: 0, nextOrder: 1, known: {},   // known: building pieces ever owned
@@ -81,7 +80,6 @@ export function prestigeState(old, draft = prestigeDraft(old)) {
   const n = newState((Math.random() * 2 ** 31) >>> 0, old.name);
   n.meta = { cond: [...(draft.cond || [])], shards: draft.shards, runs: draft.runs, perks: { ...draft.perks }, best: draft.best, ach: { ...(draft.ach || old.meta?.ach || {}) }, finds: JSON.parse(JSON.stringify(draft.finds || old.meta?.finds || {})), wert: { ...(draft.wert || old.meta?.wert || {}) } };
   applyPerks(n);
-  n.tutorial.enabled = false;
   return n;
 }
 export function applyPerks(n) {
@@ -222,7 +220,7 @@ export class Game {
     const at = slotOfCont(s, h.uid); if (at < 0 || ok(h)) return false;
     for (let k = 1; k < SLOTS; k++) {
       const q = s.slots[(at + k) % SLOTS], c = q && q.c !== undefined ? s.conts.find((x) => x.uid === q.c) : null;
-      if (c && c.where === 'belt' && ok(c)) { h.where = 'belt'; c.where = 'hand'; s.held = c.uid; this.emit({ type: 'bucketTurned', uid: c.uid }); return true; }
+      if (c && c.where === 'belt' && ok(c)) { h.where = 'belt'; c.where = 'hand'; s.held = c.uid; return true; }
     }
     return false;
   }
@@ -322,11 +320,9 @@ export class Game {
     s.stamina = Math.max(0, s.stamina - cost);
     this.digCooldown = this.strikeTime(this.digInterval(t) * LOOSE.scoopInterval, cost, tired);
     const res = { ok: true, heap: true, tired, mat, kg: got.kg, x: h.x, y: h.y, z: h.z, into: tg.c ? tg.c.uid : null };
-    this.emit({ type: 'heapTaken', ...res });
     return res;
   }
   // legacy helpers used by HUD
-  container() { const h = this.held(); return h ? CONTAINERS.find((x) => x.id === h.id) : CONTAINERS[0]; }
   carried() { return this.loadOf(this.s.carry); }
   capacity() { return this.handsCap(); }
   maxStamina() { return 100 + 15 * this.sk('ausdauer'); }
@@ -590,17 +586,6 @@ export class Game {
     }
     return on;
   }
-  // links between nodes (for drawing cables): [a, b, powered]
-  powerLinks() {
-    const nodes = this.s.placed.filter((p) => NODE_TYPES.has(p.t)), on = this.powerNodes(), out = [];
-    for (let i = 0; i < nodes.length; i++) {
-      // each node links to its nearest neighbour(s) in range – keeps the cable picture tidy
-      let best = null, bd = 30.01;
-      for (let j = 0; j < nodes.length; j++) { if (i === j) continue; const d = Math.hypot(nodes[i].x - nodes[j].x, nodes[i].y - nodes[j].y, nodes[i].z - nodes[j].z); if (d < bd && (nodes[j].t !== 'verteiler' || j < i)) { bd = d; best = nodes[j]; } }
-      if (best) out.push([nodes[i], best, on.has(nodes[i]) && on.has(best)]);
-    }
-    return out;
-  }
   // ---- power grid (kW) ----
   powerTick(dt) {
     this.power.tick(dt);
@@ -612,15 +597,6 @@ export class Game {
   }
   powerUse(key, x, y, z, kw) { return this.power.use(key, x, y, z, kw); }
   powerGridAt(x, y, z) { return this.power.gridAt(x, y, z); }
-  // legacy: generator that powers a tool at this position (or null): a live node within 30 m
-  powerSource(x, y, z) {
-    const on = this.powerNodes();
-    if (![...on].some((n) => Math.hypot(n.x - x, n.y - y, n.z - z) <= 30)) return null;
-    let g = null;
-    for (const n of on) if (n.t === 'generator' && (!g || n.fuel > g.fuel)) g = n;
-    return g;
-  }
-  propertyLevel() { return ['grund3', 'grund2', 'grund1'].reduce((lv, g, i) => lv || (this.s.gear.includes(g) ? 3 - i : 0), 0); }
   // lift drive level 0..3 → speed (m/s) and cable length (m)
   liftLevel() { const lv = ['winde4', 'winde3', 'winde2'].find((g) => this.s.gear.includes(g)); return lv ? { winde2: 1, winde3: 2, winde4: 3 }[lv] : 0; }
   beltLevel() { const lv = ['band4', 'band3', 'band2'].find((g) => this.s.gear.includes(g)); return lv ? { band2: 1, band3: 2, band4: 3 }[lv] : 0; }
@@ -800,9 +776,8 @@ export class Game {
         if (this.world.depthAt) s.stats.maxDepth = Math.max(s.stats.maxDepth || 0, r3(this.world.depthAt(x, y, z)));
         s.stats.minY = Math.min(s.stats.minY ?? 1e9, r3(y - R * 0.6));
         this.digCooldown = this.strikeTime(this.digInterval(t), t.stamina, tired);
-        this.tutorialCheck();
+        this.goalCheck();
         const res = { ok: true, tired, mat, kg, x, y, z, into: tg && tg.c ? tg.c.uid : null, loose: loosen, heapId, spoil };
-        this.emit({ type: 'dug', ...res });
         return res;
       }
       case 'sell': {
@@ -814,7 +789,7 @@ export class Game {
         s.money = Math.round((s.money + total) * 100) / 100;
         for (const L of loads) for (const m in L) delete L[m];
         s.stats.soldKg = r3(s.stats.soldKg + kg); s.stats.earned = Math.round((s.stats.earned + total) * 100) / 100;
-        this.tutorialCheck();
+        this.goalCheck();
         this.emit({ type: 'sold', total, kg });
         return { ok: true, total, kg };
       }
@@ -845,7 +820,7 @@ export class Game {
           s.conts.push(c); if (!s.held && !out) s.held = c.uid;
         }
         syncSlots(s);
-        this.tutorialCheck();
+        this.goalCheck();
         this.emit({ type: 'bought', id: it.id });
         return { ok: true, swapped, chest, belt };
       }
@@ -909,14 +884,14 @@ export class Game {
       case 'dropCont': {
         const h = this.held(); if (!h) return this.fail('invalid');
         Object.assign(h, { where: 'world', x: r3(cmd.x), y: r3(cmd.y), z: r3(cmd.z), yaw: r3(cmd.yaw || 0) });
-        s.held = null; syncSlots(s); this.emit({ type: 'contDropped', uid: h.uid }); return { ok: true };
+        s.held = null; syncSlots(s); return { ok: true };
       }
       case 'takeCont': {
         const c = s.conts.find((x) => x.uid === cmd.uid && x.where === 'world'); if (!c) return this.fail('invalid');
         const h = this.held();
         if (isBucket(h) && slotOfCont(s, h.uid) >= 0) h.where = 'belt';   // it has its place: it stays with you
         else if (h) Object.assign(h, { where: 'world', x: r3(cmd.drop.x), y: r3(cmd.drop.y), z: r3(cmd.drop.z), yaw: r3(cmd.drop.yaw || 0) });
-        c.where = 'hand'; s.held = c.uid; syncSlots(s); this.emit({ type: 'contTaken', uid: c.uid }); return { ok: true };
+        c.where = 'hand'; s.held = c.uid; syncSlots(s); return { ok: true };
       }
       case 'placeMany': {
         // a whole route (tracks / belts): buy what is missing, then place piece by piece
@@ -1157,7 +1132,6 @@ export class Game {
         const amt = Math.min(have, target.room);
         for (const m in p.load) { const part = p.load[m] * amt / have; target.load[m] = r3((target.load[m] || 0) + part); p.load[m] = r3(p.load[m] - part); }
         for (const m in p.load) if (p.load[m] <= 0.001) delete p.load[m];
-        this.emit({ type: 'tipped', kg: amt, into: target.into });
         return { ok: true, kg: amt, into: target.into };
       }
       case 'hopperGate': {
@@ -1242,7 +1216,7 @@ export class Game {
         if (q.t) { s.tool = s.tool === q.t && !cmd.keep ? 'haende' : q.t; this.emit({ type: 'equip', id: s.tool }); return { ok: true, id: s.tool }; }
         const h = this.held(), c = s.conts.find((x) => x.uid === q.c);
         if (h && !isBucket(h)) return this.fail('barrowFirst');
-        if (h === c) { c.where = 'belt'; s.held = null; return { ok: true, stowed: true }; }
+        if (h === c) { c.where = 'belt'; s.held = null; return { ok: true }; }
         if (h) { if (slotOfCont(s, h.uid) < 0) return this.fail('handFull'); h.where = 'belt'; }
         c.where = 'hand'; s.held = c.uid; return { ok: true };
       }
@@ -1377,15 +1351,5 @@ export class Game {
       for (const id in g.gift || {}) { s.items[id] = r1((s.items[id] || 0) + g.gift[id]); if (!s.known) s.known = {}; s.known[id] = 1; } // (metres of belt as a present)
       this.emit({ type: 'goal', goal: g, next: GOALS[s.goal] || null });
     }
-  }
-  tutorialCheck() {
-    this.goalCheck();
-    const t = this.s.tutorial, s = this.s;
-    const before = t.step;
-    if (t.step === 0 && s.stats.dugKg >= 0.5) t.step = 1;
-    if (t.step === 1 && s.stats.soldKg > 0) t.step = 2;
-    if (t.step === 2 && s.tools.length > 1) t.step = 3;
-    if (t.step === 3 && (s.containers.length > 1 || s.skills.tragkraft > 0)) t.step = 4;
-    if (t.step !== before) this.emit({ type: 'tutorial', step: t.step });
   }
 }

@@ -14,7 +14,6 @@ export const POWER = {
   battCap: 3600,      // kWs per small battery (= 1 kWh)
   battRate: 25,       // kW a small battery can give or take
   coalPerKWs: 0.01 / 15, // kg coal per kWs (full generator: 0.01 kg/s → 50 kg ≈ 83 min)
-  geoDepth: 1000,     // geothermal plant only works this deep
 };
 // the batteries: cap = kWs they store, rate = kW they give or take (0.5.300: big lead battery, a night for the SR 100)
 export const BATT = { akku: { cap: POWER.battCap, rate: POWER.battRate }, bleispeicher: { cap: 36000, rate: 60 } };
@@ -40,7 +39,6 @@ export const sunAngle = (minute) => {
 export const sunAt = (minute) => Math.max(0, Math.sin(sunAngle(minute)));
 
 const r3 = (v) => Math.round(v * 1000) / 1000;
-const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 // wind strength 0..1, changes slowly; now and then a calm
 export function windAt(t) {

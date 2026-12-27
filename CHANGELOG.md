@@ -27,6 +27,13 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.308 – Aufgeräumt: überflüssiger Code entfernt
+- Am Spiel ändert sich nichts. Entfernt: 31 Funktionen, 287 Zeilen (netto), 25 ungenutzte Einfuhren und 25 ungenutzte Texte (deutsch und englisch)
+- Darunter: das alte Klettern (seit 0.5.229 klettert man mit E), das alte Tutorial, der alte Gleisplaner, alte Modelle für Generator, Windrad und Akku hinter dem neuen Aussehen, Meldungen ohne Empfänger, Baukasten-Bäume und -Felsen, die nicht mehr geladen werden
+- Baumodus Becherwerk: eine Prüfung, deren Ergebnis sofort überschrieben wurde, entfällt
+- Die alte Ideenliste steht jetzt in docs/SPIELPLAN.md statt im Programmcode
+- Neuer Test „aufgeraeumt“: meldet Einfuhren, Funktionen und Texte, die niemand mehr benutzt
+
 ### 0.5.307 – Flüssiger: Bänder, Schatten, Graben
 - **Bänder:** Brocken und Querrippen auf vollen Bändern brauchen rund 40 % weniger Rechenzeit. Das Bild ist dasselbe.
 - **Schatten:** Solange du dich nicht schnell umdrehst, wird je Bild nur ein Teil der Schatten neu gezeichnet. Das spart rund 50 Zeichenaufrufe, im neuen Spiel fast ein Fünftel.

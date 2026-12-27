@@ -17,8 +17,8 @@ check(GOALS.every((g) => g.check(s0) === false), 'auf einem leeren Spielstand is
 // Spielverlauf bis zum Band
 const s = newState(1), g = new Game(s, { insideProperty: () => true, materialAt: () => 'erde', dig: () => true, depthAt: () => 1 });
 const ev = []; g.on((e) => { if (e.type === 'goal') ev.push(e.goal.id); }); s.minute = 10 * 60;
-const hit = () => { g.digCooldown = 0; s.stamina = 100; g.dispatch({ type: 'dig', x: 0, y: -1, z: 0 }); g.tutorialCheck(); };
-const act = (cmd) => { const q = g.dispatch(cmd); g.tutorialCheck(); return q; };
+const hit = () => { g.digCooldown = 0; s.stamina = 100; g.dispatch({ type: 'dig', x: 0, y: -1, z: 0 }); g.goalCheck(); };
+const act = (cmd) => { const q = g.dispatch(cmd); g.goalCheck(); return q; };
 hit(); check(s.goal === 0 && s.money === 0, 'ein Schlag reicht noch nicht');
 hit(); check(ev[0] === 'dig2' && s.money === 2, 'zweiter Schlag: +2 €');
 act({ type: 'sell' }); check(ev.includes('sell1') && s.money >= 5, 'erste Ladung verkauft: +3 €');
@@ -26,11 +26,11 @@ check(act({ type: 'buyContainer', id: 'eimer_klein' }).ok && ev.includes('upgrad
 check(s.money >= 5, 'danach reicht es sofort für die Fähigkeit Kraft (' + s.money.toFixed(2) + ' €)');
 check(act({ type: 'buySkill', id: 'kraft' }).ok && ev.includes('skill1'), 'Fähigkeit gelernt: +5 €');
 s.money = 500; act({ type: 'buyContainer', id: 'eimer_gross' }); act({ type: 'buyTool', id: 'gartenschaufel' }); check(ev.includes('bucket2') && ev.includes('trowel'), 'großer Eimer und Gartenschaufel zählen');
-s.stats.soldKg = 200; g.tutorialCheck(); check(ev.at(-1) === 'sold200', '200 kg zählen, 500 kg kommt danach'); s.stats.soldKg = 500; g.tutorialCheck(); act({ type: 'buyContainer', id: 'schubkarre' }); check(ev.includes('sold200') && ev.includes('barrow') && !ev.includes('build1'), '200 kg und Schubkarre zählen, Baumodus noch offen');
-s.stats.build = 1; g.tutorialCheck(); check(ev.at(-1) === 'build1', 'Baumodus geöffnet');
-s.placed.push({ t: 'band', x: 5, y: 0, z: 0, len: 14 }); s.stats.pitKg = 12; g.tutorialCheck(); check(!ev.includes('belt'), 'loses Band und ein Eimer in der Annahme reichen nicht');
-let m0 = s.money; s.stats.beltPit = 1; s.stats.beltKg = 30; g.tutorialCheck(); check(ev.includes('belt') && !ev.includes('belt1000') && Math.abs(s.money - m0 - 200) < 1e-6, 'das Band liefert: +200 €');
-m0 = s.money; s.stats.beltKg = 1000; g.tutorialCheck(); check(ev.includes('belt1000') && Math.abs(s.money - m0 - 300) < 1e-6, '1.000 kg über das Band: +300 €');
+s.stats.soldKg = 200; g.goalCheck(); check(ev.at(-1) === 'sold200', '200 kg zählen, 500 kg kommt danach'); s.stats.soldKg = 500; g.goalCheck(); act({ type: 'buyContainer', id: 'schubkarre' }); check(ev.includes('sold200') && ev.includes('barrow') && !ev.includes('build1'), '200 kg und Schubkarre zählen, Baumodus noch offen');
+s.stats.build = 1; g.goalCheck(); check(ev.at(-1) === 'build1', 'Baumodus geöffnet');
+s.placed.push({ t: 'band', x: 5, y: 0, z: 0, len: 14 }); s.stats.pitKg = 12; g.goalCheck(); check(!ev.includes('belt'), 'loses Band und ein Eimer in der Annahme reichen nicht');
+let m0 = s.money; s.stats.beltPit = 1; s.stats.beltKg = 30; g.goalCheck(); check(ev.includes('belt') && !ev.includes('belt1000') && Math.abs(s.money - m0 - 200) < 1e-6, 'das Band liefert: +200 €');
+m0 = s.money; s.stats.beltKg = 1000; g.goalCheck(); check(ev.includes('belt1000') && Math.abs(s.money - m0 - 300) < 1e-6, '1.000 kg über das Band: +300 €');
 // wer die Schubkarre auslässt und gleich ein Band baut, bleibt nicht hängen
 check(G('barrow').check({ conts: [], stats: { beltPit: 1 } }) && G('bucket2').check({ conts: [], stats: { beltPit: 1 } }), 'mit fertigem Band sind Eimer und Schubkarre kein Muss mehr');
 check(['spitzhacke', 'spitzhacke_plus'].every((id) => G('pick').check({ tools: [id] })) && ['presslufthammer', 'bohrmaschine', 'thermobohrer'].every((id) => G('hammer').check({ tools: [id] })), 'besseres Werkzeug zählt mit');

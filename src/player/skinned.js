@@ -3,7 +3,6 @@
 import { M } from '../render/materials.js';
 import { buildTool, buildBucket, setBucketFill, attachPlayerBarrow, setBarrowFill } from '../render/models.js';
 import { CONTAINERS } from '../data/catalog.js';
-import { sphere, box } from '../render/geo.js';
 
 // ---- workwear painted onto the body (bind-pose masks, glTF space: y up, height ~1.81 m) ----
 export class WorkwearPlugin extends BABYLON.MaterialPluginBase {
@@ -101,7 +100,6 @@ export class SkinnedRig {
     a.start(loop, speed, a.from, a.to, false);
     this.cur = a; this.curName = name;
   }
-  duration(name) { const a = this.anims[name]; if (!a) return 1; const fps = a.targetedAnimations[0]?.animation.framePerSecond || 30; return (a.to - a.from) / fps; }
 
   setTool(id) {
     if (this.toolId === id) return;
@@ -128,7 +126,6 @@ export class SkinnedRig {
   startDig(dur) { this.digUntil = performance.now() / 1000 + dur + 0.35; this.digT = 0; }
 
   animate(s) {
-    const { dt } = s;
     const barrow = this.bucket && this.bucket.barrow;
     let name = 'Idle_Loop', loop = true, speed = 1;
     const now = performance.now() / 1000;
@@ -163,7 +160,7 @@ export class SkinnedRig {
     this.root.computeWorldMatrix(true);
     for (const k of ['hand_r', 'lowerarm_r', 'hand_l', 'Head']) { const nn = this.n.get(k); if (nn) nn.computeWorldMatrix(true); }
     // held items follow the hands (orientation from the forearm, independent of bone axes)
-    const n = this.n, t = this.tmp;
+    const n = this.n;
     const handR = n.get('hand_r'), armR = n.get('lowerarm_r'), handL = n.get('hand_l'), head = n.get('Head');
     const yaw = this.root.rotation.y, fx = Math.sin(yaw), fz = Math.cos(yaw);
     if (handR && armR) {

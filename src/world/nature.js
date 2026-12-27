@@ -2,7 +2,7 @@
 import { blob, cyl, addCaster } from '../render/geo.js';
 import { M, pbr, canvasTexture } from '../render/materials.js';
 import * as T from '../render/textures.js';
-import { LAYOUT, REGION } from './generator.js';
+import { LAYOUT } from './generator.js';
 import { makeNoise } from '../core/noise.js';
 import { grade } from '../render/grade.js';
 import { LampLightPlugin } from './terrain.js';
@@ -38,32 +38,19 @@ class WindPlugin extends BABYLON.MaterialPluginBase {
   }
 }
 
-// Quaternius Stylized Nature MegaKit (CC0). Each model is merged into one multi-material mesh for instancing.
-export const NATURE_MODELS = ['CommonTree_1', 'CommonTree_2', 'CommonTree_3', 'CommonTree_4', 'CommonTree_5', 'Pine_1', 'Pine_2', 'Pine_3', 'Pine_4', 'Pine_5',
-  'Bush_Common', 'Bush_Common_Flowers', 'Rock_Medium_1', 'Rock_Medium_2', 'Rock_Medium_3', 'Flower_3_Group', 'Flower_4_Group', 'Fern_1', 'Plant_1', 'Plant_7'];
-// 0.5.306: only the fern is still taken from the kit – trees, bushes and rocks have photo textures of their own since long. The other files are no longer loaded.
-export async function loadNatureModels(scene, names = ['Fern_1']) {
-  const out = {};
-  await Promise.all(names.map(async (name) => {
-    const res = await BABYLON.SceneLoader.ImportMeshAsync('', 'assets/nature/', name + '.gltf', scene);
-    const parts = res.meshes.filter((x) => x.getTotalVertices && x.getTotalVertices() > 0);
-    for (const x of parts) x.computeWorldMatrix(true);
-    const merged = BABYLON.Mesh.MergeMeshes(parts, true, true, undefined, false, true);
-    res.meshes[0].dispose();
-    merged.name = 'nat_' + name; merged.isVisible = false; merged.isPickable = false; merged.receiveShadows = true;
-    const mats = merged.material && merged.material.subMaterials ? merged.material.subMaterials : [merged.material];
-    for (const mm of mats) if (mm) {
-      mm.maxSimultaneousLights = 8; mm.backFaceCulling = false; mm.metallic = 0; mm.roughness = 0.92;
-      // realistic palette: muted greens, greyer bark/rock (the kit is very saturated / comic-like)
-      const n = mm.name || '';
-      if (/Bark/.test(n)) grade(mm, 0.45, [0.78, 0.74, 0.7]);
-      else if (/Rock/.test(n)) grade(mm, 0.35, [0.92, 0.9, 0.86]);
-      else if (/Flower/.test(n)) grade(mm, 0.7, [0.9, 0.9, 0.88]);
-      else grade(mm, 0.55, [0.78, 0.86, 0.66]);
-    }
-    out[name] = merged;
-  }));
-  return out;
+// The fern of the Quaternius Stylized Nature MegaKit (CC0), merged into one multi-material mesh. (Trees, bushes and rocks have photo textures of their own.)
+export async function loadFern(scene) {
+  const res = await BABYLON.SceneLoader.ImportMeshAsync('', 'assets/nature/', 'Fern_1.gltf', scene);
+  const parts = res.meshes.filter((x) => x.getTotalVertices && x.getTotalVertices() > 0);
+  for (const x of parts) x.computeWorldMatrix(true);
+  const fern = BABYLON.Mesh.MergeMeshes(parts, true, true, undefined, false, true);
+  res.meshes[0].dispose();
+  fern.name = 'nat_Fern_1'; fern.isVisible = false; fern.isPickable = false; fern.receiveShadows = true;
+  for (const mm of fern.material && fern.material.subMaterials ? fern.material.subMaterials : [fern.material]) if (mm) {
+    mm.maxSimultaneousLights = 8; mm.backFaceCulling = false; mm.metallic = 0; mm.roughness = 0.92;
+    grade(mm, 0.55, [0.78, 0.86, 0.66]); // muted green (the kit is very saturated / comic-like)
+  }
+  return fern;
 }
 
 // weathered boulder: layers, cracks and fine bumps instead of a few flat faces (0.5.268)
@@ -78,7 +65,7 @@ function roughen(r, N, i) {
   BABYLON.VertexData.ComputeNormals(p, r.getIndices(), n); r.setVerticesData('position', p); r.setVerticesData('normal', n);
 }
 // buildingColliders: where the buildings stood until 0.5.288 (decides where plants grow, so that they stay in place); now = the buildings as they stand today (0.5.289)
-export function buildNature(scene, gen, allColliders, buildingColliders, quality, models, terrainMat = null, grid = null, now = buildingColliders) {
+export function buildNature(scene, gen, allColliders, buildingColliders, quality, fernSrc, terrainMat = null, grid = null, now = buildingColliders) {
   now = now.filter((c) => c.minX !== undefined);
   const onSite = (x, z, pad = 2.5) => gen.pathDist(x, z) < 1.4 || now.some((c) => x > c.minX - pad && x < c.maxX + pad && z > c.minZ - pad && z < c.maxZ + pad);
   const colliders = { push: (c) => { if (!onSite(c.x, c.z)) allColliders.push(c); } };
@@ -163,7 +150,7 @@ export function buildNature(scene, gen, allColliders, buildingColliders, quality
     crown.addLODLevel(650, null); trunk.addLODLevel(650, null);
     return { trunk, crown, r: 0.3 };
   };
-  let decid, conif, photo = null;
+  let photo = null;
   // Deciduous trees: own geometry with photo leaves/bark (assets/trees). Falls back to the kit/procedural trees on error.
   try {
     const tm = loadTreeMaterials(scene);
@@ -174,16 +161,11 @@ export function buildNature(scene, gen, allColliders, buildingColliders, quality
     const bushes = [1, 2, 3].map((i) => { const b = buildPhotoBush(scene, tm, i, low ? 0.45 : detail, Q.bush); if (quality === 'ultra') addCaster(b); return b; });
     photo = { list, bushes, mats: tm };
   } catch (e) { console.warn('photo trees failed, using fallback', e); photo = null; }
-  if (!photo || !terrainMat) models = models && NATURE_MODELS.every((n) => models[n]) ? models : null; // without the photo trees: the painted ones
-  if (models) {
-    const tpl = (n, r) => { const mm = models[n]; mm.addLODLevel(380, null); addCaster(mm); return { trunk: mm, crown: null, r }; };
-    decid = photo ? photo.list : [1, 2, 3, 4, 5].map((i) => tpl('CommonTree_' + i, 0.35));
-    conif = photo ? [] : [1, 2, 3, 4, 5].map((i) => tpl('Pine_' + i, 0.3));
-  } else {
+  if (!photo) {   // without the photo trees: the painted ones
     templates.push(mkDeciduous(0, '#4d7a2c'), mkDeciduous(1, '#5f8a35'), mkDeciduous(2, '#3f6b2a'), mkConifer(0), mkConifer(1));
     for (const t of templates) { t.trunk.isVisible = false; t.crown.isVisible = false; t.trunk.receiveShadows = t.crown.receiveShadows = true; addCaster(t.trunk); addCaster(t.crown); }
-    decid = photo ? photo.list : templates.slice(0, 3); conif = templates.slice(3);
   }
+  const decid = photo ? photo.list : templates.slice(0, 3), conif = templates.slice(3);
 
   // stones and trunks far outside the shadow range are drawn from a copy that is not put into the shadow map (0.5.255)
   const quiet = new Map();
@@ -202,7 +184,7 @@ export function buildNature(scene, gen, allColliders, buildingColliders, quality
     if (y > 160 || slope(x, z) > 0.75) continue;
     const conifer = photo ? false : (y > 25 || forest > 0.62 ? rnd() < 0.75 : rnd() < 0.2);
     const t = conifer ? conif[Math.floor(rnd() * conif.length)] : decid[Math.floor(rnd() * decid.length)];
-    const s = (photo && !conifer ? (0.95 + rnd() * 0.55) * LAND.treeK : (models ? 0.8 : 0.75) + rnd() * 0.6), ry = rnd() * 6.28;
+    const s = (photo && !conifer ? (0.95 + rnd() * 0.55) * LAND.treeK : 0.75 + rnd() * 0.6), ry = rnd() * 6.28;
     if (t.far) {
       // photo trees: full crown within ~150 m of the valley, light crown version further out
       putThin(dv < 150 ? t.trunk : noShadow(t.trunk), x, y - 0.1, z, s, s, s, ry);
@@ -213,19 +195,14 @@ export function buildNature(scene, gen, allColliders, buildingColliders, quality
     const tr = t.trunk.createInstance('trunk'); tr.position.set(x, y - 0.1, z); tr.scaling.setAll(s); tr.rotation.y = ry;
     let cr = tr;
     if (t.crown) { cr = t.crown.createInstance('crown'); cr.position.set(x, y - 0.1, z); cr.scaling.setAll(s); cr.rotation.y = ry; tr.freezeWorldMatrix(); }
-    sway.push({ m: cr, ph: rnd() * 10, a: models ? (conifer ? 0.006 : 0.009) : (conifer ? 0.008 : 0.014) });
+    sway.push({ m: cr, ph: rnd() * 10, a: conifer ? 0.008 : 0.014 });
     colliders.push({ x, z, r: t.r * s, minY: y - 0.5, maxY: y + 8 });
     count++;
   }
 
   // ---------- rocks & bushes ----------
-  let rockSrc, bushSrc, rockK = 1, bushK = 1, bushLift = 0.15;
-  if (models) {
-    if (!terrainMat) rockSrc = [1, 2, 3].map((i) => { const r = models['Rock_Medium_' + i]; if (quality === 'ultra') if (quality === 'ultra') addCaster(r); r.addLODLevel(400, null); return r; });
-    if (!photo) bushSrc = ['Bush_Common', 'Bush_Common_Flowers'].map((n) => { const b = models[n]; if (quality === 'ultra') addCaster(b); b.addLODLevel(180, null); return b; });
-    rockK = 0.62; bushK = 0.75; bushLift = 0;
-  }
-  if (photo) { bushSrc = [...photo.bushes, photo.bushes[0]]; bushK = 1; bushLift = 0; }
+  let rockSrc, bushSrc;
+  if (photo) bushSrc = [...photo.bushes, photo.bushes[0]];
   if (terrainMat) {
     // rocks with the same photo rock texture as the ground (triplanar terrain material, rock layer only)
     // three shapes, each in three levels of detail: around the valley, on the hills, far out
@@ -235,12 +212,8 @@ export function buildNature(scene, gen, allColliders, buildingColliders, quality
       r.material = terrainMat; r.isVisible = false; r.isPickable = false; r.receiveShadows = true; r.hasVertexAlpha = false;
       if (lv < 2) addCaster(r); r.addLODLevel(400, null); return r;
     });
-    rockK = 1;
-  }
-  if (!models) {
-  if (!terrainMat) rockSrc = [0, 1, 2].map((i) => { const r = blob('rockSrc' + i, 1, N, 50 + i * 7, 0.9, { sub: 3, squashY: 0.65, flatBottom: -0.2, freq: 1.3 }); r.material = m.rock; r.isVisible = false; addCaster(r); return r; });
+  } else rockSrc = [0, 1, 2].map((i) => { const r = blob('rockSrc' + i, 1, N, 50 + i * 7, 0.9, { sub: 3, squashY: 0.65, flatBottom: -0.2, freq: 1.3 }); r.material = m.rock; r.isVisible = false; addCaster(r); return r; });
   if (!photo) bushSrc = [0, 1].map((i) => { const b = blob('bushSrc' + i, 0.8, N, 90 + i * 5, 0.7, { sub: 2, squashY: 0.75, colorFn: leafCol(i ? '#4a7530' : '#567f2e') }); b.material = m.leaves; b.isVisible = false; addCaster(b); return b; });
-  }
   for (let i = 0; i < Q.tries; i++) {
     const x = (rnd() - 0.5) * 420, z = (rnd() - 0.5) * 420;
     if (i % 3 && N.fbm2(x * 0.035 + 31, z * 0.035, 3) < 0.5) continue; // (in groups, not evenly spread)
@@ -249,38 +222,35 @@ export function buildNature(scene, gen, allColliders, buildingColliders, quality
     const y = gen.height(x, z);
     if (rnd() < 0.45) {
       if (dv < 30 && rnd() < 0.7) continue;
-      const s = (dv > 60 ? 0.6 + rnd() * 2.2 + (rnd() < LAND.crag ? 2 + rnd() * 4 : 0) : 0.25 + rnd() * 0.7) * rockK;
+      const s = (dv > 60 ? 0.6 + rnd() * 2.2 + (rnd() < LAND.crag ? 2 + rnd() * 4 : 0) : 0.25 + rnd() * 0.7);
       if (terrainMat) putThin(dv < (low ? 45 : 130) ? rockSrc[i % 3 + (dv < 75 ? 0 : 3)] : rockSrc[i % 3 + (s > 3 && dv < 190 ? 3 : 6)], x, y - s * 0.15, z, s, s * (0.7 + rnd() * 0.5), s * (0.8 + rnd() * 0.4), rnd() * 6.28);
       else { const r = rockSrc[i % 3].createInstance('rock'); r.position.set(x, y - s * 0.15, z); r.scaling.set(s, s * (0.7 + rnd() * 0.5), s * (0.8 + rnd() * 0.4)); r.rotation.y = rnd() * 6.28; r.freezeWorldMatrix(); }
-      if (s > 0.5 * rockK) colliders.push({ x, z, r: s * 0.8 / rockK, minY: y - 0.5, maxY: y + Math.max(1.7, s * 1.2) });
+      if (s > 0.5) colliders.push({ x, z, r: s * 0.8, minY: y - 0.5, maxY: y + Math.max(1.7, s * 1.2) });
     } else {
       if (dv < 26) continue;
-      const s = (0.6 + rnd() * 0.9) * bushK;
+      const s = 0.6 + rnd() * 0.9;
       if (photo) putThin(bushSrc[i % bushSrc.length], x, y, z, s, s * (0.8 + rnd() * 0.4), s, rnd() * 6.28);
-      else { const b = bushSrc[i % bushSrc.length].createInstance('bush'); b.position.set(x, y + bushLift * s, z); b.scaling.setAll(s); b.rotation.y = rnd() * 6.28; b.freezeWorldMatrix(); }
+      else { const b = bushSrc[i % bushSrc.length].createInstance('bush'); b.position.set(x, y + 0.15 * s, z); b.scaling.setAll(s); b.rotation.y = rnd() * 6.28; b.freezeWorldMatrix(); }
     }
   }
 
-  // ---------- small plants: flowers, ferns, leafy plants (no shadows, close range) ----------
-  if (models) {
-    const plants = photo ? [['Fern_1', 0.11]] : [['Flower_3_Group', 0.28], ['Flower_4_Group', 0.28], ['Fern_1', 0.11], ['Plant_1', 0.55], ['Plant_7', 0.5]];
-    if (!photo) for (const [n] of plants) models[n].addLODLevel(80, null);
+  // ---------- ferns (no shadows, close range) ----------
+  if (fernSrc && photo) {
     let placed = 0;
     for (let i = 0; i < 4000 && placed < 380; i++) {
       const x = 6 + (rnd() - 0.5) * 220, z = -2 + (rnd() - 0.5) * 220;
       if (blocked(x, z, -0.5) || gen.insideProperty(x, z, -1)) continue;
       if (N.fbm2(x * 0.06 + 7, z * 0.06, 2) < 0.48) continue;
       const y = gen.height(x, z); if (slope(x, z) > 0.6) continue;
-      const [n, k] = plants[Math.floor(rnd() * plants.length)];
-      const sc = k * (0.75 + rnd() * 0.6);
-      if (photo) putThin(models[n], x, y - 0.02, z, sc, sc, sc, rnd() * 6.28);
-      else { const p = models[n].createInstance('plant'); p.position.set(x, y - 0.02, z); p.scaling.setAll(sc); p.rotation.y = rnd() * 6.28; p.freezeWorldMatrix(); }
+      rnd(); // (once chose between several plants; kept, so that every fern stays where it was)
+      const sc = 0.11 * (0.75 + rnd() * 0.6);
+      putThin(fernSrc, x, y - 0.02, z, sc, sc, sc, rnd() * 6.28);
       placed++;
     }
   }
 
   // ferns are hand-sized: only those around you are drawn (0.5.255; they shrink away at the edge like the grass does)
-  const FR = quality === 'ultra' ? 120 : quality === 'hoch' ? 75 : low ? 34 : 60, fern = photo && models && models.Fern_1 && thin.get(models.Fern_1) ? { mesh: models.Fern_1, all: new Float32Array(thin.get(models.Fern_1)) } : null;
+  const FR = quality === 'ultra' ? 120 : quality === 'hoch' ? 75 : low ? 34 : 60, fern = fernSrc && thin.get(fernSrc) ? { mesh: fernSrc, all: new Float32Array(thin.get(fernSrc)) } : null;
   flushThin();
   const rebuildFerns = (px, pz) => {
     if (!fern) return; const A = fern.all, out = fern.buf || (fern.buf = new Float32Array(A.length)); let n = 0;
@@ -380,7 +350,6 @@ export function buildNature(scene, gen, allColliders, buildingColliders, quality
   };
   // the meadow beyond the ring that follows the player (0.5.268)
   if (Q.meadow) for (let i = 0; i < 3; i++) { const g = grassClump('meadow' + i, i + 7), n = fill(g, Q.meadow, 105, 0, LAND.tall[0], LAND.tall[1]); g.isVisible = n > 0; g.thinInstanceRefreshBoundingInfo(false); }
-  const gq = quality === 'niedrig' ? 0.4 : quality === 'mittel' ? 0.6 : quality === 'hoch' ? 0.8 : 1;
   // Grass follows the player: dense ring of clumps around them (cached per 0.5 m cell, deterministic),
   // rebuilt when they move a few metres or dig. Far meadows are carried by the terrain's grass texture.
   // denser and wider on the higher settings (made for stronger PCs; 'mittel'/'niedrig' stay light)

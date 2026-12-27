@@ -4,7 +4,6 @@ import { LOGI, OFEN, SMELT, BARS, BAGGER } from './logistics.js';
 import { isSrad, sradSpec } from './srad.js';
 import { MATERIALS } from '../data/catalog.js';
 
-const sum = (L) => { let s = 0; for (const k in L || {}) s += L[k]; return s; };
 const num = (v, de, d = 0) => v.toLocaleString(de ? 'de-DE' : 'en-US', { maximumFractionDigits: d });
 const matName = (m, de) => { const q = MATERIALS[m]; return q ? (de ? q.name.de : q.name.en) : m; };
 

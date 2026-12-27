@@ -1,5 +1,5 @@
 // "Minenbedarf" (shop), "Rohstoffankauf" (raw material buyer), save post and property boundary stones.
-import { box, cyl, sphere, prism, plane, blob, mergeStatic, removeCaster } from '../render/geo.js';
+import { box, cyl, plane, mergeStatic, removeCaster } from '../render/geo.js';
 import { M, pbr, canvasTexture } from '../render/materials.js';
 import { paintSign } from '../render/textures.js';
 import { buildTool, buildBucket, buildWheelbarrow } from '../render/models.js';
@@ -65,16 +65,6 @@ function signMat(name, text, sub, bg, fg, subFg) {
   const m = pbr(name, { tex: t, roughness: 0.4 });
   m.emissiveTexture = t; m.emissiveColor = new BABYLON.Color3(0.35, 0.35, 0.35);
   return m;
-}
-function windowUnit(p, x, y, z, ry, w = 1.1, h = 1.2) {
-  const m = M();
-  const n = new BABYLON.TransformNode('win', p.getScene()); n.parent = p; n.position.set(x, y, z); n.rotation.y = ry;
-  box('wf', w, h, 0.1, n, [0, 0, 0], m.wood);
-  box('wg', w - 0.16, h - 0.16, 0.04, n, [0, 0, 0.04], m.window, null, false);
-  box('wm1', 0.05, h - 0.12, 0.06, n, [0, 0, 0.06], m.wood, null, false);
-  box('wm2', w - 0.12, 0.05, 0.06, n, [0, 0.05, 0.06], m.wood, null, false);
-  box('ws', w + 0.2, 0.06, 0.22, n, [0, -h / 2 - 0.03, 0.08], m.concrete, null, false);
-  return n;
 }
 
 export function buildWorldBuildings(scene, gen, lights) {

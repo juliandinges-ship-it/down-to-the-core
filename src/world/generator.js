@@ -190,7 +190,7 @@ export function makeGenerator(seed) {
     return x >= P.x0 + margin && x <= P.x1 - margin && z >= P.z0 + margin && z <= P.z1 - margin;
   }
 
-  return { oreNear, noise: N, height, rawHeight, pathDist, pathWeight, streamX, streamInfo, materialAt, vertexWeights, insideProperty, PATHS };
+  return { oreNear, noise: N, height, rawHeight, pathDist, pathWeight, streamX, streamInfo, materialAt, vertexWeights, insideProperty };
 }
 
 // Splat weights -> visible colour (fallback when the triplanar shader is unavailable).

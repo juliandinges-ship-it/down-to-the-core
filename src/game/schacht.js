@@ -10,7 +10,6 @@ export const SOHLEN = [
 export const ROOM = { near: 1.8, far: 10.3, half: 4, h: 2.8, v: 2 }; // behind the lift: 8 x 8 m behind the shaft wall
 
 const back = (sh) => [-Math.sin(sh.yaw), -Math.cos(sh.yaw)]; // from the middle towards the ladder wall
-export const roomSpot = (sh, d, dist = 3.6) => { const [bx, bz] = back(sh); return [sh.x + bx * dist, sh.top - d + 0.03, sh.z + bz * dist]; };
 // a point given as (sideways, distance from the middle towards the chambers)
 export const liftPoint = (sh, side, q) => { const [bx, bz] = back(sh); return [sh.x + bx * q - bz * side, sh.z + bz * q + bx * side]; };
 export const liftLocal = (sh, x, z) => { const [bx, bz] = back(sh), dx = x - sh.x, dz = z - sh.z; return { side: -dx * bz + dz * bx, q: dx * bx + dz * bz }; };

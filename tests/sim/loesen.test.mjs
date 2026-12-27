@@ -1,8 +1,9 @@
 // 0.5.206: Lösen und Aufnehmen getrennt – ab Härte 3 lockert ein Schlag nur, das Material fällt als Haufen nach unten
 import { check, done } from './_helpers.mjs';
 import { Game, newState } from '../../src/game/game.js';
-import { TOOLS, LOOSE, looseFactor, toolScoops, toolLoosens } from '../../src/data/catalog.js';
+import { TOOLS, LOOSE, looseFactor, toolScoops } from '../../src/data/catalog.js';
 import { heapKg } from '../../src/game/haufen.js';
+const toolLoosens = (t) => t.hard >= LOOSE.from;   // Werkzeuge, die hartes Gestein lösen
 
 const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
 let mat = 'feldstein', ground = -1, last = null;

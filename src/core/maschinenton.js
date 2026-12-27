@@ -53,14 +53,14 @@ function build(ctx, bus, spec) {
   const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = spec.lowpass || 12000;
   trem.connect(level);
   const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = spec.lfo.rate; lg.gain.value = spec.lfo.depth / 2; lfo.connect(lg); lg.connect(trem.gain); lfo.start();
-  const oscs = spec.osc.map(([type, hz, lv]) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.value = hz; g.gain.value = lv; o.connect(g); g.connect(lp); o.start(); return o; });
+  for (const [type, hz, lv] of spec.osc) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.value = hz; g.gain.value = lv; o.connect(g); g.connect(lp); o.start(); }
   lp.connect(trem);
   if (spec.noise) {
     const s = ctx.createBufferSource(); s.buffer = noise; s.loop = true; s.playbackRate.value = 0.9 + Math.random() * 0.2;
     const f = ctx.createBiquadFilter(); f.type = spec.noise.type; f.frequency.value = spec.noise.freq; f.Q.value = spec.noise.q;
     const g = ctx.createGain(); g.gain.value = spec.noise.level; s.connect(f); f.connect(g); g.connect(trem); s.start();
   }
-  return { level, oscs, base: spec.osc.map((o) => o[1]) };
+  return { level, base: spec.osc.map((o) => o[1]) };
 }
 // call about 5 times a second with the listener position; load 0..1 raises the pitch a little
 export function updateMachineSounds(placed, x, y, z, act) {

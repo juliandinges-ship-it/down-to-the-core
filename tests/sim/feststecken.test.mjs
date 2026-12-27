@@ -7,7 +7,7 @@ const gen = makeGenerator(7); let seed = 5; const rnd = () => (seed = (seed * 16
 let n = 0, zero = 0, freed = 0, inside = 0, far = 0;
 for (let k = 0; k < 400; k++) {
   const g = new VoxelGrid(gen), c = new Controller(g, []); c.setPos(9.9, g.heightAt(9.9, 2.3) + 0.1, 2.3);
-  const go = (mx, mz, t, j) => { for (let i = 0; i < t * 60; i++) { c.update(1 / 60, { mx, mz, jump: j && i % 45 === 0, climb: 0 }, 3.2); } };
+  const go = (mx, mz, t, j) => { for (let i = 0; i < t * 60; i++) { c.update(1 / 60, { mx, mz, jump: j && i % 45 === 0 }, 3.2); } };
   go(0, 0, 0.3);
   for (let d = 0; d < 14; d++) { const a = rnd() * 6.28, e = rnd(), r = 0.35 + rnd() * 0.75; g.dig(c.x + Math.sin(a) * e, c.y - 0.2 + rnd() * 0.5, c.z + Math.cos(a) * e, r, 0.8 + rnd() * 2.2); go(Math.sin(a) * rnd(), Math.cos(a) * rnd(), 0.5); }
   c.setPos(c.x, c.y + 0.05, c.z); go(0, 0, 0.2); n++; // wie nach dem Neuladen

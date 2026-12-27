@@ -77,7 +77,7 @@ export function greyLook(w, day, up = 1) {
 }
 
 export function makeWeather(scene, quality) {
-  const Q = DROPS[quality] || DROPS.mittel, V = (x, y, z) => new BABYLON.Vector3(x, y, z), W = { now: CLEAR, flash: 0 }; let T = 0, boltT = 9, seen = 0;
+  const Q = DROPS[quality] || DROPS.mittel, V = (x, y, z) => new BABYLON.Vector3(x, y, z), W = { now: CLEAR, flash: 0 }; let T = 0, boltT = 9;
   Object.assign(BABYLON.Effect.ShadersStore, SHADERS);
   const mat = (n, attributes, uniforms) => { const x = new BABYLON.ShaderMaterial(n, scene, { vertex: n, fragment: n }, { attributes, uniforms, needAlphaBlending: true }); x.backFaceCulling = false; x.disableDepthWrite = true; return x; };
   const quiet = (m) => { m.isPickable = false; m.applyFog = false; m.alwaysSelectAsActiveMesh = true; m.setEnabled(false); return m; };
@@ -112,9 +112,8 @@ export function makeWeather(scene, quality) {
     boltAge += dt; W.flash = Math.max(0, W.flash - dt * 2.2); if (bolt && boltAge > 0.28) { bolt.dispose(); bolt = null; }
     if (w.storm > 0.7 && (boltT -= dt) <= 0) { boltT = 9 + Math.random() * 17; if (up > 0.3) strike(cam, fwd); else rumble.push([0.5, 0.5]); }
     rumble = rumble.filter((q) => { q[0] -= dt; if (q[0] > 0) return true; if (thunder) thunder(q[1] * (0.35 + 0.65 * up)); return false; });
-    seen = r;
   };
-  W.strike = strike; W.rainNow = () => seen;
+  W.strike = strike;
   return W;
 }
 

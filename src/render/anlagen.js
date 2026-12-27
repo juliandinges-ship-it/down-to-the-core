@@ -1,6 +1,6 @@
 // Lift, solar module and geothermal plant (and a draft of the bucket hoist as a crane, not used by the game yet) in the look of the excavator, belts and power parts.
 // Footprints, heights, cable points and moving parts (platform, bucket, rope, crank) stay as before.
-import { UP, rotZ } from './belt.js';
+import { UP } from './belt.js';
 import { emit, id, ALONG, rotX } from './becher.js';
 import { kit } from './maschinen.js';
 import { FAM } from './srad.js';
@@ -158,7 +158,7 @@ export function buildKran(scene, opts = {}, v = 'a') {
   });
   const fill = BABYLON.MeshBuilder.CreateCylinder('ezFill', { diameter: 0.5, height: 0.04, tessellation: 16 }, scene); fill.material = ghost || M().dirtHeap; fill.parent = bucket; fill.position.y = EH - 0.05; fill.isPickable = false; fill.isVisible = false;
   if (!A) bucket.scaling.setAll(1.25); // the 400 kg bucket
-  root.metadata = { eimer: true, bucket, cable, crank, fill, pulley, H: h };
+  root.metadata = { eimer: true, bucket, cable, crank, fill, H: h };
   return root;
 }
 
@@ -172,12 +172,12 @@ function panel(G, R, ghost, w, h, x0 = 0, cells = G) { // framed panel with sing
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) bx('cell', cw - 0.012, 0.01, ch - 0.012, -(w - 0.05) / 2 + (i + 0.5) * cw, 0.023, -(h - 0.05) / 2 + (j + 0.5) * ch, 0.002);
 }
 function solar(K, cells) {
-  const { G, box, boltY, haz, ghost } = K, a = -0.6, c = Math.cos(a), s = Math.sin(a);
+  const { G, box, haz, ghost } = K, a = -0.6, c = Math.cos(a), s = Math.sin(a);
   const R = (q) => [q[0], q[1] * c - q[2] * s, q[1] * s + q[2] * c], T = (q) => { const r = R(q); return [r[0], r[1] + 1.0, r[2]]; };
   const tilted = (q) => R(q); // rotation only
   const at = (base) => ({ box: (mat, w, h, d, x, y, z, tf, cc, Rb) => base.box(mat, w, h, d, x, y + 1.0, z, tf, cc, Rb) }), C = at(cells);
   { // fixed rack: two rows of posts on concrete blocks, rails under two modules
-    for (const x of [-0.7, 0.7]) for (const [z, lz] of [[-0.42, -0.45], [0.42, 0.45]]) { const top = T([x, -0.07, lz]); box('concrete', 0.26, 0.11, 0.26, x, 0.055, top[2], 0.02); box('frame', 0.12, 0.02, 0.12, x, 0.12, top[2], 0.003); bar(G, 'steel', [x, 0.12, top[2]], top, 0.05); }
+    for (const x of [-0.7, 0.7]) for (const lz of [-0.45, 0.45]) { const top = T([x, -0.07, lz]); box('concrete', 0.26, 0.11, 0.26, x, 0.055, top[2], 0.02); box('frame', 0.12, 0.02, 0.12, x, 0.12, top[2], 0.003); bar(G, 'steel', [x, 0.12, top[2]], top, 0.05); }
     for (const x of [-0.7, 0.7]) { bar(G, 'steel', T([x, -0.07, -0.58]), T([x, -0.07, 0.58]), 0.05); bar(G, 'frame', [x, 0.2, T([x, 0, -0.45])[2]], T([x, -0.07, 0.3]), 0.025); }
     for (const lz of [-0.34, 0.34]) bar(G, 'steel', T([-0.95, -0.05, lz]), T([0.95, -0.05, lz]), 0.04);
     for (const x of [-0.49, 0.49]) panel(at(G), tilted, ghost, 0.89, 1.18, x, C);
@@ -191,7 +191,7 @@ function solar(K, cells) {
 function flange(G, x, y, z, d, R) { G.cyl('frame', d, 0.05, x, y, z, id, 16, R); }
 function handwheel(G, x, y, z, r) { for (let i = 0; i < 10; i++) { const a = i / 10 * TAU, b = (i + 1) / 10 * TAU; bar(G, 'wheel', [x + Math.cos(a) * r, y, z + Math.sin(a) * r], [x + Math.cos(b) * r, y, z + Math.sin(b) * r], 0.028); } for (const a of [0, PI / 2]) bar(G, 'wheel', [x - Math.cos(a) * r, y, z - Math.sin(a) * r], [x + Math.cos(a) * r, y, z + Math.sin(a) * r], 0.02); }
 function geo(K) {
-  const { G, box, boltY, boltZ, haz, motor, ghost } = K;
+  const { G, box, boltY, haz, motor, ghost } = K;
   box('concrete', 5.1, 0.12, 2.3, -0.25, 0.06, 0, 0.03);
   // turbine hall: corrugated walls, gable roof, door, windows, two roof fans
   box('grey', 2.7, 1.9, 1.8, -0.1, 1.07, 0, 0.02);
@@ -254,7 +254,7 @@ function ring(G, mat, r, th, at, plane = 'xy', n = 24) {
 export function buildPump(scene, opts = {}) {
   const ghost = opts.ghostMat, root = new BABYLON.TransformNode('pumpe', scene);
   part(scene, 'puBody', root, ghost, (K) => {
-    const { G, box, boltY, haz, motor, cabinet, ghost: g } = K;
+    const { G, box, haz, motor, cabinet, ghost: g } = K;
     // horizontal centrifugal pump on a skid
       for (const z of [-0.24, 0.24]) box('frame', 1.15, 0.07, 0.07, 0, 0.035, z, 0.01);
       for (const x of [-0.5, 0, 0.5]) box('frame', 0.07, 0.05, 0.55, x, 0.075, 0, 0.008);
@@ -281,7 +281,7 @@ export function buildFan(scene, opts = {}) {
   const ghost = opts.ghostMat, root = new BABYLON.TransformNode('luefter', scene), y = 0.72, R = 0.42;
   const zc = 0;
   part(scene, 'faBody', root, ghost, (K) => {
-    const { G, box, boltY, haz, cabinet, ghost: g } = K;
+    const { G, box, haz, cabinet } = K;
     // skid and saddles
     for (const x of [-0.34, 0.34]) { box('frame', 0.08, 0.07, 0.8, x, 0.035, zc, 0.01); for (const z of [-0.18, 0.18]) bar(G, 'frame', [x, 0.07, zc + z], [x * 0.75, y - R * 0.72, zc + z], 0.055); }
     for (const z of [-0.3, 0.3]) box('frame', 0.76, 0.05, 0.07, 0, 0.075, zc + z, 0.008);

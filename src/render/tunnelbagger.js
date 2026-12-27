@@ -128,7 +128,7 @@ export function buildTunnelbagger(scene, ghost) {
   const layShoes = () => { const per = trackLen(TB.hl, TB.th); [-1, 1].forEach((s, j) => { for (let i = 0; i < TB.shoes; i++) { const [y, z, a] = trackAt(i / TB.shoes * per - drove, TB.hl, TB.th); put(sb, j * TB.shoes + i, s * TB.trackX, y, z, a); } }); };
   const layBars = () => { const L = wayLen - apronLen; for (let i = 0; i < NB; i++) { const [y, z, a] = wayAt(apronLen + (i / NB * L + chain) % L); put(bb, i, 0, y + 0.012, z, -a); } };
   const pose = (h) => { const q = boomTo(h), c = cylAt(q.pitch); yaw.rotation.y = q.yaw; pitch.rotation.x = -q.pitch; slide.position.z = q.len - TB.lref; cylB.position.set(0, -0.34, 0.12); cylB.rotation.x = -c.ang; rod.position.z = c.len; };
-  const M = { hull, head, t: 6, lag: 0, run: 0, sig: 'off',
+  const M = { head, t: 6, lag: 0, run: 0, sig: 'off',
     // rock that enters the apron now (null = nothing is cut); fill: a loaded machine starts with its conveyor full
     mat: null, near: true, fill(mat) { if (ls && mat) { for (let i = 0; i < LOAD.n; i++) { lk[i] = mat; lc[i * 4 + 3] = markOf(mat); last[i] = 0; } if (laid) rocks.thinInstanceBufferUpdated('color'); layRocks(mat); } },
     carries: () => lk.filter(Boolean).length, kinds: () => [...new Set(lk.filter(Boolean))],

@@ -1,7 +1,6 @@
 // Standing containers (buckets, wheelbarrow) as real objects in the world.
 import { buildTool, buildBucket, setBucketFill, buildWheelbarrow, setBarrowFill } from '../render/models.js';
-import { CONTAINERS, MATERIALS } from '../data/catalog.js';
-import { M } from '../render/materials.js';
+import { CONTAINERS } from '../data/catalog.js';
 import { barMat, isBar } from '../render/barren.js';
 import { lumpMat } from '../render/brocken.js';
 

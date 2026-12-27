@@ -37,9 +37,9 @@ const world = {
   depthAt: (x, y, z) => grid.heightAt(x, z) - y, undermines: () => null,
   sellPit: { x: LAYOUT.sellPit.x, y: grid.heightAt(LAYOUT.sellPit.x, LAYOUT.sellPit.z), z: LAYOUT.sellPit.z },
 };
-const s = newState(WORLD, 'Strategietest'); s.tutorial.enabled = false;
+const s = newState(WORLD, 'Strategietest');
 const game = new Game(s, world), L = new Logistics(game, () => []);
-const syncProperty = () => setPropertyLevel(game.propertyLevel());   // Grundstücksgröße folgt den gekauften Erweiterungen (32 → 48 m)
+const syncProperty = () => setPropertyLevel(['grund3', 'grund2', 'grund1'].reduce((lv, g, i) => lv || (s.gear.includes(g) ? 3 - i : 0), 0));   // Grundstücksgröße folgt den gekauften Erweiterungen (32 → 48 m)
 const HANDMAX = +E.HANDMAX || 35;                                    // so tief gräbt der Bot von Hand (ohne Aufzug/Becherwerk)
 const HX = +E.HX || 12, HZ = E.HZ !== undefined ? +E.HZ : 12;   // Trichter-Position (Standard: hintere Ecke; HZ=-12 nahe der Annahme)
 const PIT = game.pit, P = () => game.s.placed;

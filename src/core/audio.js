@@ -1,5 +1,5 @@
 // Procedural Web Audio sound effects (no audio files needed yet).
-let ctx = null, master = null, ambience = null, sfxBus = null, musicBus = null;
+let ctx = null, master = null, sfxBus = null, musicBus = null;
 let sfxOn = true, musicOn = true; // 0.5.126: switchable in the settings (music bus is ready, no music tracks yet)
 export function initAudio() {
   if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
@@ -15,7 +15,6 @@ export function setVolume(v) { if (master) master.gain.value = v; }
 export function setSfx(on) { sfxOn = !!on; if (sfxBus) sfxBus.gain.value = sfxOn ? 1 : 0; }
 export function setMusic(on) { musicOn = !!on; if (musicBus) musicBus.gain.value = musicOn ? 1 : 0; }
 export const sfxOut = () => (ctx && sfxBus ? { ctx, out: sfxBus } : null); // for continuous machine sounds
-export function musicOut() { return musicBus; } // future: music tracks connect here
 
 function noiseBuffer(sec) {
   const b = ctx.createBuffer(1, ctx.sampleRate * sec, ctx.sampleRate), d = b.getChannelData(0);
@@ -172,7 +171,6 @@ function startAmbience() {
   for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.35));
   conv.buffer = ir; conv.connect(dripG); dripG.connect(sfxBus);
   amb = { windG, crG, caveG, dripG, conv, birds: 1, drips: 0 };
-  ambience = amb;
   setInterval(() => {
     if (!ctx || amb.birds < 0.2 || Math.random() > 0.3 * amb.birds) return;
     const base = 2200 + Math.random() * 1800;

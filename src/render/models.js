@@ -7,12 +7,11 @@ import { buildLift, buildSolar, buildGeo, buildKran, buildPump, buildFan } from 
 import { buildBelt } from './belt.js';
 import { buildBecherwerk } from './becher.js';
 import { buildTrichter, buildSieb, buildBrecher } from './maschinen.js';
-import { MOVING2, buildMachine2 } from './maschinen2.js';
+import { buildMachine2 } from './maschinen2.js';
 import { buildSrad, buildSradGhost } from './srad.js';
 import { box, cyl, sphere, addCaster } from './geo.js';
 import { M, pbr } from './materials.js';
 import { buildPower, buildPick, isPower } from './elektro.js';
-import { wear } from './wear.js';
 import { hasModel, place, localPoint } from './library.js';
 import { pieceLen, pointAt } from '../game/rails.js';
 import { buildLore, buildLok, buildRaeumer, buildTrackMeshes } from './bahn.js';
@@ -28,7 +27,7 @@ export function buildTool(id, scene, name = 'tool') {
   if (hasModel('werkzeug_' + modelId)) {
     // model: grip at origin, head along +Y, working side +Z → turn upside down (about Z) to match "extends along -y"
     const holder = new BABYLON.TransformNode('toolHolder', scene); holder.parent = root; holder.rotation.z = Math.PI;
-    const c = place('werkzeug_' + modelId, scene, { parent: holder, cast: id !== 'loeffel' });
+    place('werkzeug_' + modelId, scene, { parent: holder, cast: id !== 'loeffel' });
     return root;
   }
   const sc = (mesh, s) => { mesh.scaling.set(s[0], s[1], s[2]); return mesh; };
@@ -65,65 +64,6 @@ export function buildTool(id, scene, name = 'tool') {
       break;
     default: break;
   }
-  return root;
-}
-let pwrMatC = null;
-// crusher paint (signal orange, like the concept art); the hopper gets its own material that is drawn on both sides
-let crushPaintC = null, crushPaintInC = null;
-const crushPaint = (inside) => inside
-  ? (crushPaintInC || (crushPaintInC = (() => { const x = wear(pbr('crusherPaintIn', { color: '#d9581c', metallic: 0.25, roughness: 0.55 }), 'paint'); x.backFaceCulling = false; return x; })()))
-  : (crushPaintC || (crushPaintC = wear(pbr('crusherPaint', { color: '#d9581c', metallic: 0.25, roughness: 0.55 }), 'paint')));
-let glassMatC = null, sLampMatC = null;
-let solarMatC = null;
-let furnMatC = null;
-const furnMat = () => furnMatC || (furnMatC = wear(pbr('furnaceBrick', { color: '#6b3a2b', metallic: 0.05, roughness: 0.9 }), 'paint'));
-const glassMat = () => glassMatC || (glassMatC = pbr('sorterGlass', { color: '#20313a', metallic: 0.1, roughness: 0.08 }));
-const sortLampMat = () => sLampMatC || (sLampMatC = (() => { const x = pbr('sorterLamp', { color: '#bfe8ff', roughness: 0.5 }); x.emissiveColor = new BABYLON.Color3(0.55, 0.85, 1.0); return x; })());
-const pwrMat = () => pwrMatC || (pwrMatC = wear(pbr('powerToolPaint', { color: '#e0a21a', metallic: 0.2, roughness: 0.5 }), 'paint'));
-
-// Generator and power junction (procedural)
-export function buildPowerPlaceable(scene, type, ghost, mounted) {
-  if (['windrad', 'akku', 'bleispeicher', 'verteiler', 'strommast', 'generator'].includes(type)) return buildStrom(scene, type, ghost, mounted);
-  if (type === 'solar') return buildSolar(scene, ghost);
-  if (type === 'geothermie') return buildGeo(scene, ghost);
-  const m = M(), cast = !ghost, g = (x) => ghost || x;
-  const root = new BABYLON.TransformNode('pl_' + type, scene);
-  if (type === 'generator') {
-    box('genFrame', 1.2, 0.08, 0.7, root, [0, 0.04, 0], g(m.steelDark), null, cast);
-    box('genTank', 1.1, 0.28, 0.6, root, [0, 0.72, 0], g(pwrMat()), null, cast);
-    box('genEngine', 0.55, 0.45, 0.5, root, [-0.25, 0.32, 0], g(m.steelDark), null, cast);
-    cyl('genAlt', 0.38, 0.38, 0.5, root, [0.3, 0.3, 0], g(pwrMat()), [0, 0, Math.PI / 2], 16, cast);
-    cyl('genExhaust', 0.07, 0.07, 0.55, root, [-0.45, 1.05, -0.2], g(m.steelDark), null, 8, cast);
-    box('genPanel', 0.3, 0.18, 0.04, root, [0.2, 0.55, 0.33], g(m.steelDark), null, cast);
-    for (const [x, z] of [[-0.55, -0.32], [0.55, -0.32], [-0.55, 0.32], [0.55, 0.32]]) box('genFoot', 0.08, 0.06, 0.08, root, [x, 0.03, z], g(m.steelDark), null, cast);
-  } else if (type === 'windrad') {
-    // small wind turbine: lattice-free tube mast 9 m, nacelle, three blades (rotor spins with the wind)
-    box('wBase', 1.2, 0.3, 1.2, root, [0, 0.15, 0], g(m.steelDark), null, cast);
-    cyl('wMast', 0.22, 0.38, 9, root, [0, 4.8, 0], g(m.steel), null, 12, cast);
-    box('wNacelle', 0.5, 0.5, 1.2, root, [0, 9.4, -0.1], g(m.steel), null, cast);
-    const rotor = new BABYLON.TransformNode('wRotor', scene); rotor.parent = root; rotor.position.set(0, 9.4, 0.6);
-    cyl('wHub', 0.32, 0.32, 0.3, rotor, [0, 0, 0], g(pwrMat()), [Math.PI / 2, 0, 0], 12, cast);
-    for (let i = 0; i < 3; i++) { const arm = new BABYLON.TransformNode('wArm', scene); arm.parent = rotor; arm.rotation.z = i * Math.PI * 2 / 3; box('wBlade', 0.32, 3.2, 0.06, arm, [0, 1.75, 0.05], g(m.steel), [0, 0.25, 0], cast); }
-    box('wBox', 0.4, 0.6, 0.25, root, [0.5, 0.75, 0], g(pwrMat()), null, cast);
-    if (!ghost) { // few draw calls per turbine: rotor and tower each merged per material (the rotor around its own hub)
-      rotor.parent = null; rotor.position.set(0, 0, 0); mergeUnder(rotor, true); for (const q of rotor.getChildMeshes(false)) q.metadata = { keep: true };
-      rotor.parent = root; rotor.position.set(0, 9.4, 0.6); mergeUnder(root, true); root.metadata = { rotor, cableY: 0.8 }; }
-    else root.metadata = { cableY: 0.8 };
-    return root;
-  } else if (type === 'akku') {
-    // battery cabinet with status lights
-    box('aCab', 1.0, 1.5, 0.6, root, [0, 0.75, 0], g(m.steelDark), null, cast);
-    box('aDoor', 0.9, 1.3, 0.02, root, [0, 0.8, 0.31], g(pwrMat()), null, cast);
-    for (let i = 0; i < 4; i++) box('aCell', 0.12, 0.06, 0.02, root, [-0.25 + i * 0.17, 1.3, 0.33], g(m.lampOn || m.steel), null, false);
-    for (const x of [-0.35, 0.35]) box('aVent', 0.2, 0.3, 0.02, root, [x, 0.4, 0.33], g(m.steel), null, cast);
-    root.metadata = { cableY: 1.4 };
-    return root;
-  } else {
-    cyl('jPole', 0.06, 0.06, 1.1, root, [0, 0.55, 0], g(m.steelDark), null, 8, cast);
-    box('jBox', 0.28, 0.32, 0.16, root, [0, 1.1, 0], g(pwrMat()), null, cast);
-    box('jPlate', 0.4, 0.04, 0.4, root, [0, 0.02, 0], g(m.steelDark), null, cast);
-  }
-  root.metadata = { cableY: type === 'generator' ? 0.6 : 1.2 };
   return root;
 }
 
@@ -189,7 +129,8 @@ export function buildPlaceable(scene, type, opts = {}) {
   if (type === 'aufzug') { root.dispose(); return newLift(scene, ghost); }
   if (type === 'eimerzug' || type === 'elektrokran') { root.dispose(); return newKran(scene, ghost, type === 'elektrokran' ? 'b' : 'a'); }
   if (type === 'becherwerk') { root.dispose(); return buildBecherwerk(scene, { ghostMat: ghost, len: opts.len }); }
-  if (['generator', 'verteiler', 'strommast', 'windrad', 'solar', 'akku', 'bleispeicher', 'geothermie'].includes(type)) { root.dispose(); return buildPowerPlaceable(scene, type, ghost, !!(opts.m || (opts.p && opts.p.m))); }
+  if (['generator', 'verteiler', 'strommast', 'windrad', 'akku', 'bleispeicher'].includes(type)) { root.dispose(); return buildStrom(scene, type, ghost, !!(opts.m || (opts.p && opts.p.m))); }
+  if (type === 'solar' || type === 'geothermie') { root.dispose(); return (type === 'solar' ? buildSolar : buildGeo)(scene, ghost); }
   if (type === 'raeumer') { root.dispose(); return buildRaeumer(scene, ghost); }
   if (type === 'pumpe' || type === 'luefter') { root.dispose(); return (type === 'pumpe' ? buildPump : buildFan)(scene, { ghostMat: ghost }); }
   if (['trichter', 'band', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'].includes(type)) { root.dispose(); return buildLogistics(scene, type, ghost, opts); }
@@ -400,19 +341,12 @@ export function setEimerGeometry(root, by, fill, ang = 0) {
 }
 
 // ---- automation: hopper, conveyor belt, sieve, machines (procedural; +z = flow direction) ----
-let beltMat = null, galvMat = null;
 export function buildLogistics(scene, type, ghost, opts = {}) {
-  const m = M(), cast = !ghost, g = (x) => ghost || x;
-  if (!beltMat) beltMat = wear(pbr('beltRubber', { color: '#3e4042', roughness: 0.88 }), 'rubber'); // mid-grey rubber (was almost black)
-  // galvanised steel for belt frames, legs and trestles: light grey, matt sheen – the belt reads against its frame
-  if (!galvMat) galvMat = wear(pbr('beltGalv', { color: '#9aa1a6', metallic: 0.7, roughness: 0.42 }), 'steelLight');
   if (type === 'band') return buildBelt(scene, ghost, opts); // 0.5.134: belts in the excavator's look, see belt.js
   if (type === 'trichter') return buildTrichter(scene, ghost, opts); // excavator look, see maschinen.js
   if (type === 'sieb') return buildSieb(scene, ghost);
   if (type === 'brecher') return buildBrecher(scene, ghost);
-  if (MOVING2.has(type)) return buildMachine2(scene, type, ghost, opts);
-  const root = new BABYLON.TransformNode('pl_' + type, scene);
-  return root;
+  return buildMachine2(scene, type, ghost, opts);
 }
 
 // merge the parts of one object per material, keep the result under the root (one draw call per material)
@@ -430,7 +364,7 @@ export function mergeUnder(root, cast) {
   for (const list of groups.values()) {
     if (list.length < 2) continue;
     let merged = null;
-    try { merged = BABYLON.Mesh.MergeMeshes(list, true, true); } catch (e) { merged = null; } // e.g. glTF parts with other vertex attributes
+    try { merged = BABYLON.Mesh.MergeMeshes(list, true, true); } catch (e) { /* stays apart */ } // e.g. glTF parts with other vertex attributes
     if (!merged) continue;
     merged.parent = root; merged.receiveShadows = true; merged.isPickable = false;
     if (cast) addCaster(merged);

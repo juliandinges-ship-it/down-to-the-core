@@ -6,7 +6,7 @@ import { makeGenerator, LAYOUT, setPropertyLevel } from './world/generator.js';
 import { VoxelGrid } from './world/voxel.js';
 import { TerrainRenderer } from './world/terrain.js';
 import { buildWorldBuildings } from './world/buildings.js';
-import { buildNature, loadNatureModels } from './world/nature.js';
+import { buildNature, loadFern } from './world/nature.js';
 import { openSky, underground } from './render/himmel.js';
 import { initMaterials, M, canvasTexture } from './render/materials.js';
 import { setWearQuality } from './render/wear.js';
@@ -52,7 +52,7 @@ import { carve, pitDepth, isSrad, liftSpot, liftEnds, liftPath, safeSpot } from 
 import { migrateLocal, listSlots, loadSlot, saveSlot, restoreCopy, keepSaves, deleteSlot, exportSlot, importFile, lastSlot, SLOTS } from './core/storage.js';
 import { itemPrice, COAL_SACK, TOOLS, MATERIALS, PLACEABLES, CONTAINERS, GOALS, regionAt, REGIONS, LOOSE, toolScoops } from './data/catalog.js';
 import { Builder } from './game/building.js';
-import { Rails, RAIL, railLoad, capOfCart, trackFloors } from './game/rails.js';
+import { Rails, railLoad, capOfCart, trackFloors } from './game/rails.js';
 import { BARROW } from './render/models.js';
 const PLACEABLE_NAME = (id) => PLACEABLES.find((x) => x.id === id).name;
 import { OreScan, SCAN } from './render/scan.js';
@@ -69,7 +69,6 @@ import { splitPrompt, applyZoom } from './ui/anzeige.js';
 import { SLOTS as PLACES, CHEST_REACH, slotView, wheelSlot } from './game/inventar.js';
 import { coverCache, coverKey } from './world/bewuchs.js';
 import { HeapViews } from './render/haufen.js';
-import { isBar, barMat } from './render/barren.js';
 import { palletNear, palletSpot, barsIn, PAL } from './game/palette.js';
 import { Resolution, Meter, reportLines } from './render/aufloesung.js';
 import { rayHeaps, heapDominant } from './game/haufen.js';
@@ -230,10 +229,10 @@ async function buildGame(state) {
   const B = buildWorldBuildings(scene, gen, lights);
   const colliders = [...B.colliders];
   setLoading('Natur …', 0.7); await nextFrame();
-  let natureModels = null;
-  try { natureModels = await loadNatureModels(scene); } catch (e) { console.warn('nature models failed, using procedural trees', e); }
+  let fernSrc = null;
+  try { fernSrc = await loadFern(scene); } catch (e) { console.warn('fern model failed: no ferns', e); }
   const meshesBeforeNature = new Set(scene.meshes);
-  const nature = buildNature(scene, gen, colliders, B.natureBlocks, settings.quality, natureModels, terrain.mat, grid, B.colliders);
+  const nature = buildNature(scene, gen, colliders, B.natureBlocks, settings.quality, fernSrc, terrain.mat, grid, B.colliders);
   if (nature.setNoGrass) { nature.setNoGrass((x, z) => onScale(x, z)); nature.setCover(coverCache(state)); }
   // building lights don't reach grass/trees (saves per-pixel light work; those materials use max. 3 lights: sun, sky, head lamp)
   for (const l of lights) if (l.light && nature.lightLimited) l.light.excludedMeshes.push(...nature.lightLimited);
@@ -604,7 +603,6 @@ async function buildGame(state) {
     }, relockAfterClose);
   };
   const scaleNear = () => contViews.near(LAYOUT.buyerScale.x, LAYOUT.buyerScale.z, 7);
-  let warnT = 0;
   let flashlight = false;
   game.on((ev) => {
     if (ev.type === 'placed') { builder.onPlaced(ev.p); sfx.click(); }
@@ -627,10 +625,10 @@ async function buildGame(state) {
     else game.dispatch(cmd);
     ui.refresh();
   };
-  window.__dttc = { game, shadowTurns, heapViews, ui, act, ctrl, camera, vm, terrain, setView: (m) => setView(m), openShop: () => ui.openShop(game, act, relockAfterClose), openMenu: () => openMenu(), state, rails, builder, grid, save: (q) => doSave(q), overview: () => openOverview(), map: () => openMap(), report: () => buildReport(), perfTest: () => startPerfTest(), perfResult: () => ({ lastPerf, perfRun }), camera, input, handbook: () => openHandbook(), tips: () => ({ seen: [...seenTips], queue: tipQueue.slice() }) };
+  window.__dttc = { game, shadowTurns, heapViews, ui, act, ctrl, camera, vm, terrain, setView: (m) => setView(m), openShop: () => ui.openShop(game, act, relockAfterClose), openMenu: () => openMenu(), state, rails, builder, grid, save: (q) => doSave(q), overview: () => openOverview(), map: () => openMap(), report: () => buildReport(), perfTest: () => startPerfTest(), perfResult: () => ({ lastPerf, perfRun }), input, handbook: () => openHandbook(), tips: () => ({ seen: [...seenTips], queue: tipQueue.slice() }) };
 
   // interaction & menus
-  let menuOpen = false, wareLook = null;
+  let wareLook = null;
   game.shopNear = (c) => Math.hypot(c.x - LAYOUT.shopDoor.x, c.z - LAYOUT.shopDoor.z) < 14;   // containers standing here can be sold back
   const relockAfterClose = () => {
     input.lock();
@@ -644,7 +642,6 @@ async function buildGame(state) {
       .catch((e) => { console.warn(e); ui.toast(t('saveFailed'), 'bad'); return false; });
   };
   // autosave: every 2 minutes and when the tab is hidden/closed
-  let autoT = 0;
   const onHide = () => { if (document.visibilityState === 'hidden') doSave(true, true); };
   const onPageHide = () => doSave(true, true);
   document.addEventListener('visibilitychange', onHide);
@@ -714,7 +711,7 @@ async function buildGame(state) {
   const openTimes = () => { input.unlock(); ui.openTimes(game.s, best, (id) => { dropTime(best, id); saveBest(best); }, relockAfterClose); };
   // restart with bonus: new world, Kernsplitter and perks carry over
   const openPrestige = () => {
-    menuOpen = false; input.unlock();
+    input.unlock();
     ui.openPrestige(game, (draft) => {
       const n = prestigeState(state, draft);
       saveSlot(slot, n, null).finally(() => startGame(n, slot));
@@ -723,7 +720,6 @@ async function buildGame(state) {
   ui.onPrestige = openPrestige;
   let achT = 0;
   const openMenu = () => {
-    menuOpen = true;
     ui.openMenu({
       save: doSave, input, game,
       settingsChanged: (k) => {
@@ -737,19 +733,19 @@ async function buildGame(state) {
         if (k === 'shadows') setShadows(settings.shadows !== false);
         if (k === 'quality') { const qq = QUALITY[settings.quality]; resol.reset(qq.scale()); applyScale(); setSSAO(qq.ssao); ui.toast(settings.lang === 'en' ? 'Shadow/vegetation detail applies after restart.' : 'Schatten-/Vegetationsdetails greifen nach Neustart.'); }
       },
-      mainMenu: () => { menuOpen = false; ui.close(); doSave(true).finally(() => { G && G.dispose(); G = null; showStartMenu(); }); },
-      onClose: () => { menuOpen = false; if (G) relockAfterClose(); },
+      mainMenu: () => { ui.close(); doSave(true).finally(() => { G && G.dispose(); G = null; showStartMenu(); }); },
+      onClose: () => { if (G) relockAfterClose(); },
     });
     // extra: rescue button
     const mb = document.querySelector('.panel.menu .menugrid'), tb = document.querySelector('.panel.menu .menugrid.tools');
     const en = settings.lang === 'en';
     const add = (host, txt, fn) => { if (!host) return; const x = document.createElement('button'); x.className = 'buy big ghost'; x.textContent = txt; x.onclick = fn; host.appendChild(x); };
-    add(mb, en ? '🎒 Inventory' : '🎒 Inventar', () => { menuOpen = false; openBag(); });
+    add(mb, en ? '🎒 Inventory' : '🎒 Inventar', () => { openBag(); });
     add(mb, en ? '🏠 Back to the shop' : '🏠 Zurück zum Laden', () => { spawn(); ui.close(); });
-    add(mb, en ? '⏱ Best times' : '⏱ Bestzeiten', () => { menuOpen = false; openTimes(); });
+    add(mb, en ? '⏱ Best times' : '⏱ Bestzeiten', () => { openTimes(); });
     add(mb, en ? '🔄 Restart with bonus …' : '🔄 Neustart-Bonus …', () => openPrestige());
     add(tb, en ? 'Bug report (F9)' : 'Fehlerbericht (F9)', () => openReport());
-    add(tb, en ? 'Performance test' : 'Leistungstest', () => { ui.close(); menuOpen = false; relockAfterClose(); startPerfTest(); });
+    add(tb, en ? 'Performance test' : 'Leistungstest', () => { ui.close(); relockAfterClose(); startPerfTest(); });
   };
   input.onLockChange = (locked) => { if (!locked && G && !ui.isOpen()) openMenu(); };
   const escHandler = (e) => { if (e.code === 'Escape' && ui.isOpen() && ui.panel.kind !== 'start' && ui.panel.kind !== 'click' && performance.now() - (ui.openedAt || 0) > 400) ui.close(); };
@@ -759,7 +755,7 @@ async function buildGame(state) {
   let sunDirNow = V3(0, 1, 0);
   let perf = null, underNow = 0, deepNow = 0, lookNow = lookAt(1, 0, 0);
   if (DEV) { try { perf = new BABYLON.SceneInstrumentation(scene); perf.captureFrameTime = true; perf.captureRenderTime = true; perf.captureActiveMeshesEvaluationTime = true; } catch (e) { perf = null; } }
-  let time = 0, hudT = 0, fpsT = 0, saveT = 0, stepAcc = 0, regenDelay = 0, envT = 0, lastDay = -1, scaleT = 0, scaleKey = '', boardSeen = '', timesSeen = '', pantAt = 0, aim = null, failT = 0;
+  let time = 0, hudT = 0, fpsT = 0, saveT = 0, stepAcc = 0, regenDelay = 0, lastDay = -1, scaleT = 0, scaleKey = '', boardSeen = '', timesSeen = '', pantAt = 0, aim = null;
   const ctx = {
     setShadows,
     dispose() {
@@ -1580,7 +1576,6 @@ async function buildGame(state) {
   });
 
   function updateDayNight(minute, under = 0) {
-    const hrs = minute / 60;
     const ang = sunAngle(minute);
     const el = Math.sin(ang);
     const sunDir = V3(Math.cos(ang) * 0.8, el, 0.45).normalize();
@@ -1614,7 +1609,6 @@ async function buildGame(state) {
       if (l.mesh) l.mesh.material.emissiveColor.set(night * 1.6 + (l.always ? 0.9 : 0), night * 1.45 + (l.always ? 0.85 : 0), night * 1.05 + (l.always ? 0.7 : 0));
     }
     M().window.emissiveColor.set(night * 0.75, night * 0.55, night * 0.3);
-    envT -= 1;
     const bucket = Math.round(minute / 12);
     if (probeOn && bucket !== lastDay) { lastDay = bucket; probe.cubeTexture.resetRefreshCounter(); }
     return day;

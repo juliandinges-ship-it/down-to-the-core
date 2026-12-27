@@ -2,7 +2,7 @@
 // Root frame of a vehicle: y = 0.05 above the track ground, rail top at y = 0.15, +z = front. Gauge (rail centres ±0.38),
 // wheel positions (±0.45), coupling distance (1.85) and outer size are those of the old models, so saves and the silo keep working.
 import { isBar, barMat, meshOf, ingots, tubBars } from './barren.js';
-import { collector, FAMX } from './bahnkit.js';
+import { collector } from './bahnkit.js';
 import { emit, id, SIDE, ALONG, rotX } from './becher.js';
 import { sradMats } from './srad.js';
 import { rotZ, UP } from './belt.js';
@@ -36,7 +36,7 @@ const finishVehicle = (scene, K, type, ghost) => {
 
 // ---------------------------------------------------------------- wheelsets: one mesh, two thin instances, turned by the distance driven
 function wheelsetGeo(K) {
-  const { cyl, box, G } = K, W = WHEEL;
+  const { cyl, box } = K, W = WHEEL;
   cyl('dark', 0.055, 2 * W.x + 0.14, 0, 0, 0, 10);
   for (const s of [-1, 1]) {
     cyl('tread', 2 * W.r, 0.072, s * W.x, 0, 0, 24);
@@ -68,7 +68,7 @@ function addWheels(scene, root, ghost, zs = 1) {
 
 // ---------------------------------------------------------------- under-frame shared by cart and loco
 function frame(K, halfLen, paintBeam) {
-  const { box, boltX, boltY, boltZ, cyl, G, haz } = K, W = WHEEL;
+  const { box, boltX, boltZ, cyl, haz } = K, W = WHEEL;
   for (const s of [-1, 1]) { // two channel beams inside the wheels
     const x = s * 0.27;
     box('frame', 0.022, 0.11, 2 * halfLen, x, 0.445, 0, 0.004); for (const y of [0.392, 0.498]) box('frame', 0.06, 0.014, 2 * halfLen, x - s * 0.02, y, 0, 0.003);
@@ -233,7 +233,7 @@ function makeLoad(scene, root) {
 
 // ---------------------------------------------------------------- locomotive: open battery loco in the yellow of the excavator
 function lokA(K) {
-  const { G, box, cyl, boltX, boltY, boltZ, haz } = K;
+  const { G, box, cyl, boltX, boltY, haz } = K;
   frame(K, 0.69, 'frame');
   box('frame', 0.98, 0.035, 1.42, 0, 0.525, 0, 0.008);
   for (const s of [-1, 1]) { box('paint', 0.025, 0.09, 1.38, s * 0.485, 0.525, 0, 0.006); for (let i = 0; i < 9; i++) boltX(s * 0.502, 0.525, -0.62 + i * 0.155, 0.024); }
@@ -362,13 +362,4 @@ export function makeTrackLayer(scene, onChange = () => {}) {
       c.near = near;
     }
   } };
-}
-// no grass through the ballast
-export function onTrack(placed, x, z) {
-  for (const p of placed) {
-    if ((p.t !== 'gleis' && p.t !== 'gleis_kurve') || p.y < -1.2) continue;
-    const L = pieceLen(p); if (Math.abs(p.x - x) > L + 1 || Math.abs(p.z - z) > L + 1) continue;
-    for (let s = 0; s <= L + 0.2; s += 0.25) { const P = pointAt(p, Math.min(s, L)); if (Math.hypot(P.x - x, P.z - z) < 0.92) return true; }
-  }
-  return false;
 }

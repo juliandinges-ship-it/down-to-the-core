@@ -5,7 +5,7 @@
 import { bechPowerY } from './netz.js';
 import { addHeap, endRoom } from './haufen.js';
 import { pointAt as railPoint, pieceLen as railLen, isTrack } from './rails.js';
-import { DEMAND, NODE_TYPES } from './power.js';
+import { DEMAND } from './power.js';
 import { isSrad, sradSpec, sradRate, sradOut } from './srad.js';
 
 export const LOGI = { splitWait: 50, ofenWait: 45,
@@ -509,10 +509,8 @@ export class Logistics {
     // lifts: unload at the top onto a belt that starts next to the shaft
     for (const L of this.lifts()) {
       L.lastFeed = (L.lastFeed ?? 99) + dt; L.lastFeed2 = (L.lastFeed2 ?? 99) + dt;
-      L.outBelt = false;
       if (L.y > -0.05) {
         const b = this.liftBelt(L, nodes);
-        L.outBelt = !!b;
         if (b && sum(L.p.load) > 0) {
           const k = this.move(L.p.load, b.node.load, capOf(b.node), LOGI.beltRate * 2 * this.beltMul() * dt);
           if (k > 0) this.flow.set(L.p, k / dt);

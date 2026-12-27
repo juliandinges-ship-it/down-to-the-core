@@ -35,7 +35,6 @@ export class VoxelGrid {
     const v = this.h0[i + this.px * k] - (this.y0 + j * this.vs);
     return v > 2 ? 2 : v < -2 ? -2 : v;
   }
-  pageKey(pi, pj, pk) { return (pj * 64 + pk) * 64 + pi; }
   // value at a grid point (stored page or generated)
   pv(i, j, k) {
     const pg = this.pages.get(((j >> 4) * 64 + (k >> 4)) * 64 + (i >> 4));

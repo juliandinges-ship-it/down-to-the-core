@@ -22,7 +22,6 @@ const FAST = {
   2: { ...SRAD.srad_b, h: 3.4, bite: 2.6, ramp: 2.2, v: 1.2, dig: 250, rate: 120, cap: 2000 },
   3: { ...SRAD.srad_b, h: 3.4, bite: 2.6, ramp: 2.2, v: 1.9, dig: 560, rate: 240, cap: 3600 },
 };
-export const SRAD_UP = ['srx1', 'srx2']; // gear ids
 export const sradStage = (t, gear) => (t === 'srad_b' ? (gear.includes('srx2') ? 3 : gear.includes('srx1') ? 2 : 1) : 1);
 const specOf = (o) => (typeof o === 'string' ? SRAD[o] : !o.g ? SRAD0[o.t] : o.g > 1 && o.t === 'srad_b' ? FAST[o.g] : SRAD[o.t]);
 export const sradSpec = specOf;
@@ -30,7 +29,7 @@ export const sliceH = (o) => specOf(o).h;
 export const pitDepth = (p) => (p.lay || 0) * specOf(p).h - (p.up || 0); // depth of the floor below the start
 export const isSrad = (t) => t === 'srad_a' || t === 'srad_b';
 export const SR = { kgM3: 27, beltPer: 80, hard: 4, maxDepth: 160, outside: 1.5 }; // kgM3 like tunnel excavator / boring machine
-const r3 = (v) => Math.round(v * 1000) / 1000, HP = Math.PI / 2;
+const r3 = (v) => Math.round(v * 1000) / 1000;
 
 // derived numbers of a model
 function derive(S) {

@@ -7,7 +7,7 @@ import { WERT, FINDS, RARITY } from '../data/fundstuecke.js';
 import { ACHIEVEMENTS, ACH_SORTED, CATS, TIERS } from '../data/achievements.js';
 import { VERSION } from '../version.js';
 import { wareFacts } from './steckbrief.js';
-import { resaleTool, resaleCont, itemPrice, sellBack, rises, ownedCount, RISE, boreDepth, nextHead, COAL_SACK, afterOk, TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, BUILD_GROUPS, isUpgradeGear, skillPrice, skillMax, skillLabel, skillDesc, TOOL_UP, toolUpPrice, LOOSE, PERKS, PRESTIGE_DEPTH, REGIONS, CORE_DEPTH, coreProgress } from '../data/catalog.js';
+import { resaleTool, resaleCont, itemPrice, sellBack, rises, ownedCount, RISE, boreDepth, nextHead, COAL_SACK, afterOk, TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, BUILD_GROUPS, isUpgradeGear, skillPrice, skillMax, skillLabel, skillDesc, TOOL_UP, toolUpPrice, PERKS, PRESTIGE_DEPTH, REGIONS, CORE_DEPTH, coreProgress } from '../data/catalog.js';
 import { sradSpec, sradRate, SR, planOf, pitDepth } from '../game/srad.js';
 import { prestigeDraft, buyPerk, tbmUnlocked } from '../game/game.js';
 import { catOf, BORDERS, hms, diffText } from '../game/zeit.js';
@@ -42,7 +42,6 @@ export const SHOP_SHORT = {
 export function wareInfo(game, w) {
   const s = game.s, de = getLang() === 'de', L = (a, b) => (de ? a : b);
   const nf = (v, d = 1) => v.toLocaleString(de ? 'de-DE' : 'en-US', { maximumFractionDigits: d });
-  const plain = (txt) => tn(txt).replace(/\{k:[a-z0-9]+\}/gi, '').replace(/\s+/g, ' ').trim();
   if (w.kind === 'tool') {
     const it = TOOLS.find((x) => x.id === w.id), own = s.tools.includes(it.id);
     return { name: tn(it.name), price: it.price, owned: own, eff: `${it.power ? '⚡ ' + (it.kw || 5) + ' kW · ' : ''}${nf(it.kg)} kg ${L('pro Schlag', 'per strike')} · ${L('Härte', 'hardness')} ${it.hard} · ${L('Reichweite', 'reach')} ${nf(it.reach)} m`, shop: true, cmd: { type: 'buyTool', id: it.id } };
@@ -221,7 +220,6 @@ export class UI {
     this._tipT2 = setTimeout(() => e.classList.add('hidden'), secs * 1000);
   }
   tipActive() { return performance.now() < (this._tipUntil || 0); }
-  hideTip() { const e = $('#tipcard', this.root); if (e) e.classList.add('hidden'); this._tipUntil = 0; }
   // handbook: every tip, the ones you have met first
   openHandbook(tips, seen, onReset, onClose) {
     const de = getLang() === 'de';
@@ -1100,7 +1098,6 @@ export class UI {
     }, () => {});
   }
   openMenu(cb) {
-    const st = this.settings;
     this.openPanel('menu', t('paused'), '', (b) => {
       const btns = h('div', 'menubtns');
       const mk = (txt, fn, cls = '') => { const x = h('button', 'buy big ' + cls, txt); x.onclick = fn; btns.appendChild(x); };

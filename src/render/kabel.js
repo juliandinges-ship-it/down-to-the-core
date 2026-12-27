@@ -1,7 +1,6 @@
 // Draws the cable plan: one mesh for all cables, one for the extra wooden poles.
-import { collector, UP } from './belt.js';
+import { collector } from './belt.js';
 import { emit, id } from './becher.js';
-import { FAM } from './srad.js';
 import { addCaster } from './geo.js';
 import { fold, bar, pole, arm } from './strom.js';
 

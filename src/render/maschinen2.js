@@ -67,7 +67,7 @@ function merger(K) {
 // ---------------------------------------------------------------- storage: receiving tray below (belts from every side), screw column, round silo above on four posts
 export const SILO = { tray: 1.06, rim: 0.82, y0: 1.95, y1: 3.75, r: 0.98 };
 function silo(K) {
-  const { G, box, bolt, boltZ } = K, S = SILO, P = 1.0, top = S.y0 + 0.35;
+  const { G, box, bolt } = K, S = SILO, P = 1.0, top = S.y0 + 0.35;
   for (const x of [-P, P]) for (const z of [-P, P]) { box('frame', 0.13, top, 0.13, x, top / 2, z, 0.014); K.foot(x, z); const sx = Math.sign(x), sz = Math.sign(z); box('paint', 0.02, 0.3, 0.24, x + sx * 0.075, S.y0 - 0.05, z - sz * 0.05, 0.004); for (const a of [-0.1, 0.1]) for (const b of [0, -0.1]) bolt(x + sx * 0.09, S.y0 - 0.05 + a, z + sz * b); }
   for (const s of [-P, P]) { box('frame', 2 * P, 0.1, 0.08, 0, S.y0 - 0.02, s, 0.01); box('frame', 0.08, 0.1, 2 * P, s, S.y0 - 0.02, 0, 0.01); if (s < 0) box('frame', 2 * P, 0.07, 0.06, 0, 0.2, s, 0.008); box('frame', 0.06, 0.07, 2 * P, s, 0.2, 0, 0.008); }
   // tray with sloping sheets
@@ -92,7 +92,7 @@ export { TOWER };
 export const GAUGE = { at: [0.42, 3], w: 0.18, y: TOWER.shell + 0.1, h: TOWER.rim - TOWER.shell - 0.38 };
 const levelMat = (scene, full) => { const k = 'siloLevel' + (full ? 'Full' : 'Ok'); let m = scene.getMaterialByName && scene.getMaterialByName(k); if (!m) { m = new BABYLON.StandardMaterial(k, scene); m.disableLighting = true; m.emissiveColor = full ? new BABYLON.Color3(1, 0.5, 0.1) : new BABYLON.Color3(0.2, 0.75, 0.38); } return m; };
 function tower(K) {
-  const { G, box, bolt, boltZ } = K, S = TOWER, P = S.post, top = S.shell + 0.35, shell = (r, y0, y1, m, t = 0.02) => G.turn(m, [[r - t, y0], [r, y0], [r, y1], [r - t, y1]], 0, 2 * PI, 0, 0, id);
+  const { G, box, bolt } = K, S = TOWER, P = S.post, top = S.shell + 0.35, shell = (r, y0, y1, m, t = 0.02) => G.turn(m, [[r - t, y0], [r, y0], [r, y1], [r - t, y1]], 0, 2 * PI, 0, 0, id);
   for (const x of [-P, P]) for (const z of [-P, P]) { box('frame', 0.14, top, 0.14, x, top / 2, z, 0.014); K.foot(x, z); const sx = Math.sign(x), sz = Math.sign(z); box('paint', 0.02, 0.32, 0.24, x + sx * 0.08, S.shell - 0.12, z - sz * 0.05, 0.004); for (const a of [-0.1, 0.1]) for (const b of [0, -0.1]) bolt(x + sx * 0.095, S.shell - 0.12 + a, z + sz * b);
     for (const y of [0.35, 0.55]) K.haz([[x + sx * 0.0715, y - 0.2, z - 0.06], [x + sx * 0.0715, y - 0.2, z + 0.06], [x + sx * 0.0715, y, z + 0.06], [x + sx * 0.0715, y, z - 0.06]], [sx, 0, 0], 0.4); }
   // ring beam and knee braces – nothing lower than 1.7 m, so all four sides stay open
