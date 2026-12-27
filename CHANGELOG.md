@@ -27,6 +27,11 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.297 – Neue Werkzeuge in der Hand, Schritt 3 von 3
+- **Sauger:** blauer Kessel mit Schlauch, Rohr und breiter Düse; **Industriesauger:** zwei dunkle Kessel, dickes Rohr mit Warnring
+- **Das lose Gestein fliegt sichtbar vom Haufen in die Düse**, in den echten Farben und Formen des Materials
+- Damit sind alle Elektrowerkzeuge neu; die alten Kastenmodelle und die alte Haltung sind entfernt
+
 ### 0.5.296 – Neue Werkzeuge in der Hand, Schritt 2 von 3
 - **Profibohrer:** großer Motor im Schutzrahmen, dicker Schneckenbohrer
 - **Industriebohrer:** dunkler Stahlblock mit Warnring und breiter Bohrkrone mit Zähnen, die sich schwer und langsam dreht

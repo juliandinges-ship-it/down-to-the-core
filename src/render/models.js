@@ -62,43 +62,11 @@ export function buildTool(id, scene, name = 'tool') {
       cyl('p2', 0.03, 0.07, 0.3, root, [0, -0.69, -0.15], m.toolMetal, [-Math.PI / 2 + 0.25, 0, 0]);
       box('eye', 0.075, 0.1, 0.08, root, [0, -0.72, 0], m.toolMetal);
       break;
-    case 'presslufthammer': {
-      // T-handle at the grip, body and chisel pointing down (-y)
-      const y = pwrMat();
-      box('th', 0.42, 0.045, 0.045, root, [0, 0.0, 0], m.steelDark);
-      box('body', 0.13, 0.42, 0.13, root, [0, -0.25, 0], y);
-      cyl('cyl', 0.1, 0.1, 0.22, root, [0, -0.55, 0], m.steelDark);
-      cyl('bit', 0.03, 0.012, 0.32, root, [0, -0.82, 0], m.toolMetal);
-      break;
-    }
-    case 'bohrmaschine': case 'bohrer_profi': case 'bohrer_industrie': case 'thermobohrer': {
-      // motor housing at the grip, long drill bit pointing down (-y); bigger tiers are larger
-      const k = id === 'bohrmaschine' ? 1 : id === 'bohrer_profi' ? 1.25 : id === 'bohrer_industrie' ? 1.55 : 1.7;
-      const col = id === 'bohrer_industrie' ? m.steelDark : id === 'thermobohrer' ? thermMat() : pwrMat();
-      box('grip2', 0.36 * k, 0.04, 0.04, root, [0, 0.02, 0], m.steelDark);
-      box('motor', 0.16 * k, 0.3 * k, 0.16 * k, root, [0, -0.17 * k, 0], col);
-      cyl('chuck', 0.08 * k, 0.06 * k, 0.1 * k, root, [0, -0.37 * k, 0], m.steelDark);
-      const bit = cyl('bit', 0.045 * k, 0.02 * k, 0.6 * k, root, [0, -0.72 * k, 0], m.toolMetal, null, 8);
-      bit.metadata = { spin: true };
-      break;
-    }
-    case 'sauger': case 'sauger_industrie': {
-      // vacuum: handle, round motor housing, hose curling up to the back and a wide nozzle pointing down; the industrial one is larger
-      const k = id === 'sauger' ? 1 : 1.35, col = id === 'sauger' ? vacMat() : m.steelDark;
-      box('grip3', 0.34 * k, 0.04, 0.04, root, [0, 0.02, 0], m.steelDark);
-      cyl('motor', 0.2 * k, 0.2 * k, 0.34 * k, root, [0, -0.2 * k, 0], col);
-      cyl('flange', 0.12 * k, 0.12 * k, 0.07, root, [0, -0.4 * k, 0], m.steelDark);
-      cyl('hose', 0.07 * k, 0.07 * k, 0.5 * k, root, [0, -0.66 * k, 0], m.steelDark);
-      cyl('nozzle', 0.09 * k, 0.16 * k, 0.14 * k, root, [0, -0.96 * k, 0], m.toolMetal);
-      cyl('cable', 0.025, 0.025, 0.5, root, [0, 0.2, -0.18], m.steelDark, [0.5, 0, 0]);
-      break;
-    }
     default: break;
   }
   return root;
 }
-let pwrMatC = null, thermMatC = null, vacMatC = null;
-const thermMat = () => thermMatC || (thermMatC = wear(pbr('thermoPaint', { color: '#8a2a1c', metallic: 0.35, roughness: 0.45 }), 'paintLight'));
+let pwrMatC = null;
 // crusher paint (signal orange, like the concept art); the hopper gets its own material that is drawn on both sides
 let crushPaintC = null, crushPaintInC = null;
 const crushPaint = (inside) => inside
@@ -110,7 +78,6 @@ let furnMatC = null;
 const furnMat = () => furnMatC || (furnMatC = wear(pbr('furnaceBrick', { color: '#6b3a2b', metallic: 0.05, roughness: 0.9 }), 'paint'));
 const glassMat = () => glassMatC || (glassMatC = pbr('sorterGlass', { color: '#20313a', metallic: 0.1, roughness: 0.08 }));
 const sortLampMat = () => sLampMatC || (sLampMatC = (() => { const x = pbr('sorterLamp', { color: '#bfe8ff', roughness: 0.5 }); x.emissiveColor = new BABYLON.Color3(0.55, 0.85, 1.0); return x; })());
-const vacMat = () => vacMatC || (vacMatC = wear(pbr('vacuumPaint', { color: '#3f7aa8', metallic: 0.25, roughness: 0.5 }), 'paint'));
 const pwrMat = () => pwrMatC || (pwrMatC = wear(pbr('powerToolPaint', { color: '#e0a21a', metallic: 0.2, roughness: 0.5 }), 'paint'));
 
 // Generator and power junction (procedural)

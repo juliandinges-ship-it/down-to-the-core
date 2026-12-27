@@ -3,7 +3,7 @@
 // Pure pose maths (vmPose) is separate from the meshes so it can be tested without a renderer.
 import { lumpMat } from '../render/brocken.js';
 import { buildTool, buildBucket, setBucketFill } from '../render/models.js';
-import { LEFT, AIM } from '../render/elektro.js';
+import { LEFT, AIM, MOUTH } from '../render/elektro.js';
 import { M, pbr } from '../render/materials.js';
 import { buildGlove, gloveMaterials } from '../render/glove.js';
 import { removeCaster } from '../render/geo.js';
@@ -46,10 +46,9 @@ export function vmPose(st) {
   };
   if (k === 'shovel') { P.rx = -1.15; P.rz = -0.45; P.twoHand = true; }
   if (k === 'pick') { P.rx = -1.42; P.rz = -0.4; P.R = { x: 0.25, y: -0.25, z: 0.4 }; P.twoHand = true; }
-  if (k === 'hammer') { P.R = { x: 0.03 + (st.half || 0.17), y: -0.2, z: 0.42 }; P.rx = -1.05; P.rz = 0; P.twoHand = true; }
-  if (k === 'drill') { P.R = { x: 0.03 + (st.half || 0.14), y: -0.2, z: 0.42 }; P.rx = -1.45; P.rz = 0; P.twoHand = true; }
   // machines with a D-handle and a side handle (0.5.295): held at the lower right, the tip points at what you aim at
-  if (st.arm) { P.R = { x: 0.27, y: -0.29, z: 0.28 }; P.rx = -1.84 + (st.aim || 0); P.ry = -0.27; P.rz = 0; }
+  const arm = k === 'hammer' || k === 'drill';
+  if (arm) { P.twoHand = true; P.R = { x: 0.27, y: -0.29, z: 0.28 }; P.rx = -1.84 + (st.aim || 0); P.ry = -0.27; P.rz = 0; }
   if (k === 'small') { P.rx = -1.05; P.rz = -0.75; } // (pointing inwards, so it shows beside the fist)
   if (k === 'hands') { P.R = { x: 0.21, y: -0.21, z: 0.46 }; P.L = { x: -0.21, y: -0.22, z: 0.46 }; }
   // walking bob (figure-eight), a bit stronger when sprinting; tiny breathing when standing
@@ -82,16 +81,12 @@ export function vmPose(st) {
       let y = lerp(0, 0.2, up); y = lerp(y, -0.02, hit); y = lerp(y, 0, back);
       let z = lerp(0, -0.12, up); z = lerp(z, 0.12, hit); z = lerp(z, 0, back);
       P.rx += r; P.R.y += y; P.R.z += z;
-    } else {
-      // power tools: lean in, the tool rattles while it runs
-      const on = st.arm ? 0 : Math.min(1, t * 6) * Math.min(1, (1 - t) * 6);
-      const jit = Math.sin(t * 160) * 0.006 * on, jit2 = Math.cos(t * 210) * 0.005 * on;
-      P.R.z += 0.1 * on; P.R.y -= 0.04 * on; P.R.x += jit; P.R.y += jit2; P.rx += jit * 3;
     }
   }
   // the new machines keep running from stroke to stroke: leaned in, shaking, and they settle when you let go
-  if (st.arm && st.run > 0.001) {
-    const on = st.run, w = st.time * 6.2832, r = k === 'hammer' ? 1 : 0.45;
+  const run = !arm ? 0 : st.run ?? (t >= 0 ? Math.min(1, t * 6) * Math.min(1, (1 - t) * 6) : 0);
+  if (run > 0.001) {
+    const on = run, w = st.time * 6.2832, r = k === 'hammer' ? 1 : 0.45;
     P.R.z += 0.07 * on; P.R.y -= 0.015 * on; P.rx += 0.03 * on;
     P.R.x += Math.sin(w * 11.3) * 0.004 * on * r; P.R.y += Math.sin(w * 14.1 + 1) * 0.004 * on * r; P.R.z += Math.sin(w * 17.7) * 0.007 * on * r; P.rx += Math.sin(w * 12.7 + 2) * 0.008 * on * r;
   }
@@ -109,13 +104,10 @@ export function vmPose(st) {
 
 // where the second hand grips a two-handed tool (in tool space: grip at 0, tool extends along -y)
 const SECOND = { shovel: [0, -0.42, 0], pick: [0, -0.32, 0] };
-// T-handles: distance of each hand from the middle, always beside the motor (its size differs), and height of the bar
-export const HALF = { presslufthammer: 0.17, bohrmaschine: 0.14, bohrer_profi: 0.17, bohrer_industrie: 0.21, thermobohrer: 0.23, sauger: 0.14, sauger_industrie: 0.185 };
-// the right hand is on the right end of the bar, the left one on the other (0.5.264: both were on the same end)
-export const toolOfs = (id) => (LEFT[id] ? null : HALF[id] ? [-HALF[id], id === 'presslufthammer' ? 0 : -0.02, 0] : id === 'loeffel' ? [0, -0.065, 0] : id === 'gartenschaufel' ? [0, -0.035, 0] : null);
-export const secondGrip = (id) => (LEFT[id] ? LEFT[id] : HALF[id] ? [-HALF[id], id === 'presslufthammer' ? 0 : 0.02, 0] : SECOND[toolKind(id)]);
+export const toolOfs = (id) => (id === 'loeffel' ? [0, -0.065, 0] : id === 'gartenschaufel' ? [0, -0.035, 0] : null);
+export const secondGrip = (id) => LEFT[id] || SECOND[toolKind(id)];
 // direction of the handle in tool space, towards the forefinger: along the shaft, or across for the T-handles (right hand, left hand)
-export const HANDLE = { hammer: [[-1, 0, 0], [1, 0, 0]], drill: [[-1, 0, 0], [1, 0, 0]] }, SHAFT = [[0, -1, 0], [0, -1, 0]], ARM = [[0, 0, 1], [1, 0, 0]];   // ARM: D-handle upright, side handle across
+export const SHAFT = [[0, -1, 0], [0, -1, 0]], ARM = [[0, 0, 1], [1, 0, 0]];   // ARM: D-handle upright, side handle across
 
 // direction of the forearm (elbow → hand), normalised – the glove looks along it (testable without a renderer)
 export function gloveDir(E, H) {
@@ -175,6 +167,8 @@ export class ViewModel {
   }
   // material and size (0..1) of what the next stroke carries
   setLoad(mat, frac) { this.loadOf = mat; this.loadFrac = Math.max(0.2, Math.min(1, frac)); }
+  // tip of the held machine in the world (the nozzle of the vacuums)
+  tip() { const y = MOUTH[this.toolId]; if (!this.enabled || !this.tool || !y) return null; const w = BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(0, y, 0), this.tool.getWorldMatrix()); return [w.x, w.y, w.z]; }
   setBucket(id, isBarrow) {
     const want = id && id !== 'haende' && !isBarrow ? id : null;
     if (this.bucketId === want) return;
@@ -200,7 +194,7 @@ export class ViewModel {
     if (!this.enabled) return;
     // how much the machine runs (0 … 1): stays on between two strokes, runs down after the last one
     this.runT = st.dig >= 0 ? 0.14 : (this.runT || 0) - st.dt; this.run = lerp(this.run || 0, this.runT > 0 ? 1 : 0, Math.min(1, st.dt / (this.runT > 0 ? 0.07 : 0.16))); if (this.run < 0.004) this.run = 0;
-    const P = vmPose({ ...st, kind: toolKind(this.toolId), bucket: !!this.bucket, half: HALF[this.toolId], arm: !!LEFT[this.toolId], aim: AIM[this.toolId], run: this.run });
+    const P = vmPose({ ...st, kind: toolKind(this.toolId), bucket: !!this.bucket, aim: AIM[this.toolId], run: this.run });
     const k = Math.min(1, st.dt * 20);
     const H = (n, p) => { n.position.x = lerp(n.position.x, p.x, k); n.position.y = lerp(n.position.y, p.y, k); n.position.z = lerp(n.position.z, p.z, k); };
     H(this.hR, P.R);
@@ -228,7 +222,6 @@ export class ViewModel {
     if (this.tool) {
       this.tool.setEnabled(P.showTool);
       const pw = this.tool.metadata && this.tool.metadata.power; if (pw) pw.step(st.dt, this.run);
-      else for (const b of this.tool.getChildMeshes()) if (b.metadata && b.metadata.spin && st.dig >= 0) b.rotation.y += st.dt * 60;
     }
     // second hand: on the tool, else its own pose
     const sec = secondGrip(this.toolId);
@@ -240,7 +233,7 @@ export class ViewModel {
     } else H(this.hL, P.L);
     if (this.bucket) { this.bucket.root.setEnabled(P.bucket); this.bucket.root.rotation.x = Math.sin(st.phase) * 0.08 * Math.min(1, st.walk || 0); }
     if (this.handR) { // gloved hands (render/hand.js): closed around handle, bucket or rung, else relaxed; digging without a tool the palms turn up
-      const T = LEFT[this.toolId] ? ARM : HANDLE[kd] || SHAFT, hold = this.tool && P.showTool, scoop = (!this.toolId || this.toolId === 'haende') && !P.bucket ? shovelLoad(st.dig, 'hands') : 0;
+      const T = LEFT[this.toolId] ? ARM : SHAFT, hold = this.tool && P.showTool, scoop = (!this.toolId || this.toolId === 'haende') && !P.bucket ? shovelLoad(st.dig, 'hands') : 0;
       const G = BABYLON.Matrix.RotationYawPitchRoll(this.grip.rotation.y, this.grip.rotation.x, this.grip.rotation.z), dirOf = (a) => { const v = BABYLON.Vector3.TransformNormal(new BABYLON.Vector3(a[0], a[1], a[2]), G); return [v.x, v.y, v.z]; };
       for (const [arm, node, h, sx, i] of [[this.armR, this.hR, this.handR, 1, 0], [this.armL, this.hL, this.handL, -1, 1]]) {
         const S = [0.3 * sx, -0.5, -0.05], at = [node.position.x, node.position.y, node.position.z], f = gloveDir({ x: S[0], y: S[1], z: S[2] }, node.position);

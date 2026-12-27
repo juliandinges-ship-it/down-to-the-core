@@ -1096,6 +1096,7 @@ async function buildGame(state) {
           spillT = ['shovel', 'small', 'hands'].includes(toolKind(tool.id)) ? (toolKind(tool.id) === 'shovel' ? 0.72 : 0.66) * vmDigDur : -1; spillMat = res.mat;
           trickleT = 1.4; trickle.emitter = V3(aim.x, aim.y + 0.04, aim.z); trickle.color1 = matColor(res.mat, 0.8); trickle.color2 = matColor(res.mat, 0.6); trickle.colorDead = matColor(res.mat, 0);
           if (game.tool().power) sfx.drill(); else sfx.dig(res.mat); if (game.tool().stamina > 0) regenDelay = res.tired ? game.digCooldown + 0.3 : 0.8; // (electric tools do not tire you: you even recover while they work)
+          if (tool.sucks) heapViews.suck(res.mat, aim, () => vm.tip() || [ctrl.x + Math.sin(camera.yaw) * 0.7, ctrl.y + 0.8, ctrl.z + Math.cos(camera.yaw) * 0.7], tool.id === 'sauger' ? 5 : 9, tool.id === 'sauger' ? 1 : 1.5);
           if (res.spoil) heapViews.toss(res.mat, aim, res.spoil, tool.power ? 3 : 5);
           builder.checkSupport(game);
         } else if (res.reason !== 'cooldown') game.digCooldown = 0.6;

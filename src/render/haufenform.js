@@ -144,6 +144,12 @@ export function tossAt(f) {
   return { x: ax + (bx - ax) * u - (bz - az) / l * w, y, z: az + (bz - az) * u + (bx - ax) / l * w, sx: f.s, sy: f.s * 0.8, sz: f.s, ax: f.spin + u * 9, ay: f.spin, az: u * 6 };
 }
 
+// loose rock on its way into the nozzle of a vacuum (0.5.297), f = { a (from), b (nozzle), t, dur, s, spin, w (width of the swirl) }: slowly off the ground, then faster and faster, in a spiral that closes
+export function suckAt(f) {
+  const u = Math.max(0, Math.min(1, f.t / f.dur)), k = u * u * (1.6 - 0.6 * u), [ax, ay, az] = f.a, [bx, by, bz] = f.b, r = f.w * Math.sin(Math.min(1, u * 1.6) * Math.PI) * (1 - u), g = f.spin + u * 7, s = f.s * (1 - 0.45 * u);
+  return { x: ax + (bx - ax) * k + Math.cos(g) * r, y: ay + (by - ay) * k + Math.abs(Math.sin(g)) * r, z: az + (bz - az) * k + Math.sin(g) * r, sx: s, sy: s * 0.8, sz: s, ax: f.spin + u * 12, ay: f.spin, az: u * 9 };
+}
+
 // 4x4 matrix (Babylon layout) of one chunk: scale, then turn (x, z, y), then place
 export function chunkMatrix(c, buf, o) {
   const cx = Math.cos(c.ax), sx = Math.sin(c.ax), cy = Math.cos(c.ay), sy = Math.sin(c.ay), cz = Math.cos(c.az), sz = Math.sin(c.az);

@@ -74,9 +74,10 @@ export function meshes(scene, G, parent, name, cast = true, use = '') {
 }
 
 // left hand on each tool (tool space)
-export const LEFT = { presslufthammer: [-0.17, -0.3, 0.03], bohrmaschine: [-0.155, -0.33, 0.01], bohrer_profi: [-0.185, -0.42, 0.01], bohrer_industrie: [-0.2, -0.45, 0.01], thermobohrer: [-0.2, -0.47, 0.01] };
+export const LEFT = { presslufthammer: [-0.17, -0.3, 0.03], bohrmaschine: [-0.155, -0.33, 0.01], bohrer_profi: [-0.185, -0.42, 0.01], bohrer_industrie: [-0.2, -0.45, 0.01], thermobohrer: [-0.2, -0.47, 0.01], sauger: [-0.16, -0.5, 0], sauger_industrie: [-0.18, -0.52, 0] };
 // tools with a wide head are aimed a little lower, so the crown does not cover the spot
-export const AIM = { bohrer_profi: 0.03, bohrer_industrie: 0.13, thermobohrer: 0.13 };
+export const AIM = { bohrer_profi: 0.03, bohrer_industrie: 0.13, thermobohrer: 0.13, sauger: 0.12, sauger_industrie: 0.15 };
+export const MOUTH = { sauger: -1.06, sauger_industrie: -1.1 };   // where the loose rock goes in
 const DRAW = {
   // breaker hammer: ribbed cylinder in a yellow housing, flat chisel
   presslufthammer(K, B) {
@@ -155,7 +156,40 @@ const DRAW = {
     crown(B, -0.75, -0.95, 0.09, 12, 'tBlank', 'tGlut'); B.helix('tGlut', -0.765, -0.905, 0.088, 0.099, 3.5, 0.012, 1);
     return { spin: 14, hot: true };
   },
+  // vacuum: blue boiler with a lid, ribbed hose, steel pipe and a wide nozzle
+  sauger(K, B) {
+    K.handle(-0.1, 0.084); boiler(K, 'tBlau', 0, 0, 0.098, -0.09, -0.4);
+    K.box('tDunkel', 0.05, 0.12, 0.02, 0, -0.23, 0.102, 0.006); K.box('tOrange', 0.02, 0.03, 0.012, 0, -0.2, 0.113, 0.003); K.box('tSchild', 0.004, 0.04, 0.06, -0.0985, -0.25, 0.02, 0.001);
+    hose(K, 0.052, [[0, -0.39, 0.03], [0, -0.44, 0.075], [0, -0.5, 0.085], [0, -0.55, 0.05], [0, -0.6, 0]]);
+    K.lathe('tStahl', [[-0.44, 0.0], [-0.44, 0.03], [-0.9, 0.03]], 22); K.lathe('tDunkel', [[-0.47, 0.031], [-0.473, 0.04], [-0.53, 0.04], [-0.533, 0.031]], 22); K.rod('tStahl', 0.03, [0, -0.38, -0.03], [0, -0.46, -0.004], 12); K.side(-0.16, -0.5, 0, 0.04); K.cable(-0.09, -0.08);
+    nozzle(B, 0.03, 0.082, -0.88, -1.06); return { hit: 0.004 };
+  },
+  // industrial vacuum: two dark boilers side by side, thick pipe, bigger nozzle
+  sauger_industrie(K, B) {
+    K.handle(-0.105, 0.088); for (const s of [-1, 1]) boiler(K, 'tDunkel', s * 0.082, 0, 0.084, -0.1, -0.42, true);
+    K.box('tBlank', 0.1, 0.05, 0.13, 0, -0.1, 0, 0.012); K.box('tBlank', 0.07, 0.2, 0.03, 0, -0.25, 0.075, 0.008); K.box('tGelb', 0.055, 0.05, 0.012, 0, -0.29, 0.093, 0.004); K.box('tOrange', 0.022, 0.034, 0.012, 0, -0.2, 0.094, 0.003);
+    for (const s of [-1, 1]) hose(K, 0.05, [[s * 0.082, -0.41, 0.03], [s * 0.085, -0.46, 0.075], [s * 0.065, -0.53, 0.095], [s * 0.035, -0.6, 0.07], [s * 0.012, -0.655, 0.02]]);
+    K.lathe('tStahl', [[-0.46, 0.0], [-0.46, 0.046], [-0.92, 0.046]], 26); K.lathe('tDunkel', [[-0.49, 0.047], [-0.493, 0.057], [-0.55, 0.057], [-0.553, 0.047]], 26); K.stripes(-0.7, -0.74, 0.0475, 12); K.box('tBlank', 0.13, 0.03, 0.06, 0, -0.435, -0.01, 0.01); K.side(-0.18, -0.52, 0, 0.055); K.cable(-0.095, -0.085);
+    nozzle(B, 0.046, 0.11, -0.9, -1.1); return { hit: 0.006 };
+  },
 };
+// boiler with domed ends, bands and latches
+function boiler(K, col, x, z, r, y0, y1, band) {
+  const L = (m, p) => K.lathe(m, p, 28, x, z); L(col, [[y0 + 0.012, 0.0], [y0 + 0.008, r * 0.55], [y0 - 0.012, r * 0.88], [y0 - 0.04, r], [y1 + 0.045, r], [y1 + 0.014, r * 0.86], [y1, r * 0.5], [y1 - 0.003, 0.0]]);
+  for (const y of [y0 - 0.062, y1 + 0.07]) L(band ? 'tGelb' : 'tHell', [[y, r + 0.0005], [y - 0.001, r + 0.004], [y - 0.015, r + 0.004], [y - 0.016, r + 0.0005]]);
+  for (let i = 0; i < 3; i++) { const a = (i / 3 + 0.12) * TAU; K.box('tStahl', 0.02, 0.05, 0.02, x + Math.sin(a) * (r + 0.004), y0 - 0.07, z + Math.cos(a) * (r + 0.004), 0.005); }
+}
+// ribbed hose through points (smooth curve)
+function hose(K, d, P) {
+  const at = (t) => { const n = P.length - 1, f = Math.min(n - 1e-6, t * n), i = Math.floor(f), u = f - i, g = (k) => P[Math.max(0, Math.min(n, k))], a = g(i - 1), b = g(i), c = g(i + 1), e = g(i + 2); return b.map((_, j) => 0.5 * (2 * b[j] + (c[j] - a[j]) * u + (2 * a[j] - 5 * b[j] + 4 * c[j] - e[j]) * u * u + (3 * b[j] - a[j] - 3 * c[j] + e[j]) * u * u * u)); };
+  for (let i = 0; i < 26; i++) { const a = at(i / 26), b = at((i + 1.15) / 26); K.rod(i & 1 ? 'tGrau' : 'tGummi', i & 1 ? d : d * 0.88, a, b, 14); }
+}
+// flared nozzle, open at the front
+function nozzle(B, r0, r1, y0, y1) {
+  B.lathe('tDunkel', [[y0 + 0.03, r0 + 0.001], [y0 + 0.028, r0 + 0.009], [y0 - 0.02, r0 + 0.009]], 28); B.lathe('tStahl', [[y0 - 0.02, r0 + 0.007], [y0 - 0.06, r0 + 0.012], [y1 + 0.04, r1 * 0.94], [y1 + 0.02, r1]], 30); B.lathe('tGummi', [[y1 + 0.024, r1 + 0.001], [y1 + 0.022, r1 + 0.007], [y1, r1 + 0.007]], 30);
+  B.disc('tGummi', y1, r1 - 0.006, r1 + 0.007, -1, 30); B.disc('tSchlitz', y1 + 0.025, 0, r1 - 0.004, -1, 30);
+  for (let i = 0; i < 4; i++) { const a = (i + 0.5) / 4 * TAU, s = Math.sin(a), c = Math.cos(a); B.rod('tHell', 0.012, [s * (r0 + 0.012), y0 - 0.03, c * (r0 + 0.012)], [s * r1, y1 + 0.03, c * r1], 6); }
+}
 // hollow core crown with teeth, open at the front
 function crown(B, y0, y1, r, n, mat, tooth) {
   B.lathe(mat, [[y0, r], [y1 + 0.03, r]], 32); B.lathe(tooth, [[y1 + 0.03, r + 0.002], [y1, r + 0.002]], 32); B.disc(tooth, y1, r - 0.016, r + 0.002, -1, 32); for (let i = 0; i < 32; i++) { const a = i / 32 * TAU, b = (i + 1) / 32 * TAU, q = r - 0.016, P = (A, y) => [Math.sin(A) * q, y, Math.cos(A) * q]; B.G.face('tSchlitz', [P(a, y1), P(b, y1), P(b, y0), P(a, y0)], [-Math.sin((a + b) / 2), 0, -Math.cos((a + b) / 2)], id); }

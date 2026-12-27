@@ -169,7 +169,7 @@ export function animate(rig, s) {
       shR = (hammer ? -0.55 : -1.05) + jit; shL = shR + 0.05 - jit; elR = hammer ? -0.35 : -0.45; elL = elR - 0.1; shLz = 0.25; shRz = -0.02;
       spineX += (hammer ? 0.35 : 0.15) * lowK * on; hipsY -= 0.12 * lowK * on;
       kneeL = Math.max(kneeL, 0.45 * lowK * on); kneeR = Math.max(kneeR, 0.45 * lowK * on); hipL = Math.min(hipL, -0.4 * lowK * on); hipR = Math.min(hipR, -0.4 * lowK * on);
-      if (rig.tool) { rig.tool.rotation.x = (hammer ? -0.15 : -1.25) + jit * 2; for (const b of rig.tool.getChildMeshes()) if (b.metadata && b.metadata.spin) b.rotation.y += dt * 60; }
+      if (rig.tool) { rig.tool.rotation.x = (hammer ? -0.15 : -1.25) + jit * 2; const pw = rig.tool.metadata && rig.tool.metadata.power; if (pw) pw.step(dt, on); }
     } else {
       // pickaxe: overhead swing
       const wind = t < 0.45 ? t / 0.45 : 1 - (t - 0.45) / 0.55;

@@ -5,7 +5,7 @@ import { heapKg, heapShape } from '../game/haufen.js';
 import { ingotMesh, palletMesh, isBar, barCoreMat, meshOf } from './barren.js';
 import { isCrystal, crystal } from './brocken.js';
 import { sideStock } from '../game/palette.js';
-import { heapChunks, chunkMatrix, coreHeight, palletTop, fallChunks, tossAt, carsAt, HEAP_CHUNKS } from './haufenform.js';
+import { heapChunks, chunkMatrix, coreHeight, palletTop, fallChunks, tossAt, suckAt, carsAt, HEAP_CHUNKS } from './haufenform.js';
 
 export class HeapViews {
   constructor(scene, game, colliders = null) { this.col = colliders; this.hits = new Map(); this.scene = scene; this.game = game; this.views = new Map(); this.meshes = new Map(); this.t = 0; this.sig = ''; this.falls = new Map(); this.flying = []; this.flyers = new Map(); }
@@ -16,13 +16,17 @@ export class HeapViews {
       this.flying.push({ m, t: -i * 0.05, dur: 0.45 + Math.min(0.6, d * 0.08), a: [from.x + (Math.random() - 0.5) * 0.4, from.y, from.z + (Math.random() - 0.5) * 0.4], b: [to.x + Math.cos(a) * r, to.y + 0.25, to.z + Math.sin(a) * r], s: 0.03 + Math.random() * 0.04, side: (0.55 + Math.random() * 0.25) * (Math.random() < 0.5 ? -1 : 1), spin: Math.random() * 6 });
     }
   }
+  // into the vacuum: from the heap at `from` into the nozzle; mouth() = where that is right now
+  suck(m, from, mouth, n = 5, big = 1) {
+    for (let i = 0; i < n && this.flying.length < 90; i++) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * 0.5 * big; this.flying.push({ m, mouth, t: -Math.random() * 0.16, dur: 0.34 + Math.random() * 0.24, a: [from.x + Math.cos(a) * r, from.y + 0.04 + Math.random() * 0.08, from.z + Math.sin(a) * r], b: mouth(), s: 0.02 + Math.random() ** 2 * 0.035 * big, w: (0.1 + Math.random() * 0.14) * big, spin: Math.random() * 6 }); }
+  }
   drawToss(dt) {
     if (!this.flying.length && !this.tossOn) return;
     for (const f of this.flying) f.t += Math.min(0.05, dt);
     this.flying = this.flying.filter((f) => f.t < f.dur);
     this.tossOn = this.flying.length > 0;
     const by = new Map();
-    for (const f of this.flying) if (f.t > 0) { let l = by.get(f.m); if (!l) by.set(f.m, (l = [])); l.push(tossAt(f)); }
+    for (const f of this.flying) if (f.t > 0) { let l = by.get(f.m); if (!l) by.set(f.m, (l = [])); if (f.mouth) f.b = f.mouth(); l.push(f.mouth ? suckAt(f) : tossAt(f)); }
     for (const m of by.keys()) if (!this.flyers.has(m)) this.flyers.set(m, this.stone(m));
     for (const [m, mesh] of this.flyers) {
       const l = by.get(m); mesh.setEnabled(!!l); if (!l) continue;
