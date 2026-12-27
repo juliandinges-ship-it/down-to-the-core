@@ -27,6 +27,13 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.293 – Eigene Symbole für alles, kein Gras durch Paletten
+- **Kein Gras und keine Blumen mehr unter Paletten, Maschinen und Gleisen:** wird etwas weggenommen, ist das Gras wieder da
+- **Jeder Rohstoff und jeder Barren hat ein eigenes Symbol** (bisher zeigten 42 davon einfach den Erdhaufen): loser Boden, Gestein, Erz mit farbigen Adern, Kristalle, geschliffene Edelsteine, Barren in Metallfarbe
+- **Eigene Symbole für Grabtempo, Zähigkeit, Erzgespür, Technik und Geologe**; der Strommast ist jetzt zu erkennen
+- **Ausbaustufen sind unterscheidbar** (z. B. Bohrer 1–4, Förderband 2–4, Öfen, Schubkarren): eigene Farbe, Form oder Stufennummer
+- Neuer Test: jeder Gegenstand braucht ein eigenes Symbol, Namen und Beschreibung
+
 ### 0.5.292 – Echte Metallbarren und Paletten
 - Barren sind jetzt gegossene Barren aus Metall statt bunter Brocken: lose durcheinander im Haufen, in Schubkarre, Eimer und Lore, einzeln hintereinander auf dem Förderband. Am Ofen kommen sie glühend heraus.
 - **Paletten:** Trägst du Barren, stapelst du sie mit E geordnet auf eine Palette (bis 2.000 kg, mehrere Metalle möglich). Mit Q nimmst du sie wieder mit. Endet ein Band direkt über einer Palette, stapelt es weiter darauf.

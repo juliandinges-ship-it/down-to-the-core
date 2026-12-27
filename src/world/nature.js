@@ -419,7 +419,9 @@ export function buildNature(scene, gen, allColliders, buildingColliders, quality
   };
   const gq2 = new BABYLON.Quaternion(), gsc = new BABYLON.Vector3(), gps = new BABYLON.Vector3(), gm = new BABYLON.Matrix();
   let gcx = 1e9, gcz = 1e9, grassDirty = true;
+  let coverAt = null; // machines, tracks, pallets (0.5.293)
   const rebuildGrass = (px, pz) => {
+    const covered = coverAt && coverAt(px, pz);
     if (Math.abs(px - gcx) > 1 || Math.abs(pz - gcz) > 1) rebuildFerns(px, pz);
     gcx = px; gcz = pz; grassDirty = false;
     const counts = grassSets.map(() => 0);
@@ -428,6 +430,7 @@ export function buildNature(scene, gen, allColliders, buildingColliders, quality
       const c = cellInfo(ix, iz); if (!c) continue;
       const d = Math.hypot(c.x - px, c.z - pz); if (d > GR) continue;
       if (grid && grid.inRegion && grid.inRegion(c.x, c.z) && grid.sample(c.x, c.y - 0.06, c.z) <= 0) continue; // dug away
+      if (covered && covered(c.x, c.z, c.y)) continue;
       const fade = Math.min(1, (GR - d) / 6); // shrink towards the edge → no hard border
       const sc = c.s * (0.25 + 0.75 * fade);
       gsc.set(sc, sc * (0.85 + 0.3 * fade), sc); BABYLON.Quaternion.RotationYawPitchRollToRef(c.ry, 0, 0, gq2); gps.set(c.x, c.y - 0.03, c.z);
@@ -479,6 +482,7 @@ export function buildNature(scene, gen, allColliders, buildingColliders, quality
   return {
     lightLimited,
     grassDirty() { grassDirty = true; },
+    setCover(fn) { coverAt = fn; grassDirty = true; },
     setNoGrass(fn) { noGrass = fn; cells.clear(); grassDirty = true; },
     update(t, camPos, player) {
       const gp = player || camPos;

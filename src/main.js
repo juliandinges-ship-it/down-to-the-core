@@ -7,7 +7,6 @@ import { VoxelGrid } from './world/voxel.js';
 import { TerrainRenderer } from './world/terrain.js';
 import { buildWorldBuildings } from './world/buildings.js';
 import { buildNature, loadNatureModels } from './world/nature.js';
-import { onTrack } from './render/bahn.js';
 import { openSky, underground } from './render/himmel.js';
 import { initMaterials, M, canvasTexture } from './render/materials.js';
 import { setWearQuality } from './render/wear.js';
@@ -67,6 +66,7 @@ import { TIPS } from './data/tips.js';
 import { ContainerViews, ToolViews, loadMat } from './game/containers.js';
 import { splitPrompt } from './ui/anzeige.js';
 import { SLOTS as PLACES, CHEST_REACH, slotView, wheelSlot } from './game/inventar.js';
+import { coverCache, coverKey } from './world/bewuchs.js';
 import { HeapViews } from './render/haufen.js';
 import { isBar, barMat } from './render/barren.js';
 import { palletNear, palletSpot, barsIn, PAL } from './game/palette.js';
@@ -232,7 +232,7 @@ async function buildGame(state) {
   try { natureModels = await loadNatureModels(scene); } catch (e) { console.warn('nature models failed, using procedural trees', e); }
   const meshesBeforeNature = new Set(scene.meshes);
   const nature = buildNature(scene, gen, colliders, B.natureBlocks, settings.quality, natureModels, terrain.mat, grid, B.colliders);
-  if (nature.setNoGrass) nature.setNoGrass((x, z) => onTrack(state.placed, x, z) || onScale(x, z));
+  if (nature.setNoGrass) { nature.setNoGrass((x, z) => onScale(x, z)); nature.setCover(coverCache(state)); }
   // building lights don't reach grass/trees (saves per-pixel light work; those materials use max. 3 lights: sun, sky, head lamp)
   for (const l of lights) if (l.light && nature.lightLimited) l.light.excludedMeshes.push(...nature.lightLimited);
 
@@ -487,6 +487,7 @@ async function buildGame(state) {
   const sradFx = makeSradFx({ scene, builder, mkPS, matColor, audio: sfxOut, quality: () => settings.quality, driver: (seat, parent) => loadDriver(scene, seat, parent) });
   builder.checkSupport(game); // hoppers from older saves get their stand down to the ground
   const oreScan = new OreScan(scene);
+  let coverT = 0, coverK = '';
   const contViews = new ContainerViews(scene, grid, game, colliders);
   const heapViews = new HeapViews(scene, game, colliders);
   const logi = new Logistics(game, () => builder.lifts().map((o) => o.lift));
@@ -1505,6 +1506,7 @@ async function buildGame(state) {
     const depth = Math.max(0, grid.heightAt(ctrl.x, ctrl.z) - ctrl.y);
     wetNow = settings.weather === false ? CLEAR : (DEV && window.__wetter) || weatherAt(state.seed, s.day, s.minute);
     const dayF = updateDayNight(s.minute, underNow);
+    if ((coverT -= dt) <= 0) { coverT = 0.5; const k = coverKey(s); if (k !== coverK) { coverK = k; nature.grassDirty(); } }
     nature.update(time, cp, ctrl);
     { const up = 1 - underNow, roof = underRoof(cp.x, cp.z) && cp.y < 3.4; weather.update(dt, wetNow, dayF, up, cp, fw, sunDirNow, thunder); // (sun: the light below)
       setRain(playing || !ui.isOpen() ? wetNow.rain * (roof ? 0.6 : 1) * (0.06 + 0.94 * up) : 0, roof || up < 0.4);
