@@ -27,6 +27,9 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.291 – Weniger Zeichenaufrufe durch den Laden
+- Die Waren im Laden werden nur noch gezeichnet, wenn du höchstens 17 m entfernt bist. Der Blick vom Grundstück nach Osten braucht jetzt 564 statt 632 Zeichenaufrufe (Vergleich mit 0.5.288).
+
 ### 0.5.290 – Laden zum Anfassen
 - **Alle Werkzeuge im Laden:** Schaufeln und Spitzhacken hängen an der Rückwand, Bohrer und Presslufthammer an der rechten Wand, Sauger und Kleines liegen auf den Tischen. Eimer und alle drei Schubkarren stehen im Raum. An jeder Ware hängt ein Schild mit Name und Preis.
 - **Steckbrief:** Ansehen und E oder Mausklick öffnet alle Werte der Ware, daneben die deines besten Werkzeugs dieser Art (grün = besser, rot = schlechter). Enter oder der Knopf kauft.

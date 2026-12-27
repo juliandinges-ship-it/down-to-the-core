@@ -1108,6 +1108,8 @@ async function buildGame(state) {
     let near = null;
     for (const it of B.interact) if (Math.hypot(ctrl.x - it.x, ctrl.z - it.z) < it.r) near = it;
     // 0.5.191: Ware im Minenbedarf anschauen -> Karte, E kauft
+    // the goods in the shop cost many draw calls and cannot be made out from further away
+    { const on = Math.hypot(ctrl.x - LAYOUT.shop.x, ctrl.z - LAYOUT.shop.z) < 17; if (on !== B.waresOn) { B.waresOn = on; for (const q of B.wareMeshes) if (!q.isDisposed || !q.isDisposed()) q.setEnabled(on); } }
     let look = null;
     if (playing && !builder.active && B.wares && Math.hypot(ctrl.x - LAYOUT.shop.x, ctrl.z - LAYOUT.shop.z) < 12) {
       const ex = ctrl.x, ey = ctrl.y + (ctrl.crouch ? 1.0 : 1.55), ez0 = ctrl.z, cp = Math.cos(camera.pitch);

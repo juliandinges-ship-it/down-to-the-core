@@ -78,7 +78,7 @@ function windowUnit(p, x, y, z, ry, w = 1.1, h = 1.2) {
 }
 
 export function buildWorldBuildings(scene, gen, lights) {
-  let shopY = 0;
+  let shopY = 0, wareMeshes = [];
   const m = M();
   const colliders = [], interact = [];
   // Props (glTF models): placed on the terrain in a building's local frame; rot in multiples of 90°.
@@ -119,10 +119,11 @@ export function buildWorldBuildings(scene, gen, lights) {
     for (const [px, pz] of [[-6.0, 6.95], [6.0, 6.95], [-3.4, 6.95], [3.4, 6.95]]) colliders.push(aabb(r, px - 0.14, px + 0.14, pz - 0.14, pz + 0.14, 3));
     for (const q of PORCH_RAILS) { const c = aabb(r, ...q); c.added = true; colliders.push(c); } // (added: built later, trees do not know it)
     for (const tx of [-3.2, -0.2]) { box('table', 2.2, 0.08, 1.0, r, [tx, 0.95, -0.6], m.woodWarm, null, false); box('tableLeg', 2.0, 0.76, 0.8, r, [tx, 0.55, -0.6], m.steelDark, null, false); }
+    const goods = new BABYLON.TransformNode('shopGoods', scene); goods.parent = r;
     // goods: the real game models. lay: turned, then moved so that its middle is over (x, z) and its lowest point at y
     const calm = (obj) => { for (const q of obj.getChildMeshes(false)) removeCaster(q); /* inside the shop, behind glass: no shadow pass */ return obj; };
-    const lay = (obj, x, y, z, rot = [0, 0, 0]) => { calm(obj); obj.parent = null; obj.position.set(0, 0, 0); obj.rotation.set(...rot); const bb = obj.getHierarchyBoundingVectors && obj.getHierarchyBoundingVectors(true), a = bb && bb.min, b = bb && bb.max; obj.parent = r; if (a && b && isFinite(a.x) && isFinite(b.x)) obj.position.set(x - (a.x + b.x) / 2, y - a.y, z - (a.z + b.z) / 2); else obj.position.set(x, y, z); return obj; };
-    const hang = (id, x, y, z, ry) => { const o = calm(buildTool(id, scene, 'disp')); o.parent = r; o.position.set(x, y, z); o.rotation.set(0, ry, 0); };
+    const lay = (obj, x, y, z, rot = [0, 0, 0]) => { calm(obj); obj.parent = null; obj.position.set(0, 0, 0); obj.rotation.set(...rot); const bb = obj.getHierarchyBoundingVectors && obj.getHierarchyBoundingVectors(true), a = bb && bb.min, b = bb && bb.max; obj.parent = goods; if (a && b && isFinite(a.x) && isFinite(b.x)) obj.position.set(x - (a.x + b.x) / 2, y - a.y, z - (a.z + b.z) / 2); else obj.position.set(x, y, z); return obj; };
+    const hang = (id, x, y, z, ry) => { const o = calm(buildTool(id, scene, 'disp')); o.parent = goods; o.position.set(x, y, z); o.rotation.set(0, ry, 0); };
     wbox('pegBoard', 3.95, 2.0, 0.06, r, [-3.75, 1.85, -4.22], m.woodWarm, null, false); wbox('pegBoard', 0.06, 2.3, 5.4, r, [-5.73, 1.95, -0.92], m.woodWarm, null, false);
     HANG.back.forEach((id, i) => { const x = HANG.backX(i); hang(id, x, HANG.backY, -4.1, id.startsWith('spitz') ? HP : 0); box('peg', 0.05, 0.05, 0.16, r, [x, HANG.backY + 0.05, -4.13], m.steelDark, null, false); });
     HANG.side.forEach((id, i) => { const z = HANG.sideZ(i); hang(id, -5.55, HANG.sideY, z, HP); box('peg', 0.2, 0.05, 0.05, r, [-5.62, HANG.sideY + 0.05, z], m.steelDark, null, false); });
@@ -135,7 +136,11 @@ export function buildWorldBuildings(scene, gen, lights) {
       const rows = Math.ceil(T.length / cols), c = document.createElement('canvas'); c.width = cols * w; c.height = rows * hh; const g = c.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle';
       T.forEach(([id], k) => { const it = all.find((q) => q.id === id), X = (k % cols) * w, Y = Math.floor(k / cols) * hh; g.fillStyle = '#efe6d2'; g.fillRect(X, Y, w, hh); g.strokeStyle = '#7a3a1c'; g.lineWidth = 6; g.strokeRect(X + 5, Y + 5, w - 10, hh - 10); g.fillStyle = '#3a2a1a'; g.font = '700 32px Inter, Arial, sans-serif'; g.fillText(it.name.de.replace('Elektrische ', '').replace('Verbesserte', 'Bessere').replace('Professioneller Bohrer', 'Profi-Bohrer').replace('Industrieller Bohrer', 'Industriebohrer').replace('Thermischer ', '').replace(' (2 Räder)', ''), X + w / 2, Y + 36, w - 30); g.fillStyle = '#9a3412'; g.font = '800 42px Inter, Arial, sans-serif'; g.fillText(it.price.toLocaleString('de-DE', { minimumFractionDigits: it.price % 1 ? 2 : 0 }) + ' €', X + w / 2, Y + 80, w - 30); });
       const tx = canvasTexture('shopTags', c), tm = pbr('shopTagsM', { tex: tx, roughness: 0.7 }); tm.emissiveTexture = tx; tm.emissiveColor = new BABYLON.Color3(0.3, 0.3, 0.3);
-      T.forEach(([id, pos, ry], k) => { const small = !id.startsWith('sauger') && TABLE.some((q) => q[0] === id), q = plane('shopTag', small ? 0.42 : 0.7, small ? 0.138 : 0.23, r, pos, tm, [0, ry, 0]), uv = q && q.getVerticesData && q.getVerticesData('uv'); if (!uv || !uv.length) return; const X = k % cols, Y = Math.floor(k / cols); for (let i = 0; i < uv.length; i += 2) { uv[i] = (X + uv[i]) / cols; uv[i + 1] = 1 - (Y + 1 - uv[i + 1]) / rows; } q.setVerticesData('uv', uv); }); }
+      T.forEach(([id, pos, ry], k) => { const small = !id.startsWith('sauger') && TABLE.some((q) => q[0] === id), q = plane('shopTag', small ? 0.42 : 0.7, small ? 0.138 : 0.23, goods, pos, tm, [0, ry, 0]), uv = q && q.getVerticesData && q.getVerticesData('uv'); if (!uv || !uv.length) return; const X = k % cols, Y = Math.floor(k / cols); for (let i = 0; i < uv.length; i += 2) { uv[i] = (X + uv[i]) / cols; uv[i + 1] = 1 - (Y + 1 - uv[i + 1]) / rows; } q.setVerticesData('uv', uv); }); }
+    // every model brings its own copy of the materials: equal ones are shared and merged; the goods are only drawn near the shop (see wareMeshes)
+    try { const seen = new Map(), before = new Set(scene.meshes);
+      for (const q of goods.getChildMeshes(false)) { const k = q.material; if (!k || !k.albedoColor) continue; const x = k.albedoTexture, key = [k.name, k.albedoColor.toHexString && k.albedoColor.toHexString(), x && x.name, x && x.getSize && x.getSize().width, k.metallic, k.roughness].join('|'); if (seen.has(key)) q.material = seen.get(key); else seen.set(key, k); }
+      mergeStatic([goods]); wareMeshes = [...scene.meshes.filter((q) => !before.has(q)), ...goods.getChildMeshes(false)]; if (goods.setParent) goods.setParent(null); } catch (e) { console.warn('goods not merged', e); }
     box('bench', 1.6, 0.08, 0.8, r, [-4.4, 1.0, 2.5], m.woodWarm, null, false); box('benchLegs', 1.5, 0.78, 0.7, r, [-4.4, 0.6, 2.5], m.steelDark, null, false);
     box('vise', 0.3, 0.16, 0.2, r, [-3.95, 1.12, 2.5], m.steel, null, false); box('anvilBlock', 0.35, 0.14, 0.2, r, [-4.5, 1.11, 2.5], m.anthracite, null, false);
     plane('benchSign', 1.3, 0.32, r, [-4.4, 1.5, 2.88], signMat('benchSign', 'WERKBANK', 'Werkzeug verbessern', '#efe6d2', '#9a4b17', '#5a4a38'), [0, 0, 0]);
@@ -220,5 +225,5 @@ export function buildWorldBuildings(scene, gen, lights) {
     console.info('buildings merged', st);
   } catch (e) { console.warn('merge failed', e); }
   const wares = shopWaresWorld(gen.height(LAYOUT.shop.x, LAYOUT.shop.z));
-  return { colliders, natureBlocks: blocks(colliders), interact, scaleScreen, board, times, buyerY, shopY, halle, wares };
+  return { colliders, natureBlocks: blocks(colliders), interact, scaleScreen, board, times, buyerY, shopY, halle, wares, wareMeshes };
 }
