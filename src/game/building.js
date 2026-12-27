@@ -32,6 +32,7 @@ import { heapNear, heapKg, heapShape, PAL } from './haufen.js';
 import { isBar } from '../render/barren.js';
 import { isCrystal } from '../render/brocken.js';
 import { isGem, under } from '../render/haufenform.js';
+import { TB, lagOf, glide, standOn } from '../render/fraese.js';
 const shareOf = (mix, m) => { let t = 0; for (const k in mix) t += mix[k]; return t > 0 ? (mix[m] || 0) / t : 1; };
 import { ports, capOf, PIT_REACH, PIT_DOCK, HOPPER_REACH, HOPPER_DOCK, MERGE_REACH, MERGE_DOCK, LAGER_REACH, LAGER_DOCK, HOPPER_TOP, TOP_DOCK, liftDockDir } from './logistics.js';
 const LIFT_EDGE = 1.15; // a belt leaving a lift top starts this far from the shaft centre
@@ -62,10 +63,11 @@ function orientToNormal(node, n) {
 }
 
 // collision pieces of a belt: body from just under the rollers up to the belt surface (+0.5 m over p.y at the ports)
-// tunnel excavator: two bars along the crawler tracks, together as wide (2.8 m) and long as the machine
-export function baggerColliders(p) {
-  const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw), at = (side, along) => [p.x + fz * side + fx * along, p.z - fx * side + fz * along];
-  return [-0.75, 0.75].map((side) => ({ seg: [...at(side, -1.1), ...at(side, 1.75)], r: 0.65, minY: p.y - 1.6, maxY: p.y + 2.4, prop: true }));
+// tunnel excavator: two bars along the crawler tracks, together as wide (2 m) and long as the machine, and one for the boom in front.
+// lag: how far the machine you see is still behind the place the logic has reached
+export function baggerColliders(p, lag = 0) {
+  const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw), at = (side, along) => [p.x + fz * side + fx * (along - lag), p.z - fx * side + fz * (along - lag)], b = { minY: p.y - 1.6, maxY: p.y + 2.4, prop: true };
+  return [...[-0.45, 0.45].map((side) => ({ seg: [...at(side, -1.1), ...at(side, 1.35)], r: 0.58, ...b })), { seg: [...at(0, 1.5), ...at(0, 2.7 + lag)], r: 0.45, ...b }];
 }
 // height of the solid body over the track (measured: cart 1.06 m, loco 1.40 m)
 export const vehicleTop = (t, big) => (t === 'lok' ? 1.65 : big ? 1.55 : 1.2);
@@ -1095,15 +1097,25 @@ export class Builder {
   nearSrad(px, py, pz) {
     return this.game.s.placed.findIndex((p) => { if (!isSrad(p.t)) return false; const u = sradOut(p); return (Math.hypot(u.x - px, u.z - pz) < 3.2 && Math.abs(u.y - py) < 2.5) || (Math.hypot(p.x - px, p.z - pz) < SRAD[p.t].half + 2.4 && Math.abs(p.y - py) < 2.5); });
   }
-  // the tunnel excavator crawls along its tunnel (position + heading follow the game state), cutter wheel spins while it works
+  // the tunnel excavator crawls along its tunnel: the logic moves on by half a metre at a time, what you see glides (0.5.298, fraese.js)
   syncBagger(dt) {
     for (const o of this.objs) {
       if (!o.p || o.p.t !== 'bagger') continue;
-      o.node.position.set(o.p.x, o.p.y, o.p.z); o.node.rotation.y = o.p.yaw;
+      const p = o.p, M = o.node.metadata && o.node.metadata.tb, run = !!(p.on && p.state === 'run'), u = p.u || 0;
+      const moved = o.tu === undefined ? 0 : u - o.tu, was = o.lag || 0; o.tu = u;
+      o.lag = o.lag === undefined ? lagOf(p) : Math.max(0, glide(was, lagOf(p), moved, dt));
+      o.node.position.set(p.x, p.y, p.z); o.node.rotation.y = p.yaw; if (M) o.node.rotation.x = -Math.atan(p.slope || 0);
       // solid body that moves along with the machine
-      const next = baggerColliders(o.p);
+      const next = baggerColliders(p, o.lag);
       if (!o.colliders) { o.colliders = next; this.col.push(...next); } else o.colliders.forEach((c, i) => Object.assign(c, next[i]));
-      if (o.p.on && o.p.state === 'run' && o.node.metadata && o.node.metadata.head) o.node.metadata.head.rotation.z += dt * 3;
+      if (!M) continue;
+      o.runK = (o.runK || 0) + ((run ? 1 : 0) - (o.runK || 0)) * Math.min(1, dt / (run ? 0.5 : 0.35)); if (o.runK < 0.01 && !run) o.runK = 0;
+      // the floor under the tracks (round tunnel, open ground), felt twice a second
+      if ((o.feel = (o.feel || 0) - dt) <= 0) { o.feel = 0.5; const W = this.game && this.game.world, sn = Math.sin(p.yaw), cs = Math.cos(p.yaw), sl = p.slope || 0; if (W && W.floorY) o.want = standOn([-1, 1].flatMap((a) => [-0.6, 0.1, 0.8].map((b) => { const f = b - o.lag, y0 = p.y + sl * f, y = W.floorY(p.x + cs * a * TB.trackX + sn * f, y0 + 1.1, p.z - sn * a * TB.trackX + cs * f); return y === null || y === undefined ? null : y - y0; }))); if (o.stand === undefined) o.stand = o.want || 0; }
+      const st0 = o.stand || 0; o.stand = st0 + ((o.want || 0) - st0) * Math.min(1, dt * 2); if (Math.abs(o.stand - (o.want || 0)) < 0.002) o.stand = o.want || 0;
+      const e = this.eye, far = e ? Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z) > 70 : false, drove = Math.max(0, moved + was - o.lag);
+      if (far ? (o.skip = (o.skip || 0) + 1) % 20 : false) { o.owe = (o.owe || 0) + drove; continue; }
+      if (o.runK > 0 || drove > 1e-6 || !o.shown || Math.abs((o.shownLag || 0) - o.lag) > 1e-6 || o.stand !== st0) { if (!(M.rest && !run && u === 0 && !o.runK)) { M.rest = false; M.step(dt, drove + (o.owe || 0), o.runK, o.lag, o.stand, p.slope || 0); } o.owe = 0; o.shown = true; o.shownLag = o.lag; }
     }
   }
   // follow the boring machines down their holes, spin the cutter head while running

@@ -44,7 +44,7 @@ check(deviceHit(dev('baustrahler')) !== null, 'Baustrahler hat jetzt eine Hitbox
 
 // --- Bagger: Heck bleibt mit Absicht frei (Bedienstelle), Bug und Seiten sind fest ---
 const bg = baggerColliders({ x: 0, z: 0, y: 0, yaw: 0 });
-check(blocked(bg, 0.75, 0, 2.3) && blocked(bg, 1.3, 0, 0) && !blocked(bg, 0.75, 0, -2.2), 'Bagger: Bug und Seiten fest, Heck frei (Bedienweite)');
+check(blocked(bg, 0.3, 0, 2.5) && blocked(bg, 1.0, 0, 0) && !blocked(bg, 0.75, 0, -2.2), 'Bagger: Bug und Seiten fest, Heck frei (Bedienweite)');
 // --- TBM: Mast hinter der Trommel ist fest ---
 const tbmCols = [{ obb: true, x: 0, z: 0, c: 1, s: 0, x0: -2.38, x1: -0.37, z0: -0.33, z1: 0.25, minY: -0.5, maxY: 4.9, prop: true }];
 check(blocked(tbmCols, -1.4, 0, 0) && !blocked(tbmCols, -1.4, 0, 1.0), 'TBM-Mast: fest, daneben frei');

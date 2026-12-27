@@ -2,6 +2,7 @@
 import { barFill, bucketBars, tubBars } from './barren.js';
 import { ladderDims } from '../game/leiter.js';
 import { buildTbm } from './tbm.js';
+import { buildTunnelbagger } from './tunnelbagger.js';
 import { buildLift, buildSolar, buildGeo, buildKran, buildPump, buildFan } from './anlagen.js';
 import { buildBelt } from './belt.js';
 import { buildBecherwerk } from './becher.js';
@@ -194,22 +195,7 @@ export function buildPlaceable(scene, type, opts = {}) {
   if (['trichter', 'band', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'].includes(type)) { root.dispose(); return buildLogistics(scene, type, ghost, opts); }
   if (type === 'gleis' || type === 'gleis_kurve' || type === 'lore' || type === 'lore_gross' || type === 'lok') { root.dispose(); return buildRail(scene, type, ghost, opts.h || 0, opts); }
   if (type === 'srad_a' || type === 'srad_b') { root.dispose(); return ghost ? buildSradGhost(scene, type) : buildSrad(scene, opts.p); }
-  if (type === 'bagger') {
-    // tunnel excavator: crawler tracks, yellow body with cab, rotating cutter wheel at the front (+z), rear outlet chute (origin = ground, centre)
-    const p = mat(pwrMat()), d = mat(m.steelDark), st = mat(m.steel);
-    box('bgTrackL', 0.7, 0.7, 3.4, root, [-1.05, 0.35, 0], d, null, cast);
-    box('bgTrackR', 0.7, 0.7, 3.4, root, [1.05, 0.35, 0], d, null, cast);
-    box('bgBody', 2.3, 1.1, 3.0, root, [0, 1.05, -0.1], p, null, cast);
-    box('bgCab', 1.3, 0.9, 1.2, root, [0, 1.95, -0.7], p, null, cast);
-    box('bgWin', 1.0, 0.45, 0.02, root, [0, 2.0, -0.09], mat(m.window || m.steel), null, false);
-    box('bgChute', 0.8, 0.3, 1.1, root, [0, 0.9, -1.9], d, [0.25, 0, 0], cast);
-    box('bgArm', 0.5, 0.5, 1.2, root, [0, 1.45, 1.55], d, null, cast);
-    const head = new BABYLON.TransformNode('bgHead', scene); head.parent = root; head.position.set(0, 1.45, 2.05);
-    const wheel = cyl('bgWheel', 2.8, 2.8, 0.4, head, [0, 0, 0], d, [Math.PI / 2, 0, 0], 28, cast);
-    for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; cyl('bgTooth', 0.0, 0.2, 0.32, head, [Math.cos(a) * 1.2, Math.sin(a) * 1.2, 0.3], st, [Math.PI / 2, 0, 0], 6, cast); }
-    root.metadata = { head };
-    return root;
-  }
+  if (type === 'bagger') { root.dispose(); return buildTunnelbagger(scene, ghost); }
   if (type === 'tbm') { root.dispose(); return buildTbm(scene, opts); }
   if (type === 'grubenlampe') {
     // caged bulb on a small bracket; the root sits on the surface, the lamp points along the surface normal (set by the caller)

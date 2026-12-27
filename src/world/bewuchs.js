@@ -11,6 +11,7 @@ export function coverOf(s, px, pz, R = 60) {
   for (const p of s.placed || []) {
     if (!near(p)) continue; if (/^gleis/.test(p.t)) { if (p.y > -1.2) { const L = pieceLen(p); for (let a = 0; a < L + 0.4; a += 0.4) { const P = pointAt(p, Math.min(a, L)); rounds.push([P.x, P.z, 0.94, p.y]); } } continue; }
     if (p.t === 'lore' || p.t === 'lok') continue;
+    if (p.t === 'bagger') { box(p.x, p.z, p.yaw, -0.9, 0.9, -1.4, 2, p.y); continue; }
     const h = deviceHit(p); if (!h) continue; if (h.obb) box(h.x, h.z, p.yaw, h.x0, h.x1, h.z0, h.z1, p.y); else rounds.push([h.x, h.z, h.r + M * 0.5, p.y]);
   }
   for (const h of [...(s.heaps || []), ...sideStock(s)]) if (h.pal && near(h)) box(h.x, h.z, h.yaw, -PAL.w, PAL.w, -PAL.d, PAL.d, h.y);

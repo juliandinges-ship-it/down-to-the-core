@@ -527,8 +527,8 @@ export class Game {
     p.nb = nb;
     // dig
     // only rock that is really removed pays: passing through an already dug tunnel yields (almost) nothing (0.5.202)
-    const frac = w.removedFrac ? w.removedFrac(cx, cy, cz, BAGGER.R, 3, Math.max(du, 0.05)) : 1;
-    w.dig(cx, cy, cz, BAGGER.R, 3); s.digs.push([r3(cx), r3(cy), r3(cz), BAGGER.R, 3]);
+    const frac = w.removedFrac ? w.removedFrac(cx, cy, cz, BAGGER.cut, 3, Math.max(du, 0.05)) : 1;
+    w.dig(cx, cy, cz, BAGGER.cut, 3); s.digs.push([r3(cx), r3(cy), r3(cz), BAGGER.cut, 3]); // (0.5.298: the ball fades towards its rim, `cut` leaves a round tunnel of about 1.25 m radius; R stays the size all rules reckon with)
     this.settleHeapsAt(cx, cy, cz, BAGGER.R);
     const kg = r3(BAGGER.kgStep * du / BAGGER.step * frac);
     p.load[mat] = r3((p.load[mat] || 0) + kg);

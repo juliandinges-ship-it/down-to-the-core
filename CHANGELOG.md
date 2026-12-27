@@ -27,6 +27,13 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.298 – Neuer Tunnelbagger, Schritt 1 von 2
+- **Der Tunnelbagger ist jetzt eine Teilschnittmaschine:** flach auf Raupen, mit schwenkbarem Teleskoparm und Fräskopf, Ladeschaufel mit Greifsternen, Kettenband durch die Maschine, Fahrerstand und Kabeltrommel (bisher ein Kasten mit Scheibe)
+- **Bewegung:** Der Fräskopf fährt in Bahnen über die ganze Wand, Raupen, Greifsterne und Kettenband laufen mit. Bei Strommangel, vollem Puffer oder Stopp steht alles still
+- **Fährt gleichmäßig:** Bisher sprang er alle 2,5 Sekunden einen halben Meter vor. Bei Gefälle neigt er sich jetzt mit dem Stollen
+- **Behoben:** Der Stollen war nur 1,9 m hoch statt wie gedacht rund 2,5 m, der Bagger steckte seitlich im Fels. Ertrag, Tempo und Preis bleiben gleich, alte Stollen bleiben, wie sie sind
+- Die Hitbox passt zum neuen, schmaleren Modell; kein Gras mehr durch die Ladeschaufel
+
 ### 0.5.297 – Neue Werkzeuge in der Hand, Schritt 3 von 3
 - **Sauger:** blauer Kessel mit Schlauch, Rohr und breiter Düse; **Industriesauger:** zwei dunkle Kessel, dickes Rohr mit Warnring
 - **Das lose Gestein fliegt sichtbar vom Haufen in die Düse**, in den echten Farben und Formen des Materials
