@@ -170,7 +170,10 @@ export function buildBucket(scene, large = false) {
     const g = localPoint(copy, 'Grip') || new BABYLON.Vector3(0, large ? 0.38 : 0.29, 0);
     holder.position.set(-g.x, -g.y, -g.z);
     const D = BUCKET[lib];
-    const fill = BABYLON.MeshBuilder.CreateCylinder('bucketFill', { diameterTop: D.rTop * 2, diameterBottom: D.rBot * 2, height: D.rim - D.bottom, tessellation: 20 }, scene);
+    let fill = BABYLON.MeshBuilder.CreateCylinder('bucketFill', { diameterTop: D.rTop * 2, diameterBottom: D.rBot * 2, height: D.rim - D.bottom, tessellation: 20 }, scene);
+    const top = [fill], R = D.rTop, Hf = D.rim - D.bottom, rn = (i, k) => { const v = Math.sin((i + 1) * 127.1 + k * 311.7) * 43758.5; return v - Math.floor(v); };   // loose pieces on top (0.5.294)
+    for (let i = 0; i < 34; i++) { const a = i * 2.39996, r = Math.sqrt((i + 0.5) / 34) * R * 0.86, q = BABYLON.MeshBuilder.CreateIcoSphere('bucketL', { radius: R * (0.13 + rn(i, 1) * 0.1), subdivisions: 1, flat: true }, scene); q.position.set(Math.cos(a) * r, Hf / 2 + R * 0.12 * (1 - r / R), Math.sin(a) * r); q.rotation.set(rn(i, 2) * 6, rn(i, 3) * 6, rn(i, 4) * 6); top.push(q); }
+    fill = BABYLON.Mesh.MergeMeshes(top, true, true) || fill; fill.name = 'bucketFill';
     fill.parent = holder; fill.material = m.dirtHeap; fill.isPickable = false; fill.isVisible = false;
     return { root, fill, s: 1, glb: true, dims: D, gripH: g.y };
   }
@@ -331,7 +334,7 @@ export function setBarrowFill(model, k, mat) {
   f.isVisible = k > 0.01;
   if (!f.isVisible) return;
   const h = 0.04 + k * (B.rim - B.bottom + 0.06);
-  f.scaling.set(B.w * (0.55 + 0.45 * k), h * 1.6, B.d * (0.55 + 0.45 * k));
+  f.scaling.set(B.w * (0.5 + 0.4 * k), h * 1.6, B.d * (0.5 + 0.42 * k));   // (0.5.294: no piece pokes through the side any more)
   f.position.set(0, B.bottom + h * 0.45, B.cz);
   if (mat) f.material = mat;
 }

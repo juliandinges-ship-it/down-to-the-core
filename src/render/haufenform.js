@@ -2,6 +2,10 @@
 import { MATERIALS } from '../data/catalog.js';
 import { heapKg, heapSize, heapShape, BAR, PAL } from '../game/haufen.js';
 
+// (crystals: bigger pieces, dark between them; the same list as KIND 'crystal' in brocken.js – checked by a test)
+const GEMS = new Set(['schwefel', 'quarz', 'amethyst', 'topas', 'smaragd', 'saphir', 'rubin', 'diamant', 'magmakristall']);
+export const isGem = (m) => GEMS.has(m);
+export const under = (m) => (isGem(m) ? 'erzgestein' : m);   // what lies between the crystals: rock
 const rnd = (a, b) => {   // integer hash: the values for different b must not depend on each other
   let v = Math.imul(a + 1, 0x27d4eb2d) ^ Math.imul(b + 1, 0x165667b1);
   v = Math.imul(v ^ (v >>> 15), 0x2c1b3c6d); v = Math.imul(v ^ (v >>> 12), 0x297a2d39);
@@ -48,11 +52,11 @@ export function heapChunks(h, thin = 1, ground = null, cars = []) {
   const bar = (m) => m.endsWith('barren'), bars = bar(mats[0]);   // (metal bars: 0.5.292)
   const hard = (m) => ((MATERIALS[m] || {}).hardness || 1) >= 3;
   // rock breaks into bigger pieces than soil; a small heap has smaller pieces than a big one
-  const size = (m) => (hard(m) ? 0.078 : 0.042) * Math.min(1.4, 0.6 + r * 0.35);
+  const size = (m) => (hard(m) ? 0.078 : m === 'sand' ? 0.022 : 0.042) * (isGem(m) ? 1.45 : 1) * Math.min(1.4, 0.6 + r * 0.35);
   const s0 = size(mats[0]);
-  const real = Math.ceil(kg / BAR.kg), n = bars ? Math.max(1, Math.round(Math.min(HEAP_CHUNKS.perHeap, real <= 12 ? real : Math.max(Math.min(real, 40), r * r * 420)) * (real > 40 ? thin : 1))) : Math.max(24, Math.round(Math.min(HEAP_CHUNKS.perHeap, (hard(mats[0]) ? 2.2 : 1) * r * r / (s0 * s0)) * thin));
+  const real = Math.ceil(kg / BAR.kg), n = bars ? Math.max(1, Math.round(Math.min(HEAP_CHUNKS.perHeap, real <= 12 ? real : Math.max(Math.min(real, 40), r * r * 420)) * (real > 40 ? thin : 1))) : Math.max(24, Math.round(Math.min(HEAP_CHUNKS.perHeap, (isGem(mats[0]) ? 4.4 : hard(mats[0]) ? 2.2 : 1) * r * r / (s0 * s0)) * thin));
   // the core: a solid mound, the pieces lie on its surface
-  if (!bars || real > 40) out.push({ core: true, m: mats[0], x: h.x, y: h.y, z: h.z, sx: r, sy: hh, sz: r, ax: 0, ay: h.id * 2.4, az: 0, tint: bars ? 1 : 0.7 });
+  if (!bars || real > 40) out.push({ core: true, m: under(mats[0]), x: h.x, y: h.y, z: h.z, sx: r, sy: hh, sz: r, ax: 0, ay: h.id * 2.4, az: 0, tint: bars ? 1 : mats[0] === 'sand' ? 0.95 : 0.7 });
   for (let i = 0; i < n; i++) {
     const k = h.id * 4099 + i;
     const stray = i % 13 === 12;                       // a few pieces that rolled down and lie around the foot

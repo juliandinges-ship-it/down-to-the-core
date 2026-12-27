@@ -1,6 +1,7 @@
 // First-person view: arms, hands and the held tool / bucket in front of the camera.
 // Drawn in rendering group 1 with its own depth buffer, so it never sinks into walls.
 // Pure pose maths (vmPose) is separate from the meshes so it can be tested without a renderer.
+import { lumpMat } from '../render/brocken.js';
 import { buildTool, buildBucket, setBucketFill } from '../render/models.js';
 import { M, pbr } from '../render/materials.js';
 import { buildGlove, gloveMaterials } from '../render/glove.js';
@@ -129,7 +130,7 @@ export class ViewModel {
     if (real) { this.gloveR.setEnabled(false); this.gloveL.setEnabled(false); this.handR = buildHand(scene, 1, this.hR, this.root, (ms) => this.flag(ms)); this.handL = buildHand(scene, -1, this.hL, this.root, (ms) => this.flag(ms)); }
     // heap of dirt cupped in the bare hands (only shown while digging with them)
     this.handLoad = BABYLON.MeshBuilder.CreateSphere('vmHandLoad', { diameter: 1, segments: 8 }, scene);
-    this.handLoad.material = M().dirtHeap.clone('vmHandLoadMat'); this.handLoad.material.roughness = 1; this.handLoad.parent = this.hR; this.handLoad.isVisible = false; this.flag(this.handLoad);
+    this.handLoad.material = lumpMat('erde'); this.handLoad.parent = this.hR; this.handLoad.isVisible = false; this.flag(this.handLoad);
     this.gloveR.scaling.setAll(GLOVE_SCALE); this.gloveL.scaling.setAll(GLOVE_SCALE);
     // arms: long work-shirt sleeves from the shoulder to the wrist (the glove cuff covers the end) – stretched every frame
     const limb = (n, d, mat) => this.prep(BABYLON.MeshBuilder.CreateCylinder(n, { height: 1, diameterTop: d * 0.85, diameterBottom: d, tessellation: 12 }, scene), mat, this.root);
@@ -159,12 +160,12 @@ export class ViewModel {
     const B = BLADE[id];
     if (B) {
       const m = BABYLON.MeshBuilder.CreateSphere('vmLoad', { diameter: 1, segments: 8 }, this.scene);
-      const mt = M().dirtHeap.clone('vmLoadMat'); mt.roughness = 1; m.material = mt;
+      m.material = lumpMat('erde');
       m.parent = this.tool; m.isVisible = false; this.flag(m); this.load = { mesh: m, blade: B };
     }
   }
-  // colour (hex) and size (0..1) of what the next stroke carries
-  setLoad(hex, frac) { this.loadHex = hex; this.loadFrac = Math.max(0.2, Math.min(1, frac)); }
+  // material and size (0..1) of what the next stroke carries
+  setLoad(mat, frac) { this.loadOf = mat; this.loadFrac = Math.max(0.2, Math.min(1, frac)); }
   setBucket(id, isBarrow) {
     const want = id && id !== 'haende' && !isBarrow ? id : null;
     if (this.bucketId === want) return;
@@ -200,7 +201,7 @@ export class ViewModel {
       if (hl.isVisible) {
         const f = (this.loadFrac || 0.6) * a;
         hl.scaling.set(0.11, 0.025 + 0.045 * f, 0.11); hl.position.set(0, 0.035, 0.06);
-        if (this.loadHex && this.handHexApplied !== this.loadHex) { hl.material.albedoColor = BABYLON.Color3.FromHexString(this.loadHex).toLinearSpace().scale(0.85); this.handHexApplied = this.loadHex; }
+        if (this.loadOf) hl.material = lumpMat(this.loadOf);
       }
     }
     if (this.load) {
@@ -210,7 +211,7 @@ export class ViewModel {
         const f = (this.loadFrac || 0.6) * a, h = 0.03 + 0.09 * f;
         m.scaling.set(B[3] * 0.8, B[4] * 0.75, h); // z is the heap height (on the +z face of the blade)
         m.position.set(B[0], B[1] + 0.01, B[2] + 0.012 + h * 0.3);
-        if (this.loadHex && m.material && m.material.albedoColor && this.loadHexApplied !== this.loadHex) { m.material.albedoColor = BABYLON.Color3.FromHexString(this.loadHex).toLinearSpace().scale(0.85); this.loadHexApplied = this.loadHex; }
+        if (this.loadOf) m.material = lumpMat(this.loadOf);
       }
     }
     if (this.tool) {

@@ -3,24 +3,14 @@ import { buildTool, buildBucket, setBucketFill, buildWheelbarrow, setBarrowFill 
 import { CONTAINERS, MATERIALS } from '../data/catalog.js';
 import { M } from '../render/materials.js';
 import { barMat, isBar } from '../render/barren.js';
+import { lumpMat } from '../render/brocken.js';
 
 export function loadMat(load) {
   let dom = 'erde', best = 0;
   for (const k in load) if (load[k] > best) { best = load[k]; dom = k; }
   if (isBar(dom)) return barMat(dom);
-  if (dom === 'lehm') return M().clayHeap;
-  if (dom === 'erde') return M().dirtHeap;
-  if (dom === 'feldstein') return M().gravelHeap;
-  // other materials: rock-textured heap tinted with the material colour (cached per material)
-  if (!heapCache[dom]) {
-    const m = M().gravelHeap.clone('heap_' + dom);
-    m.bumpTexture = M().gravelHeap.bumpTexture;   // 0.5.214: a cloned canvas texture never gets ready, the material stayed invisible
-    m.albedoColor = BABYLON.Color3.FromHexString((MATERIALS[dom] && MATERIALS[dom].color) || '#8d8a84').toLinearSpace();
-    heapCache[dom] = m;
-  }
-  return heapCache[dom];
+  return lumpMat(dom);   // (0.5.294: ore with veins, crystals …)
 }
-const heapCache = {};
 
 export class ContainerViews {
   constructor(scene, grid, game, colliders) {

@@ -382,8 +382,7 @@ async function buildGame(state) {
   const motes = RICH ? makeMotes(scene, dotTex) : null; // dust that drifts in the lamp light
   let trickleT = 0, spillAt = null, spillT = -1, spillMat = 'erde';
   // heaps on the belts in the colour of what they carry (one shared material per raw material)
-  const lumpMats = {};
-  const lumpMat = (m) => (isBar(m) ? barMat(m) : null) || lumpMats[m] || (lumpMats[m] = (() => { const x = M().dirtHeap.clone('lump_' + m); x.albedoColor = BABYLON.Color3.FromHexString(MATERIALS[m]?.color || '#6b4a2f').toLinearSpace().scale(0.85); x.roughness = 1; return x; })());
+  const lumpMat = (m) => loadMat({ [m]: 1 });
   const matColor = (m, a = 1) => { const c = BABYLON.Color3.FromHexString(MATERIALS[m]?.color || '#6b4a2f'); return new BABYLON.Color4(c.r, c.g, c.b, a); };
 
   // dig target marker
@@ -1091,7 +1090,7 @@ async function buildGame(state) {
           dust.color1 = matColor(res.mat, 0.22); dust.color2 = new BABYLON.Color4(0.6, 0.55, 0.48, 0.15); dust.colorDead = new BABYLON.Color4(0.6, 0.55, 0.5, 0);
           clods.manualEmitCount = 14 + Math.round(tool.kg * 4); dust.manualEmitCount = 4;
           // shovel: the blade carries a heap in the colour of the soil and tips it out over the container a moment later
-          vm.setLoad(MATERIALS[res.mat]?.color, res.kg / Math.max(0.01, tool.kg * 1.8));
+          vm.setLoad(res.mat, res.kg / Math.max(0.01, tool.kg * 1.8));
           const into = res.into ? game.s.conts.find((c) => c.uid === res.into) : null;
           spillAt = into && into.where === 'world' ? V3(into.x, (into.y ?? aim.y) + 0.45, into.z) : V3(ctrl.x + fw.x * 1.1, ctrl.y + 0.55, ctrl.z + fw.z * 1.1);
           spillT = ['shovel', 'small', 'hands'].includes(toolKind(tool.id)) ? (toolKind(tool.id) === 'shovel' ? 0.72 : 0.66) * vmDigDur : -1; spillMat = res.mat;

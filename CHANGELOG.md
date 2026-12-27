@@ -27,6 +27,14 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.294 – Rohstoffe sehen aus wie Rohstoffe
+- **Erze sind jetzt Gestein mit Adern** in der Farbe des Metalls (bisher einfarbiges Geröll); Gold, Silber, Platin, Nickel und Blei glänzen metallisch
+- **Edelsteine sind Kristalle**, dazwischen liegt dunkles Gestein; Diamanten haben eine eigene Form
+- **Sand ist fein**, Sandstein, Schiefer und Kohle sind geschichtet, Granit gesprenkelt, Kernschlacke glüht in den Rissen, Kernmetall ist aus Metall
+- Gilt überall gleich: Haufen, Förderbänder (auch gemischte Ladung), Eimer, Schubkarren, Loren, Verkaufshalle und auf der Schaufel
+- **Eimer** zeigen oben lose Brocken statt einer glatten Scheibe; die Haufen in der **Verkaufshalle** sind mit Brocken bedeckt
+- **Behoben:** Einzelne Brocken ragten seitlich durch die Wanne der Schubkarre
+
 ### 0.5.293 – Eigene Symbole für alles, kein Gras durch Paletten
 - **Kein Gras und keine Blumen mehr unter Paletten, Maschinen und Gleisen:** wird etwas weggenommen, ist das Gras wieder da
 - **Jeder Rohstoff und jeder Barren hat ein eigenes Symbol** (bisher zeigten 42 davon einfach den Erdhaufen): loser Boden, Gestein, Erz mit farbigen Adern, Kristalle, geschliffene Edelsteine, Barren in Metallfarbe

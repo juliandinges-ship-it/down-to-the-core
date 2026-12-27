@@ -30,6 +30,9 @@ import { isSrad, sradDark, SRAD, fieldCheck, oldPit, fieldLoop, toWorld, toLocal
 import { RAIL, capOfCart, gapOf, isTrack, isVehicle, trackBed, openEnds, placeFrom, pieceLen, pointAt, nearest, connectedTrack, buildNet, railLeg, railLegTo } from './rails.js';
 import { heapNear, heapKg, heapShape, PAL } from './haufen.js';
 import { isBar } from '../render/barren.js';
+import { isCrystal } from '../render/brocken.js';
+import { isGem, under } from '../render/haufenform.js';
+const shareOf = (mix, m) => { let t = 0; for (const k in mix) t += mix[k]; return t > 0 ? (mix[m] || 0) / t : 1; };
 import { ports, capOf, PIT_REACH, PIT_DOCK, HOPPER_REACH, HOPPER_DOCK, MERGE_REACH, MERGE_DOCK, LAGER_REACH, LAGER_DOCK, HOPPER_TOP, TOP_DOCK, liftDockDir } from './logistics.js';
 const LIFT_EDGE = 1.15; // a belt leaving a lift top starts this far from the shaft centre
 import { PLACEABLES as PL_ALL } from '../data/catalog.js';
@@ -257,7 +260,7 @@ export class Builder {
   dressBelt(o, node, p, J) {
     const lp = (node.metadata && node.metadata.tilt) || node;
     const bl = Math.hypot(p.len || 2, p.h || 0), seed = Math.round((p.x + p.z) * 10);
-    if (this.scene) { const Jl = { ...J, len: p.len || 2, h: p.h || 0, lg: p.lg || 0, steil: p.steil }; o.bed = makeBed(this.scene, bl, seed, Jl); if (o.bed.bow) { const w = o.bed.bow.mesh; w.parent = node; w.position.y = 0.005; w.isVisible = false; } o.bed.parent = lp; o.bed.position.y = 0.005; o.bed.isVisible = false; o.rocks = makeRocks(this.scene, bl, seed, Jl); o.newBars = () => { const q = makeRocks(this.scene, bl, seed, Jl, true); q.mesh.parent = o.rocks.mesh.parent; return q; }; o.rocks.mesh.parent = lp; if (!p.steil) { o.path = beltPath(bl, Jl); o.tilt = lp; o.run = 0; } }
+    if (this.scene) { const Jl = { ...J, len: p.len || 2, h: p.h || 0, lg: p.lg || 0, steil: p.steil }; o.bed = makeBed(this.scene, bl, seed, Jl); if (o.bed.bow) { const w = o.bed.bow.mesh; w.parent = node; w.position.y = 0.005; w.isVisible = false; } o.bed.parent = lp; o.bed.position.y = 0.005; o.bed.isVisible = false; o.rocks = makeRocks(this.scene, bl, seed, Jl); o.newRocks = (kind) => { const q = makeRocks(this.scene, bl, seed, Jl, kind === 'bar', kind === 'bar' ? null : kind); q.mesh.parent = o.rocks.mesh.parent; return q; }; o.rocks.mesh.parent = lp; if (!p.steil) { o.path = beltPath(bl, Jl); o.tilt = lp; o.run = 0; } }
   }
   // the discharge belts of the excavators: built like every other belt and rebuilt when something joins or leaves
   syncDischarge() {
@@ -1028,8 +1031,9 @@ export class Builder {
       if (before && before.segs.length && before.mat) { colour = st.mat = before.mat; st.mix = { ...before.mix }; }
       else if (!Object.keys(st.mix).length) { const up = o.ups && o.ups.find((u) => u.st.segs.length && Object.keys(u.st.mix).length); if (up) st.mix = { ...up.st.mix }; }
       if (colour && matFor) o.mat = matFor(colour);
-      // metal bars ride one behind the other instead of a heap with lumps (0.5.292)
-      const bars = isBar(colour); if (colour && o.newBars && bars !== !!o.asBars) { o.asBars = bars; rk.isVisible = false; if (bars) { o.stones = o.rocks; o.rocks = o.barRocks || (o.barRocks = o.newBars()); } else o.rocks = o.stones; rk = o.rocks.mesh; o.rkRun = null; if (o.mat) rk.material = o.mat; }
+      // metal bars ride one behind the other instead of a heap with lumps (0.5.292), gems as crystals (0.5.294, unless the load is mixed)
+      const bars = isBar(colour), kind = bars ? 'bar' : isCrystal(colour) && shareOf(st.mix, colour) > 0.6 ? (colour === 'diamant' ? colour : 'quarz') : '';
+      if (colour && o.newRocks && kind !== (o.kind || '')) { const K = o.kinds || (o.kinds = { '': o.rocks }); o.kind = kind; o.asBars = bars; rk.isVisible = false; o.rocks = K[kind] || (K[kind] = o.newRocks(kind)); rk = o.rocks.mesh; o.rkRun = null; if (o.mat) rk.material = o.mat; }
       const has = st.segs.length > 0, mat = o.mat || null, runs = !stopped && st.still <= FLOW.jam;
       // far away or out of the picture it is drawn anew less often (0.5.260); the logic above still runs every frame
       const dist = e ? Math.max(0, Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z) - (p.len || 2) / 2) : 0, inView = !e || inPicture(this.scene.frustumPlanes, p.x, p.y, p.z, (p.len || 2) / 2 + 2);
@@ -1052,7 +1056,7 @@ export class Builder {
       if (!due) continue;
       if (o.rocks.falls && (o.dropT = (o.dropT ?? 0) - dt) <= 0) { o.dropT = 0.5; o.drop = this.dropDepth(o); }
       const sc = has ? layer(st) : o.rkSc || 0.5;
-      o.bed.scaling.y = sc * BED_FLAT; if (o.bed.bow) o.bed.bow.set(sc * BED_FLAT); if (mat && (o.bed.material !== mat || rk.material !== mat)) { o.bed.material = mat; rk.material = mat; if (o.bed.bow) o.bed.bow.mesh.material = mat; }
+      o.bed.scaling.y = sc * BED_FLAT; if (o.bed.bow) o.bed.bow.set(sc * BED_FLAT); if (mat && (o.bedOf !== mat || rk.material !== mat)) { const low = matFor && isGem(colour) ? matFor(under(colour)) : mat; o.bedOf = mat; o.bed.material = low; rk.material = mat; if (o.bed.bow) o.bed.bow.mesh.material = low; }
       const mark = st.segs.map((g) => Math.round(g.a * 50) + '_' + Math.round(g.b * 50)).join() + ':' + Math.round(sc * 50);
       o.bed.cover(mark, (z) => weight(st, z - s0));
       const thin = e ? rockThin(Math.max(0, Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z) - (p.len || 2) / 2)) : 1;

@@ -10,7 +10,8 @@ import { pbr } from './materials.js';
 import { wear } from './wear.js';
 import { addCaster } from './geo.js';
 import { pieceLen, pointAt } from '../game/rails.js';
-import { MATERIALS } from '../data/catalog.js';
+import { lumpMat, markOf } from './brocken.js';
+import { isGem, under } from './haufenform.js';
 
 const PI = Math.PI, TAU = 2 * PI;
 const rnd = (i, k = 0) => { const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
@@ -176,15 +177,13 @@ const ORE = [0.075, 130, 0.022, null, 0.3];
 const T = (1 + Math.sqrt(5)) / 2;
 const ICO = [[-1, T, 0], [1, T, 0], [-1, -T, 0], [1, -T, 0], [0, -1, T], [0, 1, T], [0, -1, -T], [0, 1, -T], [T, 0, -1], [T, 0, 1], [-T, 0, -1], [-T, 0, 1]].map((v) => v.map((w) => w / Math.hypot(1, T)));
 const ICOF = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
-let loadMat = null;
-const lin = (hex) => { const c = BABYLON.Color3.FromHexString(hex).toLinearSpace(); return [c.r, c.g, c.b]; };
+let loadMat = null;   // (0.5.294: colours and veins come from brocken.js, the vertex colour carries the shade and the number of the material)
 export function loadGeometry(load, f) {
   const names = Object.keys(load).filter((m) => load[m] > 0).sort((a, b) => load[b] - load[a]), total = names.reduce((s, m) => s + load[m], 0) || 1;
-  const look = (m) => LOOK[m] || [ORE[0], ORE[1], ORE[2], MATERIALS[m]?.color || '#8a8a86', ORE[4]];
-  const base = (m) => lin(LOOK[m] ? MATERIALS[m].color : '#645a52'); // ore: grey-brown host rock with veins in the ore colour
+  const look = (m) => LOOK[m] || [ORE[0], ORE[1], ORE[2], null, ORE[4]];
   const main = names[0] || 'erde', S = look(main);
   const pos = [], nor = [], col = [], ind = [];
-  const tri = (a, b, c, na, nb, nc, k) => { const n = pos.length / 3; pos.push(...a, ...b, ...c); nor.push(...na, ...nb, ...nc); for (let i = 0; i < 3; i++) col.push(k[0], k[1], k[2], 1);
+  const tri = (a, b, c, na, nb, nc, k) => { const n = pos.length / 3; pos.push(...a, ...b, ...c); nor.push(...na, ...nb, ...nc); for (let i = 0; i < 3; i++) col.push(k[0], k[1], k[2], k[3]);
     const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], t = (u[1] * v[2] - u[2] * v[1]) * na[0] + (u[2] * v[0] - u[0] * v[2]) * na[1] + (u[0] * v[1] - u[1] * v[0]) * na[2];
     ind.push(n, ...(t > 0 ? [n + 2, n + 1] : [n + 1, n + 2])); };
   const pick = (r) => { let s = 0; for (const m of names) { s += load[m] / total; if (r <= s) return m; } return main; };
@@ -194,15 +193,15 @@ export function loadGeometry(load, f) {
   const nx = 16, nz = 24, P = [], grid = (i, j) => P[j * (nx + 1) + i];
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const u = i / nx * 2 - 1, v = j / nz * 2 - 1; P.push([u * (halfAt(level) - 0.006), height(u, v), v * zmax]); }
   const norm = (i, j) => { const a = grid(Math.max(0, i - 1), j), b = grid(Math.min(nx, i + 1), j), c = grid(i, Math.max(0, j - 1)), d = grid(i, Math.min(nz, j + 1)); const sx = (b[1] - a[1]) / (b[0] - a[0] || 1), sz = (d[1] - c[1]) / (d[2] - c[2] || 1), l = Math.hypot(sx, 1, sz); return [-sx / l, 1 / l, -sz / l]; };
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const m = pick(rnd(i * 3 + 1, j * 5 + 2)), q = 0.62 + rnd(i, j + 40) * 0.25, k = base(m).map((c) => c * q);
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const m = pick(rnd(i * 3 + 1, j * 5 + 2)), q = 0.62 + rnd(i, j + 40) * 0.25, k = [q, q, q, markOf(under(m))];
     tri(grid(i, j), grid(i + 1, j), grid(i + 1, j + 1), norm(i, j), norm(i + 1, j), norm(i + 1, j + 1), k); tri(grid(i, j), grid(i + 1, j + 1), grid(i, j + 1), norm(i, j), norm(i + 1, j + 1), norm(i, j + 1), k); }
   // lumps: jittered octahedra, flat shaded
   const count = Math.round(S[1] * (0.55 + 0.45 * f));
   for (let n = 0; n < count; n++) {
     const u = rnd(n, 1) * 1.9 - 0.95, v = rnd(n, 2) * 1.9 - 0.95, m = pick(rnd(n, 3)), L = look(m), r = L[0] * (0.45 + rnd(n, 4) * 0.75);
     const cx = u * Math.max(0.02, halfAt(level) - r * 0.8), cz = v * (zmax - r * 0.6), cy = height(u, v) + r * 0.18;
-    const second = rnd(n, 5) < L[4], q = 0.78 + rnd(n, 6) * 0.45, k = (second ? (LOOK[m] ? lin(L[3]) : lin(L[3]).map((c, i) => c * 0.85 + base(m)[i] * 0.15)) : base(m)).map((c) => c * q);
-    const yaw = rnd(n, 7) * TAU, tilt = rnd(n, 8) * 1.2 - 0.6, sh = [1, 0.62 + rnd(n, 9) * 0.3, 0.85];
+    const q = 0.78 + rnd(n, 6) * 0.45, k = [q, q, q, markOf(m)];
+    const yaw = rnd(n, 7) * TAU, tilt = rnd(n, 8) * 1.2 - 0.6, sh = isGem(m) ? [0.6, 0.6, 1.25] : [1, 0.62 + rnd(n, 9) * 0.3, 0.85];   // crystals are long
     const V = ICO.map((d, i) => { const j = 0.78 + rnd(n * 13 + i, 10) * 0.44; let [x, y, z] = [d[0] * r * sh[0] * j, d[1] * r * sh[1] * j, d[2] * r * sh[2] * j];
       [y, z] = [y * Math.cos(tilt) - z * Math.sin(tilt), y * Math.sin(tilt) + z * Math.cos(tilt)]; [x, z] = [x * Math.cos(yaw) + z * Math.sin(yaw), -x * Math.sin(yaw) + z * Math.cos(yaw)];
       const lim = Math.max(0.02, halfAt(cy + y) - 0.004); return [Math.max(-lim, Math.min(lim, cx + x)), cy + y, Math.max(-zmax - 0.02, Math.min(zmax + 0.02, cz + z))]; });
@@ -216,7 +215,7 @@ export function loadGeometry(load, f) {
   return { positions: pos, normals: nor, colors: col, indices: ind, top: level + crown };
 }
 function makeLoad(scene, root) {
-  if (!loadMat || loadMat.getScene() !== scene) loadMat = pbr('bahnLadung', { color: '#ffffff', roughness: 0.82 });
+  if (!loadMat || loadMat.getScene() !== scene) loadMat = lumpMat('erde');
   let mesh = null, key = '';
   return (load, cap) => {
     let kg = 0; for (const m in load || {}) kg += load[m];
@@ -224,8 +223,7 @@ function makeLoad(scene, root) {
     const next = kg > 0.5 ? step + ':' + mix : '';
     if (next === key) return; key = next;
     if (mesh) { mesh.dispose(); mesh = null; }
-    if (!next) return;
-    const top = Object.keys(load).sort((a, b) => load[b] - load[a])[0];
+    if (!next) return; const top = Object.keys(load).sort((a, b) => load[b] - load[a])[0];
     if (isBar(top)) { mesh = meshOf(scene, 'lumpLoad', ingots(tubBars(step / 12, 0.42, (y) => halfAt(0.58 + y) - 0.03, () => TUB_Z - 0.04).map((v) => ({ ...v, y: v.y + 0.58 })))); mesh.material = barMat(top); mesh.parent = root; return; }
     const g = loadGeometry(load, step / 12), vd = new BABYLON.VertexData();
     Object.assign(vd, { positions: g.positions, normals: g.normals, colors: g.colors, indices: g.indices });

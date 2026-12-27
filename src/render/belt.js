@@ -3,8 +3,8 @@
 // (colour = vertex colour), so a piece is only one mesh per material family – cheap to build and to draw.
 // Local frame: +z = flow, belt surface at y 0.5 (the ports), origin on the ground in the middle of the piece.
 import { lumpMaterial } from './bandfluss.js';
-import { ingotMesh } from './barren.js';
-import { MATERIALS } from '../data/catalog.js';
+import { markOf, lumpScale, crystal } from './brocken.js';
+import { ingotMesh, meshOf } from './barren.js';
 import { pbr } from './materials.js';
 import { wear } from './wear.js';
 import { sradMats, FAM } from './srad.js';
@@ -234,26 +234,12 @@ export const dropAt = (d) => DROP.g / 2 * (d / DROP.v) ** 2; // metres fallen, d
 export const rockThin = (dist) => (dist < 16 ? 1 : dist < 26 ? 0.55 : 0.3);
 
 // lumps riding along: thin instances of one stone (one draw call per piece), only their place changes while the belt runs
-// colour of a lump of material m on a belt whose surface material is dom: factor on top of that surface (linear colours)
-const SURFACE = { erde: '#5c4129', lehm: '#9a5f38', feldstein: '#8d8a84' }; // as their heap materials (materials.js)
-const LUMP = { sand: '#ab9466' }; // as a lump between darker ones the catalog colour of sand glares
-const tints = new Map(), ONE = [1, 1, 1];
-function tint(m, dom) {
-  if (!m || !dom || m === dom) return ONE;
-  let f = tints.get(m + '/' + dom);
-  if (!f) {
-    const lin = (hex) => BABYLON.Color3.FromHexString(hex || '#8d8a84').toLinearSpace(), own = (k) => SURFACE[k] || (MATERIALS[k] && MATERIALS[k].color);
-    const a = lin(LUMP[m] || own(m)), b = lin(own(dom));
-    tints.set(m + '/' + dom, (f = ['r', 'g', 'b'].map((c) => Math.max(0.08, Math.min(12, a[c] / Math.max(0.01, b[c]))))));
-  }
-  return f;
-}
 export const BAR_GAP = 0.33; // metres of belt per metal bar
-export function makeRocks(scene, L, seed, J = {}, bars = false) {
+export function makeRocks(scene, L, seed, J = {}, bars = false, gem = null) {
   // way of a lump: along the straight part, through the round bends this piece carries (s = metres along the belt)
   const ca = J.len ? J.len / L : 1, sa = (J.h || 0) / L, A0 = J.len && arcOf(J, 0, J.len, J.h || 0), A1 = J.len && arcOf(J, 1, J.len, J.h || 0), za = -L / 2 + (J.cIn || 0) / ca, zb = L / 2 - (J.cOut || 0) / ca, s0 = za - (A0 ? A0.len : 0), s1 = zb + (A1 ? A1.len : 0), W0 = s1 - s0, free = J.len ? freeEnds(J) : [false, false], falls = free[1] && !J.steil, W = W0 + (falls ? (J.lg > 2.5 ? DROP.high : DROP.ext) : 0), zd = L / 2 - END.R;
   const put = (i, s, x, y) => { let q = [x, y, s]; const A = s < za ? A0 : s > zb ? A1 : null; if (A) { const r = A.at(Math.max(0, Math.min(1, A === A0 ? (s - s0) / A.len : (s - zb) / A.len)))([x, y, 0]), d = r[1] - 0.5; q = [r[0], d * ca - r[2] * sa, r[2] * ca + d * sa]; } else if (falls && s > zd) { const d = dropAt(s - zd); q[1] -= d * ca; q[2] -= d * sa; } buf[i * 16 + 12] = q[0]; buf[i * 16 + 13] = q[1]; buf[i * 16 + 14] = q[2]; };
-  const S = beltSize(), n = bars ? Math.max(2, Math.round(W / BAR_GAP)) : Math.min(ROCKS.max, Math.max(12, Math.round(W * ROCKS.perMetre))), xs = new Float32Array(n), m = bars ? ingotMesh(scene, 'beltRockBars') : BABYLON.MeshBuilder.CreateIcoSphere('beltRock', { radius: 1, subdivisions: 1, flat: true }, scene), buf = new Float32Array(n * 16), col = new Float32Array(n * 4);
+  const S = beltSize(), n = bars ? Math.max(2, Math.round(W / BAR_GAP)) : Math.min(ROCKS.max, Math.max(12, Math.round(W * ROCKS.perMetre))), xs = new Float32Array(n), m = bars ? ingotMesh(scene, 'beltRockBars') : gem ? meshOf(scene, 'beltRockGems', crystal(gem)) : BABYLON.MeshBuilder.CreateIcoSphere('beltRock', { radius: 1, subdivisions: 1, flat: true }, scene), buf = new Float32Array(n * 16), col = new Float32Array(n * 4);
   const at0 = new Float32Array(n), top = new Float32Array(n), floor = new Float32Array(n), up = new Float32Array(n), half = (S.W - S.f) / 2;
   const rnd = (i, k) => { const v = Math.sin((i + 1) * 127.1 + k * 311.7 + seed * 5.3) * 43758.5; return v - Math.floor(v); }, q = new BABYLON.Quaternion(), mt = new BABYLON.Matrix(), V = (x, y, w) => new BABYLON.Vector3(x, y, w);
   // bars: one behind the other, a little askew; a fixed step through the places, so that fewer of them are spread too
@@ -269,13 +255,11 @@ export function makeRocks(scene, L, seed, J = {}, bars = false) {
   let run = 0;
   const shape = buf.slice(); // turn and size of every lump, to bring a hidden one back
   // mixed load: a lump takes its material where it enters (or while it cannot be seen) and keeps it on its way
-  const kind = new Array(n), last = new Float32Array(n), shade = col.slice(); let dom = null;
+  const kind = new Array(n), last = new Float32Array(n);
   const paint = (i, s, w, tone) => {
     const fresh = !kind[i] || !(w > 0) || s < last[i] - W / 2; last[i] = s;
     if (fresh) kind[i] = lumpMaterial(tone.shares, ((i * 0.7548776662 + seed * 0.31) % 1 + 1) % 1) || tone.dom;
-    const f = tint(kind[i], tone.dom); let changed = false;
-    for (let k = 0; k < 3; k++) { const c = Math.fround(shade[i * 4 + k] * f[k]); if (col[i * 4 + k] !== c) { col[i * 4 + k] = c; changed = true; } }
-    return changed;
+    const a = bars ? 1 : markOf(kind[i]); if (col[i * 4 + 3] === a) return false; col[i * 4 + 3] = a; return true; // the lump names its material (brocken.js)
   };
   // seen(s): how much material lies s metres along the belt; a falling lump keeps what it had when it left. depth: how far it falls before it is gone
   const had = new Float32Array(n), zone = L / 2 - END.R - flatLen(L);
@@ -284,7 +268,7 @@ export function makeRocks(scene, L, seed, J = {}, bars = false) {
       const s = (at0[i] + run) % W, z = s0 + s, out = falls && z > zd; let w = seen ? +seen(Math.min(s, W0)) : 1;
       if (falls) { if (out) w = had[i]; else had[i] = w; if (out && (w <= 0 || dropAt(z - zd) - (z - zd) * sa - top[i] * fill * BED_FLAT > depth)) w = 0; }
       if (tone && paint(i, s, w, tone)) dirty = true;
-      for (let k = 0; k < 12; k++) buf[i * 16 + k] = shape[i * 16 + k] * Math.min(1, w * 4); // (full size already on the slope at the front)
+      for (let k = 0; k < 12; k++) buf[i * 16 + k] = shape[i * 16 + k] * Math.min(1, w * 4) * (bars || !kind[i] ? 1 : lumpScale(kind[i])); // (full size already on the slope at the front)
       const u = free[0] || z > zone ? troughAt(Math.min(z, zd), L, free) : 1;
       const lo = floor[i] * u, hi = bars ? lo : Math.max(lo, (top[i] - S.rise * 0.6 * (1 - u)) * fill * BED_FLAT);
       put(i, z, xs[i], lo + (hi - lo) * (out ? 1 : Math.min(1, w)) + up[i]);

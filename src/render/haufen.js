@@ -2,7 +2,8 @@
 // so the number of draw calls depends on the kinds of material, not on the number of heaps.
 import { loadMat } from '../game/containers.js';
 import { heapKg, heapShape } from '../game/haufen.js';
-import { ingotMesh, palletMesh, isBar, barCoreMat } from './barren.js';
+import { ingotMesh, palletMesh, isBar, barCoreMat, meshOf } from './barren.js';
+import { isCrystal, crystal } from './brocken.js';
 import { sideStock } from '../game/palette.js';
 import { heapChunks, chunkMatrix, coreHeight, palletTop, fallChunks, tossAt, carsAt, HEAP_CHUNKS } from './haufenform.js';
 
@@ -42,6 +43,7 @@ export class HeapViews {
   }
   // one stone with uneven corners, the same for all materials
   stone(mat) {
+    if (isCrystal(mat)) { const c = meshOf(this.scene, 'heapLump_' + mat, crystal(mat)); c.material = loadMat({ [mat]: 1 }); c.alwaysSelectAsActiveMesh = true; return c; }
     const mesh = BABYLON.MeshBuilder.CreateIcoSphere('heapLump_' + mat, { radius: 1, subdivisions: 1, flat: true }, this.scene);
     const pos = mesh.getVerticesData && mesh.getVerticesData('position');
     if (pos && (ArrayBuffer.isView(pos) || Array.isArray(pos))) {   // corners that belong together move together
