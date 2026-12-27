@@ -66,7 +66,7 @@ export function ports(p) {
     case 'bagger': return { out: { x: p.x - dx * BAGGER.rear, y: p.y, z: p.z - dz * BAGGER.rear } };
     // bucket-wheel excavator: its own conveyor brings the yield up to the rim of the field
     case 'srad_a': case 'srad_b': return p.two ? { out: sradOut(p), R: sradOut(p, 1) } : { out: sradOut(p) };
-    case 'lore': return { in: { x: p.x, y: p.y, z: p.z, r: 1.0 } };
+    case 'lore': return { in: { x: p.x, y: p.y, z: p.z, r: 1.0, up: CART.up } };
     // bucket elevator: fed at the foot from behind, unloads at the top 1.15 m in front of the shaft (p.len = height in m)
     case 'becherwerk': return { in: { x: p.x - dx * 1.1, y: p.y, z: p.z - dz * 1.1 }, out: { x: p.x + dx * 1.15, y: p.y + (p.len || 3), z: p.z + dz * 1.15 } };
     default: return {};
@@ -85,6 +85,8 @@ export const BAR_YIELD = 0.8, POOR = { raseneisen: 0.25, malachit: 0.3 };   // k
 export const barYield = (ore) => POOR[ore] || BAR_YIELD;
 export const SMELT = { eisenerz: 'eisenbarren', kupfererz: 'kupferbarren', zinnerz: 'zinnbarren', bleierz: 'bleibarren', zinkerz: 'zinkbarren', nickelerz: 'nickelbarren', silbererz: 'silberbarren', golderz: 'goldbarren', platin: 'platinbarren', raseneisen: 'eisenbarren', malachit: 'kupferbarren' };
 export const BARS = new Set(Object.values(SMELT));
+// carts are filled over their rim (0.5.302): a belt built to a track climbs `belt` m above it, a hopper that feeds a track stands `hopper` m higher; up = an outlet may lie this far above the rails
+export const CART = { belt: 0.85, hopper: 1.1, up: 1.35 };
 export const MERGE_REACH = 1.1, MERGE_DOCK = 0.8; // merger mouth: belts end 0.8 m from its centre
 export const HOPPER_TOP = 0.9, TOP_DOCK = 0.45; // mouth height of hoppers filled from above; belts to them end 0.45 m before the middle
 // lift: the winch stands behind the tower (local +z), a belt never leaves towards it – it takes the nearer side instead
@@ -198,7 +200,7 @@ export class Logistics {
         for (const e of list) {
           if (e.q === p) continue;
           const i = e.i, d = Math.hypot(i.x - o.x, i.z - o.z), r = i.r || bd;
-          if (d < r && (i.top ? o.y > i.y - 0.35 && o.y < i.y + 2 : Math.abs(i.y - o.y) < 0.8) && (!best || d < best.d || (d === best.d && (e.qi < bi || (e.qi === bi && e.ii < bj))))) { best = { node: e.q, d }; bi = e.qi; bj = e.ii; }
+          if (d < r && (i.top ? o.y > i.y - 0.35 && o.y < i.y + 2 : i.y - o.y < 0.8 && o.y - i.y < (i.up || 0.8)) && (!best || d < best.d || (d === best.d && (e.qi < bi || (e.qi === bi && e.ii < bj))))) { best = { node: e.q, d }; bi = e.qi; bj = e.ii; }
         }
       }
     } else
@@ -207,7 +209,7 @@ export class Logistics {
       const pi = PO(q).in; if (!pi) continue;
       for (const i of pi.alt ? [pi, pi.alt] : [pi]) {
         const d = Math.hypot(i.x - o.x, i.z - o.z), r = i.r || bd;
-        if (d < r && (i.top ? o.y > i.y - 0.35 && o.y < i.y + 2 : Math.abs(i.y - o.y) < 0.8) && d < (best ? best.d : 99)) best = { node: q, d };
+        if (d < r && (i.top ? o.y > i.y - 0.35 && o.y < i.y + 2 : i.y - o.y < 0.8 && o.y - i.y < (i.up || 0.8)) && d < (best ? best.d : 99)) best = { node: q, d };
       }
     }
     if (best) return best;
@@ -323,7 +325,7 @@ export class Logistics {
     const o = ports(p).out, pl = this.game.s.placed; let v = false;
     if (pl.some((q) => q.t === 'lore')) for (const q of pl) {
       if (!isTrack(q.t) || Math.hypot(q.x - o.x, q.z - o.z) > railLen(q) + 1.5) continue;
-      const L = railLen(q); for (let s = 0; s <= L + 0.01 && !v; s += 0.25) { const a = railPoint(q, Math.min(s, L)); v = Math.hypot(a.x - o.x, a.z - o.z) < 0.95 && Math.abs(a.y - o.y) < 0.8; }
+      const L = railLen(q); for (let s = 0; s <= L + 0.01 && !v; s += 0.25) { const a = railPoint(q, Math.min(s, L)); v = Math.hypot(a.x - o.x, a.z - o.z) < 0.95 && a.y - o.y < 0.8 && o.y - a.y < CART.up; }
       if (v) break;
     }
     this._wfc.set(p, { t: this.clock, v }); return v;

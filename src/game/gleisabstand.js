@@ -95,6 +95,6 @@ export function besideTrack(p, placed, from) {
   const { P } = best, rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw), l = (p.x - P.x) * rx + (p.z - P.z) * rz;
   const side = Math.abs(l) > 0.25 ? Math.sign(l) : Math.sign((from.x - P.x) * rx + (from.z - P.z) * rz) || 1;
   const yaw = P.yaw + Math.round(((p.yaw || 0) - P.yaw) / (Math.PI / 2)) * Math.PI / 2;
-  for (let d = 1.4; d <= 1.76; d += 0.04) { const c = { ...p, x: P.x + rx * side * d, z: P.z + rz * side * d, yaw }; if (!onRails(c, placed)) return c; }
+  for (let d = 1.4; d <= 1.76; d += 0.04) { const c = { ...p, x: P.x + rx * side * d, z: P.z + rz * side * d, yaw }; if (!onRails(c, placed)) return { ...c, feeds: -(Math.sin(yaw) * rx + Math.cos(yaw) * rz) * side > 0.7 }; } // (feeds: its outlet points at the track, it fills carts; otherwise carts tip into it)
   return null;
 }

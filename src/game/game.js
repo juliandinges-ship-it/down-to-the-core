@@ -961,6 +961,7 @@ export class Game {
         if ((p.t === 'band' || p.t === 'gleis') && !p.steil && cmd.len && Math.abs(cmd.len - 2) > 1e-3) p.len = r3(cmd.len);
         if (p.t === 'gleis_kurve' && cmd.a !== undefined) { p.r = r3(cmd.r || 2); p.a = r3(cmd.a); }
         if ((p.t === 'band' || p.t === 'trichter') && cmd.lg > 0) p.lg = r3(cmd.lg);
+        if (p.t === 'trichter' && cmd.rl) p.rl = 1; // stands high to fill carts on a track (0.5.302)
         if (p.t === 'trichter' || p.t === 'lager') p.top = 1; // filled from above (0.5.141)
         if (p.t === 'lore' || p.t === 'lok') { p.id = 1 + Math.floor(Math.random() * 1e9); p.cp = []; if (p.t === 'lore') p.load = {}; }
         if (p.t === 'eimerzug') { p.by = 0; p.load = {}; if (cmd.item === 'elektrokran') p.el = 1; }
@@ -991,7 +992,7 @@ export class Game {
         if (onRails({ t: p.t, x: cmd.x, y: cmd.y, z: cmd.z, yaw: cmd.yaw, lg: cmd.lg }, s.placed)) return this.fail('onRails');
         { const c = buildClash({ t: p.t, top: p.top, x: cmd.x, y: cmd.y, z: cmd.z, yaw: cmd.yaw, lg: cmd.lg }, s.placed, { shafts: s.shafts || [], skip: p }); if (c) return this.fail(c.reason); }
         p.x = r3(cmd.x); p.y = r3(cmd.y); p.z = r3(cmd.z); p.yaw = r3(cmd.yaw);
-        if (cmd.lg > 0) p.lg = r3(cmd.lg); else delete p.lg;
+        if (cmd.lg > 0) p.lg = r3(cmd.lg); else delete p.lg; if (cmd.rl) p.rl = 1; else delete p.rl;
         this.emit({ type: 'moved', p, index: cmd.index });
         return { ok: true, p };
       }

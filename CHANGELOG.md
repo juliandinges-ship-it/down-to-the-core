@@ -27,6 +27,13 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.302 – Ein- und Ausgänge aller Geräte geprüft
+- **Generator:** neues Modell mit Kohlekasten und einem Einwurf auf jeder der vier Seiten (bisher stieß das Kohleband gegen den Motor). Ein Band, das auf den Generator zielt, endet genau im nächsten Einwurf
+- **Bänder an Loren:** Die letzten Meter steigen jetzt an, das Material fällt über die Bordwand in die Lore (bisher lag das Bandende tiefer als die Bordwand). Es genügt, kurz vor das Gleis zu zielen
+- **Trichter an Loren:** Zeigt der Auslauf zum Gleis, steht der Trichter höher und füllt die Loren von oben. Andersherum nimmt er wie bisher ihre Ladung auf
+- **Eimerzug:** Das Seil endete 22 cm über dem Eimer, jetzt hängt er daran
+- Vorhandene Bänder und Trichter an Gleisen arbeiten weiter wie bisher; neu gesetzt bekommen sie die neue Höhe
+
 ### 0.5.301 – Nickelstahl-Bohrkopf, Großaufträge mit Blei und Nickel
 - **Nickelstahl (freiwillig):** Bei einer Reparatur der Bohrmaschine kannst du 50 kg Nickelbarren dazugeben. Dann gibt es in dieser Schicht keinen zweiten Schaden, und in der nächsten entfällt die Reparatur. Das Menü zeigt, bis zu welcher Tiefe der Kopf hält
 - Am Bohrkopf sind Zähne, Rollen und Randplatten dann hell statt stahlgrau

@@ -1,0 +1,30 @@
+// 0.5.302: jedes Gerät hat seine Ein- und Ausgänge; Loren werden über die Bordwand befüllt; Bänder enden im Kohleeinwurf des Generators
+import { check, done } from './_helpers.mjs';
+const { PLACEABLES } = await import('../../src/data/catalog.js');
+const { ports, CART, Logistics } = await import('../../src/game/logistics.js');
+const { besideTrack } = await import('../../src/game/gleisabstand.js');
+const { Builder } = await import('../../src/game/building.js');
+const { Game, newState } = await import('../../src/game/game.js');
+const { Rails } = await import('../../src/game/rails.js');
+// was jedes Gerät braucht: E = Eingang, A = Ausgang, R/L = Seitenausgänge, S = nur Strom oder Handbetrieb
+const WANT = { trichter: 'EA', band: 'EA', steilband: 'EA', zusammen: 'EA', teiler: 'EAR', lager: 'EA', ofen1: 'EA', ofen2: 'EA', ofen3: 'EA', sieb: 'EAR', brecher: 'EA', sortierer2: 'EAR', sortierer3: 'EARL', becherwerk: 'EA', generator: 'E', lore: 'E', lore_gross: 'E', raeumer: 'A', bagger: 'A', tbm: 'A', srad_a: 'A', srad_b: 'A',
+  leiter: '', baustrahler: '', grubenlampe: '', gleis: '', gleis_kurve: '', lok: '', pumpe: '', luefter: '', windrad: '', solar: '', akku: '', bleispeicher: '', geothermie: '', verteiler: '', strommast: '', eimerzug: '', elektrokran: '', aufzug: '' };
+for (const it of PLACEABLES) { const w = WANT[it.id]; if (w === undefined) { check(false, `${it.id}: neues Gerät ohne Eintrag, welche Anschlüsse braucht es?`); continue; }
+  const P = ports({ t: { steilband: 'band', lore_gross: 'lore' }[it.id] || it.id, x: 0, y: 0, z: 0, yaw: 0, top: 1, len: 4, h: 0, ox: 0, oy: 0, oz: 0, ry: 0 }), have = (P.in ? 'E' : '') + (P.out ? 'A' : '') + (P.R ? 'R' : '') + (P.L ? 'L' : ''); if (have !== w) check(false, `${it.id}: hat ${have || 'nichts'}, braucht ${w}`); }
+check(true, `Anschlüsse von ${PLACEABLES.length} Geräten geprüft`);
+{ const p = { t: 'srad_b', x: 0, y: 0, z: 0, yaw: 0, ox: 0, oy: 0, oz: 0, ry: 0, two: 1 }; check(ports(p).R && ports(p).out, 'SR 100 mit Ausbau: zweiter Ausgang'); }
+// ---- Gleis in z-Richtung bei x = 0
+const s = newState(1), W = { insideProperty: () => true, canBuild: () => true }, g = new Game(s, W), G = { t: 'gleis', x: 0, y: 0, z: 0, yaw: 0, len: 12, h: 0 }; s.placed.push(G);
+const grid = { solid: (x, y) => y < 0, raycast: (x, y, z, dx, dy) => (dy < 0 && y > 0 ? { t: y, x, y: 0, z } : null), heightAt: () => 0, normalAt: () => [0, 1, 0] };
+const B = Object.create(Builder.prototype); Object.assign(B, { grid, game: g, scene: null, objs: [], lifts: () => [] }); const L = new Logistics(g, () => []); B.logi = L;
+const plan = (S, E) => B.planBelt({ x: S[0], y: 0, z: S[1] }, { x: E[0], y: 0, z: E[1] });
+for (const [S, E, n] of [[[-8, 6], [0, 6], 'auf das Gleis gezielt'], [[-8, 6], [-1.1, 6], 'knapp davor gezielt'], [[8, 5], [0.2, 6], 'von der anderen Seite, schräg']]) { const p = plan(S, E), last = p.pieces && p.pieces.at(-1); check(last && p.dock === 'gleis' && Math.abs(p.end.y - CART.belt) < 1e-6 && Math.abs(last.y + last.h / 2 - CART.belt) < 0.01 && p.slope < 20 && Math.abs(p.end.x) < 0.9, `Band ${n}: endet ${CART.belt} m über den Schienen (Steigung ${p.slope && p.slope.toFixed(0)}°)`); }
+{ const p = plan([-2.2, 6], [0, 6]); check(!p.err && p.dock === 'gleis' && p.slope <= 30 && p.pieces.every((q) => !q.bad), 'kurzes Band: steigt nur so weit, wie es darf'); const q = plan([-8, 6], [-3, 6]); check(q.dock !== 'gleis' && q.end.y === 0, '3 m vor dem Gleis: bleibt am Boden'); const r = plan([-1.2, 1], [-1.2, 9]); check(r.dock !== 'gleis', 'neben dem Gleis entlang: kein Andocken'); }
+{ const p = plan([-8, 6], [0, 6]), band = p.pieces.map((q) => ({ t: 'band', x: q.x, y: q.y, z: q.z, yaw: q.yaw, len: q.len, h: q.h, load: {} })), lore = { t: 'lore', x: 0, y: 0, z: 6, yaw: 0, load: {} }; s.placed.push(...band, lore); const nodes = L.nodes(), t = L.targetOf(band.at(-1), nodes); check(t && t.node === lore, 'das hohe Bandende füllt die Lore'); lore.z = 40; check(!L.targetOf(band.at(-1), L.nodes()) && L.waitsForCart(band.at(-1)), 'ohne Lore wartet es, statt auf die Schienen zu kippen');
+  const low = { t: 'band', x: 1.7, y: 0, z: 6, yaw: -Math.PI / 2, len: 2, h: 0, load: {} }; lore.z = 6; s.placed.push(low); check(L.targetOf(low, L.nodes()).node === lore, 'niedrige Bänder aus alten Spielständen liefern weiter'); s.placed.length = 1; }
+{ const from = { x: -4, z: 6 }, a = besideTrack({ t: 'trichter', x: -0.4, y: 0, z: 6, yaw: Math.PI / 2, top: 1 }, s.placed, from), b = besideTrack({ t: 'trichter', x: -0.4, y: 0, z: 6, yaw: -Math.PI / 2, top: 1 }, s.placed, from); check(a && a.feeds && b && !b.feeds, 'Trichter: Auslauf zum Gleis füllt Loren, andersherum nimmt er ihre Ladung');
+  const r = B.railSide({ x: -0.4, y: 0, z: 6, n: [0, 1, 0] }, Math.PI / 2, null, -4, 6); check(r.lg === CART.hopper && Math.abs(r.aim.y - CART.hopper - 0.02) < 1e-6, 'er steht dafür höher'); s.items.trichter = 1; check(g.dispatch({ type: 'place', item: 'trichter', x: r.aim.x, y: CART.hopper, z: 6, yaw: r.yaw, h: 0, lg: r.lg, rl: 1 }).ok, 'gebaut'); const h = s.placed.at(-1), lore = { t: 'lore', x: 0, y: 0, z: 6, yaw: 0, load: {} }; s.placed.push(lore); check(h.rl === 1 && L.targetOf(h, L.nodes()).node === lore, 'und füllt die Lore'); const R = new Rails(g, () => []); R.net = { pcs: [{ p: G, len: 12 }] }; const o = ports(h).out; check(R.byTrack(o.x, o.y, o.z), 'die Lok erkennt ihn als Ladestelle'); s.placed.length = 1; }
+for (const yaw of [0, 0.7, 2]) for (let a = 0; a < 8; a++) { const q = { t: 'generator', x: 10, y: 0, z: 0, yaw, fuel: 0 }; s.placed.push(q); const t = a / 8 * 6.283, p = plan([10 + Math.sin(t) * 6, Math.cos(t) * 6], [10, 0]), d = Math.hypot(p.end.x - 10, p.end.z), c = Math.cos(yaw), sn = Math.sin(yaw), lx = (p.end.x - 10) * c - p.end.z * sn, lz = (p.end.x - 10) * sn + p.end.z * c;
+  if (!(p.dock === 'generator' && (Math.abs(Math.abs(lx) - 0.55) < 1e-6 && Math.abs(lz) < 1e-6 || Math.abs(Math.abs(lz) - 0.36) < 1e-6 && Math.abs(lx) < 1e-6))) check(false, `Generator (${yaw}, ${a}): Band endet nicht im Einwurf (${d.toFixed(2)} m)`); s.placed.pop(); }
+check(true, 'Generator: Bänder aus jeder Richtung enden mitten in einem Einwurf');
+done();

@@ -496,7 +496,7 @@ async function buildGame(state) {
   const rails = new Rails(game, () => {
     const T = [];
     for (const p of game.s.placed) {
-      if (p.t === 'trichter') { if (!p.load) p.load = {}; T.push({ x: p.x, y: p.y, z: p.z, r: 1.7, load: p.load, cap: LOGI.hopperCap }); }
+      if (p.t === 'trichter' && !p.rl) { if (!p.load) p.load = {}; T.push({ x: p.x, y: p.y, z: p.z, r: 1.7, load: p.load, cap: LOGI.hopperCap }); }
     }
     for (const q of game.pits) T.push({ x: q.x, y: q.y, z: q.z, r: LAYOUT.sellPit.half + 2.4, load: q.load, cap: LOGI.pitCap });
     for (const o of builder.lifts()) {

@@ -34,7 +34,7 @@ import { isCrystal } from '../render/brocken.js';
 import { isGem, under } from '../render/haufenform.js';
 import { TB, lagOf, glide, standOn, signalOf, lampsOn, darkAt, lightsOf } from '../render/fraese.js';
 const shareOf = (mix, m) => { let t = 0; for (const k in mix) t += mix[k]; return t > 0 ? (mix[m] || 0) / t : 1; };
-import { ports, capOf, PIT_REACH, PIT_DOCK, HOPPER_REACH, HOPPER_DOCK, MERGE_REACH, MERGE_DOCK, LAGER_REACH, LAGER_DOCK, HOPPER_TOP, TOP_DOCK, liftDockDir, BAGGER } from './logistics.js';
+import { ports, capOf, PIT_REACH, PIT_DOCK, HOPPER_REACH, HOPPER_DOCK, MERGE_REACH, MERGE_DOCK, LAGER_REACH, LAGER_DOCK, HOPPER_TOP, TOP_DOCK, liftDockDir, BAGGER, CART } from './logistics.js';
 const LIFT_EDGE = 1.15; // a belt leaving a lift top starts this far from the shaft centre
 import { PLACEABLES as PL_ALL } from '../data/catalog.js';
 import { PortView, PORT_COL } from '../render/portview.js';
@@ -378,7 +378,7 @@ export class Builder {
     if (it.id === 'trichter') {
       const sn = this.hopperSnap(aim, yaw, null);
       if (sn) { aim = { ...aim, x: sn.x, y: sn.y + 0.02, z: sn.z, n: [0, 1, 0] }; yaw = sn.yaw; lgS = sn.lg; }
-      const bt = sn ? null : this.railSide(aim, yaw, null, px, pz); if (bt) { aim = bt.aim; yaw = bt.yaw; } // aimed at a track: it goes beside it
+      const bt = sn ? null : this.railSide(aim, yaw, null, px, pz); if (bt) { aim = bt.aim; yaw = bt.yaw; lgS = bt.lg; } this.overRail = !!(bt && bt.lg); // aimed at a track: it goes beside it, and higher up if it is to fill carts
       this.snapDock = sn ? sn.dock : null; h = lgS; this.dockPt = sn ? { x: sn.x, y: sn.y, z: sn.z } : null;
     }
     // bucket elevator: reaches up to the original ground level above the aimed spot (3–60 m, paid by the metre)
@@ -392,7 +392,7 @@ export class Builder {
       bwFail = ''; bwLen = Math.max(3, Math.min(BECHER_MAX, bwLen)); h = bwLen;
     }
     let floor = aim.n[1] > 0.55;
-    let reach = Math.hypot(aim.x - px, aim.z - pz) < 4.2 && Math.abs(aim.y - py) < 3.5;
+    let reach = Math.hypot(aim.x - px, aim.z - pz) < 4.2 && Math.abs(aim.y - lgS * 0.7 - py) < 3.5;
     let liftTop = null, liftShaft = true;
     if (it.id === 'grubenlampe' || (lad && lad.ok)) floor = true; // walls and ceilings are fine; a ladder has found its own footing
     if (it.id === 'aufzug') {
@@ -442,7 +442,7 @@ export class Builder {
     if (it.id === 'grubenlampe') { orientToNormal(this.ghost, aim.n); this.ghost.position.set(aim.x, aim.y, aim.z); }
     const gm = this.valid ? this.ghostOk : this.ghostBad;
     this.paintGhost(this.ghost, gm);
-    this.target = { item: it.id, ...(onPole ? { m: 1 } : {}), ...(lad ? { n: lad.n } : {}), x: aim.x, y: it.id === 'grubenlampe' ? aim.y : onPole ? onPole.y : gy, z: aim.z, yaw, h: it.id === 'grubenlampe' ? encodeNormal(aim.n) : h, ...(it.id === 'becherwerk' ? { len: bwLen, h: 0 } : {}), ...(it.id === 'trichter' && lgS > 0 ? { lg: lgS, h: 0 } : {}) };
+    this.target = { item: it.id, ...(onPole ? { m: 1 } : {}), ...(lad ? { n: lad.n } : {}), x: aim.x, y: it.id === 'grubenlampe' ? aim.y : onPole ? onPole.y : gy, z: aim.z, yaw, h: it.id === 'grubenlampe' ? encodeNormal(aim.n) : h, ...(it.id === 'becherwerk' ? { len: bwLen, h: 0 } : {}), ...(it.id === 'trichter' && lgS > 0 ? { lg: lgS, h: 0, ...(this.overRail ? { rl: 1 } : {}) } : {}) };
   }
 
   // ladders (0.5.248): what the pure logic in leiter.js needs to know about the ground
@@ -601,7 +601,10 @@ export class Builder {
       const nodes = this.logi.nodes(), fed = new Set();
       for (const q of nodes) { const tg = this.logi.targetOf(q, nodes); if (tg && tg.node) fed.add(tg.node); }
       for (const q of nodes) {
-        if (q.t === 'generator' || q.t === 'lore' || (q.t === 'band' && fed.has(q))) continue;
+        if (q.t === 'generator') { // aimed at a generator: the belt ends in the middle of its nearest coal mouth (0.5.302)
+          const d = Math.hypot(q.x - E.x, q.z - E.z); if (d > 0.8 || d >= bd || Math.abs(q.y - E.y) > 1.6) continue; const c = Math.cos(q.yaw || 0), s = Math.sin(q.yaw || 0), ax = S.x - q.x, az = S.z - q.z, lx = (ax * c - az * s) / 0.58, lz = (ax * s + az * c) / 0.38;
+          const [mx, mz] = Math.abs(lx) > Math.abs(lz) ? [Math.sign(lx) * 0.55, 0] : [0, Math.sign(lz) * 0.36]; bd = d; best = { x: q.x + mx * c + mz * s, y: q.y, z: q.z - mx * s + mz * c, t: 'generator' }; continue; }
+        if (q.t === 'lore' || (q.t === 'band' && fed.has(q))) continue;
         const i = ports(q).in; if (!i) continue;
         if (q.t === 'abwurf' || q.t === 'trichter' || q.t === 'zusammen' || q.t === 'lager') {
           // Annahme / hopper / merger: aim anywhere on (or next to) the grate or mouth – the belt ends over it, coming from whichever side the start is
@@ -620,7 +623,8 @@ export class Builder {
       if (best) { dx = best.x - S.x; dz = best.z - S.z; ey = best.y; dock = best.t; }
     }
     // aimed at a track: the belt ends right beside it, so that it drops into the carts there
-    if (!dock) { const c = this.beltToTrack(S, { x: S.x + dx, y: ey, z: S.z + dz }); if (c) { dx = c.x - S.x; dz = c.z - S.z; ey = c.y; dock = 'gleis'; } }
+    let climb = 0; // over a track the end climbs above the rim of the carts, over the last metres (0.5.302)
+    if (!dock) { const c = this.beltToTrack(S, { x: S.x + dx, y: ey, z: S.z + dz }); if (c) { dx = c.x - S.x; dz = c.z - S.z; ey = c.y; dock = 'gleis'; const d = Math.hypot(dx, dz), m = Math.max(1, Math.ceil(d / 2 - 0.05)), run = d / m * Math.min(2, m); climb = Math.max(0, Math.min(c.rail + CART.belt - ey, (0.56 - Math.max(0, (ey - S.y) / d)) * run)); } }
     const dist = Math.hypot(dx, dz);
     if (dist < 0.8) return { err: 'tooShort' };
     if (dist > ROUTE_MAX) return { err: 'tooLong' };
@@ -631,6 +635,7 @@ export class Builder {
     const J = [S.y];
     for (let k = 1; k < n; k++) J.push(lift(S.x + ux * seg * k, S.y + (ey - S.y) * k / n, S.z + uz * seg * k));
     J.push(ey);
+    if (climb) for (let k = Math.max(1, n - 1); k <= n; k++) J[k] += climb * (n === 1 || k === n ? 1 : 0.5);
     let slope = 0;
     for (let i = 0; i < n; i++) {
       const rise = J[i + 1] - J[i], cx = S.x + ux * seg * (i + 0.5), cz = S.z + uz * seg * (i + 0.5), cy = (J[i] + J[i + 1]) / 2;
@@ -652,24 +657,25 @@ export class Builder {
         q.x = (q.x * q.len + p.x * p.len) / L; q.z = (q.z * q.len + p.z * p.len) / L; q.y = (q.y - q.h / 2) + h / 2; q.len = L; q.h = Math.abs(h) < 0.02 ? 0 : h;
       } else pieces.push(p);
     }
-    return { pieces, slope, len: dist, dock, end: { x: S.x + dx, y: ey, z: S.z + dz } };
+    return { pieces, slope, len: dist, dock, end: { x: S.x + dx, y: ey + climb, z: S.z + dz } };
   }
   // end of a belt S → E that would lie on a track: it moves square to the track, to the near side, until it is just clear of the carts (or null)
   beltToTrack(S, E) {
     const placed = this.game.s.placed;
     const tip = (x, z) => { const l = Math.hypot(x - S.x, z - S.z) || 1, ux = (x - S.x) / l, uz = (z - S.z) / l; return { t: 'band', x: x - ux * 0.25, y: E.y, z: z - uz * 0.25, yaw: Math.atan2(ux, uz), len: 0.5, h: 0 }; };
-    if (Math.hypot(E.x - S.x, E.z - S.z) < 1 || !onRails(tip(E.x, E.z), placed)) return null;
+    const far = Math.hypot(E.x - S.x, E.z - S.z); if (far < 1) return null;
+    const on = onRails(tip(E.x, E.z), placed); // aimed at the track itself, or just short of it and heading for it (a cart would not reach that far)
     let P = null, bd = 1.6;
     for (const q of placed) if (isTrack(q.t)) for (let s = 0, L = pieceLen(q); s <= L + 1e-6; s += 0.1) { const c = pointAt(q, Math.min(s, L)), d = Math.hypot(c.x - E.x, c.z - E.z); if (d < bd && Math.abs(c.y - E.y) < 1.2) { bd = d; P = c; } }
-    if (!P) return null;
+    if (!P || (!on && (bd > 1.35 || (P.x - E.x) * (E.x - S.x) + (P.z - E.z) * (E.z - S.z) < 0.7 * bd * far))) return null;
     const rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw), side = (S.x - P.x) * rx + (S.z - P.z) * rz < 0 ? -1 : 1;
-    for (let d = 0.66; d < 0.98; d += 0.02) { const x = P.x + rx * side * d, z = P.z + rz * side * d; if (!onRails(tip(x, z), placed)) { const g = this.groundY(x, z, E.y); return { x, z, y: g === null ? E.y : g }; } }
+    for (let d = 0.66; d < 0.98; d += 0.02) { const x = P.x + rx * side * d, z = P.z + rz * side * d; if (!onRails(tip(x, z), placed)) { const g = this.groundY(x, z, E.y); return { x, z, y: g === null ? E.y : g, rail: P.y }; } }
     return null;
   }
   // hopper aimed at a track → { aim, yaw } beside it, or null
   railSide(aim, yaw, skip, px, pz) {
     const c = besideTrack({ t: 'trichter', x: aim.x, y: aim.y, z: aim.z, yaw }, this.game.s.placed.filter((q) => q !== skip), { x: px, z: pz }); if (!c) return null;
-    const g = this.groundY(c.x, c.z, aim.y); return g === null ? null : { aim: { ...aim, x: c.x, y: g + 0.02, z: c.z, n: [0, 1, 0] }, yaw: c.yaw };
+    const g = this.groundY(c.x, c.z, aim.y); return g === null ? null : { aim: { ...aim, x: c.x, y: g + 0.02 + (c.feeds ? CART.hopper : 0), z: c.z, n: [0, 1, 0] }, yaw: c.yaw, lg: c.feeds ? CART.hopper : 0 };
   }
   // steep belt: one straight piece from S to the target, STEIL_MIN_DEG … STEIL_MAX_DEG, may end anywhere (also on a middle level).
   // It hangs on its own frame (no trestle; hitbox only along the belt itself), so the pit stays free. At a free input nearby it docks.
@@ -989,7 +995,7 @@ export class Builder {
   dropDepth(o) {
     const p = o.p, out = ports(p).out, top = out.y + 0.5, tg = this.logi && this.logi.targetOf(p, this.logi.nodes());
     if (tg && !tg.node) return 0.9;                                                   // lift platform
-    if (tg) return { trichter: 0.55, lager: 0.7, abwurf: 1.25, zusammen: 0.35, becherwerk: 0.35, lore: 0.12 }[tg.node.t] ?? 0.08; // machines: straight into their mouth
+    if (tg) return { trichter: 0.55, lager: 0.7, abwurf: 1.25, zusammen: 0.35, becherwerk: 0.35, lore: Math.max(0.12, top - tg.node.y - 0.9) }[tg.node.t] ?? 0.08; // machines: straight into their mouth
     const g = this.groundY(out.x, out.z, out.y), r = g === null ? this.grid.raycast(out.x, out.y + 0.3, out.z, 0, -1, 0, 9, 0.05) : { y: g }, y = r ? r.y : out.y - 9;
     const h = heapNear(this.game.s, out.x, y, out.z, p.load), H = h ? (h.pal ? PAL.h + heapKg(h) / PAL.cap * 0.45 : heapShape(h.load).h * 0.6) : 0;
     return Math.max(0.1, top - y - H);
@@ -1309,7 +1315,7 @@ export class Builder {
     let yaw = camYaw + this.rot, lg = 0, A = aim;
     const sn = this.hopperSnap(aim, yaw, p);
     if (sn) { A = { ...aim, x: sn.x, y: sn.y + 0.02, z: sn.z, n: [0, 1, 0] }; yaw = sn.yaw; lg = sn.lg; }
-    else { const bt = this.railSide(aim, yaw, p, px, pz); if (bt) { A = bt.aim; yaw = bt.yaw; } }
+    else { const bt = this.railSide(aim, yaw, p, px, pz); if (bt) { A = bt.aim; yaw = bt.yaw; lg = bt.lg; } this.overRail = !!(bt && bt.lg); }
     this.snapDock = sn ? sn.dock : null;
     const rails = onRails({ t: 'trichter', x: A.x, y: A.y, z: A.z, yaw, lg }, this.game.s.placed);
     const floor = A.n[1] > 0.55, reach = Math.hypot(A.x - px, A.z - pz) < 6.5 && Math.abs(A.y - py) < 4, own = this.canBuild(A.x, A.z);
@@ -1325,13 +1331,13 @@ export class Builder {
     this.ghost.setEnabled(true); this.ghost.position.set(A.x, A.y - 0.02, A.z); this.ghost.rotation.y = yaw;
     const gm = this.valid ? this.ghostOk : this.ghostBad;
     this.paintGhost(this.ghost, gm);
-    this.target = { move: true, item: 'trichter', x: A.x, y: A.y - 0.02, z: A.z, yaw, lg };
+    this.target = { move: true, item: 'trichter', x: A.x, y: A.y - 0.02, z: A.z, yaw, lg, ...(!sn && this.overRail ? { rl: 1 } : {}) };
   }
   // click while moving: set the hopper down (it keeps its load) and rebuild its model
   moveClick() {
     const M = this.moving, T = this.target; if (!M || !T || !T.move) return { ok: false, reason: 'invalid' };
     if (!this.valid) return { ok: false, reason: this.reason || 'invalid' };
-    const r = this.game.dispatch({ type: 'moveObj', index: M.index, x: T.x, y: T.y, z: T.z, yaw: T.yaw, lg: T.lg });
+    const r = this.game.dispatch({ type: 'moveObj', index: M.index, x: T.x, y: T.y, z: T.z, yaw: T.yaw, lg: T.lg, rl: T.rl });
     if (!r.ok) return r;
     const o = this.objs[M.index]; if (o) this.despawn(o);
     this.objs[M.index] = this.spawn(M.p);

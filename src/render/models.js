@@ -393,7 +393,7 @@ function newKran(scene, ghost, v) { const root = buildKran(scene, { ghostMat: gh
 export function setEimerGeometry(root, by, fill, ang = 0) {
   const md = root.metadata; if (!md || !md.eimer) return;
   md.bucket.position.y = by;
-  const top = md.H - 0.17, bot = by + EIMER.h + 0.58, cl = Math.max(0.05, top - bot);
+  const top = md.H - 0.17, bot = by + EIMER.h + (md.H < 2.5 ? 0.36 : 0.58), /* (the hand hoist has the smaller bucket, 0.5.302) */ cl = Math.max(0.05, top - bot);
   md.cable.scaling.y = cl; md.cable.position.y = bot + cl / 2;
   md.crank.rotation.z = ang;
   md.fill.isVisible = fill > 0.02; md.fill.position.y = EIMER.h - 0.1 + Math.min(1, fill) * 0.07;

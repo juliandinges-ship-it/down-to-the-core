@@ -182,34 +182,33 @@ function verteiler(K, mounted) {
     for (const x of [-0.09, 0, 0.09]) G.cyl('dark', 0.045, 0.08, x, 0.85 + d, f - 0.08, id, 10, UP); }
 }
 // ---------------------------------------------------------------- coal generator
+// 0.5.302: the coal bunker stands at belt height and has a mouth on each of its four sides, because a belt with coal may come from anywhere;
+// engine, alternator, exhaust and panel sit on top of it.
 function generator(K) {
   const { G, box, bolt, boltY, boltZ, haz, motor, ghost } = K;
-  for (const z of [-0.3, 0.3]) box('frame', 1.2, 0.09, 0.08, 0, 0.045, z, 0.012); // skid
-  for (const x of [-0.56, -0.02, 0.56]) box('frame', 0.07, 0.06, 0.6, x, 0.055, 0, 0.008);
-  // engine block with cylinder head, ribs and belt wheel
-  box('motor', 0.46, 0.3, 0.38, -0.26, 0.26, 0, 0.03); box('dark', 0.4, 0.05, 0.3, -0.26, 0.435, 0, 0.012); box('motor', 0.34, 0.07, 0.24, -0.26, 0.49, 0, 0.025);
-  if (!ghost) { for (let i = 0; i < 6; i++) box('motor', 0.014, 0.22, 0.41, -0.43 + i * 0.068, 0.26, 0, 0.003);
-    for (let i = 0; i < 4; i++) boltY(-0.39 + i * 0.085, 0.53, 0.07, 0.03); }
-  motor(0.27, 0.28, 0, 0.34, 0.42, 1); // alternator
-  box('frame', 0.34, 0.08, 0.3, 0.27, 0.11, 0, 0.01);
-  G.cyl('dark', 0.05, 0.14, 0.0, 0.28, 0, id, 10);
-  // fuel / coal hopper on four posts
-  for (const x of [-0.53, 0.53]) for (const z of [-0.3, 0.3]) box('frame', 0.05, 0.56, 0.05, x, 0.37, z, 0.008);
-  box('paint', 1.12, 0.24, 0.64, 0, 0.77, 0, 0.035);
-  box('frame', 1.15, 0.035, 0.67, 0, 0.66, 0, 0.008);
-  for (const s of [-1, 1]) { box('frame', 1.04, 0.03, 0.035, 0, 0.9, s * 0.27, 0.006); box('frame', 0.035, 0.03, 0.54, s * 0.52, 0.9, 0, 0.006); }
-  G.cyl('dark', 0.11, 0.03, 0.3, 0.905, 0.05, id, 16, UP); G.cyl('steel', 0.05, 0.02, 0.3, 0.93, 0.05, id, 10, UP);
-  if (!ghost) { haz([[-0.54, 0.7, 0.3215], [0.54, 0.7, 0.3215], [0.54, 0.755, 0.3215], [-0.54, 0.755, 0.3215]], [0, 0, 1], 6);
-    for (let i = 0; i < 8; i++) for (const s of [-1, 1]) boltZ(-0.49 + i * 0.14, 0.845, s * 0.322, 0.025); }
+  for (const z of [-0.3, 0.3]) box('frame', 1.2, 0.09, 0.09, 0, 0.045, z, 0.012); for (const x of [-0.56, 0, 0.56]) box('frame', 0.08, 0.06, 0.66, x, 0.075, 0, 0.008); // skid
+  // bunker: sloping bottom, corner posts, sill and lintel round four mouths with rubber flaps (0.42 … 0.72 m, a belt lies at 0.5 m)
+  K.funnel('paint', [0.57, 0.38, 0.4], [0.3, 0.2, 0.13], 0, 'dark');
+  for (const x of [-0.55, 0.55]) for (const z of [-0.36, 0.36]) box('frame', 0.07, 0.72, 0.07, x, 0.45, z, 0.01);
+  box('paint', 1.18, 0.12, 0.8, 0, 0.8, 0, 0.02); box('frame', 1.2, 0.03, 0.82, 0, 0.87, 0, 0.008);
+  for (const s of [-1, 1]) { box('paint', 1.16, 0.05, 0.04, 0, 0.415, s * 0.385, 0.008); box('paint', 0.04, 0.05, 0.78, s * 0.575, 0.415, 0, 0.008);
+    for (const q of [-1, 1]) box('paint', 0.2, 0.31, 0.03, q * 0.45, 0.585, s * 0.38, 0.006);
+    box('black', 0.7, 0.3, 0.01, 0, 0.585, s * 0.355, 0.002); box('black', 0.01, 0.3, 0.66, s * 0.545, 0.585, 0, 0.002);
+    if (!ghost) { for (let i = 0; i < 7; i++) box('dark', 0.088, 0.2, 0.008, -0.3 + i * 0.1, 0.63, s * 0.366, 0.002); for (let i = 0; i < 6; i++) box('dark', 0.008, 0.2, 0.09, s * 0.556, 0.63, -0.25 + i * 0.1, 0.002);
+      for (const x of [-0.5, -0.4, 0.4, 0.5]) for (const y of [0.47, 0.7]) boltZ(x, y, s * 0.398, 0.025); for (const z of [-0.3, 0, 0.3]) bolt(s * 0.592, 0.8, z, 0.025); } }
+  if (!ghost) for (const s of [-1, 1]) haz(s > 0 ? [[-0.56, 0.765, 0.4015], [0.56, 0.765, 0.4015], [0.56, 0.82, 0.4015], [-0.56, 0.82, 0.4015]] : [[0.56, 0.765, -0.4015], [-0.56, 0.765, -0.4015], [-0.56, 0.82, -0.4015], [0.56, 0.82, -0.4015]], [0, 0, s], 6);
+  // engine block with cylinder head, ribs; alternator; lid for filling by hand
+  box('motor', 0.42, 0.26, 0.34, -0.3, 1.01, -0.02, 0.03); box('dark', 0.36, 0.04, 0.26, -0.3, 1.155, -0.02, 0.012); box('motor', 0.3, 0.06, 0.2, -0.3, 1.2, -0.02, 0.022);
+  if (!ghost) { for (let i = 0; i < 6; i++) box('motor', 0.014, 0.18, 0.37, -0.45 + i * 0.06, 1.01, -0.02, 0.003); for (let i = 0; i < 4; i++) boltY(-0.41 + i * 0.075, 1.235, 0.04, 0.026); }
+  motor(0.16, 1.03, -0.02, 0.28, 0.34, 1); box('frame', 0.28, 0.05, 0.24, 0.16, 0.9, -0.02, 0.008); G.cyl('dark', 0.05, 0.12, -0.05, 1.0, -0.02, id, 10);
+  box('dark', 0.22, 0.03, 0.34, 0.45, 0.9, -0.14, 0.008); box('grey', 0.19, 0.02, 0.31, 0.45, 0.925, -0.14, 0.006); G.cyl('steel', 0.02, 0.1, 0.45, 0.95, -0.04, id, 8);
   // exhaust with muffler and rain flap
-  G.cyl('dark', 0.07, 0.3, -0.46, 0.55, -0.34, id, 10, UP); G.cyl('rust', 0.14, 0.32, -0.46, 1.02, -0.36, id, 14, UP); G.cyl('dark', 0.06, 0.2, -0.46, 1.27, -0.36, id, 10, UP);
-  G.cyl('frame', 0.085, 0.02, -0.46, 1.38, -0.36, id, 10, UP); bar(G, 'dark', [-0.46, 0.44, -0.2], [-0.46, 0.44, -0.34], 0.06);
+  G.cyl('dark', 0.06, 0.2, -0.47, 1.2, -0.26, id, 10, UP); G.cyl('rust', 0.12, 0.2, -0.47, 1.22, -0.27, id, 14, UP); G.cyl('dark', 0.055, 0.1, -0.47, 1.34, -0.27, id, 10, UP); G.cyl('frame', 0.08, 0.018, -0.47, 1.39, -0.27, id, 10, UP); bar(G, 'dark', [-0.4, 1.12, -0.14], [-0.47, 1.12, -0.26], 0.05);
   // control panel on the front right
-  box('frame', 0.04, 0.4, 0.04, 0.44, 0.45, 0.33, 0.006);
-  box('grey', 0.3, 0.24, 0.07, 0.34, 0.52, 0.36, 0.012); box('dark', 0.27, 0.21, 0.008, 0.34, 0.52, 0.398, 0.002);
-  for (const x of [0.27, 0.37]) { G.cyl('chrome', 0.07, 0.012, x, 0.55, 0.406, id, 14, ALONG); if (!ghost) box('red', 0.005, 0.028, 0.004, x, 0.56, 0.415, 0.001, rotZ(x > 0.3 ? -0.6 : 0.7)); }
-  G.cyl('led', 0.028, 0.012, 0.26, 0.46, 0.406, id, 10, ALONG); G.cyl('lampRed', 0.036, 0.03, 0.42, 0.47, 0.412, id, 10, ALONG);
-  if (!ghost) { bar(G, 'black', [0.44, 0.3, 0.33], [0.42, 0.28, 0.17], 0.028); bar(G, 'black', [-0.1, 0.45, 0.19], [-0.1, 0.62, 0.24], 0.025); }
+  box('frame', 0.05, 0.14, 0.04, 0.42, 0.94, 0.27, 0.006); box('grey', 0.3, 0.24, 0.07, 0.4, 1.09, 0.29, 0.012); box('dark', 0.27, 0.21, 0.008, 0.4, 1.09, 0.328, 0.002);
+  for (const x of [0.33, 0.43]) { G.cyl('chrome', 0.07, 0.012, x, 1.12, 0.336, id, 14, ALONG); if (!ghost) box('red', 0.005, 0.028, 0.004, x, 1.13, 0.345, 0.001, rotZ(x > 0.4 ? -0.6 : 0.7)); }
+  G.cyl('led', 0.028, 0.012, 0.32, 1.03, 0.336, id, 10, ALONG); G.cyl('lampRed', 0.036, 0.03, 0.48, 1.04, 0.342, id, 10, ALONG);
+  if (!ghost) bar(G, 'black', [0.36, 0.97, 0.27], [0.24, 0.95, 0.1], 0.026);
 }
 export function buildStrom(scene, type, ghost, mounted = false) {
   const K = kit(ghost); K.ghost = !!ghost;

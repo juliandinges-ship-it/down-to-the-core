@@ -351,7 +351,7 @@ export class Rails {
   byTrack(x, y, z) {
     for (const pc of this.net.pcs) {
       if (Math.abs(pc.p.x - x) > pc.len + 1 || Math.abs(pc.p.z - z) > pc.len + 1) continue;
-      for (let s = 0; s <= pc.len + 0.19; s += 0.2) { const P = pointAt(pc.p, Math.min(s, pc.len)); if (Math.hypot(P.x - x, P.z - z) < 0.95 && Math.abs(P.y - y) < 1) return true; }
+      for (let s = 0; s <= pc.len + 0.19; s += 0.2) { const P = pointAt(pc.p, Math.min(s, pc.len)); if (Math.hypot(P.x - x, P.z - z) < 0.95 && P.y - y < 1 && y - P.y < 1.35) return true; }
     }
     return false;
   }
