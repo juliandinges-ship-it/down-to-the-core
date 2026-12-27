@@ -308,25 +308,37 @@ export function meshChunk(g, a, b, c, weightFn) {
   const ci1 = Math.min(nx - 1, i1 - 1), cj1 = Math.min(ny - 1, j1 - 1), ck1 = Math.min(nz - 1, k1 - 1);
   const sx = ci1 - ci0 + 1, sy = cj1 - cj0 + 1, sz = ck1 - ck0 + 1;
   if (sx <= 0 || sy <= 0 || sz <= 0) return null;
-  // copy the needed points (cells + 1) into a local block once – pages/generator are slower to read
-  const bx = sx + 2, by = sy + 2, bz = sz + 2, blk = new Float32Array(bx * by * bz);
+  // copy the needed points into a local block once – pages/generator are slower to read. 0.5.307: one point more on every side, so that the
+  // directions of the surface (six samples per point) come from it too; read page by page. Same result to the last digit, about half the time.
+  const oi = ci0 - 1, oj = cj0 - 1, ok = ck0 - 1, bx = sx + 4, by = sy + 4, bz = sz + 4, bxy = bx * by, blk = new Float32Array(bxy * bz), own = Object.prototype.hasOwnProperty.call(g, 'pv');
   let pos0 = false, neg0 = false;
-  for (let k = 0; k < bz; k++) for (let j = 0; j < by; j++) for (let i = 0; i < bx; i++) {
-    const v = g.pv(Math.min(nx, ci0 + i), Math.min(ny, cj0 + j), Math.min(nz, ck0 + k));
-    blk[i + bx * (j + by * k)] = v; if (v > 0) pos0 = true; else neg0 = true;
-  }
+  for (let k = 0; k < bz; k++) { const pk = Math.min(nz, ok + k); if (pk < 0) continue;
+    for (let j = 0; j < by; j++) { const pj = Math.min(ny, oj + j); if (pj < 0) continue;
+      let last = -1, pg = null, o = bx * (j + by * k); const kk = (pj >> 4) * 64 + (pk >> 4), lo = ((pj & PM) << 4) | ((pk & PM) << 8);
+      for (let i = 0; i < bx; i++, o++) { const pi = Math.min(nx, oi + i); if (pi < 0) continue;
+        if (own) { blk[o] = g.pv(pi, pj, pk); } else { const q = pi >> 4; if (q !== last) { last = q; pg = g.pages.get(kk * 64 + q); } blk[o] = pg ? pg[(pi & PM) | lo] : g.base(pi, pj, pk); }
+        if (blk[o] > 0) pos0 = true; else neg0 = true; } } }
   if (!pos0 || !neg0) return null; // all solid or all air
-  const D = (i, j, k) => blk[(i - ci0) + bx * ((j - cj0) + by * (k - ck0))];
+  const at = (i, j, k) => (i - oi) + bx * ((j - oj) + by * (k - ok));
+  // like g.sample, out of the block
+  const smp = (x, y, z) => {
+    const fx = (x - x0) / vs, fy = (y - y0) / vs, fz = (z - z0) / vs; if (fx < 0 || fz < 0 || fx > nx || fz > nz || fy <= 0 || fy >= ny) return g.sample(x, y, z);
+    const i = Math.min(nx - 1, Math.floor(fx)), j = Math.min(ny - 1, Math.floor(fy)), k = Math.min(nz - 1, Math.floor(fz));
+    if (i < oi || j < oj || k < ok || i + 1 >= oi + bx || j + 1 >= oj + by || k + 1 >= ok + bz) return g.sample(x, y, z);
+    const u = fx - i, v = fy - j, w = fz - k, o = at(i, j, k), q = o + bxy;
+    const x00 = blk[o] + (blk[o + 1] - blk[o]) * u, x10 = blk[o + bx] + (blk[o + bx + 1] - blk[o + bx]) * u, x01 = blk[q] + (blk[q + 1] - blk[q]) * u, x11 = blk[q + bx] + (blk[q + bx + 1] - blk[q + bx]) * u;
+    const a0 = x00 + (x10 - x00) * v, a1 = x01 + (x11 - x01) * v; return a0 + (a1 - a0) * w;
+  }, ee = vs * 0.5;
   const vmap = new Int32Array(sx * sy * sz).fill(-1);
   const pos = [], nor = [], col = [], roc = [];
   const cd = new Float32Array(8);
-  for (let k = ck0; k <= ck1; k++) for (let j = cj0; j <= cj1; j++) for (let i = ci0; i <= ci1; i++) {
-    let mask = 0;
-    for (let q = 0; q < 8; q++) {
-      const v = D(i + (q & 1), j + ((q >> 1) & 1), k + ((q >> 2) & 1));
-      cd[q] = v; if (v > 0) mask |= 1 << q;
-    }
+  const skin = []; // cells the surface runs through: only these can have faces
+  for (let k = ck0; k <= ck1; k++) for (let j = cj0; j <= cj1; j++) for (let i = ci0, o = at(ci0, j, k), next = ((blk[o] > 0 ? 1 : 0) | (blk[o + bx] > 0 ? 4 : 0) | (blk[o + bxy] > 0 ? 16 : 0) | (blk[o + bxy + bx] > 0 ? 64 : 0)); i <= ci1; i++, o++) {
+    const o2 = o + bx, o4 = o + bxy, o6 = o4 + bx;
+    const far = (blk[o + 1] > 0 ? 2 : 0) | (blk[o2 + 1] > 0 ? 8 : 0) | (blk[o4 + 1] > 0 ? 32 : 0) | (blk[o6 + 1] > 0 ? 128 : 0), mask = next | far; next = far >> 1; // (the far side is the near side of the next cell)
     if (mask === 0 || mask === 255) continue;
+    skin.push(i, j, k, o);
+    cd[0] = blk[o]; cd[1] = blk[o + 1]; cd[2] = blk[o2]; cd[3] = blk[o2 + 1]; cd[4] = blk[o4]; cd[5] = blk[o4 + 1]; cd[6] = blk[o6]; cd[7] = blk[o6 + 1];
     let ax = 0, ay = 0, az = 0, n = 0;
     for (let e = 0; e < 12; e++) {
       const p = EDGES[e * 2], r = EDGES[e * 2 + 1];
@@ -338,10 +350,10 @@ export function meshChunk(g, a, b, c, weightFn) {
       n++;
     }
     const wx = x0 + (i + ax / n) * vs, wy = y0 + (j + ay / n) * vs, wz = z0 + (k + az / n) * vs;
-    const nn = g.normalAt(wx, wy, wz);
+    const gx = smp(wx + ee, wy, wz) - smp(wx - ee, wy, wz), gy = smp(wx, wy + ee, wz) - smp(wx, wy - ee, wz), gz = smp(wx, wy, wz + ee) - smp(wx, wy, wz - ee), gl = Math.hypot(gx, gy, gz) || 1, n0 = -gx / gl, n1 = -gy / gl, n2 = -gz / gl;
     vmap[(i - ci0) + sx * ((j - cj0) + sy * (k - ck0))] = pos.length / 3;
-    pos.push(wx, wy, wz); nor.push(nn[0], nn[1], nn[2]);
-    const w = weightFn(wx, wy, wz, nn[0], nn[1], nn[2], g.heightAt(wx, wz));
+    pos.push(wx, wy, wz); nor.push(n0, n1, n2);
+    const w = weightFn(wx, wy, wz, n0, n1, n2, g.heightAt(wx, wz));
     col.push(w[0], w[1], w[2], w[3]); for (let q = 4; q < 12; q++) roc.push(w[q] || 0);
   }
   if (pos.length === 0) return null;
@@ -351,11 +363,12 @@ export function meshChunk(g, a, b, c, weightFn) {
     if (p < 0 || q < 0 || r < 0 || s < 0) return;
     if (flip) idx.push(p, r, q, p, s, r); else idx.push(p, q, r, p, r, s);
   };
-  for (let k = k0; k < k1; k++) for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
-    const s0 = D(i, j, k) > 0;
-    if (j > 0 && k > 0 && (D(i + 1, j, k) > 0) !== s0) quad(V(i, j - 1, k - 1), V(i, j, k - 1), V(i, j, k), V(i, j - 1, k), s0);
-    if (i > 0 && k > 0 && (D(i, j + 1, k) > 0) !== s0) quad(V(i - 1, j, k - 1), V(i - 1, j, k), V(i, j, k), V(i, j, k - 1), s0);
-    if (i > 0 && j > 0 && (D(i, j, k + 1) > 0) !== s0) quad(V(i - 1, j - 1, k), V(i, j - 1, k), V(i, j, k), V(i - 1, j, k), s0);
+  for (let q = 0; q < skin.length; q += 4) {
+    const i = skin[q], j = skin[q + 1], k = skin[q + 2], o = skin[q + 3]; if (i < i0 || j < j0 || k < k0) continue;
+    const s0 = blk[o] > 0;
+    if (j > 0 && k > 0 && (blk[o + 1] > 0) !== s0) quad(V(i, j - 1, k - 1), V(i, j, k - 1), V(i, j, k), V(i, j - 1, k), s0);
+    if (i > 0 && k > 0 && (blk[o + bx] > 0) !== s0) quad(V(i - 1, j, k - 1), V(i - 1, j, k), V(i, j, k), V(i, j, k - 1), s0);
+    if (i > 0 && j > 0 && (blk[o + bxy] > 0) !== s0) quad(V(i - 1, j - 1, k), V(i, j - 1, k), V(i, j, k), V(i - 1, j, k), s0);
   }
   if (idx.length === 0) return null;
   return {

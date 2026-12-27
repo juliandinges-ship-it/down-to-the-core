@@ -225,12 +225,13 @@ export class LampLightPlugin extends BABYLON.MaterialPluginBase {
   }
 }
 
+export const PACE = { ms: 2.5, wait: 5 };
 export class TerrainRenderer {
   constructor(scene, grid, gen, shadow, low = false, rich = false) {
     this.rich = rich;
     this.low = low; // „Niedrig“: cheaper ground shader (0.5.255)
     this.scene = scene; this.grid = grid; this.gen = gen; this.shadow = shadow;
-    this.meshes = new Map(); this.dirty = new Set();
+    this.meshes = new Map(); this.dirty = new Set(); this.held = 0; this.worked = false;
     this.useTriplanar = !/[?&]notri/.test(location.search);
     // Real Poly Haven textures (CC0); procedural canvas textures act as fallback if a file fails to load.
     const load = (name, fallback, linear) => {
@@ -336,13 +337,16 @@ export class TerrainRenderer {
 
   markDirty(keys) { for (const k of keys) this.dirty.add(k); }
 
+  // 0.5.307: a strike touches up to eight pieces. They are worked out for at most PACE.ms per picture and shown together as soon as the last one is ready
+  // (at the latest after PACE.wait pictures) – no single slow picture any more, and never a gap between an old and a new piece.
   update(maxPerFrame = 6) {
-    if (!this.dirty.size) return;
-    let n = 0; const build = (k) => { const [a, b, c] = k.split('_').map(Number); this.buildChunk(a, b, c, true); this.dirty.delete(k); };
+    this.worked = false; if (!this.dirty.size && !(this.dirtyGroups && this.dirtyGroups.size)) return;
+    this.worked = true; const t0 = performance.now(), build = (k) => { const [a, b, c] = k.split('_').map(Number); this.buildChunk(a, b, c, true); this.dirty.delete(k); };
     // pieces that had no surface so far come first: otherwise the old floor would vanish before the new one below it exists (a hole for a moment)
-    if (this.chunkData && maxPerFrame < 6) { let q = 0; for (const k of this.dirty) if (!this.chunkData.has(k)) { build(k); if (++q >= 6) break; } if (q >= 6) { this.flushGroups(); return; } }
-    for (const k of this.dirty) { build(k); if (++n >= maxPerFrame) break; }
-    this.flushGroups();
+    const list = []; if (this.chunkData) for (const k of this.dirty) if (!this.chunkData.has(k)) list.push(k); for (const k of this.dirty) if (!this.chunkData || this.chunkData.has(k)) { list.push(k); if (list.length > 40) break; }
+    let n = 0; for (const k of list) { build(k); if (++n >= maxPerFrame || performance.now() - t0 > PACE.ms) break; }
+    if (this.dirty.size && ++this.held < PACE.wait) return;
+    this.held = 0; this.flushGroups();
   }
 
   // positions of the mine lamps that light the rock (nearest 8 to the player)

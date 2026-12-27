@@ -256,22 +256,29 @@ export function makeRocks(scene, L, seed, J = {}, bars = false, gem = null) {
   const shape = buf.slice(); // turn and size of every lump, to bring a hidden one back
   // mixed load: a lump takes its material where it enters (or while it cannot be seen) and keeps it on its way
   const kind = new Array(n), last = new Float32Array(n);
+  const sizeOf = new Float32Array(n).fill(1), size = new Float32Array(n).fill(1); // size by material · size written into the matrix
   const paint = (i, s, w, tone) => {
     const fresh = !kind[i] || !(w > 0) || s < last[i] - W / 2; last[i] = s;
-    if (fresh) kind[i] = lumpMaterial(tone.shares, ((i * 0.7548776662 + seed * 0.31) % 1 + 1) % 1) || tone.dom;
-    const a = bars ? 1 : markOf(kind[i]); if (col[i * 4 + 3] === a) return false; col[i * 4 + 3] = a; return true; // the lump names its material (brocken.js)
+    if (!fresh) return false; // (it names its material already)
+    const m0 = kind[i], m1 = kind[i] = lumpMaterial(tone.shares, ((i * 0.7548776662 + seed * 0.31) % 1 + 1) % 1) || tone.dom; if (m0 === m1) return false;
+    if (!bars) sizeOf[i] = lumpScale(m1);
+    const a = bars ? 1 : markOf(m1); if (col[i * 4 + 3] === a) return false; col[i * 4 + 3] = a; return true; // the lump names its material (brocken.js)
   };
   // seen(s): how much material lies s metres along the belt; a falling lump keeps what it had when it left. depth: how far it falls before it is gone
   const had = new Float32Array(n), zone = L / 2 - END.R - flatLen(L);
-  const set = (fill, count, seen, tone, depth = 9) => { let dirty = false;
+  // 0.5.307: runs for every lump in every picture. Turn and size are only written when they change, and on the straight stretch nothing but three numbers
+  // is worked out (before: all sixteen, through two small arrays). The result is the same to the last digit.
+  const L2 = Math.min(zb, falls ? zd : Infinity), zone0 = free[0] ? -zone : -Infinity;
+  const set = (fill, count, seen, tone, depth = 9) => { let dirty = false; const f6 = S.rise * 0.6;
     for (let i = 0; i < count; i++) {
-      const s = (at0[i] + run) % W, z = s0 + s, out = falls && z > zd; let w = seen ? +seen(Math.min(s, W0)) : 1;
+      const s = (at0[i] + run) % W, z = s0 + s, out = falls && z > zd, o = i * 16; let w = seen ? +seen(s < W0 ? s : W0) : 1;
       if (falls) { if (out) w = had[i]; else had[i] = w; if (out && (w <= 0 || dropAt(z - zd) - (z - zd) * sa - top[i] * fill * BED_FLAT > depth)) w = 0; }
       if (tone && paint(i, s, w, tone)) dirty = true;
-      for (let k = 0; k < 12; k++) buf[i * 16 + k] = shape[i * 16 + k] * Math.min(1, w * 4) * (bars || !kind[i] ? 1 : lumpScale(kind[i])); // (full size already on the slope at the front)
-      const u = free[0] || z > zone ? troughAt(Math.min(z, zd), L, free) : 1;
-      const lo = floor[i] * u, hi = bars ? lo : Math.max(lo, (top[i] - S.rise * 0.6 * (1 - u)) * fill * BED_FLAT);
-      put(i, z, xs[i], lo + (hi - lo) * (out ? 1 : Math.min(1, w)) + up[i]);
+      const k = (w * 4 < 1 ? w * 4 : 1) * sizeOf[i];
+      if (k !== size[i]) { size[i] = k; for (let c = 0; c < 12; c++) buf[o + c] = shape[o + c] * k; } // (full size already on the slope at the front)
+      const u = z > zone || z < zone0 ? troughAt(z < zd ? z : zd, L, free) : 1, lo = floor[i] * u;
+      let y = lo; if (!bars) { const h = (top[i] - f6 * (1 - u)) * fill * BED_FLAT; if (h > lo) y = lo + (h - lo) * (out || w > 1 ? 1 : w); }
+      if (z >= za && z <= L2) { buf[o + 12] = xs[i]; buf[o + 13] = y + up[i]; buf[o + 14] = z; } else put(i, z, xs[i], y + up[i]);
     }
     if (m.thinInstancePartialBufferUpdate) m.thinInstancePartialBufferUpdate('matrix', count, 0); else m.thinInstanceBufferUpdated('matrix'); if (dirty) m.thinInstanceBufferUpdated('color'); };
   set(1, n); if (m.thinInstanceRefreshBoundingInfo) m.thinInstanceRefreshBoundingInfo(true);

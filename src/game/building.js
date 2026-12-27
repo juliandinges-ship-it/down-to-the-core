@@ -1085,10 +1085,11 @@ export class Builder {
       if (o.rocks.falls && (o.dropT = (o.dropT ?? 0) - dt) <= 0) { o.dropT = 0.5; o.drop = this.dropDepth(o); }
       const sc = has ? layer(st) : o.rkSc || 0.5;
       o.bed.scaling.y = sc * BED_FLAT; if (o.bed.bow) o.bed.bow.set(sc * BED_FLAT); if (mat && (o.bedOf !== mat || rk.material !== mat)) { const low = matFor && isGem(colour) ? matFor(under(colour)) : mat; o.bedOf = mat; o.bed.material = low; rk.material = mat; if (o.bed.bow) o.bed.bow.mesh.material = low; }
-      const mark = st.segs.map((g) => Math.round(g.a * 50) + '_' + Math.round(g.b * 50)).join() + ':' + Math.round(sc * 50);
+      const whole = st.segs.some((g) => g.a <= -FLOW.ramp && g.b >= W + FLOW.ramp); // covered from end to end: nothing to work out along the belt
+      const mark = whole ? 'w' : st.segs.map((g) => Math.round(g.a * 50) + '_' + Math.round(g.b * 50)).join() + ':' + Math.round(sc * 50);
       o.bed.cover(mark, (z) => weight(st, z - s0));
       const thin = e ? rockThin(Math.max(0, Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z) - (p.len || 2) / 2)) : 1;
-      if (near && (runs || o.rkRun !== runs || Math.abs((o.rkSc || 0) - sc) > 0.03 || o.rkThin !== thin || o.rkMark !== mark || o.rkDom !== colour)) { o.rkRun = runs; o.rkSc = sc; o.rkThin = thin; o.rkMark = mark; o.rkDom = colour; o.rocks.step(runs ? o.late * FLOW.speed : 0, sc, thin, (u) => weight(st, u), colour ? { dom: colour, shares: mixShares(st.mix) } : null, runs ? o.drop : -9); o.late = 0; /* (a belt that stops leaves nothing hanging in the air) */ }
+      if (near && (runs || o.rkRun !== runs || Math.abs((o.rkSc || 0) - sc) > 0.03 || o.rkThin !== thin || o.rkMark !== mark || o.rkDom !== colour)) { o.rkRun = runs; o.rkSc = sc; o.rkThin = thin; o.rkMark = mark; o.rkDom = colour; o.rocks.step(runs ? o.late * FLOW.speed : 0, sc, thin, whole ? null : (u) => weight(st, u), colour ? { dom: colour, shares: mixShares(st.mix) } : null, runs ? o.drop : -9); o.late = 0; /* (a belt that stops leaves nothing hanging in the air) */ }
     }
     ribs.end();
   }

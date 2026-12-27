@@ -32,7 +32,7 @@ import { initAudio, sfx, setVolume, setSfx, setMusic, setAmbience, setLiftHum, s
 import { makeSradFx, nightOf } from './render/sradfx.js';
 import { makeFraeseFx } from './render/fraesefx.js';
 import { loadDriver } from './render/fahrer.js';
-import { makeShadowFilter } from './render/schatten.js';
+import { makeShadowFilter, takeTurns } from './render/schatten.js';
 import { skipDarkLights, drawOrder } from './render/spar.js';
 import { LOOK, lookAt, keepRidges } from './render/licht.js';
 import { weatherAt, CLEAR } from './game/wetter.js';
@@ -397,7 +397,7 @@ async function buildGame(state) {
   let carveT = -1e9, carveG = -1e9, digT = -1e9;
   const world = {
     removedFrac: (x, y, z, R, a, st) => grid.removedFraction(x, y, z, R, a, st),   // share of new rock in a bagger step
-    dig: (x, y, z, R, a) => { const b = grid.dig(x, y, z, R, a); if (!b) return false; digT = performance.now(); terrain.markDirty(grid.chunksForBox(b)); nature && nature.grassDirty && nature.grassDirty(); return true; },
+    dig: (x, y, z, R, a) => { const b = grid.dig(x, y, z, R, a); if (!b) return false; digT = performance.now(); terrain.markDirty(grid.chunksForBox(b)); if (nature && nature.grassDirty && y + R > grid.heightAt(x, z) - R - 0.5) nature.grassDirty(); return true; }, // (deep down no grass is touched)
     // bucket-wheel excavator: one finished piece of its slice. Its chunks are rebuilt a few per frame (see terrain.update in the loop)
     shaft: (...a) => { const b = grid.shaft(...a); if (!b) return false; digT = performance.now(); terrain.markDirty(grid.chunksForBox(b)); return true; },
     room: (o) => { const b = grid.room(o); if (!b) return false; digT = performance.now(); terrain.markDirty(grid.chunksForBox(b)); return true; },
@@ -520,7 +520,7 @@ async function buildGame(state) {
   // the filter then simply draws no casters – NOT sun.shadowEnabled and not an empty caster list: both recompile every shader
   // setting „Schatten“: switched off at the light, so neither the shadow map is drawn nor any pixel looks it up (shaders are rebuilt once, a short pause)
   const setShadows = (on) => { if (sun.shadowEnabled !== on) sun.shadowEnabled = on; };
-  const shadowFilter = makeShadowFilter(scene, shadow), shadowsOff = (v) => shadowFilter.off(v);
+  const shadowFilter = makeShadowFilter(scene, shadow), shadowTurns = takeTurns(scene, shadow), shadowsOff = (v) => { shadowTurns.again(); shadowFilter.off(v); };
   const perfPhases = [
     { id: 'normal', de: 'Normal', en: 'Normal', on() {}, off() {} },
     { id: 'shadows', de: 'ohne Schatten', en: 'no shadows', on() { shadowsOff(true); }, off() { shadowsOff(false); } },
@@ -627,7 +627,7 @@ async function buildGame(state) {
     else game.dispatch(cmd);
     ui.refresh();
   };
-  window.__dttc = { game, heapViews, ui, act, ctrl, camera, vm, terrain, setView: (m) => setView(m), openShop: () => ui.openShop(game, act, relockAfterClose), openMenu: () => openMenu(), state, rails, builder, grid, save: (q) => doSave(q), overview: () => openOverview(), map: () => openMap(), report: () => buildReport(), perfTest: () => startPerfTest(), perfResult: () => ({ lastPerf, perfRun }), camera, input, handbook: () => openHandbook(), tips: () => ({ seen: [...seenTips], queue: tipQueue.slice() }) };
+  window.__dttc = { game, shadowTurns, heapViews, ui, act, ctrl, camera, vm, terrain, setView: (m) => setView(m), openShop: () => ui.openShop(game, act, relockAfterClose), openMenu: () => openMenu(), state, rails, builder, grid, save: (q) => doSave(q), overview: () => openOverview(), map: () => openMap(), report: () => buildReport(), perfTest: () => startPerfTest(), perfResult: () => ({ lastPerf, perfRun }), camera, input, handbook: () => openHandbook(), tips: () => ({ seen: [...seenTips], queue: tipQueue.slice() }) };
 
   // interaction & menus
   let menuOpen = false, wareLook = null;
@@ -1510,7 +1510,7 @@ async function buildGame(state) {
     wetNow = settings.weather === false ? CLEAR : (DEV && window.__wetter) || weatherAt(state.seed, s.day, s.minute);
     const dayF = updateDayNight(s.minute, underNow);
     if ((coverT -= dt) <= 0) { coverT = 0.5; const k = coverKey(s); if (k !== coverK) { coverK = k; nature.grassDirty(); } }
-    nature.update(time, cp, ctrl);
+    nature.update(time, cp, ctrl, terrain.worked);
     { const up = 1 - underNow, roof = underRoof(cp.x, cp.z) && cp.y < 3.4; weather.update(dt, wetNow, dayF, up, cp, fw, sunDirNow, thunder); // (sun: the light below)
       setRain(playing || !ui.isOpen() ? wetNow.rain * (roof ? 0.6 : 1) * (0.06 + 0.94 * up) : 0, roof || up < 0.4);
       machineDust.update(dt, state.placed, cp, (p) => logi.clock - (logi.lastMove.get(p) ?? -9) < 1.2, wetNow.wet, 0.2 + 0.8 * dayF * up); }

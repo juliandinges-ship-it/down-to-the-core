@@ -24,3 +24,35 @@ export function makeShadowFilter(scene, shadow) {
   };
   return { off: (v) => { off = !!v; }, stats };
 }
+
+// 0.5.307: the cascades take turns. While you stand, walk or work, each picture draws only one of them (near ones more often) and the others keep what they
+// drew a picture ago – map AND matrix, so a shadow never sits in the wrong place. Turning quickly, a jump of the view or of the sun: all of them at once, as before.
+export const TURN = { deg: 3, move: 0.6, age: 6 };
+export const order = (n) => { const out = []; for (let i = 1; i < n; i++) out.push(0, i); return out.length ? out : [0]; }; // 2: 0 1 · 3: 0 1 0 2 · 4: 0 1 0 2 0 3
+// c = { v: view, l: light it was drawn with, t: when }; now = { v, l, t }; d·d' = cosine
+export function stale(c, now) {
+  if (!c) return true; const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cos = Math.cos(TURN.deg * Math.PI / 180);
+  return now.t - c.t >= TURN.age || dot(c.v, now.v) < cos || dot(c.l, now.l) < 0.99999 || Math.hypot(c.p[0] - now.p[0], c.p[1] - now.p[1], c.p[2] - now.p[2]) > TURN.move;
+}
+export function takeTurns(scene, shadow) {
+  const sm = shadow && shadow.getShadowMap && shadow.getShadowMap(), calc = shadow && shadow._computeMatrices, draw = sm && sm._renderToTarget;
+  const lists = shadow && [shadow._viewMatrices, shadow._projectionMatrices, shadow._transformMatrices], ctl = { all: 0, due: [], on: false, again() { this.all = 2; } };
+  if (!calc || !draw || !shadow._transformMatricesAsArray || lists.some((L) => !L || !L.length || !L[0].copyFrom)) return ctl; // (another engine version: everything stays as it was)
+  const last = [], keep = lists.map((L) => L.map((m) => m.clone())); let k = 0, t = 0; ctl.on = true;
+  shadow._computeMatrices = function () {
+    const n = shadow.numCascades, O = order(n), cam = scene.activeCamera; t++;
+    const L = [shadow._viewMatrices, shadow._projectionMatrices, shadow._transformMatrices];
+    for (let c = 0; c < n; c++) for (let j = 0; j < 3; j++) keep[j][c].copyFrom(L[j][c]);
+    calc.call(shadow);
+    const m = cam && cam.getViewMatrix ? cam.getViewMatrix().m : null, l = shadow._lightDirection, p = cam && cam.globalPosition;
+    const now = m && l && p ? { v: [m[2], m[6], m[10]], l: [l.x, l.y, l.z], p: [p.x, p.y, p.z], t } : null, turn = O[k++ % O.length], all = ctl.all > 0 || !now; if (ctl.all) ctl.all--;
+    for (let c = 0; c < n; c++) {
+      const due = ctl.due[c] = all || c === turn || stale(last[c], now);
+      if (due) { last[c] = now; continue; }
+      for (let j = 0; j < 3; j++) L[j][c].copyFrom(keep[j][c]);
+      L[2][c].copyToArray(shadow._transformMatricesAsArray, 16 * c);
+    }
+  };
+  sm._renderToTarget = function (face, pp, dump, layer = 0, ...r) { if (ctl.due[layer] === false) return undefined; return draw.call(sm, face, pp, dump, layer, ...r); };
+  return ctl;
+}

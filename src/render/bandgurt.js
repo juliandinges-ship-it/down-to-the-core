@@ -1,6 +1,6 @@
 // The running belt (0.5.222): fine cross ribs on the rubber that travel with the material. Only looks.
 // All ribs of all belts are thin instances of one mesh, so the whole line costs one draw call.
-import { arcOf, beltSize, freeEnds, troughAt, END } from './belt.js';
+import { arcOf, beltSize, freeEnds, flatLen, troughAt, END } from './belt.js';
 import { pbr } from './materials.js';
 
 // 0.5.260: how often a belt is drawn anew: every frame near you, every 2nd / 3rd further away, every 6th when it is out of the picture
@@ -17,7 +17,9 @@ export function beltPath(L, J = {}) {
   const tilt = (v) => [v[0], v[1] * ca - v[2] * sa, v[2] * ca + v[1] * sa];
   // free ends (0.5.231): the ribs go flat with the trough, round the drum and a little way back underneath
   const free = J.len ? freeEnds(J) : [false, false], R = END.R, more = Math.PI * R + 0.25 - R, zd = [-L / 2 + R, L / 2 - R];
-  return { s0, W, pre: free[0] ? more : 0, post: free[1] ? more : 0, at(u) {
+  // between these two the belt is straight and its trough full: a rib there is only moved along (0.5.307)
+  const F = flatLen(L), lo = Math.max(A0 ? za : -Infinity, free[0] ? -L / 2 + R + F : -Infinity) - s0, hi = Math.min(A1 ? zb : Infinity, free[1] ? L / 2 - R - F : Infinity) - s0;
+  return { s0, W, lo, hi, pre: free[0] ? more : 0, post: free[1] ? more : 0, at(u) {
     const s = s0 + u;
     for (const k of [0, 1]) { const e = k ? 1 : -1, d = (s - zd[k]) * e; if (!free[k] || d <= 0) continue;
       const w = Math.min(Math.PI, d / R), rest = Math.max(0, d - Math.PI * R), c = Math.cos(w), n = Math.sin(w);
@@ -36,6 +38,7 @@ export function ribs(path, phase, world, buf, n) {
   const pre = path.pre || 0, end = path.W + (path.post || 0);
   for (let k = -Math.ceil(pre / step) - 1; (n + 1) * 16 <= buf.length; k++) {
     const u = (k + (phase % 1)) * step; if (u >= end - 1e-6) break; if (u < -pre) continue;
+    if (u > path.lo && u < path.hi) { const s = path.s0 + u, o = n * 16; for (let q = 0; q < 12; q++) buf[o + q] = w[q]; for (let q = 0; q < 4; q++) buf[o + 12 + q] = s * w[8 + q] + w[12 + q]; n++; continue; }
     const f = path.at(u), rows = [[...f.x, 0], [...f.y, 0], [...f.z, 0], [...f.o, 1]];
     for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const r = rows[i]; buf[n * 16 + i * 4 + j] = r[0] * w[j] + r[1] * w[4 + j] + r[2] * w[8 + j] + r[3] * w[12 + j]; }
     n++;

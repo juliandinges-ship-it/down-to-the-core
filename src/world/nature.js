@@ -420,12 +420,12 @@ export function buildNature(scene, gen, allColliders, buildingColliders, quality
     return c;
   };
   const gq2 = new BABYLON.Quaternion(), gsc = new BABYLON.Vector3(), gps = new BABYLON.Vector3(), gm = new BABYLON.Matrix();
-  let gcx = 1e9, gcz = 1e9, grassDirty = true;
+  let gcx = 1e9, gcz = 1e9, grassDirty = true, grassWait = 0;
   let coverAt = null; // machines, tracks, pallets (0.5.293)
   const rebuildGrass = (px, pz) => {
     const covered = coverAt && coverAt(px, pz);
     if (Math.abs(px - gcx) > 1 || Math.abs(pz - gcz) > 1) rebuildFerns(px, pz);
-    gcx = px; gcz = pz; grassDirty = false;
+    const moved = px !== gcx || pz !== gcz; gcx = px; gcz = pz; grassDirty = false; grassWait = 0;
     const counts = grassSets.map(() => 0);
     const i0 = Math.floor((px - GR) / CELL), i1 = Math.ceil((px + GR) / CELL), k0 = Math.floor((pz - GR) / CELL), k1 = Math.ceil((pz + GR) / CELL);
     for (let iz = k0; iz <= k1; iz++) for (let ix = i0; ix <= i1; ix++) {
@@ -442,8 +442,8 @@ export function buildNature(scene, gen, allColliders, buildingColliders, quality
     grassSets.forEach((m, i) => {
       m.isVisible = counts[i] > 0; // a mesh with 0 thin instances would render itself at the origin
       if (!counts[i]) return;
-      m.thinInstanceSetBuffer('matrix', bufs[i].subarray(0, counts[i] * 16), 16, false);
-      m.thinInstanceRefreshBoundingInfo(false);
+      m.doNotSyncBoundingInfo = true; m.thinInstanceSetBuffer('matrix', bufs[i].subarray(0, counts[i] * 16), 16, false);
+      if (moved || !m.dttcBox) { m.thinInstanceRefreshBoundingInfo(false); m.dttcBox = true; } // (blades only go while you stand: the old box still holds)
     });
   };
   // pre-warm the cell cache for the valley so walking around later only costs a quick lookup
@@ -486,8 +486,9 @@ export function buildNature(scene, gen, allColliders, buildingColliders, quality
     grassDirty() { grassDirty = true; },
     setCover(fn) { coverAt = fn; grassDirty = true; },
     setNoGrass(fn) { noGrass = fn; cells.clear(); grassDirty = true; },
-    update(t, camPos, player) {
-      const gp = player || camPos;
+    // busy: the ground is just being rebuilt – the grass follows a picture later, so that both do not fall into the same one (0.5.307)
+    update(t, camPos, player, busy = false) {
+      const gp = player || camPos; if (grassDirty && busy && ++grassWait < 6) { /* next time */ } else
       if (grassDirty || Math.abs(gp.x - gcx) > 4 || Math.abs(gp.z - gcz) > 4) rebuildGrass(gp.x, gp.z);
       for (const s of sway) {
         if (Math.abs(s.m.position.x - camPos.x) > 90 || Math.abs(s.m.position.z - camPos.z) > 90) continue;

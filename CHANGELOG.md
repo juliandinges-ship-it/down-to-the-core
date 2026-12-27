@@ -27,6 +27,11 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.307 – Flüssiger: Bänder, Schatten, Graben
+- **Bänder:** Brocken und Querrippen auf vollen Bändern brauchen rund 40 % weniger Rechenzeit. Das Bild ist dasselbe.
+- **Schatten:** Solange du dich nicht schnell umdrehst, wird je Bild nur ein Teil der Schatten neu gezeichnet. Das spart rund 50 Zeichenaufrufe, im neuen Spiel fast ein Fünftel.
+- **Graben:** Das langsamste Bild nach einem Schlag ist nur noch halb so lang. Ein großer Schlag wird auf mehrere Bilder verteilt und erscheint dann auf einmal. Unter Tage wird das Gras oben nicht mehr bei jedem Schlag neu gesetzt.
+
 ### 0.5.306 – Schneller laden, sichere Spielstände, Geräte versetzen
 - **Laden:** Der Start braucht 208 statt 295 Dateien und 27 statt 41 MB. Alte Baum- und Blumenmodelle, die seit den neuen Bäumen niemand mehr sieht, werden nicht mehr mitgeladen.
 - **Sicherung:** Neben jedem Spielstand liegt jetzt ein älterer Stand. Unter „Spielstände“ holst du ihn mit „Zurückholen“ wieder. Ist ein Stand beschädigt, lädt das Spiel die Sicherung von selbst.
