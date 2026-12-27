@@ -15,7 +15,7 @@ import { PAL, stackBars, takeBars, palletsAt, inPallets } from './palette.js';
 import { resaleTool, resaleCont, PERKS, shardsFor, isUpgradeGear, afterOk, boreDepth, COAL_SACK, itemPrice, sellBack, rises } from '../data/catalog.js';
 import { ACHIEVEMENTS } from '../data/achievements.js';
 import { WERT, WERT_RATE, FINDS, FIND_RATE, RARITY, findById } from '../data/fundstuecke.js';
-import { Power, DEMAND, NODE_TYPES, sunAt, isBatt } from './power.js';
+import { Power, DEMAND, NODE_TYPES, sunAt, isBatt, storeCharge, takeCharge, trimCharge } from './power.js';
 import { BULK, LOGI, beltCapOf, BAGGER, RAEUMER, BECHER_PICK, OFEN, SMELT, BARS } from './logistics.js';
 import { RAIL, capOfCart, isTrack } from './rails.js';
 import { buildClash } from './bauregeln.js';
@@ -970,6 +970,7 @@ export class Game {
         if (p.t === 'bagger') { p.id = 1 + Math.floor(Math.random() * 1e9); p.ox = p.x; p.oy = p.y; p.oz = p.z; p.u = 0; p.len = 30; p.slope = 0; p.band = true; p.on = false; p.acc = 0; p.nb = 0; p.load = {}; }
         if (isSrad(p.t)) { sradInit(p, srChk, srOld); if (srOld) s.srPits = s.srPits.filter((o) => o !== srOld); }
         if (p.t === 'raeumer') p.load = {};
+        takeCharge(s, p); // a battery still has what was in it (0.5.305)
         if (p.t === 'tbm') { p.ox = p.x; p.oy = p.y; p.oz = p.z; p.on = false; p.acc = 0; p.load = {}; p.soles = []; }
         if (pole) { p.m = 1; p.x = pole.x; p.y = pole.y; p.z = pole.z; }
         s.placed.push(p);
@@ -1020,14 +1021,14 @@ export class Game {
         // picked up before it drilled: no shaft, no railing stays behind (0.5.270)
         if (p.t === 'tbm' && s.shafts) s.shafts = s.shafts.filter((q) => q.id !== p.sid || q.soles.length || q.top - q.bottom > 0.25);
         const back = p.steil ? 'steilband' : p.el ? 'elektrokran' : p.big ? 'lore_gross' : stockOf(p.t);
-        s.items[back] = r1((s.items[back] || 0) + unitsOf(p));
+        s.items[back] = r1((s.items[back] || 0) + unitsOf(p)); storeCharge(s, p);
         this.emit({ type: 'unplaced', p, index: cmd.index, auto: !!cmd.auto, falls });
         return { ok: true, heaps: heaps.map((h) => h.id) };
       }
       case 'sellItem': {
         // a machine from storage goes back to the shop for the price of the last one bought (0.5.254)
         const it = PLACEABLES.find((x) => x.id === cmd.id); if (!it || !rises(it.id) || !((s.items[it.id] || 0) >= 1)) return this.fail('invalid');
-        const back = sellBack(s, it); s.items[it.id] = r1(s.items[it.id] - 1); s.money = Math.round((s.money + back) * 100) / 100;
+        const back = sellBack(s, it); s.items[it.id] = r1(s.items[it.id] - 1); trimCharge(s, it.id); s.money = Math.round((s.money + back) * 100) / 100;
         this.emit({ type: 'itemSold', id: it.id, back }); return { ok: true, back };
       }
       case 'buyCoal': {

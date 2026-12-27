@@ -27,6 +27,10 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.305 – Akkus behalten ihre Ladung
+- **Akku und Bleispeicher** behalten beim Aufheben ihre Ladung und haben sie beim Hinstellen wieder. Hast du mehrere im Lager, kommt der vollste zuerst; beim Verkaufen geht der leerste zuerst weg.
+- Im Baumenü steht dabei, wie voll der nächste ist.
+
 ### 0.5.304 – Fehlersuche: fünf Fehler behoben
 - **Trichter im Stollen:** Neben einem Gleis ließ er sich unter niedriger Decke nicht mehr bauen (Fehler aus 0.5.302). Er richtet seine Höhe jetzt nach der Decke und füllt die Lore weiter.
 - **Material beim Abbauen:** Erz, das gerade im Ofen schmilzt, und die Ladung im zweiten Korb des Aufzugs gingen verloren. Beides liegt jetzt als Haufen da.

@@ -19,6 +19,11 @@ export const POWER = {
 // the batteries: cap = kWs they store, rate = kW they give or take (0.5.300: big lead battery, a night for the SR 100)
 export const BATT = { akku: { cap: POWER.battCap, rate: POWER.battRate }, bleispeicher: { cap: 36000, rate: 60 } };
 export const isBatt = (t) => !!BATT[t];
+// batteries keep their charge in storage (0.5.305): s.cells = { type: [energy, …] }, the fullest first; empty ones are not listed
+export function storeCharge(s, p) { if (!isBatt(p.t) || !((p.e || 0) > 0)) return; const C = s.cells || (s.cells = {}), L = C[p.t] || (C[p.t] = []); L.push(p.e); L.sort((a, b) => b - a); }
+export const nextCharge = (s, id) => ((s.cells && s.cells[id]) || [])[0] || 0; // what the next one you put up has in it
+export function takeCharge(s, p) { const L = s.cells && s.cells[p.t]; if (L && L.length) p.e = L.shift(); }
+export function trimCharge(s, id) { const L = s.cells && s.cells[id]; if (L) while (L.length > Math.max(0, Math.floor(s.items[id] || 0))) L.pop(); } // sold: the emptiest goes first
 export const chargeOf = (p) => (BATT[p.t] ? Math.max(0, Math.min(1, (p.e || 0) / BATT[p.t].cap)) : 0);
 const rateOf = (list) => list.reduce((a, b) => a + ((b.e || 0) > 1 ? BATT[b.t].rate : 0), 0); // an empty one gives nothing
 // demand of the consumers (kW)
