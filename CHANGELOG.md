@@ -27,6 +27,9 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.303 – Steilband in Silo und Trichter
+- Ein Steilband dockt jetzt an, wenn du irgendwo auf das Silo oder den Trichter zielst (bisher nur knapp an der Öffnung, sonst kam „zu flach“). Es endet über der Öffnung und so hoch, dass es nicht durch den Rand geht
+
 ### 0.5.302 – Ein- und Ausgänge aller Geräte geprüft
 - **Generator:** neues Modell mit Kohlekasten und einem Einwurf auf jeder der vier Seiten (bisher stieß das Kohleband gegen den Motor). Ein Band, das auf den Generator zielt, endet genau im nächsten Einwurf
 - **Bänder an Loren:** Die letzten Meter steigen jetzt an, das Material fällt über die Bordwand in die Lore (bisher lag das Bandende tiefer als die Bordwand). Es genügt, kurz vor das Gleis zu zielen

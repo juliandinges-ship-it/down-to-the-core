@@ -688,6 +688,11 @@ export class Builder {
       for (const q of nodes) {
         if (q.t === 'generator' || q.t === 'lore' || q.t === 'abwurf' || (q.t === 'band' && fed.has(q))) continue;
         const i = ports(q).in; if (!i) continue;
+        // hopper or silo filled from above: aim anywhere at it. The end lies over the mouth, high enough that the steep belt clears the rim (0.5.302)
+        if (i.top) { const R = q.t === 'lager' ? LAGER_REACH : HOPPER_REACH, d = Math.max(0, Math.hypot(i.x - E.x, i.z - E.z) - R) + (E.y > q.y - 1 && E.y < i.y + 2 ? 0 : Math.max(0, Math.abs(i.y - E.y) - 1.5)); if (d >= bd) continue;
+          const ax = S.x - i.x, az = S.z - i.z, al = Math.hypot(ax, az); if (al < 1.2) continue; const [rr, ry] = q.t === 'lager' ? [1.5, q.y + TOWER.rim] : [0.85, q.y + 1.5], run = al - TOP_DOCK; let y = i.y;
+          for (let k = 0; k < 6; k++) y = Math.min(i.y + 1.9, Math.max(i.y, ry - 0.25 + (y - S.y) / run * (rr - TOP_DOCK)));
+          bd = d; best = { x: i.x + ax / al * TOP_DOCK, y, z: i.z + az / al * TOP_DOCK, t: q.t }; continue; }
         const d = Math.hypot(i.x - E.x, i.z - E.z) + Math.abs(i.y - E.y);
         if (d < bd) { bd = d; best = { x: i.x, y: i.y, z: i.z, t: q.t }; }
       }
