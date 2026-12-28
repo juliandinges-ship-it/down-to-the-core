@@ -524,9 +524,10 @@ async function buildGame(state) {
   let mains = null; try { navigator.getBattery && navigator.getBattery().then((b) => { mains = b; }, () => {}); } catch (e) { /* not told */ } // 0.5.310: on battery the laptop is much slower – the fault report says so
   const setShadows = (on) => { if (sun.shadowEnabled !== on) sun.shadowEnabled = on; };
   const shadowFilter = makeShadowFilter(scene, shadow), shadowTurns = takeTurns(scene, shadow), shadowsOff = (v) => { shadowTurns.again(); shadowFilter.off(v); };
-  const perfPhases = [
+  let stonesOff = false; const perfPhases = [
     { id: 'normal', de: 'Normal', en: 'Normal', on() {}, off() {} },
     { id: 'shadows', de: 'ohne Schatten', en: 'no shadows', on() { shadowsOff(true); }, off() { shadowsOff(false); } },
+    { id: 'stones', de: 'ohne Steine in der Erdwand', en: 'no stones in the soil', on() { stonesOff = true; }, off() { stonesOff = false; } },
     { id: 'nature', de: 'ohne Gras/Bäume', en: 'no grass/trees', on() { for (const m of natureMeshes) m.setEnabled(false); }, off() { for (const m of natureMeshes) m.setEnabled(true); } },
     { id: 'built', de: 'ohne deine Bauten', en: 'without your buildings', on() { for (const o of builder.objs) o.node.setEnabled(false); builder.track && builder.track.show(false); }, off() { for (const o of builder.objs) o.node.setEnabled(true); builder.cull(ctrl.x, ctrl.y, ctrl.z); } },
     { id: 'post', de: 'ohne Bildeffekte', en: 'no picture effects', on() { scene.postProcessesEnabled = false; }, off() { scene.postProcessesEnabled = true; } },
@@ -627,6 +628,7 @@ async function buildGame(state) {
       const r = game.dispatch(cmd);
       if (r.ok && before) { const c = CONTAINERS.find((x) => x.id === (r.swapped || cmd.id)); ui.toast(`${tn(c.name)} ${t(r.belt ? 'onBelt' : 'delivered')}`, 'good'); }
     } else if (cmd.type === 'buyTool') { const r = game.dispatch(cmd); if (r.ok && r.chest) ui.toast(`${toolName(cmd.id)}: ${t(r.twin ? 'chestTwin' : 'chestNew')}`, 'good'); }
+    else if (cmd.type === 'buyCoal') { const r = game.dispatch(cmd); if (r.ok) ui.toast(t('coalWhere').replace('{kg}', fmtKg(game.s.coalKg)), 'good', 6000); }
     else if (cmd.type === 'sell') game.dispatch({ ...cmd, near: scaleNear() });
     else game.dispatch(cmd);
     ui.refresh();
@@ -1544,7 +1546,7 @@ async function buildGame(state) {
     skyNow += ((depth < 0.8 ? 1 : skySeen) - skyNow) * Math.min(1, dt * 2);
     const under = underground(smooth(0.8, 3.5, depth), skyNow);
     underNow = under; deepNow = smooth(14, 40, depth); // (the look of the next picture)
-    if (terrain.plugin) terrain.plugin.air = RICH ? under : 0;
+    if (terrain.plugin) { terrain.plugin.air = RICH ? under : 0; terrain.plugin.stones = settings.stones !== false && !stonesOff; }
     if (motes) motes.update(under, cp, headLamp.intensity > 0 || (terrain.plugin && (terrain.plugin.lamps || []).some((l) => Math.hypot(l.x - cp.x, l.y - cp.y, l.z - cp.z) < 9)));
     // head lamp: bought in the shop, switched with F (no free automatic light any more)
     darkNow = needsLamp(under, dayF);

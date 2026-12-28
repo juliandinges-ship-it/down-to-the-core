@@ -15,6 +15,7 @@ const TRI_COMMON = `
   uniform sampler2D dttcGrassN; uniform sampler2D dttcSoilN; uniform sampler2D dttcRockN; uniform sampler2D dttcClayN;
 `;
 import { LAND } from './landschaft.js';
+import { SOIL_DEF, soilCode } from './erdschichten.js';
 const V3S = (a) => `vec3(${a.map((v) => v.toFixed(3)).join()})`;
 export const LAYER_SCALE = { grass: 0.36, soil: 0.45, rock: 0.32, clay: 0.42 };
 let pendingRich = false; // (Babylon may ask for the code inside super(), before this.rich exists)
@@ -31,7 +32,7 @@ class TerrainPlugin extends BABYLON.MaterialPluginBase {
   getUniforms() {
     const ubo = [], decl = [];
     for (let i = 0; i < 8; i++) { ubo.push({ name: 'dttcL' + i, size: 4, type: 'vec4' }); decl.push('uniform vec4 dttcL' + i + ';'); }
-    ubo.push({ name: 'dttcAir', size: 4, type: 'vec4' }); decl.push('uniform vec4 dttcAir;'); // x = how much dusty mine air is around you (0 = open air)
+    ubo.push({ name: 'dttcAir', size: 4, type: 'vec4' }); decl.push('uniform vec4 dttcAir;'); // x = how much dusty mine air is around you (0 = open air), y = stones in the soil on
     return { ubo, fragment: decl.join('\n') };
   }
   getSamplers(samplers) { samplers.push('dttcGrass', 'dttcSoil', 'dttcRock', 'dttcClay', 'dttcGrassN', 'dttcSoilN', 'dttcRockN', 'dttcClayN'); }
@@ -39,7 +40,7 @@ class TerrainPlugin extends BABYLON.MaterialPluginBase {
     const t = this.tex;
     ubo.setTexture('dttcGrass', t.grass); ubo.setTexture('dttcSoil', t.soil); ubo.setTexture('dttcRock', t.rock); ubo.setTexture('dttcClay', t.clay);
     ubo.setTexture('dttcGrassN', t.grassN); ubo.setTexture('dttcSoilN', t.soilN); ubo.setTexture('dttcRockN', t.rockN); ubo.setTexture('dttcClayN', t.clayN);
-    const L = this.lamps || []; ubo.updateFloat4('dttcAir', this.air || 0, 0, 0, 0);
+    const L = this.lamps || []; ubo.updateFloat4('dttcAir', this.air || 0, this.stones === false ? 0 : 1, 0, 0);
     for (let i = 0; i < 8; i++) { const l = L[i]; if (l) ubo.updateFloat4('dttcL' + i, l.x, l.y, l.z, l.r); else ubo.updateFloat4('dttcL' + i, 0, -9999, 0, 0.0001); }
   }
   getCustomCode(shaderType) {
@@ -47,7 +48,7 @@ class TerrainPlugin extends BABYLON.MaterialPluginBase {
     if (shaderType !== 'fragment') return null;
     const S = LAYER_SCALE, low = this.low, rich = this.rich ?? pendingRich, nA = low ? 18 : 35, nB = low ? 32 : 60; // (how far the fine relief of the ground is worked out)
     return {
-      CUSTOM_FRAGMENT_DEFINITIONS: 'varying vec4 vDA; varying vec4 vDB; float dgOre = 0.0; float dgWet = 0.0; float dgKind = 0.0; vec3 dgCol = vec3(0.0); float dgRock = 0.0; float dgN = 0.0;' + TRI_COMMON + TRI_GLSL('dttc', isGL2()),
+      CUSTOM_FRAGMENT_DEFINITIONS: 'varying vec4 vDA; varying vec4 vDB; ' + SOIL_DEF + ' float dgOre = 0.0; float dgWet = 0.0; float dgKind = 0.0; vec3 dgCol = vec3(0.0); float dgRock = 0.0; float dgN = 0.0;' + TRI_COMMON + TRI_GLSL('dttc', isGL2()),
       CUSTOM_FRAGMENT_UPDATE_ALBEDO: `
         #if defined(DTTC_TERRAIN) && defined(VERTEXCOLOR)
         {
@@ -93,6 +94,7 @@ class TerrainPlugin extends BABYLON.MaterialPluginBase {
               float dl = dot(s0, vec3(0.333)) / (dot(sc, vec3(0.333)) + 0.002);
               sc *= mix(1.0, clamp(dl * 0.7 + 0.3, 0.55, 1.6), dNear * 0.6);
             }
+            ${soilCode(low)}
             dC += sc * dW.g;
           }
           if (dW.b > 0.001) {
@@ -108,7 +110,7 @@ class TerrainPlugin extends BABYLON.MaterialPluginBase {
           float dMacro = dttcTri(dttcSoil, vPositionW * 0.017, dTw, 0.017).g;
           dC *= 0.82 + dMacro * 0.5;
           // next to plain soil (all 0) the host colour fades out: keep its brightness and blend instead of running into black (0.5.279)
-          float hs = vDA.r + vDA.g + vDA.b, hc = smoothstep(0.02, 0.8, hs); vec3 host = vDA.rgb * max(1.0, 0.8 / max(0.02, hs));
+          float hs = vDA.r + vDA.g + vDA.b, hc = smoothstep(0.02, 0.8, hs); float so = clamp((dW.g - 0.35) / 0.65, 0.0, 0.88); vec3 host = vDA.rgb * max(1.0 / (1.0 - so), 0.8 / max(0.02, hs)); // (so = share of plain soil here, from the soil weight alone: 1 in soil, 0.35 and less in everything else, without it a dark seam ran round every rock, 0.5.319)
           dgRock = step(0.02, hs);
           if (dgRock > 0.5) {
             float ml = (dW.g * 0.342 + dW.b * 0.431 + dW.a * 0.580) / max(0.001, dW.g + dW.b + dW.a), lu = dot(dC, vec3(0.299, 0.587, 0.114));
@@ -122,7 +124,7 @@ class TerrainPlugin extends BABYLON.MaterialPluginBase {
               float n = 0.55 * dgN + 0.45 * big;
               vec3 q4 = ${rich ? 'dttcTri(dttcRock, vPositionW * 2.3 + 0.61, dTw, 2.3)' : 'q1'}, q5 = dttcTri(dttcClay, vPositionW * vec3(0.55, 1.5, 0.55), dTw, 1.5);
               float gr = dot(q4, vec3(0.333)) / 0.431, sv = dot(q5, vec3(0.333)) / 0.580; // grains, and seams along the layers
-              dgOre = smoothstep(0.45, 0.57, min(vDB.a, 0.8) - 0.1 + (n - 1.0) * 0.4 + (gr - 1.0) * 0.42 + (sv - 1.0) * 0.75); dgKind = vDA.a / max(0.05, vDB.a); dgCol = vDB.rgb / vDB.a;
+              dgOre = smoothstep(0.45, 0.57, min(vDB.a, 0.8) - 0.1 + (n - 1.0) * 0.4 + (gr - 1.0) * 0.42 + (sv - 1.0) * 0.75); dgKind = max(0.0, vDA.a) / max(0.05, vDB.a); dgCol = vDB.rgb / vDB.a;
               dC = mix(dC, dgCol * (0.35 + 0.65 * clamp(gr * 0.6 + dgN * 0.4, 0.3, 1.9)), dgOre * 0.92);
               dC *= 1.0 - 0.35 * smoothstep(0.0, 0.5, dgOre) * (1.0 - dgOre);
             }

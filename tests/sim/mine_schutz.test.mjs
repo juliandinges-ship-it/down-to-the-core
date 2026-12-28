@@ -37,7 +37,7 @@ for (const t of ['srad_a', 'srad_b']) for (const two of t === 'srad_b' ? [0, 1] 
 // --- walls
 const ORES = Object.keys(HOST);
 check(ORES.every((o) => MATERIALS[o] && KIND[o] !== undefined), 'jedes Erz hat Farbe, Glanz und Wirtsgestein');
-check(rockOf('erde', 5, null).every((v) => v === 0) && rockOf('kalkstein', 0.5, null).every((v) => v === 0), 'Erde und Oberfläche bleiben, wie sie waren');
+check(rockOf('erde', 5, null).every((v, i) => v === (i === 3 ? -5 : 0)) && rockOf('kalkstein', 0.5, null).every((v, i) => v === (i === 3 ? -0.5 : 0)), 'Erde und Oberfläche ohne Gesteinsfarbe, nur mit ihrer Tiefe (0.5.319)');
 const lum = (m, o) => { const r = rockOf(m, 900, o); return o ? (r[4] + r[5] + r[6]) / 3 / r[7] : (r[0] + r[1] + r[2]) / 3; };
 check(lum('basalt') > 0.38, 'Vulkangestein ist nicht schwarz');
 check(lum('quarz', ['quarz', 1]) < 0.85 && KIND.quarz < 0.5, 'Quarz leuchtet nicht grell');

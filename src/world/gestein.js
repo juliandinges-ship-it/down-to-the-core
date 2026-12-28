@@ -7,9 +7,9 @@ export const KIND = { raseneisen: 0.5, malachit: 0.45, kohle: 0.3, kupfererz: 1,
 const rgb = {}; for (const k in MATERIALS) { const h = MATERIALS[k].color; rgb[k] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255); }
 // (a few tones as they read under lamp light; the catalogue colours are for icons and heaps)
 Object.assign(rgb, { lehm: [0.66, 0.47, 0.32], erzgestein: [0.5, 0.43, 0.38], basalt: [0.56, 0.52, 0.52], eisenerz: [0.5, 0.25, 0.17], schiefer: [0.35, 0.37, 0.4], kohle: [0.09, 0.09, 0.1], obsidian: [0.2, 0.16, 0.27], nickelerz: [0.66, 0.63, 0.5], quarz: [0.8, 0.82, 0.84], mantelgestein: [0.52, 0.36, 0.28], kernschlacke: [0.5, 0.22, 0.12] });
-// 8 numbers per point: host rock r g b, kind · weight | ore r g b · weight, weight. All 0 = leave the ground as it is (soil, surface)
+// 8 numbers per point: host rock r g b, kind · weight | ore r g b · weight, weight. No host = plain soil: the 4th number is then minus its depth, for the layers in erdschichten.js
 export function rockOf(m, d, ore) {
-  if ((m === 'erde' && !ore) || d < 0.9) return [0, 0, 0, 0, 0, 0, 0, 0];
+  if ((m === 'erde' && !ore) || d < 0.9) return [0, 0, 0, -Math.max(0, Math.min(20, d)), 0, 0, 0, 0];
   const h = HOST[m] ? (typeof HOST[m] === 'function' ? HOST[m](d) : HOST[m]) : m, c = rgb[h];
   if (!ore) return [c[0], c[1], c[2], 0, 0, 0, 0, 0];
   const [o, w] = ore, q = rgb[o]; return [c[0], c[1], c[2], KIND[o] * w, q[0] * w, q[1] * w, q[2] * w, w];

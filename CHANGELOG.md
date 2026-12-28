@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.319 – Erde in Schichten, Steine in der Wand
+- Die Erde hat sichtbare Schichten: oben ein halber Meter dunkler Boden, darunter orangebraun, sandgelb und rötlich, mit unregelmäßigen Grenzen. In Wand und Boden stecken Steine (nur gemalt; aufheben kann man die, die beim Graben herausfallen)
+- Einstellungen: „Steine in der Erdwand zeichnen“ lässt sich abschalten, wenn es ruckelt. Der Leistungstest misst sie mit. In der Stufe „Niedrig“ gibt es nur die Schichten
+- Der dunkle Rand um Feldsteine in der Wand ist deutlich schwächer
+- Wer im Katalog Kohle kauft, liest jetzt, dass sie im Lager liegt und am Generator mit E eingefüllt wird
+
 ### 0.5.318 – Förderbänder brauchen immer Strom
 - Jedes Förderband und Steilband braucht Strom, sobald Material darauf liegt: 2,5 kW je 20 m, mit den drei Bandmotoren 5, 10 und 20 kW. Leere Bänder verbrauchen nichts
 - Ein Bodenverteiler neben dem Band (höchstens 5 m, unter Tage 30 m) versorgt die ganze Strecke. Ohne Strom steht sie, bei zu wenig Strom läuft sie langsamer. Maschinen bekommen zuerst Strom
