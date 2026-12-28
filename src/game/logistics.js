@@ -372,6 +372,13 @@ export class Logistics {
   beltMul() { return [1, 2, 4, 8][this.game.beltLevel ? this.game.beltLevel() : 0]; }
   // a belt whose stronger motor has no power runs at the normal speed (0.5.313)
   mulOf(p) { return p.t === 'band' && !this.motors.on(p) ? 1 : this.beltMul(); }
+  // a belt was turned round (0.5.314): what lies on it keeps its place and now travels back to the other end
+  flip(p) {
+    const w = this.way && this.way.get(p); if (!w) return; const T = beltLength(p) / LOGI.beltSpeed;
+    const list = w.list.map((q) => ({ at: this.clock + Math.max(0, T - Math.max(0, q.at - this.clock)), load: q.load })).reverse(), at = { at: this.clock + T, load: {} };
+    for (const m in w.ready) if (w.ready[m] > 0) { at.load[m] = w.ready[m]; w.transit[m] = (w.transit[m] || 0) + w.ready[m]; w.ready[m] = 0; }
+    w.list.splice(0, w.list.length, ...list, ...(Object.keys(at.load).length ? [at] : []));
+  }
   // electric continuous drive (0.5.109): +50 % load while the lift has power
   liftCap(L) { return LOGI.liftCap[this.game.liftLevel ? this.game.liftLevel() : 0] * (L && this.game.liftElectric && this.game.liftElectric() && L.epow !== false ? 1.5 : 1); }
   liftWait(L) { return this.game.liftElectric && this.game.liftElectric() && L.epow !== false ? 2 : 6; }

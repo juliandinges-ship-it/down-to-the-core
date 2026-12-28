@@ -976,6 +976,13 @@ export class Game {
         this.emit({ type: 'moved', p, index: cmd.index, was, along });
         return { ok: true, p };
       }
+      case 'flipBelts': {
+        // turn the running direction of a stretch of belt (0.5.314): it stays where it is, only start and end change places
+        const list = (cmd.index || []).map((i) => s.placed[i]); if (!list.length || list.some((p) => !p || p.t !== 'band')) return this.fail('invalid');
+        if (list.some((p) => p.fixed)) return this.fail('fixed');
+        for (const p of list) { p.yaw = r3(Math.atan2(-Math.sin(p.yaw || 0), -Math.cos(p.yaw || 0))); if (p.h) p.h = -p.h; }
+        this.emit({ type: 'flipped', list }); return { ok: true, n: list.length, len: r1(list.reduce((q, p) => q + (p.len || 2), 0)) };
+      }
       case 'unplace': {
         const p = s.placed[cmd.index];
         if (!p) return this.fail('invalid');

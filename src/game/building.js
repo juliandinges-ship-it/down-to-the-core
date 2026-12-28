@@ -340,6 +340,7 @@ export class Builder {
   // aim: { x,y,z,n,dist } from main; camYaw; player pos
   update(aim, camYaw, px, py, pz) {
     const prevTarget = this.target;
+    this.flipHint = this.canFlip() ? this.hoverIndex + 1 : 0; if (this.flipHint !== this.flipWas) { this.flipWas = this.flipHint; this.portT = 0; }
     this.target = null; this.hoverIndex = -1; this.dockPt = null;
     if (!this.active) { this.ring.setEnabled(false); this.dockRing.setEnabled(false); this.cross = null; return; }
     // arrows at inputs/outputs (refreshed 5× per second)
@@ -352,6 +353,7 @@ export class Builder {
     this.computeHover(aim);
     if (this.moving) { this.hoverIndex = -1; if (!aim) { if (this.ghost) this.ghost.setEnabled(false); return; } return this.moving.p.t === 'trichter' ? this.updateMove(aim, camYaw, px, py, pz) : this.updateMoveAny(aim, camYaw, px, py, pz); }
     this.preview(aim, camYaw, px, py, pz);
+    if (this.canFlip() && !this.routeDock) { this.hidePool(); if (this.ring) this.ring.setEnabled(false); } // looking at a belt: its arrows count, not the next piece
   }
   // what the piece in hand would look like where you aim, and whether it may stand there → this.target, valid, reason
   preview(aim, camYaw, px, py, pz) {
@@ -877,6 +879,28 @@ export class Builder {
     }
     return [...out].map((b) => s.placed.indexOf(b));
   }
+  // the stretch that turns round together (0.5.314): end to start in both directions, up to the next machine, branch or side feed
+  runOf(i) {
+    const s = this.game.s, p = s.placed[i]; if (!p || p.t !== 'band' || p.fixed) return []; if (!this.logi) return [i];
+    const nodes = this.logi.nodes(), belts = nodes.filter((q) => q.t === 'band' && s.placed.includes(q) && !q.fixed), nx = new Map(), from = new Map();
+    for (const b of belts) { const tg = this.logi.targetOf(b, nodes); if (tg && tg.node && !tg.mid && belts.includes(tg.node)) { nx.set(b, tg.node); from.set(tg.node, [...(from.get(tg.node) || []), b]); } }
+    const out = [p], one = (b) => (from.get(b) || []).length === 1;
+    for (let b = nx.get(p); b && one(b) && !out.includes(b); b = nx.get(b)) out.push(b);
+    for (let b = p; one(b); ) { b = from.get(b)[0]; if (out.includes(b)) break; out.unshift(b); }
+    return out.map((b) => s.placed.indexOf(b));
+  }
+  // may the rotate key turn the belt looked at? (not while a line is being laid or another part could be put down right here)
+  canFlip() {
+    const p = this.active && !this.route && !this.moving && !this.bechFoot && this.hoverIndex >= 0 ? this.game.s.placed[this.hoverIndex] : null;
+    return !!p && p.t === 'band' && !p.fixed && (ROUTE.has(this.selId) || !this.valid);
+  }
+  onFlipped(list) {
+    const s = this.game.s.placed; if (this.logi) for (const p of list) this.logi.flip(p);
+    for (const p of list) { const i = s.indexOf(p), o = this.objs[i]; if (o && this.scene) { this.despawn(o); this.objs[i] = this.spawn(p); } }
+    for (const p of list) this.refreshBelts(p); for (const p of list) if (!p.steil) this.fitTrestle(p, s.indexOf(p)); this.portT = 0;
+  }
+  // arrows along a belt, every 1.3 m
+  beltArrows(p, c, list) { const L = p.len || 2, n = Math.max(1, Math.round(L / 1.3)), sx = Math.sin(p.yaw), sz = Math.cos(p.yaw); for (let i = 0; i < n; i++) { const u = (i + 0.5) / n - 0.5; list.push({ x: p.x + sx * L * u, y: p.y + (p.h || 0) * u + 0.85, z: p.z + sz * L * u, yaw: p.yaw, c }); } }
   // arrows for the conveyor/machine ports near the player, including the object being placed
   portArrows(px, py, pz, T) {
     const L = this.logi, nodes = L.nodes();
@@ -885,9 +909,10 @@ export class Builder {
     const near = all.filter((p) => p === ghost || (Math.hypot(p.x - px, p.z - pz) < 24 && Math.abs(p.y - py) < 8));
     const fed = new Set();
     for (const p of all) for (const key of ['out', 'L', 'R']) { const tg = ports(p)[key] && L.targetOf(p, all, key); if (tg && tg.node) fed.add(tg.node); }
-    const list = [];
+    const list = [], run = this.flipHint ? this.runOf(this.flipHint - 1).map((i) => this.game.s.placed[i]) : [];
+    if (run.length) { const c = L.targetOf(run[run.length - 1], all) ? PORT_COL.ok : PORT_COL.run; for (const p of run) this.beltArrows(p, c, list); } // the stretch looked at: which way it runs (0.5.314)
     for (const p of near) {
-      if (!FLOW_TYPES.has(p.t)) continue;
+      if (!FLOW_TYPES.has(p.t) || run.includes(p)) continue;
       const P = ports(p);
       for (const key in P) {
         const o = P[key], d = Math.hypot(o.x - p.x, o.z - p.z);
@@ -898,7 +923,7 @@ export class Builder {
       }
     }
     // which way the belt in hand will run (0.5.313)
-    for (const p of (T && T.route) || []) if (p.item === 'band' || p.item === 'steilband') { const n = Math.max(1, Math.round((p.len || 2) / 1.3)), sx = Math.sin(p.yaw), sz = Math.cos(p.yaw); for (let i = 0; i < n; i++) { const u = (i + 0.5) / n - 0.5; list.push({ x: p.x + sx * p.len * u, y: p.y + (p.h || 0) * u + 0.85, z: p.z + sz * p.len * u, yaw: p.yaw, c: this.valid ? PORT_COL.ok : PORT_COL.open }); } }
+    for (const p of (T && T.route) || []) if (p.item === 'band' || p.item === 'steilband') this.beltArrows(p, this.valid ? PORT_COL.ok : PORT_COL.open, list);
     if (this.rails) for (const e of openEnds(this.rails.net)) if (Math.hypot(e.x - px, e.z - pz) < 24 && Math.abs(e.y - py) < 8) list.push({ x: e.x, y: e.y + 0.45, z: e.z, yaw: e.out, c: PORT_COL.rail });
     return list;
   }

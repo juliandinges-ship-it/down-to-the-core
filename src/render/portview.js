@@ -1,6 +1,6 @@
 // Build mode helper: arrows at the inputs/outputs of conveyors and machines.
 // green = connected, red = output leads nowhere, blue = input nobody feeds yet, yellow = open track end.
-export const PORT_COL = { ok: [0.25, 0.85, 0.35], open: [0.95, 0.25, 0.2], in: [0.3, 0.6, 1.0], rail: [1.0, 0.8, 0.2] };
+export const PORT_COL = { ok: [0.25, 0.85, 0.35], open: [0.95, 0.25, 0.2], in: [0.3, 0.6, 1.0], rail: [1.0, 0.8, 0.2], run: [1.0, 0.55, 0.1] };
 
 export class PortView {
   constructor(scene) {

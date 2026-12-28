@@ -27,6 +27,10 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.314 – Laufrichtung von Förderbändern umdrehen
+- Im Baumodus auf ein Förderband schauen: Pfeile zeigen auf der ganzen Strecke, wohin sie läuft (grün: Ende angeschlossen, orange: Ende offen)
+- R dreht die Laufrichtung um, ohne etwas abzubauen. Es dreht die Strecke bis zur nächsten Maschine oder Abzweigung. Material auf dem Band bleibt liegen und fährt zurück. Geht auch bei Steilbändern
+
 ### 0.5.313 – Förderbänder: nach hinten verlängern, Höhe, kein Durcheinander, Strom
 - Bänder lassen sich nach hinten verlängern: am Anfang eines Bandes (oder am freien Eingang von Sieb, Brecher, Ofen, Teiler, Sortierer) ansetzen und wegziehen. Das neue Stück fördert ins alte. Pfeile in der Vorschau zeigen die Laufrichtung
 - Bänder laufen nicht mehr durcheinander: Kreuzen auf gleicher Höhe ist gesperrt (rote Vorschau mit Grund), darüber hinweg geht es. Schon gebaute Bänder bleiben stehen
