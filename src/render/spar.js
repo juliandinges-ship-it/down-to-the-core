@@ -11,7 +11,12 @@ export function skipDarkLights(store) {
   return true;
 }
 const rankOf = (m) => { if (m.drawRank === undefined) m.drawRank = /^skyBox|^skyDome/.test(m.name) ? 3 : m.name.startsWith('farTerrain') ? 2 : m.name.startsWith('tgroup_') ? 1 : 0; return m.drawRank; };
-export const drawOrder = (a, b) => rankOf(a.getMesh()) - rankOf(b.getMesh());
+// 0.5.310: the ground itself from near to far: pits and tunnels behind the ground in front of you are then thrown away before they are shaded
+// (F9 report of 28.12.: 32 ms graphics time for the ground alone in a mine with many pits; about a fifth less in the test world with a pit and tunnels)
+const eye = { x: 0, y: 0, z: 0 };
+export const drawFrom = (x, y, z) => { eye.x = x; eye.y = y; eye.z = z; };
+const farOf = (m) => { const c = m.getBoundingInfo().boundingSphere.centerWorld; return (c.x - eye.x) ** 2 + (c.y - eye.y) ** 2 + (c.z - eye.z) ** 2; };
+export const drawOrder = (a, b) => { const m = a.getMesh(), n = b.getMesh(), r = rankOf(m) - rankOf(n); return r || (rankOf(m) === 1 ? farOf(m) - farOf(n) : 0); };
 // GLSL: triplanar lookups with explicit derivatives. Windows (Direct3D) can only skip a lookup inside an `if` when its derivatives are given;
 // otherwise it reads all textures for every pixel, also those of ground that is not there. p = position · s (+ offset), directions below 1.5 % are left out
 export const TRI_GLSL = (pre, gl2) => `

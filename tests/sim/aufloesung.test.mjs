@@ -23,6 +23,10 @@ for (const [fps, cpu, gpu] of [[38, 24.6, 22.1], [31, 29.6, 25.8], [36, 25.9, 22
 R = new Resolution(1.25); R.scale = 1.55; run(R, () => ({ fps: 38, cpu: 21.9, gpu: 14 }), 20); check(R.scale === 1.25, 'Prozessor bremst unter 42 FPS: trotzdem zurück auf scharf');
 R = new Resolution(1.25); run(R, pc({ fix: 6, px: 45, cpu: 20 }), 30); check(R.scale > 1.25, 'Grafik klar langsamer als Prozessor: weiterhin weniger Bildpunkte');
 
+// 0.5.310: Julians Bericht vom 28.12. – weniger Bildpunkte brachten nichts, und trotzdem wurde alle 30 s neu probiert (jedes Mal 3 s unscharf)
+R = new Resolution(1.25); h = run(R, () => ({ fps: 30, cpu: 21, gpu: 29 }), 600); { const blur = h.filter((s) => s > 1.25).length * 0.5, tries = h.filter((s, i) => i && s > h[i - 1]).length; check(tries >= 3 && tries <= 6 && blur <= 20 && R.scale === 1.25, `bringt nichts: in 10 min nur ${tries} Versuche, zusammen ${blur} s unscharf`); }
+run(R, fast, 30); run(R, pc({ fix: 6, px: 45, cpu: 13 }), 260); check(R.scale > 1.25 && R.vain === 0, 'hilft es später doch, wird es genutzt');
+
 // Messung
 let M = new Meter(), got = []; const feed = (ms, n, c = 10, g = 12) => { for (let k = 0; k < n; k++) { const m = M.frame(ms, c, g, 1.25, 0); if (m) got.push(m); } };
 feed(20, 50); check(got.length === 0, 'die erste Sekunde zählt nicht'); feed(20, 26); check(got.length === 1 && Math.abs(got[0].fps - 50) < 0.1 && got[0].cpu === 10 && got[0].gpu === 12, 'Halbsekundenwert stimmt');

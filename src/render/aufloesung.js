@@ -1,12 +1,12 @@
 // 0.5.258: dynamic resolution and running measurement (no Babylon in here, so it can be tested as plain arithmetic).
 // scale = hardware scaling: bigger = fewer pixels = blurrier. The picture gets blurrier only when the graphics chip is the brake,
 // and goes back to sharp as soon as the measured graphics time says there is room.
-export const RES = { step: 0.15, over: 1.5, low: 42, budget: 19, tick: 0.5, slow: 2, room: 2, check: 2.5, gain: 3, loss: 2.5, tryEvery: 12, pause: 30, maxPause: 120 };
+export const RES = { step: 0.15, over: 1.5, low: 42, budget: 19, tick: 0.5, slow: 2, room: 2, check: 2.5, gain: 3, loss: 2.5, tryEvery: 12, pause: 30, maxPause: 120, maxVain: 240 };
 export const median = (a) => { if (!a.length) return 0; const b = [...a].sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
 
 export class Resolution {
   constructor(scale) { this.reset(scale); this.log = []; }
-  reset(scale) { this.scale = scale; this.slowT = this.roomT = this.lowT = this.pauseT = this.waitT = 0; this.trial = null; this.fail = 0; }
+  reset(scale) { this.scale = scale; this.slowT = this.roomT = this.lowT = this.pauseT = this.waitT = 0; this.trial = null; this.fail = this.vain = 0; }
   // after menus, loading or a test: start judging afresh, but keep the scale. An unfinished trial is dropped.
   rest() { this.slowT = this.roomT = this.lowT = 0; this.trial = null; }
   set(to, why, m, now) { const from = this.scale; to = Math.round(to * 1000) / 1000; this.scale = to; this.log.push({ now, from, to, why, ...m }); if (this.log.length > 12) this.log.shift(); }
@@ -17,7 +17,7 @@ export class Resolution {
     if (this.trial) {
       const T = this.trial; T.t -= R.tick; if (T.t > 0) return this.scale;
       this.trial = null;
-      if (T.dir > 0) { if (m.fps < T.fps + R.gain) { this.set(T.from, 'bringt nichts', m, now); this.pauseT = R.pause; } }
+      if (T.dir > 0) { if (m.fps < T.fps + R.gain) { this.set(T.from, 'bringt nichts', m, now); this.pauseT = Math.min(R.maxVain, R.pause * 2 ** this.vain++); } else this.vain = 0; } // (0.5.310: each vain try doubles the wait – it blurred the picture for 3 s every half minute)
       else if (m.fps < T.fps - R.loss && m.fps < 56 && !(m.gpu > 0 && m.cpu >= m.gpu)) { this.set(T.from, 'zu langsam', m, now); this.fail++; this.waitT = Math.min(R.maxPause, 15 * 2 ** this.fail); }
       else this.fail = 0;
       return this.scale;

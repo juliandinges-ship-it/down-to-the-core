@@ -33,7 +33,7 @@ import { makeSradFx, nightOf } from './render/sradfx.js';
 import { makeFraeseFx } from './render/fraesefx.js';
 import { loadDriver } from './render/fahrer.js';
 import { makeShadowFilter, takeTurns } from './render/schatten.js';
-import { skipDarkLights, drawOrder } from './render/spar.js';
+import { skipDarkLights, drawOrder, drawFrom } from './render/spar.js';
 import { LOOK, lookAt, keepRidges } from './render/licht.js';
 import { weatherAt, CLEAR } from './game/wetter.js';
 import { makeWeather, makeMachineDust, nassHaze, greyLook, underRoof } from './render/wetter.js';
@@ -118,7 +118,8 @@ const setLoading = (msg, p) => { if (quietLoad) return; loading.classList.remove
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 
 if (!window.BABYLON) throw new Error('Babylon.js nicht geladen');
-const engine = new BABYLON.Engine(canvas, true, { stencil: true, powerPreference: 'high-performance', antialias: true }, true);
+// no edge smoothing of the canvas itself: the picture is drawn into the effects' own buffer (smoothed there), the canvas only gets the finished picture (0.5.310)
+const engine = new BABYLON.Engine(canvas, false, { stencil: true, powerPreference: 'high-performance', antialias: false }, true);
 addEventListener('resize', () => { engine.resize(); applyZoom(settings.uiScale); }); applyZoom(settings.uiScale);
 if (engine.webGLVersion < 2) window.__dttcError && window.__dttcError(t('noWebGL'));
 loading.classList.add('hidden');
@@ -518,6 +519,7 @@ async function buildGame(state) {
   let perfRun = null, lastPerf = null;
   // the filter then simply draws no casters – NOT sun.shadowEnabled and not an empty caster list: both recompile every shader
   // setting „Schatten“: switched off at the light, so neither the shadow map is drawn nor any pixel looks it up (shaders are rebuilt once, a short pause)
+  let mains = null; try { navigator.getBattery && navigator.getBattery().then((b) => { mains = b; }, () => {}); } catch (e) { /* not told */ } // 0.5.310: on battery the laptop is much slower – the fault report says so
   const setShadows = (on) => { if (sun.shadowEnabled !== on) sun.shadowEnabled = on; };
   const shadowFilter = makeShadowFilter(scene, shadow), shadowTurns = takeTurns(scene, shadow), shadowsOff = (v) => { shadowTurns.again(); shadowFilter.off(v); };
   const perfPhases = [
@@ -659,7 +661,7 @@ async function buildGame(state) {
       `Down to the Core – Fehlerbericht`,
       `Version ${VERSION} (${BUILD_TIME}) · ${new Date().toLocaleString('de-DE')}${DEV ? ' · DEV' : ''}`,
       `Browser: ${navigator.userAgent}`,
-      `Babylon.js ${(window.BABYLON && BABYLON.Engine && BABYLON.Engine.Version) || "?"} · Grafik: ${gpu} · Stufe ${settings.quality}${settings.shadows === false ? ' ohne Schatten' : ''} · Skalierung ${engine.getHardwareScalingLevel().toFixed(2)} · ${innerWidth}×${innerHeight}`,
+      `Babylon.js ${(window.BABYLON && BABYLON.Engine && BABYLON.Engine.Version) || "?"} · Grafik: ${gpu} · Stufe ${settings.quality}${settings.shadows === false ? ' ohne Schatten' : ''} · Skalierung ${engine.getHardwareScalingLevel().toFixed(2)} · ${innerWidth}×${innerHeight}${mains ? (mains.charging ? ' · am Netzteil' : ` · auf Akku (${Math.round(mains.level * 100)} %)`) : ''} · Blick ${Math.round(((camera.yaw * 180 / Math.PI) % 360 + 360) % 360)}° / ${Math.round(-camera.pitch * 180 / Math.PI)}°`,
       `FPS (letzte ${nf(M.secs)} s Spielzeit): Ø ${nf(M.fps)} · schlechteste 5 % ${nf(M.worst)} · dynamische Auflösung ${settings.dynRes ? 'an' : 'aus'} · Draw Calls ${scene.getEngine()._drawCalls ? scene.getEngine()._drawCalls.current : '-'} · aktive Meshes ${scene.getActiveMeshes().length}`,
       ``,
       `Spielstand: Platz ${slot} · „${state.name}“ · Tag ${state.day} ${String(Math.floor(state.minute / 60)).padStart(2, '0')}:${String(Math.floor(state.minute % 60)).padStart(2, '0')} · ${nf(state.money, 2)} € · Durchgang ${(state.meta && state.meta.runs) || 1}`,
@@ -1572,7 +1574,7 @@ async function buildGame(state) {
       c.position.set(cx + Math.sin(menuAng) * R, gy + 9, cz + Math.cos(menuAng) * R);
       c.rotation.set(Math.atan2(7, R), Math.atan2(cx - c.position.x, cz - c.position.z), 0);
     }
-    const draw0 = performance.now(); scene.render(); cpuMs = performance.now() - cpu0; cpuPart.draw = performance.now() - draw0;
+    const draw0 = performance.now(), cam0 = camera.cam.position; drawFrom(cam0.x, cam0.y, cam0.z); scene.render(); cpuMs = performance.now() - cpu0; cpuPart.draw = performance.now() - draw0;
   });
 
   function updateDayNight(minute, under = 0) {

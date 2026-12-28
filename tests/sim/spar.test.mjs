@@ -1,7 +1,7 @@
 // Weniger Arbeit für den Grafikchip (0.5.143): dunkle Lampen überspringen, Boden zuletzt zeichnen, Texturen nur dort lesen, wo sie gebraucht werden
 import { readFileSync } from 'node:fs';
 import { check, done } from './_helpers.mjs';
-import { skipDarkLights, drawOrder, TRI_GLSL } from '../../src/render/spar.js';
+import { skipDarkLights, drawOrder, drawFrom, TRI_GLSL } from '../../src/render/spar.js';
 const src = '#ifdef LIGHT{X}\n#if defined(SHADOWONLY)\n#else\nvec4 diffuse{X}=light{X}.vLightDiffuse;\n#define CUSTOM_LIGHT{X}_COLOR \nLICHT\n#endif\naggShadow+=shadow;numLights+=1.0;\ndiffuseBase+=info.diffuse*shadow;\n#endif\n', S = { IncludesShadersStore: { lightFragment: src } };
 check(skipDarkLights(S) === true, 'Lichtbaustein wird angepasst'); const t = S.IncludesShadersStore.lightFragment;
 // wie der Präprozessor: Zeilen je nach Bedingung behalten
@@ -9,6 +9,9 @@ const run = (lit) => { const out = [], st = []; for (const l of t.split('\n')) {
 const p = run(true), q = run(false), n = (s, c) => s.split(c).length - 1; check(p.rest === 0 && n(p.s, '{') - n(p.s, '{X}') === n(p.s, '}') - n(p.s, '{X}'), 'Klammern und Bedingungen gehen auf'); check(p.s.indexOf('if (dot(') < p.s.indexOf('LICHT') && p.s.indexOf('LICHT') < p.s.indexOf('} else {') && /numLights\+=1\.;/.test(p.s), 'Lampe aus: Rechnung übersprungen, zählt aber weiter als „nicht im Schatten“'); check(!/if \(dot/.test(q.s) && q.s.includes('LICHT'), 'Sonne und Himmel bleiben unverändert');
 check(skipDarkLights(S) === false && S.IncludesShadersStore.lightFragment === t, 'nur einmal anwenden'); const O = { IncludesShadersStore: { lightFragment: 'anders' } }, w = console.warn; console.warn = () => {}; check(!skipDarkLights(O) && O.IncludesShadersStore.lightFragment === 'anders' && !skipDarkLights(undefined), 'andere Babylon-Version: nichts kaputt machen'); console.warn = w;
 const m = (name) => ({ getMesh: () => ({ name }) }); check([m('farTerrain'), m('skyDome'), m('tgroup_1'), m('belt_lack')].sort(drawOrder).map((x) => x.getMesh().name).join() === 'belt_lack,tgroup_1,farTerrain,skyDome', 'Reihenfolge: Bauten, Boden, Ferne, Himmel');
+// 0.5.310: Boden von nah nach fern, damit verdeckte Gruben und Stollen nicht berechnet werden
+const g = (n, x, y, z) => { const o = { name: 'tgroup_' + n, getBoundingInfo: () => ({ boundingSphere: { centerWorld: { x, y, z } } }) }; return { getMesh: () => o }; }, G = [g('tief', 0, -200, 5), g('fern', 60, 0, 0), g('nah', 2, 0, 3), g('mittel', 20, 0, 0)], names = () => [...G].sort(drawOrder).map((q) => q.getMesh().name.slice(7)).join();
+drawFrom(0, 1.6, 0); check(names() === 'nah,mittel,fern,tief', 'Boden: das Nahe zuerst'); drawFrom(0, -190, 0); check(names().startsWith('tief'), 'in der Tiefe zuerst der Stollen um dich herum');
 check(/textureGrad/.test(TRI_GLSL('a', true)) && !/textureGrad/.test(TRI_GLSL('a', false)), 'ältere Grafik (WebGL 1) bekommt die einfache Fassung');
 // in den Verzweigungen des Bodens darf keine Textur ohne feste Ableitungen stehen, sonst liest Windows wieder alle
 for (const f of ['src/world/terrain.js', 'src/render/wear.js']) check(!/texture2D\(dttc/.test(readFileSync(new URL('../../' + f, import.meta.url), 'utf8')), `${f}: alle Texturen mit festen Ableitungen`); done();

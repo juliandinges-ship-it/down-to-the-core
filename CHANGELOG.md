@@ -27,6 +27,13 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.310 – Weniger Arbeit für die Grafikkarte
+- Anlass: F9-Bericht vom 28.12. (Ø 33 FPS, 32 ms Grafikzeit für das Gelände allein)
+- Der Boden wird von nah nach fern gezeichnet: Gruben und Stollen, die hinter anderem Boden liegen, werden nicht mehr mitberechnet
+- Doppelte Kantenglättung entfernt (die Bildeffekte glätten bereits)
+- Auflösungsautomatik: bringt ein Versuch nichts, wartet sie danach jedes Mal doppelt so lange (vorher alle 30 s für 3 s unscharf)
+- Fehlerbericht (F9): nennt Netzteil oder Akku und die Blickrichtung
+
 ### 0.5.309 – Alte Baum- und Felsmodelle gelöscht
 - 45 Dateien (4,6 MB) aus assets/nature entfernt, die das Spiel seit 0.5.306 nicht mehr lädt; der Farn bleibt
 
