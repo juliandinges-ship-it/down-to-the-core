@@ -27,6 +27,14 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.318 – Förderbänder brauchen immer Strom
+- Jedes Förderband und Steilband braucht Strom, sobald Material darauf liegt: 2,5 kW je 20 m, mit den drei Bandmotoren 5, 10 und 20 kW. Leere Bänder verbrauchen nichts
+- Ein Bodenverteiler neben dem Band (höchstens 5 m, unter Tage 30 m) versorgt die ganze Strecke. Ohne Strom steht sie, bei zu wenig Strom läuft sie langsamer. Maschinen bekommen zuerst Strom
+- Wer das Band anschaut, sieht den Verbrauch der ganzen Strecke oder warum es steht; die Übersicht meldet Strecken ohne Strom. Alte Spielstände bekommen beim Laden einen Hinweis
+- Kamera: Das Bild kippt nicht mehr. Nach dem Wackeln beim Graben blieb in beiden Ansichten eine schiefe „Oben“-Richtung zurück, und beim Umdrehen stand alles schräg bis fast auf dem Kopf
+- Tastenhinweise flackern jetzt wirklich nicht mehr: Das angeschaute Teil wurde außerhalb des Baumodus in den meisten Bildern vergessen und nur zehnmal je Sekunde neu gesucht
+- Das Ziel „Generator“ kommt jetzt vor dem Förderband (Belohnung 250 € statt 1.000 €)
+
 ### 0.5.317 – Lore günstiger
 - Lore 200 € statt 250 €: Damit ist sie ab 14 m Strecke billiger als ein Förderband
 

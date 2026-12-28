@@ -370,8 +370,8 @@ export class Logistics {
   // nothing has left this piece for 3 s (a full machine that still passes material on is working, not jammed; 0.5.252)
   jammed(p) { return this.clock - (this.lastMove.get(p) ?? -9) > 3; }
   beltMul() { return [1, 2, 4, 8][this.game.beltLevel ? this.game.beltLevel() : 0]; }
-  // a belt whose stronger motor has no power runs at the normal speed (0.5.313)
-  mulOf(p) { return p.t === 'band' && !this.motors.on(p) ? 1 : this.beltMul(); }
+  // a belt without power stands still, with too little it runs slower (0.5.318)
+  mulOf(p) { return this.beltMul() * (p.t === 'band' ? this.motors.part(p) : 1); }
   // a belt was turned round (0.5.314): what lies on it keeps its place and now travels back to the other end
   flip(p) {
     const w = this.way && this.way.get(p); if (!w) return; const T = beltLength(p) / LOGI.beltSpeed;
@@ -425,8 +425,10 @@ export class Logistics {
       const tgt = this.targetOf(p, nodes);
       p.out = tgt ? (tgt.node ? 'node' : 'lift') : null;
       if (OFEN[p.t]) this.smelt(p, dt);
-      const way = p.t === 'band' ? this.onTheWay(p) : null;
+      const way = p.t === 'band' ? this.onTheWay(p) : null, run = way ? this.motors.part(p) : 1;
+      if (way && run < 1) for (const q of way.list) q.at += dt * (1 - run); // what lies on a slow or standing belt does not travel on by itself
       if (sum(p.load) <= 0) continue;
+      if (way && !(run > 0)) { if (way.dirty || this.fed.has(p)) this._settle(p, way); continue; } // no power
       if (way && way.list.length) this.rolling.add(p);
       if (way && sum(way.ready) <= 0) { if (way.dirty || this.fed.has(p)) this._settle(p, way); continue; } // still on its way
       if ((p.t === 'trichter' || p.t === 'lager') && p.shut) continue; // gate closed: hopper / silo only collects

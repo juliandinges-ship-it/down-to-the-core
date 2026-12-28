@@ -48,7 +48,7 @@ check(TOOLS.find((x) => x.id === 'thermobohrer').hard >= MATERIALS.kernmetall.ha
 
 // Ziele
 const ids = GOALS.map((x) => x.id), at = (x) => ids.indexOf(x);
-check(!ids.includes('sieve') && at('hopper') < at('power') && at('furnace') === at('power') + 1 && at('furnace') < at('depth80') && at('crusher') > at('depth250') && at('crusher') < at('tbm'), 'kein Sieb-Ziel mehr, Ofen seit 0.5.278 vor 80 m, Brecher nach 250 m');
+check(!ids.includes('sieve') && at('power') === at('belt') - 1 && at('hopper') < at('furnace') && at('furnace') < at('depth80') && at('crusher') > at('depth250') && at('crusher') < at('tbm'), 'kein Sieb-Ziel mehr, Ofen seit 0.5.278 vor 80 m, Brecher nach 250 m');
 { const s = newState(1), g = new Game(s, world), b = s.items.band || 0; s.goal = at('build1'); s.stats.build = 1; g.goalCheck(); check((s.items.band || 0) === b, 'Baumodus geöffnet: kein geschenktes Band mehr (0.5.315)'); }
 { const o = newState(2); o.goalVer = 4; o.goal = 9; o.stats.soldKg = 2000; o.stats.build = 1; o.conts = [{ uid: 1, id: 'schubkarre', where: 'world', load: {} }]; o.money = 50; normalizeState(o); check(GOALS[o.goal].id === 'pick' && o.money === 50, 'alter Spielstand vor dem Band: weiter mit Spitzhacke und Lore'); }
 { const o = newState(2); o.goalVer = 4; o.goal = 17; o.stats.soldKg = 5000; o.stats.beltPit = 1; o.placed = [{ t: 'band', x: 0, y: 0, z: 0, len: 15 }]; normalizeState(o); check(GOALS[o.goal].id === 'hammer' && !o.items.band, 'alter Spielstand nach dem Sieb: kein Rücksprung zum Trichter-Ziel'); }

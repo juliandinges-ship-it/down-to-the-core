@@ -341,7 +341,7 @@ export class Builder {
   update(aim, camYaw, px, py, pz) {
     const prevTarget = this.target;
     this.flipHint = this.canFlip() ? this.hoverIndex + 1 : 0; if (this.flipHint !== this.flipWas) { this.flipWas = this.flipHint; this.portT = 0; }
-    this.target = null; this.hoverIndex = -1; this.dockPt = null;
+    this.target = null; if (this.active) this.hoverIndex = -1; this.dockPt = null; // (outside build mode hoverOnly keeps it between its looks, 10 a second; clearing it here made the key hints flicker, 0.5.318)
     if (!this.active) { this.ring.setEnabled(false); this.dockRing.setEnabled(false); this.cross = null; return; }
     // arrows at inputs/outputs (refreshed 5× per second)
     const now = performance.now();
@@ -1093,7 +1093,7 @@ export class Builder {
       // a belt that hands everything on within one moment holds nothing when we look: it still shows what just passed (0.5.231)
       let seenLoad = p.load || {}; if (kg <= 0.001 && flow && flow.get(p) > 0 && this.logi && this.logi.passed) { const m = this.logi.passed.get(p); if (m) { kg = Math.max(0.1, capOf(p) * 0.01); seenLoad = { [m]: kg }; } }
       // what is seen follows the logic calmly: stretches that travel along the line (bandfluss.js)
-      const st = o.flow || (o.flow = newFlow()), W = o.rocks.len, s0 = o.rocks.s0, stopped = p.st === 'noPower' || p.st === 'lowPower';
+      const st = o.flow || (o.flow = newFlow()), W = o.rocks.len, s0 = o.rocks.s0, stopped = p.st === 'noPower' || p.st === 'lowPower' || !!(this.logi && this.logi.motors && this.logi.motors.part(p) <= 0);
       flowStep(st, Math.min(0.1, dt), W, kg / Math.max(1, capOf(p)), p.srad ? o.disT > 0 : !!(flow && flow.get(p) > 0) || !!(this.logi && this.logi.rolling && this.logi.rolling.has(p)), stopped, o.ups, p.srad ? o.disT > 0 : this.logi && this.logi.fed ? this.logi.fed.has(p) : undefined);
       // the colour stays while the tail runs out; straight behind another belt it takes that one's colour
       const before = o.ups && o.ups.length === 1 && o.ups[0].direct ? o.ups[0].st : null;
@@ -1257,7 +1257,7 @@ export class Builder {
       const u = toLocal(p, sradOut(p).x, sradOut(p).z), side = u[0] > 0 ? -1 : 1, [x, z] = toWorld(p, side * (fieldHalf(p.t)[0] + 1.6), 0), o = sradOut(p);
       return { t: p.t, x: o.x, y: o.y, z: o.z, air: { x, z, H: AIR[p.t] + 1.5 } };
     });
-    // the stronger belt motors: one cable to every line (0.5.313)
+    // the belt motors: one cable to every line (0.5.313)
     if (this.logi && this.logi.motors) for (const l of this.logi.motors.lines) if (l.feed) machines.push({ t: 'band', x: l.feed.x, y: l.feed.y - (l.feed.lg || 0), z: l.feed.z, h: 0.5 });
     const sig = JSON.stringify([nodes.map((n) => [n.x, n.y, n.z, n.on]), machines.map((m) => [m.x, m.y, m.z])]);
     // redo it when the picture changes or the ground under a cable or pole has been dug away

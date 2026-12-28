@@ -5,6 +5,9 @@ export class ShoulderCamera {
     this.grid = grid; this.col = colliders;
     this.cam = new BABYLON.UniversalCamera('cam', new BABYLON.Vector3(0, 3, -6), scene);
     this.cam.minZ = 0.05; this.cam.maxZ = 6000; this.cam.fov = 1.0; this.cam.inertia = 0;
+    // 0.5.318: “up” follows the rotation every frame. Without this Babylon keeps the up of the moment the shake (roll) last changed, tilted with the
+    // view of that moment, and the whole picture leans over as soon as you turn (since 0.5.285, in both views)
+    this.cam.updateUpVectorFromRotation = true;
     this.yaw = 0; this.pitch = 0.12;
     this.dist = 3.1; this.cur = 3.1; this.side = 0.62; this.curSide = 0.62;
     this.fwd = new BABYLON.Vector3(0, 0, 1);

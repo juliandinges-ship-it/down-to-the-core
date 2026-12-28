@@ -33,7 +33,7 @@ export function outWay(logi, p) {
 export function slowWay(logi, p, de) {
   const need = digRate(p); if (!p.on || !need) return '';
   const W = outWay(logi, p); if (W.none) return '';
-  if (W.rate < need * 0.95 && W.by && logi.mulOf && logi.mulOf(W.by) < logi.beltMul()) return de ? `Bandmotor ohne Strom: schafft nur ${num(W.rate, de)} von ${num(need, de)} kg/s – Bodenverteiler ans Band stellen` : `belt motor without power: carries only ${num(W.rate, de)} of ${num(need, de)} kg/s – put a ground junction next to the belt`;
+  if (W.rate < need * 0.95 && W.by && logi.mulOf && logi.mulOf(W.by) < logi.beltMul() * 0.99) { const no = !(logi.mulOf(W.by) > 0); return de ? (no ? 'das Förderband hat keinen Strom und steht – Bodenverteiler ans Band stellen, Generator braucht Kohle' : `zu wenig Strom fürs Förderband: schafft nur ${num(W.rate, de)} von ${num(need, de)} kg/s`) : no ? 'the belt has no power and stands still – put a ground junction next to it, the generator needs coal' : `too little power for the belt: carries only ${num(W.rate, de)} of ${num(need, de)} kg/s`; }
   if (W.rate < need * 0.95) return de ? `Band zu langsam: schafft ${num(W.rate, de)} von ${num(need, de)} kg/s` : `belt too slow: carries ${num(W.rate, de)} of ${num(need, de)} kg/s`;
   return p.state === 'full' ? (de ? 'Förderweg staut sich' : 'the way out is jammed') : '';
 }
