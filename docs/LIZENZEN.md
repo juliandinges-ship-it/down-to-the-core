@@ -14,7 +14,7 @@
 | Poly Haven – Rock Face 03 (Texture) | CC0 | ja | Gelände: Fels/Feldstein |
 | Poly Haven – Kloofendal 48d Partly Cloudy (HDRI, JPG-Version) | CC0 | ja | Umgebungslicht/Spiegelungen; obere Bildhälfte als sichtbarer Tageshimmel (assets/sky/sky_day.jpg, Horizont überblendet) |
 | ambientCG (Materialien) | CC0 | ja | geplant |
-| Quaternius – Stylized Nature MegaKit (20 Modelle: Bäume, Kiefern, Büsche, Felsen, Blumen, Farn, Pflanzen) | CC0 | ja | Natur |
+| Quaternius – Stylized Nature MegaKit (nur noch der Farn; die übrigen 19 Modelle sind seit 0.5.309 entfernt) | CC0 | ja | Natur |
 | Quaternius – Universal Base Characters (Superhero Male) | CC0 | ja | Spielfigur |
 | Hände der Ich-Ansicht (assets/hands/hand.bin) | CC0 (Ableitung der Hand aus Quaternius Universal Base Characters) | ja | tools/hand/baue.py |
 | Stoffe von Handschuh und Ärmel (assets/hands/*.jpg) | Eigene Erstellung (per Skript gemalt, tools/hand/stoff.py) | – | Hände |

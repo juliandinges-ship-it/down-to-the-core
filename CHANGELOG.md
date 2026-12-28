@@ -27,6 +27,9 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.309 – Alte Baum- und Felsmodelle gelöscht
+- 45 Dateien (4,6 MB) aus assets/nature entfernt, die das Spiel seit 0.5.306 nicht mehr lädt; der Farn bleibt
+
 ### 0.5.308 – Aufgeräumt: überflüssiger Code entfernt
 - Am Spiel ändert sich nichts. Entfernt: 31 Funktionen, 287 Zeilen (netto), 25 ungenutzte Einfuhren und 25 ungenutzte Texte (deutsch und englisch)
 - Darunter: das alte Klettern (seit 0.5.229 klettert man mit E), das alte Tutorial, der alte Gleisplaner, alte Modelle für Generator, Windrad und Akku hinter dem neuen Aussehen, Meldungen ohne Empfänger, Baukasten-Bäume und -Felsen, die nicht mehr geladen werden

@@ -11,7 +11,7 @@ Ein sonniger, leicht bewölkter Himmel ohne Gebäude, **2K**, Format **.hdr**.
 
 ## Modelle – Quaternius (quaternius.com)
 - **Universal Animation Library** – Spielfigur mit Lauf-, Sprint-, Sprung- und Arbeitsanimationen, Format **glTF/.glb**
-- **Stylized Nature MegaKit** – Bäume, Büsche, Gräser, Felsen, Format **glTF/.glb**
+- **Stylized Nature MegaKit** – davon nutzt das Spiel nur den Farn (Bäume, Büsche und Felsen haben eigene Foto-Texturen), Format **glTF/.glb**
 
 Was danach noch fehlt (Maschinen, Fahrzeuge, Förderbänder), baue ich selbst oder schlage es dir vorher vor.
 
