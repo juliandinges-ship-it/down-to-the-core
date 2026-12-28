@@ -14,3 +14,4 @@ cd tests/echt && python3 graben.py                       # Beispiel: unter allen
 - `pw.py`: `S` startet den Browser, `s.new()` ein neues Spiel, `s.js(code)`, `s.shot(name)`
 - `messen.js`: `F.reset()` (leeres, ungegrabenes Grundstück), `F.campaign(p, von_unten)`, `F.gap(p)`
 - Fallen: Strom reicht an der Oberfläche nur 5 m; `state.haz` nie auf `{}` setzen; Blick aufs Gerät steht nicht für Kollision.
+- `neustart.py`: Weg eines Spielers (Hauptmenü mit Welt dahinter, neues Spiel, Laden, zwei Eimer kaufen, Grube am Tag); vor jedem Hochladen laufen lassen

@@ -41,7 +41,7 @@ export function buildCharacter(scene) {
     const hand = node('hand' + side, el, 0, -0.285, 0);
     let glove = null;
     if (hasHands()) glove = buildFigureHand(scene, s, hand, (ms) => { ms.isPickable = false; ms.receiveShadows = true; castShadow(ms); }); // the gloves of the first-person view (0.5.264)
-    else sphere('palm' + side, 0.095, hand, [0, 0, 0.01], gloveMaterials(pbr).leather, 10).scaling.set(0.8, 1.05, 0.6); // work glove
+    else sphere('palm' + side, 0.095, hand, [0, 0, 0.01], gloveMaterials(pbr, scene).leather, 10).scaling.set(0.8, 1.05, 0.6); // work glove
     return { sh, el, hand, glove };
   };
   const leg = (side) => {

@@ -140,7 +140,7 @@ export function buildPlaceable(scene, type, opts = {}) {
   if (type === 'tbm') { root.dispose(); return buildTbm(scene, opts); }
   if (type === 'grubenlampe') {
     // caged bulb on a small bracket; the root sits on the surface, the lamp points along the surface normal (set by the caller)
-    if (!lampMat) lampMat = pbr('liftLampMat', { color: '#fff3d0', emissive: '#ffe2a0', roughness: 0.3 });
+    if (!lampMat || lampSc !== scene) { lampSc = scene; lampMat = pbr('liftLampMat', { color: '#fff3d0', emissive: '#ffe2a0', roughness: 0.3 }); }
     lampMat.emissiveIntensity = 3.5; // (looks switched on, 0.5.263)
     box('glBase', 0.14, 0.03, 0.14, root, [0, 0.015, 0], mat(m.steelDark), null, false);
     cyl('glStem', 0.03, 0.03, 0.1, root, [0, 0.07, 0], mat(m.steelDark), null, 6, false);
@@ -304,7 +304,7 @@ function buildWheelbarrowProc(scene) {
   return { root, wheel, fill, dims: { bottom: 0.4, rim: 0.64, w: 0.5, d: 0.72, cz: 0.05, wheelR: 0.19, wheelZ: 0.62, gripZ: -0.72, gripY: 0.69, col: 0.42, hit: [0.29, -0.65, 0.65] } };
 }
 
-let lampMat = null;
+let lampMat = null, lampSc = null; // (once per scene, 0.5.311)
 // ---- Lift (Seilwinden-Aufzug) ----
 // Model in anlagen.js. root origin = shaft top centre (ground level). Platform floor 1.1 × 1.1 m, open towards -z (entrance).
 export const LIFT = { half: 0.55, speed: 1.6, maxDepth: 120 };

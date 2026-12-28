@@ -124,7 +124,7 @@ export class ViewModel {
     this.hR = node('vmHandR', this.root); this.hL = node('vmHandL', this.root);
     this.grip = node('vmGrip', this.hR); // tool holder (tilted)
     // leather work gloves (0.5.105, replace the bare sphere hands); they turn with the forearm every frame
-    const gm = gloveMaterials(pbr), real = hasHands(); // (the simple gloves are only the fallback when assets/hands could not be loaded)
+    const gm = gloveMaterials(pbr, scene), real = hasHands(); // (the simple gloves are only the fallback when assets/hands could not be loaded)
     this.gloveR = buildGlove(scene, this.hR, 1, gm, (ms) => this.flag(ms));
     this.gloveL = buildGlove(scene, this.hL, -1, gm, (ms) => this.flag(ms));
     if (real) { this.gloveR.setEnabled(false); this.gloveL.setEnabled(false); this.handR = buildHand(scene, 1, this.hR, this.root, (ms) => this.flag(ms)); this.handL = buildHand(scene, -1, this.hL, this.root, (ms) => this.flag(ms)); }

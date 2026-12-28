@@ -47,7 +47,7 @@ export function wareInfo(game, w) {
     return { name: tn(it.name), price: it.price, owned: own, eff: `${it.power ? '⚡ ' + (it.kw || 5) + ' kW · ' : ''}${nf(it.kg)} kg ${L('pro Schlag', 'per strike')} · ${L('Härte', 'hardness')} ${it.hard} · ${L('Reichweite', 'reach')} ${nf(it.reach)} m`, shop: true, cmd: { type: 'buyTool', id: it.id } };
   }
   if (w.kind === 'container') {
-    const it = CONTAINERS.find((x) => x.id === w.id), own = s.containers.includes(it.id);
+    const it = CONTAINERS.find((x) => x.id === w.id), own = !!it.barrow && s.containers.includes(it.id); // buckets: as many as you like
     return { name: tn(it.name), price: it.price, owned: own, eff: `${L('fasst', 'holds')} ${nf(it.cap, 0)} kg`, shop: true, cmd: { type: 'buyContainer', id: it.id } };
   }
   if (w.kind === 'toolup') {

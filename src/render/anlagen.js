@@ -226,9 +226,10 @@ function geo(K) {
   bar(G, 'black', [1.45, 0.33, 0], [1.26, 0.6, 0], 0.07);
 }
 
-let glassMat = null;
+let glassMat = null, glassSc = null; // (once per scene, 0.5.311)
 export function buildSolar(scene, ghost) {
   const C = kit(ghost), root = part(scene, 'pl_solar', null, ghost, (K) => solar(K, C.G));
+  if (glassSc !== scene) { glassMat = null; glassSc = scene; }
   const glass = glassMat || (glassMat = pbr('solarCells', { color: '#1b2a5c', metallic: 0.5, roughness: 0.2 })); // deep blue glass
   for (const m of emit(scene, C.G, root, ghost, 'solar_cells_')) if (!ghost) { m.material = glass; m.useVertexColors = false; }
   root.metadata = { cableY: 0.4 }; return root;

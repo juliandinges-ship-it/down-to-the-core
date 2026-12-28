@@ -7,7 +7,7 @@ import { VoxelGrid } from './world/voxel.js';
 import { TerrainRenderer } from './world/terrain.js';
 import { buildWorldBuildings } from './world/buildings.js';
 import { buildNature, loadFern } from './world/nature.js';
-import { openSky, underground } from './render/himmel.js';
+import { openSky, underground, needsLamp } from './render/himmel.js';
 import { initMaterials, M, canvasTexture } from './render/materials.js';
 import { setWearQuality } from './render/wear.js';
 import { loadBarrowModels } from './render/models.js';
@@ -1519,9 +1519,8 @@ async function buildGame(state) {
     underNow = under; deepNow = smooth(14, 40, depth); // (the look of the next picture)
     if (terrain.plugin) terrain.plugin.air = RICH ? under : 0;
     if (motes) motes.update(under, cp, headLamp.intensity > 0 || (terrain.plugin && (terrain.plugin.lamps || []).some((l) => Math.hypot(l.x - cp.x, l.y - cp.y, l.z - cp.z) < 9)));
-    const lampOn = under > 0.05 || dayF < 0.35;
     // head lamp: bought in the shop, switched with F (no free automatic light any more)
-    darkNow = lampOn;
+    darkNow = needsLamp(under, dayF);
     if (flashlight && s.gear.includes('taschenlampe')) { headLamp.intensity = 45; headLamp.range = 38; headLamp.angle = 0.85; }
     else headLamp.intensity = 0;
     dayNow = dayF; builder.updateLights(ctrl.x, ctrl.z, nightOf(dayF));

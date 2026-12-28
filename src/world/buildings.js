@@ -202,10 +202,6 @@ export function buildWorldBuildings(scene, gen, lights) {
     const side = (ax, az, bx, bz) => { const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 8)); for (let i = 0; i < n; i++) put(ax + (bx - ax) * i / n, az + (bz - az) * i / n); };
     side(P.x0, P.z0, P.x1, P.z0); side(P.x1, P.z0, P.x1, P.z1); side(P.x1, P.z1, P.x0, P.z1); side(P.x0, P.z1, P.x0, P.z0);
     { const a = BABYLON.Mesh.MergeMeshes(stones, true, true), c = BABYLON.Mesh.MergeMeshes(caps, true, true); a.name = 'stone'; a.material = m.concrete; c.name = 'stoneCap'; c.material = m.yellow; }
-    // property sign at the east edge, next to the path
-    const sp = root(scene, 'propSign', P.x1 + 0.6, gen.height(P.x1 + 0.6, 1.4), 1.4, -Math.PI / 2);
-    cyl('sp1', 0.08, 0.08, 1.7, sp, [-0.55, 0.85, 0], m.woodDark); cyl('sp2', 0.08, 0.08, 1.7, sp, [0.55, 0.85, 0], m.woodDark);
-    plane('spBoard', 1.4, 0.55, sp, [0, 1.45, -0.05], signMat('propSignMat', 'GRUNDSTÜCK', `${Math.round(P.x1 - P.x0)} × ${Math.round(P.z1 - P.z0)} m`, '#5b4430', '#f3e6c8'), [0, 0, 0]); // readable from the path (0.5.247)
   }
 
   // fewer draw calls: merge the many small static parts per material

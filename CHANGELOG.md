@@ -27,6 +27,14 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.311 – Erste Punkte der Fehlerliste vom 28.12.
+- Laden vollständig: Nach „Neues Spiel“ aus dem Hauptmenü fehlten Wände, Boden und Pfosten, weil der Laden noch Materialien der Welt hinter dem Menü benutzte. Jetzt bekommt jede Welt eigene (auch Solarmodul, Grubenlampe und Ersatz-Handschuhe)
+- Laden: Eimer lassen sich mehrfach kaufen. Der Steckbrief sperrte den zweiten Eimer, obwohl das Spiel ihn erlaubt
+- Die gelben Ecken um anvisierte Geräte sind weg, auch im Baumodus; der Name steht in den Tastenhinweisen
+- Schild „Grundstück“ entfernt, die Grenzsteine bleiben
+- Der Hinweis auf die Stirnlampe kommt nur noch nachts und in dunklen Schächten oder Stollen, nicht mehr in der offenen Grube am Tag
+- Neuer Test im echten Spiel (`tests/echt/neustart.py`): Hauptmenü, neues Spiel, Laden, Einkaufen, Grube
+
 ### 0.5.310 – Weniger Arbeit für die Grafikkarte
 - Anlass: F9-Bericht vom 28.12. (Ø 33 FPS, 32 ms Grafikzeit für das Gelände allein)
 - Der Boden wird von nah nach fern gezeichnet: Gruben und Stollen, die hinter anderem Boden liegen, werden nicht mehr mitberechnet

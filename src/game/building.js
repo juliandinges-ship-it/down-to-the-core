@@ -13,7 +13,6 @@ export { BUILD_GROUPS };
 import { makeBed, makeRocks, arcOf, beltSize, ARC, BED_FLAT, rockThin } from '../render/belt.js';
 import { BeltRibs, beltPace, beltPath, inPicture, RIB } from '../render/bandgurt.js';
 import { newFlow, flowStep, colourOf, mixShares, weight, layer, FLOW } from '../render/bandfluss.js';
-import { makeHoverFrame } from '../render/markierung.js';
 import { makeTrackLayer } from '../render/bahn.js';
 import { TOWER } from '../render/maschinen2.js';
 import { deviceHit, MIN_TOP, FOOT_BELOW, liftColliders } from './hitbox.js';
@@ -308,7 +307,7 @@ export class Builder {
 
   toggle(on) {
     this.active = on ?? !this.active;
-    if (!this.active) { this.clearGhost(); this.cancelRoute(); if (this.portView) this.portView.hide(); this.hoverIndex = -1; this.markHover(); }
+    if (!this.active) { this.clearGhost(); this.cancelRoute(); if (this.portView) this.portView.hide(); this.hoverIndex = -1; }
     else if (!this.selId || !this.visible().some((x) => x.id === this.selId)) { const av = this.visible(); this.selId = av.length ? (av.find((x) => this.game.s.items[x.id] > 0) || av[0]).id : null; }
   }
   // mouse wheel: through everything visible, group by group
@@ -350,7 +349,6 @@ export class Builder {
       this.portView.show(this.portArrows(px, py, pz, prevTarget));
     }
     this.computeHover(aim);
-    this.markHover();
     if (this.moving) { this.hoverIndex = -1; if (!aim) { if (this.ghost) this.ghost.setEnabled(false); return; } return this.moving.p.t === 'trichter' ? this.updateMove(aim, camYaw, px, py, pz) : this.updateMoveAny(aim, camYaw, px, py, pz); }
     this.preview(aim, camYaw, px, py, pz);
   }
@@ -560,15 +558,9 @@ export class Builder {
   // (dt given: ten times a second is enough – what you aim at is found among all models, that was a fifth of the whole calculation; 0.5.255)
   hoverOnly(aim, px, py, pz, dt) {
     if (dt !== undefined) { const pl = this.game.s.placed, n = pl.length; this.hovT = (this.hovT || 0) - dt; if (this.hovT > 0 && n === this.hovN && (this.hoverIndex < 0 || pl[this.hoverIndex] === this.hovP)) return; this.hovT = 0.1; this.hovN = n; }
-    this.computeHover(aim, px, py, pz, 4.5, 0.7); this.markHover(); this.hovP = this.game.s.placed[this.hoverIndex];
+    this.computeHover(aim, px, py, pz, 4.5, 0.7); this.hovP = this.game.s.placed[this.hoverIndex];
   }
-  clearHover() { this.hovT = 0; if (this.hoverIndex >= 0 || this.hoverObj) { this.hoverIndex = -1; this.markHover(); } }
-  // outline around the object X would pick up
-  markHover() {
-    const o = this.hoverIndex >= 0 ? this.objs.find((q) => q.p === this.game.s.placed[this.hoverIndex]) : null;
-    if (o === this.hoverObj) return;
-    this.hoverObj = o; if (!this.hoverFrame) this.hoverFrame = makeHoverFrame(this.scene); this.hoverFrame.show(o);
-  }
+  clearHover() { this.hovT = 0; this.hoverIndex = -1; }
   canBuild(x, z) { return this.game.world.canBuild ? this.game.world.canBuild(x, z) : this.game.world.insideProperty(x, z); }
   groundY(x, z, yRef) { const h = this.grid.raycast(x, yRef + 1.3, z, 0, -1, 0, 2.8, 0.03); return h ? h.y : null; }
 

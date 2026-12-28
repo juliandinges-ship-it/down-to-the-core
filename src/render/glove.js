@@ -49,8 +49,9 @@ export function gloveBounds(parts) {
   return B;
 }
 
-let mats = null;
-export function gloveMaterials(pbr) {
+let mats = null, owner = null; // (once per scene, 0.5.311)
+export function gloveMaterials(pbr, scene) {
+  if (owner !== scene) { mats = null; owner = scene; }
   if (!mats) mats = {
     leather: pbr('gloveLeather', { color: '#b08650', roughness: 0.82 }),
     palm: pbr('glovePalm', { color: '#7a5a36', roughness: 0.9 }),

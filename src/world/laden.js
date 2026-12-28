@@ -18,12 +18,13 @@ const planks = (base, vary, n) => canvas(512, 512, (g) => { for (let i = 0; i < 
   for (let q = 0; q < 2; q++) if (rnd() > 0.5) { g.fillStyle = 'rgba(40,20,8,0.35)'; g.beginPath(); g.ellipse(x + 20 + rnd() * (w - 40), rnd() * 512, 4, 9, 0, 0, 7); g.fill(); }
   g.fillStyle = 'rgba(15,8,3,0.75)'; g.fillRect(x, 0, 3, 512); } });
 const signMat = (name, c, em) => { const t = canvasTexture(name, c), q = pbr(name + 'M', { tex: t, roughness: 0.6 }); q.emissiveTexture = t; q.emissiveColor = new BABYLON.Color3(em, em, em); return q; };
-let mats = null;
-const P = () => mats || (mats = { wall: pbr('shopPlank', { tex: canvasTexture('shopPlankT', planks([146, 116, 86], 40, 5)), roughness: 0.9 }), pale: pbr('shopPale', { tex: canvasTexture('shopPaleT', planks([206, 184, 152], 26, 5)), roughness: 0.9 }), floor: pbr('shopFloor', { tex: canvasTexture('shopFloorT', planks([142, 102, 68], 26, 5)), roughness: 0.65 }), red: pbr('shopRed', { color: '#7e2d22', roughness: 0.8 }), ceil: pbr('shopCeil', { color: '#e9e6de', roughness: 0.9 }) });
+// once per scene: the world behind the main menu has its own; its materials are gone after „New game“ and nothing would be drawn with them (0.5.311)
+let mats = null, owner = null;
+const P = (scene) => { if (mats && owner === scene) return mats; owner = scene; return (mats = { wall: pbr('shopPlank', { tex: canvasTexture('shopPlankT', planks([146, 116, 86], 40, 5)), roughness: 0.9 }), pale: pbr('shopPale', { tex: canvasTexture('shopPaleT', planks([206, 184, 152], 26, 5)), roughness: 0.9 }), floor: pbr('shopFloor', { tex: canvasTexture('shopFloorT', planks([142, 102, 68], 26, 5)), roughness: 0.65 }), red: pbr('shopRed', { color: '#7e2d22', roughness: 0.8 }), ceil: pbr('shopCeil', { color: '#e9e6de', roughness: 0.9 }) }); };
 
 // returns the lamps (one mesh) of the veranda
 export function buildShopFront(scene, r, m) {
-  const p = P(), W = (w, h, d, pos) => wbox('shopWall', w, h, d, r, pos, p.wall, null, true, T);
+  const p = P(scene), W = (w, h, d, pos) => wbox('shopWall', w, h, d, r, pos, p.wall, null, true, T);
   wbox('shopBase', 12.8, 1.4, 11.9, r, [0, -0.55, 1.15], p.wall, null, true, T);
   W(12, 4.2, 0.16, [0, 2.25, -4.42]); for (const s of [-1, 1]) W(0.16, 4.2, 7.95, [s * 5.91, 2.25, -0.48]);
   box('shopRoof', 12.4, 0.2, 7.9, r, [0, 4.5, -0.65], m.steelDark); cyl('shopPipe', 0.2, 0.2, 1.7, r, [4.3, 5.3, -2.8], m.steelDark, null, 12); cyl('shopPipeHat', 0.06, 0.42, 0.18, r, [4.3, 6.2, -2.8], m.steelDark, null, 12);
@@ -47,7 +48,7 @@ export function buildShopFront(scene, r, m) {
 
 // walls, floor, shelves and lamps inside; returns the lamps (one mesh)
 export function buildShopInside(scene, r, m) {
-  const p = P(), I = (w, h, d, pos) => wbox('shopIn', w, h, d, r, pos, p.pale, null, false, T);
+  const p = P(scene), I = (w, h, d, pos) => wbox('shopIn', w, h, d, r, pos, p.pale, null, false, T);
   wbox('shopFloor', 11.6, 0.06, 7.8, r, [0, 0.18, -0.5], p.floor, null, true, T); I(11.6, 4.1, 0.08, [0, 2.25, -4.3]); for (const s of [-1, 1]) I(0.08, 4.1, 7.8, [s * 5.8, 2.25, -0.45]); I(11.6, 1.3, 0.06, [0, 3.6, 3.37]);
   box('shopCeiling', 11.6, 0.06, 7.8, r, [0, 4.3, -0.5], p.ceil); for (let i = 0; i < 5; i++) box('shopJoist', 11.6, 0.2, 0.16, r, [0, 4.18, -3.7 + i * 1.6], m.woodWarm, null, false);
   box('shopMat', 1.8, 0.02, 0.9, r, [0, 0.222, 2.7], m.anthracite, null, false); box('shopRug', 2.4, 0.015, 2.6, r, [0.2, 0.218, 0.85], p.red, null, false);
