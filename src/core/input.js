@@ -54,6 +54,7 @@ export class Input {
     addEventListener('wheel', (e) => { if (this.locked) this.wheel += Math.sign(e.deltaY); }, { passive: true });
     document.addEventListener('pointerlockchange', () => {
       this.plocked = document.pointerLockElement === canvas;
+      if (this.plocked && this.want === false) { document.exitPointerLock(); return; } // the browser grants it late: a menu is open by now (0.5.313)
       if (!this.plocked) { this._md = false; this.keys.clear(); }
       if (this.plocked || !this.padMode) this.onLockChange && this.onLockChange(this.locked);
     });
@@ -122,9 +123,11 @@ export class Input {
     if (edges[9]) this.unlock(); // Start = pause menu
   }
   lock() {
+    this.want = true;
     if (this.padRecent()) { this.padMode = true; this.padDown.clear(); this.onLockChange && this.onLockChange(true); return; }
     try { const p = this.canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* ignore */ } }
   unlock() {
+    this.want = false;
     if (this.padMode) { this.padMode = false; this.padDown.clear(); this.padPrimary = false; this.padSprint = false; if (!this.plocked) this.onLockChange && this.onLockChange(false); }
     if (document.pointerLockElement) document.exitPointerLock();
   }

@@ -66,6 +66,28 @@ export function beltThrough(b, p, belts) {
   return false;
 }
 
+// 0.5.313: belts do not run through each other. Allowed: joining end to start, meeting at a hopper or merger, and crossing with room above.
+const lineOfBelt = (b) => { const L = b.len || 2, s = Math.sin(b.yaw || 0), c = Math.cos(b.yaw || 0), h = b.h || 0; return { b, L, s, c, h, x: b.x - s * L / 2, y: b.y - h / 2, z: b.z - c * L / 2, X: b.x + s * L / 2, Y: b.y + h / 2, Z: b.z + c * L / 2 }; };
+const meets = (A, B, r = 0.95) => Math.hypot(A.X - B.x, A.Z - B.z) < r && Math.abs(A.Y - B.y) < 0.85; // the end of A lies at the start of B
+export const beltGap = (a, b) => 0.55 + 0.3 * Math.min(3, Math.max(Math.abs(a.h || 0) / (a.len || 2), Math.abs(b.h || 0) / (b.len || 2))); // height one needs above the other
+export function beltCross(p, belts) {
+  const P = lineOfBelt(p), near = []; for (const q of belts) if (q !== p && Math.hypot(q.x - p.x, q.z - p.z) < ((q.len || 2) + P.L) / 2 + 1 && Math.abs(q.y - p.y) < (Math.abs(q.h || 0) + Math.abs(P.h)) / 2 + 2) near.push(lineOfBelt(q));
+  // how much of an end is left out: nothing where the line goes on, a bit at an open end (they may stand side by side at a hopper), more at the shared joint
+  const trim = (A, B) => { const on = (k) => [P, ...near].some((q) => q !== A && q !== B && (k ? meets(A, q, 0.4) : meets(q, A, 0.4))), a = meets(B, A), z = meets(A, B); return [a ? 1.3 : on(0) ? 0 : 0.6, A.L - (z ? 1.3 : on(1) ? 0 : 0.6)]; };
+  // sideways distance of a point to line B between u0 and u1, and how far apart in height
+  const off = (B, x, y, z, u0, u1) => { const u = Math.max(u0, Math.min(u1, (x - B.x) * B.s + (z - B.z) * B.c)); return [Math.hypot(B.x + B.s * u - x, B.z + B.c * u - z), Math.abs(B.y + B.h * u / B.L - y), u]; };
+  for (const Q of near) {
+    const gap = beltGap(p, Q.b), [a, e] = trim(P, Q), [c, f] = trim(Q, P);
+    if (f >= c) for (let t = a; t <= e + 1e-6; t += 0.15) { const [d, h] = off(Q, P.x + P.s * t, P.y + P.h * t / P.L, P.z + P.c * t, c, f); if (d < 0.55 && h < gap) return Q.b; }
+    if (meets(P, Q) || meets(Q, P)) continue;
+    // an open end in the middle of the other belt hands nothing on
+    for (const [A, B] of [[P, Q], [Q, P]]) for (const [x, y, z] of [[A.x, A.y, A.z], [A.X, A.Y, A.Z]]) { const [d, h, u] = off(B, x, y, z, 0, B.L); if (d < 0.35 && h < gap && u > 0.45 && u < B.L - 0.45) return Q.b; }
+  }
+  return null;
+}
+// is there a belt under this point, between y0 and y1? (the legs of a belt above leave it out)
+export const beltAt = (belts, x, z, y0, y1) => belts.some((q) => { if (Math.hypot(q.x - x, q.z - z) > (q.len || 2) / 2 + 0.6) return false; const Q = lineOfBelt(q), u = (x - Q.x) * Q.s + (z - Q.z) * Q.c; if (u < 0 || u > Q.L) return false; const y = Q.y + Q.h * u / Q.L; return Math.hypot(Q.x + Q.s * u - x, Q.z + Q.c * u - z) < 0.45 && y > y0 - 0.3 && y < y1; });
+
 // ---- places that stay clear ----
 const box = (x0, x1, z0, z1) => ({ x: 0, z: 0, c: 1, s: 0, x0, x1, z0, z1, y0: -3, y1: 60 });
 // local rectangle of a building (its front looks to local +z) → world
@@ -98,7 +120,7 @@ export function zoneOf(p, shafts = []) {
 // may p be put here? → null, or { reason: 'keepClear', zone } / { reason: 'overlap', by }. more = belts laid together with it
 export function buildClash(p, placed, { shafts = [], skip = null, more = [] } = {}) {
   const zone = zoneOf(p, shafts); if (zone) return { reason: 'keepClear', zone };
-  if (p.t === 'band') { const belts = [...placed.filter((q) => q.t === 'band'), ...more]; const by = placed.find((q) => solid(q) && beltThrough(p, q, belts)); return by ? { reason: 'overlap', by } : null; }
+  if (p.t === 'band') { const belts = [...placed.filter((q) => q.t === 'band'), ...more]; const by = placed.find((q) => solid(q) && beltThrough(p, q, belts)); if (by) return { reason: 'overlap', by }; const x = beltCross(p, belts); return x ? { reason: 'beltCross', by: x } : null; }
   if (!solid(p)) return null;
   const [px, pz] = place(p), body = bodyOf(p); let belts = null;
   for (const q of placed) {

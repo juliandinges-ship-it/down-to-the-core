@@ -27,6 +27,13 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.313 – Förderbänder: nach hinten verlängern, Höhe, kein Durcheinander, Strom
+- Bänder lassen sich nach hinten verlängern: am Anfang eines Bandes (oder am freien Eingang von Sieb, Brecher, Ofen, Teiler, Sortierer) ansetzen und wegziehen. Das neue Stück fördert ins alte. Pfeile in der Vorschau zeigen die Laufrichtung
+- Bänder laufen nicht mehr durcheinander: Kreuzen auf gleicher Höhe ist gesperrt (rote Vorschau mit Grund), darüber hinweg geht es. Schon gebaute Bänder bleiben stehen
+- Höhe beim Bauen mit dem Mausrad: 0,5-m-Schritte, bis 8 m. Ist es zu steil, steht da, wie viel Strecke fehlt. Über einem anderen Band stehen keine Stützen
+- Leere Bänder stehen still. Bandmotoren (ab 30 kg/s) brauchen Strom, aber nur mit Material auf dem Band: 1, 2 oder 4 kW je 20 m. Ein Bodenverteiler neben dem Band versorgt die ganze Strecke; ohne Strom läuft sie mit 15 kg/s weiter. Bänder ohne Motor brauchen keinen Strom
+- Hauptmenü: Die Maus blieb nach „Hauptmenü“ manchmal gefangen, Klicks gingen ins Leere. Behoben
+
 ### 0.5.312 – Kein Blick durch den Boden, ruhige Hinweise, Werkzeuge mehrfach
 - Kamera in der Ich-Ansicht: Die Augen geraten nicht mehr in die Erde. Vorher sah man in engen Löchern den Himmel und das Gras von unten. Ist über oder vor dem Kopf kein Platz, geht die Kamera zurück oder etwas tiefer
 - Tastenhinweise flackern nicht mehr, wenn man zwischen zwei Dingen steht: Was das Fadenkreuz direkt trifft, zählt sofort, alles andere erst nach rund 0,3 s

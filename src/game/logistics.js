@@ -6,6 +6,7 @@ import { bechPowerY } from './netz.js';
 import { addHeap, endRoom } from './haufen.js';
 import { pointAt as railPoint, pieceLen as railLen, isTrack } from './rails.js';
 import { DEMAND } from './power.js';
+import { BeltMotors } from './bandmotor.js';
 import { isSrad, sradSpec, sradRate, sradOut } from './srad.js';
 
 export const LOGI = { splitWait: 50, ofenWait: 45,
@@ -151,7 +152,7 @@ export class Logistics {
   constructor(game, lifts) { this.game = game; this.lifts = () => this._lifts || lifts(); // (looked up once per tick, 0.5.255)
     this.sellT = 0; this.passed = new WeakMap(); this.lastMove = new WeakMap(); this.flow = new Map();
     this.clock = 0; this.way = new WeakMap(); // belt piece → what is on its way (see onTheWay)
-    this.rolling = new Set(); this.fed = new Set(); } // belts whose load is still travelling / that got something this tick
+    this.motors = new BeltMotors(game, this); this.rolling = new Set(); this.fed = new Set(); } // belts whose load is still travelling / that got something this tick
 
   nodes() {
     const N = this.game.s.placed.filter((p) => ['trichter', 'band', 'sieb', 'abwurf', 'tbm', 'bagger', 'srad_a', 'srad_b', 'lore', 'raeumer', 'brecher', 'sortierer2', 'sortierer3', 'generator', 'becherwerk', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'].includes(p.t));
@@ -369,6 +370,8 @@ export class Logistics {
   // nothing has left this piece for 3 s (a full machine that still passes material on is working, not jammed; 0.5.252)
   jammed(p) { return this.clock - (this.lastMove.get(p) ?? -9) > 3; }
   beltMul() { return [1, 2, 4, 8][this.game.beltLevel ? this.game.beltLevel() : 0]; }
+  // a belt whose stronger motor has no power runs at the normal speed (0.5.313)
+  mulOf(p) { return p.t === 'band' && !this.motors.on(p) ? 1 : this.beltMul(); }
   // electric continuous drive (0.5.109): +50 % load while the lift has power
   liftCap(L) { return LOGI.liftCap[this.game.liftLevel ? this.game.liftLevel() : 0] * (L && this.game.liftElectric && this.game.liftElectric() && L.epow !== false ? 1.5 : 1); }
   liftWait(L) { return this.game.liftElectric && this.game.liftElectric() && L.epow !== false ? 2 : 6; }
@@ -420,7 +423,7 @@ export class Logistics {
       if (way && way.list.length) this.rolling.add(p);
       if (way && sum(way.ready) <= 0) { if (way.dirty || this.fed.has(p)) this._settle(p, way); continue; } // still on its way
       if ((p.t === 'trichter' || p.t === 'lager') && p.shut) continue; // gate closed: hopper / silo only collects
-      let rate = (p.t === 'zusammen' || p.t === 'teiler' || p.t === 'lager' ? LOGI.junctionRate : p.t === 'sieb' ? LOGI.sieveRate : p.t === 'becherwerk' ? LOGI.becherRate : p.steil ? LOGI.steilRate : LOGI.beltRate) * this.beltMul() * dt;
+      let rate = (p.t === 'zusammen' || p.t === 'teiler' || p.t === 'lager' ? LOGI.junctionRate : p.t === 'sieb' ? LOGI.sieveRate : p.t === 'becherwerk' ? LOGI.becherRate : p.steil ? LOGI.steilRate : LOGI.beltRate) * this.mulOf(p) * dt;
       if (isSrad(p.t)) rate = sradRate(p) * 1.3 * dt; // its own wide conveyor, independent of the belt motors
       // machines need power (a little coal per tonne)
       let gen = null;
@@ -498,6 +501,7 @@ export class Logistics {
       if (moved > 0 && p.t === 'band' && tgt && tgt.node && tgt.node.t === 'abwurf') this.beltFed = true;
       if (moved > 0) { this.lastMove.set(p, this.clock); this.flow.set(p, moved / dt); if (main) this.passed.set(p, main); }
     }
+    this.motors.tick(dt, nodes);
     // a full hopper warns once (again only after it has emptied to 80 %)
     if (!this.fullW) this.fullW = new WeakSet();
     for (const p of nodes) {

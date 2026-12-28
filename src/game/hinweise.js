@@ -24,7 +24,7 @@ export function outWay(logi, p) {
   for (const key of keys) {
     let t = logi.targetOf(p, nodes, key), rate = Infinity; if (!t) continue; any = true;
     const seen = new Set([p]);
-    while (t && t.node && !seen.has(t.node) && t.node.t !== 'abwurf' && t.node.t !== 'lore' && seen.size < 300) { const q = t.node; seen.add(q); const r = rateOf(q) * mul; if (r < rate) { rate = r; by = q; } if (q.t === 'teiler' || /^sortierer/.test(q.t)) break; t = logi.targetOf(q, nodes); }
+    while (t && t.node && !seen.has(t.node) && t.node.t !== 'abwurf' && t.node.t !== 'lore' && seen.size < 300) { const q = t.node; seen.add(q); const r = rateOf(q) * (logi.mulOf ? logi.mulOf(q) : mul); if (r < rate) { rate = r; by = q; } if (q.t === 'teiler' || /^sortierer/.test(q.t)) break; t = logi.targetOf(q, nodes); }
     total += rate;
   }
   return any ? { rate: total, by } : { none: true };
@@ -33,6 +33,7 @@ export function outWay(logi, p) {
 export function slowWay(logi, p, de) {
   const need = digRate(p); if (!p.on || !need) return '';
   const W = outWay(logi, p); if (W.none) return '';
+  if (W.rate < need * 0.95 && W.by && logi.mulOf && logi.mulOf(W.by) < logi.beltMul()) return de ? `Bandmotor ohne Strom: schafft nur ${num(W.rate, de)} von ${num(need, de)} kg/s – Bodenverteiler ans Band stellen` : `belt motor without power: carries only ${num(W.rate, de)} of ${num(need, de)} kg/s – put a ground junction next to the belt`;
   if (W.rate < need * 0.95) return de ? `Band zu langsam: schafft ${num(W.rate, de)} von ${num(need, de)} kg/s` : `belt too slow: carries ${num(W.rate, de)} of ${num(need, de)} kg/s`;
   return p.state === 'full' ? (de ? 'Förderweg staut sich' : 'the way out is jammed') : '';
 }

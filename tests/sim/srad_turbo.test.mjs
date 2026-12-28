@@ -15,7 +15,7 @@ for (const [g, r] of [[2, 120], [3, 240]]) { const P = planOf({ t: 'srad_b', g }
   check(hit === 0 && jump < 1, `Stufe ${g - 1}: Rad bleibt frei von Band und Turm, keine Sprünge (${hit}, ${jump.toFixed(2)})`); }
 const gen = makeGenerator(3), g = new VoxelGrid(gen), s = newState(3); s.money = 1e7; s.gear.push('grund1', 'grund2', 'grund3', 'band2', 'band3', 'band4');
 const ground = (x, z) => { const r = g.raycast(x, 5, z, 0, -1, 0, 400, 0.2); return r ? r.y : 0; };
-const game = new Game(s, { insideProperty: () => true, canBuild: () => true, materialAt: () => 'erde', carve: (d) => carve(g, d), solidAt: (x, y, z) => g.solid(x, y, z), groundAt: ground, depthAt: () => 1, ceilingAbove: () => false }); game.powerUse = () => ({}); const L = new Logistics(game, () => []);
+const game = new Game(s, { insideProperty: () => true, canBuild: () => true, materialAt: () => 'erde', carve: (d) => carve(g, d), solidAt: (x, y, z) => g.solid(x, y, z), groundAt: ground, depthAt: () => 1, ceilingAbove: () => false }); game.powerUse = () => ({}); const L = new Logistics(game, () => []); L.motors.on = () => true;
 s.items.srad_b = 1; const p = game.dispatch({ type: 'place', item: 'srad_b', x: 0, y: 0, z: 0, yaw: 0 }).p; p.on = true;
 const belt = (u) => { const b = { t: 'band', x: u.x - 1, y: u.y, z: u.z, yaw: -Math.PI / 2, h: 0, len: 2, load: {} }; s.placed.push(b); return b; };
 const run = (sec, bs) => { let kg = 0; for (let t = 0; t < sec; t += 0.05) { game.sradTick(0.05); L.tick(0.05); for (const b of bs) for (const m in b.load) { kg += b.load[m]; delete b.load[m]; } } return kg / sec; };

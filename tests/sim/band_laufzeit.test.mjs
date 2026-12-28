@@ -8,7 +8,7 @@ const sum = (l) => Object.values(l || {}).reduce((a, b) => a + b, 0), dt = 1 / 3
 check(LOGI.beltSpeed === FLOW.speed, 'Spiellogik und Anzeige laufen gleich schnell');
 const LV = [[], ['band2'], ['band2', 'band3'], ['band2', 'band3', 'band4']];
 const mk = (n, len = 2, lv = 0, o = {}) => { const s = newState(1); s.minute = 600; s.gear.push(...LV[lv]);
-  const game = new Game(s, { insideProperty: () => true, materialAt: () => 'erde' }); game.pit = null; const L = new Logistics(game, () => []); const B = [];
+  const game = new Game(s, { insideProperty: () => true, materialAt: () => 'erde' }); game.pit = null; const L = new Logistics(game, () => []); L.motors.on = () => true; /* (Bandmotoren haben hier Strom, siehe paket313) */ const B = [];
   for (let i = 0; i < n; i++) { const p = { t: 'band', x: 0, y: 0, z: len * (i + 0.5), yaw: 0, h: 0, len, load: {}, ...o }; B.push(p); s.placed.push(p); } L.tick(dt); return { s, game, L, B }; };
 const sink = (w, z) => { const p = { t: 'trichter', shut: 1, x: 0, y: 0, z, yaw: 0, load: {} }; w.s.placed.push(p); return p; };
 // --- Laufzeit

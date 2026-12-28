@@ -45,6 +45,7 @@ export function collectIssues(game, logi, rails) {
       default: break;
     }
   }
+  if (logi.motors && logi.beltMul && logi.beltMul() > 1) for (const l of logi.motors.lines) if (!l.on) { const p = l.belts.find((q) => sum(q.load) > 0.01); if (p) add(p, 'beltPower'); }
   void rails;
   return out;
 }
