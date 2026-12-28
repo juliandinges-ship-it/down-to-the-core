@@ -62,6 +62,8 @@ import { THROUGH, zoneAt, canMove } from './game/bauregeln.js';
 import { ringScale } from './render/markierung.js';
 import { DEMAND } from './game/power.js';
 import { canRest, Rest } from './game/ruhe.js';
+import { stonesAt, fitting } from './game/steine.js';
+import { StoneViews } from './render/steine.js';
 import { makeStopWatch } from './game/meldung.js';
 import { TIPS } from './data/tips.js';
 import { ContainerViews, ToolViews, loadMat } from './game/containers.js';
@@ -491,7 +493,7 @@ async function buildGame(state) {
   const oreScan = new OreScan(scene);
   let coverT = 0, coverK = '';
   const contViews = new ContainerViews(scene, grid, game, colliders);
-  const heapViews = new HeapViews(scene, game, colliders);
+  const heapViews = new HeapViews(scene, game, colliders), stoneViews = new StoneViews(scene, game);
   const logi = new Logistics(game, () => builder.lifts().map((o) => o.lift));
   // railway: carts tip into hoppers, the Annahme at the buyer and lift platforms
   const rails = new Rails(game, () => {
@@ -1078,15 +1080,16 @@ async function buildGame(state) {
     if (!builder.active && aim && aim.inReach) {
       const own = aim.heap ? true : gen.insideProperty(aim.x, aim.z);
       const M_ = MATERIALS[aim.mat];
+      const firm = !aim.heap && game.tooFirm(tool, aim.mat, gen.height(aim.x, aim.z) - aim.y);
       const digging = playing && !wareLook && input.mouseDown && game.digCooldown <= 0; // (a machine in front of the ground: 10 times a second for the display, anew for every strike)
       const way = aim.heap ? null : builder.inTheWay({ o: cp, d: fw }, camera.cur, Math.hypot(aim.x - cp.x, aim.y - cp.y, aim.z - cp.z), digging ? 0 : dt);
-      const ok = aim.heap ? toolScoops(tool) : own && !way && M_.hardness <= tool.hard;
+      const ok = aim.heap ? toolScoops(tool) : own && !way && M_.hardness <= tool.hard && !firm;
       if (aim.heap) {
         const en = settings.lang === 'en', ld = aim.heap.load, nk = (v) => v.toLocaleString(en ? 'en-US' : 'de-DE', { maximumFractionDigits: v < 10 ? 1 : 0 });
         const parts = Object.keys(ld).sort((a, b) => ld[b] - ld[a]).slice(0, 3).map((m) => `${nk(ld[m])} kg ${tn(MATERIALS[m].name)}`);
         ui.target(`${en ? 'Heap' : 'Haufen'} · ${parts.join(' · ')}${Object.keys(ld).length > 3 ? ' …' : ''}${toolScoops(tool) ? '' : en ? ' – needs shovel or hands' : ' – mit Schaufel oder Händen aufnehmen'}`, ok);
       } else if (way) ui.target(t('fail_machineFront').replace('{what}', nameOf(way)), false);
-      else ui.target(own ? `${tn(M_.name)} · ${t('hardness')} ${M_.hardness < 99 ? M_.hardness : '∞'}${M_.hardness > tool.hard ? ' – ' + t('fail_tooHard') : M_.hardness >= LOOSE.from ? (settings.lang === 'en' ? ' – loosens (pile beside or behind you)' : ' – löst (Schutt neben oder hinter dir)') : ''}${heapBefore ? (settings.lang === 'en' ? ' · heap: take a shovel' : ' · Haufen: Schaufel nehmen') : ''}` : input.mouseDown ? t('fail_outside') : '', ok || !input.mouseDown);
+      else ui.target(own ? `${tn(M_.name)} · ${t('hardness')} ${M_.hardness < 99 ? M_.hardness : '∞'}${M_.hardness > tool.hard ? ' – ' + t('fail_tooHard') : firm ? ' – ' + t('fail_firmSoil') : M_.hardness >= LOOSE.from ? (settings.lang === 'en' ? ' – loosens (pile beside or behind you)' : ' – löst (Schutt neben oder hinter dir)') : ''}${heapBefore ? (settings.lang === 'en' ? ' · heap: take a shovel' : ' · Haufen: Schaufel nehmen') : ''}` : input.mouseDown ? t('fail_outside') : '', ok || !input.mouseDown);
       marker.isVisible = own || input.mouseDown; // (0.5.273: off your property only when you really try to dig)
       // close up or seen at a flat angle the ring would fill the picture: smaller there
       { const D = Math.hypot(aim.x - cp.x, aim.y - cp.y, aim.z - cp.z), f = Math.abs(fw.x * aim.n[0] + fw.y * aim.n[1] + fw.z * aim.n[2]); marker.scaling.setAll(ringScale(D, f)); }
@@ -1361,7 +1364,14 @@ async function buildGame(state) {
     }
     // a container standing next to you: E pours what you carry into it, Q takes out of it
     let pourC = null, takeC = null;
-    if (nearCont && !palAct && !palTake && dumpI < 0 && barsI < 0 && logiI < 0 && !railV && !onLift && !ez && !callLift && genI < 0 && tbmI < 0 && sradI < 0 && !nearPile && !near && !builder.active) {
+    // loose stones where you look (0.5.316)
+    let stoneAct = null;
+    if (playing && !builder.active && aim && !aim.heap && aim.dist < 3.2 && !near && !nearPile && !railV && !onLift && !ez) {
+      const L = stonesAt(s, aim.x, aim.y, aim.z);
+      if (L.length) { const T = game.stoneTarget(ctrl.x, ctrl.y, ctrl.z), have = game.loadOf(T.load), got = fitting(L, T.cap - have, have < 0.001 && T.cap >= 1), kg = got.reduce((a, q) => a + q.kg, 0), n1 = (v) => v.toLocaleString(isDe() ? 'de-DE' : 'en-US', { maximumFractionDigits: 2 });
+        if (got.length) { stoneAct = { x: aim.x, y: aim.y, z: aim.z }; pr.push([K('interact'), `${t('stonesTake')} (${got.length > 1 ? got.length + (isDe() ? ' Stück, ' : ' pieces, ') : ''}${n1(kg)} kg)`]); } else pr.push(['ℹ', t('stonesFull')]); }
+    }
+    if (nearCont && !stoneAct && !palAct && !palTake && dumpI < 0 && barsI < 0 && logiI < 0 && !railV && !onLift && !ez && !callLift && genI < 0 && tbmI < 0 && sradI < 0 && !nearPile && !near && !builder.active) {
       const h = game.held(), mine = game.loadOf(h ? h.load : s.carry), inIt = game.loadOf(nearCont.load);
       const free = game.capOf(nearCont) - inIt, myFree = (h ? game.capOf(h) : game.handsCap()) - mine;
       if (mine > 0.001 && free > 0.001) { pourC = nearCont; pr.push([K('interact'), `${t('pourInto')}: ${contName(nearCont)} (${fmtKg(Math.min(mine, free))})`]); }
@@ -1450,6 +1460,7 @@ async function buildGame(state) {
     if (playing && barsI >= 0 && input.hitAction('action2')) { const r = game.dispatch({ type: 'takeBars', index: barsI }); if (r.ok) { ui.toast(`${t('barsOut')}: ${fmtKg(r.kg)}`, 'good'); sfx.click(); } else sfx.error(); }
     if (playing && palTake && input.hitAction('action2')) { const r = game.dispatch({ type: 'unstackBars', id: palTake.id }); if (r.ok) { ui.toast(`${t('barsOut')}: ${fmtKg(r.kg)}`, 'good'); sfx.click(); } else sfx.error(); }
     if (catOpen) { ui.openShop(game, act, relockAfterClose, 'catalog', builder.selId); input.unlock(); }
+    else if (playing && stoneAct && input.hitAction('interact')) { const r = game.dispatch({ type: 'pickStones', ...stoneAct, px: ctrl.x, py: ctrl.y, pz: ctrl.z }); if (r.ok) { sfx.dig('feldstein'); } else { ui.toast(t('fail_' + r.reason) || '', 'bad'); sfx.error(); } }
     else if (pourAct) { const r = game.dispatch({ type: 'pourCont', ...pourAct }); if (r.ok) { ui.toast(`${t('poured')}: ${fmtKg(r.kg)}`, 'good'); sfx.pour(r.kg); } else sfx.error(); }
     else if (playing && palAct && input.hitAction('interact')) { const r = game.dispatch({ type: 'stackBars', ...palAct }); if (r.ok) { ui.toast(`${t('palDone')}: ${fmtKg(r.kg)}`, 'good'); sfx.click(); } else { ui.toast(t('fail_' + r.reason) || '', 'bad'); sfx.error(); } }
     else if (playing && railAct && input.hitAction('interact')) {
@@ -1492,7 +1503,7 @@ async function buildGame(state) {
     if (rig.tool && rig.tool.setEnabled) rig.tool.setEnabled(!game.holdingBarrow());
     if (heldC) updateBucket(rig, game.loadOf(heldC.load) / game.capOf(heldC), loadMat(heldC.load));
     contViews.update(dt, ctrl); toolViews.update(dt);
-    heapViews.update(dt, ctrl.x, ctrl.z);
+    heapViews.update(dt, ctrl.x, ctrl.z); stoneViews.update(dt, ctrl.x, ctrl.z);
     // HUD shows where the next shovel load goes
     const tg = game.digTarget(ctrl.x, ctrl.y, ctrl.z);
     const tgLoad = tg.blocked ? heldC.load : tg.load, tgCap = tg.blocked ? game.capOf(heldC) : tg.cap;

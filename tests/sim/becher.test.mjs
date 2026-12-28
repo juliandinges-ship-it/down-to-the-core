@@ -71,6 +71,7 @@ check(Object.values(bw.load).reduce((a, b) => a + b, 0) > 79 && !bw.out, 'ohne A
 
 // digging next to the foot fills it directly; pouring in by hand also works
 bw.load = {}; game.digCooldown = 0; s.stamina = 999; s.carry = {};
+s.tools.push('kinderschaufel'); s.tool = 'kinderschaufel'; // (0.5.316: zu tief für bloße Hände)
 const dg = game.dispatch({ type: 'dig', x: X + 0.5, y: floor - 0.05, z: Z, px: X + 1.0, py: floor + 1.4, pz: Z });
 check(dg.ok && Object.values(bw.load).reduce((a, b) => a + b, 0) > 0, 'beim Graben neben dem Fuß fällt die Erde direkt hinein');
 s.carry = { erde: 0.9 }; const dp = game.dispatch({ type: 'dumpInto', index: s.placed.indexOf(bw) });

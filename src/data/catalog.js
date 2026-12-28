@@ -7,7 +7,7 @@ const mat = (de, en, price, hardness, color) => ({ name: { de, en }, price, hard
 export const MATERIALS = {
   erde: mat('Erde', 'Soil', 0.25, 1, '#6b4a2f'),
   lehm: mat('Lehm', 'Clay', 0.40, 2, '#a0623a'),
-  feldstein: mat('Feldstein', 'Fieldstone', 0.90, 3, '#8a8a86'),
+  feldstein: mat('Feldstein', 'Fieldstone', 1, 3, '#8a8a86'),
   sand: mat('Sand', 'Sand', 0.55, 2, '#c9b27c'),
   kies: mat('Kies', 'Gravel', 0.75, 2, '#9a8f80'),
   sandstein: mat('Sandstein', 'Sandstone', 1.4, 4, '#b98d5a'),
@@ -77,8 +77,8 @@ export const regionAt = (depth) => REGIONS.find((r) => depth < r.to) || REGIONS[
 // kg = Abbaumenge pro Grabung, depth/radius = sichtbarer Abtrag, interval = Sekunden pro Grabung,
 // hard = maximale Materialhärte, reach = Reichweite (m), stamina = Ausdauer pro Grabung (Elektrowerkzeuge: 0, ihre Grenze ist der Strom; 0.5.274).
 export const TOOLS = [
-  { id: 'haende',         name: { de: 'Bloße Hände', en: 'Bare hands' },        price: 0,   kg: 0.4, depth: 0.22,  radius: 0.64, interval: 0.55, hard: 1, reach: 2.6, stamina: 4 },
-  { id: 'loeffel',        name: { de: 'Löffel', en: 'Spoon' },                  price: 1.5, kg: 0.88, depth: 0.27,  radius: 0.64, interval: 0.45, hard: 1, reach: 2.5, stamina: 3 },
+  { id: 'haende',         name: { de: 'Bloße Hände', en: 'Bare hands' },        price: 0,   soft: 0.5, kg: 0.4, depth: 0.22,  radius: 0.64, interval: 0.55, hard: 1, reach: 2.6, stamina: 4 },
+  { id: 'loeffel',        name: { de: 'Löffel', en: 'Spoon' },                  price: 1.5, soft: 0.5, kg: 0.88, depth: 0.27,  radius: 0.64, interval: 0.45, hard: 1, reach: 2.5, stamina: 3 },
   { id: 'kinderschaufel', name: { de: 'Kinderschaufel', en: 'Toy shovel' },      price: 6,   kg: 2, depth: 0.38,  radius: 0.72, interval: 0.55, hard: 1, reach: 2.7, stamina: 4 },
   { id: 'gartenschaufel', name: { de: 'Gartenschaufel', en: 'Garden trowel' },   price: 22,  kg: 4.8, depth: 0.49,  radius: 0.78, interval: 0.55, hard: 2, reach: 2.7, stamina: 5 },
   { id: 'schaufel',       name: { de: 'Große Schaufel', en: 'Shovel' },          price: 60,  kg: 12, depth: 0.7,  radius: 0.94, interval: 0.75, hard: 2, reach: 3.0, stamina: 7 },
@@ -249,6 +249,10 @@ export const GOALS = [
     text: { de: 'Verkaufe deine Erde beim Rohstoffankauf im Osten: auf die Waage und {k:interact}.', en: 'Sell your soil at the raw material buyer in the east: onto the scale, then {k:interact}.' } },
   { id: 'upgrade1', reward: 4, check: (s) => s.tools.length > 1 || anyCont(s, (c) => c.id !== 'haende'),
     text: { de: 'Kauf im Minenbedarf einen Eimer (4 €) oder ein Werkzeug: ansehen, {k:interact}, Enter.', en: 'Buy a bucket (4 €) or a tool in the mining supply: look at it, {k:interact}, Enter.' } },
+  { id: 'stones', reward: 5, prog: kgOf('stoneKg', 2), check: (s) => (s.stats.stoneKg || 0) >= 2,
+    text: { de: 'Beim Graben bleiben Steine liegen. Sammle mit {k:interact} 2 kg ein, sie bringen 1 €/kg.', en: 'Digging leaves stones behind. Collect 2 kg with {k:interact}, they are worth 1 €/kg.' } },
+  { id: 'shovel1', reward: 5, prog: saving(6), check: (s) => s.tools.some((id) => !(TOOLS.find((x) => x.id === id) || { soft: 1 }).soft),
+    text: { de: 'Ab 0,5 m ist die Erde zu fest für die Hände: Kaufe die Kinderschaufel (6 €).', en: 'Below 0.5 m the soil is too firm for your hands: buy the toy shovel (6 €).' } },
   { id: 'skill1', reward: 5, check: (s) => Object.values(s.skills || {}).some((v) => v > 0),
     text: { de: 'Lerne am Computer im Minenbedarf eine Fähigkeit, zum Beispiel Kraft (2,50 €).', en: 'Learn a skill at the computer in the mining supply, for example Strength (2.50 €).' } },
   { id: 'bucket2', reward: 6, prog: saving(18), check: (s) => anyCont(s, (c) => c.id === 'eimer_gross' || c.id.startsWith('schubkarre')) || !!s.stats.beltPit,

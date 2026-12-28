@@ -19,8 +19,8 @@ und werden beim Testen angepasst. Entscheidungen von Julian (02.12.2026):
 
 | Sohle | Region | Tiefe | Gesteine (Massenware) | Wertvolles | Härte | Schacht-Preis |
 |---|---|---|---|---|---|---|
-| 1 | Oberboden & Lehm (Grundstück) | 0–26 m | Erde 0,25 €, Lehm 0,40 € | Feldstein 0,90 € | 1–3 | – |
-| 2 | Sand & Kies | 35–80 m | Sand 0,55 €, Kies 0,75 € | Feldstein 0,90 € | 2–3 | 1.500 € |
+| 1 | Oberboden & Lehm (Grundstück) | 0–26 m | Erde 0,25 €, Lehm 0,40 € | Feldstein 1,00 € | 1–3 | – |
+| 2 | Sand & Kies | 35–80 m | Sand 0,55 €, Kies 0,75 € | Feldstein 1,00 € | 2–3 | 1.500 € |
 | 3 | Sedimentgestein | 80–150 m | Sandstein 1,40 €, Schiefer 1,80 € | Kohle 3,50 € | 4 | 8.000 € |
 | 4 | Kalkstein | 150–250 m | Kalkstein 2,50 € | Kohle, Kupfererz 7 € | 5 | 35.000 € |
 | 5 | Erzregion | 250–450 m | Erzgestein 3 € | Eisen 6 €, Zinn 9 €, Zink 10 €, Blei 8 €, Nickel 14 € | 6 | 140.000 € |

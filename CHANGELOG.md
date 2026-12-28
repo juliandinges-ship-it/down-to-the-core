@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.316 – Steine in der Erde, feste Erde ab 0,5 m
+- Beim Graben in der Erde bleiben Steine liegen, 0,1 bis 1,2 kg schwer und je nach Gewicht unterschiedlich groß. Draufschauen und E: Alle Steine an dieser Stelle kommen in Eimer, Schubkarre oder Hände. Verkauft werden sie nach Kilo wie die Erde
+- Feldstein bringt 1,00 €/kg (vorher 0,90), das gilt auch für die Steine. Ab 0,5 m Tiefe liegen mehr davon in der Erde
+- Mit bloßen Händen und dem Löffel kommt man nur noch durch den obersten halben Meter. Darunter reicht die Kinderschaufel (6 €)
+- Zwei neue Ziele am Anfang: 2 kg Steine sammeln, Kinderschaufel kaufen
+
 ### 0.5.315 – Leichterer Spielanfang: Preise, Ziele mit Fortschritt, Lore vor Band
 - Günstiger: große Schaufel 60 € (vorher 90), Garten-Schubkarre 80 € (140), Spaten 150 € (240), Spitzhacke 280 € (420), Lore 250 € (800). Die sechs Grundfähigkeiten kosten bis Stufe 5 die Hälfte
 - Teurer: Förderband 40 €/m (30), Gleis 25 €/m (20). Die geschenkten 5 m Band gibt es nicht mehr

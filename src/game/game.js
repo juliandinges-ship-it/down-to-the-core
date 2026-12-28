@@ -4,6 +4,7 @@ import { SCHACHT, SOHLEN, ROOM, roomSpec, partsOf } from './schacht.js';
 import { kranFoot, kranCap } from './kran.js';
 import { linkOk } from './netz.js';
 import { cableAt } from './kabel.js';
+import { STONES, stonesOf, dropStones, settleStones, stonesAt, fitting } from './steine.js';
 import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, beltMetres, skillPrice, skillMax, skillWorth, TOOL_UP, toolUpPrice, LOOSE, toolScoops, looseFactor } from '../data/catalog.js';
 import { LAYOUT } from '../world/generator.js';
 import { syncSlots, firstSlots, slotOfTool, slotOfCont, freeSlot, familyOf, isBucket, SLOTS } from './inventar.js';
@@ -52,12 +53,12 @@ export function newState(seed, name) {
     skills: { kraft: 0, ausdauer: 0, tragkraft: 0, laufen: 0, handel: 0, grabtempo: 0, zaehigkeit: 0, erzgespuer: 0, technik: 0, geologe: 0 },
     carry: {}, stamina: 100, health: 100,
     digs: [], shafts: [], stats: { dugKg: 0, soldKg: 0, earned: 0, maxDepth: 0, beltPit: 0, beltKg: 0 },
-    goal: 0, goalVer: 9, bore: { stage: 0, stock: {} }, big: { offers: [], job: null, next: 0, done: 0 }, mech: 0, run: newRun(), earnDays: [], earnBase: null, soldDays: [], soldBase: null, matNow: {}, matDays: [], goalDone: [], heads: 1, coalKg: 0,
+    goal: 0, goalVer: 10, bore: { stage: 0, stock: {} }, big: { offers: [], job: null, next: 0, done: 0 }, mech: 0, run: newRun(), earnDays: [], earnBase: null, soldDays: [], soldBase: null, matNow: {}, matDays: [], goalDone: [], heads: 1, coalKg: 0,
     pos: null, yaw: 0, created: Date.now(),
     meta: { shards: 0, runs: 1, perks: {}, best: { depth: 0, earned: 0 }, ach: {}, finds: {}, wert: {} },   // survives a restart with bonus
     bays: {}, bayMats: [...BAY_START], orders: [], orderDay: 0, nextOrder: 1, known: {},   // known: building pieces ever owned
     slots: Array(SLOTS).fill(null), chest: [], lying: [],   // the five places, the tool chest at the shop, tools lying about (0.5.277, see inventar.js)
-    heaps: [], nextHeap: 1,   // heaps on the ground (what a removed piece carried), see haufen.js
+    heaps: [], nextHeap: 1, stones: [], nextStone: 0,   // heaps on the ground (what a removed piece carried), see haufen.js
   };
 }
 
@@ -109,14 +110,15 @@ const GOALS_V5 = ['dig2', 'sell1', 'upgrade1', 'skill1', 'bucket2', 'trowel', 's
 const GOALS_V6 = GOALS_V5.flatMap((id) => (id === 'power' ? ['pickplus', id] : [id])); // order of 0.5.274
 const GOALS_V7 = GOALS_V6.filter((id) => !['power', 'furnace'].includes(id)).flatMap((id) => (id === 'depth80' ? ['power', 'furnace', id] : [id])); // order of 0.5.278
 const GOALS_V8 = ['dig2', 'sell1', 'upgrade1', 'skill1', 'bucket2', 'trowel', 'sold200', 'sold500', 'barrow', 'build1', 'belt', 'belt1000', 'pick', 'lift', 'depth35', 'hopper', 'power', 'furnace', 'depth80', 'pickplus', 'hammer', 'motor', 'depth150', 'srad', 'winch', 'pump', 'depth250', 'crusher', 'tbm', 'sole', 'depth450', 'head2', 'depth1000', 'head3', 'depth2000', 'head4', 'core']; // order from 0.5.284 to 0.5.314
+const GOALS_V9 = GOALS_V8.filter((id) => id !== 'pick').flatMap((id) => (id === 'belt' ? ['pick', 'cart', 'cart1000', id] : [id])); // order of 0.5.315
 // the machine can be bought once the mine is 150 m deep; who has or had one keeps it
 export const tbmUnlocked = (s) => (s.stats.maxDepth || 0) >= UNLOCK_DEPTH - 0.5 || s.items.tbm > 0 || !!(s.known && s.known.tbm) || (s.shafts || []).length > 0 || s.placed.some((p) => p.t === 'tbm');
 export function normalizeState(s) {
-  const goalsOld = (s.goalVer || 0) < 9;      // saved before the last goals rework (0.5.203: version 2, 0.5.249: version 3, 0.5.253: version 4, 0.5.273: version 5, 0.5.274: version 6, 0.5.278: version 7, 0.5.284: version 8, 0.5.315: version 9)
+  const goalsOld = (s.goalVer || 0) < 10;      // saved before the last goals rework (0.5.203: version 2, 0.5.249: version 3, 0.5.253: version 4, 0.5.273: version 5, 0.5.274: version 6, 0.5.278: version 7, 0.5.284: version 8, 0.5.315: version 9, 0.5.316: version 10)
   const slotsOld = s.slots === undefined;     // saved before the five places (0.5.277)
   const headsOld = s.heads === undefined;     // saved before the boring heads (0.5.253)
-  const goalList = { 2: GOALS_V2, 3: GOALS_V3, 4: GOALS_V4, 5: GOALS_V5, 6: GOALS_V6, 7: GOALS_V7, 8: GOALS_V8 }[s.goalVer], goalWas = goalList ? goalList.slice(0, s.goal || 0).concat(s.goalDone || []) : [];
-  if (goalWas.includes('barrow')) goalWas.push('sold500'); if (goalWas.includes('sieve')) goalWas.push('hopper'); if (goalWas.includes('power')) goalWas.push('pickplus'); if (s.goalVer < 7 && goalWas.includes('hopper')) goalWas.push('furnace'); // new in 0.5.273 / 0.5.274, in places already passed
+  const goalList = { 2: GOALS_V2, 3: GOALS_V3, 4: GOALS_V4, 5: GOALS_V5, 6: GOALS_V6, 7: GOALS_V7, 8: GOALS_V8, 9: GOALS_V9 }[s.goalVer], goalWas = goalList ? goalList.slice(0, s.goal || 0).concat(s.goalDone || []) : [];
+  if (goalWas.includes('skill1')) goalWas.push('stones', 'shovel1'); if (goalWas.includes('barrow')) goalWas.push('sold500'); if (goalWas.includes('sieve')) goalWas.push('hopper'); if (goalWas.includes('power')) goalWas.push('pickplus'); if (s.goalVer < 7 && goalWas.includes('hopper')) goalWas.push('furnace'); // new in 0.5.273 / 0.5.274, in places already passed
   const d = newState(s.seed, s.name); if (s.site === undefined) s.site = 1;   // buildings still at their places of before 0.5.289, see umzug.js
   // before 0.5.82 belts and tracks were bought as 2 m pieces (curves: 90°, r = 2 m) – now the stock is in metres
   if (s.metres === undefined && s.items) {
@@ -165,7 +167,7 @@ export function normalizeState(s) {
   // 0.5.249: more and smaller goals; whoever already had the belt goal is not sent back to the first steps
   if (goalsOld) {
     const had = new Set(goalWas), belt = GOALS.findIndex((g) => g.id === 'belt'), past = had.has('belt') || GOALS[belt].check(s);
-    s.goalDone = GOALS.filter((g, i) => had.has(g.id) || (past && i <= belt && g.id !== 'pick') || g.check(s)).map((g) => g.id); s.goal = 0; s.goalVer = 9;
+    s.goalDone = GOALS.filter((g, i) => had.has(g.id) || (past && i <= belt && g.id !== 'pick') || g.check(s)).map((g) => g.id); s.goal = 0; s.goalVer = 10;
     while (s.goal < GOALS.length && s.goalDone.includes(GOALS[s.goal].id)) s.goal++;
   }
   if (!s.goalDone) s.goalDone = [];
@@ -225,6 +227,10 @@ export class Game {
     return false;
   }
   // Where freshly dug material goes: held bucket > nearest standing container (3 m) > hands.
+  // below the top half metre soil is too firm for bare hands and a spoon (0.5.316)
+  tooFirm(t, mat, depth) { return !!t.soft && mat === 'erde' && depth > t.soft; }
+  // where a picked up stone goes: like the soil you dig, and also into the barrow you are holding
+  stoneTarget(px, py, pz) { const h = this.held(); return this.isBarrow(h) ? { c: h, cap: this.capOf(h), load: h.load } : this.digTarget(px, py, pz); }
   digTarget(px, py, pz) {
     const h = this.held();
     if (h) return this.isBarrow(h) ? { blocked: 'barrowHands' } : { c: h, cap: this.capOf(h), load: h.load, name: CONTAINERS.find((x) => x.id === h.id).name };
@@ -294,6 +300,7 @@ export class Game {
   }
   // the ground under heaps was dug away (by hand, TBM, excavator, bucket-wheel excavator): they sink to the new ground
   settleHeapsAt(x, y, z, R) {
+    if (this.world.floorY && this.s.stones && this.s.stones.length && settleStones(this.s, (a, b, c) => this.world.floorY(a, b, c), x, y, z, R)) this.stoneV = (this.stoneV || 0) + 1;
     if (this.world.floorY && this.s.heaps && this.s.heaps.length) settleHeaps(this.s, (a, b, c) => this.world.floorY(a, b, c), x, y, z, R);
   }
   // Shovel up a heap lying on the ground: the share of every material goes where fresh dirt would go (digTarget).
@@ -720,6 +727,8 @@ export class Game {
         const mat = this.world.materialAt(x, y, z);
         const M = MATERIALS[mat];
         if (M.hardness > t.hard) return this.fail(mat === 'grundgestein' ? 'bedrock' : 'tooHard', { mat });
+        const deep = this.world.depthAt ? this.world.depthAt(x, y, z) : 0;
+        if (this.tooFirm(t, mat, deep)) return this.fail('firmSoil');
         const tired = s.stamina < t.stamina;   // (0.5.284: exhausted you go on, only slower)
         if (this.underwater) return this.fail('underwater');
         let gen = null;
@@ -744,7 +753,7 @@ export class Game {
           amount = t.depth * Math.min(1, kg / (t.kg * hf * (1 + 0.12 * this.sk('kraft')) * (1 + 0.05 * this.perk('bergmann')) * (this.cond('gestein') ? 0.8 : 1) * (1 + TOOL_UP.kgPer * this.toolLvl(t.id))));
         }
         // hole per strike (0.5.90: bigger – the yield in kg stays the same, you just get down faster)
-        const R = r3(t.radius * DIG_SIZE.radius), A = amount * DIG_SIZE.depth * (M.hardness === 3 ? 0.8 : 1);
+        const R = r3(t.radius * DIG_SIZE.radius), A = Math.min(amount * DIG_SIZE.depth * (M.hardness === 3 ? 0.8 : 1), t.soft && mat === 'erde' ? Math.max(0.15, t.soft + 0.1 - deep) : Infinity); // (bare hands stop at the firm soil)
         // built things never vanish: a dig that would take the ground from under one is refused
         const under = this.world.undermines && this.world.undermines(x, y, z, R, A);
         if (under) return this.fail(isSrad(under) || under === 'tbm' ? 'keepGround' : 'undermine', { what: under });
@@ -752,6 +761,7 @@ export class Game {
         if (!this.world.dig(x, y, z, R, A)) return this.fail('nothing');
         s.digs.push([r3(x), r3(y), r3(z), R, r3(A)]);
         this.settleHeapsAt(x, y, z, R);   // heaps sink with the ground
+        let stones = null; if (mat === 'erde' && this.world.floorY) { stones = dropStones(s, stonesOf(kg, deep), { x, y, z, R, px: cmd.px ?? x, pz: cmd.pz ?? z }, (a, b, c) => this.world.floorY(a, b, c)); if (stones.length) this.stoneV = (this.stoneV || 0) + 1; }
         let heapId = null, spoil = null;
         if (loosen) {   // the loosened rock collects on one pile beside / behind you (0.5.275); without room it falls to the floor in front of the face
           let hp = null;
@@ -777,7 +787,7 @@ export class Game {
         s.stats.minY = Math.min(s.stats.minY ?? 1e9, r3(y - R * 0.6));
         this.digCooldown = this.strikeTime(this.digInterval(t), t.stamina, tired);
         this.goalCheck();
-        const res = { ok: true, tired, mat, kg, x, y, z, into: tg && tg.c ? tg.c.uid : null, loose: loosen, heapId, spoil };
+        const res = { ok: true, tired, mat, kg, x, y, z, into: tg && tg.c ? tg.c.uid : null, loose: loosen, heapId, spoil, stones };
         return res;
       }
       case 'sell': {
@@ -975,6 +985,14 @@ export class Game {
         if (cmd.lg > 0) p.lg = r3(cmd.lg); else delete p.lg; if (cmd.rl) p.rl = 1; else delete p.rl;
         this.emit({ type: 'moved', p, index: cmd.index, was, along });
         return { ok: true, p };
+      }
+      case 'pickStones': {
+        // everything lying around that spot, as far as it fits (0.5.316)
+        const list = stonesAt(s, cmd.x, cmd.y, cmd.z); if (!list.length) return this.fail('nothing'); this.turnBucket(true);
+        const tg = this.stoneTarget(cmd.px ?? cmd.x, cmd.py ?? cmd.y, cmd.pz ?? cmd.z), have = this.loadOf(tg.load), got = fitting(list, tg.cap - have, have < 0.001 && tg.cap >= 1); if (!got.length) return this.fail('full');
+        const kg = r3(got.reduce((q, p) => q + p.kg, 0)), M = STONES.mat; tg.load[M] = r3((tg.load[M] || 0) + kg); s.stones = s.stones.filter((q) => !got.includes(q)); this.stoneV = (this.stoneV || 0) + 1;
+        s.stats.stoneKg = r3((s.stats.stoneKg || 0) + kg); if (!s.stats.found) s.stats.found = {}; if (!s.stats.found[M]) { s.stats.found[M] = 1; this.emit({ type: 'found', mat: M }); }
+        this.goalCheck(); return { ok: true, kg, n: got.length, rest: list.length - got.length };
       }
       case 'flipBelts': {
         // turn the running direction of a stretch of belt (0.5.314): it stays where it is, only start and end change places
