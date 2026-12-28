@@ -27,6 +27,10 @@ export function pbr(name, o = {}) {
   return m;
 }
 
+// signs: readable at night, but no lamps by day (0.5.321). The day calls setSigns; the list belongs to the scene, so a new game starts with an empty one
+export function signLight(m, tex) { m.emissiveTexture = tex; m.emissiveColor = new BABYLON.Color3(0, 0, 0); (scene.dttcSigns ||= []).push(m); return m; }
+export function setSigns(sc, v) { for (const m of sc.dttcSigns || []) m.emissiveColor.set(v, v, v); }
+
 let texId = 0;
 function scaled(cnv, u, v, opts) { const t = canvasTexture('tx' + (texId++), cnv, opts); t.uScale = u; t.vScale = v ?? u; return t; }
 

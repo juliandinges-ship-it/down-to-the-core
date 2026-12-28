@@ -8,7 +8,7 @@ import { TerrainRenderer } from './world/terrain.js';
 import { buildWorldBuildings } from './world/buildings.js';
 import { buildNature, loadFern } from './world/nature.js';
 import { openSky, underground, needsLamp } from './render/himmel.js';
-import { initMaterials, M, canvasTexture } from './render/materials.js';
+import { initMaterials, M, canvasTexture, setSigns } from './render/materials.js';
 import { setWearQuality } from './render/wear.js';
 import { loadBarrowModels } from './render/models.js';
 import { makeMotes } from './render/staub.js';
@@ -1641,6 +1641,7 @@ async function buildGame(state) {
       if (l.light) l.light.intensity = Math.max(l.power * night, l.day || 0);
       if (l.mesh) l.mesh.material.emissiveColor.set(night * 1.6 + (l.always ? 0.9 : 0), night * 1.45 + (l.always ? 0.85 : 0), night * 1.05 + (l.always ? 0.7 : 0));
     }
+    setSigns(scene, LOOK.sign[0] + (LOOK.sign[1] - LOOK.sign[0]) * night);
     M().window.emissiveColor.set(night * 0.75, night * 0.55, night * 0.3);
     const bucket = Math.round(minute / 12);
     if (probeOn && bucket !== lastDay) { lastDay = bucket; probe.cubeTexture.resetRefreshCounter(); }

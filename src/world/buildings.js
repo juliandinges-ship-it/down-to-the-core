@@ -1,6 +1,6 @@
 // "Minenbedarf" (shop), "Rohstoffankauf" (raw material buyer), save post and property boundary stones.
 import { box, cyl, plane, mergeStatic, removeCaster } from '../render/geo.js';
-import { M, pbr, canvasTexture } from '../render/materials.js';
+import { M, pbr, canvasTexture, signLight } from '../render/materials.js';
 import { paintSign } from '../render/textures.js';
 import { buildTool, buildBucket, buildWheelbarrow } from '../render/models.js';
 import { place, hasModel } from '../render/library.js';
@@ -38,7 +38,7 @@ export const SHOP_SOLIDS = [
   [-6.3, -SHOP_DOOR_HALF, 3.1, 3.9, 5.5], [SHOP_DOOR_HALF, 6.3, 3.1, 3.9, 5.5],  // front wall left and right of the doorway
   [-4.3, -2.1, -1.1, -0.1, 1.3], [-1.3, 0.9, -1.1, -0.1, 1.3],  // display tables
   [1.75, 5.35, -3.4, -1.65, 1.3],           // the three wheelbarrows
-  [2.15, 5.45, 1.15, 2.05, 1.5],            // counter with the computer
+  [4.55, 5.45, -0.75, 2.55, 1.5],           // counter with the computer (0.5.321: along the right wall, the screen looks towards the door)
   [-5.2, -3.6, 2.1, 2.9, 1.2],              // Werkbank (Werkzeug-Upgrades)
   [-3.15, -1.95, 2.1, 2.9, 0.7],            // Kohlesäcke auf der Palette (0.5.320)
 ];
@@ -65,8 +65,7 @@ export function shopSolidsWorld() {
 function signMat(name, text, sub, bg, fg, subFg) {
   const t = canvasTexture(name + 'Tex', paintSign(text, 1024, 256, bg, fg, sub, subFg));
   const m = pbr(name, { tex: t, roughness: 0.4 });
-  m.emissiveTexture = t; m.emissiveColor = new BABYLON.Color3(0.35, 0.35, 0.35);
-  return m;
+  return signLight(m, t);
 }
 
 export function buildWorldBuildings(scene, gen, lights) {
@@ -127,7 +126,7 @@ export function buildWorldBuildings(scene, gen, lights) {
       TABLE.forEach(([id, x], i) => tag(id, [x, 0.8 - (i > 1 ? (i % 2) * 0.16 : 0), -0.08], Math.PI)); BARROWS.forEach(([id, x]) => tag(id, [x, 1.72, -3.62], Math.PI)); tag('kohlesack', [-2.55, 1.35, 3.02], 0);
       const rows = Math.ceil(T.length / cols), c = document.createElement('canvas'); c.width = cols * w; c.height = rows * hh; const g = c.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle';
       T.forEach(([id], k) => { const it = all.find((q) => q.id === id), X = (k % cols) * w, Y = Math.floor(k / cols) * hh; g.fillStyle = '#efe6d2'; g.fillRect(X, Y, w, hh); g.strokeStyle = '#7a3a1c'; g.lineWidth = 6; g.strokeRect(X + 5, Y + 5, w - 10, hh - 10); g.fillStyle = '#3a2a1a'; g.font = '700 32px Inter, Arial, sans-serif'; g.fillText(it.name.de.replace('Elektrische ', '').replace('Verbesserte', 'Bessere').replace('Professioneller Bohrer', 'Profi-Bohrer').replace('Industrieller Bohrer', 'Industriebohrer').replace('Thermischer ', '').replace(' (2 Räder)', ''), X + w / 2, Y + 36, w - 30); g.fillStyle = '#9a3412'; g.font = '800 42px Inter, Arial, sans-serif'; g.fillText(it.price.toLocaleString('de-DE', { minimumFractionDigits: it.price % 1 ? 2 : 0 }) + ' €', X + w / 2, Y + 80, w - 30); });
-      const tx = canvasTexture('shopTags', c), tm = pbr('shopTagsM', { tex: tx, roughness: 0.7 }); tm.emissiveTexture = tx; tm.emissiveColor = new BABYLON.Color3(0.3, 0.3, 0.3);
+      const tx = canvasTexture('shopTags', c), tm = pbr('shopTagsM', { tex: tx, roughness: 0.7 }); signLight(tm, tx);
       T.forEach(([id, pos, ry], k) => { const small = !id.startsWith('sauger') && TABLE.some((q) => q[0] === id), q = plane('shopTag', small ? 0.42 : 0.7, small ? 0.138 : 0.23, goods, pos, tm, [0, ry, 0]), uv = q && q.getVerticesData && q.getVerticesData('uv'); if (!uv || !uv.length) return; const X = k % cols, Y = Math.floor(k / cols); for (let i = 0; i < uv.length; i += 2) { uv[i] = (X + uv[i]) / cols; uv[i + 1] = 1 - (Y + 1 - uv[i + 1]) / rows; } q.setVerticesData('uv', uv); }); }
     // every model brings its own copy of the materials: equal ones are shared and merged; the goods are only drawn near the shop (see wareMeshes)
     try { const seen = new Map(), before = new Set(scene.meshes);
@@ -137,10 +136,12 @@ export function buildWorldBuildings(scene, gen, lights) {
     box('vise', 0.3, 0.16, 0.2, r, [-3.95, 1.12, 2.5], m.steel, null, false); box('anvilBlock', 0.35, 0.14, 0.2, r, [-4.5, 1.11, 2.5], m.anthracite, null, false);
     if (!prop('deko_sackstapel', r, -2.55, 2.5, 0.2, 0, 0, 1, 0.2)) box('coalSacks', 1.1, 0.5, 0.7, r, [-2.55, 0.46, 2.5], m.rope);
     plane('benchSign', 1.3, 0.32, r, [-4.4, 1.5, 2.88], signMat('benchSign', 'WERKBANK', 'Werkzeug verbessern', '#efe6d2', '#9a4b17', '#5a4a38'), [0, 0, 0]);
-    box('counter', 3.2, 1.05, 0.8, r, [3.8, 0.72, 1.6], m.woodWarm, null, false); box('counterTop', 3.3, 0.06, 0.9, r, [3.8, 1.27, 1.6], m.steel, null, false); 
+    // counter and computer: built around their own middle, turned a quarter so that you see the screen when you come in (0.5.321)
+    const desk = new BABYLON.TransformNode('desk', scene); desk.parent = r; desk.position.set(5.0, 0, 0.9); desk.rotation.y = HP;
+    box('counter', 3.2, 1.05, 0.8, desk, [0.0, 0.72, 0.0], m.woodWarm, null, false); box('counterTop', 3.3, 0.06, 0.9, desk, [0.0, 1.27, 0.0], m.steel, null, false); 
     // computer on the counter: skills, equipment, upgrades, selling back
-    box('pcFoot', 0.26, 0.03, 0.2, r, [3.6, 1.315, 1.62], m.steelDark, null, false); box('pcNeck', 0.06, 0.16, 0.05, r, [3.6, 1.4, 1.66], m.steelDark, null, false); box('pcCase', 0.78, 0.48, 0.06, r, [3.6, 1.7, 1.66], m.anthracite, null, false); box('pcKeys', 0.46, 0.025, 0.16, r, [3.6, 1.312, 1.34], m.anthracite, null, false); box('pcMouse', 0.07, 0.03, 0.1, r, [3.98, 1.312, 1.34], m.anthracite, null, false);
-    plane('pcScreen', 0.72, 0.42, r, [3.6, 1.7, 1.626], signMat('pcScreen', 'COMPUTER', 'Fähigkeiten · Maschinen · Verkauf', '#123a2a', '#7dffb0', '#c8ffe0'), [0, 0, 0]);
+    box('pcFoot', 0.26, 0.03, 0.2, desk, [-0.2, 1.315, 0.02], m.steelDark, null, false); box('pcNeck', 0.06, 0.16, 0.05, desk, [-0.2, 1.4, 0.06], m.steelDark, null, false); box('pcCase', 0.78, 0.48, 0.06, desk, [-0.2, 1.7, 0.06], m.anthracite, null, false); box('pcKeys', 0.46, 0.025, 0.16, desk, [-0.2, 1.312, -0.26], m.anthracite, null, false); box('pcMouse', 0.07, 0.03, 0.1, desk, [0.18, 1.312, -0.26], m.anthracite, null, false);
+    plane('pcScreen', 0.72, 0.42, desk, [-0.2, 1.7, 0.026], signMat('pcScreen', 'COMPUTER', 'Fähigkeiten · Maschinen · Verkauf', '#123a2a', '#7dffb0', '#c8ffe0'), [0, 0, 0]);
     // outside display under the canopy
     if (!prop('deko_sackstapel', r, -4.2, 5.6, 0)) {
       box('pallet', 1.2, 0.15, 1.0, r, [-4.2, 0.2, 5.6], m.wood);
@@ -161,7 +162,7 @@ export function buildWorldBuildings(scene, gen, lights) {
     colliders.push({ ...aabb(r, 3.5, 5.3, 5.1, 5.42, 1.9), added: true }); // the tool rack on the veranda (0.5.270; added: trees stay where they were)
     colliders.push(aabb(r, -4.85, -3.55, 5.05, 6.15, 1.2));
     { const b = toWorld(r, 2.6, 5.7); interact.push({ id: 'bank', x: b[0], z: b[1], r: 1.5 }); } // the bench on the veranda: rest until morning (0.5.286)
-    const cw = toWorld(r, 3.7, 0.6); // at the computer on the counter (inside, on the customer side)
+    const cw = toWorld(r, 3.9, 0.9); // at the computer on the counter (inside, on the customer side)
     interact.push({ id: 'shop', x: cw[0], z: cw[1], r: 1.7 });
   }
 

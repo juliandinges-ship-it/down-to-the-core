@@ -205,6 +205,6 @@ export function paintSign(text, w = 1024, h = 256, bg = '#1f2328', fg = '#f2a541
   let fs = h * 0.42; ctx.font = `800 ${fs}px Inter, "Segoe UI", Arial, sans-serif`;
   while (ctx.measureText(text).width > w - 110 && fs > 24) { fs -= 4; ctx.font = `800 ${fs}px Inter, "Segoe UI", Arial, sans-serif`; }   // 0.5.184: long names no longer run over the edge
   ctx.fillText(text, w / 2, sub ? h * 0.42 : h / 2);
-  if (sub) { ctx.font = `600 ${h * 0.14}px Inter, Arial, sans-serif`; ctx.fillStyle = subFg; ctx.fillText(sub, w / 2, h * 0.76); }
+  if (sub) { ctx.font = `600 ${h * 0.19}px Inter, Arial, sans-serif`; ctx.fillStyle = subFg; ctx.fillText(sub, w / 2, h * 0.76, w - 60); }
   return c;
 }

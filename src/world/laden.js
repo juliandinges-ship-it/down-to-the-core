@@ -2,7 +2,7 @@
 // Front and inside are two separate parts, so the furnishing can change without touching the building. Coordinates of the shop's root (front
 // looks to +z). Tables, counter, boards and goods for sale stay in buildings.js at their old places.
 import { box, cyl, plane, sphere } from '../render/geo.js';
-import { pbr, canvasTexture } from '../render/materials.js';
+import { pbr, canvasTexture, signLight } from '../render/materials.js';
 import { wbox } from './hallteile.js';
 import { LAYOUT } from './generator.js';
 const HP = Math.PI / 2, T = 1.6; // T: metres per picture of the planks
@@ -17,7 +17,7 @@ const planks = (base, vary, n) => canvas(512, 512, (g) => { for (let i = 0; i < 
   for (let q = 0; q < 26; q++) { g.fillStyle = `rgba(${rnd() > 0.5 ? '255,230,190' : '30,15,5'},${0.03 + rnd() * 0.05})`; g.fillRect(x + rnd() * w, 0, 1 + rnd() * 3, 512); }
   for (let q = 0; q < 2; q++) if (rnd() > 0.5) { g.fillStyle = 'rgba(40,20,8,0.35)'; g.beginPath(); g.ellipse(x + 20 + rnd() * (w - 40), rnd() * 512, 4, 9, 0, 0, 7); g.fill(); }
   g.fillStyle = 'rgba(15,8,3,0.75)'; g.fillRect(x, 0, 3, 512); } });
-const signMat = (name, c, em) => { const t = canvasTexture(name, c), q = pbr(name + 'M', { tex: t, roughness: 0.6 }); q.emissiveTexture = t; q.emissiveColor = new BABYLON.Color3(em, em, em); return q; };
+const signMat = (name, c) => { const t = canvasTexture(name, c); return signLight(pbr(name + 'M', { tex: t, roughness: 0.8 }), t); };
 // once per scene: the world behind the main menu has its own; its materials are gone after „New game“ and nothing would be drawn with them (0.5.311)
 let mats = null, owner = null;
 const P = (scene) => { if (mats && owner === scene) return mats; owner = scene; return (mats = { wall: pbr('shopPlank', { tex: canvasTexture('shopPlankT', planks([146, 116, 86], 40, 5)), roughness: 0.9 }), pale: pbr('shopPale', { tex: canvasTexture('shopPaleT', planks([206, 184, 152], 26, 5)), roughness: 0.9 }), floor: pbr('shopFloor', { tex: canvasTexture('shopFloorT', planks([142, 102, 68], 26, 5)), roughness: 0.65 }), red: pbr('shopRed', { color: '#7e2d22', roughness: 0.8 }), ceil: pbr('shopCeil', { color: '#e9e6de', roughness: 0.9 }) }); };
@@ -34,7 +34,7 @@ export function buildShopFront(scene, r, m) {
   box('shopLintel', 3.6, 0.2, 0.32, r, [0, 2.96, 3.55], p.red); box('shopThreshold', 2.9, 0.06, 0.5, r, [0, 0.17, 3.5], m.steelDark, null, false);
   W(12.4, 2.6, 0.2, [0, 5.0, 3.5]); W(6.6, 0.88, 0.2, [0, 6.74, 3.5]); box('shopCornice', 12.8, 0.22, 0.5, r, [0, 6.32, 3.52], p.red); box('shopCornice', 7.0, 0.22, 0.5, r, [0, 7.2, 3.52], p.red);
   for (const x of [-6.0, -3.2, 3.2, 6.0]) box('shopBracket', 0.16, 0.4, 0.34, r, [x, 6.03, 3.72], p.red); for (const x of [-4.5, 4.5]) box('shopStrut', 0.12, 0.12, 2.6, r, [x, 5.35, 2.45], p.wall, [0.75, 0, 0]);
-  box('shopSignBox', 9.0, 1.5, 0.1, r, [0, 5.0, 3.66], p.red); plane('sign', 8.8, 1.36, r, [0, 5.0, 3.72], signMat('shopSign', canvas(2048, 316, (g, w, h) => { g.fillStyle = '#6e2419'; g.fillRect(0, 0, w, h); g.strokeStyle = '#e0b860'; g.lineWidth = h * 0.035; g.strokeRect(h * 0.06, h * 0.06, w - h * 0.12, h - h * 0.12); g.textAlign = 'center'; g.textBaseline = 'middle'; const F = '"Rockwell", "Courier New", Georgia, serif'; g.fillStyle = '#f3d58a'; g.font = `800 ${h * 0.46}px ${F}`; g.fillText('MINENBEDARF', w / 2, h * 0.41, w * 0.9); g.fillStyle = '#f0e2c0'; g.font = `600 ${h * 0.17}px ${F}`; g.fillText('Werkzeug · Technik · Ausrüstung', w / 2, h * 0.78, w * 0.88); }), 0.45), [0, Math.PI, 0]);
+  box('shopSignBox', 9.0, 1.5, 0.1, r, [0, 5.0, 3.66], p.red); plane('sign', 8.8, 1.36, r, [0, 5.0, 3.72], signMat('shopSign', canvas(2048, 316, (g, w, h) => { g.fillStyle = '#6e2419'; g.fillRect(0, 0, w, h); g.strokeStyle = '#e0b860'; g.lineWidth = h * 0.035; g.strokeRect(h * 0.06, h * 0.06, w - h * 0.12, h - h * 0.12); g.textAlign = 'center'; g.textBaseline = 'middle'; const F = '"Rockwell", "Courier New", Georgia, serif'; g.fillStyle = '#f3d58a'; g.font = `800 ${h * 0.46}px ${F}`; g.fillText('MINENBEDARF', w / 2, h * 0.41, w * 0.9); g.fillStyle = '#f0e2c0'; g.font = `700 ${h * 0.23}px ${F}`; g.fillText('Werkzeug · Technik · Ausrüstung', w / 2, h * 0.79, w * 0.88); })), [0, Math.PI, 0]);
   // veranda
   wbox('shopCanopy', 12.8, 0.1, 3.7, r, [0, 3.2, 5.4], m.corrugated, [0.09, 0, 0], true, T); wbox('shopCeiling', 12.7, 0.04, 3.6, r, [0, 3.13, 5.4], p.wall, [0.09, 0, 0], false, T); /* boards under the metal roof: its ribs flickered right above the start (0.5.273) */ box('shopBeam', 12.6, 0.2, 0.16, r, [0, 2.9, PORCH.rail], p.red);
   for (const x of [-6.0, -3.4, 3.4, 6.0]) { box('shopPost', 0.2, 2.75, 0.2, r, [x, 1.5, PORCH.rail], p.wall); box('shopFoot', 0.34, 0.12, 0.34, r, [x, 0.21, PORCH.rail], p.red, null, false); box('shopRafter', 0.12, 0.16, 3.5, r, [x, 3.06, 5.3], p.wall, [0.09, 0, 0], false); for (const s of [-1, 1]) if (Math.abs(x + s * 0.4) < 6.2) box('shopKnee', 0.7, 0.1, 0.1, r, [x + s * 0.28, 2.6, PORCH.rail], p.red, [0, 0, s * 0.8]); }
@@ -68,9 +68,9 @@ export function buildShopInside(scene, r, m) {
         if (q === 6) for (let h = 0; h < 5; h++) C(0.07, 0.07, 0.62, 0, 0.04 + (h > 2 ? 0.07 : 0), (h % 3 - 1) * 0.08 + (h > 2 ? 0.04 : 0), m.steel, [0, 0, HP], 8); // pipes
       } } }
   // names above the shelves (one picture with three rows)
-  const N = ['WERKZEUG', 'EIMER UND SAUGER', 'SCHUBKARREN'], sg = signMat('shopRows', canvas(640, 270, (g, w) => { g.fillStyle = '#6e2419'; g.fillRect(0, 0, w, 270); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#f4e9d2'; g.font = '800 48px "Rockwell", Georgia, serif'; N.forEach((t, i) => g.fillText(t, w / 2, i * 90 + 47, w * 0.9)); }), 0.5);
+  const N = ['WERKZEUG', 'EIMER UND SAUGER', 'SCHUBKARREN'], sg = signMat('shopRows', canvas(640, 270, (g, w) => { g.fillStyle = '#6e2419'; g.fillRect(0, 0, w, 270); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#f4e9d2'; g.font = '800 48px "Rockwell", Georgia, serif'; N.forEach((t, i) => g.fillText(t, w / 2, i * 90 + 47, w * 0.9)); }));
   for (let i = 0; i < 3; i++) { const x = (i - 1) * 3.8; box('shelfSignBox', 2.7, 0.46, 0.05, r, [x, 3.4, -4.22], sm, null, false); const q = plane('shelfSign', 2.6, 0.366, r, [x, 3.4, -4.18], sg, [0, Math.PI, 0]), uv = q && q.getVerticesData && q.getVerticesData('uv'); if (uv && uv.length) { for (let k = 1; k < uv.length; k += 2) uv[k] = 1 - (i + 1 - uv[k]) / 3; q.setVerticesData('uv', uv); } }
-  const L = []; for (const [x, z] of [[-3.2, -0.6], [-0.2, -0.6], [3.7, -1.6], [3.8, 1.6], [-3.6, 1.9]]) { cyl('shopCord', 0.015, 0.015, 1.0, r, [x, 3.7, z], sm, null, 6, false); cyl('shopShade', 0.1, 0.56, 0.24, r, [x, 3.1, z], p.red, null, 24, false); L.push(cyl('shopBulb', 0.42, 0.42, 0.03, r, [x, 2.99, z], m.lampOn, null, 20, false)); }
+  const L = []; for (const [x, z] of [[-3.2, -0.6], [-0.2, -0.6], [3.7, -1.6], [4.6, 0.9], [-3.6, 1.9]]) { cyl('shopCord', 0.015, 0.015, 1.0, r, [x, 3.7, z], sm, null, 6, false); cyl('shopShade', 0.1, 0.56, 0.24, r, [x, 3.1, z], p.red, null, 24, false); L.push(cyl('shopBulb', 0.42, 0.42, 0.03, r, [x, 2.99, z], m.lampOn, null, 20, false)); }
   return BABYLON.Mesh.MergeMeshes(L, true, true) || L[0];
 }
 

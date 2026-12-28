@@ -15,7 +15,7 @@ check(!at(0, 3.5) && !at(0, 5), 'Tür offen: mitten im Eingang und davor ist fre
 check(at(-3, 3.5) && at(3, 3.5), 'Frontwand links und rechts der Tür ist fest');
 check(at(0, -4.4) && at(-5.9, 0) && at(5.9, 0), 'Rück- und Seitenwände sind fest');
 check(at(-3.2, -0.6) && at(-0.2, -0.6), 'Tische sind fest');
-check(at(3.6, -1.6) && at(3.8, 1.6), 'Podest und Theke sind fest');
+check(at(3.6, -1.6) && at(5.0, 1.6), 'Podest und Theke sind fest'); check(!at(3.0, 1.6) && !at(3.9, 0.9) && !at(3.9, -0.4), 'vor dem Computer und hinter der Tür ist Platz (0.5.321)');
 check(at(0, -3.9), 'Regalwand ist fest (man läuft nicht durch die Regale)');
 check(!at(0, 1) && !at(-3, 1.5) && !at(3.8, 0.8), 'Gang hinter der Tür, links davon und vor der Theke ist frei');
 check(blocked(...W(3.8, 1.6), 1.6) === false, 'oberhalb der Theke (Füße über 1,5 m) nicht mehr fest – nur Seitenkollision bis zur Oberkante');

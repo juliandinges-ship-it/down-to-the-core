@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.321 – Schilder, Tafeln, Uhr und Theke
+- Schilder leuchten tagsüber nicht mehr, nachts bleiben sie lesbar. Einen hellen Schein haben nur noch echte Lampen, nicht mehr weiße Schrift oder Dachkanten vor dem Himmel.
+- Größere und kräftigere Schrift: Preis- und Auftragstafel, Unterzeilen der großen Schilder, Schilder über den Boxen.
+- Uhrzeit, Tag und Tiefe oben rechts sind größer.
+- Die Theke im Laden steht jetzt an der rechten Wand, der Bildschirm zeigt in den Raum.
+
 ### 0.5.320 – Kein Lager mehr, Kohlesäcke im Laden
 - Bauteile werden direkt beim Aufstellen bezahlt und beim Abbauen (X) sofort zum vollen Preis verkauft. Ein Lager gibt es nicht mehr. Bei Teilen mit steigendem Preis zählt der Preis des zuletzt gekauften Stücks. Verbaute Barren kommen als Geld zurück.
 - Alte Spielstände: Was im Lager lag, wird einmalig zum vollen Preis ausgezahlt. Gekaufte Kohle steht als Säcke vor dem Laden.

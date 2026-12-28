@@ -30,5 +30,9 @@ with S() as s:
     r = s.js("() => { const d = window.__dttc; d.camera.mode = 'tp'; T.frame(5); d.act({ type: 'buyCoal' }); T.frame(30); return d.game.held() && d.game.held().id; }"); check(r == 'kohlesack', 'dritte Person mit Sack'); s.shot('k_sack_tp')
     r = s.js("() => { const d = window.__dttc; d.camera.mode = 'fp'; d.openShop(); T.frame(3); T.tap('Digit3'); T.frame(3); return [...document.querySelectorAll('.scard .nm')].map((e) => e.textContent); }")
     check(len(r) >= 3, f'Reiter Maschinen: {r}'); s.shot('k_maschinen')
+    # 0.5.321: Theke an der rechten Wand, Computer mit E
+    r = s.js("""async () => { const d = window.__dttc; d.ui.close(); document.querySelector('.clickplay')?.click(); T.frame(20); d.state.minute = 720; const L = (await import(new URL('src/world/generator.js', location.href).href)).LAYOUT.shop, c = Math.cos(L.rot), si = Math.sin(L.rot), at = (x, z) => [L.x + x * c + z * si, L.z - x * si + z * c], P = at(3.5, 1.1), Q = at(5, 1.1);
+      d.ctrl.setPos(P[0], d.grid.heightAt(L.x, L.z) + 0.3, P[1]); T.frame(10); d.camera.yaw = Math.atan2(Q[0] - P[0], Q[1] - P[1]); d.camera.pitch = 0.05; T.frame(30); const p = T.prompt(); return p; }"""); s.shot('k_computer')
+    n = s.js("() => { const d = window.__dttc; T.tap('KeyE'); T.frame(5); return d.ui.isOpen() && document.querySelectorAll('.shoptabs button').length; }"); check(n == 5, f'Computer mit E geöffnet ({r}, {n} Reiter)')
     e = [l for l in s.logs if 'PAGEERROR' in l or l.startswith('error')]; check(not [l for l in e if 'accounts.google' not in l], 'keine Fehlermeldung ' + ' | '.join(e[:3]))
 print('alles bestanden' if not bad else '%d fehlgeschlagen' % len(bad)); sys.exit(1 if bad else 0)
