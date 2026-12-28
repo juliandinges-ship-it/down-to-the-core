@@ -16,6 +16,6 @@ check(!g.dispatch({ type: 'sellTool', id: 'gartenschaufel' }).ok && !g.dispatch(
 s.minute = 180; check(g.dispatch({ type: 'sellTool', id: 'gartenschaufel' }).reason === 'closed', 'nachts ist zu'); s.minute = 720;
 // Schubkarre
 check(g.dispatch({ type: 'buyContainer', id: 'schubkarre', deliver: { x: 29.6, y: null, z: 17, yaw: 0 } }).ok, 'Schubkarre gekauft'); const c = s.conts.find((q) => q.id === 'schubkarre'); check(c.where === 'world' && c.x === 29.6 && s.held === null, 'sie steht vor dem Laden, auch mit freien Händen');
-c.load = { erde: 5 }; check(g.dispatch({ type: 'sellCont', uid: c.uid }).reason === 'notEmpty', 'voll nimmt sie der Laden nicht'); c.load = {}; m = s.money; check(g.dispatch({ type: 'sellCont', uid: c.uid }).ok && s.money === m + 70 && !s.containers.includes('schubkarre'), 'leer: 70 € zurück, danach wieder kaufbar');
+c.load = { erde: 5 }; check(g.dispatch({ type: 'sellCont', uid: c.uid }).reason === 'notEmpty', 'voll nimmt sie der Laden nicht'); c.load = {}; m = s.money; check(g.dispatch({ type: 'sellCont', uid: c.uid }).ok && s.money === m + 40 && !s.containers.includes('schubkarre'), 'leer: 40 € zurück, danach wieder kaufbar');
 g.dispatch({ type: 'buyContainer', id: 'eimer_klein' }); const e = s.conts.find((q) => q.id === 'eimer_klein'); check(e.where === 'hand' && g.dispatch({ type: 'sellCont', uid: e.uid }).ok && s.held === null && !s.slots.some((q) => q && q.c === e.uid), 'Eimer aus der Hand verkauft');
 done();

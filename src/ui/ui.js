@@ -197,7 +197,7 @@ export class UI {
   }
   // 0.5.185: the bar is rewritten only when its text changed (it used to be rebuilt, icons included, every frame)
   buildbar(html) { const e = $('#buildbar', this.hud); e.classList.toggle('hidden', !html); if (html && html !== this._bbHtml) { e.innerHTML = html; this._bbHtml = html; } else if (!html) this._bbHtml = null; }
-  tutorial(text, head = '') { const e = $('#tutorial', this.hud); e.classList.toggle('hidden', !text); const k = head + '|' + text; if (!text || this.goalKey === k) return; this.goalKey = k; e.textContent = ''; if (head) e.appendChild(h('b', 'ghead', head)); e.appendChild(h('span', '', text)); }
+  tutorial(text, head = '', prog = null) { const e = $('#tutorial', this.hud); e.classList.toggle('hidden', !text); const k = head + '|' + text + (prog ? '|' + prog.text : ''); if (!text || this.goalKey === k) return; this.goalKey = k; e.textContent = ''; if (head) e.appendChild(h('b', 'ghead', head)); e.appendChild(h('span', '', text)); if (prog) { e.appendChild(h('div', 'gprog', prog.text)); const b = h('div', 'gbar'), i = h('i'); i.style.width = Math.round(prog.part * 100) + '%'; b.appendChild(i); e.appendChild(b); } }
   fps(v, show) { const e = $('#fps', this.hud); e.classList.toggle('hidden', !show); if (show) e.textContent = v; }
 
   // result of the performance test
@@ -663,8 +663,8 @@ export class UI {
         row(de ? 'Neigung' : 'Slope', SLOPES.map(([v, n]) => [n, () => set({ slope: v }), Math.abs((p.slope || 0) - v) < 0.01]));
         row(`${de ? 'Richtung drehen' : 'Turn heading'}: ${Math.round(((p.yaw * 180 / Math.PI) % 360 + 360) % 360)}°`, [['◀ 15°', () => set({ yaw: p.yaw - Math.PI / 12 }), false], ['15° ▶', () => set({ yaw: p.yaw + Math.PI / 12 }), false]]);
       } else b.appendChild(h('p', 'hint', de ? 'Neigung und Richtung sind nach dem Start fest.' : 'Slope and heading are fixed once it has started.'));
-      row(de ? 'Förderband dahinter legen (30 €/m)' : 'Lay belt behind it (30 €/m)', [[de ? 'Ja' : 'Yes', () => set({ band: true }), !!p.band], [de ? 'Nein' : 'No', () => set({ band: false }), !p.band]]);
-      const left = Math.max(0, p.len - (p.u || 0)), belt = p.band ? Math.max(0, Math.ceil(left / 2) * 2 * 30 - (game.s.items.band || 0) * 30) : 0;
+      row(de ? 'Förderband dahinter legen (40 €/m)' : 'Lay belt behind it (40 €/m)', [[de ? 'Ja' : 'Yes', () => set({ band: true }), !!p.band], [de ? 'Nein' : 'No', () => set({ band: false }), !p.band]]);
+      const left = Math.max(0, p.len - (p.u || 0)), belt = p.band ? Math.max(0, Math.ceil(left / 2) * 2 * 40 - (game.s.items.band || 0) * 40) : 0;
       b.appendChild(h('p', 'hint', `${de ? 'Geschätzte Kosten bis zum Ende' : 'Estimated cost to the end'}: ${Math.round(belt).toLocaleString(de ? 'de-DE' : 'en-US')} € · ${de ? 'Strom: 30 kW am Startpunkt' : 'Power: 30 kW at the start point'}`));
       const btns = h('div', 'menubtns');
       const go = h('button', 'buy big', p.on ? t('bgStop') : t('bgStart')); go.onclick = () => { game.dispatch({ type: 'baggerToggle', index: idx }); this.refresh(); };

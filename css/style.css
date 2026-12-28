@@ -24,6 +24,7 @@ button { font-family: var(--font); }
 .cp-bar { position: relative; width: 230px; height: 7px; margin: 3px 0 0 auto; border-radius: 4px; background: #0007; border: 1px solid #fff2; overflow: hidden; }
 .cp-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #c9a15a, #e0743a, #ff3b1f); }
 .cp-bar b { position: absolute; top: 0; bottom: 0; width: 1px; background: #fff4; }
+#tutorial .gprog { margin-top: 6px; font-weight: 600; } #tutorial .gbar { height: 5px; margin-top: 4px; border-radius: 3px; background: #ffffff22; overflow: hidden; } #tutorial .gbar i { display: block; height: 100%; background: var(--acc); }
 #tutorial .ghead { display: block; color: var(--acc); font-size: 12px; margin-bottom: 2px; }
 #tutorial { position: absolute; left: 22px; top: 76px; max-width: 340px; background: var(--bg); border-left: 3px solid var(--acc); padding: 10px 14px; font-size: 13.5px; line-height: 1.4; border-radius: 0 8px 8px 0; }
 .crosshair { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; transform: translate(-50%, -50%); }

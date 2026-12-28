@@ -70,7 +70,7 @@ async def main():
         await pg.keyboard.press('e'); await pg.wait_for_timeout(400)
         out['spaten_stufe'] = await pg.evaluate(f"() => ({st}.toolUp || {{}}).spaten || 0")
         print(json.dumps(out, ensure_ascii=False, indent=1))
-        ok = (out['karte_spaten'] and 'Spaten' in out['karte_spaten'] and '240' in out['karte_spaten']
+        ok = (out['karte_spaten'] and 'Spaten' in out['karte_spaten'] and '150' in out['karte_spaten']
               and out['spaten_gekauft'][0]
               and out['karte_nach_kauf'] and 'im Besitz: 1' in out['karte_nach_kauf']
               and out['steckbrief'] and out['steckbrief'][0] == 'Spaten' and out['steckbrief'][1] >= 11 and len(out['computer']) == 4 and not out['tuer']

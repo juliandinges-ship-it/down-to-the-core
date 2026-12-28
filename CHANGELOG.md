@@ -27,6 +27,13 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.315 – Leichterer Spielanfang: Preise, Ziele mit Fortschritt, Lore vor Band
+- Günstiger: große Schaufel 60 € (vorher 90), Garten-Schubkarre 80 € (140), Spaten 150 € (240), Spitzhacke 280 € (420), Lore 250 € (800). Die sechs Grundfähigkeiten kosten bis Stufe 5 die Hälfte
+- Teurer: Förderband 40 €/m (30), Gleis 25 €/m (20). Die geschenkten 5 m Band gibt es nicht mehr
+- Neue Ziele: Spitzhacke und Lore kommen vor dem Förderband. Ziele mit Menge, Tiefe, Strecke oder Sparbetrag zeigen den Stand, zum Beispiel „320 von 500 kg“ mit Balken
+- Abends um 23 Uhr und beim Schließen um Mitternacht kommt ein Hinweis, dass der Laden zu ist und dass man die Nacht auf der Bank davor überspringen kann
+- Gehen 25 % schneller (4,0 m/s statt 3,2), auch mit der Schubkarre; ein voller Eimer in der Hand bremst nur noch 5 % statt 10 %
+
 ### 0.5.314 – Laufrichtung von Förderbändern umdrehen
 - Im Baumodus auf ein Förderband schauen: Pfeile zeigen auf der ganzen Strecke, wohin sie läuft (grün: Ende angeschlossen, orange: Ende offen)
 - R dreht die Laufrichtung um, ohne etwas abzubauen. Es dreht die Strecke bis zur nächsten Maschine oder Abzweigung. Material auf dem Band bleibt liegen und fährt zurück. Geht auch bei Steilbändern

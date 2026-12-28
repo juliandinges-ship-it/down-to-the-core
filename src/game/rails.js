@@ -302,7 +302,7 @@ export class Rails {
       v.load[m] = Math.round((v.load[m] - part) * 1000) / 1000;
       if (v.load[m] <= 0.001) delete v.load[m];
     }
-    if (T.fed) T.fed();
+    if (T.fed) T.fed(amt);
     return amt;
   }
 

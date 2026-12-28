@@ -481,7 +481,7 @@ async function buildGame(state) {
     if (ev.type === 'fundSold') { ui.toast(`${t('fundSold')}: ${ev.n} → ${eur(ev.sum)}`, 'good'); sfx.coins(); }
     if (ev.type === 'ach') { ui.toast(`🏆 ${t('achDone')}: ${ev.ach.name[settings.lang === 'en' ? 'en' : 'de']}${ev.ach.money ? ' · +' + eur(ev.ach.money) : ''}${ev.ach.shards ? ' · +' + ev.ach.shards + ' ' + t('shards') : ''}`, 'good'); sfx.achievement(); }
     if (ev.type === 'goal' && ev.next && ev.next.id === 'belt') wantTip('erstesband');
-    if (ev.type === 'goal') { ui.toast(`✓ ${t('goalDone')}${ev.goal.reward ? ' · +' + eur(ev.goal.reward) : ''}${ev.goal.gift ? ' · ' + t('giftBelt').replace('{n}', ev.goal.gift.band) : ''}`, 'good'); sfx.coins(); }
+    if (ev.type === 'goal') { ui.toast(`✓ ${t('goalDone')}${ev.goal.reward ? ' · +' + eur(ev.goal.reward) : ''}`, 'good'); sfx.coins(); }
   });
   const builder = new Builder(scene, grid, game, colliders); builder.sunOn = () => sun.shadowEnabled !== false;
   builder.onTrackChange = () => nature.grassDirty && nature.grassDirty(); // no grass through new ballast, grass back after removing track
@@ -499,7 +499,7 @@ async function buildGame(state) {
     for (const p of game.s.placed) {
       if (p.t === 'trichter' && !p.rl) { if (!p.load) p.load = {}; T.push({ x: p.x, y: p.y, z: p.z, r: 1.7, load: p.load, cap: LOGI.hopperCap }); }
     }
-    for (const q of game.pits) T.push({ x: q.x, y: q.y, z: q.z, r: LAYOUT.sellPit.half + 2.4, load: q.load, cap: LOGI.pitCap });
+    for (const q of game.pits) T.push({ x: q.x, y: q.y, z: q.z, r: LAYOUT.sellPit.half + 2.4, load: q.load, cap: LOGI.pitCap, fed: (kg) => { const q = game.s.stats; q.cartKg = (q.cartKg || 0) + kg; } });
     for (const o of builder.lifts()) {
       const L = o.lift; if (!L.p.load) L.p.load = {};
       if (L.target !== null) continue;
@@ -779,6 +779,14 @@ async function buildGame(state) {
     game.tbmTick(h); game.raeumerTick(h); game.baggerTick(h); game.sradTick(h); rails.tick(h); builder.tickEimer(h, null, 0, state.stamina); tickCages(state.shafts, h, state.conts); builder.tickLifts(h, ctrl);
     game.hazardTick(h, ctrl.x, ctrl.y, ctrl.z, 0); achT += h; if (achT >= 1) { achT = 0; game.achCheck(); }
   };
+  // how far the current goal is: “320 von 500 kg” (0.5.315)
+  const goalProg = ([have, need, unit]) => { const de = isDe(), v = Math.min(need, Math.max(0, have)), f = (x) => (unit === 'm' && need < 100 ? Math.floor(x * 10) / 10 : Math.floor(x)).toLocaleString(de ? 'de-DE' : 'en-US'); return { text: `${f(v)} ${de ? 'von' : 'of'} ${f(need)} ${unit}`, part: v / need }; };
+  // the shop closes at midnight: say so an hour before (75 s) and when it is shut, and how to skip the night
+  let noted = '';
+  const shopNote = () => {
+    const h = state.minute / 60, k = h >= 23 ? 'a' : h < 4 ? 'b' : '', key = k + (k === 'a' ? state.day : state.day - 1); if (!k || rest || key === noted || ui.isOpen()) return;
+    noted = key; ui.toast(t(k === 'a' ? 'shopSoon' : 'shopShut'), '', 10000);
+  };
   const openRest = () => { if (!canRest(state.minute) || rest) return; rest = new Rest(state); input.unlock(); ui.openRest(rest, () => { rest = null; relockAfterClose(); }); };
 
   engine.runRenderLoop(() => {
@@ -877,8 +885,8 @@ async function buildGame(state) {
     else if (ctrl.crouch && ctrl.canStand()) ctrl.crouch = false;
     camera.eyeTarget = ctrl.crouch ? 1.05 : 1.62;
     const sprint = playing && moving && !ctrl.crouch && input.down('sprint') && s.stamina > 1 && f >= 0 && game.canRun();
-    // calm worker pace: walk 1.6 m/s, Shift = jog 4.0 m/s; wheelbarrow ~1.3 m/s (no jogging)
-    let speed = (rig.skinned ? (sprint && !game.holdingBarrow() ? 4.0 : 1.6) : (sprint && !game.holdingBarrow() ? 6.2 : 3.2)) * game.speedMul() * (game.holdingBarrow() ? game.barrowSpeed() * (rig.skinned ? 0.94 : 1) : 1);
+    // walk 4.0 m/s (0.5.315, before 3.2), Shift = run 6.2; wheelbarrow slower, no running. The first pair is for the unused skinned figure
+    let speed = (rig.skinned ? (sprint && !game.holdingBarrow() ? 4.0 : 2.0) : (sprint && !game.holdingBarrow() ? 6.2 : 4.0)) * game.speedMul() * (game.holdingBarrow() ? game.barrowSpeed() * (rig.skinned ? 0.94 : 1) : 1);
     if (s.stamina <= 0.5 && !sprint) speed *= 0.85;
     speed *= game.loadSlow() * (lastHz ? lastHz.slow : 1);
     if (ctrl.crouch) speed = Math.min(speed, 1.6 * game.speedMul());
@@ -1547,7 +1555,8 @@ async function buildGame(state) {
       ui.stopLines(stopWatch.active(state.placed).map(stopText));
       ui.updateHUD({ name: s.name, money: s.money, minute: s.minute, day: s.day, depth, region: tn(regionAt(depth).name) + (lastHz && lastHz.inWater > 0 ? ` · ${t('water')}` : '') + (lastHz && lastHz.gasZone ? ` · ${t('air')} ${Math.round(lastHz.air * 100)} %` : '') + (lastHz && lastHz.hotZone ? ` · ${Math.round(lastHz.temp)} °C` : ''), tool, container: cont, carried, capacity: tgCap, stamina: s.stamina, maxStamina: game.maxStamina(), health: s.health, slots: s.slots.map((_, i) => slotView(s, i)), maxDepth: s.stats.maxDepth || 0 });
       { const g = game.goal(); const gi = s.goal + 1;
-        ui.tutorial(settings.tutorial ? (g ? tn(g.text) : t('goalsAllDone')) : null, g ? `${t('goal')} ${gi}/${GOALS.length}${g.reward ? ` · ${t('reward')} ${g.reward.toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE')} €` : ''}` : ''); }
+        ui.tutorial(settings.tutorial ? (g ? tn(g.text) : t('goalsAllDone')) : null, g ? `${t('goal')} ${gi}/${GOALS.length}${g.reward ? ` · ${t('reward')} ${g.reward.toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE')} €` : ''}` : '', g && g.prog ? goalProg(g.prog(s)) : null);
+        shopNote(); }
     }
     if (B.halle) B.halle.update(dt, game, ctrl.x, ctrl.z, settings.lang);
     scaleT -= dt;

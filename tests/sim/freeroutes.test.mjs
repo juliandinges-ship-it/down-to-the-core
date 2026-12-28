@@ -23,9 +23,9 @@ const x0 = 20, z0 = 20;
 sel('band'); aimAt(x0, z0, x0, z0 - 1); click();
 aimAt(x0, z0 + 7.3, x0, z0 + 3);
 check(B.valid && Math.abs(B.routeLen - 7.3) < 0.15, 'Band: Länge frei (' + B.routeLen + ' m)');
-check(Math.abs(B.routeCost - B.routeLen * 30) < 1, 'Preis nach Metern: ' + B.routeCost + ' € (30 €/m)');
+check(Math.abs(B.routeCost - B.routeLen * 40) < 1, 'Preis nach Metern: ' + B.routeCost + ' € (40 €/m)');
 const m0 = s.money; click();
-check(belts().length >= 1 && Math.abs(m0 - s.money - B.routeLen * 30) < 6, 'gebaut und bezahlt (' + belts().length + ' Stück, ' + (m0 - s.money) + ' €)');
+check(belts().length >= 1 && Math.abs(m0 - s.money - B.routeLen * 40) < 6, 'gebaut und bezahlt (' + belts().length + ' Stück, ' + (m0 - s.money) + ' €)');
 // route goes on from the end: next click builds the next leg with a bend
 check(B.route && B.route.S, 'Strecke bleibt aktiv, nächster Klick geht am Ende weiter');
 aimAt(x0 + 6, z0 + 11, x0, z0 + 7); click();
@@ -111,7 +111,7 @@ check(Math.abs((s.items.gleis || 0) - stock - metres) < 0.1 * nT + 0.05, 'Shift+
 s.money = 1000; const b0 = s.items.band || 0;
 game.isOpen = () => true;
 game.dispatch({ type: 'buyItem', id: 'band' });
-check(Math.abs(s.items.band - b0 - 10) < 0.01 && s.money === 700, 'Laden: 10 m Band für 300 €');
+check(Math.abs(s.items.band - b0 - 10) < 0.01 && s.money === 600, 'Laden: 10 m Band für 400 €');
 
 // ---- old save: pieces become metres, old pieces keep working
 const old = newState(5); delete old.metres; old.items.band = 3; old.items.gleis = 4; old.items.gleis_kurve = 1;

@@ -35,11 +35,11 @@ check(seen >= 5, 'vom Gang vor den Tischen sieht man mindestens 5 Waren (' + see
 // Info-Karte
 const game = { s: { tools: ['haende'], containers: ['haende'], items: {}, gear: [], money: 100 } };
 const a = wareInfo(game, { kind: 'tool', id: 'spaten' });
-check(a.price === 240 && !a.owned && a.shop && /kg/.test(a.eff), 'Spaten: Preis 240 €, nicht gekauft, Effekt mit kg');
+check(a.price === 150 && !a.owned && a.shop && /kg/.test(a.eff), 'Spaten: Preis 150 €, nicht gekauft, Effekt mit kg');
 game.s.tools.push('spaten');
 check(!wareInfo(game, { kind: 'tool', id: 'spaten' }).owned && wareInfo(game, { kind: 'tool', id: 'spaten' }).have === 1, 'nach dem Kauf: zeigt „im Besitz: 1“, weiter kaufbar');
 const sb = wareInfo(game, { kind: 'container', id: 'schubkarre' });
-check(sb.price === 140 && /50/.test(sb.eff), 'Schubkarre: 140 €, fasst 50 kg');
+check(sb.price === 80 && /50/.test(sb.eff), 'Schubkarre: 80 €, fasst 50 kg');
 
 // Fähigkeiten, Ausrüstung, Werkbank
 const g2 = { s: { tools: ['haende', 'spaten'], tool: 'spaten', containers: ['haende'], items: {}, gear: [], skills: {}, toolUp: {}, money: 1000 } };
