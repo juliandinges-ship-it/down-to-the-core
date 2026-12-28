@@ -27,6 +27,9 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.317 – Lore günstiger
+- Lore 200 € statt 250 €: Damit ist sie ab 14 m Strecke billiger als ein Förderband
+
 ### 0.5.316 – Steine in der Erde, feste Erde ab 0,5 m
 - Beim Graben in der Erde bleiben Steine liegen, 0,1 bis 1,2 kg schwer und je nach Gewicht unterschiedlich groß. Draufschauen und E: Alle Steine an dieser Stelle kommen in Eimer, Schubkarre oder Hände. Verkauft werden sie nach Kilo wie die Erde
 - Feldstein bringt 1,00 €/kg (vorher 0,90), das gilt auch für die Steine. Ab 0,5 m Tiefe liegen mehr davon in der Erde

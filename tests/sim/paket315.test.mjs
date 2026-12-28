@@ -6,8 +6,8 @@ import { TOOLS, CONTAINERS, PLACEABLES, SKILLS, GOALS, skillPrice, trackMetres }
 import { Rails } from '../../src/game/rails.js';
 const P = (L, id) => L.find((q) => q.id === id).price;
 check(P(TOOLS, 'schaufel') === 60 && P(TOOLS, 'spaten') === 150 && P(TOOLS, 'spitzhacke') === 280 && P(CONTAINERS, 'schubkarre') === 80, 'Werkzeuge und Schubkarre günstiger');
-check(P(PLACEABLES, 'lore') === 250 && P(PLACEABLES, 'gleis') === 25 && P(PLACEABLES, 'band') === 40 && P(PLACEABLES, 'steilband') > 40, 'Lore 250 €, Gleis 25 €/m, Band 40 €/m');
-const way = (m) => [250 + 25 * m, 40 * m]; check(way(20)[0] < way(20)[1] && way(10)[0] > way(10)[1], 'ab rund 17 m ist die Lore billiger als das Band');
+check(P(PLACEABLES, 'lore') === 200 && P(PLACEABLES, 'gleis') === 25 && P(PLACEABLES, 'band') === 40 && P(PLACEABLES, 'steilband') > 40, 'Lore 200 €, Gleis 25 €/m, Band 40 €/m');
+const way = (m) => [200 + 25 * m, 40 * m]; check(way(14)[0] < way(14)[1] && way(13)[0] > way(13)[1], 'ab 14 m ist die Lore billiger als das Band');
 const k = SKILLS.find((q) => q.id === 'kraft'); check(skillPrice(k, 0) === 2.5 && skillPrice(k, 4) === Math.round(5 * 1.8 ** 4 * 50) / 100 && skillPrice(k, 5) === Math.round(5 * 1.8 ** 5 * 100) / 100, 'Fähigkeiten bis Stufe 5 zum halben Preis, danach wie bisher');
 check(SKILLS.filter((q) => q.easy).length === 6 && skillPrice(SKILLS.find((q) => q.id === 'technik'), 0) === 2000, 'nur die sechs Grundfähigkeiten');
 const s = newState(1), g = new Game(s, { insideProperty: () => true, materialAt: () => 'erde', depthAt: () => 1 }), G = (id) => GOALS.find((q) => q.id === id);
