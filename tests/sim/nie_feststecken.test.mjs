@@ -38,8 +38,8 @@ for (const [depth, R] of [[2.5, 0.55], [4.5, 0.55], [2.5, 0.8], [4, 0.8], [5, 1.
   const r = g.dispatch({ type: 'place', item: 'leiter', x: 0, y: 0, z: 0, yaw: 0, n: 2 }); check(r.ok && r.p.n === 2 && s.items.leiter === 3, 'zwei Teile auf einmal: 2 Leitern aus dem Lager');
   check(g.dispatch({ type: 'ladderUp', index: 0 }).ok && r.p.n === 3 && s.items.leiter === 2, 'verlängern kostet eine Leiter');
   check(ladderDims(r.p).H === 9 && ladderColliders(r.p).length === 9, '9 m hoch, überall fest');
-  check(!g.dispatch({ type: 'place', item: 'leiter', x: 5, y: 0, z: 0, yaw: 0, n: 3 }).ok && s.items.leiter === 2, 'mehr als im Lager geht nicht');
-  g.dispatch({ type: 'unplace', index: 0 }); check(s.items.leiter === 5 && !s.placed.length, 'abbauen gibt alle Teile zurück');
+  s.money = 0; check(!g.dispatch({ type: 'place', item: 'leiter', x: 5, y: 0, z: 0, yaw: 0, n: 3 }).ok && s.items.leiter === 2, 'ohne Geld nicht mehr als im Lager');
+  g.dispatch({ type: 'unplace', index: 0 }); check(s.money === 36 && !s.placed.length, 'abbauen zahlt alle drei Teile aus');
   const one = g.dispatch({ type: 'place', item: 'leiter', x: 0, y: 0, z: 0, yaw: 0 }); check(one.p.n === undefined && unitsOf(one.p) === 1, 'einfache Leiter bleibt wie in alten Spielständen'); 
   s.items.leiter = 50; g.dispatch({ type: 'ladderUp', index: 0, k: 40 }); check(one.p.n === 12 && s.items.leiter === 39 && !g.dispatch({ type: 'ladderUp', index: 0 }).ok, 'höchstens 12 Teile'); }
 { const { ladderInView } = await import('../../src/game/leiter.js'), P = [{ t: 'leiter', x: 0, y: 0, z: 0, yaw: 0 }], ray = (dx) => ({ o: { x: 0, y: 1.6, z: -2 }, d: { x: dx, y: 0, z: Math.sqrt(1 - dx * dx) }, len: 6 });

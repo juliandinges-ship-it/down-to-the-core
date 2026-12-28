@@ -15,7 +15,7 @@ import { makeMotes } from './render/staub.js';
 import { loadHands } from './render/hand.js';
 import { loadModelLibrary } from './render/library.js';
 import { Logistics, loadSum, LOGI, RAEUMER, BECHER_PICK, ports, capOf, SMELT, BARS } from './game/logistics.js';
-import { POWER, sunAt, sunAngle, BATT, isBatt, chargeOf, nextCharge } from './game/power.js';
+import { POWER, sunAt, sunAngle, BATT, isBatt, chargeOf } from './game/power.js';
 import { makeNightSky } from './render/nacht.js';
 import { updateMachineSounds, liftLoudness } from './core/maschinenton.js';
 import { VERSION, BUILD_TIME } from './version.js';
@@ -50,7 +50,7 @@ import { loadBest, saveBest } from './core/bestzeiten.js';
 import { TIMES_POS } from './render/zeittafel.js';
 import { carve, pitDepth, isSrad, liftSpot, liftEnds, liftPath, safeSpot } from './game/srad.js';
 import { migrateLocal, listSlots, loadSlot, saveSlot, restoreCopy, keepSaves, deleteSlot, exportSlot, importFile, lastSlot, SLOTS } from './core/storage.js';
-import { itemPrice, COAL_SACK, TOOLS, MATERIALS, PLACEABLES, CONTAINERS, GOALS, regionAt, REGIONS, LOOSE, toolScoops } from './data/catalog.js';
+import { itemPrice, TOOLS, MATERIALS, PLACEABLES, CONTAINERS, GOALS, regionAt, REGIONS, LOOSE, toolScoops } from './data/catalog.js';
 import { Builder } from './game/building.js';
 import { Rails, railLoad, capOfCart, trackFloors } from './game/rails.js';
 import { BARROW } from './render/models.js';
@@ -579,6 +579,7 @@ async function buildGame(state) {
   if (state.beltNews) { delete state.beltNews; setTimeout(() => ui.toast(t('beltNews'), 'bad', 14000), 3500); } // 0.5.318
   if (state.beltRefund) { const R = state.beltRefund; delete state.beltRefund; setTimeout(() => ui.toast(t('beltRefund').replace('{m}', R.m).replace('{e}', eur(R.money)), 'good'), 3500); } // 0.5.231
   if (siteMoved) setTimeout(() => ui.toast(t('siteMoved') + (siteMoved.n ? ' ' + t('siteBack').replace('{n}', siteMoved.n) : ''), 'good', 12000), 2500); // 0.5.289
+  if (state.stockOut) { const R = state.stockOut; delete state.stockOut; setTimeout(() => ui.toast(`${t('stockOut').replace('{eur}', eur(R.money))}${R.sacks ? ' ' + t('stockSacks').replace('{n}', R.sacks) : ''}`, 'good', 12000), 3000); } // 0.5.320
   if (state.stationRefund) { const R = state.stationRefund; delete state.stationRefund; setTimeout(() => ui.toast(t('stationRefund').replace('{n}', R.n).replace('{eur}', eur(R.money)), 'good'), 3000); }
   contViews.update();
   // people lift on the excavator's conveyor tower: up when you stand in the pit, otherwise down
@@ -617,7 +618,7 @@ async function buildGame(state) {
     if (ev.type === 'autoSold') { autoSoldAcc += ev.total; }
     if (ev.type === 'hopperFull') { ui.toast(ev.t === 'lager' ? t('siloFull') : ev.shut ? t('hopperFullShut') : t('hopperFull'), 'bad'); }
     if (ev.type === 'refueled') { ui.toast(`${t('refuel')}: +${fmtKg(ev.kg)} → ${fmtKg(ev.fuel)}`, 'good'); sfx.click(); }
-    if (ev.type === 'unplaced') { builder.onUnplaced(ev.index); if (ev.falls && ev.falls.length) heapViews.fall(ev.p, ev.falls); const nm = tn(PLACEABLES.find((x) => x.id === ev.p.t).name); ui.toast(ev.auto ? `${nm} ${t('returned')}` : `${t('pickedUp')}: ${nm}`, ev.auto ? '' : 'good'); }
+    if (ev.type === 'unplaced') { builder.onUnplaced(ev.index); if (ev.falls && ev.falls.length) heapViews.fall(ev.p, ev.falls); const nm = tn(PLACEABLES.find((x) => x.id === ev.item).name); if (!ev.quiet) ui.toast(`${nm} ${t(ev.auto ? 'returned' : 'pickedUp')}: +${eur(ev.money)}`, ev.auto ? '' : 'good'); }
     if (ev.type === 'container') { const c = CONTAINERS.find((x) => x.id === ev.id); ui.toast(`${t('containerNow')}: ${tn(c.name)}`); }
   });
   const act = (cmd) => {
@@ -628,7 +629,8 @@ async function buildGame(state) {
       const r = game.dispatch(cmd);
       if (r.ok && before) { const c = CONTAINERS.find((x) => x.id === (r.swapped || cmd.id)); ui.toast(`${tn(c.name)} ${t(r.belt ? 'onBelt' : 'delivered')}`, 'good'); }
     } else if (cmd.type === 'buyTool') { const r = game.dispatch(cmd); if (r.ok && r.chest) ui.toast(`${toolName(cmd.id)}: ${t(r.twin ? 'chestTwin' : 'chestNew')}`, 'good'); }
-    else if (cmd.type === 'buyCoal') { const r = game.dispatch(cmd); if (r.ok) ui.toast(t('coalWhere').replace('{kg}', fmtKg(game.s.coalKg)), 'good', 6000); }
+    else if (cmd.type === 'buyCoal') { const D = LAYOUT.shopDoor, n = state.conts.filter((c) => c.where === 'world').length, r = game.dispatch({ ...cmd, deliver: { x: D.x - 3.6, y: null, z: D.z + 2.2 + (n % 4) * 0.7, yaw: 0 } }); if (r.ok) ui.toast(t(r.where === 'hand' ? 'sack_hand' : r.where === 'barrow' ? 'sack_barrow' : 'sack_world'), 'good', 6000); }
+    else if (cmd.type === 'pickPart') { ui.close(); builder.select(cmd.id); return; }
     else if (cmd.type === 'sell') game.dispatch({ ...cmd, near: scaleNear() });
     else game.dispatch(cmd);
     ui.refresh();
@@ -1060,15 +1062,15 @@ async function buildGame(state) {
       if (playing && input.hitAction('pickup') && builder.hoverIndex >= 0) {
         // Shift+X: the whole line (all connected track pieces / belts)
         const idx = input.down('sprint') ? builder.lineOf(builder.hoverIndex) : [builder.hoverIndex];
-        let n = 0; for (const i of idx.sort((a, b) => b - a)) if (game.dispatch({ type: 'unplace', index: i }).ok) n++;
-        if (idx.length > 1) ui.toast(`${n} ${t('routeRemoved')}`, 'good');
+        let n = 0, sum = 0; for (const i of idx.sort((a, b) => b - a)) { const r = game.dispatch({ type: 'unplace', index: i, quiet: idx.length > 1 }); if (r.ok) { n++; sum += r.money; } }
+        if (idx.length > 1) ui.toast(`${n} ${t('routeRemoved')}: +${eur(sum)}`, 'good');
       }
       // compact bar: group tabs (number keys), the piece in hand, the other pieces of its group
       const grps = builder.groups(), cur = grps.find((g) => it && g.items.includes(it.id));
       const tabs = grps.map((g, i) => `<span class="btab ${g === cur ? 'on' : ''}"><b>${i + 1}</b> ${t('grp_' + g.id)}</span>`).join('');
-      const stockTxt = (id) => { const n = s.items[id] || 0, pl = PLACEABLES.find((x) => x.id === id); return pl && pl.unit === 'm' ? `${n.toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 1 })} m` : n; };
-      const others = cur ? cur.items.filter((id) => id !== it.id).map((id) => `<span class="bmini${(s.items[id] || 0) > 0 ? '' : ' off'}" title="${tn(PLACEABLES.find((x) => x.id === id).name)}">${icon(id)}<b>${(s.items[id] || 0) > 0 ? stockTxt(id) : '–'}</b></span>`).join('') : '';
-      const slots = it ? `<div class="btabs">${tabs}</div><div class="bsel"><div class="ico">${icon(it.id)}</div><div><div class="bnm">${tn(it.name)}</div><div class="bcnt">${t('inStock')}: <b>${stockTxt(it.id)}</b>${isBatt(it.id) && (s.items[it.id] || 0) > 0 ? ` · ⚡ <b>${Math.round(nextCharge(s, it.id) / BATT[it.id].cap * 100)} %</b>` : ''}${(s.items[it.id] || 0) > 0 ? '' : ` · ${(itemPrice(s, it) * (it.pack || 1)).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 2 })} €${it.unit === 'm' ? ` / ${it.pack} m` : ''}${it.needs ? Object.keys(it.needs).map((m) => ` + ${it.needs[m]} kg ${tn(MATERIALS[m].name)}`).join('') : ''}`} · <b>${K('interact')}</b> ${t('catalogHint')}</div></div>${others ? `<div class="bothers">${others}</div>` : ''}</div>` : `<div class="bsel"><span class="why">${t('nothingToBuild')}</span></div>`;
+      const nf2 = (v) => v.toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 2 }), partOf = (id) => PLACEABLES.find((x) => x.id === id), costOf = (q) => `${nf2(itemPrice(s, q))} €${q.unit === 'm' ? '/m' : ''}`; // (price instead of a stock, 0.5.320)
+      const others = cur ? cur.items.filter((id) => id !== it.id).map((id) => { const q = partOf(id); return `<span class="bmini${game.lacks(q) ? ' off' : ''}" title="${tn(q.name)}">${icon(id)}</span>`; }).join('') : '';
+      const slots = it ? `<div class="btabs">${tabs}</div><div class="bsel"><div class="ico">${icon(it.id)}</div><div><div class="bnm">${tn(it.name)}</div><div class="bcnt"><b>${costOf(it)}</b>${it.needs ? Object.keys(it.needs).map((m) => ` + ${it.needs[m]} kg ${tn(MATERIALS[m].name)}`).join('') : ''} · <b>${K('interact')}</b> ${t('catalogHint')}</div></div>${others ? `<div class="bothers">${others}</div>` : ''}</div>` : `<div class="bsel"><span class="why">${t('nothingToBuild')}</span></div>`;
       const why = builder.target && !builder.valid && builder.reason ? `<span class="why">${buildWhy()}</span>` : builder.target && builder.valid && builder.noDrop ? `<span class="why">${t(builder.noDrop).replace('{k}', input.key('rotate'))}</span>` : builder.target && builder.valid && builder.selId === 'aufzug' ? `<span class="help">${t('liftShaftInfo').replace('{m}', (builder.shaftFree || 0).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 1, minimumFractionDigits: 1 }))}</span>` : '';
       const hp = builder.hoverIndex >= 0 ? s.placed[builder.hoverIndex] : null;
       const lineable = hp && (hp.t === 'band' || hp.t === 'gleis' || hp.t === 'gleis_kurve');
@@ -1149,7 +1151,7 @@ async function buildGame(state) {
     wareLook = look;
     if (look) {
       const inf = wareInfo(game, look), en = settings.lang === 'en';
-      let status, cls = '', can = false; const card = look.kind !== 'toolup'; // (tools and containers open their profile)
+      let status, cls = '', can = false; const card = look.kind !== 'toolup' && look.kind !== 'coal'; // (tools and containers open their profile)
       if (inf.blocked) { status = inf.blocked; cls = 'bad'; }
       else if (inf.owned) { status = inf.ownedTxt || (en ? '✓ Owned' : '✓ Gekauft'); cls = 'own'; }
       else if (inf.need) { status = `${en ? 'Requires' : 'Benötigt'}: ${inf.need}`; cls = 'bad'; }
@@ -1383,7 +1385,7 @@ async function buildGame(state) {
     if (genI >= 0) {
       const gp = s.placed[genI], src = game.held() ? game.held().load : s.carry, gr = game.powerGridAt(gp.x, gp.y, gp.z);
       const nm = tn(PLACEABLES.find((x) => x.id === gp.t).name);
-      if (gp.t === 'generator') { const own = (src.kohle || 0) > 0, st = (s.coalKg || 0) > 0, room = 50 - (gp.fuel || 0) >= 1, sub = own ? t('refuel') : st ? `${t('coalStock')} (${fmtKg(s.coalKg)})` : `${t('coalBuy')} (${COAL_SACK.kg} kg, ${eur(game.coalPrice())})`; if (room) pr.push([K('interact'), sub]); pr.push(['⚡', `${nm}: ${tn(MATERIALS.kohle.name)} ${fmtKg(gp.fuel || 0)} / 50 kg`]); }
+      if (gp.t === 'generator') { if (50 - (gp.fuel || 0) >= 1) pr.push((src.kohle || 0) > 0 ? [K('interact'), t('refuel')] : ['ℹ', t('coalGet')]); pr.push(['⚡', `${nm}: ${tn(MATERIALS.kohle.name)} ${fmtKg(gp.fuel || 0)} / 50 kg`]); }
       else if (gp.t === 'windrad') pr.push(['⚡', `${nm}: ${Math.round(game.power.wind * 20)} kW · ${t('windNow')} ${Math.round(game.power.wind * 100)} %`]);
       else if (gp.t === 'solar') pr.push(['⚡', `${nm}: ${num1(POWER.solar * sunAt(s.minute))} kW · ${settings.lang === 'en' ? 'sun' : 'Sonne'} ${Math.round(sunAt(s.minute) * 100)} %`]);
       else if (isBatt(gp.t)) pr.push(['⚡', `${nm}: ${Math.round(chargeOf(gp) * 100)} % · ${num1((gp.e || 0) / 3600)} / ${num1(BATT[gp.t].cap / 3600)} kWh`]);
@@ -1410,8 +1412,8 @@ async function buildGame(state) {
       if (!hp.fixed) pr.push([K('pickup'), `${nm} ${t('pickUpHint').replace(/^X: ?/, '')}`]); if (!hp.fixed && lineable) pr.push([`${K('sprint')}+${K('pickup')}`, t('removeLine')]);
       if (playing && !hp.fixed && input.hitAction('pickup')) {
         const idx = lineable && input.down('sprint') ? builder.lineOf(builder.hoverIndex) : [builder.hoverIndex];
-        let n = 0; for (const i of idx.sort((a, b) => b - a)) { const r = game.dispatch({ type: 'unplace', index: i }); if (r.ok) n++; else if (idx.length === 1) { ui.toast(t('fail_' + r.reason) || '', 'bad'); sfx.error(); } }
-        if (idx.length > 1) ui.toast(`${n} ${t('routeRemoved')}`, 'good');
+        let n = 0, sum = 0; for (const i of idx.sort((a, b) => b - a)) { const r = game.dispatch({ type: 'unplace', index: i, quiet: idx.length > 1 }); if (r.ok) { n++; sum += r.money; } else if (idx.length === 1) { ui.toast(t('fail_' + r.reason) || '', 'bad'); sfx.error(); } }
+        if (idx.length > 1) ui.toast(`${n} ${t('routeRemoved')}: +${eur(sum)}`, 'good');
         builder.clearHover();
       }
     }
@@ -1477,7 +1479,7 @@ async function buildGame(state) {
     else if (playing && ridePrio && input.hitAction('interact')) rideSrad(s.placed[liftI]);
     else if (playing && sradI >= 0 && input.hitAction('interact')) { ui.openSrad(game, s.placed[sradI], relockAfterClose, { up: ctrl.y < s.placed[sradI].ry - 1.2, go: () => rideSrad(s.placed[sradI]) }); input.unlock(); }
     else if (playing && tbmI >= 0 && input.hitAction('interact')) { ui.openTbm(game, s.placed[tbmI], relockAfterClose, () => slowWay(logi, s.placed[tbmI], isDe())); input.unlock(); }
-    else if (playing && genI >= 0 && s.placed[genI] && s.placed[genI].t === 'generator' && input.hitAction('interact')) game.dispatch({ type: 'refuel', index: genI, buy: true });
+    else if (playing && genI >= 0 && s.placed[genI] && s.placed[genI].t === 'generator' && input.hitAction('interact')) game.dispatch({ type: 'refuel', index: genI });
     else if (playing && callLift && input.hitAction('interact')) { builder.callLift(callLift.o, callLift.rel); sfx.click(); }
     else if (playing && ez && (input.hitAction('interact') || input.hitAction('action2'))) { /* bucket hoist: handled above */ }
     else if (playing && onLift && (input.hitAction('interact') || input.hitAction('action2'))) {
@@ -1490,7 +1492,7 @@ async function buildGame(state) {
     } else if (playing && input.hitAction('interact')) {
       if (nearPile) { game.dispatch({ type: 'pickup', items: nearPile.items }); nearPile.mesh.dispose(); piles.splice(piles.indexOf(nearPile), 1); ui.toast(t('pickup'), 'good'); }
       else if (look && look.card) { ui.openWare(game, act, look, relockAfterClose); input.unlock(); sfx.click(); }
-      else if (look && look.can) { const m0 = s.money; act({ ...look.inf.cmd }); if (s.money < m0) { sfx.click(); ui.toast(`${look.inf.label || look.inf.name} ${settings.lang === 'en' ? 'bought' : 'gekauft'}`, 'good'); } }
+      else if (look && look.can) { const m0 = s.money; act({ ...look.inf.cmd }); if (s.money < m0) { sfx.click(); if (look.kind !== 'coal') ui.toast(`${look.inf.label || look.inf.name} ${settings.lang === 'en' ? 'bought' : 'gekauft'}`, 'good'); } }
       else if (near && near.id === 'shop') { ui.openShop(game, act, relockAfterClose); input.unlock(); }
       else if (near && near.id === 'buyer') act({ type: 'sell' }); // 0.5.236: at once, without a window
       else if (near && near.id === 'zeiten') openTimes();

@@ -19,9 +19,7 @@ if (req) {
   s.gear.push(req.requires); check(B.visible().some((x) => x.id === req.id), '… mit Ausrüstung in der Leiste');
 }
 
-// Auswahl beim Einschalten: bevorzugt, was man besitzt
-s.items.leiter = 3; B.selId = null; B.toggle(true);
-check(B.selId === 'leiter', 'Baumodus startet bei einem Teil aus dem Lager');
+B.selId = null; B.toggle(true); check(!!B.selId, 'Baumodus startet mit einem Teil in der Hand');
 B.select('generator'); B.toggle(false); B.toggle(true);
 check(B.selId === 'generator', 'ein ausgewähltes, noch nicht gekauftes Teil bleibt ausgewählt');
 // Mausrad läuft durch alle Teile
@@ -36,7 +34,7 @@ const band = PLACEABLES.find((p) => p.id === 'band'); s.items.band = 0;
 const rb = game.dispatch({ type: 'buyItem', id: 'band' });
 check(rb.ok && Math.abs(s.items.band - band.pack) < 1e-6, 'Meterware kommt im Paket (Band ' + band.pack + ' m)');
 const up = GEAR.find((g) => isUpgradeGear(g) && !g.requires);
-check(!!up && game.dispatch({ type: 'buyGear', id: up.id }).ok && s.gear.includes(up.id), 'Upgrade (' + up.id + ') nachts kaufbar');
+check(!!up && game.dispatch({ type: 'buyGear', id: up.id }).reason === 'closed', 'Upgrade (' + up.id + ') nachts nicht kaufbar (Computer im Laden, 0.5.320)'); s.minute = 12 * 60; check(game.dispatch({ type: 'buyGear', id: up.id }).ok, 'tagsüber schon'); s.minute = 180;
 const lamp = GEAR.find((g) => !isUpgradeGear(g) && !g.requires);
 check(game.dispatch({ type: 'buyGear', id: lamp.id }).reason === 'closed', 'Ausrüstung des Ladens (' + lamp.id + ') nachts weiter nicht kaufbar');
 s.money = 0; s.minute = 12 * 60;

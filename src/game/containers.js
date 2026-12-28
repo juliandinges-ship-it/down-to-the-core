@@ -1,5 +1,5 @@
 // Standing containers (buckets, wheelbarrow) as real objects in the world.
-import { buildTool, buildBucket, setBucketFill, buildWheelbarrow, setBarrowFill } from '../render/models.js';
+import { buildTool, buildCarry, setBucketFill, buildWheelbarrow, setBarrowFill } from '../render/models.js';
 import { CONTAINERS } from '../data/catalog.js';
 import { barMat, isBar } from '../render/barren.js';
 import { lumpMat } from '../render/brocken.js';
@@ -32,7 +32,7 @@ export class ContainerViews {
   make(c) {
     const it = CONTAINERS.find((x) => x.id === c.id) || {};
     const barrow = !!it.barrow;
-    const model = barrow ? buildWheelbarrow(this.scene, it.barrow) : buildBucket(this.scene, c.id === 'eimer_gross');
+    const model = barrow ? buildWheelbarrow(this.scene, it.barrow) : buildCarry(this.scene, c.id);
     const v = { model, barrow, collider: null };
     if (barrow) { const [hw, z0, z1] = model.dims.hit || [0.4, -0.7, 0.7]; v.collider = { obb: true, x: c.x, z: c.z, c: 1, s: 0, x0: -hw, x1: hw, z0, z1, minY: (c.y ?? 0) - 0.3, maxY: (c.y ?? 0) + 1.2, cont: true }; this.col.push(v.collider); } // measured footprint, turns with the barrow
     return v;

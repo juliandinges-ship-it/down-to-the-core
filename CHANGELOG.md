@@ -27,6 +27,15 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.320 – Kein Lager mehr, Kohlesäcke im Laden
+- Bauteile werden direkt beim Aufstellen bezahlt und beim Abbauen (X) sofort zum vollen Preis verkauft. Ein Lager gibt es nicht mehr. Bei Teilen mit steigendem Preis zählt der Preis des zuletzt gekauften Stücks. Verbaute Barren kommen als Geld zurück.
+- Alte Spielstände: Was im Lager lag, wird einmalig zum vollen Preis ausgezahlt. Gekaufte Kohle steht als Säcke vor dem Laden.
+- Baumenü: Der Katalog wählt das Teil aus, statt es zu kaufen. Die Bauleiste zeigt den Preis statt des Bestands.
+- Upgrades für Förderband, Aufzug, SR 100 und Bohrmaschine gibt es am Computer im Laden, Reiter „Maschinen“, zu den Öffnungszeiten.
+- Sack Kohle (25 kg) liegt im Laden neben der Werkbank: tragen, abstellen, in die Schubkarre laden, am Generator einfüllen. Der Generator kauft nicht mehr selbst nach.
+- Abgebaute Akkus verlieren ihre Ladung, Versetzen mit T behält sie. Startbonus „Vorräte“: 5 Säcke Kohle je Stufe statt Leitern und Lampen. Startausrüstung Stufe 3: 800 € statt eines Generators.
+- Der Tunnelbagger bezahlt für sein Band jetzt denselben Preis wie du (40 €/m, vorher 30 €/m).
+
 ### 0.5.319 – Erde in Schichten, Steine in der Wand
 - Die Erde hat sichtbare Schichten: oben ein halber Meter dunkler Boden, darunter orangebraun, sandgelb und rötlich, mit unregelmäßigen Grenzen. In Wand und Boden stecken Steine (nur gemalt; aufheben kann man die, die beim Graben herausfallen)
 - Einstellungen: „Steine in der Erdwand zeichnen“ lässt sich abschalten, wenn es ruckelt. Der Leistungstest misst sie mit. In der Stufe „Niedrig“ gibt es nur die Schichten

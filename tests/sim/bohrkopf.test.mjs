@@ -35,11 +35,6 @@ const o3 = old((o) => { o.goal = 20; o.stats.maxDepth = 155; o.money = 77; }); c
 // Kohle
 const c = newState(1), gc = new Game(c, world); c.money = 1000; c.placed.push({ t: 'generator', x: 0, y: 0, z: 0, fuel: 0 }); const G = c.placed[0];
 check(gc.dispatch({ type: 'refuel', index: 0 }).reason === 'noCoal', 'ohne Kohle und ohne Kauf: Hinweis');
-check(gc.dispatch({ type: 'refuel', index: 0, buy: true }).ok && G.fuel === 25 && c.money === 800, 'am Generator gekauft: 25 kg für 200 €');
-check(gc.dispatch({ type: 'buyCoal' }).ok && c.coalKg === 25 && c.money === 600, 'im Katalog gekauft: liegt im Lager');
-G.fuel = 40; check(gc.dispatch({ type: 'refuel', index: 0, buy: true }).ok && G.fuel === 50 && c.coalKg === 15 && c.money === 600, 'Lager zuerst, Rest bleibt liegen');
-check(gc.dispatch({ type: 'refuel', index: 0, buy: true }).reason === 'tankFull' && c.money === 600, 'voller Tank kauft nichts');
-G.fuel = 0; c.coalKg = 0; c.carry = { kohle: 3 }; gc.dispatch({ type: 'refuel', index: 0, buy: true }); check(G.fuel === 3 && c.money === 600, 'eigene Kohle geht vor');
-G.fuel = 0; c.money = 10; check(gc.dispatch({ type: 'refuel', index: 0, buy: true }).reason === 'money' && G.fuel === 0, 'zu wenig Geld');
+G.fuel = 0; c.money = 600; c.carry = { kohle: 3 }; gc.dispatch({ type: 'refuel', index: 0 }); check(G.fuel === 3 && c.money === 600, 'eigene Kohle aus der Hand');
 c.skills.handel = 8; c.meta.perks.kontakte = 10; let worst = 9; for (let d = 1; d < 60; d++) { c.day = d; worst = Math.min(worst, gc.coalPrice() / (COAL_SACK.kg * gc.sellPrice('kohle'))); } check(worst > 1.08, 'Weiterverkauf lohnt sich nie, auch mit allen Boni (Kauf mindestens ' + worst.toFixed(2) + '-mal so teuer)');
 done();

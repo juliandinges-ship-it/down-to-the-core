@@ -51,7 +51,7 @@ check(dug > 1000 && s.stats.dugKg > 1000, 'es wurde wirklich gegraben (' + Math.
 check(s.placed.length > 3 || events.placed > 0, 'es wurde auch gebaut (' + s.placed.length + ' Teile)');
 check(Object.keys(s.meta.ach).length > 0, 'Erfolge wurden freigeschaltet (' + Object.keys(s.meta.ach).length + ')');
 // Speichern → Laden → gleiche Spielstände
-{ const copy = JSON.parse(JSON.stringify(s)); normalizeState(copy); check(JSON.stringify(copy.meta) === JSON.stringify(s.meta) && copy.money === s.money, 'Spielstand überlebt Speichern/Laden unverändert (Geld, Erfolge, Fundstücke)'); }
+{ for (const k in s.items) s.items[k] = 0; const copy = JSON.parse(JSON.stringify(s)); normalizeState(copy); check(JSON.stringify(copy.meta) === JSON.stringify(s.meta) && copy.money === s.money, 'Spielstand überlebt Speichern/Laden unverändert (Geld, Erfolge, Fundstücke)'); }
 // Neustart-Bonus mit dem Spielstand
 { s.stats.maxDepth = Math.max(s.stats.maxDepth, 1200); const n = prestigeState(s, prestigeDraft(s)); const b = []; bad(n, 'n', b); check(b.length === 0 && n.meta.runs === 2 && Object.keys(n.meta.ach).length >= Object.keys(s.meta.ach).length, 'Neustart nach langem Spiel: gültig, Erfolge und Fundstücke bleiben'); }
 done();

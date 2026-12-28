@@ -96,7 +96,18 @@ export function buildBucket(scene, large = false) {
   return { root, body, fill, s };
 }
 
+// what you carry in your left hand or put down: a bucket, or a sack of coal (0.5.320: lies on the ground, hangs from your hand)
+export function buildCarry(scene, id, held = false) {
+  if (id !== 'kohlesack') return buildBucket(scene, id === 'eimer_gross');
+  const root = new BABYLON.TransformNode('bucket', scene), holder = new BABYLON.TransformNode('sackHolder', scene); holder.parent = root;
+  if (hasModel('deko_sack')) place('deko_sack', scene, { parent: holder });
+  else { const q = BABYLON.MeshBuilder.CreateSphere('sack', { diameterX: 0.6, diameterY: 0.16, diameterZ: 0.4, segments: 8 }, scene); q.parent = holder; q.position.y = 0.08; q.material = M().rope; }
+  if (held) { holder.rotation.z = Math.PI / 2; holder.position.set(0.075, -0.3, 0); }
+  return { root, sack: true, gripH: 0 };
+}
+
 export function setBucketFill(b, f, colorMat) {
+  if (b.sack) return;
   if (b.glb) {
     const D = b.dims, k = Math.max(0, Math.min(1, f)), H = D.rim - D.bottom;
     if (barFill(b, k, colorMat, (q) => bucketBars(q, D.rBot, H).map((v) => ({ ...v, y: v.y + D.bottom })))) return;

@@ -8,7 +8,7 @@ import { ladderDims, ladderInView, ladderFoot, fitLadder, reachesTop, SECTION } 
 import { buildPlaceable, LIFT, setLiftGeometry, setEimerGeometry, EIMER, mergeUnder, setBeltSlope } from '../render/models.js';
 import { addCaster, removeCaster, shadowGen } from '../render/geo.js';
 import { Bundles } from '../render/buendel.js';
-import { PLACEABLES, BUILD_GROUPS } from '../data/catalog.js';
+import { PLACEABLES, BUILD_GROUPS, rises } from '../data/catalog.js';
 export { BUILD_GROUPS };
 import { makeBed, makeRocks, arcOf, beltSize, ARC, BED_FLAT, rockThin } from '../render/belt.js';
 import { BeltRibs, beltPace, beltPath, inPicture, RIB } from '../render/bandgurt.js';
@@ -286,18 +286,23 @@ export class Builder {
   legsOffTrack(p) { const s = this.game.s.placed; for (let i = 0; i < s.length; i++) if (s[i].t === 'band' && s[i] !== p && (s[i].lg || 0) > 0.4 && !s[i].steil && Math.hypot(s[i].x - p.x, s[i].z - p.z) < pieceLen(p) + (s[i].len || 2)) this.fitTrestle(s[i], i); }
   onUnplaced(index) { const o = this.objs[index]; if (o) { this.despawn(o); this.objs.splice(index, 1); if (o.p) this.refreshBelts(o.p); } }
 
-  available() { return PLACEABLES.filter((it) => (this.game.s.items[it.id] || 0) > 0); }
+  // how many (metres) of a part you could put up right now; with none, noWhy says what is missing (0.5.320: paid when placed)
+  canGet(it) {
+    const g = this.game, s = g.s, n = s.items[it.id] || 0, m = it.unit === 'm', why = g.lacks(it, m ? 0.1 : 1); this.noWhy = why;
+    if (why) return n;
+    return n + (rises(it.id) || it.needs ? 1 : m ? Math.floor(s.money / it.price * 10 + 1e-6) / 10 : Math.floor(s.money / it.price + 1e-6));
+  }
   // what the build bar shows: only what you own (plus the piece in hand, so it does not vanish when used up)
   visible() {
     const s = this.game.s; if (!s.known) s.known = {};
     for (const k in s.items) if (s.items[k] > 0) s.known[k] = 1; // everything you have had once stays known
-    // since 0.5.190: also parts you do not own yet (greyed out in the bar; bought in the catalog with E) – unless their gear requirement is missing
+    // everything that can be built – unless its gear requirement is missing
     return PLACEABLES.filter((it) => (s.items[it.id] || 0) > 0 || it.id === this.selId || (ROUTE.has(it.id) && s.known && s.known[it.id]) || (!it.hidden && (!it.requires || s.gear.includes(it.requires)))); }
   groups() {
     const vis = new Set(this.visible().map((x) => x.id));
     return BUILD_GROUPS.map((g) => ({ id: g.id, items: g.items.filter((i) => vis.has(i)) })).filter((g) => g.items.length);
   }
-  selected() { return PLACEABLES.find((x) => x.id === this.selId) || this.available()[0] || null; }
+  selected() { return PLACEABLES.find((x) => x.id === this.selId) || null; }
   select(id) { if (id !== this.selId) { this.selId = id; this.clearGhost(); this.cancelRoute(); } }
   // number key k: jump to group k (again: next item in that group)
   selectGroup(k) {
@@ -309,7 +314,7 @@ export class Builder {
   toggle(on) {
     this.active = on ?? !this.active;
     if (!this.active) { this.clearGhost(); this.cancelRoute(); if (this.portView) this.portView.hide(); this.hoverIndex = -1; }
-    else if (!this.selId || !this.visible().some((x) => x.id === this.selId)) { const av = this.visible(); this.selId = av.length ? (av.find((x) => this.game.s.items[x.id] > 0) || av[0]).id : null; }
+    else if (!this.selId || !this.visible().some((x) => x.id === this.selId)) { const av = this.visible(); this.selId = av.length ? av[0].id : null; }
   }
   // mouse wheel: through everything visible, group by group
   cycle(d) {
@@ -359,7 +364,7 @@ export class Builder {
   preview(aim, camYaw, px, py, pz) {
     const it = this.selected();
     if (!it) { if (this.ghost) this.ghost.setEnabled(false); this.hidePool(); return; }
-    const count = this.game.s.items[it.id] || 0;
+    const count = this.canGet(it);
     if (!ROUTE.has(it.id)) { if (this.route) this.cancelRoute(); this.hidePool(); }
     if (it.id !== 'becherwerk') this.bechFoot = null;
     if (it.id !== 'trichter') this.snapDock = null;
@@ -431,7 +436,7 @@ export class Builder {
     const asPlaced = { t: crane ? 'eimerzug' : it.id, el: el ? 1 : 0, top: 1, x: aim.x, y: liftTop !== null ? liftTop : aim.y, z: aim.z, yaw, lg: lgS, len: bwLen || undefined, m: onPole ? 1 : 0, n: lad ? lad.n : undefined };
     const clash = this.clashOf(asPlaced);
     this.valid = !clash && !rails && floor && reach && own && free && count >= need - 0.051 && liftShaft && depthOk && legsOk && standOk && !windClose;
-    this.reason = windClose ? 'windClose' : count <= 0 ? 'noItem' : count < need - 0.051 ? 'noMetres' : !own ? 'buildArea' : !liftShaft ? 'noShaft' : !depthOk ? ((it.id === 'windrad' || it.id === 'solar') ? 'onlySurface' : 'tooShallow') : !floor ? 'notFloor' : !legsOk ? 'noLegs' : !standOk ? 'noStand' : !reach ? 'tooFar' : rails ? 'onRails' : clash ? clash : !free ? 'occupied' : '';
+    this.reason = windClose ? 'windClose' : count <= 0 ? this.noWhy : count < need - 0.051 ? 'money' : !own ? 'buildArea' : !liftShaft ? 'noShaft' : !depthOk ? ((it.id === 'windrad' || it.id === 'solar') ? 'onlySurface' : 'tooShallow') : !floor ? 'notFloor' : !legsOk ? 'noLegs' : !standOk ? 'noStand' : !reach ? 'tooFar' : rails ? 'onRails' : clash ? clash : !free ? 'occupied' : '';
     if (!this.ghost || this.ghostType !== it.id || !!this.ghostM !== !!onPole || ((it.id === 'becherwerk' || it.id === 'trichter') && Math.abs(this.ghostH - h) > 0.05) || (lad && this.ghostN !== lad.n)) {
       this.clearGhost();
       this.ghost = buildPlaceable(this.scene, it.id, { ghostMat: this.ghostOk, h, lg: it.id === 'trichter' ? lgS : undefined, len: it.id === 'becherwerk' ? bwLen : undefined, m: onPole ? 1 : 0, n: lad ? lad.n : undefined });
@@ -469,7 +474,7 @@ export class Builder {
     const i = this.hoverIndex, p = this.game.s.placed[i]; if (!p || p.t !== 'leiter') return null;
     const D = ladderDims(p), env = this.ladderEnv(), need = Math.ceil((env.top(p.x + Math.sin(p.yaw) * 1.3, p.z + Math.cos(p.yaw) * 1.3) - p.y - D.H - 0.5) / SECTION.h), up = Math.max(1, Math.min(SECTION.max - D.n, need)), k = Math.max(1, Math.min(up, Math.floor(count)));
     const reach = Math.hypot(p.x - px, p.z - pz) < 4.2 && py > p.y - 2 && py < p.y + D.H + 2, done = reachesTop(p, env);
-    this.reason = D.n >= SECTION.max ? 'ladderMax' : done ? 'ladderTop' : count < 1 ? 'noItem' : !reach ? 'tooFar' : ''; this.valid = !this.reason;
+    this.reason = D.n >= SECTION.max ? 'ladderMax' : done ? 'ladderTop' : count < 1 ? this.noWhy || 'money' : !reach ? 'tooFar' : ''; this.valid = !this.reason;
     const n = Math.min(SECTION.max, D.n + (done ? 0 : k)); if (!done && D.n < SECTION.max) this.note = [D.n + up, D.n + Math.floor(count), need > 0 ? 1 : 2];
     if (!this.ghost || this.ghostType !== 'leiter' || this.ghostN !== n) { this.clearGhost(); this.ghost = buildPlaceable(this.scene, 'leiter', { ghostMat: this.ghostOk, n }); this.ghostType = 'leiter'; this.ghostN = n; this.ghostM = false; }
     this.ghost.setEnabled(true); this.ghost.position.set(p.x, p.y, p.z); this.ghost.rotation.y = p.yaw; this.paintGhost(this.ghost, this.valid ? this.ghostOk : this.ghostBad);
@@ -968,12 +973,12 @@ export class Builder {
       const reach = Math.hypot(mid.x - px, mid.z - pz) < 5.5 && Math.abs(mid.y - py) < 3.5;
       const own = this.canBuild(piece.x, piece.z) && this.canBuild(fin.x, fin.z);
       const dup = this.game.s.placed.some((q) => isTrack(q.t) && Math.hypot(q.x - piece.x, q.z - piece.z) < 0.3 && Math.abs(q.y - piece.y) < 0.5 && Math.cos(q.yaw - piece.yaw) > 0.9);
-      if (!why) why = count <= 0 ? 'noItem' : !own ? 'buildArea' : !reach ? 'tooFar' : dup ? 'occupied' : railObstacle(piece, this.game.s.placed) ? 'railWay' : '';
-      else if (count <= 0) why = 'noItem';
+      if (!why) why = count <= 0 ? this.noWhy : !own ? 'buildArea' : !reach ? 'tooFar' : dup ? 'occupied' : railObstacle(piece, this.game.s.placed) ? 'railWay' : '';
+      else if (count <= 0) why = this.noWhy;
       target = { item: it.id, x: piece.x, y: piece.y, z: piece.z, yaw: piece.yaw, h: piece.h };
     } else {
       const n = nearest(R.net, aim.x, aim.y, aim.z, 1.5);
-      if (!n) { why = count <= 0 ? 'noItem' : 'noTrack'; target = { item: it.id, x: aim.x, y: aim.y, z: aim.z, yaw: camYaw, h: 0 }; }
+      if (!n) { why = count <= 0 ? this.noWhy : 'noTrack'; target = { item: it.id, x: aim.x, y: aim.y, z: aim.z, yaw: camYaw, h: 0 }; }
       else {
         const pc = R.net.pcs[n.k]; let sv = n.s;
         if (!pc.link[0]) sv = Math.max(sv, 0.9); if (!pc.link[1]) sv = Math.min(sv, pc.len - 0.9); // not over the buffer
@@ -981,7 +986,7 @@ export class Builder {
         let yaw = P.yaw; if (Math.cos(camYaw - yaw) < 0) yaw += Math.PI; if (flip) yaw += Math.PI;
         const busy = R.vehicles().some((v) => Math.hypot(v.x - P.x, v.z - P.z) < gapOf(v, it.id === 'lore_gross' ? { big: 1 } : { t: it.id }) && Math.abs(v.y - P.y) < 1);
         const reach = Math.hypot(P.x - px, P.z - pz) < 5 && Math.abs(P.y - py) < 3.5;
-        why = count <= 0 ? 'noItem' : busy ? 'occupied' : !reach ? 'tooFar' : '';
+        why = count <= 0 ? this.noWhy : busy ? 'occupied' : !reach ? 'tooFar' : '';
         target = { item: it.id, x: P.x, y: P.y, z: P.z, yaw, h: 0 };
       }
     }
@@ -1145,7 +1150,7 @@ export class Builder {
     const old = oldPit(this.game.s, it.id, f.ox, f.oz, 8); if (old) { f.ox = old.ox; f.oz = old.oz; f.yaw = old.yaw; }
     const key = [it.id, f.ox.toFixed(1), f.oz.toFixed(1), f.yaw.toFixed(2), this.game.s.placed.length, this.game.s.digs.length].join();
     if (this.srKey !== key || performance.now() - (this.srT || 0) > 3000) { this.srKey = key; this.srT = performance.now(); this.srChk = old ? { ok: true, reason: '', oy: old.oy, ry: old.ry } : fieldCheck(f, W, this.game.s.placed); }
-    const c = this.srChk; this.valid = c.ok && count >= 1; this.reason = count < 1 ? 'noItem' : c.reason;
+    const c = this.srChk; this.valid = c.ok && count >= 1; this.reason = count < 1 ? this.noWhy : c.reason;
     if (!this.ghost || this.ghostType !== it.id) { this.clearGhost(); this.ghost = buildPlaceable(this.scene, it.id, { ghostMat: this.ghostOk }); this.ghostType = it.id; }
     this.ghost.setEnabled(true); this.ghost.position.set(f.ox, old ? old.ry : c.oy, f.oz); this.ghost.rotation.y = f.yaw; this.paintGhost(this.ghost, this.valid ? this.ghostOk : this.ghostBad);
     this.target = { item: it.id, x: f.ox, y: c.oy, z: f.oz, yaw: f.yaw, h: 0 }; void S;
@@ -1428,7 +1433,7 @@ export class Builder {
     const fail = len < 3 ? 'bechMin' : len > BECHER_MAX ? 'bechMax' : !this.bechColumnFree(F.x, F.y, F.z, F.yaw, len) ? 'bechBlocked' : '';
     const shown = Math.max(3, Math.min(BECHER_MAX, len)), clash = this.clashOf({ t: 'becherwerk', x: F.x, y: F.y, z: F.z, yaw: F.yaw, len: shown });
     this.valid = !fail && !clash && count >= len - 0.051 && this.canBuild(F.x, F.z);
-    this.reason = fail || (count < len - 0.051 ? 'noMetres' : !this.canBuild(F.x, F.z) ? 'buildArea' : clash);
+    this.reason = fail || (count < len - 0.051 ? 'money' : !this.canBuild(F.x, F.z) ? 'buildArea' : clash);
     if (!this.ghost || this.ghostType !== it.id || Math.abs(this.ghostH - shown) > 0.05) {
       this.clearGhost();
       this.ghost = buildPlaceable(this.scene, it.id, { ghostMat: this.ghostOk, h: shown, len: shown });

@@ -2,7 +2,7 @@
 import { check, done } from './_helpers.mjs';
 import { Game, newState } from '../../src/game/game.js';
 import { BATT, DEMAND, chargeOf, SUN_DOWN, SUN_UP } from '../../src/game/power.js';
-import { PLACEABLES, sellBack, itemPrice, MATERIALS } from '../../src/data/catalog.js';
+import { PLACEABLES, refundOf, itemPrice, MATERIALS } from '../../src/data/catalog.js';
 const W = { insideProperty: () => true, canBuild: () => true, materialAt: () => 'erde', dig: () => true }, it = PLACEABLES.find((p) => p.id === 'bleispeicher');
 { // Kauf
   const s = newState(1), g = new Game(s, W), buy = (x) => g.dispatch({ type: 'buyItem', id: 'bleispeicher', ...x }); s.money = 1e5; s.conts = []; s.held = null; s.carry = { bleibarren: 20, erde: 1 };
@@ -11,7 +11,7 @@ const W = { insideProperty: () => true, canBuild: () => true, materialAt: () => 
   check(Object.keys(g.needsMiss(it.needs)).length === 0, 'Hände, Palette und Silo zählen zusammen');
   check(buy().ok && s.money === 85000 && s.items.bleispeicher === 1, 'gekauft'); check(!s.carry.bleibarren && s.carry.erde === 1 && !s.heaps[0].load.bleibarren && s.heaps[0].load.eisenbarren === 10 && silo.load.bleibarren === 20, 'genau 150 kg weg: erst Hände, dann Palette, dann Silo');
   s.money = 100; silo.load.bleibarren = 500; check(buy().reason === 'money' && silo.load.bleibarren === 500, 'ohne Geld bleiben die Barren da');
-  check(itemPrice(s, it) > 15000 && sellBack(s, it) === 15000 + 150 * MATERIALS.bleibarren.price, 'Rückkauf zahlt Preis und Barren'); s.money = 1e5; check(buy({ gift: true }).ok && s.run.bad === 'dev', 'Testmodus: geschenkt zählt nicht für die Bestzeit');
+  check(itemPrice(s, it) > 15000 && refundOf(s, it) === 15000 + 150 * MATERIALS.bleibarren.price, 'Rückkauf zahlt Preis und Barren'); s.money = 1e5; check(buy({ gift: true }).ok && s.run.bad === 'dev', 'Testmodus: geschenkt zählt nicht für die Bestzeit');
 }
 const s = newState(1), g = new Game(s, W); s.minute = 0; const B = { t: 'bleispeicher', x: 0, y: 0, z: 0, e: BATT.bleispeicher.cap }, big = { t: 'srad_b', x: 3, y: 0, z: 0 };
 { // eine Nacht: 525 s

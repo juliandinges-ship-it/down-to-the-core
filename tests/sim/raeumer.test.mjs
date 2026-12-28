@@ -67,7 +67,7 @@ check(!!HIT.raeumer, 'hat eine Hitbox');
 // ---- Abbauen: Ladung wird Haufen ----
 {
   const { s, g, r } = mk(); r.load = { erde: 90 };
-  const res = g.dispatch({ type: 'unplace', index: s.placed.indexOf(r), auto: true });
-  check(res.ok && s.items.raeumer === 1 && Math.abs(s.heaps.reduce((a, h) => a + heapKg(h), 0) - 90) < 0.5, 'abgebaut: Gerät zurück ins Lager, Pufferinhalt liegt als Haufen am Boden');
+  const m0 = s.money, res = g.dispatch({ type: 'unplace', index: s.placed.indexOf(r), auto: true });
+  check(res.ok && s.money - m0 === 12000 && Math.abs(s.heaps.reduce((a, h) => a + heapKg(h), 0) - 90) < 0.5, 'abgebaut: Gerät voll ausgezahlt, Pufferinhalt liegt als Haufen am Boden');
 }
 done();

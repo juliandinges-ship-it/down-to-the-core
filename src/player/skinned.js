@@ -1,7 +1,7 @@
 // Skinned player character (Quaternius Universal Base Character + Universal Animation Library, CC0).
 // Clothes are painted in the shader from the bind pose (work trousers, hi-vis shirt, boots).
 import { M } from '../render/materials.js';
-import { buildTool, buildBucket, setBucketFill, attachPlayerBarrow, setBarrowFill } from '../render/models.js';
+import { buildTool, buildCarry, setBucketFill, attachPlayerBarrow, setBarrowFill } from '../render/models.js';
 import { CONTAINERS } from '../data/catalog.js';
 
 // ---- workwear painted onto the body (bind-pose masks, glTF space: y up, height ~1.81 m) ----
@@ -116,7 +116,7 @@ export class SkinnedRig {
     if (id === 'haende') return;
     const it = CONTAINERS.find((x) => x.id === id);
     if (it && it.barrow) { this.bucket = attachPlayerBarrow(this.scene, it.barrow, this.root); return; }
-    this.bucket = buildBucket(this.scene, id === 'eimer_gross');
+    this.bucket = buildCarry(this.scene, id, true);
   }
   updateBucket(fill, mat) {
     const b = this.bucket; if (!b) return;

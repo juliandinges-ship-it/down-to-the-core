@@ -24,7 +24,7 @@ async def main():
           s.money=500; const buy=g.dispatch({type:'buyItem', id:'eimerzug'});
           let x=c.x+4, z=c.z, y=d.grid.heightAt(x,z); let ok=false;
           for (let i=0;i<30 && !ok;i++){ x=c.x+4+i*0.5; y=d.grid.heightAt(x,z); ok=d.builder.eimerLegsOk(x,y,z,0); }
-          const grp=d.builder.available().some(i=>i.id==='eimerzug'); const pl=g.dispatch({type:'place', item:'eimerzug', x, y, z, yaw:0, h:0});
+          const grp=d.builder.visible().some(i=>i.id==='eimerzug'); const pl=g.dispatch({type:'place', item:'eimerzug', x, y, z, yaw:0, h:0});
           return JSON.stringify({buy:buy.ok, legs:ok, place:pl.ok, n:d.builder.eimerzugs().length, grp, x, y, z}); }''')
         print('placed:', r)
         j = __import__('json').loads(r)

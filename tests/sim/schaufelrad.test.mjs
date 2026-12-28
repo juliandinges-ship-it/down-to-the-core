@@ -30,7 +30,7 @@ for (const t of ['srad_a', 'srad_b']) {
   check(wall > 0, `${t}: Rad und Ballast bleiben immer innerhalb der Grube (kleinster Abstand ${wall.toFixed(2)} m)`);
 }
 { // Platzieren
-  const o = mk(); check(o.game.dispatch({ type: 'place', item: 'srad_a', x: 0, y: 0, z: 0, yaw: 0 }).ok === false, 'ohne Bagger im Lager geht nichts');
+  const o = mk(); o.s.money = 0; check(o.game.dispatch({ type: 'place', item: 'srad_a', x: 0, y: 0, z: 0, yaw: 0 }).reason === 'money', 'ohne Geld geht nichts'); o.s.money = 100000;
   const p = put(o); check(p && p.t === 'srad_a' && !p.on && p.lay === 0, 'steht, ist aus');
   const u = ports(p).out; check(inField('srad_a', u.x - p.ox, u.z - p.oz) < -1, 'Ausgang liegt außerhalb des Feldes am Grubenrand');
   const b = mk(12.5); check(put(b, 'srad_b').reason === 'srOutside' && b.s.items.srad_b === 1, 'der große passt nicht aufs kleinste Grundstück (und bleibt im Lager)');
@@ -56,7 +56,7 @@ for (const t of ['srad_a', 'srad_b']) {
   let diff = 0; for (let v = -8; v <= 8; v++) for (let z = -10; z <= 10; z++) for (let y = -8; y < 2; y++) diff = Math.max(diff, Math.abs(g2.sample(v, y, z) - o.g.sample(v, y, z)));
   check(diff < 1e-3, 'geladener Spielstand ergibt genau dieselbe Grube');
   // Abbauen und weitermachen
-  const lay = p.lay, si = p.si; o.game.dispatch({ type: 'unplace', index: 0 }); check(o.s.items.srad_a === 1 && o.s.srPits.length === 1, 'Abbauen: Bagger zurück im Lager, Grube gemerkt');
+  const lay = p.lay, si = p.si; o.game.dispatch({ type: 'unplace', index: 0 }); check(!o.s.items.srad_a && o.s.srPits.length === 1, 'Abbauen: Bagger verkauft, Grube gemerkt');
   o.s.items.srad_a = 1; const r = o.game.dispatch({ type: 'place', item: 'srad_a', x: 1.5, y: 0, z: 1, yaw: 1 }); check(r.ok && r.p.lay === lay && r.p.si === si && r.p.ox === 0 && o.s.srPits.length === 0, 'neu aufgestellt macht er in seiner alten Grube weiter');
 }
 { // Puffer voll, Abgabe aufs Band, Gebautes im Weg
@@ -68,7 +68,7 @@ for (const t of ['srad_a', 'srad_b']) {
   o.s.placed.push({ t: 'pumpe', x: 0, y: floorY(p) - 1, z: 5, yaw: 0 }); run(o, planOf('srad_a').T * 1.2); check(p.state === 'blocked', 'Gebautes im Feld: er hält vor der nächsten Scheibe an');
   o.s.placed.splice(o.s.placed.findIndex((x) => x.t === 'pumpe'), 1);
   const had = o.s.items.leiter || 0; o.s.placed.push({ t: 'leiter', x: 0, y: floorY(p) - 1, z: 5, yaw: 0 }); run(o, 2);
-  check(p.state !== 'blocked' && !o.s.placed.some((x) => x.t === 'leiter') && o.s.items.leiter === had + 1, 'eine vergessene Leiter im Feld räumt er ins Inventar und gräbt weiter');
+  check(p.state !== 'blocked' && !o.s.placed.some((x) => x.t === 'leiter') && !(o.s.items.leiter > had), 'eine vergessene Leiter im Feld räumt er weg (verkauft) und gräbt weiter');
   const solid = o.game.world.solidAt; // eine Leiter, die erst während der Scheibe hingestellt wird und dann in der Luft hängt
   const stand = (y) => { o.s.placed.push({ t: 'leiter', x: 0, y, z: 5, yaw: 0 }); o.game.sradTick(0.05); return o.s.placed.some((x) => x.t === 'leiter'); };
   o.game.world.solidAt = () => true; check(stand(floorY(p) - 1), 'steht sie auf festem Boden, bleibt sie');

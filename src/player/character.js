@@ -5,7 +5,7 @@ import { M, pbr } from '../render/materials.js';
 import { gloveMaterials } from '../render/glove.js';
 import { hasHands, buildFigureHand } from '../render/hand.js';
 import { addCaster as castShadow } from '../render/geo.js';
-import { buildTool, buildBucket, setBucketFill, attachPlayerBarrow, setBarrowFill, fitBarrowToHands } from '../render/models.js';
+import { buildTool, buildCarry, setBucketFill, attachPlayerBarrow, setBarrowFill, fitBarrowToHands } from '../render/models.js';
 import { CONTAINERS } from '../data/catalog.js';
 
 export function buildCharacter(scene) {
@@ -87,7 +87,7 @@ export function setBucket(rig, scene, id) {
     rig.pendingPick = null; rig.barrowDropReady = false;
     return;
   }
-  rig.bucket = buildBucket(scene, id === 'eimer_gross');
+  rig.bucket = buildCarry(scene, id, true);
   rig.bucket.root.parent = rig.root;
   rig.bucket.root.position.set(-0.3, 0.98, 0.02);
 }

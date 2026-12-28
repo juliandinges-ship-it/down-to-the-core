@@ -35,7 +35,7 @@ check(!B.bechColumnFree(X + 3, floor, Z, 0, len), 'neben dem Schacht steckt Erde
 // buy by the metre, place, price = metres
 s.items.becherwerk = 0;
 check(game.dispatch({ type: 'buyItem', id: 'becherwerk' }).ok && s.items.becherwerk === 5, 'kaufen: 5 m im Lager');
-check(!game.dispatch({ type: 'place', item: 'becherwerk', x: X, y: floor, z: Z, yaw: 0, len }).ok, 'zu wenig Meter im Lager: aufstellen scheitert');
+{ const m = s.money; s.money = 1; check(game.dispatch({ type: 'place', item: 'becherwerk', x: X, y: floor, z: Z, yaw: 0, len }).reason === 'money', 'zu wenig Geld: aufstellen scheitert'); s.money = m; }
 for (let i = 0; i < 3; i++) game.dispatch({ type: 'buyItem', id: 'becherwerk' });
 const stock0 = s.items.becherwerk;
 const pr = game.dispatch({ type: 'place', item: 'becherwerk', x: X, y: floor, z: Z, yaw: 0, len });
@@ -81,8 +81,8 @@ check(dp.ok && Math.abs(dp.kg - 0.9) < 0.01, 'Behälter einschütten funktionier
 let refused = null; for (let i = 0; i < 40 && !refused; i++) { game.digCooldown = 0; s.stamina = 999; s.carry = {}; const y = floor - 0.05 - i * 0.0; const r = game.dispatch({ type: 'dig', x: X, y: floor - 0.1, z: Z, px: X, py: floor + 1.4, pz: Z + 1 }); if (!r.ok) refused = r; else { bw.load = {}; B.checkSupport(game); } }
 check(refused && refused.reason === 'undermine' && refused.what === 'becherwerk' && s.placed.includes(bw), 'Graben unter dem Fuß wird verweigert, das Becherwerk bleibt');
 // removing it gives the metres back
-const have = s.items.becherwerk; const ru = game.dispatch({ type: 'unplace', index: s.placed.indexOf(bw) });
-check(ru.ok && Math.abs(s.items.becherwerk - have - len) < 0.11, 'abbauen: die Meter kommen zurück ins Lager');
+const have = s.money; const ru = game.dispatch({ type: 'unplace', index: s.placed.indexOf(bw) });
+check(ru.ok && Math.abs((s.money - have) / PLACEABLES.find((x) => x.id === 'becherwerk').price - len) < 0.11, 'abbauen: die Meter werden ausgezahlt');
 // free head height: a 6 m elevator in the same shaft ends on a middle level (paid 6 m, out port 6 m above the foot)
 s.items.becherwerk = 0; game.dispatch({ type: 'buyItem', id: 'becherwerk' }); game.dispatch({ type: 'buyItem', id: 'becherwerk' });
 const st1 = s.items.becherwerk;

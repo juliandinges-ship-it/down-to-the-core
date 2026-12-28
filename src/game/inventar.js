@@ -5,7 +5,7 @@ import { TOOLS, CONTAINERS } from '../data/catalog.js';
 
 export const SLOTS = 5;
 export const CHEST_REACH = 9;   // m around the shop door
-const isBarrow = (c) => !!(CONTAINERS.find((x) => x.id === c.id) || {}).barrow;
+const isBarrow = (c) => { const q = CONTAINERS.find((x) => x.id === c.id) || {}; return !!(q.barrow || q.sack); }; // what never takes a place: wheelbarrows and sacks of coal (0.5.320)
 const toolOf = (id) => TOOLS.find((t) => t.id === id);
 export function familyOf(id) {
   const t = toolOf(id); if (!t || id === 'haende') return null;

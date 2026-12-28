@@ -15,8 +15,8 @@ const run = (game, L, sec, sink = false, dt = 0.25) => { for (let t = 0; t < sec
 const X = 0, Z = -22, top = g.heightAt(X, Z);
 
 { // Platzieren, Standardwerte
-  const { s, game } = mk();
-  check(game.dispatch({ type: 'place', item: 'bagger', x: X, y: top, z: Z, yaw: 0 }).ok === false, 'ohne Bagger im Lager: kann nicht gestellt werden');
+  const { s, game } = mk(); s.money = 0;
+  check(game.dispatch({ type: 'place', item: 'bagger', x: X, y: top, z: Z, yaw: 0 }).reason === 'money', 'ohne Geld: kann nicht gestellt werden');
   s.items.bagger = 1; game.dispatch({ type: 'place', item: 'bagger', x: X, y: top, z: Z, yaw: 0 });
   const b = s.placed.find((p) => p.t === 'bagger');
   check(b && b.len === 30 && b.band && !b.on, 'Bagger steht mit Standard: 30 m, Band an, aus');
@@ -45,7 +45,7 @@ const X = 0, Z = -22, top = g.heightAt(X, Z);
   const bands = s.placed.filter((p) => p.t === 'band' && p.bg === b.id);
   check(!s.placed.some((p) => p.t === 'stuetze'), 'setzt keine Holzstützen mehr');
   check(bands.length >= 3, 'legt Förderband dahinter (' + bands.length + ' Stück)');
-  const spent = s.stats.baggerSpent; check(Math.abs(spent - (bands.length * 60)) < 0.01, 'bezahlt 60 € je 2-m-Band (' + spent + ' €)');
+  const spent = s.stats.baggerSpent; check(Math.abs(spent - (bands.length * 80)) < 0.01, 'bezahlt 80 € je 2-m-Band (' + spent + ' €)');
   check(bands.every((q) => q.h > 0), 'Band steigt Richtung Ausgang (Stollen fällt)');
   // Ausbeute läuft aufs Band bis zum Ende (Band ohne Abnehmer → füllt sich), Puffer bleibt unter Grenze
   check(s.stats.dugKg > 150, 'gegrabene Menge wird gezählt (' + s.stats.dugKg.toFixed(0) + ' kg)');
@@ -74,13 +74,6 @@ const X = 0, Z = -22, top = g.heightAt(X, Z);
   s.items.bagger = 1; game.dispatch({ type: 'place', item: 'bagger', x: X, y: top, z: Z, yaw: 0 });
   const b = s.placed[3]; game.dispatch({ type: 'baggerSet', index: 3, len: 60, band: true }); game.dispatch({ type: 'baggerToggle', index: 3 }); run(game, L, 120, true);
   check(b.state === 'money' && s.money >= 0, 'Geld reicht nicht mehr: er hält an (' + b.state + ', ' + s.money + ' €, u ' + b.u + ')');
-}
-{ // Vorrat an Band wird zuerst genutzt
-  const { s, game, L } = mk(); s.money = 0; s.items.band = 100;
-  s.placed.push({ t: 'generator', x: X + 4, y: top, z: Z + 2, fuel: 50 }, { t: 'generator', x: X + 4.5, y: top, z: Z, fuel: 50 }, { t: 'generator', x: X + 4, y: top, z: Z - 2, fuel: 50 });
-  s.items.bagger = 1; game.dispatch({ type: 'place', item: 'bagger', x: X, y: top, z: Z, yaw: 0 });
-  const b = s.placed[3]; game.dispatch({ type: 'baggerSet', index: 3, len: 12 }); game.dispatch({ type: 'baggerToggle', index: 3 }); run(game, L, 80, true);
-  check(b.u >= 12 - 1e-6 && s.money === 0 && s.items.band < 100, 'ohne Geld: nimmt Band aus dem Lager (Band ' + s.items.band + ' m)');
 }
 { // Gebautes im Weg
   const { s, game, L } = mk();

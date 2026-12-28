@@ -1,5 +1,5 @@
 // 0.5.289: the buyer's hall moved to the middle and the Minenbedarf further north – also in saved games (Julian's decision).
-// What stood where buildings, scale or entrances are now goes back to storage, loads and heaps there are sold, containers wait in front of the shop.
+// What stood where buildings, scale or entrances are now is sold (0.5.320), loads and heaps there are sold, containers wait in front of the shop.
 import { LAYOUT } from '../world/generator.js';
 import { zoneOf, zoneAt } from './bauregeln.js';
 import { isVehicle } from './rails.js';

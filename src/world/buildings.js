@@ -40,6 +40,7 @@ export const SHOP_SOLIDS = [
   [1.75, 5.35, -3.4, -1.65, 1.3],           // the three wheelbarrows
   [2.15, 5.45, 1.15, 2.05, 1.5],            // counter with the computer
   [-5.2, -3.6, 2.1, 2.9, 1.2],              // Werkbank (Werkzeug-Upgrades)
+  [-3.15, -1.95, 2.1, 2.9, 0.7],            // Kohlesäcke auf der Palette (0.5.320)
 ];
 // Waren, die man im Laden anschauen und kaufen kann (Laden-Koordinaten x, y, z der Warenmitte; r = Zielradius)
 // 0.5.290 (Julian: Vorschlag A): alle Werkzeuge hängen an der Wand oder liegen auf den Tischen, alle Behälter stehen im Laden; Fähigkeiten und Ausrüstung am Computer
@@ -50,6 +51,7 @@ export const SHOP_WARES = [
   ...HANG.back.map((id, i) => ({ kind: 'tool', id, p: [HANG.backX(i), HANG.backY - 0.55, -4.1], r: 0.46 })), ...HANG.side.map((id, i) => ({ kind: 'tool', id, p: [-5.55, HANG.sideY - 0.7, HANG.sideZ(i)], r: 0.5 })),
   ...TABLE.map(([id, x, z]) => ({ kind: id.startsWith('eimer') ? 'container' : 'tool', id, p: [x, 1.12, z], r: id.startsWith('sauger') ? 0.48 : 0.24 })),
   ...BARROWS.map(([id, x]) => ({ kind: 'container', id, p: [x, 0.8, -2.4], r: 0.62 })),
+  { kind: 'coal', id: 'kohlesack', p: [-2.55, 0.6, 2.5], r: 0.6 },
   { kind: 'toolup', id: 'bench', p: [-4.4, 1.25, 2.5], r: 0.55 },
 ];
 export function shopWaresWorld(y0 = 0) {
@@ -122,7 +124,7 @@ export function buildWorldBuildings(scene, gen, lights) {
     // name and price of every good: one picture, one tag each
     { const T = [], tag = (id, pos, ry) => T.push([id, pos, ry]); const cols = 4, w = 340, hh = 112, all = [...TOOLS, ...CONTAINERS];
       HANG.back.forEach((id, i) => tag(id, [HANG.backX(i), HANG.backY + 0.3, -4.175], Math.PI)); HANG.side.forEach((id, i) => tag(id, [-5.685, HANG.sideY + 0.3, HANG.sideZ(i)], -HP));
-      TABLE.forEach(([id, x], i) => tag(id, [x, 0.8 - (i > 1 ? (i % 2) * 0.16 : 0), -0.08], Math.PI)); BARROWS.forEach(([id, x]) => tag(id, [x, 1.72, -3.62], Math.PI));
+      TABLE.forEach(([id, x], i) => tag(id, [x, 0.8 - (i > 1 ? (i % 2) * 0.16 : 0), -0.08], Math.PI)); BARROWS.forEach(([id, x]) => tag(id, [x, 1.72, -3.62], Math.PI)); tag('kohlesack', [-2.55, 1.35, 3.02], 0);
       const rows = Math.ceil(T.length / cols), c = document.createElement('canvas'); c.width = cols * w; c.height = rows * hh; const g = c.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle';
       T.forEach(([id], k) => { const it = all.find((q) => q.id === id), X = (k % cols) * w, Y = Math.floor(k / cols) * hh; g.fillStyle = '#efe6d2'; g.fillRect(X, Y, w, hh); g.strokeStyle = '#7a3a1c'; g.lineWidth = 6; g.strokeRect(X + 5, Y + 5, w - 10, hh - 10); g.fillStyle = '#3a2a1a'; g.font = '700 32px Inter, Arial, sans-serif'; g.fillText(it.name.de.replace('Elektrische ', '').replace('Verbesserte', 'Bessere').replace('Professioneller Bohrer', 'Profi-Bohrer').replace('Industrieller Bohrer', 'Industriebohrer').replace('Thermischer ', '').replace(' (2 Räder)', ''), X + w / 2, Y + 36, w - 30); g.fillStyle = '#9a3412'; g.font = '800 42px Inter, Arial, sans-serif'; g.fillText(it.price.toLocaleString('de-DE', { minimumFractionDigits: it.price % 1 ? 2 : 0 }) + ' €', X + w / 2, Y + 80, w - 30); });
       const tx = canvasTexture('shopTags', c), tm = pbr('shopTagsM', { tex: tx, roughness: 0.7 }); tm.emissiveTexture = tx; tm.emissiveColor = new BABYLON.Color3(0.3, 0.3, 0.3);
@@ -133,11 +135,12 @@ export function buildWorldBuildings(scene, gen, lights) {
       mergeStatic([goods]); wareMeshes = [...scene.meshes.filter((q) => !before.has(q)), ...goods.getChildMeshes(false)]; if (goods.setParent) goods.setParent(null); } catch (e) { console.warn('goods not merged', e); }
     box('bench', 1.6, 0.08, 0.8, r, [-4.4, 1.0, 2.5], m.woodWarm, null, false); box('benchLegs', 1.5, 0.78, 0.7, r, [-4.4, 0.6, 2.5], m.steelDark, null, false);
     box('vise', 0.3, 0.16, 0.2, r, [-3.95, 1.12, 2.5], m.steel, null, false); box('anvilBlock', 0.35, 0.14, 0.2, r, [-4.5, 1.11, 2.5], m.anthracite, null, false);
+    if (!prop('deko_sackstapel', r, -2.55, 2.5, 0.2, 0, 0, 1, 0.2)) box('coalSacks', 1.1, 0.5, 0.7, r, [-2.55, 0.46, 2.5], m.rope);
     plane('benchSign', 1.3, 0.32, r, [-4.4, 1.5, 2.88], signMat('benchSign', 'WERKBANK', 'Werkzeug verbessern', '#efe6d2', '#9a4b17', '#5a4a38'), [0, 0, 0]);
     box('counter', 3.2, 1.05, 0.8, r, [3.8, 0.72, 1.6], m.woodWarm, null, false); box('counterTop', 3.3, 0.06, 0.9, r, [3.8, 1.27, 1.6], m.steel, null, false); 
     // computer on the counter: skills, equipment, upgrades, selling back
     box('pcFoot', 0.26, 0.03, 0.2, r, [3.6, 1.315, 1.62], m.steelDark, null, false); box('pcNeck', 0.06, 0.16, 0.05, r, [3.6, 1.4, 1.66], m.steelDark, null, false); box('pcCase', 0.78, 0.48, 0.06, r, [3.6, 1.7, 1.66], m.anthracite, null, false); box('pcKeys', 0.46, 0.025, 0.16, r, [3.6, 1.312, 1.34], m.anthracite, null, false); box('pcMouse', 0.07, 0.03, 0.1, r, [3.98, 1.312, 1.34], m.anthracite, null, false);
-    plane('pcScreen', 0.72, 0.42, r, [3.6, 1.7, 1.626], signMat('pcScreen', 'COMPUTER', 'Fähigkeiten · Ausrüstung · Verkauf', '#123a2a', '#7dffb0', '#c8ffe0'), [0, 0, 0]);
+    plane('pcScreen', 0.72, 0.42, r, [3.6, 1.7, 1.626], signMat('pcScreen', 'COMPUTER', 'Fähigkeiten · Maschinen · Verkauf', '#123a2a', '#7dffb0', '#c8ffe0'), [0, 0, 0]);
     // outside display under the canopy
     if (!prop('deko_sackstapel', r, -4.2, 5.6, 0)) {
       box('pallet', 1.2, 0.15, 1.0, r, [-4.2, 0.2, 5.6], m.wood);

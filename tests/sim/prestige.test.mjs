@@ -12,7 +12,7 @@ const g=new Game(n,{insideProperty:()=>true}); console.log('Kupfer-Preis mit Kon
 // ---- checks ----
 
 check(n.meta.runs === 2 && n.seed !== s.seed, 'Neustart: Durchgang 2 in neuer Welt');
-check(n.money === 2000 && n.tools.includes('spitzhacke_plus') && n.gear.includes('grund1'), 'Startboni werden angewendet');
+check(n.money === 2000 && n.conts.filter((c) => c.id === 'kohlesack').length === 5 && !n.stockOut && n.tools.includes('spitzhacke_plus') && n.gear.includes('grund1'), 'Startboni werden angewendet');
 check(shardsFor(Object.assign(newState(1), { stats: { maxDepth: 900, earned: 1e6 } })) === 0, 'vor 1.000 m keine Kernsplitter');
 
 done();

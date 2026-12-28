@@ -63,6 +63,6 @@ B.checkSupport(game);
 check(s.placed.includes(placed), 'Graben/Stützenprüfung entfernt das Steilband nicht');
 
 // removing gives the real length back
-const have = s.items.steilband || 0, un = game.dispatch({ type: 'unplace', index: s.placed.indexOf(placed) });
-check(un.ok && Math.abs((s.items.steilband || 0) - have - ok.len) < 0.11, 'abbauen: echte Länge zurück ins Lager');
+const have = s.money, un = game.dispatch({ type: 'unplace', index: s.placed.indexOf(placed) });
+check(un.ok && Math.abs((s.money - have) / PLACEABLES.find((x) => x.id === 'steilband').price - ok.len) < 0.11, 'abbauen: echte Länge wird ausgezahlt');
 done();

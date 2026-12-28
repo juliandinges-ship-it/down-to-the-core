@@ -21,7 +21,7 @@ async def main():
         await pg.wait_for_timeout(800)
         r = await pg.evaluate('''() => { const d=window.__dttc, g=d.game, s=d.state, c=d.ctrl; c.setPos(-8, d.grid.heightAt(-8,2)+0.05, 2); // on the property (building rules since 0.5.251)
           s.money=3000; const buy=g.dispatch({type:'buyItem', id:'steilband'}).ok;
-          const grp=d.builder.available().some(i=>i.id==='steilband');
+          const grp=d.builder.visible().some(i=>i.id==='steilband');
           const y0=d.grid.heightAt(c.x+5,c.z)+1.5;
           const plan=d.builder.planSteil({x:c.x+5,y:y0,z:c.z,fixed:false},{x:c.x+8,y:y0+7,z:c.z});
           const pc=plan.pieces[0];

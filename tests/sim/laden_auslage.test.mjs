@@ -6,7 +6,7 @@ const { LAYOUT } = await import('../../src/world/generator.js');
 const { wareInfo } = await import('../../src/ui/ui.js');
 
 check(TOOLS.every((x) => x.id === 'haende' || SHOP_WARES.some((w) => w.kind === 'tool' && w.id === x.id)), 'jedes Werkzeug hängt an der Wand oder liegt auf einem Tisch');
-check(CONTAINERS.every((x) => x.id === 'haende' || SHOP_WARES.some((w) => w.kind === 'container' && w.id === x.id)), 'jeder Eimer und jede Schubkarre steht im Laden');
+check(CONTAINERS.every((x) => x.id === 'haende' || x.sack || SHOP_WARES.some((w) => w.kind === 'container' && w.id === x.id)), 'jeder Eimer und jede Schubkarre steht im Laden');
 const pool = { tool: TOOLS, container: CONTAINERS, item: PLACEABLES, skill: SKILLS };
 check(SHOP_WARES.every((w) => !pool[w.kind] || pool[w.kind].some((x) => x.id === w.id)), 'jede Ware gibt es im Katalog');
 check(SHOP_WARES.some((w) => w.kind === 'toolup') && !SHOP_WARES.some((w) => ['skill', 'gear', 'item'].includes(w.kind)), 'Werkbank ist da; Fähigkeiten und Ausrüstung gibt es am Computer');

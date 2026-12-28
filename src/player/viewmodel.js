@@ -2,7 +2,7 @@
 // Drawn in rendering group 1 with its own depth buffer, so it never sinks into walls.
 // Pure pose maths (vmPose) is separate from the meshes so it can be tested without a renderer.
 import { lumpMat } from '../render/brocken.js';
-import { buildTool, buildBucket, setBucketFill } from '../render/models.js';
+import { buildTool, buildCarry, setBucketFill } from '../render/models.js';
 import { LEFT, AIM, MOUTH } from '../render/elektro.js';
 import { M, pbr } from '../render/materials.js';
 import { buildGlove, gloveMaterials } from '../render/glove.js';
@@ -174,7 +174,7 @@ export class ViewModel {
     if (this.bucket) this.bucket.root.dispose();
     this.bucket = null; this.bucketId = want;
     if (!want) return;
-    this.bucket = buildBucket(this.scene, want === 'eimer_gross');
+    this.bucket = buildCarry(this.scene, want, true);
     this.bucket.root.parent = this.hL; this.bucket.root.position.set(0, -0.02, 0); this.bucket.root.scaling.setAll(0.85);
     for (const ms of this.bucket.root.getChildMeshes(false)) this.flag(ms);
   }

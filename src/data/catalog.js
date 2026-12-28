@@ -117,6 +117,8 @@ export const CONTAINERS = [
   { id: 'haende',      name: { de: 'Hände', en: 'Hands' },               price: 0,  cap: 1.0 },
   { id: 'eimer_klein', name: { de: 'Kleiner Eimer', en: 'Small bucket' }, price: 4,  cap: 5 },
   { id: 'eimer_gross', name: { de: 'Großer Eimer', en: 'Large bucket' },  price: 18, cap: 12 },
+  // a sack of coal from the shop (0.5.320): carried like a bucket without a place on the belt, only emptied, gone once it is empty
+  { id: 'kohlesack',   name: { de: 'Sack Kohle', en: 'Sack of coal' },  price: 200, cap: 25, sack: true },
   // wheelbarrows: barrow = model file; speed = walking speed factor while pushing; reach = drop distance in front
   { id: 'schubkarre',   name: { de: 'Garten-Schubkarre', en: 'Garden wheelbarrow' }, price: 80, cap: 50, barrow: 'klein', speed: 0.85 },
   { id: 'schubkarre_m', name: { de: 'Bau-Schubkarre', en: 'Builder wheelbarrow' },  price: 450, cap: 100, barrow: 'mittel', speed: 0.8 },
@@ -169,7 +171,7 @@ export const COAL_SACK = { id: 'kohlesack', kg: 25, price: 200, over: 1.3 };
 
 export const isUpgradeGear = (g) => !!(g && (g.belt || g.srad || g.bore || g.lift || g.liftElectric || g.liftDual));
 
-// Placeable objects (bought into storage, placed in build mode, free to pick up again)
+// Placeable objects (0.5.320: paid when you put them up in build mode, the full price comes back when you take them down; there is no storage any more)
 export const PLACEABLES = [
   { id: 'leiter',      name: { de: 'Holzleiter', en: 'Wooden ladder' },  desc: { de: '3 m – zum Hoch- und Runterklettern. Findet im Loch selbst ihren Platz; auf eine stehende Leiter gezielt wird sie verlängert (bis 36 m)', en: '3 m – climb up and down. Finds its own spot in a hole; aimed at a standing ladder it makes that one longer (up to 36 m)' }, price: 12 },
   { id: 'baustrahler', name: { de: 'Baustrahler', en: 'Work light' },     desc: { de: 'Leuchtet Gruben und Tunnel aus', en: 'Lights up pits and tunnels' }, price: 25 },
@@ -210,18 +212,19 @@ export const PLACEABLES = [
   { id: 'eimerzug',    name: { de: 'Eimerzug', en: 'Bucket hoist' }, desc: { de: 'Günstige Handlösung: Schwenkmast mit Kurbel. Auf den Fuß zielen – der Arm ragt nach vorn, der 200-kg-Eimer hängt 1,7 m davor (bis 40 m tief). Eimer füllen mit {k:interact}, Kurbel halten = hochziehen, {k:action2} halten = ablassen. Oben mit {k:action2} in Trichter, Band, Lore, Annahme oder einen Behälter daneben kippen. Kein Strom, keine Automatik', en: 'Cheap hand solution: a slewing post with a crank. Aim at the foot – the arm reaches forward, the 200 kg bucket hangs 1.7 m ahead (up to 40 m deep). Fill with {k:interact}, hold to crank up, hold {k:action2} to lower. At the top, {k:action2} tips into a hopper, belt, cart, drop pit or container nearby. No power, no automation' }, price: 90 },
   { id: 'elektrokran', name: { de: 'Elektrokran', en: 'Electric crane' }, desc: { de: 'Großer Ausleger mit Motor für breite Gruben: der 400-kg-Eimer hängt 2,5 m vor dem Mast. Braucht Strom (4 kW, nur beim Fahren). Einmal {k:interact} = fährt selbst hoch, einmal {k:action2} = fährt selbst runter, ohne Ausdauer und fast doppelt so schnell wie die Handkurbel', en: 'Large motor-driven jib for wide pits: the 400 kg bucket hangs 2.5 m from the mast. Needs power (4 kW, only while moving). Press {k:interact} once to drive up, {k:action2} once to drive down – no stamina, almost twice as fast as the hand crank' }, price: 900 },
   { id: 'becherwerk',  unit: 'm', pack: 5, name: { de: 'Becherwerk', en: 'Bucket elevator' }, desc: { de: 'Senkrechter Dauerförderer: Zwei Klicks: erst den Fuß auf den Boden setzen, dann das obere Ende anvisieren – es kann auf jeder Ebene enden (Schachtwand, Seitengang) oder an der Oberfläche (3–60 m, Preis pro Meter, fehlende Meter werden beim Bauen gekauft; der Schacht muss ca. 1 × 1 m frei bis dorthin sein). Unten nimmt er Material von einem Band, aus Behältern ({k:interact}), direkt beim Graben und Haufen im Umkreis von 3 m selbstständig auf (200 kg Puffer), oben gibt er automatisch aufs nächste Band ab – dort beginnt es 1,15 m vor dem Schacht. Fördert 22 kg/s, braucht Strom (6 kW am Kopf)', en: 'Vertical continuous conveyor: two clicks: set the foot on the floor, then aim at the top end – it may end on any level (shaft wall, side tunnel) or at the surface (3–60 m, price per metre, missing metres are bought while building; the shaft must be about 1 × 1 m free up to there). At the bottom it takes material from a belt, from containers ({k:interact}), straight from digging and heaps within 3 m by itself (200 kg buffer), at the top it unloads onto the next belt automatically – that belt starts 1.15 m in front of the shaft. Moves 22 kg/s, needs power (6 kW at the head)' }, price: 40 },
-  { id: 'aufzug',      name: { de: 'Seilwinden-Aufzug', en: 'Winch lift' }, desc: { de: 'Überall auf festen Boden setzen, auch in eine Grube – dann darunter den Schacht graben (auch von der Plattform aus), der Aufzug fährt so tief wie gegraben. Seilwinde 1,6 m/s bis 120 m; schneller/tiefer mit Antrieben im Baumenü unter „Upgrades“', en: 'Place it on any solid ground, also in a pit – then dig the shaft underneath (also from the platform); it goes as deep as you dig. Winch 1.6 m/s to 120 m; faster/deeper with drives in the build menu under “Upgrades”' }, price: 350 },
+  { id: 'aufzug',      name: { de: 'Seilwinden-Aufzug', en: 'Winch lift' }, desc: { de: 'Überall auf festen Boden setzen, auch in eine Grube – dann darunter den Schacht graben (auch von der Plattform aus), der Aufzug fährt so tief wie gegraben. Seilwinde 1,6 m/s bis 120 m; schneller/tiefer mit Antrieben vom Computer im Laden („Maschinen“)', en: 'Place it on any solid ground, also in a pit – then dig the shaft underneath (also from the platform); it goes as deep as you dig. Winch 1.6 m/s to 120 m; faster/deeper with drives from the shop’s computer (“Machines”)' }, price: 350 },
 ];
 
 // Rising prices (0.5.254, Julian): every further machine of a kind costs 15 % more; selling one pays back its price and takes the step back.
-// Only machines that bring power or money. Belts, tracks, ladders, lamps and junctions keep their price, so rebuilding is never punished.
+// Only machines that bring power or money. Taking one down (0.5.320) does the selling.
 export const RISE = { mul: 1.15, ids: ['generator', 'windrad', 'solar', 'akku', 'bleispeicher', 'geothermie', 'ofen1', 'ofen2', 'ofen3', 'bagger', 'srad_a', 'srad_b'] };
 export const rises = (id) => RISE.ids.includes(id);
 export const ownedCount = (s, id) => (s.items[id] || 0) + (s.placed || []).reduce((n, p) => n + (p.t === id && !p.fixed ? 1 : 0), 0);
 const step = (it, n) => (n > 0 ? Math.round(it.price * RISE.mul ** n / 10) * 10 : it.price);
 export const itemPrice = (s, it) => (rises(it.id) ? step(it, ownedCount(s, it.id)) : it.price);          // the next one
+// what the next piece of a kind costs per unit is itemPrice; what `units` of it bring back when taken down: the full price (0.5.320, Julian)
+export const refundOf = (s, it, units = 1) => Math.round((rises(it.id) ? step(it, Math.max(0, ownedCount(s, it.id) - 1)) : it.price * units) * 100 + metalWorth(it) * 100) / 100;
 const metalWorth = (it) => Object.keys(it.needs || {}).reduce((a, m) => a + it.needs[m] * MATERIALS[m].price, 0); // bars that went into it are paid back as money (0.5.300)
-export const sellBack = (s, it) => (rises(it.id) ? step(it, Math.max(0, ownedCount(s, it.id) - 1)) + metalWorth(it) : 0);  // the last one bought
 
 export const SKILLS = [
   { id: 'kraft', easy: 5,     name: { de: 'Kraft', en: 'Strength' },        desc: { de: '+12 % Abbaumenge, +3 % Tempo mit Schubkarre', en: '+12 % dig yield, +3 % wheelbarrow speed' },       max: 10, base: 5,  mult: 1.8, master: { max: 10, base: 25000, mult: 1.5, part: 1 / 3, desc: { de: 'Meisterstufe: +4 % Abbaumenge, +1 % Tempo mit Schubkarre', en: 'Master level: +4 % dig yield, +1 % wheelbarrow speed' } } },
@@ -276,7 +279,7 @@ export const GOALS = [
     text: { de: 'Verkaufe 1.000 kg mit der Lore. Sie fasst 500 kg auf einmal.', en: 'Sell 1,000 kg with the mine cart. It holds 500 kg at once.' } },
   // belts need power (0.5.318), so the generator comes first; its reward fits the early place
   { id: 'power', reward: 250, prog: saving(800), check: (s) => s.placed.some((p) => (p.t === 'generator' && p.fuel > 0) || ['windrad', 'solar', 'geothermie'].includes(p.t)),
-    text: { de: 'Förderbänder brauchen Strom: Stelle einen Generator auf (800 €), {k:interact} füllt Kohle ein.', en: 'Belts need power: set up a generator (800 €) and fill in coal with {k:interact}.' } },
+    text: { de: 'Förderbänder brauchen Strom: Stelle einen Generator auf und bring einen Sack Kohle hin.', en: 'Belts need power: set up a generator and bring it a sack of coal.' } },
   { id: 'belt', reward: 200, prog: (s) => [beltMetres(s), 8, 'm'], check: (s) => !!s.stats.beltPit && beltMetres(s) >= 8,
     text: { de: 'Baue ein Förderband von deiner Grube bis in die Annahme und einen Bodenverteiler daneben.', en: 'Build a belt from your pit into the drop pit and a ground junction next to it.' } },
   { id: 'belt1000', reward: 300, prog: kgOf('beltKg', 1000), check: (s) => (s.stats.beltKg || 0) >= 1000,
@@ -318,7 +321,7 @@ export const GOALS = [
   { id: 'depth450', reward: 50000, prog: toDepth(450), check: (s) => (s.stats.maxDepth || 0) >= 450,
     text: { de: 'Erreiche 450 m, die Kristallregion. Dort brauchst du einen Grubenlüfter.', en: 'Reach 450 m, the crystal region. You need a mine fan there.' } },
   { id: 'head2', reward: 200000, check: (s) => s.gear.includes('tbm2'),
-    text: { de: 'Kaufe den Erzbohrkopf (1,5 Mio. €) im Katalog unter „Upgrades“: bis 1.000 m.', en: 'Buy the ore head (1.5 million €) in the catalog under “Upgrades”: to 1,000 m.' } },
+    text: { de: 'Kaufe den Erzbohrkopf (1,5 Mio. €) am Computer im Laden: bis 1.000 m.', en: 'Buy the ore head (1.5 million €) at the shop’s computer: to 1,000 m.' } },
   { id: 'depth1000', reward: 250000, prog: toDepth(995), check: (s) => (s.stats.maxDepth || 0) >= 995,
     text: { de: 'Erreiche 1.000 m, die Vulkanregion. Ab etwa 850 m brauchst du eine Kühlweste.', en: 'Reach 1,000 m, the volcanic region. From about 850 m you need a cooling vest.' } },
   { id: 'head3', reward: 500000, check: (s) => s.gear.includes('tbm3'),
@@ -342,11 +345,11 @@ export function coreProgress(maxDepth) {
 }
 export const PERKS = [
   { id: 'kapital',     name: { de: 'Startkapital', en: 'Starting capital' }, desc: { de: '+1.000 € zu Beginn jedes Durchgangs', en: '+1,000 € at the start of every run' }, max: 10, cost: (l) => 3 * (l + 1) },
-  { id: 'ausruestung', name: { de: 'Startausrüstung', en: 'Starting gear' }, desc: { de: 'Stufe 1: Spitzhacke + Schubkarre · 2: Verbesserte Spitzhacke · 3: Presslufthammer + Generator', en: 'Level 1: pickaxe + wheelbarrow · 2: improved pickaxe · 3: jackhammer + generator' }, max: 3, cost: (l) => [5, 15, 40][l] },
+  { id: 'ausruestung', name: { de: 'Startausrüstung', en: 'Starting gear' }, desc: { de: 'Stufe 1: Spitzhacke + Schubkarre · 2: Verbesserte Spitzhacke · 3: Presslufthammer + 800 €', en: 'Level 1: pickaxe + wheelbarrow · 2: improved pickaxe · 3: jackhammer + 800 €' }, max: 3, cost: (l) => [5, 15, 40][l] },
   { id: 'bergmann',    name: { de: 'Erfahrener Bergmann', en: 'Seasoned miner' }, desc: { de: '+5 % Grabmenge (wirkt sofort)', en: '+5 % dig yield (applies at once)' }, max: 10, cost: (l) => 4 * (l + 1) },
   { id: 'kontakte',    name: { de: 'Gute Kontakte', en: 'Good contacts' }, desc: { de: '+5 % Verkaufserlös (wirkt sofort)', en: '+5 % sale price (applies at once)' }, max: 10, cost: (l) => 4 * (l + 1) },
   { id: 'grundstueck', name: { de: 'Großes Grundstück', en: 'Large property' }, desc: { de: 'Start mit der ersten Grundstückserweiterung', en: 'Start with the first property expansion' }, max: 1, cost: () => 20 },
-  { id: 'vorraete',    name: { de: 'Vorräte', en: 'Supplies' }, desc: { de: 'Pro Stufe zum Start: 10 Leitern, 4 Grubenlampen', en: 'Per level at the start: 10 ladders, 4 mine lamps' }, max: 3, cost: (l) => 3 * (l + 1) },
+  { id: 'vorraete',    name: { de: 'Vorräte', en: 'Supplies' }, desc: { de: 'Pro Stufe zum Start: 5 Säcke Kohle vor dem Laden', en: 'Per level at the start: 5 sacks of coal in front of the shop' }, max: 3, cost: (l) => 3 * (l + 1) },
 ];
 // Kernsplitter for a run: money earned, depth below 1,000 m and core metal sold
 export function shardsFor(s) {

@@ -81,7 +81,7 @@ check(liftSegs(sh).length === liftSegs({ ...sh, cage: top }).length, 'Liste der 
 // ---- tiefer bohren, Maschine abbauen ----
 game.dispatch({ type: 'tbmSoles', index: 0, d: 200 }); check(tb.state === 'off', 'neues Ziel: wieder startbereit');
 tb.load = {}; game.dispatch({ type: 'unplace', index: 0 });
-check(s.shafts.length === 1 && s.items.tbm === 1 && s.placed.length === 6, 'Maschine abgebaut: Schacht bleibt');
+check(s.shafts.length === 1 && !s.items.tbm && s.placed.length === 6, 'Maschine abgebaut: Schacht bleibt');
 
 // ---- alter Spielstand: schmales Loch wird zum Schacht ----
 {

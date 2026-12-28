@@ -34,8 +34,8 @@ check(openEnds(net).length === 2, 'Strecke ist durchgehend verbunden');
 const iTrack = s.placed.findIndex((p) => p.t === 'gleis');
 const line = B.lineOf(iTrack);
 check(line.length === s.placed.filter((p) => p.t === 'gleis' || p.t === 'gleis_kurve').length, 'Shift+X erfasst die ganze Strecke');
-for (const i of line.sort((a, b) => b - a)) game.dispatch({ type: 'unplace', index: i });
-check(!s.placed.some((p) => p.t === 'gleis' || p.t === 'gleis_kurve') && s.items.gleis > 5, 'abgebaute Teile liegen wieder im Lager');
+const m1 = s.money; for (const i of line.sort((a, b) => b - a)) game.dispatch({ type: 'unplace', index: i });
+check(!s.placed.some((p) => p.t === 'gleis' || p.t === 'gleis_kurve') && s.money > m1 + 125 && !(s.items.gleis > 0), 'abgebaute Teile sind verkauft, nichts im Lager');
 // belts: from a hopper's output to a sieve's input 8 m away
 const hx = -5, hz = 5;
 s.placed.push({ t: 'trichter', x: hx, y: g.heightAt(hx, hz), z: hz, yaw: 0, load: {} });
@@ -64,9 +64,9 @@ check(s.placed[B.hoverIndex] === b2, 'außerhalb des Baumodus: Band in Reichweit
 B.hoverOnly(at(b2.x, b2.z), b2.x + 20, b2.y, b2.z);
 check(B.hoverIndex === -1, 'außerhalb des Baumodus: zu weit weg → nichts markiert');
 B.active = true;
-const nB = s.placed.filter((p) => p.t === 'band').length, st0 = s.items.band || 0, bl = s.placed[hovered].len || 2;
+const nB = s.placed.filter((p) => p.t === 'band').length, st0 = s.money, bl = s.placed[hovered].len || 2;
 game.dispatch({ type: 'unplace', index: hovered });
-check(s.placed.filter((p) => p.t === 'band').length === nB - 1 && Math.abs((s.items.band || 0) - st0 - bl) < 0.11, 'Band lässt sich mit X abbauen, Meter zurück ins Lager (' + bl.toFixed(1) + ' m)');
+check(s.placed.filter((p) => p.t === 'band').length === nB - 1 && Math.abs((s.money - st0) / 40 - bl) < 0.11, 'Band lässt sich mit X abbauen, voller Preis zurück (' + bl.toFixed(1) + ' m)');
 // regression: switching from a route piece to anything else in build mode must not crash
 // (the work-light list used the same property name as the route preview – froze the game, 0.5.68)
 B.workLights = [{ intensity: 0 }, { intensity: 0 }]; B.pool = [{ intensity: 0 }, { intensity: 0 }];

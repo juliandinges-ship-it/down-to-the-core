@@ -51,7 +51,7 @@ check(gapOf({}, {}) === RAIL.gap && gapOf({ big: 1 }, {}) > RAIL.gap && gapOf({ 
   check(g.dispatch({ type: 'unplace', index: s.placed.indexOf(p) }).reason === 'notEmpty', 'volle große Lore lässt sich nicht abbauen');
   p.load = {};
   const idx = s.placed.indexOf(p);
-  check(g.dispatch({ type: 'unplace', index: idx }).ok && s.items.lore_gross === 1 && !(s.items.lore > 0), 'leer abgebaut: kommt als große Lore ins Lager (nicht als kleine)');
+  check(g.dispatch({ type: 'unplace', index: idx }).money === PLACEABLES.find((x) => x.id === 'lore_gross').price, 'leer abgebaut: zahlt den Preis der großen Lore (nicht der kleinen)');
 }
 
 // ---- Beladen: graben, auskippen ----

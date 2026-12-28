@@ -2,7 +2,7 @@ import { check, done } from './_helpers.mjs';
 import { Game, newState } from '../../src/game/game.js';
 import { CONTAINERS } from '../../src/data/catalog.js';
 const s = newState(1), g = new Game(s, { insideProperty: () => true });
-const ids = CONTAINERS.filter((c) => c.id !== 'haende').map((c) => c.id), capOf = (id) => CONTAINERS.find((c) => c.id === id).cap;
+const ids = CONTAINERS.filter((c) => c.id !== 'haende' && !c.sack).map((c) => c.id), capOf = (id) => CONTAINERS.find((c) => c.id === id).cap;
 const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
 // every source into every container
 for (const from of ['haende', ...ids]) for (const to of ids) {

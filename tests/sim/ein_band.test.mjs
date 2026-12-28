@@ -14,7 +14,7 @@ check(!PLACEABLES.some((p) => p.id === 'schwerband') && !BUILD_GROUPS.some((g) =
   s.placed.push({ t: 'band', heavy: 1, st: 'noPower', x: 0, y: 0, z: 0, yaw: 0, h: 0, len: 6, load: { erde: 300 } }, { t: 'band', x: 0, y: 0, z: 4, yaw: 0, h: 0, len: 2, load: {} });
   const n = normalizeState(JSON.parse(JSON.stringify(s))), p = n.placed[0];
   check(n.placed.length === 2 && !p.heavy && !p.st && p.load.erde === 300, 'gebautes Schwerlastband wird zum Förderband, Material bleibt darauf');
-  check(n.items.band === 15 && n.items.schwerband === undefined && n.money === 100 + 16 * 60, 'Lager umgewandelt, 60 € je Meter gutgeschrieben (' + n.money + ' €)');
+  check(n.items.band === 0 && n.items.schwerband === undefined && n.money === 100 + 16 * 60 + 15 * 40, 'Lager umgewandelt und ausgezahlt, 60 € je Meter gutgeschrieben (' + n.money + ' €)');
   check(n.beltRefund && n.beltRefund.m === 16, 'Hinweis für den Spieler liegt bereit');
   delete n.beltRefund; const again = normalizeState(JSON.parse(JSON.stringify(n))); check(again.money === n.money && !again.beltRefund, 'beim nächsten Laden keine zweite Gutschrift');
   const game = new Game(n, { insideProperty: () => true, materialAt: () => 'erde' }), L = new Logistics(game, () => []); game.pit = null; n.placed.push({ t: 'trichter', x: 0, y: 0, z: 5.8, yaw: 0, load: {} });

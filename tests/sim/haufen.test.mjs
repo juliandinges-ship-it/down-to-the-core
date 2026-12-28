@@ -59,12 +59,12 @@ const mk = () => {
 { // langes Band verteilt die Ladung entlang seiner Länge
   const { s, g } = mk(); ground = 0;
   s.metres = 100; s.placed.push({ t: 'band', x: 0, y: 1, z: 0, yaw: 0, len: 20, h: 0, load: { feldstein: 100 } });
-  g.dispatch({ type: 'unplace', index: 0 });
+  const m0 = s.money; g.dispatch({ type: 'unplace', index: 0 });
   const zs = s.heaps.map((h) => h.z).sort((a, b) => a - b);
   check(s.heaps.length >= 4 && s.heaps.length <= 6, '20-m-Band: mehrere Haufen entlang der Länge (' + s.heaps.length + ')');
   check(zs[0] < -5 && zs[zs.length - 1] > 5, 'sie liegen entlang des Bandes verteilt (z ' + zs[0].toFixed(1) + ' bis ' + zs[zs.length - 1].toFixed(1) + ')');
   check(Math.abs(s.heaps.reduce((a, h) => a + heapKg(h), 0) - 100) < 0.01, 'zusammen wieder genau 100 kg');
-  check(s.items.band >= 20, 'das Band selbst kommt ins Lager zurück');
+  check(s.money - m0 === 800, 'das Band selbst wird voll ausgezahlt');
 }
 { // Generator: Kohle im Tank fällt als Kohlehaufen herunter
   const { s, g } = mk(); s.placed.push({ t: 'generator', x: 3, y: 0, z: 3, yaw: 0, fuel: 30 });

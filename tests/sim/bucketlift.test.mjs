@@ -125,8 +125,8 @@ check(ke.by === 0 && Ek.auto === 0, 'oben schaltet der Motor ab');
 ke.load = {}; s.carry = { erde: 500 };
 const rk = game.dispatch({ type: 'eimerFill', index: s.placed.indexOf(ke) });
 check(rk.ok && Math.abs(rk.kg - 400) < 0.01, 'Elektrokran fasst 400 kg (' + rk.kg + ')');
-ke.load = {}; game.dispatch({ type: 'unplace', index: s.placed.indexOf(ke) });
-check(s.items.elektrokran >= 1, 'Abbauen gibt den Elektrokran zurück');
+ke.load = {}; { const m = s.money; game.dispatch({ type: 'unplace', index: s.placed.indexOf(ke) });
+check(s.money - m === PLACEABLES.find((x) => x.id === 'elektrokran').price, 'Abbauen zahlt den Elektrokran voll aus'); }
 // placed on flat ground, then dug underneath: the hoist notices without cranking first
 s.items.eimerzug = 1; const late = game.dispatch({ type: 'place', item: 'eimerzug', x: X - 9, y: Y, z: Z - 9, yaw: 0, h: 0 }).p;
 B.objs.length = 0; B.objs.push({ node: mockNode(), p: late, eimer: { p: late, bottom: 0, spd: 0, scanT: 0 } });

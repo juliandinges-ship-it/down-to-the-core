@@ -104,8 +104,8 @@ check(moved > 20 && Math.hypot(cart.x - E.x, cart.z - E.z) < 1.5, 'Lore fährt d
 // removing the line gives all metres back
 const iT = s.placed.findIndex((p) => p.t === 'gleis');
 const line = B.lineOf(iT), metres = line.reduce((a, i) => a + (s.placed[i].t === 'gleis' ? (s.placed[i].len || 2) : s.placed[i].r * Math.abs(s.placed[i].a)), 0);
-for (const i of line.sort((a, b) => b - a)) game.dispatch({ type: 'unplace', index: i });
-check(Math.abs((s.items.gleis || 0) - stock - metres) < 0.1 * nT + 0.05, 'Shift+X: ' + metres.toFixed(1) + ' m zurück ins Lager');
+const mBack = s.money; for (const i of line.sort((a, b) => b - a)) game.dispatch({ type: 'unplace', index: i });
+check(Math.abs((s.money - mBack) / 25 - metres) < 0.1 * nT + 0.05, 'Shift+X: ' + metres.toFixed(1) + ' m voll ausgezahlt');
 
 // ---- shop: 10 m packs
 s.money = 1000; const b0 = s.items.band || 0;
@@ -116,9 +116,9 @@ check(Math.abs(s.items.band - b0 - 10) < 0.01 && s.money === 600, 'Laden: 10 m B
 // ---- old save: pieces become metres, old pieces keep working
 const old = newState(5); delete old.metres; old.items.band = 3; old.items.gleis = 4; old.items.gleis_kurve = 1;
 old.placed.push({ t: 'gleis', x: 0, y: 0, z: 0, yaw: 0, h: 0 }, { t: 'gleis_kurve', x: 0, y: 0, z: 2, yaw: 0, h: 0 });
-normalizeState(old);
-check(old.items.band === 6 && Math.abs(old.items.gleis - (8 + Math.PI)) < 0.1 && !old.items.gleis_kurve, 'alter Spielstand: 3 Bänder → 6 m, 4 Gleise + 1 Kurve → ' + old.items.gleis + ' m');
+const mOld = old.money; normalizeState(old); const mNew = old.money;
+check(Math.abs(mNew - mOld - 6 * 40 - (8 + Math.PI) * 25) < 3 && !old.items.gleis_kurve, 'alter Spielstand: 3 Bänder → 6 m, 4 Gleise + 1 Kurve → 11,1 m, ausgezahlt ' + (mNew - mOld) + ' €');
 check(openEnds(buildNet(old.placed)).length === 2, 'alte 2-m-Gleise und 90°-Kurven bleiben verbunden');
 normalizeState(old);
-check(old.items.band === 6, 'Umrechnung passiert nur einmal');
+check(old.money === mNew, 'Umrechnung passiert nur einmal');
 done();
