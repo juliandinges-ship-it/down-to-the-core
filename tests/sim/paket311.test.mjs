@@ -21,7 +21,7 @@ check(/if \(mats && owner === scene\) return mats/.test(src('world/laden.js')) &
   const buy = (kind, id) => { const inf = wareInfo(g, { kind, id }); return !inf.owned && g.isOpen() && s.money >= inf.price && g.dispatch({ ...inf.cmd }).ok; };
   for (const id of ['eimer_klein', 'eimer_klein', 'eimer_gross', 'eimer_gross']) check(buy('container', id), 'Laden verkauft: ' + id);
   check(s.conts.filter((c) => c.id === 'eimer_klein').length === 2 && s.conts.filter((c) => c.id === 'eimer_gross').length === 2, 'vier Eimer im Besitz');
-  check(buy('container', 'schubkarre') && !buy('container', 'schubkarre'), 'Schubkarre weiter nur einmal'); check(buy('tool', 'loeffel') && !buy('tool', 'loeffel'), 'Werkzeug weiter nur einmal'); }
+  check(buy('container', 'schubkarre') && buy('container', 'schubkarre') && buy('tool', 'loeffel') && buy('tool', 'loeffel'), 'Schubkarren und Werkzeuge auch mehrfach (0.5.312)'); }
 
 // Stirnlampe
 check(!needsLamp(underground(1, 1), 1) && !needsLamp(underground(1, 0.6), 1), 'offene Grube am Tag: kein Hinweis');

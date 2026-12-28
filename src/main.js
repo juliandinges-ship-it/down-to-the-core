@@ -595,7 +595,7 @@ async function buildGame(state) {
   const slotFail = (r) => { if (r.reason !== 'slotEmpty') { ui.toast(t('fail_' + r.reason), 'bad'); sfx.error(); } };
   const useSlot = (i) => { if (rig.barrowAnim) return; const r = game.dispatch({ type: 'slot', i }); if (r.ok) sfx.click(); else slotFail(r); };
   const dropTool = (id) => { const r = game.dispatch({ type: 'dropTool', id, ...frontSpot(0.9) }); if (r.ok) { ui.toast(`${toolName(r.id)} ${t('toolDropped')}`); sfx.click(); } };
-  const takeLying = (id) => { const r = game.dispatch({ type: 'takeTool', id }); if (r.ok) sfx.click(); else slotFail(r); };
+  const takeLying = (l) => { const r = game.dispatch({ type: 'takeTool', id: l.id, k: l.k }); if (r.ok) sfx.click(); else slotFail(r); };
   const openBag = () => {
     input.unlock();
     ui.openBag(game, {
@@ -622,7 +622,7 @@ async function buildGame(state) {
       const before = state.held;
       const r = game.dispatch(cmd);
       if (r.ok && before) { const c = CONTAINERS.find((x) => x.id === (r.swapped || cmd.id)); ui.toast(`${tn(c.name)} ${t(r.belt ? 'onBelt' : 'delivered')}`, 'good'); }
-    } else if (cmd.type === 'buyTool') { const r = game.dispatch(cmd); if (r.ok && r.chest) ui.toast(`${toolName(cmd.id)}: ${t('chestNew')}`, 'good'); }
+    } else if (cmd.type === 'buyTool') { const r = game.dispatch(cmd); if (r.ok && r.chest) ui.toast(`${toolName(cmd.id)}: ${t(r.twin ? 'chestTwin' : 'chestNew')}`, 'good'); }
     else if (cmd.type === 'sell') game.dispatch({ ...cmd, near: scaleNear() });
     else game.dispatch(cmd);
     ui.refresh();
@@ -821,10 +821,10 @@ async function buildGame(state) {
         if (game.held()) {
           // barrow: crouch and set it down first (drop happens when the animation ends)
           if (game.holdingBarrow() && rig.bucket && rig.bucket.barrow && !rig.skinned) { if (!rig.barrowAnim) { rig.barrowAnim = { mode: 'down', t: 0 }; sfx.click(); } }
-          else { const l = game.holdingBarrow() ? null : toolViews.nearest(ctrl.x, ctrl.y, ctrl.z, 1.8); if (l) takeLying(l.id); else { game.dispatch({ type: 'dropCont', ...frontSpot(game.holdingBarrow() ? 0.98 : 0.55) }); sfx.click(); } }
+          else { const l = game.holdingBarrow() ? null : toolViews.nearest(ctrl.x, ctrl.y, ctrl.z, 1.8); if (l) takeLying(l); else { game.dispatch({ type: 'dropCont', ...frontSpot(game.holdingBarrow() ? 0.98 : 0.55) }); sfx.click(); } }
         } else {
           const c = contViews.nearest(ctrl.x, ctrl.y, ctrl.z, 2.0), l = toolViews.nearest(ctrl.x, ctrl.y, ctrl.z, 1.8);
-          if (l && (!c || l.d < Math.hypot(c.x - ctrl.x, c.z - ctrl.z))) takeLying(l.id);
+          if (l && (!c || l.d < Math.hypot(c.x - ctrl.x, c.z - ctrl.z))) takeLying(l);
           else if (!c) dropTool();   // nothing near: put down the tool in your hand
           else {
             if (game.isBarrow(c)) rig.pendingPick = { x: c.x, z: c.z, yaw: c.yaw || 0 };
@@ -1138,6 +1138,7 @@ async function buildGame(state) {
       else if (s.money < inf.price) { status = `${eur(inf.price)} · ${en ? 'not enough money' : 'zu wenig Geld'}`; cls = 'bad'; }
       else { status = `${eur(inf.price)}${card ? '' : ` · ${en ? 'E to buy' : 'E zum Kaufen'}`}`; can = true; }
       if (card) status += ` · ${en ? 'E: all values' : 'E: Steckbrief'}`;
+      if (inf.have > 0) status += ` · ${en ? 'you own' : 'im Besitz'}: ${inf.have}`;
       if (inf.stock > 0) status += ` · ${en ? 'in storage' : 'im Lager'}: ${inf.stock}`;
       look.can = can; look.inf = inf; look.card = card;
       ui.wareCard({ name: inf.name, eff: inf.eff, status, cls });

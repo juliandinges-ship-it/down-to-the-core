@@ -22,7 +22,7 @@ const ids = (s) => s.slots.map((q, i) => (q ? slotView(s, i).id : '-')).join(' '
 { const { s, D } = mk(); D('buyTool', { id: 'spitzhacke' }); const r = D('dropTool', { x: 3, y: -20, z: 4 });
   check(r.ok && s.lying.length === 1 && s.tool === 'haende' && ids(s) === '- - - - -' && s.tools.includes('spitzhacke'), 'abgelegtes Werkzeug liegt in der Welt und gehört dir weiter');
   const o = normalizeState(JSON.parse(JSON.stringify(s))); check(o.lying[0].x === 3 && ids(o) === '- - - - -', 'Speichern und Laden: es liegt noch da');
-  check(D('buyTool', { id: 'spitzhacke' }).reason === 'invalid', 'nicht doppelt kaufbar'); D('takeTool', { id: 'spitzhacke' }); check(s.lying.length === 0 && s.tool === 'spitzhacke', 'wieder aufheben');
+  D('takeTool', { id: 'spitzhacke' }); check(s.lying.length === 0 && s.tool === 'spitzhacke', 'wieder aufheben');
   D('dropTool', { x: 0, y: 0, z: 0 }); for (const id of ['loeffel', 'gartenschaufel', 'schaufel', 'spaten', 'presslufthammer']) D('buyTool', { id }); check(D('takeTool', { id: 'spitzhacke' }).reason === 'slotsFull' && s.lying.length === 1, 'aufheben geht nur mit freiem Platz');
   D('storeTool', { id: 'loeffel' }); D('packTool', { id: 'spitzhacke' }); check(s.lying.length === 0 && s.tool === 'spitzhacke' && s.chest.join() === 'loeffel', 'in die Kiste legen, Abgelegtes zurückholen'); }
 { // Eimer in jeder Kombination
@@ -36,7 +36,7 @@ const ids = (s) => s.slots.map((q, i) => (q ? slotView(s, i).id : '-')).join(' '
   if (s.held === s.slots[1].c) D('slot', { i: 0 }); D('slot', { i: 1 }); check(s.held === s.slots[1].c, 'Taste 2 nimmt den zweiten Eimer in die Hand'); D('slot', { i: 1 }); check(s.held === null, 'noch einmal: an den Gürtel');
   D('slot', { i: 0 }); D('dropCont', { x: 1, y: 0, z: 1 }); check(ids(s) === '- eimer_klein eimer_klein spaten -', 'abgestellt macht der Eimer seinen Platz frei');
   D('buyContainer', { id: 'schubkarre' }); check(!s.slots.some((q) => q && g.isBarrow(s.conts.find((c) => c.uid === q.c))) && g.holdingBarrow() && D('slot', { i: 1 }).reason === 'barrowFirst', 'Schubkarre belegt keinen Platz, Eimer erst nach dem Abstellen');
-  check(D('buyContainer', { id: 'schubkarre' }).reason === 'invalid', 'Schubkarre weiter nur einmal'); const r = D('buyContainer', { id: 'eimer_gross' }); check(r.ok && r.belt && s.conts.at(-1).where === 'belt', 'neuer Eimer kommt neben der Schubkarre an den Gürtel');
+  check(D('buyContainer', { id: 'schubkarre' }).ok && s.conts.filter((c) => c.id === 'schubkarre').length === 2 && s.conts.at(-1).where === 'world', 'zweite Schubkarre steht bereit (0.5.312)'); const r = D('buyContainer', { id: 'eimer_gross' }); check(r.ok && r.belt && s.conts.at(-1).where === 'belt', 'neuer Eimer kommt neben der Schubkarre an den Gürtel');
   const mix = mk(); for (const id of ['eimer_gross', 'eimer_gross', 'eimer_klein', 'eimer_gross', 'eimer_klein']) mix.D('buyContainer', { id }); check(mix.s.slots.every(Boolean) && mix.s.conts.length === 5, 'auch fünf Eimer gemischt: ' + ids(mix.s)); }
 { // alter Spielstand
   const o = newState(3); delete o.slots; delete o.chest; delete o.lying; o.tools = TOOLS.map((t) => t.id).filter((id) => id !== 'thermobohrer'); o.tool = 'presslufthammer'; o.conts = [{ uid: 1, id: 'eimer_gross', where: 'hand', load: { erde: 3 } }]; o.nextUid = 2; o.held = 1; normalizeState(o);

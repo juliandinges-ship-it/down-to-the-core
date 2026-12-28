@@ -27,6 +27,9 @@ with S() as s:
     n = s.js("""() => { const d = window.__dttc; for (let i = 0; i < 2; i++) { d.ui.openWare(d.game, d.act, { kind: 'container', id: 'eimer_klein' }); T.frame(1); const b = document.querySelector('.panel.ware .warehead button.buy'); window.__txt = b.textContent + (b.disabled ? ' (gesperrt)' : ''); b.click(); T.frame(2); if (d.ui.panel) d.ui.close(); }
       return [d.state.conts.filter((c) => c.id === 'eimer_klein').length, window.__txt]; }""")
     check(n[0] == 2, f'zwei kleine Eimer im Laden gekauft ({n})')
+    n = s.js("""() => { const d = window.__dttc, S = d.state; for (const [kind, id] of [['tool', 'spaten'], ['tool', 'spaten'], ['container', 'schubkarre'], ['container', 'schubkarre']]) { d.ui.openWare(d.game, d.act, { kind, id }); T.frame(1); document.querySelector('.panel.ware .warehead button.buy').click(); T.frame(2); if (d.ui.panel) d.ui.close(); }
+      return [S.tools.filter((t) => t === 'spaten').length, S.chest.length, S.conts.filter((c) => c.id === 'schubkarre').length]; }""")
+    check(n == [2, 1, 2], f'zwei Spaten (einer in der Kiste) und zwei Schubkarren gekauft ({n})')
     # auf Solarmodul zielen: erkannt, aber ohne gelbe Ecken
     r = s.js("""() => { const d = window.__dttc; d.state.held = null; d.ctrl.setPos(0.55, d.grid.heightAt(0.55, -2.6) + 0.05, -2.6); T.frame(3); d.camera.yaw = 0; d.camera.pitch = 0.3; T.frame(30);
       const F = () => BABYLON.EngineStore.LastCreatedScene.meshes.some((m) => m.name === 'hoverFrame'), a = d.builder.hoverIndex, e1 = F(), tx = document.body.innerText.includes('Solarmodul');

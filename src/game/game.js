@@ -798,13 +798,14 @@ export class Game {
         const list = cmd.type === 'buyTool' ? TOOLS : CONTAINERS;
         const owned = cmd.type === 'buyTool' ? s.tools : s.containers;
         const it = list.find((t) => t.id === cmd.id);
-        const bucket = cmd.type === 'buyContainer' && it && !it.barrow && it.id !== 'haende';   // buckets: as many as you like (0.5.277)
-        if (!it || (owned.includes(it.id) && !bucket)) return this.fail('invalid');
+        if (!it || it.id === 'haende') return this.fail('invalid');   // everything as often as you like (buckets 0.5.277, tools and wheelbarrows 0.5.312)
+        const bucket = cmd.type === 'buyContainer' && !it.barrow;
         if (s.money < it.price) return this.fail('money');
         s.money = Math.round((s.money - it.price) * 100) / 100;
-        if (!owned.includes(it.id)) owned.push(it.id);
-        let swapped = null, chest = false, belt = false; syncSlots(s);
-        if (cmd.type === 'buyTool') { if (slotOfTool(s, it.id) >= 0) s.tool = it.id; else chest = true; }   // all five places taken: it waits in the tool chest
+        let swapped = null, chest = false, belt = false; syncSlots(s); const twin = cmd.type === 'buyTool' && slotOfTool(s, it.id) >= 0;
+        if (cmd.type === 'buyTool' || !owned.includes(it.id)) owned.push(it.id);
+        syncSlots(s);
+        if (cmd.type === 'buyTool') { if (!twin && slotOfTool(s, it.id) >= 0) s.tool = it.id; else chest = true; }   // all five places taken, or you carry one already: it waits in the tool chest
         else if (bucket && this.held() && freeSlot(s) >= 0) {
           // a free place: the new bucket comes along; a bigger one goes straight into your hand if the old one is empty
           const h = this.held(), up = isBucket(h) && slotOfCont(s, h.uid) >= 0 && this.capOf(h) < it.cap && this.loadOf(h.load) < 0.01;
@@ -822,13 +823,14 @@ export class Game {
         syncSlots(s);
         this.goalCheck();
         this.emit({ type: 'bought', id: it.id });
-        return { ok: true, swapped, chest, belt };
+        return { ok: true, swapped, chest, belt, twin };
       }
       case 'sellTool': {
         // back to the shop for half the price; only what you have with you or in the tool chest
         if (!this.isOpen()) return this.fail('closed');
-        const tl = TOOLS.find((x) => x.id === cmd.id); if (!tl || tl.id === 'haende' || !s.tools.includes(tl.id) || s.lying.some((l) => l.id === tl.id)) return this.fail('invalid');
-        const back = resaleTool(s, tl); s.tools = s.tools.filter((id) => id !== tl.id); if (s.toolUp) delete s.toolUp[tl.id]; s.chest = s.chest.filter((id) => id !== tl.id);
+        const tl = TOOLS.find((x) => x.id === cmd.id); if (!tl || tl.id === 'haende' || !s.tools.includes(tl.id)) return this.fail('invalid');
+        syncSlots(s); const inChest = s.chest.indexOf(tl.id), at = slotOfTool(s, tl.id); if (inChest < 0 && at < 0) return this.fail('invalid');   // (all of them lie outside)
+        const back = resaleTool(s, tl); s.tools.splice(s.tools.lastIndexOf(tl.id), 1); if (s.toolUp && !s.tools.includes(tl.id)) delete s.toolUp[tl.id]; if (inChest >= 0) s.chest.splice(inChest, 1); else s.slots[at] = null;
         syncSlots(s); s.money = Math.round((s.money + back) * 100) / 100; this.emit({ type: 'wareSold', kind: 'tool', id: tl.id, back }); return { ok: true, back };
       }
       case 'sellCont': {
@@ -1230,7 +1232,8 @@ export class Game {
         if (s.tool === id) s.tool = 'haende'; this.emit({ type: 'toolDropped', id }); return { ok: true, id };
       }
       case 'takeTool': {
-        syncSlots(s); const l = s.lying.find((q) => q.id === cmd.id); if (!l) return this.fail('invalid');
+        syncSlots(s); const l = s.lying[cmd.k] && s.lying[cmd.k].id === cmd.id ? s.lying[cmd.k] : s.lying.find((q) => q.id === cmd.id); if (!l) return this.fail('invalid');
+        if (slotOfTool(s, l.id) >= 0) return this.fail('twin');
         const f = freeSlot(s); if (f < 0) return this.fail('slotsFull');
         s.lying = s.lying.filter((q) => q !== l); s.slots[f] = { t: l.id }; s.tool = l.id; this.emit({ type: 'equip', id: l.id }); return { ok: true, id: l.id };
       }
@@ -1241,13 +1244,17 @@ export class Game {
       case 'packTool': {
         // out of the chest (a tool lying about is brought back) into a place: the given one, a free one, or instead of the same kind of tool / the tool in your hand
         syncSlots(s); if (!s.chest.includes(cmd.id) && !s.lying.some((q) => q.id === cmd.id)) return this.fail('invalid');
+        if (slotOfTool(s, cmd.id) >= 0) {   // you carry one already: one lying outside at least comes back into the chest
+          const k = s.lying.findIndex((q) => q.id === cmd.id); if (k < 0 || !cmd.lying) return this.fail('twin');
+          s.lying.splice(k, 1); s.chest.push(cmd.id); return { ok: true, chest: true };
+        }
         let i = cmd.i ?? freeSlot(s);
         if (i < 0) i = s.slots.findIndex((q) => q && q.t && familyOf(q.t) === familyOf(cmd.id));
         if (i < 0) i = slotOfTool(s, s.tool);
         if (i < 0) i = s.slots.findIndex((q) => q && q.t);
         if (i < 0 || (s.slots[i] && !s.slots[i].t)) return this.fail('slotsFull');
         const old = s.slots[i] ? s.slots[i].t : null;
-        s.chest = s.chest.filter((q) => q !== cmd.id); s.lying = s.lying.filter((q) => q.id !== cmd.id); if (old) s.chest.push(old);
+        { const c = cmd.lying ? -1 : s.chest.indexOf(cmd.id); if (c >= 0) s.chest.splice(c, 1); else { const k = s.lying.findIndex((q) => q.id === cmd.id); if (k >= 0) s.lying.splice(k, 1); else s.chest.splice(s.chest.indexOf(cmd.id), 1); } } if (old) s.chest.push(old);
         s.slots[i] = { t: cmd.id }; s.tool = cmd.id; this.emit({ type: 'equip', id: cmd.id }); return { ok: true, i, old };
       }
       case 'die': {

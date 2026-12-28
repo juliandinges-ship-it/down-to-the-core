@@ -13,6 +13,7 @@ export function familyOf(id) {
 }
 export const slotOfTool = (s, id) => s.slots.findIndex((q) => q && q.t === id);
 export const slotOfCont = (s, uid) => s.slots.findIndex((q) => q && q.c === uid);
+export const countTool = (s, id) => s.tools.reduce((n, q) => n + (q === id ? 1 : 0), 0);
 export const freeSlot = (s) => s.slots.findIndex((q) => !q);
 
 // keeps the places consistent: things that are gone leave, tools that are nowhere get a free place or go into the chest
@@ -20,21 +21,21 @@ export function syncSlots(s) {
   if (!Array.isArray(s.slots)) s.slots = [];
   s.slots = Array.from({ length: SLOTS }, (_, i) => s.slots[i] || null);
   if (!s.chest) s.chest = []; if (!s.lying) s.lying = [];
-  const seen = new Set();
+  // s.tools may name a tool several times (0.5.312): every copy is in a place, lies about or waits in the chest; you carry one of a kind at most
+  const used = {}, seen = new Set(), take = (id) => { if (id === 'haende' || (used[id] || 0) >= countTool(s, id)) return false; used[id] = (used[id] || 0) + 1; return true; };
   s.slots = s.slots.map((q) => {
     if (!q) return null;
-    if (q.t) { if (q.t === 'haende' || !s.tools.includes(q.t) || seen.has(q.t)) return null; seen.add(q.t); return q; }
+    if (q.t) { if (seen.has(q.t) || !take(q.t)) return null; seen.add(q.t); return q; }
     const c = s.conts.find((x) => x.uid === q.c);
     if (!c || c.where === 'world' || isBarrow(c) || seen.has(q.c)) return null;
     seen.add(q.c); return q;
   });
-  s.lying = s.lying.filter((l) => s.tools.includes(l.id) && !seen.has(l.id));
-  s.chest = [...new Set(s.chest)].filter((id) => s.tools.includes(id) && !seen.has(id) && !s.lying.some((l) => l.id === id));
+  s.lying = s.lying.filter((l) => take(l.id));
+  s.chest = s.chest.filter((id) => take(id));
   for (const c of s.conts) if (c.where !== 'world' && !isBarrow(c) && slotOfCont(s, c.uid) < 0) { const f = freeSlot(s); if (f >= 0) s.slots[f] = { c: c.uid }; }
   for (const id of s.tools) {
-    if (id === 'haende' || seen.has(id) || s.chest.includes(id) || s.lying.some((l) => l.id === id)) continue;
-    const f = freeSlot(s); if (f >= 0) s.slots[f] = { t: id }; else s.chest.push(id);
-    seen.add(id);
+    if (!take(id)) continue;
+    const f = slotOfTool(s, id) < 0 ? freeSlot(s) : -1; if (f >= 0) s.slots[f] = { t: id }; else s.chest.push(id);
   }
   if (s.tool !== 'haende' && slotOfTool(s, s.tool) < 0) s.tool = 'haende';
 }

@@ -72,7 +72,7 @@ async def main():
         print(json.dumps(out, ensure_ascii=False, indent=1))
         ok = (out['karte_spaten'] and 'Spaten' in out['karte_spaten'] and '240' in out['karte_spaten']
               and out['spaten_gekauft'][0]
-              and out['karte_nach_kauf'] and 'Gekauft' in out['karte_nach_kauf']
+              and out['karte_nach_kauf'] and 'im Besitz: 1' in out['karte_nach_kauf']
               and out['steckbrief'] and out['steckbrief'][0] == 'Spaten' and out['steckbrief'][1] >= 11 and len(out['computer']) == 4 and not out['tuer']
               and out['karte_schaufel_nachts'] and 'geschlossen' in out['karte_schaufel_nachts'] and not out['schaufel_nachts']
               and out['karte_weg'] is None

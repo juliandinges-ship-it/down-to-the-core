@@ -27,6 +27,11 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.312 – Kein Blick durch den Boden, ruhige Hinweise, Werkzeuge mehrfach
+- Kamera in der Ich-Ansicht: Die Augen geraten nicht mehr in die Erde. Vorher sah man in engen Löchern den Himmel und das Gras von unten. Ist über oder vor dem Kopf kein Platz, geht die Kamera zurück oder etwas tiefer
+- Tastenhinweise flackern nicht mehr, wenn man zwischen zwei Dingen steht: Was das Fadenkreuz direkt trifft, zählt sofort, alles andere erst nach rund 0,3 s
+- Werkzeuge und Schubkarren lassen sich beliebig oft kaufen (Vorbereitung für mehrere Spieler). Von jeder Sorte trägt man eins, weitere liegen in der Werkzeugkiste oder dort, wo man sie ablegt; der Laden zeigt „im Besitz“. Verbesserungen gelten für alle Geräte einer Sorte, der Ausbau wird beim letzten Stück erstattet
+
 ### 0.5.311 – Erste Punkte der Fehlerliste vom 28.12.
 - Laden vollständig: Nach „Neues Spiel“ aus dem Hauptmenü fehlten Wände, Boden und Pfosten, weil der Laden noch Materialien der Welt hinter dem Menü benutzte. Jetzt bekommt jede Welt eigene (auch Solarmodul, Grubenlampe und Ersatz-Handschuhe)
 - Laden: Eimer lassen sich mehrfach kaufen. Der Steckbrief sperrte den zweiten Eimer, obwohl das Spiel ihn erlaubt

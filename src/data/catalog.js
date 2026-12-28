@@ -347,7 +347,8 @@ export const toolUpPrice = (t, lvl) => Math.round(Math.max(1, t.price * TOOL_UP.
 // 0.5.290: tools and containers can be sold back at the shop for half of what they cost (upgrades of the tool included)
 export const RESALE = 0.5;
 const half = (v) => Math.round(v * RESALE * 100) / 100;
-export function resaleTool(s, t) { let v = t.price; const n = (s.toolUp && s.toolUp[t.id]) || 0; for (let i = 0; i < n; i++) v += toolUpPrice(t, i); return half(v); }
+// upgrades belong to the kind of tool: they are paid back with the last copy only
+export function resaleTool(s, t) { let v = t.price; const n = s.tools.filter((id) => id === t.id).length > 1 ? 0 : (s.toolUp && s.toolUp[t.id]) || 0; for (let i = 0; i < n; i++) v += toolUpPrice(t, i); return half(v); }
 export const resaleCont = (c) => half(c.price);
 // beyond the normal levels some skills have master levels (0.5.287): dear, each worth only a part of a normal one
 export const skillPrice = (s, lvl) => (s.master && lvl >= s.max ? Math.round(s.master.base * Math.pow(s.master.mult, lvl - s.max) / 100) * 100 : Math.round(s.base * Math.pow(s.mult, lvl) * 100) / 100);

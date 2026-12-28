@@ -1,5 +1,5 @@
 // DOM user interface: HUD, panels (shop, buyer), menus, toasts.
-import { slotView } from '../game/inventar.js';
+import { slotView, countTool } from '../game/inventar.js';
 import { SOHLEN, SCHACHT, stopsOf, cageY } from '../game/schacht.js';
 import { t, tn, setLang, getLang } from './i18n.js';
 import { icon } from './icons.js';
@@ -43,12 +43,12 @@ export function wareInfo(game, w) {
   const s = game.s, de = getLang() === 'de', L = (a, b) => (de ? a : b);
   const nf = (v, d = 1) => v.toLocaleString(de ? 'de-DE' : 'en-US', { maximumFractionDigits: d });
   if (w.kind === 'tool') {
-    const it = TOOLS.find((x) => x.id === w.id), own = s.tools.includes(it.id);
-    return { name: tn(it.name), price: it.price, owned: own, eff: `${it.power ? '⚡ ' + (it.kw || 5) + ' kW · ' : ''}${nf(it.kg)} kg ${L('pro Schlag', 'per strike')} · ${L('Härte', 'hardness')} ${it.hard} · ${L('Reichweite', 'reach')} ${nf(it.reach)} m`, shop: true, cmd: { type: 'buyTool', id: it.id } };
+    const it = TOOLS.find((x) => x.id === w.id), have = countTool(s, it.id); // everything as often as you like (0.5.312)
+    return { name: tn(it.name), price: it.price, owned: false, have, eff: `${it.power ? '⚡ ' + (it.kw || 5) + ' kW · ' : ''}${nf(it.kg)} kg ${L('pro Schlag', 'per strike')} · ${L('Härte', 'hardness')} ${it.hard} · ${L('Reichweite', 'reach')} ${nf(it.reach)} m`, shop: true, cmd: { type: 'buyTool', id: it.id } };
   }
   if (w.kind === 'container') {
-    const it = CONTAINERS.find((x) => x.id === w.id), own = !!it.barrow && s.containers.includes(it.id); // buckets: as many as you like
-    return { name: tn(it.name), price: it.price, owned: own, eff: `${L('fasst', 'holds')} ${nf(it.cap, 0)} kg`, shop: true, cmd: { type: 'buyContainer', id: it.id } };
+    const it = CONTAINERS.find((x) => x.id === w.id), have = (s.conts || []).filter((c) => c.id === it.id).length;
+    return { name: tn(it.name), price: it.price, owned: false, have, eff: `${L('fasst', 'holds')} ${nf(it.cap, 0)} kg`, shop: true, cmd: { type: 'buyContainer', id: it.id } };
   }
   if (w.kind === 'toolup') {
     const it = TOOLS.find((x) => x.id === s.tool), solo = s.tools.length <= 1;
@@ -149,11 +149,11 @@ export class UI {
         if (near && !v.bucket) add(L('In die Werkzeugkiste', 'Into the tool chest'), () => { sel = -1; api.do({ type: 'storeTool', id: v.id }); }, ' ghost');
       } else acts.appendChild(h('div', 'hint', tn({ de: 'Abgelegtes bleibt in der Welt liegen, {k:container} hebt es wieder auf.', en: 'What you put down stays in the world, {k:container} picks it up again.' })));
       b.appendChild(acts);
-      const chip = (id, txt, act) => { const c = h('div', 'schip', `<span class="ico">${icon(id)}</span>${tn(TOOLS.find((x) => x.id === id).name)}${txt ? ` <span class="lvl">${txt}</span>` : ''}`); if (near) { const x = h('button', 'buy sm', act); x.onclick = () => { const i = sel >= 0 && !V[sel].bucket ? sel : undefined; sel = -1; api.do({ type: 'packTool', id, i }); }; c.appendChild(x); } return c; };
+      const chip = (id, txt, act, lying = false) => { const c = h('div', 'schip', `<span class="ico">${icon(id)}</span>${tn(TOOLS.find((x) => x.id === id).name)}${txt ? ` <span class="lvl">${txt}</span>` : ''}`); if (near) { const x = h('button', 'buy sm', act); x.onclick = () => { const i = sel >= 0 && !V[sel].bucket ? sel : undefined; sel = -1; api.do({ type: 'packTool', id, i, lying }); }; c.appendChild(x); } return c; };
       b.appendChild(h('div', 'shopsec', `<span>${L('Werkzeugkiste im Minenbedarf', 'Tool chest at the mining supply')}</span><i></i>`));
       const ow = h('div', 'shopowned');
       for (const id of s.chest) ow.appendChild(chip(id, '', L('Einpacken', 'Pack')));
-      for (const l of s.lying) ow.appendChild(chip(l.id, L('liegt draußen', 'lying outside'), L('Zurückholen', 'Bring back')));
+      for (const l of s.lying) ow.appendChild(chip(l.id, L('liegt draußen', 'lying outside'), L('Zurückholen', 'Bring back'), true));
       if (!s.chest.length && !s.lying.length) ow.appendChild(h('div', 'shopnone', L('Die Kiste ist leer.', 'The chest is empty.')));
       b.appendChild(ow);
       b.appendChild(h('div', 'hint', near ? L('Sind alle Plätze voll, tauschst du mit dem ausgewählten Platz, sonst mit einem Werkzeug derselben Art.', 'If all places are taken, it swaps with the selected place, otherwise with a tool of the same kind.') : L('Einpacken und zurückholen kannst du am Minenbedarf.', 'You can pack and bring back tools at the mining supply.')));
@@ -319,7 +319,7 @@ export class UI {
           buy.push({ id: 'up_' + it.id, ico: it.id, name: `${tn(it.name)}: ${L('Verbesserung', 'Upgrade')}`, lvl: `${lv} / ${TOOL_UP.max}`, eff: uef, desc: uef, price: toolUpPrice(it, lv), onBuy: () => act({ type: 'buyToolUp', id: it.id }) });
         }
       } else if (tab === 'sell') {
-        for (const it of TOOLS) if (it.id !== 'haende' && s.tools.includes(it.id)) { const out = s.lying.some((l) => l.id === it.id), lv = (s.toolUp && s.toolUp[it.id]) || 0; back.push({ id: it.id, name: tn(it.name), eff: out ? L('liegt draußen – erst holen', 'lies outside – fetch it first') : lv ? L(`mit ${lv} Verbesserungen`, `with ${lv} upgrades`) : s.chest.includes(it.id) ? L('in der Werkzeugkiste', 'in the tool chest') : L('dabei', 'with you'), price: resaleTool(s, it), can: !out, on: () => act({ type: 'sellTool', id: it.id }) }); }
+        for (const it of TOOLS) if (it.id !== 'haende' && s.tools.includes(it.id)) { const n = countTool(s, it.id), out = s.lying.filter((l) => l.id === it.id).length >= n, lv = (s.toolUp && s.toolUp[it.id]) || 0; back.push({ id: it.id, name: tn(it.name) + (n > 1 ? ` (${n}×)` : ''), eff: out ? L('liegt draußen – erst holen', 'lies outside – fetch it first') : lv ? L(`mit ${lv} Verbesserungen`, `with ${lv} upgrades`) : s.chest.includes(it.id) ? L('in der Werkzeugkiste', 'in the tool chest') : L('dabei', 'with you'), price: resaleTool(s, it), can: !out, on: () => act({ type: 'sellTool', id: it.id }) }); }
         for (const c of s.conts) { const it = CONTAINERS.find((x) => x.id === c.id); if (!it || it.id === 'haende') continue; const far = c.where === 'world' && !(game.shopNear && game.shopNear(c)), full = game.loadOf(c.load) > 0.01; back.push({ id: it.id, name: tn(it.name), eff: full ? L('erst ausleeren', 'empty it first') : far ? L('steht zu weit weg – vor den Laden bringen', 'too far away – bring it to the shop') : c.where === 'world' ? L('steht vor dem Laden', 'stands in front of the shop') : L('dabei', 'with you'), price: resaleCont(it), can: !far && !full, on: () => act({ type: 'sellCont', uid: c.uid }) }); }
       } else if (cat && tab !== 'upgrades') {
         const grp = BUILD_GROUPS.find((g) => g.id === tab);
@@ -426,7 +426,7 @@ export class UI {
       const head = h('div', 'warehead', `<div class="ico">${icon(it.id)}</div><div class="tx"><div class="pr ${s.money >= inf.price || inf.owned ? '' : 'no'}">${eur(inf.price)}</div><div class="ef">${L('Kontostand', 'Balance')}: ${eur(s.money)}</div></div>`); b.appendChild(head);
       b.appendChild(h('table', 'warefacts', `<thead><tr><th></th><th>${tn(it.name)}</th>${F.mine ? `<th>${L('Dein', 'Your')}: ${F.mine}</th>` : ''}</tr></thead><tbody>${F.rows.map((r) => `<tr><td>${r.name}</td><td class="${r.better === null ? '' : r.better ? 'up' : 'down'}">${r.now}${r.better === null ? '' : r.better ? ' ▲' : ' ▼'}</td>${F.mine ? `<td>${r.mine || ''}</td>` : ''}</tr>`).join('')}</tbody>`));
       b.appendChild(h('div', 'hint', F.note));
-      const bt = h('button', 'buy big', inf.owned ? L('✓ Gekauft', '✓ Owned') : !open ? L('Laden geschlossen (6–24 Uhr)', 'Shop closed (open 6–24)') : can ? t('buy') : L('Zu wenig Geld', 'Not enough money')); bt.disabled = !can; bt.onclick = () => go && go(); head.appendChild(bt);
+      const bt = h('button', 'buy big', inf.owned ? L('✓ Gekauft', '✓ Owned') : !open ? L('Laden geschlossen (6–24 Uhr)', 'Shop closed (open 6–24)') : can ? (inf.have ? L('Noch einmal kaufen', 'Buy another one') : t('buy')) : L('Zu wenig Geld', 'Not enough money')); bt.disabled = !can; bt.onclick = () => go && go(); head.appendChild(bt);
       b.appendChild(h('div', 'shopkeys', `<span><kbd>Enter</kbd>${L('kaufen', 'buy')}</span><span><kbd>E</kbd><kbd>Esc</kbd>${L('zurücklegen', 'put back')}</span>`));
     };
     const keyH = (e) => { if (this.panel && this.panel.kind === 'ware' && (e.code === 'Enter' || e.code === 'NumpadEnter') && go) { e.preventDefault(); go(); } };

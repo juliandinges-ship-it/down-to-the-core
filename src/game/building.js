@@ -515,7 +515,8 @@ export class Builder {
     return this.wayP;
   }
   // which placed object is aimed at (for picking up) → this.hoverIndex
-  computeHover(aim, px, py, pz, maxReach = Infinity, near = 1.0) {
+  // keep = the object shown so far: beside it another one must be clearly nearer (0.5.312)
+  computeHover(aim, px, py, pz, maxReach = Infinity, near = 1.0, keep = null) {
     this.hoverIndex = -1;
     // hover an existing object (for picking up): first what the crosshair really hits on the models …
     let picked = false;
@@ -544,7 +545,7 @@ export class Builder {
           const u = Math.max(0, Math.min(1, ((aim.x - a.x) * vx + (aim.z - a.z) * vz) / L2));
           c = { x: a.x + vx * u, y: p.y, z: a.z + vz * u };
         }
-        const d = Math.hypot(c.x - aim.x, c.z - aim.z) + Math.max(0, Math.abs(c.y - aim.y) - 1.5);
+        const d = Math.hypot(c.x - aim.x, c.z - aim.z) + Math.max(0, Math.abs(c.y - aim.y) - 1.5) - (p === keep ? 0.25 : 0);
         if (d < best) { best = d; this.hoverIndex = i; }
       });
     }
@@ -553,14 +554,20 @@ export class Builder {
       const c = isTrack(p.t) ? pointAt(p, pieceLen(p) / 2) : p;
       if (Math.hypot(c.x - px, c.z - pz) > maxReach || Math.abs(c.y - py) > 3) this.hoverIndex = -1;
     }
+    this.hoverHit = picked && this.hoverIndex >= 0;
   }
   // outside build mode: aim at objects in reach to pick them up with X
   // (dt given: ten times a second is enough – what you aim at is found among all models, that was a fifth of the whole calculation; 0.5.255)
   hoverOnly(aim, px, py, pz, dt) {
     if (dt !== undefined) { const pl = this.game.s.placed, n = pl.length; this.hovT = (this.hovT || 0) - dt; if (this.hovT > 0 && n === this.hovN && (this.hoverIndex < 0 || pl[this.hoverIndex] === this.hovP)) return; this.hovT = 0.1; this.hovN = n; }
-    this.computeHover(aim, px, py, pz, 4.5, 0.7); this.hovP = this.game.s.placed[this.hoverIndex];
+    // 0.5.312: no flicker on the edge between two things: what the crosshair really hits counts at once, everything else only after 0.3 s
+    const pl = this.game.s.placed, old = this.hovP && pl.includes(this.hovP) ? this.hovP : null;
+    this.computeHover(aim, px, py, pz, 4.5, 0.7, old); const now = pl[this.hoverIndex] || null;
+    if (now === old || !old || this.hoverHit) this.hovWait = 0;
+    else { this.hovWait = (this.hovWait || 0) + (dt === undefined ? 0 : 0.1); if (this.hovWait < 0.35 && Math.hypot(old.x - px, old.z - pz) < 6) this.hoverIndex = pl.indexOf(old); else this.hovWait = 0; }
+    this.hovP = pl[this.hoverIndex];
   }
-  clearHover() { this.hovT = 0; this.hoverIndex = -1; }
+  clearHover() { this.hovT = 0; this.hoverIndex = -1; this.hovP = null; this.hovWait = 0; }
   canBuild(x, z) { return this.game.world.canBuild ? this.game.world.canBuild(x, z) : this.game.world.insideProperty(x, z); }
   groundY(x, z, yRef) { const h = this.grid.raycast(x, yRef + 1.3, z, 0, -1, 0, 2.8, 0.03); return h ? h.y : null; }
 

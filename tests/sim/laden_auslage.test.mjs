@@ -37,7 +37,7 @@ const game = { s: { tools: ['haende'], containers: ['haende'], items: {}, gear: 
 const a = wareInfo(game, { kind: 'tool', id: 'spaten' });
 check(a.price === 240 && !a.owned && a.shop && /kg/.test(a.eff), 'Spaten: Preis 240 €, nicht gekauft, Effekt mit kg');
 game.s.tools.push('spaten');
-check(wareInfo(game, { kind: 'tool', id: 'spaten' }).owned, 'nach dem Kauf: gekauft-Haken');
+check(!wareInfo(game, { kind: 'tool', id: 'spaten' }).owned && wareInfo(game, { kind: 'tool', id: 'spaten' }).have === 1, 'nach dem Kauf: zeigt „im Besitz: 1“, weiter kaufbar');
 const sb = wareInfo(game, { kind: 'container', id: 'schubkarre' });
 check(sb.price === 140 && /50/.test(sb.eff), 'Schubkarre: 140 €, fasst 50 kg');
 

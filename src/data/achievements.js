@@ -25,7 +25,7 @@ export const ACHIEVEMENTS = [
   { id: 'geld100m',  money: 5000, shards: 1, check: (s) => s.stats.earned >= 1e8, name: { de: 'Bergbaumagnat', en: 'Mining tycoon' },    desc: { de: 'Verdiene insgesamt 100.000.000 €.', en: 'Earn 100,000,000 € in total.' } },
   { id: 'verkauf10t', money: 50,  check: (s) => s.stats.soldKg >= 10000, name: { de: 'Guter Lieferant', en: 'Reliable supplier' },   desc: { de: 'Verkaufe insgesamt 10 Tonnen.', en: 'Sell 10 tons in total.' } },
   // Werkzeuge und Fähigkeiten
-  { id: 'werkzeug5', money: 30,   check: (s) => s.tools.length >= 5, name: { de: 'Werkzeugkasten', en: 'Toolbox' },                  desc: { de: 'Besitze 5 Werkzeuge.', en: 'Own 5 tools.' } },
+  { id: 'werkzeug5', money: 30,   check: (s) => new Set(s.tools).size >= 5, name: { de: 'Werkzeugkasten', en: 'Toolbox' },                  desc: { de: 'Besitze 5 Werkzeuge.', en: 'Own 5 tools.' } },
   { id: 'upgrade3',  money: 100,  check: (s) => Object.values(s.toolUp || {}).some((v) => v >= 3), name: { de: 'Feinschliff', en: 'Fine tuning' }, desc: { de: 'Bringe ein Werkzeug auf Stufe 3.', en: 'Upgrade a tool to level 3.' } },
   { id: 'skill20',   money: 120,  check: (s) => Object.values(s.skills || {}).reduce((a, v) => a + v, 0) >= 20, name: { de: 'Erfahrener Gräber', en: 'Seasoned digger' }, desc: { de: 'Habe insgesamt 20 Fähigkeitsstufen.', en: 'Have 20 skill levels in total.' } },
   // Förderung

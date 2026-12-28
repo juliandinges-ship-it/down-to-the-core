@@ -85,18 +85,18 @@ export class ToolViews {
   update(dt) {
     const L = this.game.s.lying || [], alive = new Set(); this.t -= dt; const sink = this.t <= 0; if (sink) this.t = 0.5;
     for (const l of L) {
-      alive.add(l.id);
-      let r = this.views.get(l.id); if (!r) { r = buildTool(l.id, this.scene, 'lying'); this.views.set(l.id, r); }
+      alive.add(l);
+      let r = this.views.get(l); if (!r) { r = buildTool(l.id, this.scene, 'lying'); this.views.set(l, r); }
       if (sink) { const y = this.conts.groundY(l.x, l.y, l.z); if (y < l.y - 0.02) l.y = Math.round(y * 1000) / 1000; }
       const k = LIE[l.id] || 0.06;
       r.position.set(l.x - Math.sin(l.yaw) * 0.4, l.y + k, l.z - Math.cos(l.yaw) * 0.4); r.rotation.set(-Math.PI / 2, l.yaw, 0);
     }
-    for (const [id, r] of this.views) if (!alive.has(id)) { r.dispose(false, false); this.views.delete(id); }
+    for (const [l, r] of this.views) if (!alive.has(l)) { r.dispose(false, false); this.views.delete(l); }
   }
   nearest(px, py, pz, maxD) {
     let best = null, bd = maxD;
     for (const l of this.game.s.lying || []) { const d = Math.hypot(l.x - px, l.z - pz); if (d < bd && Math.abs(l.y - py) < 1.6) { bd = d; best = l; } }
-    return best ? { id: best.id, d: bd } : null;
+    return best ? { id: best.id, k: this.game.s.lying.indexOf(best), d: bd } : null;
   }
 }
 const LIE = { presslufthammer: 0.08, bohrmaschine: 0.1, bohrer_profi: 0.12, bohrer_industrie: 0.14, thermobohrer: 0.15, sauger: 0.12, sauger_industrie: 0.15 };   // height of the grip above the ground

@@ -1,6 +1,6 @@
 // 0.5.290: the full profile of a good in the shop: every value, next to the one you have (pure data, drawn by UI.openWare)
 import { TOOLS, CONTAINERS, MATERIALS, LOOSE, toolScoops, TOOL_UP, resaleTool, resaleCont } from '../data/catalog.js';
-import { familyOf } from '../game/inventar.js';
+import { familyOf, countTool } from '../game/inventar.js';
 import { tn, getLang } from './i18n.js';
 // host rock by hardness, to say what a tool can break
 const ROCK = ['erde', 'lehm', 'sand', 'kies', 'feldstein', 'sandstein', 'schiefer', 'kalkstein', 'erzgestein', 'quarzgestein', 'granit', 'basalt', 'mantelgestein', 'kernschlacke'];
@@ -27,8 +27,9 @@ export function wareFacts(s, w) {
     add(L('Strom', 'Power'), (t) => (t.power ? t.kw || 5 : 0), (v) => (v ? `⚡ ${v} kW` : L('braucht keinen', 'needs none')), a, b, -1);
     add(L('Nimmt Haufen auf', 'Takes up heaps'), (t) => toolScoops(t), yes, a, b);
     add(L('Verbesserungen', 'Upgrades'), (t) => `${(s.toolUp && s.toolUp[t.id]) || 0} / ${TOOL_UP.max}`, (v) => v, a, b);
+    add(L('In deinem Besitz', 'You own'), (t) => countTool(s, t.id), (v) => String(v), a, b); rows[rows.length - 1].better = null;
     add(L('Rückkauf am Computer', 'Sells back for'), (t) => resaleTool(s, t), eu, a, b); rows[rows.length - 1].better = null;
-    return { rows, mine: b ? tn(b.name) : null, note: a.power ? L('Grundwerte ohne deine Fähigkeiten. Braucht ein Stromnetz in der Nähe.', 'Basic values without your skills. Needs a power grid nearby.') : L('Grundwerte ohne deine Fähigkeiten und Verbesserungen.', 'Basic values without your skills and upgrades.') };
+    return { rows, mine: b ? tn(b.name) : null, note: (a.power ? L('Grundwerte ohne deine Fähigkeiten. Braucht ein Stromnetz in der Nähe.', 'Basic values without your skills. Needs a power grid nearby.') : L('Grundwerte ohne deine Fähigkeiten und Verbesserungen.', 'Basic values without your skills and upgrades.')) + (s.tools.includes(a.id) ? L(' Verbesserungen gelten für alle deine Geräte dieser Sorte.', ' Upgrades count for all your tools of this kind.') : '') };
   }
   const a = CONTAINERS.find((c) => c.id === w.id), have = (s.conts || []).map((c) => CONTAINERS.find((x) => x.id === c.id)).filter((c) => c && c.id !== a.id && !c.barrow === !a.barrow).sort((x, y) => y.cap - x.cap)[0] || null;
   add(L('Fasst', 'Holds'), (c) => c.cap, (v) => nf(v, 0) + ' kg', a, have);
