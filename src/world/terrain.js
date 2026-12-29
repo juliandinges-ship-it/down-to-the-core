@@ -333,6 +333,7 @@ export class TerrainRenderer {
 
   flushGroups() {
     if (!this.dirtyGroups) return;
+    if (this.dirtyGroups.size) this.shown = true; // (new ground is on screen: main.js redraws its shadows in the same picture)
     for (const gk of this.dirtyGroups) this.buildGroup(gk);
     this.dirtyGroups.clear();
   }

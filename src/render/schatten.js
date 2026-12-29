@@ -36,7 +36,7 @@ export function stale(c, now) {
 }
 export function takeTurns(scene, shadow) {
   const sm = shadow && shadow.getShadowMap && shadow.getShadowMap(), calc = shadow && shadow._computeMatrices, draw = sm && sm._renderToTarget;
-  const lists = shadow && [shadow._viewMatrices, shadow._projectionMatrices, shadow._transformMatrices], ctl = { all: 0, due: [], on: false, again() { this.all = 2; } };
+  const lists = shadow && [shadow._viewMatrices, shadow._projectionMatrices, shadow._transformMatrices], ctl = { all: 0, due: [], on: false, again(n = 2) { this.all = Math.max(this.all, n); } };
   if (!calc || !draw || !shadow._transformMatricesAsArray || lists.some((L) => !L || !L.length || !L[0].copyFrom)) return ctl; // (another engine version: everything stays as it was)
   const last = [], keep = lists.map((L) => L.map((m) => m.clone())); let k = 0, t = 0; ctl.on = true;
   shadow._computeMatrices = function () {

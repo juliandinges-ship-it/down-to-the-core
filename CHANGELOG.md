@@ -27,6 +27,9 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.324 – Kein schwarzes Loch mehr beim Graben
+- **Behoben:** Beim ersten Schlag wurde das frische Loch manchmal für ein Bild schwarz. Der Schatten des alten Bodens lag noch darin, weil die Schatten seit 0.5.307 abwechselnd gezeichnet werden. Nach einem Grabschlag werden sie jetzt alle im selben Bild neu gezeichnet.
+
 ### 0.5.323 – Neue Spitzhacken
 - Neue Modelle: geschmiedete Spitzhacke mit Holzstiel und Rost, die verbesserte mit neuem, glattem Kopf. Neue Symbole und Ladenbilder für beide.
 - Neuer Schlag über die rechte Schulter: Die Bildmitte bleibt frei, die Spitze trifft das Ziel, steckt kurz fest und wird herausgehebelt. An Gestein ab Härte 3 sprühen Funken.

@@ -398,10 +398,10 @@ async function buildGame(state) {
   marker.material = markerMat; marker.isPickable = false; marker.rotationQuaternion = new BABYLON.Quaternion();
 
   // game state & commands
-  let carveT = -1e9, carveG = -1e9, digT = -1e9;
+  let strike = false; let carveT = -1e9, carveG = -1e9, digT = -1e9;
   const world = {
     removedFrac: (x, y, z, R, a, st) => grid.removedFraction(x, y, z, R, a, st),   // share of new rock in a bagger step
-    dig: (x, y, z, R, a) => { const b = grid.dig(x, y, z, R, a); if (!b) return false; digT = performance.now(); terrain.markDirty(grid.chunksForBox(b)); if (nature && nature.grassDirty && y + R > grid.heightAt(x, z) - R - 0.5) nature.grassDirty(); return true; }, // (deep down no grass is touched)
+    dig: (x, y, z, R, a) => { const b = grid.dig(x, y, z, R, a); if (!b) return false; digT = performance.now(); strike = true; terrain.markDirty(grid.chunksForBox(b)); if (nature && nature.grassDirty && y + R > grid.heightAt(x, z) - R - 0.5) nature.grassDirty(); return true; }, // (deep down no grass is touched)
     // bucket-wheel excavator: one finished piece of its slice. Its chunks are rebuilt a few per frame (see terrain.update in the loop)
     shaft: (...a) => { const b = grid.shaft(...a); if (!b) return false; digT = performance.now(); terrain.markDirty(grid.chunksForBox(b)); return true; },
     room: (o) => { const b = grid.room(o); if (!b) return false; digT = performance.now(); terrain.markDirty(grid.chunksForBox(b)); return true; },
@@ -1135,6 +1135,7 @@ async function buildGame(state) {
       ui.target(playing && input.mouseDown && aim && !aim.inReach && aim.dist < 8 && !builder.active ? (isDe() ? 'Zu weit weg – geh näher heran' : 'Too far away – step closer') : '', null); // (0.5.288: said nothing at all before)
     }
     terrain.update(performance.now() - carveT < 4000 && performance.now() - digT > 600 ? 2 : 6); // (an excavator at work: fewer pieces per frame, so nothing stutters)
+    if (terrain.shown) { terrain.shown = false; if (strike) shadowTurns.again(1); strike = strike && terrain.dirty.size > 0; } // (0.5.324: otherwise the old ground darkens the fresh hole for one picture)
 
     // --- interaction ---
     let near = null;
