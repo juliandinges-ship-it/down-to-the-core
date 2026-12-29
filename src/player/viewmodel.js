@@ -3,9 +3,10 @@
 // Pure pose maths (vmPose) is separate from the meshes so it can be tested without a renderer.
 import { lumpMat } from '../render/brocken.js';
 import { buildTool, buildCarry, setBucketFill } from '../render/models.js';
-import { LEFT, AIM, MOUTH } from '../render/elektro.js';
+import { LEFT, AIM, MOUTH, TIP } from '../render/elektro.js';
 import { LIFT } from '../render/schaufel.js';
 import { SMALL as SMALLS } from '../render/kleinwerkzeug.js';
+import { machineMove, MACHINE } from './maschine.js';
 import { M, pbr } from '../render/materials.js';
 import { buildGlove, gloveMaterials } from '../render/glove.js';
 import { removeCaster } from '../render/geo.js';
@@ -169,10 +170,16 @@ export function vmPose(st) {
   }
   // the new machines keep running from stroke to stroke: leaned in, shaking, and they settle when you let go
   const run = !arm ? 0 : st.run ?? (t >= 0 ? Math.min(1, t * 6) * Math.min(1, (1 - t) * 6) : 0);
-  if (run > 0.001) {
-    const on = run, w = st.time * 6.2832, r = k === 'hammer' ? 1 : 0.45;
-    P.R.z += 0.07 * on; P.R.y -= 0.015 * on; P.rx += 0.03 * on;
-    P.R.x += Math.sin(w * 11.3) * 0.004 * on * r; P.R.y += Math.sin(w * 14.1 + 1) * 0.004 * on * r; P.R.z += Math.sin(w * 17.7) * 0.007 * on * r; P.rx += Math.sin(w * 12.7 + 2) * 0.008 * on * r;
+  if (arm) {
+    // at rest the machine hangs a little lower and to the side, so you see more; it comes up when it starts
+    const low = 1 - run, v = MACHINE[st.id] ? machineMove(st.id, st.work || 0, run) : null;
+    P.R.x += 0.03 * low; P.R.y -= 0.035 * low; P.rx += 0.16 * low; P.ry -= 0.05 * low;
+    P.R.z += 0.07 * run; P.R.y -= 0.015 * run; P.rx += 0.03 * run;
+    if (v) {
+      P.rx -= 0.1 * v.lift; P.R.y -= 0.045 * v.lift; P.R.z -= 0.02 * v.lift; P.ry += v.swing + 0.045 * v.side; P.R.x += 0.022 * v.side; P.turn = v.turn;
+      const z = -Math.sin(P.rx), d = [z * Math.sin(P.ry), -Math.cos(P.rx), z * Math.cos(P.ry)]; P.axis = d; P.base = { ...P.R };
+      P.R.x += d[0] * v.push + v.shake[0]; P.R.y += d[1] * v.push + v.shake[1]; P.R.z += d[2] * v.push;
+    }
   }
   // climbing a ladder: tool away, hands reach for the rungs alternately
   if (st.climbing) {
@@ -258,7 +265,7 @@ export class ViewModel {
     if (!id || id === 'haende') return;
     this.tool = buildTool(id, this.scene, 'vmTool');
     this.tool.parent = this.grip; this.cut = null;
-    if (STROKE[id]) { this.cut = this.tool.getChildMeshes(false).map((ms) => ms.material); } // (their own materials: the ground cuts off what sticks in it, see update)
+    if (STROKE[id] || TIP[id]) { this.sunk = null; this.cut = this.tool.getChildMeshes(false).map((ms) => ms.material); } // (their own materials: the ground cuts off what sticks in it, see update)
     for (const ms of this.tool.getChildMeshes(false)) this.flag(ms);
     // heap of dirt on the blade (flattened sphere, tinted by what was dug)
     this.load = null;
@@ -303,12 +310,20 @@ export class ViewModel {
     let plane = null; if (on) { this.root.computeWorldMatrix(true); const w = BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(...this.sunk.at), this.root.getWorldMatrix()), n = this.sunk.n; plane = new BABYLON.Plane(-n[0], -n[1], -n[2], n[0] * w.x + n[1] * w.y + n[2] * w.z); }
     for (const m of this.cut) m.clipPlane = plane;
   }
+  // the same for chisel and drills: the surface runs through the point where the tip touches when the machine starts
+  drill(st, P) {
+    const L = TIP[this.toolId]; if (!L || !this.cut) return;
+    if (this.run < 0.35 || !st.ground || !P.base) this.sunk = null;
+    else if (!this.sunk) { const Q = vmPose({ phase: 0, walk: 0, time: 0, dig: 0, id: this.toolId, kind: toolKind(this.toolId), aim: AIM[this.toolId], run: 1, work: 0 }); this.sunk = { at: [Q.base.x, Q.base.y, Q.base.z].map((v, i) => v + Q.axis[i] * (L + 0.008)) }; }
+    let plane = null; if (this.sunk) { this.root.computeWorldMatrix(true); const w = BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(...this.sunk.at), this.root.getWorldMatrix()), n = st.ground; plane = new BABYLON.Plane(-n[0], -n[1], -n[2], n[0] * w.x + n[1] * w.y + n[2] * w.z); }
+    for (const m of this.cut) m.clipPlane = plane;
+  }
   update(st) {
     if (!this.enabled) return;
     // how much the machine runs (0 … 1): stays on between two strokes, runs down after the last one
-    this.runT = st.dig >= 0 ? 0.14 : (this.runT || 0) - st.dt; this.run = lerp(this.run || 0, this.runT > 0 ? 1 : 0, Math.min(1, st.dt / (this.runT > 0 ? 0.07 : 0.16))); if (this.run < 0.004) this.run = 0;
-    const P = vmPose({ ...st, id: this.toolId, kind: toolKind(this.toolId), bucket: !!this.bucket, aim: AIM[this.toolId], run: this.run });
-    const k = Math.min(1, st.dt * (P.D && st.dig >= 0 ? (P.swing ? 70 : 40) : P.swing && st.raise > 0 ? 40 : 20));
+    this.runT = st.dig >= 0 ? 0.14 : (this.runT || 0) - st.dt; this.run = lerp(this.run || 0, this.runT > 0 ? 1 : 0, Math.min(1, st.dt / (this.runT > 0 ? 0.07 : 0.16))); if (this.run < 0.004) this.run = 0; this.work = this.run > 0 ? (this.work || 0) + st.dt : 0;
+    const P = vmPose({ ...st, id: this.toolId, kind: toolKind(this.toolId), bucket: !!this.bucket, aim: AIM[this.toolId], run: this.run, work: this.work });
+    const k = Math.min(1, st.dt * (P.D && st.dig >= 0 ? (P.swing ? 70 : 40) : P.swing && st.raise > 0 ? 40 : P.axis && this.run > 0.3 ? 75 : 20));
     const H = (n, p) => { n.position.x = lerp(n.position.x, p.x, k); n.position.y = lerp(n.position.y, p.y, k); n.position.z = lerp(n.position.z, p.z, k); };
     H(this.hR, P.R);
     this.grip.rotation.x = lerp(this.grip.rotation.x, P.rx, k); this.grip.rotation.z = lerp(this.grip.rotation.z, P.rz, k); this.grip.rotation.y = lerp(this.grip.rotation.y, P.ry, k);
@@ -317,6 +332,7 @@ export class ViewModel {
       this.grip.rotationQuaternion = this.grip.rotationQuaternion ? BABYLON.Quaternion.Slerp(this.grip.rotationQuaternion, q, k) : q;
       if (this.tool) this.sink(st);
     } else if (this.grip.rotationQuaternion) this.grip.rotationQuaternion = null;
+    if (this.tool && MACHINE[this.toolId]) { this.tool.rotation.y = lerp(this.tool.rotation.y, P.turn || 0, k); this.drill(st, P); }
     const kd = toolKind(this.toolId), hl = this.handLoad;
     if (hl) {
       const a = (!this.toolId || this.toolId === 'haende') ? shovelLoad(st.dig, 'hands') : 0;

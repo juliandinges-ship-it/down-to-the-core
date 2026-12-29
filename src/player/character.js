@@ -68,7 +68,7 @@ export function setTool(rig, scene, id) {
   rig.tool = null; rig.toolId = id;
   if (id === 'haende') return;
   const t = buildTool(id, scene, 'held');
-  t.parent = rig.R.hand; SMALL.includes(id) ? t.position.set(0, -0.13, 0.03) : t.position.set(0, -0.02, 0.02); // (0.5.325: in the fist, no longer above it)
+  t.parent = rig.R.hand; SMALL.includes(id) || POWER.includes(id) ? t.position.set(0, -0.13, 0.03) : t.position.set(0, -0.02, 0.02); // (0.5.325: in the fist, no longer above it)
   // long tools hang along the arm (head down), small hand tools point forward
   t.rotation.x = ['schaufel', 'spaten', 'spitzhacke', 'spitzhacke_plus'].includes(id) ? -0.3 : id === 'presslufthammer' ? -0.15 : POWER.includes(id) ? -1.25 : -1.1;
   rig.tool = t;

@@ -27,6 +27,13 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.326 – Elektrowerkzeuge mit eigener Bewegung
+- Alle sieben Elektrowerkzeuge sehen gebraucht aus: Kratzer und Abplatzer im Lack, blanke Kanten, Rost und Erde am Metall, Typenschilder.
+- **Presslufthammer** schlägt sich hinein und hebelt ein Stück heraus. **Bohrer** schrauben sich in den Boden und reißen beim Anlaufen an den Armen, der Industriebohrer läuft schwer an. **Sauger** schwenken über den Haufen, der Schlauch pulsiert.
+- In Ruhe hängen die Geräte etwas tiefer, damit du mehr siehst. Tempo, Ertrag, Preise und Strom sind unverändert.
+- Eigene Symbole für alle sieben (vorher teilten sich die Bohrer ein Bild).
+- **Behoben:** In der Ansicht von außen lagen auch diese Geräte über der Faust.
+
 ### 0.5.325 – Löffel, Kinderschaufel und Gartenschaufel neu
 - Neue Modelle: alter Suppenlöffel, ausgeblichene Strandschaufel mit gelbem Stiel und Ring, rostige Gartenschaufel mit gedrechseltem Holzgriff. Neue Symbole und Ladenbilder für alle drei.
 - Neue Bewegung: schräg von rechts einstechen, aus dem Handgelenk heraushebeln und zu dir hin auskippen. Man sieht dabei in das Blatt mit der Erde.
