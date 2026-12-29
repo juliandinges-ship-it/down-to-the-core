@@ -10,6 +10,7 @@ import { buildTrichter, buildSieb, buildBrecher } from './maschinen.js';
 import { buildMachine2 } from './maschinen2.js';
 import { buildSrad, buildSradGhost } from './srad.js';
 import { box, cyl, sphere, addCaster } from './geo.js';
+import { buildShovel } from './schaufel.js';
 import { M, pbr } from './materials.js';
 import { buildPower, buildPick, isPower } from './elektro.js';
 import { hasModel, place, localPoint } from './library.js';
@@ -21,6 +22,7 @@ import { buildStrom } from './strom.js';
 export function buildTool(id, scene, name = 'tool') {
   if (isPower(id)) return buildPower(id, scene, name);
   if (id === 'spitzhacke_plus') return buildPick(scene, name);
+  if (id === 'schaufel' || id === 'spaten') return buildShovel(id, scene, name);
   const m = M();
   const root = new BABYLON.TransformNode(name + '_' + id, scene);
   const modelId = id;
@@ -44,16 +46,6 @@ export function buildTool(id, scene, name = 'tool') {
       cyl('h', 0.038, 0.034, 0.13, root, [0, -0.03, 0], m.toolWood);
       cyl('s', 0.014, 0.014, 0.08, root, [0, -0.13, 0], m.toolMetal);
       sc(sphere('b', 0.12, root, [0, -0.25, 0.015], m.toolMetal, 12), [0.85, 1.5, 0.18]);
-      break;
-    case 'schaufel':
-      cyl('h', 0.04, 0.04, 1.0, root, [0, -0.3, 0], m.toolWood);
-      box('g', 0.14, 0.035, 0.035, root, [0, 0.2, 0], m.toolWood);
-      box('b', 0.27, 0.32, 0.02, root, [0, -0.93, 0.04], m.toolMetal, [0.22, 0, 0]);
-      break;
-    case 'spaten':
-      cyl('h', 0.04, 0.04, 0.95, root, [0, -0.28, 0], m.toolWood);
-      box('g', 0.16, 0.04, 0.04, root, [0, 0.2, 0], m.toolWood);
-      box('b', 0.2, 0.3, 0.018, root, [0, -0.9, 0], m.toolMetal);
       break;
     case 'spitzhacke':
       cyl('h', 0.042, 0.038, 0.85, root, [0, -0.3, 0], m.toolWood);

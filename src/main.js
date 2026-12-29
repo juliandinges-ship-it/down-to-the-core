@@ -308,7 +308,7 @@ async function buildGame(state) {
   // first person: hands + tool in front of the camera; the figure itself is hidden (except arms on the wheelbarrow)
   const vm = new ViewModel(scene, camera.cam);
   const digShake = new DigShake();
-  let vmDig = -1, vmDigDur = 0.5, vmPhase = 0, rigHiddenFp = false;
+  let vmGround = null, vmDig = -1, vmDigDur = 0.5, vmPhase = 0, rigHiddenFp = false;
   const ARM_MESH = /^(fore|palm)[LR]$/; // on the wheelbarrow you see your forearms and hands at the grips
   const isUnder = (m, root) => { for (let n = m; n; n = n.parent) if (n === root) return true; return false; };
   const applyView = (barrow) => {
@@ -1105,7 +1105,7 @@ async function buildGame(state) {
         const res = way ? { ok: false, reason: 'machineFront' } : game.dispatch({ type: 'dig', heap: aim.heap ? aim.heap.id : undefined, x: aim.x + fw.x * 0.1, y: aim.y + fw.y * 0.1, z: aim.z + fw.z * 0.1, px: ctrl.x, py: ctrl.y, pz: ctrl.z });
         if (res.ok) {
           const beat = Math.max(game.digInterval(tool), game.digCooldown); startDig(rig, (res.tired ? beat : game.digInterval(tool)) * 0.95);
-          vmDig = 0; vmDigDur = Math.max(0.3, (res.tired ? beat : game.digInterval(tool)) * 0.95); if (res.tired && time > pantAt) { pantAt = time + 2.6; sfx.pant(); }
+          vmGround = aim.n; vmDig = 0; vmDigDur = Math.max(0.3, (res.tired ? beat : game.digInterval(tool)) * 0.95); if (res.tired && time > pantAt) { pantAt = time + 2.6; sfx.pant(); }
           digShake.strike(tool.sucks ? 'vacuum' : toolKind(tool.id), MATERIALS[res.mat] ? MATERIALS[res.mat].hardness / Math.max(1, tool.hard) : 0.3, vmDigDur);
           clods.emitter = V3(aim.x, aim.y + 0.05, aim.z); dust.emitter = clods.emitter;
           clods.color1 = matColor(res.mat); clods.color2 = matColor(res.mat, 0.9).scale(0.75); clods.color2.a = 1; clods.colorDead = matColor(res.mat, 0);
@@ -1530,7 +1530,7 @@ async function buildGame(state) {
         vm.setTool(s.tool);
         vm.setBucket(heldC ? heldC.id : 'haende', false);
         if (heldC) vm.updateBucket(game.loadOf(heldC.load) / game.capOf(heldC), loadMat(heldC.load));
-        vm.update({ dt, dig: vmDig, phase: vmPhase, walk: ctrl.grounded ? hs / 4.2 : 0, sprint, time, climbing: !!climb, crouch: ctrl.crouch, landing: rig.land || 0 });
+        vm.update({ dt, dig: vmDig, ground: vmGround, phase: vmPhase, walk: ctrl.grounded ? hs / 4.2 : 0, sprint, time, climbing: !!climb, crouch: ctrl.crouch, landing: rig.land || 0 });
       } else { vmPhase += dt * (hs > 0.15 ? 2.1 + hs * 1.35 : 0); vmDig = -1; }
     }
 

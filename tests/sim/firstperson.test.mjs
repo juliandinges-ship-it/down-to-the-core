@@ -55,8 +55,8 @@ for (const k of ['small', 'hands']) {
 }
 { // die Haltung kippt nach vorn und kommt zurück
   const base = { dig: -1, phase: 0, walk: 0, sprint: false, time: 0, climbing: false };
-  const lift = vmPose({ ...base, kind: 'shovel', dig: 0.62 }), tip = vmPose({ ...base, kind: 'shovel', dig: 0.8 }), end = vmPose({ ...base, kind: 'shovel', dig: 1 }), rest = vmPose({ ...base, kind: 'shovel' });
-  check(tip.rx > lift.rx + 0.3 && tip.R.z > lift.R.z, 'Spaten wird erst waagerecht angehoben, dann zum Auskippen gekippt');
-  check(Math.abs(end.rx - rest.rx) < 1e-6 && Math.abs(end.R.z - rest.R.z) < 1e-6, 'Spaten kommt in die Ruhehaltung zurück');
+  const lift = vmPose({ ...base, kind: 'shovel', dig: 0.5 }), tip = vmPose({ ...base, kind: 'shovel', dig: 0.7 }), end = vmPose({ ...base, kind: 'shovel', dig: 1 }), rest = vmPose({ ...base, kind: 'shovel' });
+  check(tip.roll > lift.roll + 0.3 && tip.D[0] < lift.D[0] - 0.05, 'Schaufel wird erst waagerecht angehoben, dann zur Seite ausgekippt');
+  check(Math.abs(end.roll - rest.roll) < 1e-6 && end.D.every((v, i) => Math.abs(v - rest.D[i]) < 1e-6) && Math.abs(end.R.z - rest.R.z) < 1e-6, 'Spaten kommt in die Ruhehaltung zurück');
 }
 done();

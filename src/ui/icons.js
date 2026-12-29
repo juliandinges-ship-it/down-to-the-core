@@ -6,8 +6,8 @@ export const ICONS = {
   loeffel: S(`<path d="M44 8c6 2 6 12-1 16l-21 30" stroke="${metal}" stroke-width="5"/><ellipse cx="45" cy="15" rx="7" ry="10" transform="rotate(30 45 15)" fill="${metal}" stroke="${dark}" stroke-width="2"/>`),
   kinderschaufel: S(`<path d="M16 50 40 22" stroke="#d23a33" stroke-width="6"/><path d="M38 12h16v16l-8 8-14-14z" fill="#2a6fd6" stroke="${dark}" stroke-width="2.5"/>`),
   gartenschaufel: S(`<path d="M12 54 26 40" stroke="${wood}" stroke-width="8"/><path d="M26 40l6-6" stroke="${metal}" stroke-width="4"/><path d="M32 34c2-12 10-22 22-24-2 12-12 20-22 24z" fill="${metal}" stroke="${dark}" stroke-width="2.5"/>`),
-  schaufel: S(`<path d="M8 56 38 26" stroke="${wood}" stroke-width="5"/><path d="M4 60l8-8" stroke="${wood}" stroke-width="7"/><path d="M36 22l10-10c4-4 10 2 6 6L42 28z" fill="${metal}" stroke="${dark}" stroke-width="2.5"/><path d="M34 24l6 6" stroke="${dark}" stroke-width="3"/>`),
-  spaten: S(`<path d="M32 6v36" stroke="${wood}" stroke-width="5"/><path d="M24 6h16" stroke="${wood}" stroke-width="5"/><rect x="24" y="40" width="16" height="18" rx="2" fill="${metal}" stroke="${dark}" stroke-width="2.5"/>`),
+  schaufel: S(`<image href="assets/icons/schaufel.webp" width="64" height="64"/>`), // (picture of the real model: tests/echt/symbole.py)
+  spaten: S(`<image href="assets/icons/spaten.webp" width="64" height="64"/>`), // (picture of the real model: tests/echt/symbole.py)
   spitzhacke: S(`<path d="M18 56 42 20" stroke="${wood}" stroke-width="5"/><path d="M10 22c10-10 30-12 46 0-14-4-30-4-46 0z" fill="${metal}" stroke="${dark}" stroke-width="2.5"/>`),
   eimer_klein: S(`<path d="M18 26h28l-4 28H22z" fill="#8d969c" stroke="${dark}" stroke-width="2.5"/><path d="M18 26c0-14 28-14 28 0" stroke="${dark}" stroke-width="2.5"/><path d="M20 34h24" stroke="#6b4a2f" stroke-width="4"/>`),
   eimer_gross: S(`<path d="M12 22h40l-5 34H17z" fill="#8d969c" stroke="${dark}" stroke-width="2.5"/><path d="M12 22c0-18 40-18 40 0" stroke="${dark}" stroke-width="2.5"/><path d="M14 30h36" stroke="#6b4a2f" stroke-width="5"/><path d="M17 44h30" stroke="${dark}" stroke-width="1.5" opacity=".5"/>`),

@@ -27,6 +27,11 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.322 – Neue Schaufel, neuer Spaten
+- Neue Modelle: spitze Schaufel mit D-Griff, Spaten mit T-Griff und Stahlbändern, beide mit Rost, Kratzern und blank geschliffener Kante.
+- Neue Bewegung: einstechen, hebeln, anheben, wegwerfen. Das Blatt trifft das Ziel und verschwindet im Boden, der Spaten löst einen festen Block. Tempo und Ertrag unverändert.
+- Symbole im Inventar und im Laden zeigen das echte Modell, das Bild im Steckbrief ist größer.
+
 ### 0.5.321 – Schilder, Tafeln, Uhr und Theke
 - Schilder leuchten tagsüber nicht mehr, nachts bleiben sie lesbar. Einen hellen Schein haben nur noch echte Lampen, nicht mehr weiße Schrift oder Dachkanten vor dem Himmel.
 - Größere und kräftigere Schrift: Preis- und Auftragstafel, Unterzeilen der großen Schilder, Schilder über den Boxen.

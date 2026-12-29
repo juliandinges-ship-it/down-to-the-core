@@ -4,6 +4,7 @@
 import { lumpMat } from '../render/brocken.js';
 import { buildTool, buildCarry, setBucketFill } from '../render/models.js';
 import { LEFT, AIM, MOUTH } from '../render/elektro.js';
+import { LIFT } from '../render/schaufel.js';
 import { M, pbr } from '../render/materials.js';
 import { buildGlove, gloveMaterials } from '../render/glove.js';
 import { removeCaster } from '../render/geo.js';
@@ -27,12 +28,51 @@ export function shovelLoad(t, kind = 'shovel') {
   return seg(t, 0.3, 0.46) * (1 - seg(t, 0.66, 0.8));
 }
 // blade centre and size (x, y, z, width, height) in tool space for the tools that carry a visible load
-const BLADE = { loeffel: [0, -0.095, 0.003, 0.038, 0.05], kinderschaufel: [0, -0.37, 0, 0.12, 0.14], schaufel: [0, -1.1, -0.03, 0.25, 0.28], spaten: [0, -0.9, -0.026, 0.17, 0.28], gartenschaufel: [0, -0.18, -0.008, 0.078, 0.13] }; // (0.5.264: measured on the models, the load used to float above the blade)
+const BLADE = { loeffel: [0, -0.095, 0.003, 0.038, 0.05], kinderschaufel: [0, -0.37, 0, 0.12, 0.14], schaufel: [0, -1.07, 0.05, 0.24, 0.27], spaten: [0, -0.905, 0.024, 0.175, 0.25], gartenschaufel: [0, -0.18, -0.008, 0.078, 0.13] }; // (0.5.264: measured on the models, the load used to float above the blade)
 export const GLOVE_SCALE = 1.25; // glove size in first person (the sleeve is 9 cm thick)
 export const HAND_FWD = 0.24; // extra forward distance of both hands (m)
 const lerp = (a, b, t) => a + (b - a) * t;
 const ease = (k) => k * k * (3 - 2 * k);
 const seg = (t, a, b) => ease(Math.min(1, Math.max(0, (t - a) / (b - a))));
+
+// Strokes of shovel and spade (0.5.322) as key poses in camera space. t: time in the stroke, R: right hand on the grip, D: where the
+// tool points (x, y per 1 m forward), r: roll of the blade (rad, + = to the left), g: how far the left hand has slid down the shaft (m).
+// The earth gives way at the start of a stroke, so it opens with the thrust. The end is the pose you rest and walk in.
+export const STROKE = {
+  schaufel: [
+    { t: 0, R: [0.27, -0.27, 0.52], D: [-0.25, 0.10], r: 0, g: 0.4 },
+    { t: 0.13, R: [0.25, -0.24, 0.76], D: [-0.215, 0.165], r: 0, g: 0.4 },     // driven in
+    { t: 0.2, R: [0.25, -0.25, 0.82], D: [-0.215, 0.17], r: 0, g: 0.42 },    // the weight goes behind it
+    { t: 0.36, R: [0.26, -0.34, 0.70], D: [-0.225, 0.31], r: 0.03, g: 0.46 }, // grip pushed down: the earth breaks loose
+    { t: 0.53, R: [0.26, -0.27, 0.58], D: [-0.28, 0.23], r: 0.06, g: 0.52 },  // lifted, held level
+    { t: 0.68, R: [0.19, -0.20, 0.64], D: [-0.62, 0.24], r: 0.95, g: 0.48 },  // thrown to the left into the container
+    { t: 0.78, R: [0.20, -0.22, 0.60], D: [-0.56, 0.18], r: 0.8, g: 0.45 },
+    { t: 1, R: [0.27, -0.27, 0.52], D: [-0.25, 0.10], r: 0, g: 0.4 },
+  ],
+  spaten: [
+    { t: 0, R: [0.25, -0.20, 0.58], D: [-0.27, 0.03], r: 0, g: 0.3 },
+    { t: 0.1, R: [0.21, -0.17, 0.72], D: [-0.21, 0.09], r: 0, g: 0.26 },      // set down
+    { t: 0.24, R: [0.20, -0.20, 0.86], D: [-0.20, 0.10], r: 0, g: 0.24 },     // foot on the step, pressed in
+    { t: 0.3, R: [0.20, -0.20, 0.87], D: [-0.20, 0.10], r: 0, g: 0.24 },
+    { t: 0.46, R: [0.24, -0.34, 0.72], D: [-0.22, 0.27], r: 0, g: 0.34 },     // levered back until the block breaks off
+    { t: 0.6, R: [0.25, -0.26, 0.62], D: [-0.27, 0.20], r: 0.04, g: 0.42 },   // lifted
+    { t: 0.73, R: [0.21, -0.22, 0.64], D: [-0.45, 0.22], r: 1.75, g: 0.4 },   // turned over
+    { t: 0.81, R: [0.21, -0.21, 0.62], D: [-0.44, 0.17], r: 1.65, g: 0.38 },
+    { t: 1, R: [0.25, -0.20, 0.58], D: [-0.27, 0.03], r: 0, g: 0.3 },
+  ],
+};
+export function strokePose(id, t) {
+  const K = STROKE[id], x = Math.min(1, Math.max(0, t)); let i = 0; while (i < K.length - 2 && x > K[i + 1].t) i++;
+  const flat = (q) => [...q.R, ...q.D, q.r, q.g], a = K[i], b = K[i + 1], p = K[Math.max(0, i - 1)], n = K[Math.min(K.length - 1, i + 2)], h = b.t - a.t, k = (x - a.t) / h;
+  const A = flat(a), B = flat(b), P0 = flat(p), N = flat(n);
+  const v = A.map((q, j) => { // smooth through every key pose, resting at both ends, never past a turning point
+    const s0 = i ? (q - P0[j]) / (a.t - p.t) : 0, s1 = (B[j] - q) / h, s2 = b === n ? 0 : (N[j] - B[j]) / (n.t - b.t), mix = (u, w) => (u * w <= 0 ? 0 : 2 * u * w / (u + w)), m0 = mix(s0, s1) * h, m1 = mix(s1, s2) * h, k2 = k * k, k3 = k2 * k;
+    return q * (2 * k3 - 3 * k2 + 1) + m0 * (k3 - 2 * k2 + k) + B[j] * (3 * k2 - 2 * k3) + m1 * (k3 - k2);
+  });
+  return { R: { x: v[0], y: v[1], z: v[2] }, D: [v[3], v[4]], roll: v[5], g: v[6] };
+}
+// when the blade is in the ground (its tip hides there) and when the earth leaves it
+export const BITE = { schaufel: [0.05, 0.42, 0.24], spaten: [0.07, 0.52, 0.34] }, TOSS = { schaufel: [0.6, 0.74], spaten: [0.66, 0.79] }, REACH = { schaufel: [1.225, 0.148], spaten: [1.05, 0.057] }; // (how far the edge is from the grip: along the shaft, and forward because the blade is bent)
 
 // Pose of both hands and the tool in camera space (x right, y up, z forward), radians for the tool tilt.
 // st: { kind, dig (0..1 or -1), phase, walk (0..1), sprint, time, climbing, crouch, bucket, landing }
@@ -43,7 +83,8 @@ export function vmPose(st) {
     R: { x: 0.25, y: -0.25, z: 0.46 }, L: { x: -0.25, y: -0.27, z: 0.46 },
     rx: -1.2, rz: -0.25, ry: 0, twoHand: false, showTool: k !== 'hands', bucket: !!st.bucket,
   };
-  if (k === 'shovel') { P.rx = -1.15; P.rz = -0.45; P.twoHand = true; }
+  const own = k === 'shovel' ? strokePose(st.id || 'schaufel', st.dig >= 0 ? st.dig : 0) : null;
+  if (own) { P.twoHand = true; P.R = own.R; P.R.z -= HAND_FWD; P.D = own.D; P.roll = own.roll; P.slide = own.g; }
   if (k === 'pick') { P.rx = -1.42; P.rz = -0.4; P.R = { x: 0.25, y: -0.25, z: 0.4 }; P.twoHand = true; }
   // machines with a D-handle and a side handle (0.5.295): held at the lower right, the tip points at what you aim at
   const arm = k === 'hammer' || k === 'drill';
@@ -66,13 +107,6 @@ export function vmPose(st) {
       const carry = seg(t, 0.42, 0.6) * (1 - seg(t, 0.8, 0.95)); // the full hand/spoon is lifted into view
       P.R.y += -0.16 * down + 0.06 * up + 0.14 * carry; P.R.z += 0.2 * down + 0.08 * tipS; P.rx += 0.5 * down - 0.4 * up + 0.55 * tipS;
       if (k === 'hands') { P.L.y += -0.16 * down + 0.06 * up + 0.14 * carry; P.L.z += 0.2 * down + 0.08 * tipS; }
-    } else if (k === 'shovel') {
-      // aim → thrust into the ground → lever and raise the blade level so the load shows → tip it forward (into the barrow) → back
-      const aim = seg(t, 0, 0.2), thrust = seg(t, 0.2, 0.4), lift = seg(t, 0.42, 0.64), tip = seg(t, 0.66, 0.8), back = seg(t, 0.82, 1);
-      let z = lerp(0, -0.05, aim); z = lerp(z, 0.28, thrust); z = lerp(z, 0.12, lift); z = lerp(z, 0.2, tip); z = lerp(z, 0, back);
-      let y = lerp(0, 0.04, aim); y = lerp(y, -0.14, thrust); y = lerp(y, 0.26, lift); y = lerp(y, 0.2, tip); y = lerp(y, 0, back);
-      let r = lerp(0, 0.1, aim); r = lerp(r, -0.15, thrust); r = lerp(r, -0.3, lift); r = lerp(r, 0.35, tip); r = lerp(r, 0, back);
-      P.R.z += z; P.R.y += y; P.rx += r;
     } else if (k === 'pick') {
       // wind up over the shoulder, strike down
       const up = seg(t, 0, 0.42), hit = seg(t, 0.42, 0.55), back = seg(t, 0.7, 1);
@@ -106,12 +140,23 @@ const SECOND = { shovel: [0, -0.42, 0], pick: [0, -0.32, 0] };
 export const toolOfs = (id) => (id === 'loeffel' ? [0, -0.065, 0] : id === 'gartenschaufel' ? [0, -0.035, 0] : null);
 export const secondGrip = (id) => LEFT[id] || SECOND[toolKind(id)];
 // direction of the handle in tool space, towards the forefinger: along the shaft, or across for the T-handles (right hand, left hand)
-export const SHAFT = [[0, -1, 0], [0, -1, 0]], ARM = [[0, 0, 1], [1, 0, 0]];   // ARM: D-handle upright, side handle across
+export const SHAFT = [[0, -1, 0], [0, -1, 0]], ARM = [[0, 0, 1], [1, 0, 0]], BAR = [[-1, 0, 0], [0, -1, 0]];   // ARM: D-handle upright, side handle across
 
 // direction of the forearm (elbow → hand), normalised – the glove looks along it (testable without a renderer)
 export function gloveDir(E, H) {
   const d = [H.x - E.x, H.y - E.y, H.z - E.z], l = Math.hypot(d[0], d[1], d[2]) || 1;
   return d.map((v) => v / l);
+}
+
+// what lies on the blade (size 1): loose earth in lumps, or the block the spade has cut out
+function heapMesh(scene, block) {
+  const m = BABYLON.MeshBuilder.CreateIcoSphere('vmLoad', { radius: 0.5, subdivisions: 6, flat: true, updatable: true }, scene), p = m.getVerticesData(BABYLON.VertexBuffer.PositionKind), h = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5; return s - Math.floor(s); };
+  for (let i = 0; i < p.length; i += 3) {
+    let [x, y, z] = [p[i] * 2, p[i + 1] * 2, p[i + 2] * 2]; const q = (v) => Math.round(v * 1000) / 1000, n = h(q(x), q(y), q(z)) - 0.5, big = Math.sin(x * 5.1 + 1) * Math.sin(y * 4.3 + 2) * Math.sin(z * 4.7 + 0.5);
+    if (block) { const e = Math.max(Math.abs(x), Math.abs(y), Math.abs(z)), k = 0.62 / e + 0.3; x *= k; y *= k; z *= k; }
+    const k = 0.5 * (1 + n * (block ? 0.12 : 0.2) + big * (block ? 0.1 : 0.34)); p[i] = x * k; p[i + 1] = y * k; p[i + 2] = z * k;
+  }
+  m.updateVerticesData(BABYLON.VertexBuffer.PositionKind, p); const nn = new Float32Array(p.length); BABYLON.VertexData.ComputeNormals(p, m.getIndices(), nn); m.updateVerticesData(BABYLON.VertexBuffer.NormalKind, nn); return m;
 }
 
 export class ViewModel {
@@ -152,14 +197,15 @@ export class ViewModel {
     this.tool = null; this.toolId = id; this.load = null;
     if (!id || id === 'haende') return;
     this.tool = buildTool(id, this.scene, 'vmTool');
-    this.tool.parent = this.grip;
+    this.tool.parent = this.grip; this.cut = null;
+    if (STROKE[id]) { this.cut = this.tool.getChildMeshes(false).map((ms) => ms.material); } // (their own materials: the ground cuts off what sticks in it, see update)
     const o = toolOfs(id); if (o) this.tool.position.set(o[0], o[1], o[2]);
     for (const ms of this.tool.getChildMeshes(false)) this.flag(ms);
     // heap of dirt on the blade (flattened sphere, tinted by what was dug)
     this.load = null;
     const B = BLADE[id];
     if (B) {
-      const m = BABYLON.MeshBuilder.CreateSphere('vmLoad', { diameter: 1, segments: 8 }, this.scene);
+      const m = STROKE[id] ? heapMesh(this.scene, id === 'spaten') : BABYLON.MeshBuilder.CreateSphere('vmLoad', { diameter: 1, segments: 8 }, this.scene);
       m.material = lumpMat('erde');
       m.parent = this.tool; m.isVisible = false; this.flag(m); this.load = { mesh: m, blade: B };
     }
@@ -189,15 +235,30 @@ export class ViewModel {
     const nx = d.x / (len || 1), ny = d.y / (len || 1), nz = d.z / (len || 1), s = Math.hypot(nz, nx);
     mesh.rotationQuaternion = s < 1e-5 ? BABYLON.Quaternion.Identity() : BABYLON.Quaternion.RotationAxis(new BABYLON.Vector3(nz / s, 0, -nx / s), Math.atan2(s, ny));
   }
+  // the ground swallows the blade while it bites: everything below the surface is cut off (the surface runs through the point where the edge touches)
+  sink(st) {
+    const b = BITE[this.toolId]; if (!b || !this.cut) return;
+    const on = st.dig >= 0 && st.dig < b[1] && !!st.ground;
+    if (on && !this.sunk) { const p = strokePose(this.toolId, b[0]), l = Math.hypot(p.D[0], p.D[1], 1), [L, F] = REACH[this.toolId], d = [p.D[0] / l, p.D[1] / l, 1 / l], c = Math.hypot(d[0], d[2]) || 1, f = [-d[0] * d[1] / c, c, -d[2] * d[1] / c]; this.sunk = { at: [p.R.x, p.R.y, p.R.z].map((v, j) => v + d[j] * L + f[j] * F), n: st.ground }; }
+    if (!on) this.sunk = null;
+    let plane = null; if (on) { this.root.computeWorldMatrix(true); const w = BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(...this.sunk.at), this.root.getWorldMatrix()), n = this.sunk.n; plane = new BABYLON.Plane(-n[0], -n[1], -n[2], n[0] * w.x + n[1] * w.y + n[2] * w.z); }
+    for (const m of this.cut) m.clipPlane = plane;
+  }
   update(st) {
     if (!this.enabled) return;
     // how much the machine runs (0 … 1): stays on between two strokes, runs down after the last one
     this.runT = st.dig >= 0 ? 0.14 : (this.runT || 0) - st.dt; this.run = lerp(this.run || 0, this.runT > 0 ? 1 : 0, Math.min(1, st.dt / (this.runT > 0 ? 0.07 : 0.16))); if (this.run < 0.004) this.run = 0;
-    const P = vmPose({ ...st, kind: toolKind(this.toolId), bucket: !!this.bucket, aim: AIM[this.toolId], run: this.run });
-    const k = Math.min(1, st.dt * 20);
+    const P = vmPose({ ...st, id: this.toolId, kind: toolKind(this.toolId), bucket: !!this.bucket, aim: AIM[this.toolId], run: this.run });
+    const k = Math.min(1, st.dt * (P.D && st.dig >= 0 ? 40 : 20));
     const H = (n, p) => { n.position.x = lerp(n.position.x, p.x, k); n.position.y = lerp(n.position.y, p.y, k); n.position.z = lerp(n.position.z, p.z, k); };
     H(this.hR, P.R);
     this.grip.rotation.x = lerp(this.grip.rotation.x, P.rx, k); this.grip.rotation.z = lerp(this.grip.rotation.z, P.rz, k); this.grip.rotation.y = lerp(this.grip.rotation.y, P.ry, k);
+    if (P.D) { // shovel and spade: along a direction instead of angles
+      const V = BABYLON.Vector3, l = Math.hypot(P.D[0], P.D[1], 1), y = new V(-P.D[0] / l, -P.D[1] / l, -1 / l); let z = new V(0, 1, 0); z = z.subtract(y.scale(V.Dot(z, y))).normalize();
+      const x = V.Cross(y, z), c = Math.cos(P.roll), s = Math.sin(P.roll), z2 = z.scale(c).add(x.scale(s)), q = BABYLON.Quaternion.RotationQuaternionFromAxis(V.Cross(y, z2), y, z2);
+      this.grip.rotationQuaternion = this.grip.rotationQuaternion ? BABYLON.Quaternion.Slerp(this.grip.rotationQuaternion, q, k) : q;
+      if (this.tool) this.sink(st);
+    } else if (this.grip.rotationQuaternion) this.grip.rotationQuaternion = null;
     const kd = toolKind(this.toolId), hl = this.handLoad;
     if (hl) {
       const a = (!this.toolId || this.toolId === 'haende') ? shovelLoad(st.dig, 'hands') : 0;
@@ -209,12 +270,13 @@ export class ViewModel {
       }
     }
     if (this.load) {
-      const a = shovelLoad(st.dig, kd), m = this.load.mesh, B = this.load.blade;
+      const S = TOSS[this.toolId], bite = BITE[this.toolId], m = this.load.mesh, B = this.load.blade, a = S ? (st.dig < 0 ? 0 : seg(st.dig, bite[2], bite[2] + 0.06) * (1 - seg(st.dig, S[1] - 0.02, S[1] + 0.05))) : shovelLoad(st.dig, kd);
       m.isVisible = a > 0.02;
       if (m.isVisible) {
         const f = (this.loadFrac || 0.6) * a, h = 0.03 + 0.09 * f;
         m.scaling.set(B[3] * 0.8, B[4] * 0.75, h); // z is the heap height (on the +z face of the blade)
         m.position.set(B[0], B[1] + 0.01, B[2] + 0.012 + h * 0.3);
+        if (S) { const fly = Math.max(0, Math.min(1, (st.dig - S[0]) / (S[1] + 0.05 - S[0]))), cl = this.toolId === 'spaten'; m.scaling.set(B[3] * (cl ? 0.92 : 0.9), B[4] * 0.86, cl ? 0.07 + 0.05 * f : 0.06 + 0.1 * f); m.position.set(0, B[1] - 0.42 * fly * fly, B[2] + (cl ? 0.03 : 0.022) + 0.3 * fly * fly); m.rotation.x = -LIFT[this.toolId]; } // (slides off and flies on)
         if (this.loadOf) m.material = lumpMat(this.loadOf);
       }
     }
@@ -226,14 +288,14 @@ export class ViewModel {
     const sec = secondGrip(this.toolId);
     if (P.twoHand && sec && this.tool) {
       this.root.computeWorldMatrix(true); this.hR.computeWorldMatrix(true); this.grip.computeWorldMatrix(true); this.tool.computeWorldMatrix(true);
-      const w = BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(sec[0], sec[1], sec[2]), this.tool.getWorldMatrix());
+      const w = BABYLON.Vector3.TransformCoordinates(P.slide ? new BABYLON.Vector3(0, -P.slide, 0) : new BABYLON.Vector3(sec[0], sec[1], sec[2]), this.tool.getWorldMatrix());
       const inv = this.root.getWorldMatrix().clone().invert();
       this.hL.position.copyFrom(BABYLON.Vector3.TransformCoordinates(w, inv));
     } else H(this.hL, P.L);
     if (this.bucket) { this.bucket.root.setEnabled(P.bucket); this.bucket.root.rotation.x = Math.sin(st.phase) * 0.08 * Math.min(1, st.walk || 0); }
     if (this.handR) { // gloved hands (render/hand.js): closed around handle, bucket or rung, else relaxed; digging without a tool the palms turn up
-      const T = LEFT[this.toolId] ? ARM : SHAFT, hold = this.tool && P.showTool, scoop = (!this.toolId || this.toolId === 'haende') && !P.bucket ? shovelLoad(st.dig, 'hands') : 0;
-      const G = BABYLON.Matrix.RotationYawPitchRoll(this.grip.rotation.y, this.grip.rotation.x, this.grip.rotation.z), dirOf = (a) => { const v = BABYLON.Vector3.TransformNormal(new BABYLON.Vector3(a[0], a[1], a[2]), G); return [v.x, v.y, v.z]; };
+      const T = LEFT[this.toolId] ? ARM : P.D ? BAR : SHAFT, hold = this.tool && P.showTool, scoop = (!this.toolId || this.toolId === 'haende') && !P.bucket ? shovelLoad(st.dig, 'hands') : 0;
+      const G = this.grip.rotationQuaternion ? new BABYLON.Matrix() : BABYLON.Matrix.RotationYawPitchRoll(this.grip.rotation.y, this.grip.rotation.x, this.grip.rotation.z); if (this.grip.rotationQuaternion) this.grip.rotationQuaternion.toRotationMatrix(G); const dirOf = (a) => { const v = BABYLON.Vector3.TransformNormal(new BABYLON.Vector3(a[0], a[1], a[2]), G); return [v.x, v.y, v.z]; };
       for (const [arm, node, h, sx, i] of [[this.armR, this.hR, this.handR, 1, 0], [this.armL, this.hL, this.handL, -1, 1]]) {
         const S = [0.3 * sx, -0.5, -0.05], at = [node.position.x, node.position.y, node.position.z], f = gloveDir({ x: S[0], y: S[1], z: S[2] }, node.position);
         const axis = st.climbing || (i === 1 && P.bucket) ? [-sx, 0, 0] : hold && (i === 0 || P.twoHand) ? dirOf(T[i]) : null;

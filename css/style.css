@@ -291,7 +291,7 @@ select, select option { background-color: #1b2128; color: #e6edf3; } select { co
 
 /* ---------- profile of a good in the shop (0.5.290) ---------- */
 .panel.ware { width: min(620px, calc(94vw / var(--ui))); }
-.warehead { display: flex; gap: 14px; align-items: center; margin-bottom: 12px; } .warehead .ico { width: 72px; height: 72px; flex: none; border-radius: 12px; background: #0000004d; padding: 7px; box-sizing: border-box; }
+.warehead { display: flex; gap: 14px; align-items: center; margin-bottom: 12px; } .warehead .ico { width: 112px; height: 112px; flex: none; border-radius: 12px; background: #0000004d; padding: 7px; box-sizing: border-box; }
 .warehead .pr { font-size: 24px; font-weight: 800; color: var(--acc2); font-variant-numeric: tabular-nums; } .warehead .pr.no { color: var(--bad); } .warehead .ef { font-size: 13px; color: var(--mut); } .warehead .tx { flex: 1; } .warehead .buy { flex: none; }
 .warefacts { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; } .warefacts th { text-align: left; font-size: 12.5px; color: var(--mut); padding: 4px 8px 8px; } .warefacts td { padding: 4px 8px; border-top: 1px solid var(--line); } .warefacts td:first-child { color: #b8c1ca; }
 .warefacts td:nth-child(2) { font-weight: 700; } .warefacts .up { color: var(--ok); } .warefacts .down { color: var(--bad); }
