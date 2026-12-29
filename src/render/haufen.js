@@ -3,12 +3,14 @@
 import { loadMat } from '../game/containers.js';
 import { heapKg, heapShape } from '../game/haufen.js';
 import { ingotMesh, palletMesh, isBar, barCoreMat, meshOf } from './barren.js';
+import { stoneMesh, stoneMat, moundMesh, setStoneQuality } from './schutt.js';
+import { liveHeap, biteHeap, settle, follow, trim, sag } from './schuttform.js';
 import { isCrystal, crystal } from './brocken.js';
 import { sideStock } from '../game/palette.js';
 import { heapChunks, chunkMatrix, coreHeight, palletTop, fallChunks, tossAt, suckAt, carsAt, HEAP_CHUNKS } from './haufenform.js';
 
 export class HeapViews {
-  constructor(scene, game, colliders = null) { this.col = colliders; this.hits = new Map(); this.scene = scene; this.game = game; this.views = new Map(); this.meshes = new Map(); this.t = 0; this.sig = ''; this.falls = new Map(); this.flying = []; this.flyers = new Map(); }
+  constructor(scene, game, colliders = null, quality = 'hoch') { setStoneQuality(quality); this.max = { niedrig: 800, mittel: 1300, ultra: 2400 }[quality] || 1700; this.ver = 0; this.col = colliders; this.hits = new Map(); this.scene = scene; this.game = game; this.views = new Map(); this.meshes = new Map(); this.t = 0; this.sig = ''; this.falls = new Map(); this.flying = []; this.flyers = new Map(); }
   // loosened rock on its way from the face to the pile beside / behind you (0.5.275): a few stones per strike hop low over the ground
   toss(m, from, to, n = 4) {
     for (let i = 0; i < n && this.flying.length < 48; i++) {
@@ -35,6 +37,15 @@ export class HeapViews {
       mesh.thinInstanceSetBuffer('matrix', mats, 16, false); mesh.thinInstanceSetBuffer('color', cols, 4, false);
     }
   }
+  // a shovel went into heap id at (x, z); it bites after `wait` seconds, when the blade is really there
+  bite(id, x, z, kg, wait = 0, y = 0, roll = true) { (this.bites = this.bites || []).push({ id, x, z, kg, y, roll, t: wait }); }
+  shovel(dt) {
+    for (const b of this.bites || []) if ((b.t -= dt) <= 0) { b.done = true; const v = this.views.get(b.id), h = (this.game.s.heaps || []).find((q) => q.id === b.id); if (!v || !v.live || !h) continue;
+      biteHeap(v, b.x, b.z, b.kg, heapKg(h)); v.moving = true; const m = Object.keys(h.load)[0], ox = b.x - h.x, oz = b.z - h.z, l = Math.hypot(ox, oz) || 1, R = heapShape(h.load).r;   // some roll down over the rim of the hollow
+      for (let i = 0; b.roll && i < 7 && this.flying.length < 60; i++) { const w = (Math.random() - 0.5) * 0.5, up = 0.12 + Math.random() * 0.16, go = Math.min(0.75, Math.max(0.15, R - l + 0.15)) * (0.35 + Math.random() * 0.65); const at = (d, s) => [b.x + ox / l * d - oz / l * s, b.z + oz / l * d + ox / l * s], p = at(-up, w), q = at(go, w * 1.6); this.flying.push({ m, t: -Math.random() * 0.18, dur: 0.45 + Math.random() * 0.35, a: [p[0], b.y + 0.12, p[1]], b: [q[0], Math.max(h.y + 0.04, b.y - go * 0.75), q[1]], s: 0.018 + Math.random() ** 2 * 0.035, side: 0, slope: true, spin: Math.random() * 6 }); } }
+    if (this.bites) this.bites = this.bites.filter((b) => !b.done); let on = false;
+    for (const v of this.views.values()) if (v.live) { const was = v.live.on; v.live.on = settle(v.live, dt); if (was || v.live.on) { v.moving = true; on = true; } } return on;
+  }
   // piece p was taken down, its load went into these heaps: [{ id, share }]
   fall(p, list) {
     for (const { id, share, at } of list) {
@@ -45,22 +56,10 @@ export class HeapViews {
     }
     this.t = 0;
   }
-  // one stone with uneven corners, the same for all materials
+  // one broken stone (or crystal), turned and stretched its own way in every place
   stone(mat) {
     if (isCrystal(mat)) { const c = meshOf(this.scene, 'heapLump_' + mat, crystal(mat)); c.material = loadMat({ [mat]: 1 }); c.alwaysSelectAsActiveMesh = true; return c; }
-    const mesh = BABYLON.MeshBuilder.CreateIcoSphere('heapLump_' + mat, { radius: 1, subdivisions: 1, flat: true }, this.scene);
-    const pos = mesh.getVerticesData && mesh.getVerticesData('position');
-    if (pos && (ArrayBuffer.isView(pos) || Array.isArray(pos))) {   // corners that belong together move together
-      for (let i = 0; i < pos.length; i += 3) {
-        const v = Math.sin(Math.round(pos[i] * 100) * 12.9 + Math.round(pos[i + 1] * 100) * 78.2 + Math.round(pos[i + 2] * 100) * 37.7) * 43758.5;
-        const f = 0.7 + (v - Math.floor(v)) * 0.6;
-        pos[i] *= f; pos[i + 1] *= f; pos[i + 2] *= f;
-      }
-      mesh.updateVerticesData('position', pos);
-      const nor = []; BABYLON.VertexData.ComputeNormals(pos, mesh.getIndices(), nor); mesh.updateVerticesData('normal', nor);
-    }
-    mesh.material = loadMat({ [mat]: 1 }); mesh.isPickable = false; mesh.receiveShadows = true; mesh.alwaysSelectAsActiveMesh = true;
-    return mesh;
+    return stoneMesh(this.scene, mat, false);
   }
   bar(mat) { const m = ingotMesh(this.scene, 'heapLumpBar_' + mat); m.material = loadMat({ [mat]: 1 }); m.alwaysSelectAsActiveMesh = true; return m; }
   pallet() { const m = palletMesh(this.scene); m.alwaysSelectAsActiveMesh = true; return m; }
@@ -78,7 +77,7 @@ export class HeapViews {
     for (let i = 0; i < all.length - 1; i++) for (let j = 0; j < seg; j++) { const p = i * (seg + 1) + j, q = p + seg + 1; ind.push(p, q, p + 1, p + 1, q, q + 1); }
     BABYLON.VertexData.ComputeNormals(pos, ind, nor);
     const vd = new BABYLON.VertexData(); vd.positions = pos; vd.indices = ind; vd.normals = nor; vd.uvs = uv; vd.applyToMesh(mesh);
-    mesh.material = isBar(mat) ? barCoreMat() : loadMat({ [mat]: 1 }); mesh.isPickable = false; mesh.receiveShadows = true; mesh.alwaysSelectAsActiveMesh = true;
+    mesh.material = isBar(mat) ? barCoreMat() : stoneMat(this.scene, mat, true); mesh.isPickable = false; mesh.receiveShadows = true; mesh.alwaysSelectAsActiveMesh = true;
     return mesh;
   }
   // the ground around a heap, sampled on a small grid and smoothed between the points
@@ -98,16 +97,26 @@ export class HeapViews {
     this.drawToss(dt);
     const falling = this.falls.size > 0;
     for (const f of this.falls.values()) f.t += Math.min(0.05, dt);
-    this.t -= dt; if (this.t > 0 && !falling) return; this.t = 0.2;
+    const sliding = this.shovel(dt); this.t -= dt; if (this.t > 0 && !falling && !sliding) return; this.t = 0.2;
     const hs = [...(this.game.s.heaps || []), ...sideStock(this.game.s)], seen = new Set();
     let sig = '';
     for (const h of hs) {
       seen.add(h.id); if (h.pal) this.hit(h);
-      const d = Math.hypot(h.x - px, h.z - pz), thin = d > 90 ? 0 : d > 30 ? 0.45 : 1;
+      const d = Math.hypot(h.x - px, h.z - pz), thin = d > 90 ? 0 : d > 32 ? 0.16 : d > 18 ? 0.3 : d > 10 ? 0.55 : 1;
       const cars = thin && !h.pal ? carsAt(h, this.game.s.placed) : [];
       const kg = heapKg(h), key = `${Math.round(kg * 2)}|${h.y}|${thin}|${Object.keys(h.load).map((m) => (h.pal ? m[0] + Math.round(h.load[m]) : '')).join() + Object.keys(h.load).length}|${cars.map((c) => Math.round(c.x * 4) + ':' + Math.round(c.z * 4)).join()}`;
       let v = this.views.get(h.id);
-      if (!v || v.key !== key) { v = { key, kg, chunks: thin ? heapChunks(h, thin, h.pal ? null : this.ground(h), cars) : [] }; this.views.set(h.id, v); }
+      if (!v || v.key !== key || v.moving) {
+        this.ver++;
+        if (thin === 1 && !h.pal && !Object.keys(h.load).some(isBar)) {   // near you: it knows which stones are gone and lets the others slide
+          let L = v && v.live; if (!L || kg > L.kg0 * 1.02) L = liveHeap(kg, heapShape(h.load).r); const on = L.on; if (!on || !L.gr) L.gr = this.ground(h);
+          const bk = key + L.gone.size + ',' + L.turns; let C = on && L.bk === bk ? L.base : heapChunks(h, 1, L.gr, cars, L, this.max); if (!L.n0) L.n0 = C.length - 1; else if (!on) C = trim(L, C, kg);
+          L.base = C; L.bk = bk; C = sag(C, L.dents); C[0] = { ...C[0], dents: L.dents };
+          v = { key, kg, ver: this.ver, live: L, chunks: follow(L, C, on ? Math.min(0.05, dt) : Infinity) };
+        } else v = { key, kg, ver: this.ver, chunks: thin ? heapChunks(h, thin, h.pal ? null : this.ground(h), cars, null, this.max) : [] };
+        this.views.set(h.id, v);
+      }
+      if (v.live && v.live.on) sig += v.ver;
       sig += h.id + ':' + key + ';';
     }
     for (const [id, c] of this.hits) if (!seen.has(id)) { const i = this.col.indexOf(c); if (i >= 0) this.col.splice(i, 1); this.hits.delete(id); }
@@ -118,23 +127,28 @@ export class HeapViews {
     const shown = [];
     for (const [id, v] of this.views) {
       const f = this.falls.get(id);
-      if (!f) { shown.push(v.chunks); continue; }
+      if (!f) { shown.push({ v, C: v.chunks }); continue; }
       const r = fallChunks(v.chunks, f.parts, f.t, v.kg);
-      shown.push(r.chunks);
+      shown.push({ v, C: r.chunks });
       if (r.done) this.falls.delete(id);
     }
     let want = 0;
-    for (const c of shown) want += c.length;
+    for (const q of shown) want += q.C.length;
     const keep = Math.min(1, HEAP_CHUNKS.total / Math.max(1, want));   // too much at once: every heap gets thinner
-    const by = new Map();
-    for (const list of shown) for (const c of list.slice(0, Math.ceil(list.length * keep))) { const k = c.pallet ? 'pallet:' : (c.core ? 'core:' : c.bar ? 'bar:' : '') + c.m; let a = by.get(k); if (!a) by.set(k, (a = [])); a.push(c); }
-    for (const m of by.keys()) if (!this.meshes.has(m)) this.meshes.set(m, m === 'pallet:' ? this.pallet() : m.startsWith('core:') ? this.core(m.slice(5)) : m.startsWith('bar:') ? this.bar(m.slice(4)) : this.stone(m));
+    const by = new Map(), sigs = new Map();   // every mesh is only filled again when one of its own heaps has changed
+    for (const q of shown) {
+      if (!q.v.by || q.v.keep !== keep || q.C !== q.v.chunks) { const g = new Map(); for (const c of q.C.slice(0, Math.ceil(q.C.length * keep))) { const k = c.pallet ? 'pallet:' : (c.core ? (c.own ? 'mound:' : 'core:') : c.grit ? 'grit:' : c.bar ? 'bar:' : '') + c.m; let a = g.get(k); if (!a) g.set(k, (a = [])); a.push(c); } q.v.by = g; q.v.keep = q.C === q.v.chunks ? keep : -1; q.v.gver = ++this.ver; }
+      for (const [k, a] of q.v.by) { let l = by.get(k); if (!l) by.set(k, (l = [])); for (const c of a) l.push(c); sigs.set(k, (sigs.get(k) || '') + q.v.gver + ','); }
+    }
+    for (const m of by.keys()) if (!this.meshes.has(m)) this.meshes.set(m, m.startsWith('mound:') ? moundMesh(this.scene, m.slice(6), by.get(m).map((c) => ({ h: c.h, r: c.sx, hh: c.sy, dents: c.dents, tint: c.tint }))) : m.startsWith('grit:') ? stoneMesh(this.scene, m.slice(5), true) : m === 'pallet:' ? this.pallet() : m.startsWith('core:') ? this.core(m.slice(5)) : m.startsWith('bar:') ? this.bar(m.slice(4)) : this.stone(m));
     for (const [m, mesh] of this.meshes) {
       const list = by.get(m);
       mesh.setEnabled(!!list);
-      if (!list) continue;
+      if (!list) { mesh.dttcSig = ''; continue; }
+      if (mesh.dttcSig === sigs.get(m)) continue; mesh.dttcSig = sigs.get(m);
+      if (m.startsWith('mound:')) { moundMesh(this.scene, m.slice(6), list.map((c) => ({ h: c.h, r: c.sx, hh: c.sy, dents: c.dents, tint: c.tint })), mesh); continue; }
       const mats = new Float32Array(list.length * 16), cols = new Float32Array(list.length * 4);
-      list.forEach((c, i) => { chunkMatrix(c, mats, i * 16); cols[i * 4] = cols[i * 4 + 1] = cols[i * 4 + 2] = c.tint; cols[i * 4 + 3] = 1; });
+      list.forEach((c, i) => { chunkMatrix(c, mats, i * 16); const w = c.warm || 0; cols[i * 4] = c.tint * (1 + w); cols[i * 4 + 1] = c.tint; cols[i * 4 + 2] = c.tint * (1 - w * 1.2); cols[i * 4 + 3] = 1; });
       mesh.thinInstanceSetBuffer('matrix', mats, 16, false);
       mesh.thinInstanceSetBuffer('color', cols, 4, false);
     }

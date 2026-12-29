@@ -1,5 +1,6 @@
 // Shape of a heap (0.5.214): which chunks lie where. Pure numbers, no graphics – render/haufen.js draws them, the tests check them.
 import { MATERIALS } from '../data/catalog.js';
+import { rubble } from './schuttform.js';
 import { heapKg, heapSize, heapShape, BAR, PAL } from '../game/haufen.js';
 
 // (crystals: bigger pieces, dark between them; the same list as KIND 'crystal' in brocken.js – checked by a test)
@@ -12,7 +13,7 @@ const rnd = (a, b) => {   // integer hash: the values for different b must not d
   return ((v ^ (v >>> 15)) >>> 0) / 4294967296;
 };
 // limits, so that many big heaps stay affordable: pieces per heap and for all heaps together
-export const HEAP_CHUNKS = { perHeap: 1400, total: 12000 };
+export const HEAP_CHUNKS = { perHeap: 1700, total: 7000 };
 // height of the heap at distance rho (0 = middle, 1 = rim): a poured cone with a round top, not a ball
 export const heapProfile = (rho) => Math.max(0, 1 - Math.pow(Math.min(1, rho), 1.5));
 
@@ -37,7 +38,7 @@ export function carsAt(h, placed) {
 const local = (c, x, z) => [(x - c.x) * c.cos - (z - c.z) * c.sin, (x - c.x) * c.sin + (z - c.z) * c.cos];
 
 // chunks of one heap: [{ m, x, y, z (world), sx, sy, sz, ax, ay, az, tint }]. thin < 1 = fewer pieces (far away).
-export function heapChunks(h, thin = 1, ground = null, cars = []) {
+export function heapChunks(h, thin = 1, ground = null, cars = [], live = null, max = HEAP_CHUNKS.perHeap) {
   const floor = (x, z) => { const y = ground && ground(x, z); return Number.isFinite(y) ? Math.max(h.y - 2.5, Math.min(h.y + 0.4, y)) : h.y; };
   if (h.pal) return palletChunks(h);
   const kg = heapKg(h), { r, h: full } = heapShape(h.load), out = [];
@@ -55,6 +56,13 @@ export function heapChunks(h, thin = 1, ground = null, cars = []) {
   const size = (m) => (hard(m) ? 0.078 : m === 'sand' ? 0.022 : 0.042) * (isGem(m) ? 1.45 : 1) * Math.min(1.4, 0.6 + r * 0.35);
   const s0 = size(mats[0]);
   const real = Math.ceil(kg / BAR.kg), n = bars ? Math.max(1, Math.round(Math.min(HEAP_CHUNKS.perHeap, real <= 12 ? real : Math.max(Math.min(real, 40), r * r * 420)) * (real > 40 ? thin : 1))) : Math.max(24, Math.round(Math.min(HEAP_CHUNKS.perHeap, (isGem(mats[0]) ? 4.4 : hard(mats[0]) ? 2.2 : 1) * r * r / (s0 * s0)) * thin));
+  if (!mats.some(bar)) {   // (0.5.329: real broken rock, see schuttform.js)
+    const aside = cars.length ? (x, z, s, q) => { for (const c of cars) { const [u, v] = local(c, x, z); if (Math.abs(u) >= c.w + s || Math.abs(v) >= c.l + s) continue; const to = (u < 0 ? -1 : 1) * (c.w + s + q * 0.25); x += (to - u) * c.cos; z -= (to - u) * c.sin; } return [x, z]; } : null;
+    if (cars.length) hh *= 0.84; const C = rubble(h, r, hh, thin, ground ? floor : null, matAt, live, max, aside);
+    if (isGem(mats[0])) for (const c of C) if (c.grit) c.m = under(mats[0]);
+    C.unshift({ core: true, own: true, m: under(mats[0]), h, dents: live ? live.dents : [], x: h.x, y: h.y, z: h.z, sx: r, sy: hh, sz: r, ax: 0, ay: 0, az: 0, tint: 0.8 }); return C;
+  }
+  // with metal bars in it: the older way (0.5.292)
   // the core: a solid mound, the pieces lie on its surface
   if (!bars || real > 40) out.push({ core: true, m: under(mats[0]), x: h.x, y: h.y, z: h.z, sx: r, sy: hh, sz: r, ax: 0, ay: h.id * 2.4, az: 0, tint: bars ? 1 : mats[0] === 'sand' ? 0.95 : 0.7 });
   for (let i = 0; i < n; i++) {
@@ -140,6 +148,7 @@ export function fallChunks(chunks, parts, t, kg) {
 // a stone thrown from the face to the pile, f = { a, b (from, to), t, dur, s, spin }: drops to the ground first, then hops along low (you look over it), in a bow past your feet
 export function tossAt(f) {
   const u = Math.max(0, Math.min(1, f.t / f.dur)), [ax, ay, az] = f.a, [bx, by, bz] = f.b, fall = Math.max(0, 1 - u / 0.3), l = Math.hypot(bx - ax, bz - az) || 1, w = (f.side || 0) * Math.sin(u * Math.PI);
+  if (f.slope) return { x: ax + (bx - ax) * u, y: ay + (by - ay) * u * (0.55 + 0.45 * u) + 0.07 * Math.abs(Math.sin(u * Math.PI * 3)) * (1 - u), z: az + (bz - az) * u, sx: f.s, sy: f.s * 0.8, sz: f.s, ax: f.spin + u * 11, ay: f.spin, az: u * 5 };   // rolling down the side of a heap
   const y = by + (ay - by) * fall * fall + 0.22 * Math.abs(Math.sin(u * Math.PI * 2.5)) * (1 - u * 0.6);
   return { x: ax + (bx - ax) * u - (bz - az) / l * w, y, z: az + (bz - az) * u + (bx - ax) / l * w, sx: f.s, sy: f.s * 0.8, sz: f.s, ax: f.spin + u * 9, ay: f.spin, az: u * 6 };
 }

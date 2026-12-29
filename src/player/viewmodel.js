@@ -2,6 +2,8 @@
 // Drawn in rendering group 1 with its own depth buffer, so it never sinks into walls.
 // Pure pose maths (vmPose) is separate from the meshes so it can be tested without a renderer.
 import { lumpMat } from '../render/brocken.js';
+import { stoneLoad } from '../render/schutt.js';
+import { MATERIALS } from '../data/catalog.js';
 import { buildTool, buildCarry, setBucketFill } from '../render/models.js';
 import { LEFT, AIM, MOUTH, TIP } from '../render/elektro.js';
 import { LIFT } from '../render/schaufel.js';
@@ -277,6 +279,12 @@ export class ViewModel {
     }
   }
   // material and size (0..1) of what the next stroke carries
+  // broken rock lies on the blade (or in the hand) as single stones, not as a lump (0.5.329). m: the lump they take the place of
+  asStones(L, m) {
+    if (!this.loadOf || !((MATERIALS[this.loadOf] || {}).hardness >= 3) || this.loadOf.endsWith('barren')) { if (L.st) L.st.isVisible = false; return; }
+    if (L.of !== this.loadOf) { if (L.st) L.st.dispose(); L.st = stoneLoad(this.scene, this.loadOf); L.st.parent = m.parent; if (L.turn) L.st.rotation.x = -Math.PI / 2; this.flag(L.st); L.of = this.loadOf; }
+    if (L.turn) L.st.scaling.set(m.scaling.x, m.scaling.z, m.scaling.y); else L.st.scaling.copyFrom(m.scaling); L.st.position.copyFrom(m.position); L.st.isVisible = true; m.isVisible = false;
+  }
   setLoad(mat, frac) { this.loadOf = mat; this.loadFrac = Math.max(0.2, Math.min(1, frac)); }
   // tip of the held machine in the world (the nozzle of the vacuums)
   tip() { const y = MOUTH[this.toolId]; if (!this.enabled || !this.tool || !y) return null; const w = BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(0, y, 0), this.tool.getWorldMatrix()); return [w.x, w.y, w.z]; }
@@ -340,8 +348,8 @@ export class ViewModel {
       if (hl.isVisible) {
         const f = (this.loadFrac || 0.6) * a;
         hl.scaling.set(0.11, 0.025 + 0.045 * f, 0.11); hl.position.set(0, 0.035, 0.06);
-        if (this.loadOf) hl.material = lumpMat(this.loadOf);
-      }
+        if (this.loadOf) hl.material = lumpMat(this.loadOf); this.asStones(this.handStones = this.handStones || { turn: true }, hl);
+      } else if (this.handStones && this.handStones.st) this.handStones.st.isVisible = false;
     }
     if (this.load) {
       const S = TOSS[this.toolId], bite = BITE[this.toolId], m = this.load.mesh, B = this.load.blade, a = S ? (st.dig < 0 ? 0 : seg(st.dig, bite[2], bite[2] + 0.06) * (1 - seg(st.dig, S[1] - 0.02, S[1] + 0.05))) : shovelLoad(st.dig, kd);
@@ -351,8 +359,8 @@ export class ViewModel {
         m.scaling.set(B[3] * 0.8, B[4] * 0.75, h); // z is the heap height (on the +z face of the blade)
         m.position.set(B[0], B[1] + 0.01, B[2] + 0.012 + h * 0.3);
         if (S) { const fly = Math.max(0, Math.min(1, (st.dig - S[0]) / (S[1] + 0.05 - S[0]))), cl = this.toolId === 'spaten'; m.scaling.set(B[3] * (cl ? 0.92 : 0.9), B[4] * 0.86, cl ? 0.07 + 0.05 * f : 0.06 + 0.1 * f); if (SMALLS.includes(this.toolId)) m.scaling.z = B[3] * (0.35 + 0.5 * f); m.position.set(0, B[1] - 0.42 * fly * fly, B[2] + (cl ? 0.03 : 0.022) + 0.3 * fly * fly); if (SMALLS.includes(this.toolId)) m.position.set(0, B[1] - 0.04 * fly, B[2] + 0.012 + (this.bucket ? 0.17 : 0.34) * fly * fly); m.rotation.x = -(LIFT[this.toolId] || 0.06); } // (slides off and flies on)
-        if (this.loadOf) m.material = lumpMat(this.loadOf);
-      }
+        if (this.loadOf) m.material = lumpMat(this.loadOf); this.asStones(this.load, m);
+      } else if (this.load.st) this.load.st.isVisible = false;
     }
     if (this.tool) {
       this.tool.setEnabled(P.showTool);

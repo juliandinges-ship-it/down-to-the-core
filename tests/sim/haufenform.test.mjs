@@ -1,12 +1,13 @@
 // 0.5.214: Haufen aus einzelnen Brocken – Form (reine Zahlen, ohne Grafik)
 import { check, done } from './_helpers.mjs';
-import { heapChunks, chunkMatrix, heapProfile, HEAP_CHUNKS, coreHeight } from '../../src/render/haufenform.js';
+import { heapChunks, chunkMatrix, heapProfile, HEAP_CHUNKS } from '../../src/render/haufenform.js';
+import { moundAt } from '../../src/render/schuttform.js';
 import { heapSize } from '../../src/game/haufen.js';
 
 const h = { id: 3, x: 5, y: 1, z: -2, load: { erde: 300, sand: 100 } };
 const a = heapChunks(h), { r, h: hh } = heapSize(400);
 check(a.length > 30 && a.length <= HEAP_CHUNKS.perHeap + 1, `ein 400-kg-Haufen besteht aus vielen Brocken (${a.length})`);
-check(a.every((c) => Math.hypot(c.x - h.x, c.z - h.z) <= r * 1.3 && c.y >= h.y - hh * 0.2 && c.y <= h.y + hh * 1.25), 'alle Brocken liegen am Haufen');
+check(a.every((c) => Math.hypot(c.x - h.x, c.z - h.z) <= r * 1.6 && c.y >= h.y - hh * 0.2 && c.y <= h.y + hh * 1.25), 'alle Brocken liegen am Haufen');
 const share = a.filter((c) => c.m === 'sand').length / a.length;
 check(share > 0.12 && share < 0.4, `ein Viertel Sand ist als Sand-Brocken zu sehen (${Math.round(share * 100)} %)`);
 check(JSON.stringify(heapChunks(h)) === JSON.stringify(a), 'derselbe Haufen sieht immer gleich aus');
@@ -20,8 +21,7 @@ check(buf.every(Number.isFinite) && Math.abs(Math.hypot(buf[0], buf[1], buf[2]) 
 for (const [name, ground] of [['ebener Boden', () => 1], ['Grube am Rand', (x) => (x > h.x + 1 ? -0.5 : 1)]]) {
   const big = { ...h, load: { erde: 5000 } }, s = heapSize(5000);
   const hang = heapChunks(big, 1, ground).filter((c) => !c.core).filter((c) => {
-    const rho = Math.hypot(c.x - big.x, c.z - big.z) / s.r;
-    const under = Math.max(ground(c.x, c.z), rho < 0.9 ? big.y + s.h * coreHeight(rho) : ground(c.x, c.z) + s.h * coreHeight(rho));
+    const under = Math.max(ground(c.x, c.z), big.y + moundAt(big, s.r, s.h, c.x, c.z));
     return c.y - c.sy > under + 1e-6;
   });
   check(hang.length === 0, `${name}: kein Brocken schwebt (${hang.length})`);

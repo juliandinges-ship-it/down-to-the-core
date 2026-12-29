@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.329 – Steinhaufen aus echten Bruchsteinen
+- **Haufen** bestehen aus kantig gebrochenen Steinen in vielen Größen mit Felsoberfläche, dazwischen liegt Schotter. Das gilt für alle Materialien, Kristalle liegen zwischen Gestein.
+- **Abtragen:** Wo du einstichst, entsteht eine Mulde, darunter kommen neue Steine zum Vorschein, die Nachbarn rutschen nach und einige kullern herunter. Menge und Tempo sind unverändert.
+- **Schaufel, Spaten, kleine Werkzeuge und Hände** tragen bei Gestein einzelne Steine statt eines Klumpens. Am Haufen fliegen weniger Krümel und Staub.
+- Weit entfernte Haufen zeigen weniger Steine, die Grafikstufe „Niedrig“ eine einfachere Oberfläche.
+
 ### 0.5.328 – Laden innen neu eingerichtet
 - **Schubkarren in der Raummitte** auf einer niedrigen Holzinsel, Preise davor, Schild darüber, Wege rundherum frei.
 - **Eimer und kleine Werkzeuge** auf und über einem Schubladenschrank, **Sauger** auf einem Holzpodest unter den Elektrowerkzeugen. Die Tische mit schwarzen Sockeln und die Regale voller gleicher Kisten sind weg.

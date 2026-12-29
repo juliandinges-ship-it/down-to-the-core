@@ -495,7 +495,7 @@ async function buildGame(state) {
   const oreScan = new OreScan(scene);
   let coverT = 0, coverK = '';
   const contViews = new ContainerViews(scene, grid, game, colliders);
-  const heapViews = new HeapViews(scene, game, colliders), stoneViews = new StoneViews(scene, game);
+  const heapViews = new HeapViews(scene, game, colliders, settings.quality), stoneViews = new StoneViews(scene, game);
   const logi = new Logistics(game, () => builder.lifts().map((o) => o.lift));
   // railway: carts tip into hoppers, the Annahme at the buyer and lift platforms
   const rails = new Rails(game, () => {
@@ -1116,8 +1116,8 @@ async function buildGame(state) {
           digShake.strike(tool.sucks ? 'vacuum' : toolKind(tool.id), MATERIALS[res.mat] ? MATERIALS[res.mat].hardness / Math.max(1, tool.hard) : 0.3, vmDigDur);
           clods.emitter = V3(aim.x, aim.y + 0.05, aim.z); dust.emitter = clods.emitter;
           clods.color1 = matColor(res.mat); clods.color2 = matColor(res.mat, 0.9).scale(0.75); clods.color2.a = 1; clods.colorDead = matColor(res.mat, 0);
-          dust.color1 = matColor(res.mat, 0.22); dust.color2 = new BABYLON.Color4(0.6, 0.55, 0.48, 0.15); dust.colorDead = new BABYLON.Color4(0.6, 0.55, 0.5, 0);
-          clods.manualEmitCount = 14 + Math.round(tool.kg * 4); dust.manualEmitCount = 4;
+          dust.color1 = matColor(res.mat, 0.22); if (aim.heap) { const c = dust.color1; c.r = c.r * 0.08 + 0.4; c.g = c.g * 0.08 + 0.37; c.b = c.b * 0.08 + 0.33; c.a = 0.09; } dust.color2 = new BABYLON.Color4(0.6, 0.55, 0.48, 0.15); dust.colorDead = new BABYLON.Color4(0.6, 0.55, 0.5, 0);
+          { const h = !!aim.heap; clods.maxSize = h ? 0.035 : 0.09; clods.minSize = h ? 0.012 : 0.03; clods.direction1.y = h ? 0.6 : 2.2; clods.direction2.y = h ? 1.7 : 3.8; clods.manualEmitCount = h ? 10 : 14 + Math.round(tool.kg * 4); }   // (a heap throws up real stones, 0.5.329) dust.manualEmitCount = aim.heap ? 1 : 4;
           // shovel: the blade carries a heap in the colour of the soil and tips it out over the container a moment later
           vm.setLoad(res.mat, res.kg / Math.max(0.01, tool.kg * 1.8));
           const into = res.into ? game.s.conts.find((c) => c.uid === res.into) : null;
@@ -1126,6 +1126,7 @@ async function buildGame(state) {
           trickleT = 1.4; trickle.emitter = V3(aim.x, aim.y + 0.04, aim.z); trickle.color1 = matColor(res.mat, 0.8); trickle.color2 = matColor(res.mat, 0.6); trickle.colorDead = matColor(res.mat, 0);
           if (game.tool().power) sfx.drill(); else sfx.dig(res.mat); if (game.tool().stamina > 0) regenDelay = res.tired ? game.digCooldown + 0.3 : 0.8; // (electric tools do not tire you: you even recover while they work)
           if (tool.sucks) heapViews.suck(res.mat, aim, () => vm.tip() || [ctrl.x + Math.sin(camera.yaw) * 0.7, ctrl.y + 0.8, ctrl.z + Math.cos(camera.yaw) * 0.7], tool.id === 'sauger' ? 5 : 9, tool.id === 'sauger' ? 1 : 1.5);
+          if (aim.heap) heapViews.bite(aim.heap.id, aim.x, aim.z, res.kg, tool.sucks ? 0 : vmDigDur * 0.3, aim.y, !tool.sucks);
           if (res.spoil) heapViews.toss(res.mat, aim, res.spoil, tool.power ? 3 : 5);
           builder.checkSupport(game);
         } else { windGo = false; windStop = true; if (res.reason !== 'cooldown') game.digCooldown = 0.6; } // (nothing to be had, e.g. the bucket is full: the pick goes down again)
