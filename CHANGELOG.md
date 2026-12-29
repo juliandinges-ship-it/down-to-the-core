@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.328 – Laden innen neu eingerichtet
+- **Schubkarren in der Raummitte** auf einer niedrigen Holzinsel, Preise davor, Schild darüber, Wege rundherum frei.
+- **Eimer und kleine Werkzeuge** auf und über einem Schubladenschrank, **Sauger** auf einem Holzpodest unter den Elektrowerkzeugen. Die Tische mit schwarzen Sockeln und die Regale voller gleicher Kisten sind weg.
+- **Theke** mit Kasse, Klingel, Pinnwand und Uhr, **Werkbank** mit Schraubstock und Schleifbock, Wände unten verkleidet. Preise und Sortiment sind unverändert.
+- **Behoben:** Die Schubkarren schwebten im Laden 45 cm über dem Boden.
+
 ### 0.5.327 – Tunnelbagger mit Doppeltrommel
 - **Neuer Fräskopf:** zwei Trommeln links und rechts am Arm mit aufgeschweißten Spiralen, Meißeln mit Hartmetallspitzen und Wasserdüsen. Sie rollen von oben nach unten über die Wand.
 - **Maschine:** Klappen mit Griffen, Geländer, Hydraulikschläuche, Werkzeugkasten, Feuerlöscher, Motor mit Kühlrippen am Arm. Gelber statt oranger Lack mit Kratzern und Schmutz, schlammiges Fahrwerk.

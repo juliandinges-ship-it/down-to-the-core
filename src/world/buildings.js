@@ -7,6 +7,7 @@ import { place, hasModel } from '../render/library.js';
 import { LAYOUT } from './generator.js';
 import { buildHall, HalleLive } from './halle.js';
 import { buildShopFront, buildShopInside, PORCH_RAILS } from './laden.js';
+import { PEG, PEG_Y, BUCKETS, BUCKET_Z, CAB, PODIUM, VACS, FURNITURE_SOLIDS, ISLE, ISLE_Z } from './ladenmoebel.js';
 import { buildPit } from './annahme.js';
 import { buildScale, SCALE_SOLIDS } from './waage.js';
 import { TOOLS, CONTAINERS } from '../data/catalog.js';
@@ -33,25 +34,23 @@ const HP = Math.PI / 2;
 // Minenbedarf solids in local shop coordinates [x0, x1, z0, z1, top] (0.5.191: the shop can be walked into – open doorway 2.8 m wide, furniture is solid)
 export const SHOP_DOOR_HALF = 1.4;
 export const SHOP_SOLIDS = [
-  [-6.3, 6.3, -4.8, -4.1, 5.5], [-1.85, 5.7, -4.2, -3.65, 5.5],   // back wall, in front of it shelves (left and middle)
+  [-6.3, 6.3, -4.8, -4.1, 5.5], ...FURNITURE_SOLIDS, // back wall; cabinet, barrows, platform, counter, bench, coal (ladenmoebel.js)
   [-6.3, -5.7, -4.8, 3.9, 5.5], [5.7, 6.3, -4.8, 3.9, 5.5],    // side walls
   [-6.3, -SHOP_DOOR_HALF, 3.1, 3.9, 5.5], [SHOP_DOOR_HALF, 6.3, 3.1, 3.9, 5.5],  // front wall left and right of the doorway
-  [-4.3, -2.1, -1.1, -0.1, 1.3], [-1.3, 0.9, -1.1, -0.1, 1.3],  // display tables
-  [1.75, 5.35, -3.4, -1.65, 1.3],           // the three wheelbarrows
-  [4.55, 5.45, -0.75, 2.55, 1.5],           // counter with the computer (0.5.321: along the right wall, the screen looks towards the door)
-  [-5.2, -3.6, 2.1, 2.9, 1.2],              // Werkbank (Werkzeug-Upgrades)
-  [-3.15, -1.95, 2.1, 2.9, 0.7],            // Kohlesäcke auf der Palette (0.5.320)
 ];
 // Waren, die man im Laden anschauen und kaufen kann (Laden-Koordinaten x, y, z der Warenmitte; r = Zielradius)
 // 0.5.290 (Julian: Vorschlag A): alle Werkzeuge hängen an der Wand oder liegen auf den Tischen, alle Behälter stehen im Laden; Fähigkeiten und Ausrüstung am Computer
 export const PICK_UP = 0.82; // how far the grip of a pick is below its head
 export const HANG = { back: ['spitzhacke_plus', 'spitzhacke', 'spaten', 'schaufel'], side: ['presslufthammer', 'bohrmaschine', 'bohrer_profi', 'bohrer_industrie', 'thermobohrer'], backX: (i) => -5.05 + i * 0.95, sideZ: (i) => -2.95 + i * 1.02, backY: 2.3, sideY: 2.55 };
-export const TABLE = [['sauger', -3.75, -0.6], ['sauger_industrie', -2.75, -0.6], ['eimer_klein', -1.02, -0.6], ['eimer_gross', -0.56, -0.6], ['loeffel', -0.1, -0.6], ['gartenschaufel', 0.24, -0.6], ['kinderschaufel', 0.62, -0.6]];
-export const BARROWS = [['schubkarre', 2.35], ['schubkarre_m', 3.55], ['schubkarre_g', 4.75]];
+// is this spot inside the shop? no grass grows through its floor (0.5.328; before, the tables in the middle kept it away)
+export const inShop = (x, z, L = LAYOUT.shop) => { const c = Math.cos(L.rot), s = Math.sin(L.rot), dx = x - L.x, dz = z - L.z, a = dx * c - dz * s, b = dx * s + dz * c; return Math.abs(a) < 6.4 && b > -4.9 && b < 4.1; };
+// [id, x, y, z, radius of the aim]: small tools on the board, buckets on the cabinet, vacuums on the platform (0.5.328)
+export const SMALL_WARES = [...PEG.map(([id, x]) => [id, x, PEG_Y - 0.14, -4.1, 0.24]), ...BUCKETS.map(([id, x]) => [id, x, CAB.top + 0.17, BUCKET_Z, 0.27]), ...VACS.map(([id, z]) => [id, -5.2, PODIUM.top + 0.16, z, 0.5])];
+export const BARROWS = [['schubkarre', 1.25], ['schubkarre_m', 0], ['schubkarre_g', -1.25]];
 export const SHOP_WARES = [
   ...HANG.back.map((id, i) => ({ kind: 'tool', id, p: [HANG.backX(i), HANG.backY - 0.55, -4.1], r: 0.46 })), ...HANG.side.map((id, i) => ({ kind: 'tool', id, p: [-5.55, HANG.sideY - 0.7, HANG.sideZ(i)], r: 0.5 })),
-  ...TABLE.map(([id, x, z]) => ({ kind: id.startsWith('eimer') ? 'container' : 'tool', id, p: [x, 1.12, z], r: id.startsWith('sauger') ? 0.48 : 0.24 })),
-  ...BARROWS.map(([id, x]) => ({ kind: 'container', id, p: [x, 0.8, -2.4], r: 0.62 })),
+  ...SMALL_WARES.map(([id, x, y, z, r]) => ({ kind: id.startsWith('eimer') ? 'container' : 'tool', id, p: [x, y, z], r })),
+  ...BARROWS.map(([id, x]) => ({ kind: 'container', id, p: [x, 0.8, ISLE_Z + 0.1], r: 0.62 })),
   { kind: 'coal', id: 'kohlesack', p: [-2.55, 0.6, 2.5], r: 0.6 },
   { kind: 'toolup', id: 'bench', p: [-4.4, 1.25, 2.5], r: 0.55 },
 ];
@@ -107,43 +106,37 @@ export function buildWorldBuildings(scene, gen, lights) {
     const L = LAYOUT.shop, y = gen.height(L.x, L.z);
     const r = root(scene, 'shop', L.x, y, L.z, L.rot);
     // 0.5.241: gold-digger store (laden.js): front and inside; tables, counter and goods for sale follow below
-    const strip = buildShopFront(scene, r, m), bulbs = buildShopInside(scene, r, m); shopY = y;
+    const strip = buildShopFront(scene, r, m), bulbs = buildShopInside(scene, r, m), { desk, tan } = bulbs.furniture; shopY = y;
     for (const [px, pz] of [[-6.0, 6.95], [6.0, 6.95], [-3.4, 6.95], [3.4, 6.95]]) colliders.push(aabb(r, px - 0.14, px + 0.14, pz - 0.14, pz + 0.14, 3));
     for (const q of PORCH_RAILS) { const c = aabb(r, ...q); c.added = true; colliders.push(c); } // (added: built later, trees do not know it)
-    for (const tx of [-3.2, -0.2]) { box('table', 2.2, 0.08, 1.0, r, [tx, 0.95, -0.6], m.woodWarm, null, false); box('tableLeg', 2.0, 0.76, 0.8, r, [tx, 0.55, -0.6], m.steelDark, null, false); }
     const goods = new BABYLON.TransformNode('shopGoods', scene); goods.parent = r;
     // goods: the real game models. lay: turned, then moved so that its middle is over (x, z) and its lowest point at y
     const calm = (obj) => { for (const q of obj.getChildMeshes(false)) removeCaster(q); /* inside the shop, behind glass: no shadow pass */ return obj; };
     const lay = (obj, x, y, z, rot = [0, 0, 0]) => { calm(obj); obj.parent = null; obj.position.set(0, 0, 0); obj.rotation.set(...rot); const bb = obj.getHierarchyBoundingVectors && obj.getHierarchyBoundingVectors(true), a = bb && bb.min, b = bb && bb.max; obj.parent = goods; if (a && b && isFinite(a.x) && isFinite(b.x)) obj.position.set(x - (a.x + b.x) / 2, y - a.y, z - (a.z + b.z) / 2); else obj.position.set(x, y, z); return obj; };
     const hang = (id, x, y, z, ry, up = false) => { const o = calm(buildTool(id, scene, 'disp')); o.parent = goods; o.position.set(x, y, z); o.rotation.set(up ? Math.PI : 0, ry, 0); };
-    wbox('pegBoard', 3.95, 2.0, 0.06, r, [-3.75, 1.85, -4.22], m.woodWarm, null, false); wbox('pegBoard', 0.06, 2.3, 5.4, r, [-5.73, 1.95, -0.92], m.woodWarm, null, false);
+    wbox('pegBoard', 3.75, 2.0, 0.06, r, [-3.85, 1.85, -4.22], tan, null, false); wbox('pegBoard', 0.06, 2.3, 5.4, r, [-5.715, 1.95, -0.92], tan, null, false);
     HANG.back.forEach((id, i) => { const x = HANG.backX(i), pick = id.startsWith('spitz'); hang(id, x, pick ? HANG.backY - PICK_UP : HANG.backY, -4.1, pick ? HP : 0, pick);
       for (const q of pick ? [-0.09, 0.09] : [0]) box('peg', pick ? 0.03 : 0.05, pick ? 0.03 : 0.05, 0.16, r, [x + q, HANG.backY + (pick ? -0.055 : 0.05), -4.13], m.steelDark, null, false); }); // (picks hang head up, the head rests on two pegs, 0.5.323)
     HANG.side.forEach((id, i) => { const z = HANG.sideZ(i); hang(id, -5.55, HANG.sideY, z, HP); box('peg', 0.2, 0.05, 0.05, r, [-5.62, HANG.sideY + 0.05, z], m.steelDark, null, false); });
-    for (const [id, x, z] of TABLE) { if (id.startsWith('eimer')) lay(buildBucket(scene, id === 'eimer_gross').root, x, 0.99, z); else lay(buildTool(id, scene, 'disp'), x, 0.99, z, [HP, id.startsWith('sauger') ? 0.25 : 0.15, 0]); }
-    BARROWS.forEach(([id, x], i) => lay(buildWheelbarrow(scene, ['klein', 'mittel', 'gross'][i]).root, x, 0.21, -2.5, [0, 0, 0]));
+    for (const [id, x] of PEG) { hang(id, x, PEG_Y, -4.13, 0); box('peg', 0.03, 0.03, 0.1, r, [x, PEG_Y + 0.075, -4.15], m.steelDark, null, false); }
+    for (const [id, x] of BUCKETS) lay(buildBucket(scene, id === 'eimer_gross').root, x, CAB.top + 0.002, BUCKET_Z); for (const [id, z] of VACS) lay(buildTool(id, scene, 'disp'), -5.2, PODIUM.top + 0.002, z, [HP, HP - 0.12, 0]);
+    BARROWS.forEach(([id, x], i) => { const b = buildWheelbarrow(scene, ['klein', 'mittel', 'gross'][i]); if (b.fill && b.fill.dispose) b.fill.dispose(); lay(b.root, x, ISLE.top, ISLE_Z + 0.04, [0, 0, 0]); }); // (without the hidden load: it hangs 45 cm lower and made the barrows float)
     // name and price of every good: one picture, one tag each
     { const T = [], tag = (id, pos, ry) => T.push([id, pos, ry]); const cols = 4, w = 340, hh = 112, all = [...TOOLS, ...CONTAINERS];
-      HANG.back.forEach((id, i) => tag(id, [HANG.backX(i), HANG.backY + 0.3, -4.175], Math.PI)); HANG.side.forEach((id, i) => tag(id, [-5.685, HANG.sideY + 0.3, HANG.sideZ(i)], -HP));
-      TABLE.forEach(([id, x], i) => tag(id, [x, 0.8 - (i > 1 ? (i % 2) * 0.16 : 0), -0.08], Math.PI)); BARROWS.forEach(([id, x]) => tag(id, [x, 1.72, -3.62], Math.PI)); tag('kohlesack', [-2.55, 1.35, 3.02], 0);
+      HANG.back.forEach((id, i) => tag(id, [HANG.backX(i), HANG.backY + 0.3, -4.175], Math.PI)); HANG.side.forEach((id, i) => tag(id, [-5.672, HANG.sideY + 0.3, HANG.sideZ(i)], -HP));
+      PEG.forEach(([id, x]) => tag(id, [x, PEG_Y + 0.24, -4.165], Math.PI)); BUCKETS.forEach(([id, x]) => tag(id, [x, 1.44, -4.165], Math.PI)); VACS.forEach(([id, z]) => tag(id, [-4.7, 0.36, z], -HP)); BARROWS.forEach(([id, x]) => tag(id, [x + 0.36, 0.66, ISLE.z1 - 0.02], Math.PI)); tag('kohlesack', [-2.55, 1.35, 3.02], 0);
       const rows = Math.ceil(T.length / cols), c = document.createElement('canvas'); c.width = cols * w; c.height = rows * hh; const g = c.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle';
       T.forEach(([id], k) => { const it = all.find((q) => q.id === id), X = (k % cols) * w, Y = Math.floor(k / cols) * hh; g.fillStyle = '#efe6d2'; g.fillRect(X, Y, w, hh); g.strokeStyle = '#7a3a1c'; g.lineWidth = 6; g.strokeRect(X + 5, Y + 5, w - 10, hh - 10); g.fillStyle = '#3a2a1a'; g.font = '700 32px Inter, Arial, sans-serif'; g.fillText(it.name.de.replace('Elektrische ', '').replace('Verbesserte', 'Bessere').replace('Professioneller Bohrer', 'Profi-Bohrer').replace('Industrieller Bohrer', 'Industriebohrer').replace('Thermischer ', '').replace(' (2 Räder)', ''), X + w / 2, Y + 36, w - 30); g.fillStyle = '#9a3412'; g.font = '800 42px Inter, Arial, sans-serif'; g.fillText(it.price.toLocaleString('de-DE', { minimumFractionDigits: it.price % 1 ? 2 : 0 }) + ' €', X + w / 2, Y + 80, w - 30); });
       const tx = canvasTexture('shopTags', c), tm = pbr('shopTagsM', { tex: tx, roughness: 0.7 }); signLight(tm, tx);
-      T.forEach(([id, pos, ry], k) => { const small = !id.startsWith('sauger') && TABLE.some((q) => q[0] === id), q = plane('shopTag', small ? 0.42 : 0.7, small ? 0.138 : 0.23, goods, pos, tm, [0, ry, 0]), uv = q && q.getVerticesData && q.getVerticesData('uv'); if (!uv || !uv.length) return; const X = k % cols, Y = Math.floor(k / cols); for (let i = 0; i < uv.length; i += 2) { uv[i] = (X + uv[i]) / cols; uv[i + 1] = 1 - (Y + 1 - uv[i + 1]) / rows; } q.setVerticesData('uv', uv); }); }
+      T.forEach(([id, pos, ry], k) => { const small = [...PEG, ...BUCKETS].some((q) => q[0] === id), q = plane('shopTag', small ? 0.42 : 0.7, small ? 0.138 : 0.23, goods, pos, tm, [0, ry, 0]), uv = q && q.getVerticesData && q.getVerticesData('uv'); if (!uv || !uv.length) return; const X = k % cols, Y = Math.floor(k / cols); for (let i = 0; i < uv.length; i += 2) { uv[i] = (X + uv[i]) / cols; uv[i + 1] = 1 - (Y + 1 - uv[i + 1]) / rows; } q.setVerticesData('uv', uv); }); }
     // every model brings its own copy of the materials: equal ones are shared and merged; the goods are only drawn near the shop (see wareMeshes)
     try { const seen = new Map(), before = new Set(scene.meshes);
       for (const q of goods.getChildMeshes(false)) { const k = q.material; if (!k || !k.albedoColor) continue; const x = k.albedoTexture, key = [k.name, k.albedoColor.toHexString && k.albedoColor.toHexString(), x && x.name, x && x.getSize && x.getSize().width, k.metallic, k.roughness].join('|'); if (seen.has(key)) q.material = seen.get(key); else seen.set(key, k); }
       mergeStatic([goods]); wareMeshes = [...scene.meshes.filter((q) => !before.has(q)), ...goods.getChildMeshes(false)]; if (goods.setParent) goods.setParent(null); } catch (e) { console.warn('goods not merged', e); }
-    box('bench', 1.6, 0.08, 0.8, r, [-4.4, 1.0, 2.5], m.woodWarm, null, false); box('benchLegs', 1.5, 0.78, 0.7, r, [-4.4, 0.6, 2.5], m.steelDark, null, false);
-    box('vise', 0.3, 0.16, 0.2, r, [-3.95, 1.12, 2.5], m.steel, null, false); box('anvilBlock', 0.35, 0.14, 0.2, r, [-4.5, 1.11, 2.5], m.anthracite, null, false);
     if (!prop('deko_sackstapel', r, -2.55, 2.5, 0.2, 0, 0, 1, 0.2)) box('coalSacks', 1.1, 0.5, 0.7, r, [-2.55, 0.46, 2.5], m.rope);
     plane('benchSign', 1.3, 0.32, r, [-4.4, 1.5, 2.88], signMat('benchSign', 'WERKBANK', 'Werkzeug verbessern', '#efe6d2', '#9a4b17', '#5a4a38'), [0, 0, 0]);
-    // counter and computer: built around their own middle, turned a quarter so that you see the screen when you come in (0.5.321)
-    const desk = new BABYLON.TransformNode('desk', scene); desk.parent = r; desk.position.set(5.0, 0, 0.9); desk.rotation.y = HP;
-    box('counter', 3.2, 1.05, 0.8, desk, [0.0, 0.72, 0.0], m.woodWarm, null, false); box('counterTop', 3.3, 0.06, 0.9, desk, [0.0, 1.27, 0.0], m.steel, null, false); 
-    // computer on the counter: skills, equipment, upgrades, selling back
-    box('pcFoot', 0.26, 0.03, 0.2, desk, [-0.2, 1.315, 0.02], m.steelDark, null, false); box('pcNeck', 0.06, 0.16, 0.05, desk, [-0.2, 1.4, 0.06], m.steelDark, null, false); box('pcCase', 0.78, 0.48, 0.06, desk, [-0.2, 1.7, 0.06], m.anthracite, null, false); box('pcKeys', 0.46, 0.025, 0.16, desk, [-0.2, 1.312, -0.26], m.anthracite, null, false); box('pcMouse', 0.07, 0.03, 0.1, desk, [0.18, 1.312, -0.26], m.anthracite, null, false);
-    plane('pcScreen', 0.72, 0.42, desk, [-0.2, 1.7, 0.026], signMat('pcScreen', 'COMPUTER', 'Fähigkeiten · Maschinen · Verkauf', '#123a2a', '#7dffb0', '#c8ffe0'), [0, 0, 0]);
+    // the counter with the computer stands in ladenmoebel.js; its screen
+    plane('pcScreen', 0.72, 0.42, desk, [-0.2, 1.7, 0.051], signMat('pcScreen', 'COMPUTER', 'Fähigkeiten · Maschinen · Verkauf', '#123a2a', '#7dffb0', '#c8ffe0'), [0, 0, 0]);
     // outside display under the canopy
     if (!prop('deko_sackstapel', r, -4.2, 5.6, 0)) {
       box('pallet', 1.2, 0.15, 1.0, r, [-4.2, 0.2, 5.6], m.wood);

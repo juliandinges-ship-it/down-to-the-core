@@ -5,7 +5,7 @@ import { RARITY } from './data/fundstuecke.js';
 import { makeGenerator, LAYOUT, setPropertyLevel } from './world/generator.js';
 import { VoxelGrid } from './world/voxel.js';
 import { TerrainRenderer } from './world/terrain.js';
-import { buildWorldBuildings } from './world/buildings.js';
+import { inShop, buildWorldBuildings } from './world/buildings.js';
 import { buildNature, loadFern } from './world/nature.js';
 import { openSky, underground, needsLamp } from './render/himmel.js';
 import { initMaterials, M, canvasTexture, setSigns } from './render/materials.js';
@@ -236,7 +236,7 @@ async function buildGame(state) {
   try { fernSrc = await loadFern(scene); } catch (e) { console.warn('fern model failed: no ferns', e); }
   const meshesBeforeNature = new Set(scene.meshes);
   const nature = buildNature(scene, gen, colliders, B.natureBlocks, settings.quality, fernSrc, terrain.mat, grid, B.colliders);
-  if (nature.setNoGrass) { nature.setNoGrass((x, z) => onScale(x, z)); nature.setCover(coverCache(state)); }
+  if (nature.setNoGrass) { nature.setNoGrass((x, z) => onScale(x, z) || inShop(x, z)); nature.setCover(coverCache(state)); }
   // building lights don't reach grass/trees (saves per-pixel light work; those materials use max. 3 lights: sun, sky, head lamp)
   for (const l of lights) if (l.light && nature.lightLimited) l.light.excludedMeshes.push(...nature.lightLimited);
 

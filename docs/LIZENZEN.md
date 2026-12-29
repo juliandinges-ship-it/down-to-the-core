@@ -8,6 +8,7 @@
 | Schubkarren klein/mittel/groß (assets/models/schubkarre_*.glb) | Eigene Erstellung für das Projekt (mit ChatGPT/Blender erzeugt, keine Fremdmodelle) – **KI-generiert, bei Steam angeben** | ja | Schubkarren |
 | Eimer, Leiter, Baustrahler, Requisiten (assets/models/eimer_*, bauteil_*, deko_*.glb) | Eigene Erstellung für das Projekt (mit ChatGPT/Blender erzeugt) – **KI-generiert, bei Steam angeben** | ja | Eimer, Bauteile, Deko an Haus/Laden/Ankauf, Plattformwaage |
 | Löffel, Kinder- und Gartenschaufel, Schaufel, Spaten, Spitzhacken Elektrowerkzeuge und Tunnelbagger (`src/render/kleinwerkzeug.js`, `schaufel.js`, `hacke.js`, `elektro.js`, `gebraucht.js`, `fraeskopf.js`, `tunnelbagger.js`) und ihre Symbole (`assets/icons/*.webp`, aus dem Modell gerendert) | Eigene Erstellung für das Projekt (mit Claude im Code gebaut) – **KI-generiert, bei Steam angeben** | ja | Hand, Laden, Inventar, Steckbrief |
+| Einrichtung des Ladens (`src/world/ladenmoebel.js`) | Eigene Erstellung für das Projekt (mit Claude im Code gebaut) – **KI-generiert, bei Steam angeben** | ja | Laden innen |
 | Poly Haven – Grass Bermuda 01 (Modell-Texturen: Diffuse, Alpha) | CC0 | ja | Gras-Büschel (assets/grass/grass_card.png, zusammengeführt) |
 | Poly Haven – Tree Small 02 (Modell-Texturen: Blätter, Rinde) | CC0 | ja | Eigene Laubbäume (assets/trees, zugeschnitten/aufbereitet) |
 | Poly Haven – Brown Mud (Texture) | CC0 | ja | Gelände: Erde |

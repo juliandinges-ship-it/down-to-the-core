@@ -24,13 +24,13 @@ check(wd.every((w) => w.y > 0.5 && w.y < 2.6), 'Waren liegen 0,5–2,6 m über d
 const cols = shopSolidsWorld();
 const eye = (x, z) => ({ x, y: 1.55, z });
 const c = Math.cos(L.rot), s = Math.sin(L.rot), W = (lx, lz) => [L.x + lx * c + lz * s, L.z - lx * s + lz * c];
-const [sx, sz] = W(-1.7, 1.2); // vor den Tischen
+const [sx, sz] = W(-1.7, -1.6); // vor Schrank und Werkzeugwand
 let seen = 0;
 for (const w of wd) {
   const e = eye(sx, sz), vx = w.x - e.x, vy = w.y - e.y, vz = w.z - e.z, d = Math.hypot(vx, vy, vz);
   if (d <= 3.4) seen++;
 }
-check(seen >= 5, 'vom Gang vor den Tischen sieht man mindestens 5 Waren (' + seen + ')');
+check(seen >= 5, 'von einer Stelle vor Schrank und Werkzeugwand erreicht man mindestens 5 Waren (' + seen + ')');
 
 // Info-Karte
 const game = { s: { tools: ['haende'], containers: ['haende'], items: {}, gear: [], money: 100 } };

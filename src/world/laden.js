@@ -1,10 +1,11 @@
 // 0.5.241: the mining supply shop as a gold-digger store (design 4): plank walls, false front with the sign above the porch roof, veranda.
 // Front and inside are two separate parts, so the furnishing can change without touching the building. Coordinates of the shop's root (front
 // looks to +z). Tables, counter, boards and goods for sale stay in buildings.js at their old places.
-import { box, cyl, plane, sphere } from '../render/geo.js';
+import { box, cyl, plane } from '../render/geo.js';
 import { pbr, canvasTexture, signLight } from '../render/materials.js';
 import { wbox } from './hallteile.js';
 import { LAYOUT } from './generator.js';
+import { buildFurniture } from './ladenmoebel.js';
 const HP = Math.PI / 2, T = 1.6; // T: metres per picture of the planks
 export const PORCH = { x: 6.4, z0: -4.8, z1: 7.1, top: 0.15, inside: 0.21, rail: 6.95, gate: 3.4 };
 // solid railings left and right of the steps [x0, x1, z0, z1, top]
@@ -13,7 +14,7 @@ export const PORCH_RAILS = [-1, 1].map((s) => [Math.min(s * 3.4, s * 6.0), Math.
 let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const canvas = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return c; };
 // weathered planks side by side (own drawing, no picture file)
-const planks = (base, vary, n) => canvas(512, 512, (g) => { for (let i = 0; i < n; i++) { const k = (rnd() - 0.5) * vary, w = 512 / n, x = i * w; g.fillStyle = `rgb(${base.map((v) => Math.max(0, Math.min(255, v + k)) | 0).join()})`; g.fillRect(x, 0, w + 1, 512);
+export const planks = (base, vary, n) => canvas(512, 512, (g) => { for (let i = 0; i < n; i++) { const k = (rnd() - 0.5) * vary, w = 512 / n, x = i * w; g.fillStyle = `rgb(${base.map((v) => Math.max(0, Math.min(255, v + k)) | 0).join()})`; g.fillRect(x, 0, w + 1, 512);
   for (let q = 0; q < 26; q++) { g.fillStyle = `rgba(${rnd() > 0.5 ? '255,230,190' : '30,15,5'},${0.03 + rnd() * 0.05})`; g.fillRect(x + rnd() * w, 0, 1 + rnd() * 3, 512); }
   for (let q = 0; q < 2; q++) if (rnd() > 0.5) { g.fillStyle = 'rgba(40,20,8,0.35)'; g.beginPath(); g.ellipse(x + 20 + rnd() * (w - 40), rnd() * 512, 4, 9, 0, 0, 7); g.fill(); }
   g.fillStyle = 'rgba(15,8,3,0.75)'; g.fillRect(x, 0, 3, 512); } });
@@ -51,27 +52,13 @@ export function buildShopInside(scene, r, m) {
   const p = P(scene), I = (w, h, d, pos) => wbox('shopIn', w, h, d, r, pos, p.pale, null, false, T);
   wbox('shopFloor', 11.6, 0.06, 7.8, r, [0, 0.18, -0.5], p.floor, null, true, T); I(11.6, 4.1, 0.08, [0, 2.25, -4.3]); for (const s of [-1, 1]) I(0.08, 4.1, 7.8, [s * 5.8, 2.25, -0.45]); I(11.6, 1.3, 0.06, [0, 3.6, 3.37]);
   box('shopCeiling', 11.6, 0.06, 7.8, r, [0, 4.3, -0.5], p.ceil); for (let i = 0; i < 5; i++) box('shopJoist', 11.6, 0.2, 0.16, r, [0, 4.18, -3.7 + i * 1.6], m.woodWarm, null, false);
-  box('shopMat', 1.8, 0.02, 0.9, r, [0, 0.222, 2.7], m.anthracite, null, false); box('shopRug', 2.4, 0.015, 2.6, r, [0.2, 0.218, 0.85], p.red, null, false);
-  // shelves with goods
-  const card = pbr('shopCard', { color: '#b08a5a', roughness: 0.95 }), tape = p.ceil, sm = m.steelDark;
-  for (let i = 0; i <= 1; i++) { const sx = i * 3.8; // (the third one made room for the tool wall, 0.5.290)
-    for (const x of [-1.75, 1.75]) for (const z of [-4.18, -3.74]) box('shelfPost', 0.06, 2.75, 0.06, r, [sx + x, 1.58, z], sm, null, false);
-    for (let j = 0; j < 4; j++) { const y = 0.5 + j * 0.66; box('shelfBoard', 3.5, 0.05, 0.52, r, [sx, y, -3.96], m.woodWarm, null, false); box('shelfEdge', 3.5, 0.07, 0.03, r, [sx, y - 0.01, -3.69], sm, null, false);
-      for (let k = 0; k < 4; k++) { const x = sx - 1.3 + k * 0.87, b = y + 0.03, q = (i * 5 + j * 3 + k * 2 + 20) % 7, z = -3.95; box('shelfTag', 0.2, 0.06, 0.01, r, [x, y - 0.01, -3.67], tape, null, false);
-        const B = (w, h, d, X, Y, Z, mt) => box('goods', w, h, d, r, [x + X, b + Y, z + Z], mt, null, false), C = (d1, d2, h, X, Y, Z, mt, rot, t = 14) => cyl('goods', d1, d2, h, r, [x + X, b + Y, z + Z], mt, rot, t, false);
-        if (q === 0) { B(0.42, 0.28, 0.34, -0.1, 0.14, 0, card); B(0.424, 0.285, 0.06, -0.1, 0.143, 0, tape); B(0.3, 0.2, 0.28, 0.27, 0.1, 0.02, card); B(0.34, 0.2, 0.3, -0.08, 0.385, 0, card); } // boxes
-        if (q === 1) { B(0.5, 0.2, 0.24, 0, 0.1, 0.02, m.red); B(0.5, 0.08, 0.2, 0, 0.24, 0.02, m.red); B(0.26, 0.03, 0.03, 0, 0.32, 0.02, sm); for (const s of [-1, 1]) B(0.05, 0.05, 0.02, s * 0.15, 0.2, 0.15, m.steel); } // tool box
-        if (q === 2) for (const X of [-0.2, 0.2]) { const c = X < 0 ? m.plasticRed : m.plasticGreen; B(0.28, 0.34, 0.16, X, 0.17, 0, c); B(0.16, 0.04, 0.05, X, 0.38, 0, c); C(0.05, 0.05, 0.07, X + 0.1, 0.37, 0, m.yellow); } // canisters
-        if (q === 3) for (const X of [-0.22, 0.16]) { const c = X < 0 ? m.yellow : m.orange; sphere('goods', 0.28, r, [x + X, b + 0.05, z], c, 10, false); C(0.36, 0.36, 0.025, X, 0.06, 0.03, c, null, 18); B(0.05, 0.03, 0.26, X, 0.19, 0, c); } // helmets
-        if (q === 4) for (const X of [-0.2, 0.2]) for (let h = 0; h < 2; h++) { C(0.3, 0.26, 0.24, X, 0.12 + h * 0.25, 0, h ? m.plasticBlue : m.bucket); C(0.31, 0.31, 0.025, X, 0.24 + h * 0.25, 0, sm); } // buckets
-        if (q === 5) for (const [X, Y, c] of [[-0.18, 0.05, m.orange], [-0.18, 0.15, m.orange], [0.24, 0.05, m.anthracite]]) { const t = BABYLON.MeshBuilder.CreateTorus('goods', { diameter: 0.34, thickness: 0.1, tessellation: 16 }, scene); t.parent = r; t.position.set(x + X, b + Y, z); t.material = c; t.receiveShadows = true; t.isPickable = false; } // hoses
-        if (q === 6) for (let h = 0; h < 5; h++) C(0.07, 0.07, 0.62, 0, 0.04 + (h > 2 ? 0.07 : 0), (h % 3 - 1) * 0.08 + (h > 2 ? 0.04 : 0), m.steel, [0, 0, HP], 8); // pipes
-      } } }
-  // names above the shelves (one picture with three rows)
-  const N = ['WERKZEUG', 'EIMER UND SAUGER', 'SCHUBKARREN'], sg = signMat('shopRows', canvas(640, 270, (g, w) => { g.fillStyle = '#6e2419'; g.fillRect(0, 0, w, 270); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#f4e9d2'; g.font = '800 48px "Rockwell", Georgia, serif'; N.forEach((t, i) => g.fillText(t, w / 2, i * 90 + 47, w * 0.9)); }));
-  for (let i = 0; i < 3; i++) { const x = (i - 1) * 3.8; box('shelfSignBox', 2.7, 0.46, 0.05, r, [x, 3.4, -4.22], sm, null, false); const q = plane('shelfSign', 2.6, 0.366, r, [x, 3.4, -4.18], sg, [0, Math.PI, 0]), uv = q && q.getVerticesData && q.getVerticesData('uv'); if (uv && uv.length) { for (let k = 1; k < uv.length; k += 2) uv[k] = 1 - (i + 1 - uv[k]) / 3; q.setVerticesData('uv', uv); } }
-  const L = []; for (const [x, z] of [[-3.2, -0.6], [-0.2, -0.6], [3.7, -1.6], [4.6, 0.9], [-3.6, 1.9]]) { cyl('shopCord', 0.015, 0.015, 1.0, r, [x, 3.7, z], sm, null, 6, false); cyl('shopShade', 0.1, 0.56, 0.24, r, [x, 3.1, z], p.red, null, 24, false); L.push(cyl('shopBulb', 0.42, 0.42, 0.03, r, [x, 2.99, z], m.lampOn, null, 20, false)); }
-  return BABYLON.Mesh.MergeMeshes(L, true, true) || L[0];
+  box('shopMat', 1.8, 0.02, 0.9, r, [0, 0.222, 2.7], m.anthracite, null, false); box('shopRug', 2.3, 0.012, 1.5, r, [0, 0.217, 1.35], p.red, null, false); for (const s of [-1, 1]) { box('shopRug', 0.05, 0.014, 1.34, r, [s * 1.04, 0.218, 1.35], m.yellow, null, false); box('shopRug', 2.13, 0.014, 0.05, r, [0, 0.218, 1.35 + s * 0.65], m.yellow, null, false); }
+  const sm = m.steelDark, furniture = buildFurniture(scene, r, m, p, planks);
+  // names above the shelves (one picture, one row each)
+  const N = ['WERKZEUG', 'EIMER UND KLEINES', 'SCHUBKARREN', 'ELEKTROWERKZEUG', 'COMPUTER UND KASSE'], sg = signMat('shopRows', canvas(640, 450, (g, w) => { g.fillStyle = '#6e2419'; g.fillRect(0, 0, w, 450); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#f4e9d2'; g.font = '800 48px "Rockwell", Georgia, serif'; N.forEach((t, i) => g.fillText(t, w / 2, i * 90 + 47, w * 0.9)); }));
+  [[-3.8, 3.4, -4.22, 0], [0, 3.4, -4.22, 0], [0, 3.3, -0.55, 0], [-5.72, 3.55, -0.9, 1], [5.72, 3.55, 1.1, -1]].forEach(([x, y, z, side], i) => { box('shelfSignBox', side ? 0.05 : 2.7, 0.46, side ? 2.7 : 0.05, r, [x, y, z], sm, null, false); if (i === 2) for (const k of [-1.1, 1.1]) cyl('shopCord', 0.02, 0.02, 0.8, r, [k, y + 0.6, z], sm, null, 6, false); for (const back of i === 2 ? [0, 1] : [0]) { const q = plane('shelfSign', 2.6, 0.366, r, [x + side * 0.04, y, z + (side ? 0 : back ? -0.04 : 0.04)], sg, [0, side ? -side * HP : back ? 0 : Math.PI, 0]), uv = q && q.getVerticesData && q.getVerticesData('uv'); if (uv && uv.length) { for (let k = 1; k < uv.length; k += 2) uv[k] = 1 - (i + 1 - uv[k]) / N.length; q.setVerticesData('uv', uv); } } });
+  const L = []; for (const [x, z] of [[-3.2, -0.6], [0, 1.0], [3.7, -1.6], [3.7, 0.9], [-3.6, 1.9]]) { cyl('shopCord', 0.015, 0.015, 1.0, r, [x, 3.7, z], sm, null, 6, false); cyl('shopShade', 0.1, 0.56, 0.24, r, [x, 3.1, z], p.red, null, 24, false); L.push(cyl('shopBulb', 0.42, 0.42, 0.03, r, [x, 2.99, z], m.lampOn, null, 20, false)); }
+  const bulbs = BABYLON.Mesh.MergeMeshes(L, true, true) || L[0]; bulbs.furniture = furniture; return bulbs;
 }
 
 // walkable slabs: veranda and shop floor (they stand 15 and 21 cm above the ground; before, one sank into them)
