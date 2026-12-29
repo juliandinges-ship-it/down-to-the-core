@@ -50,6 +50,7 @@ check(shovelLoad(0.5) > 0.99 && shovelLoad(0.6) > 0.99, 'nach dem Stich liegt Er
 check(shovelLoad(0.7) > 0 && shovelLoad(0.7) < 1 && shovelLoad(0.85) === 0 && shovelLoad(1) === 0, 'Erde wird beim Auskippen weniger, danach leer');
 for (const k of ['small', 'hands']) {
   check(shovelLoad(-1, k) === 0 && shovelLoad(0.1, k) === 0 && shovelLoad(0.5, k) > 0.99 && shovelLoad(0.7, k) > 0 && shovelLoad(0.7, k) < 1 && shovelLoad(0.9, k) === 0, k + ': Erde wird geschöpft, hochgetragen und ausgekippt');
+  if (k === 'small') continue; // (Löffel, Kinder- und Gartenschaufel: paket325.test.mjs)
   const base = { dig: -1, phase: 0, walk: 0, sprint: false, time: 0, climbing: false }, rest = vmPose({ ...base, kind: k }), end = vmPose({ ...base, kind: k, dig: 1 });
   check(vmPose({ ...base, kind: k, dig: 0.76 }).rx > vmPose({ ...base, kind: k, dig: 0.66 }).rx + 0.1 && Math.abs(end.rx - rest.rx) < 1e-6, k + ': kippt aus und kommt in die Ruhehaltung zurück');
 }

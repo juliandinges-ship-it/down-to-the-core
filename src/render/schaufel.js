@@ -37,11 +37,16 @@ function woodMap(wear, seed) {
 }
 // the tool in your hands needs materials of its own (same pictures): the ground cuts it off while it bites, see viewmodel.js
 export const ownMat = (m) => { const q = pbr(m.name + 'Vm', m.albedoTexture ? { tex: m.albedoTexture } : {}); q.albedoColor = m.albedoColor.clone(); for (const k of ['metallicTexture', 'metallic', 'roughness', 'useRoughnessFromMetallicTextureAlpha', 'useRoughnessFromMetallicTextureGreen', 'useMetallnessFromMetallicTextureBlue']) q[k] = m[k]; return q; };
+export function steelMat(scene, wear) {
+  const key = 'dttcSteel' + wear; if (scene[key]) return scene[key];
+  const [sc, sr] = steelMaps(wear, 77), steel = pbr('schaufelStahl', { tex: canvasTexture('schaufelStahlT', sc, { invertY: false }) });
+  steel.metallicTexture = canvasTexture('schaufelStahlR', sr, { invertY: false, linear: true }); steel.metallic = 0.72; steel.roughness = 1; steel.useRoughnessFromMetallicTextureAlpha = false; steel.useRoughnessFromMetallicTextureGreen = true; steel.useMetallnessFromMetallicTextureBlue = true;
+  return (scene[key] = steel);
+}
 export function toolMats(scene, wear, own) {
   const key = 'dttcSpade' + wear + (own ? 'Vm' : ''); if (scene[key]) return scene[key];
   if (own) { const A = toolMats(scene, wear); return (scene[key] = { steel: ownMat(A.steel), wood: ownMat(A.wood) }); }
-  const [sc, sr] = steelMaps(wear, 77), steel = pbr('schaufelStahl', { tex: canvasTexture('schaufelStahlT', sc, { invertY: false }) });
-  steel.metallicTexture = canvasTexture('schaufelStahlR', sr, { invertY: false, linear: true }); steel.metallic = 0.72; steel.roughness = 1; steel.useRoughnessFromMetallicTextureAlpha = false; steel.useRoughnessFromMetallicTextureGreen = true; steel.useMetallnessFromMetallicTextureBlue = true;
+  const steel = steelMat(scene, wear);
   const wood = pbr('schaufelHolz', { tex: canvasTexture('schaufelHolzT', woodMap(wear, 31), { invertY: false }), roughness: wear > 0.5 ? 0.62 : 0.5 });
   return (scene[key] = { steel, wood });
 }

@@ -5,6 +5,7 @@ import { lumpMat } from '../render/brocken.js';
 import { buildTool, buildCarry, setBucketFill } from '../render/models.js';
 import { LEFT, AIM, MOUTH } from '../render/elektro.js';
 import { LIFT } from '../render/schaufel.js';
+import { SMALL as SMALLS } from '../render/kleinwerkzeug.js';
 import { M, pbr } from '../render/materials.js';
 import { buildGlove, gloveMaterials } from '../render/glove.js';
 import { removeCaster } from '../render/geo.js';
@@ -28,7 +29,7 @@ export function shovelLoad(t, kind = 'shovel') {
   return seg(t, 0.3, 0.46) * (1 - seg(t, 0.66, 0.8));
 }
 // blade centre and size (x, y, z, width, height) in tool space for the tools that carry a visible load
-const BLADE = { loeffel: [0, -0.095, 0.003, 0.038, 0.05], kinderschaufel: [0, -0.37, 0, 0.12, 0.14], schaufel: [0, -1.07, 0.05, 0.24, 0.27], spaten: [0, -0.905, 0.024, 0.175, 0.25], gartenschaufel: [0, -0.18, -0.008, 0.078, 0.13] }; // (0.5.264: measured on the models, the load used to float above the blade)
+const BLADE = { loeffel: [0, -0.166, -0.006, 0.05, 0.072], kinderschaufel: [0, -0.29, -0.012, 0.13, 0.15], schaufel: [0, -1.07, 0.05, 0.24, 0.27], spaten: [0, -0.905, 0.024, 0.175, 0.25], gartenschaufel: [0, -0.2, -0.022, 0.075, 0.13] }; // (0.5.264: measured on the models, the load used to float above the blade)
 export const GLOVE_SCALE = 1.25; // glove size in first person (the sleeve is 9 cm thick)
 export const HAND_FWD = 0.24; // extra forward distance of both hands (m)
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -73,6 +74,39 @@ export const STROKE = {
     { t: 1, R: [0.35, -0.17, 0.52], D: [0.12, 1.0, -0.1], r: 0, g: 0.13 },
   ],
 };
+// one-handed tools (0.5.324): stabbed in flat, scooped by the wrist, lifted and tipped out to the left, over the bucket
+// They come in from the right, across the forearm, so the wrist stays almost straight.
+// r < 0: the hollow side is turned towards you – looking down at the ground the blade then lies level and carries the earth
+STROKE.gartenschaufel = [
+  { t: 0, R: [0.27, -0.2, 0.62], D: [-1.25, 0.42], r: -0.8, g: 0 },
+  { t: 0.14, R: [0.27, -0.13, 0.75], D: [-1.4, 0.3], r: -0.8, g: 0 },     // set
+  { t: 0.3, R: [0.2, -0.145, 0.79], D: [-1.4, 0.2], r: -0.8, g: 0 },      // pushed in
+  { t: 0.46, R: [0.22, -0.2, 0.73], D: [-1.15, 0.6], r: -0.8, g: 0 },     // wrist back: the earth breaks loose
+  { t: 0.6, R: [0.18, -0.15, 0.64], D: [-1.5, 0.4], r: -0.8, g: 0 },    // lifted, held level
+  { t: 0.74, R: [0.09, -0.12, 0.57], D: [-2.2, -0.1], r: -2.35, g: 0 }, // tipped out
+  { t: 0.83, R: [0.1, -0.13, 0.57], D: [-2.1, -0.05], r: -2.2, g: 0 },
+  { t: 1, R: [0.27, -0.2, 0.62], D: [-1.25, 0.42], r: -0.8, g: 0 },
+];
+STROKE.kinderschaufel = [
+  { t: 0, R: [0.3, -0.21, 0.6], D: [-1.2, 0.36], r: -0.8, g: 0 },
+  { t: 0.14, R: [0.33, -0.15, 0.73], D: [-1.35, 0.3], r: -0.8, g: 0 },
+  { t: 0.3, R: [0.26, -0.165, 0.76], D: [-1.35, 0.2], r: -0.8, g: 0 },
+  { t: 0.46, R: [0.27, -0.21, 0.7], D: [-1.15, 0.5], r: -0.8, g: 0 },
+  { t: 0.6, R: [0.23, -0.16, 0.6], D: [-1.4, 0.34], r: -0.8, g: 0 },
+  { t: 0.74, R: [0.14, -0.12, 0.54], D: [-2.1, -0.1], r: -2.35, g: 0 },
+  { t: 0.83, R: [0.15, -0.13, 0.54], D: [-2, -0.05], r: -2.2, g: 0 },
+  { t: 1, R: [0.3, -0.21, 0.6], D: [-1.2, 0.36], r: -0.8, g: 0 },
+];
+STROKE.loeffel = [ // scraped rather than stabbed
+  { t: 0, R: [0.23, -0.19, 0.62], D: [-1.25, 0.42], r: -0.8, g: 0 },
+  { t: 0.14, R: [0.19, -0.11, 0.76], D: [-1.4, 0.3], r: -0.8, g: 0 },
+  { t: 0.27, R: [0.15, -0.12, 0.78], D: [-1.4, 0.2], r: -0.8, g: 0 },
+  { t: 0.42, R: [0.16, -0.17, 0.72], D: [-1.15, 0.65], r: -0.8, g: 0 },
+  { t: 0.56, R: [0.13, -0.12, 0.64], D: [-1.5, 0.4], r: -0.8, g: 0 },
+  { t: 0.72, R: [0.03, -0.1, 0.57], D: [-2.2, -0.1], r: -2.4, g: 0 },
+  { t: 0.82, R: [0.04, -0.11, 0.57], D: [-2.1, -0.05], r: -2.25, g: 0 },
+  { t: 1, R: [0.23, -0.19, 0.62], D: [-1.25, 0.42], r: -0.8, g: 0 },
+];
 STROKE.spitzhacke_plus = STROKE.spitzhacke;
 // how a pick is carried while you do not strike
 export const CARRY = { R: [0.29, -0.29, 0.53], D: [-0.25, 0.07, 1], r: 0, g: 0.36 };
@@ -98,7 +132,7 @@ export function toolAxes(D, roll = 0, swing = false) {
 // where the edge or the point of a tool is, in camera space
 export function tipOf(id, p) { const A = toolAxes(p.D, 0, PICK.includes(id)), [L, F] = REACH[id]; return [p.R.x, p.R.y, p.R.z].map((v, i) => v - A.y[i] * L + A.z[i] * F); }
 // when the blade is in the ground (its tip hides there) and when the earth leaves it
-export const BITE = { schaufel: [0.05, 0.42, 0.24], spaten: [0.07, 0.52, 0.34], spitzhacke: [0.085, 0.44, 0.2], spitzhacke_plus: [0.085, 0.44, 0.2] }, TOSS = { schaufel: [0.6, 0.74], spaten: [0.66, 0.79] }, REACH = { schaufel: [1.225, 0.148], spaten: [1.05, 0.057], spitzhacke: [0.715, -0.318], spitzhacke_plus: [0.725, -0.315] }; // (how far the edge is from the grip: along the shaft, and forward because the blade is bent)
+export const BITE = { schaufel: [0.05, 0.42, 0.24], spaten: [0.07, 0.52, 0.34], spitzhacke: [0.085, 0.44, 0.2], spitzhacke_plus: [0.085, 0.44, 0.2], loeffel: [0.12, 0.4, 0.36], kinderschaufel: [0.12, 0.48, 0.39], gartenschaufel: [0.12, 0.43, 0.43] }, TOSS = { loeffel: [0.62, 0.76], kinderschaufel: [0.64, 0.78], gartenschaufel: [0.64, 0.78], schaufel: [0.6, 0.74], spaten: [0.66, 0.79] }, REACH = { schaufel: [1.225, 0.148], spaten: [1.05, 0.057], spitzhacke: [0.715, -0.318], spitzhacke_plus: [0.725, -0.315], loeffel: [0.207, 0.006], kinderschaufel: [0.377, 0.018], gartenschaufel: [0.288, 0.004] }; // (how far the edge is from the grip: along the shaft, and forward because the blade is bent)
 
 // Pose of both hands and the tool in camera space (x right, y up, z forward), radians for the tool tilt.
 // st: { kind, dig (0..1 or -1), phase, walk (0..1), sprint, time, climbing, crouch, bucket, landing }
@@ -109,12 +143,11 @@ export function vmPose(st) {
     R: { x: 0.25, y: -0.25, z: 0.46 }, L: { x: -0.25, y: -0.27, z: 0.46 },
     rx: -1.2, rz: -0.25, ry: 0, twoHand: false, showTool: k !== 'hands', bucket: !!st.bucket,
   };
-  const pk = k === 'pick', own = k === 'shovel' ? strokePose(st.id || 'schaufel', st.dig >= 0 ? st.dig : 0) : pk ? (st.dig >= 0 ? strokePose('spitzhacke', st.dig) : raisePose('spitzhacke', st.raise || 0)) : null;
-  if (own) { P.twoHand = true; P.R = own.R; P.R.z -= HAND_FWD; P.D = own.D; P.roll = own.roll; P.slide = own.g; P.swing = pk; }
+  const pk = k === 'pick', sm = k === 'small', own = k === 'shovel' || sm ? strokePose(st.id || (sm ? 'loeffel' : 'schaufel'), st.dig >= 0 ? st.dig : 0) : pk ? (st.dig >= 0 ? strokePose('spitzhacke', st.dig) : raisePose('spitzhacke', st.raise || 0)) : null;
+  if (own) { P.twoHand = !sm; P.small = sm; P.R = own.R; P.R.z -= HAND_FWD; P.D = own.D; P.roll = own.roll; P.slide = own.g; P.swing = pk; }
   // machines with a D-handle and a side handle (0.5.295): held at the lower right, the tip points at what you aim at
   const arm = k === 'hammer' || k === 'drill';
   if (arm) { P.twoHand = true; P.R = { x: 0.27, y: -0.29, z: 0.28 }; P.rx = -1.84 + (st.aim || 0); P.ry = -0.27; P.rz = 0; }
-  if (k === 'small') { P.rx = -1.05; P.rz = -0.75; } // (pointing inwards, so it shows beside the fist)
   if (k === 'hands') { P.R = { x: 0.21, y: -0.21, z: 0.46 }; P.L = { x: -0.21, y: -0.22, z: 0.46 }; }
   // walking bob (figure-eight), a bit stronger when sprinting; tiny breathing when standing
   const w = Math.min(1, st.walk || 0) * (st.sprint ? 1.4 : 1);
@@ -125,13 +158,13 @@ export function vmPose(st) {
   // digging
   const t = st.dig;
   if (t >= 0) {
-    if (k === 'hands' || k === 'small') {
+    if (k === 'hands') {
       // reach forward-down, scoop, bring it up
       const down = seg(t, 0, 0.4) * (1 - seg(t, 0.55, 1)), up = seg(t, 0.4, 0.7) * (1 - seg(t, 0.7, 1));
       const tipS = seg(t, 0.62, 0.76) * (1 - seg(t, 0.8, 1)); // tip it out over the container
       const carry = seg(t, 0.42, 0.6) * (1 - seg(t, 0.8, 0.95)); // the full hand/spoon is lifted into view
       P.R.y += -0.16 * down + 0.06 * up + 0.14 * carry; P.R.z += 0.2 * down + 0.08 * tipS; P.rx += 0.5 * down - 0.4 * up + 0.55 * tipS;
-      if (k === 'hands') { P.L.y += -0.16 * down + 0.06 * up + 0.14 * carry; P.L.z += 0.2 * down + 0.08 * tipS; }
+      P.L.y += -0.16 * down + 0.06 * up + 0.14 * carry; P.L.z += 0.2 * down + 0.08 * tipS;
     }
   }
   // the new machines keep running from stroke to stroke: leaned in, shaking, and they settle when you let go
@@ -149,17 +182,26 @@ export function vmPose(st) {
   }
   // a bucket hangs in the left hand (unless that hand is on the tool)
   if (P.bucket && P.twoHand) P.bucket = false;
-  if (P.bucket) { P.L = { x: -0.3 + bx, y: -0.14 + by, z: 0.52 + HAND_FWD }; } // raised a little so the bucket shows at the bottom left
+  if (P.bucket) { P.L = { x: -0.3 + bx, y: -0.14 + by, z: 0.52 + HAND_FWD }; if (sm && t >= 0) { const a = seg(t, 0.45, 0.68) * (1 - seg(t, 0.8, 1)); P.L.x += 0.08 * a; P.L.y += 0.03 * a; P.L.z -= 0.07 * a; P.R.x -= 0.055 * a; P.R.y -= 0.01 * a; P.R.z += 0.13 * a; } } // (meets the blade when it is tipped out) raised a little so the bucket shows at the bottom left
   return P;
 }
 
 // where the second hand grips a two-handed tool (in tool space: grip at 0, tool extends along -y)
 const SECOND = { shovel: [0, -0.42, 0], pick: [0, -0.32, 0] };
-export const toolOfs = (id) => (id === 'loeffel' ? [0, -0.065, 0] : id === 'gartenschaufel' ? [0, -0.035, 0] : null);
 export const secondGrip = (id) => LEFT[id] || SECOND[toolKind(id)];
 // direction of the handle in tool space, towards the forefinger: along the shaft, or across for the T-handles (right hand, left hand)
 export const SHAFT = [[0, -1, 0], [0, -1, 0]], ARM = [[0, 0, 1], [1, 0, 0]], BAR = [[-1, 0, 0], [0, -1, 0]];   // ARM: D-handle upright, side handle across
 
+// v turned about the unit axis a by w (a small handle takes the hand along when it is tipped out)
+export function turnAbout(v, a, w) { const c = Math.cos(w), s = Math.sin(w), d = (v[0] * a[0] + v[1] * a[1] + v[2] * a[2]) * (1 - c); return [v[0] * c + (a[1] * v[2] - a[2] * v[1]) * s + a[0] * d, v[1] * c + (a[2] * v[0] - a[0] * v[2]) * s + a[1] * d, v[2] * c + (a[0] * v[1] - a[1] * v[0]) * s + a[2] * d]; }
+// one-handed tools: the shoulder point sits low behind the hand, the handle lies obliquely in the palm (up to 22°), what is left bends the wrist
+export const smallElbow = (h) => [h.x * 0.6 + 0.2, -0.72, h.z - 0.42];
+export function smallGrip(axis, f) {
+  const c = axis[0] * f[0] + axis[1] * f[1] + axis[2] * f[2], need = Math.PI / 2 - Math.acos(Math.max(-1, Math.min(1, c))), w = Math.sign(need) * Math.min(0.38, Math.abs(need)); if (Math.abs(need) < 1e-4) return axis;
+  const n = [f[1] * axis[2] - f[2] * axis[1], f[2] * axis[0] - f[0] * axis[2], f[0] * axis[1] - f[1] * axis[0]], l = Math.hypot(...n) || 1; return turnAbout(axis, n.map((v) => v / l), w);
+}
+// how far the wrist is bent sideways (degrees) in a pose of these tools
+export function smallWrist(p) { const E = smallElbow(p.R), f = gloveDir({ x: E[0], y: E[1], z: E[2] }, p.R), l = Math.hypot(...p.D), a = smallGrip(p.D.map((v) => v / l), f); return Math.abs(90 - Math.acos(a[0] * f[0] + a[1] * f[1] + a[2] * f[2]) * 180 / Math.PI); }
 // direction of the forearm (elbow → hand), normalised – the glove looks along it (testable without a renderer)
 export function gloveDir(E, H) {
   const d = [H.x - E.x, H.y - E.y, H.z - E.z], l = Math.hypot(d[0], d[1], d[2]) || 1;
@@ -217,7 +259,6 @@ export class ViewModel {
     this.tool = buildTool(id, this.scene, 'vmTool');
     this.tool.parent = this.grip; this.cut = null;
     if (STROKE[id]) { this.cut = this.tool.getChildMeshes(false).map((ms) => ms.material); } // (their own materials: the ground cuts off what sticks in it, see update)
-    const o = toolOfs(id); if (o) this.tool.position.set(o[0], o[1], o[2]);
     for (const ms of this.tool.getChildMeshes(false)) this.flag(ms);
     // heap of dirt on the blade (flattened sphere, tinted by what was dug)
     this.load = null;
@@ -293,7 +334,7 @@ export class ViewModel {
         const f = (this.loadFrac || 0.6) * a, h = 0.03 + 0.09 * f;
         m.scaling.set(B[3] * 0.8, B[4] * 0.75, h); // z is the heap height (on the +z face of the blade)
         m.position.set(B[0], B[1] + 0.01, B[2] + 0.012 + h * 0.3);
-        if (S) { const fly = Math.max(0, Math.min(1, (st.dig - S[0]) / (S[1] + 0.05 - S[0]))), cl = this.toolId === 'spaten'; m.scaling.set(B[3] * (cl ? 0.92 : 0.9), B[4] * 0.86, cl ? 0.07 + 0.05 * f : 0.06 + 0.1 * f); m.position.set(0, B[1] - 0.42 * fly * fly, B[2] + (cl ? 0.03 : 0.022) + 0.3 * fly * fly); m.rotation.x = -LIFT[this.toolId]; } // (slides off and flies on)
+        if (S) { const fly = Math.max(0, Math.min(1, (st.dig - S[0]) / (S[1] + 0.05 - S[0]))), cl = this.toolId === 'spaten'; m.scaling.set(B[3] * (cl ? 0.92 : 0.9), B[4] * 0.86, cl ? 0.07 + 0.05 * f : 0.06 + 0.1 * f); if (SMALLS.includes(this.toolId)) m.scaling.z = B[3] * (0.35 + 0.5 * f); m.position.set(0, B[1] - 0.42 * fly * fly, B[2] + (cl ? 0.03 : 0.022) + 0.3 * fly * fly); if (SMALLS.includes(this.toolId)) m.position.set(0, B[1] - 0.04 * fly, B[2] + 0.012 + (this.bucket ? 0.17 : 0.34) * fly * fly); m.rotation.x = -(LIFT[this.toolId] || 0.06); } // (slides off and flies on)
         if (this.loadOf) m.material = lumpMat(this.loadOf);
       }
     }
@@ -311,12 +352,12 @@ export class ViewModel {
     } else H(this.hL, P.L);
     if (this.bucket) { this.bucket.root.setEnabled(P.bucket); this.bucket.root.rotation.x = Math.sin(st.phase) * 0.08 * Math.min(1, st.walk || 0); }
     if (this.handR) { // gloved hands (render/hand.js): closed around handle, bucket or rung, else relaxed; digging without a tool the palms turn up
-      const T = LEFT[this.toolId] ? ARM : P.D && !P.swing ? BAR : SHAFT, hold = this.tool && P.showTool, scoop = (!this.toolId || this.toolId === 'haende') && !P.bucket ? shovelLoad(st.dig, 'hands') : 0;
+      const T = LEFT[this.toolId] ? ARM : P.D && !P.swing && !P.small ? BAR : SHAFT, hold = this.tool && P.showTool, scoop = (!this.toolId || this.toolId === 'haende') && !P.bucket ? shovelLoad(st.dig, 'hands') : 0;
       const G = this.grip.rotationQuaternion ? new BABYLON.Matrix() : BABYLON.Matrix.RotationYawPitchRoll(this.grip.rotation.y, this.grip.rotation.x, this.grip.rotation.z); if (this.grip.rotationQuaternion) this.grip.rotationQuaternion.toRotationMatrix(G); const dirOf = (a) => { const v = BABYLON.Vector3.TransformNormal(new BABYLON.Vector3(a[0], a[1], a[2]), G); return [v.x, v.y, v.z]; };
       for (const [arm, node, h, sx, i] of [[this.armR, this.hR, this.handR, 1, 0], [this.armL, this.hL, this.handL, -1, 1]]) {
-        const S = [0.3 * sx, -0.5, -0.05], at = [node.position.x, node.position.y, node.position.z], f = gloveDir({ x: S[0], y: S[1], z: S[2] }, node.position);
-        const axis = st.climbing || (i === 1 && P.bucket) ? [-sx, 0, 0] : hold && (i === 0 || P.twoHand) ? dirOf(T[i]) : null;
-        const w = placeHand(h, at, f, axis, axis ? 0 : scoop), E = S.map((v, j) => v + (w[j] - v) * 0.5), d = gloveDir({ x: E[0], y: E[1], z: E[2] }, { x: w[0], y: w[1], z: w[2] });
+        const at0 = node.position, sm = P.small && i === 0 && !st.climbing, S = sm ? smallElbow(at0) : [0.3 * sx, -0.5, -0.05], at = [node.position.x, node.position.y, node.position.z], f = gloveDir({ x: S[0], y: S[1], z: S[2] }, node.position);
+        const axis = st.climbing || (i === 1 && P.bucket) ? [-sx, 0, 0] : hold && (i === 0 || P.twoHand) ? sm ? smallGrip(dirOf(T[i]), f) : dirOf(T[i]) : null;
+        const w = placeHand(h, at, sm && axis ? turnAbout(f, axis, ((P.roll ?? -0.8) + 0.8) * 0.3) : f, axis, axis ? 0 : scoop), E = S.map((v, j) => v + (w[j] - v) * 0.5), d = gloveDir({ x: E[0], y: E[1], z: E[2] }, { x: w[0], y: w[1], z: w[2] });
         const V = (a) => new BABYLON.Vector3(a[0], a[1], a[2]); this.stretch(arm[0], V(S), V(E)); this.stretch(arm[1], V(E), V(w.map((v, j) => v - d[j] * 0.03))); placeCuff(h, w, d);
       }
       return;

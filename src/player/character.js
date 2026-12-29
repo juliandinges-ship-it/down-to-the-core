@@ -1,5 +1,6 @@
 // Procedural human character (natural proportions, ~1.80 m) with code-driven animation.
 // Placeholder until a rigged model (e.g. Quaternius Universal Animation Library) is imported.
+import { SMALL } from '../render/kleinwerkzeug.js';
 import { capsule, sphere, box } from '../render/geo.js';
 import { M, pbr } from '../render/materials.js';
 import { gloveMaterials } from '../render/glove.js';
@@ -67,7 +68,7 @@ export function setTool(rig, scene, id) {
   rig.tool = null; rig.toolId = id;
   if (id === 'haende') return;
   const t = buildTool(id, scene, 'held');
-  t.parent = rig.R.hand; t.position.set(0, -0.02, 0.02);
+  t.parent = rig.R.hand; SMALL.includes(id) ? t.position.set(0, -0.13, 0.03) : t.position.set(0, -0.02, 0.02); // (0.5.325: in the fist, no longer above it)
   // long tools hang along the arm (head down), small hand tools point forward
   t.rotation.x = ['schaufel', 'spaten', 'spitzhacke', 'spitzhacke_plus'].includes(id) ? -0.3 : id === 'presslufthammer' ? -0.15 : POWER.includes(id) ? -1.25 : -1.1;
   rig.tool = t;

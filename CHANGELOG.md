@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.325 – Löffel, Kinderschaufel und Gartenschaufel neu
+- Neue Modelle: alter Suppenlöffel, ausgeblichene Strandschaufel mit gelbem Stiel und Ring, rostige Gartenschaufel mit gedrechseltem Holzgriff. Neue Symbole und Ladenbilder für alle drei.
+- Neue Bewegung: schräg von rechts einstechen, aus dem Handgelenk heraushebeln und zu dir hin auskippen. Man sieht dabei in das Blatt mit der Erde.
+- Mit einem Eimer in der Hand hältst du ihn beim Auskippen unter das Blatt. Tempo, Ertrag und Preise sind unverändert.
+- **Behoben:** In der Ansicht von außen schwebten die drei Werkzeuge über der Faust, jetzt liegen sie in der Hand.
+
 ### 0.5.324 – Kein schwarzes Loch mehr beim Graben
 - **Behoben:** Beim ersten Schlag wurde das frische Loch manchmal für ein Bild schwarz. Der Schatten des alten Bodens lag noch darin, weil die Schatten seit 0.5.307 abwechselnd gezeichnet werden. Nach einem Grabschlag werden sie jetzt alle im selben Bild neu gezeichnet.
 

@@ -12,6 +12,7 @@ import { buildSrad, buildSradGhost } from './srad.js';
 import { box, cyl, sphere, addCaster } from './geo.js';
 import { buildShovel } from './schaufel.js';
 import { buildHacke } from './hacke.js';
+import { buildSmall, SMALL } from './kleinwerkzeug.js';
 import { M, pbr } from './materials.js';
 import { buildPower, buildPick, isPower } from './elektro.js';
 import { hasModel, place, localPoint } from './library.js';
@@ -25,33 +26,8 @@ export function buildTool(id, scene, name = 'tool') {
   if (id === 'spitzhacke_plus') return buildPick(scene, name);
   if (id === 'spitzhacke') return buildHacke(scene, name);
   if (id === 'schaufel' || id === 'spaten') return buildShovel(id, scene, name);
-  const m = M();
-  const root = new BABYLON.TransformNode(name + '_' + id, scene);
-  const modelId = id;
-  if (hasModel('werkzeug_' + modelId)) {
-    // model: grip at origin, head along +Y, working side +Z → turn upside down (about Z) to match "extends along -y"
-    const holder = new BABYLON.TransformNode('toolHolder', scene); holder.parent = root; holder.rotation.z = Math.PI;
-    place('werkzeug_' + modelId, scene, { parent: holder, cast: id !== 'loeffel' });
-    return root;
-  }
-  const sc = (mesh, s) => { mesh.scaling.set(s[0], s[1], s[2]); return mesh; };
-  switch (id) {
-    case 'loeffel':
-      cyl('h', 0.016, 0.012, 0.2, root, [0, -0.08, 0], m.toolMetal);
-      sc(sphere('b', 0.055, root, [0, -0.2, 0.01], m.toolMetal, 12), [1, 1.4, 0.4]);
-      break;
-    case 'kinderschaufel':
-      cyl('h', 0.032, 0.032, 0.32, root, [0, -0.12, 0], m.plasticRed);
-      box('b', 0.15, 0.17, 0.02, root, [0, -0.35, 0.02], m.plasticBlue, [0.25, 0, 0]);
-      break;
-    case 'gartenschaufel':
-      cyl('h', 0.038, 0.034, 0.13, root, [0, -0.03, 0], m.toolWood);
-      cyl('s', 0.014, 0.014, 0.08, root, [0, -0.13, 0], m.toolMetal);
-      sc(sphere('b', 0.12, root, [0, -0.25, 0.015], m.toolMetal, 12), [0.85, 1.5, 0.18]);
-      break;
-    default: break;
-  }
-  return root;
+  if (SMALL.includes(id)) return buildSmall(id, scene, name);
+  return new BABYLON.TransformNode(name + '_' + id, scene);
 }
 
 // Bucket models: inner fill volume (bottom/rim height, inner radius at rim/bottom), relative to the model's floor.

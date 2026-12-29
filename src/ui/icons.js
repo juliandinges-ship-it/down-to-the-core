@@ -3,9 +3,9 @@ const S = (body) => `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"
 const wood = '#c79a6a', metal = '#c9ced3', dark = '#2a2f35';
 export const ICONS = {
   haende: S(`<path d="M22 54c-6-6-9-14-9-20 0-3 4-4 6-1l4 6V14c0-3 5-3 5 0v16-20c0-3 5-3 5 0v20-17c0-3 5-3 5 0v18-13c0-3 5-3 5 0v24c0 9-4 13-8 17z" fill="#d9a07e" stroke="${dark}" stroke-width="2.5"/>`),
-  loeffel: S(`<path d="M44 8c6 2 6 12-1 16l-21 30" stroke="${metal}" stroke-width="5"/><ellipse cx="45" cy="15" rx="7" ry="10" transform="rotate(30 45 15)" fill="${metal}" stroke="${dark}" stroke-width="2"/>`),
-  kinderschaufel: S(`<path d="M16 50 40 22" stroke="#d23a33" stroke-width="6"/><path d="M38 12h16v16l-8 8-14-14z" fill="#2a6fd6" stroke="${dark}" stroke-width="2.5"/>`),
-  gartenschaufel: S(`<path d="M12 54 26 40" stroke="${wood}" stroke-width="8"/><path d="M26 40l6-6" stroke="${metal}" stroke-width="4"/><path d="M32 34c2-12 10-22 22-24-2 12-12 20-22 24z" fill="${metal}" stroke="${dark}" stroke-width="2.5"/>`),
+  loeffel: S(`<image href="assets/icons/loeffel.webp" width="64" height="64"/>`),
+  kinderschaufel: S(`<image href="assets/icons/kinderschaufel.webp" width="64" height="64"/>`),
+  gartenschaufel: S(`<image href="assets/icons/gartenschaufel.webp" width="64" height="64"/>`),
   schaufel: S(`<image href="assets/icons/schaufel.webp" width="64" height="64"/>`), // (picture of the real model: tests/echt/symbole.py)
   spaten: S(`<image href="assets/icons/spaten.webp" width="64" height="64"/>`), // (picture of the real model: tests/echt/symbole.py)
   spitzhacke: S(`<image href="assets/icons/spitzhacke.webp" width="64" height="64"/>`),
