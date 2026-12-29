@@ -132,7 +132,7 @@ export const sfx = {
     burst({ dur: dur * 0.8, freq: 5000, q: 0.5, gain: 0.05, type: 'highpass', attack: 0.06 });
     setTimeout(() => burst({ dur: 0.2, freq: 220, q: 1, gain: 0.3, pitchDrop: 0.6 }), 40);
   },
-  step(surface) { if (surface === 'path' ? playSample('stepPath', 0.35, 1, 0.08) : playSample('step', 0.35, 1, 0.1)) return; burst({ dur: 0.09, freq: surface === 'path' ? 1600 : 900, q: 0.6, gain: 0.07 }); },
+  step(surface) { if (surface === 'wasser') { burst({ dur: 0.16, freq: 1500, q: 0.9, gain: 0.1, attack: 0.012, pitchDrop: 0.35 }); burst({ dur: 0.3, freq: 3200, q: 0.7, gain: 0.035, type: 'bandpass', attack: 0.05, pitchDrop: 0.5 }); return; } if (surface === 'path' ? playSample('stepPath', 0.35, 1, 0.08) : playSample('step', 0.35, 1, 0.1)) return; burst({ dur: 0.09, freq: surface === 'path' ? 1600 : 900, q: 0.6, gain: 0.07 }); },
   // out of breath (0.5.284): in and out, quiet
   pant() { burst({ dur: 0.34, freq: 1500, q: 0.8, gain: 0.07, type: 'bandpass', attack: 0.14 }); setTimeout(() => burst({ dur: 0.5, freq: 850, q: 0.7, gain: 0.1, type: 'bandpass', attack: 0.08, pitchDrop: 0.7 }), 430); },
   land() { if (playSample('land', 0.7, 1, 0.05)) return; burst({ dur: 0.2, freq: 500, gain: 0.35, pitchDrop: 0.5 }); },

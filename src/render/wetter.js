@@ -26,6 +26,10 @@ float dnRing(vec2 p,float t){ vec2 c=floor(p),f=fract(p)-0.5; float h=fract(sin(
   inc.fogFragment = src.slice(0, at) + `// DTTC_NASS
 #ifdef PBR
 { float wT=vFogInfos.y,wC=fract(vFogInfos.z+0.0001),wW=floor(vFogInfos.z+0.0001)*0.01; vec2 wp=vPositionW.xz; float wO=smoothstep(-3.0,-0.8,vPositionW.y);
+  #ifdef DTTC_POOL
+  { vec3 dV=normalize(vEyePosition.xyz-vPositionW); float dF=pow(1.0-max(dV.y,0.0),3.0),dS=0.75+0.5*dnN(wp*0.8+dV.xz*2.0+abs(wT)*0.05); color.rgb=mix(color.rgb,vFogColor*dS,(vColor.g>0.95?0.3:0.12)+0.5*dF); }   // the sky in the pool
+  if(wT<0.0&&vColor.g>0.95){ float dP=length(vEyePosition.xyz-vPositionW); color.rgb+=(dnRing(wp*2.6,-wT)+dnRing(wp*3.7+0.37,0.4-wT)+dnRing(wp*5.1+0.71,0.2-wT)*0.7)*0.3*vFogColor*smoothstep(40.0,18.0,dP); }
+  #endif
   if(wO>0.0&&(wC>0.01||wW>0.005)){
     if(vPositionW.y<3.4) wW*=1.0-clamp(${DRY},0.0,1.0);
     if(wC>0.01){ vec2 q=wp*0.013+abs(wT)*vec2(0.055,0.02); float n=dnN(q)*0.55+dnN(q*2.1+7.3)*0.3+dnN(q*4.7+3.1)*0.15; color.rgb*=1.0-wO*wC*smoothstep(0.45,0.56,n)*vec3(1.0,0.94,0.84); }

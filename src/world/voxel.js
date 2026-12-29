@@ -22,7 +22,7 @@ export class VoxelGrid {
     this.px = this.nx + 1; this.py = this.ny + 1; this.pz = this.nz + 1;
     this.h0 = new Float32Array(this.px * this.pz);
     for (let k = 0; k < this.pz; k++) for (let i = 0; i < this.px; i++) this.h0[i + this.px * k] = gen.height(this.x0 + i * this.vs, this.z0 + k * this.vs);
-    this.pages = new Map();
+    this.pages = new Map(); this.rev = 0;   // (rev: goes up with every change, see game/wasser.js)
     this.coreJ = Math.ceil((BEDROCK_Y - this.y0) / this.vs); // below this: indestructible core floor
     this.chunksX = Math.ceil(this.nx / CHUNK.x);
     this.chunksY = Math.ceil(this.ny / CHUNK.y);
@@ -53,7 +53,7 @@ export class VoxelGrid {
   }
   setPv(i, j, k, v) {
     this.page(i, j, k)[(i & PM) | ((j & PM) << 4) | ((k & PM) << 8)] = v;
-    if (this.dirty) this.dirty.add(((j >> 4) * 64 + (k >> 4)) * 64 + (i >> 4));
+    this.rev++; if (this.dirty) this.dirty.add(((j >> 4) * 64 + (k >> 4)) * 64 + (i >> 4));
   }
   // ---- compact save: only pages that were dug into, stored as the difference to the untouched ground,
   // quantised to 1/40 and run-length encoded (untouched parts are long runs of zeros) ----
@@ -82,7 +82,7 @@ export class VoxelGrid {
     return { q: 40, p: out };
   }
   importPages(vox) {
-    if (!vox || !vox.p) return;
+    if (!vox || !vox.p) return; this.rev++;
     for (const key in vox.p) {
       const kk = +key, pi = kk % 64, pk = Math.floor(kk / 64) % 64, pj = Math.floor(kk / 4096);
       const bytes = unb64(vox.p[key]), pg = new Float32Array(P * P * P);

@@ -27,6 +27,11 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.330 – Regen sammelt sich in der Grube
+- **Regenwasser** sammelt sich an den tiefsten Stellen der Grube, höchstens knöcheltief (20 cm). Tropfen ziehen Ringe, nach dem Regen versickert es in etwa fünf Spielstunden.
+- **Es fließt weiter:** Gräbt man daneben tiefer, läuft das Wasser als Rinnsal dorthin, auch in abfallende Stollen. In Schächten, die tiefer als 45 m sind, verschwindet es.
+- Schritte im Wasser platschen. Das Wasser bremst nicht und hat keinen Einfluss auf Geld, Material oder Maschinen. Der Schalter „Wetter“ in den Einstellungen schaltet es mit ab.
+
 ### 0.5.329 – Steinhaufen aus echten Bruchsteinen
 - **Haufen** bestehen aus kantig gebrochenen Steinen in vielen Größen mit Felsoberfläche, dazwischen liegt Schotter. Das gilt für alle Materialien, Kristalle liegen zwischen Gestein.
 - **Abtragen:** Wo du einstichst, entsteht eine Mulde, darunter kommen neue Steine zum Vorschein, die Nachbarn rutschen nach und einige kullern herunter. Menge und Tempo sind unverändert.

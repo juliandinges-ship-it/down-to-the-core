@@ -36,6 +36,8 @@ import { makeShadowFilter, takeTurns } from './render/schatten.js';
 import { skipDarkLights, drawOrder, drawFrom } from './render/spar.js';
 import { LOOK, lookAt, keepRidges } from './render/licht.js';
 import { weatherAt, CLEAR } from './game/wetter.js';
+import { Wasser, soak } from './game/wasser.js';
+import { PoolViews } from './render/pfuetzen.js';
 import { makeWeather, makeMachineDust, nassHaze, greyLook, underRoof } from './render/wetter.js';
 import { boardDeck, nearLadder } from './render/sraddeck.js';
 import { findClimb, climbDown, CLIMB } from './game/ladderclimb.js';
@@ -495,6 +497,7 @@ async function buildGame(state) {
   const oreScan = new OreScan(scene);
   let coverT = 0, coverK = '';
   const contViews = new ContainerViews(scene, grid, game, colliders);
+  const pools = new Wasser(grid), poolViews = new PoolViews(scene, pools, settings.quality); let soakT = 0, soaked = 0;   // rain water in the pit (0.5.330)
   const heapViews = new HeapViews(scene, game, colliders, settings.quality), stoneViews = new StoneViews(scene, game);
   const logi = new Logistics(game, () => builder.lifts().map((o) => o.lift));
   // railway: carts tip into hoppers, the Annahme at the buyer and lift platforms
@@ -637,7 +640,7 @@ async function buildGame(state) {
     else game.dispatch(cmd);
     ui.refresh();
   };
-  window.__dttc = { game, shadowTurns, heapViews, ui, act, ctrl, camera, vm, terrain, setView: (m) => setView(m), openShop: () => ui.openShop(game, act, relockAfterClose), openMenu: () => openMenu(), state, rails, builder, grid, save: (q) => doSave(q), overview: () => openOverview(), map: () => openMap(), report: () => buildReport(), perfTest: () => startPerfTest(), perfResult: () => ({ lastPerf, perfRun }), input, handbook: () => openHandbook(), tips: () => ({ seen: [...seenTips], queue: tipQueue.slice() }) };
+  window.__dttc = { pools, game, shadowTurns, heapViews, ui, act, ctrl, camera, vm, terrain, setView: (m) => setView(m), openShop: () => ui.openShop(game, act, relockAfterClose), openMenu: () => openMenu(), state, rails, builder, grid, save: (q) => doSave(q), overview: () => openOverview(), map: () => openMap(), report: () => buildReport(), perfTest: () => startPerfTest(), perfResult: () => ({ lastPerf, perfRun }), input, handbook: () => openHandbook(), tips: () => ({ seen: [...seenTips], queue: tipQueue.slice() }) };
 
   // interaction & menus
   let wareLook = null;
@@ -987,7 +990,7 @@ async function buildGame(state) {
     }
     // footsteps
     const hs = Math.hypot(ctrl.vx, ctrl.vz);
-    if (ctrl.grounded && hs > 0.5) { stepAcc += hs * dt; if (stepAcc > (sprint ? 1.0 : 0.72)) { stepAcc = 0; sfx.step(gen.pathWeight(ctrl.x, ctrl.z) > 0.5 ? 'path' : 'grass'); } }
+    if (ctrl.grounded && hs > 0.5) { stepAcc += hs * dt; if (stepAcc > (sprint ? 1.0 : 0.72)) { stepAcc = 0; sfx.step(pools.depthAt(ctrl.x, ctrl.y, ctrl.z) > 0.03 ? 'wasser' : gen.pathWeight(ctrl.x, ctrl.z) > 0.5 ? 'path' : 'grass'); } }
 
     // --- character & camera ---
     rig.root.position.set(ctrl.x, ctrl.y, ctrl.z);
@@ -1552,6 +1555,8 @@ async function buildGame(state) {
     if ((coverT -= dt) <= 0) { coverT = 0.5; const k = coverKey(s); if (k !== coverK) { coverK = k; nature.grassDirty(); } }
     nature.update(time, cp, ctrl, terrain.worked);
     { const up = 1 - underNow, roof = underRoof(cp.x, cp.z) && cp.y < 3.4; weather.update(dt, wetNow, dayF, up, cp, fw, sunDirNow, thunder); // (sun: the light below)
+      if ((soakT -= dt) <= 0) { soakT = 0.5; soaked = settings.weather === false ? 0 : DEV && window.__wetter ? window.__wetter.soak ?? window.__wetter.wet : soak(state.seed, s.day, s.minute); }
+      pools.update(dt, soaked, wetNow.rain); poolViews.update(dt, cp.y > -90);
       setRain(playing || !ui.isOpen() ? wetNow.rain * (roof ? 0.6 : 1) * (0.06 + 0.94 * up) : 0, roof || up < 0.4);
       machineDust.update(dt, state.placed, cp, (p) => logi.clock - (logi.lastMove.get(p) ?? -9) < 1.2, wetNow.wet, 0.2 + 0.8 * dayF * up); }
     // a wide open pit still has the sky above it: only shafts and tunnels get really dark (looked up twice a second)
