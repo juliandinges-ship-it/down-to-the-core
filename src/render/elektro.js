@@ -1,6 +1,8 @@
 // Power tools in the hand (0.5.295): real machines instead of boxes. Tool space: right hand at the origin, the tool runs along -y,
 // +z = its top, +x = its right side. The right hand holds the D-handle at the back (along z), the left one a side handle (along x).
 // Moving parts hang in nodes of their own; root.metadata.power.step(dt, run) moves them (run = 0 … 1, how much the tool is working).
+import { Geo } from './schaufel.js';
+import { drawHead, handMat } from './hacke.js';
 import { collector as base } from './belt.js';
 import { FAM } from './srad.js';
 import { id, SIDE } from './becher.js';
@@ -214,16 +216,11 @@ export function buildPower(t, scene, name = 'tool') {
 
 // improved pickaxe: forged head of blued steel with ground points, black fibreglass handle with rubber grip. Same frame as the other tools (grip at 0, head at y = -0.8)
 export function buildPick(scene, name = 'tool') {
-  const root = new BABYLON.TransformNode(name + '_spitzhacke_plus', scene), K = kit(), G = K.G, HY = -0.81;
+  const root = new BABYLON.TransformNode(name + '_spitzhacke_plus', scene), K = kit(), G = K.G;
   K.lathe('tGummi', [[0.075, 0.0], [0.075, 0.02], [0.066, 0.026], [0.05, 0.0225], [-0.18, 0.02], [-0.3, 0.0185]], 18, 0, 0, 1.25); for (let i = 0; i < 9; i++) K.lathe('tSchlitz', [[0.03 - i * 0.034, 0.0235 - i * 0.0004], [0.023 - i * 0.034, 0.0235 - i * 0.0004]], 18, 0, 0, 1.25);
   K.lathe('tOrange', [[-0.3, 0.02], [-0.33, 0.0198]], 18, 0, 0, 1.25); K.lathe('tDunkel', [[-0.33, 0.0185], [-0.72, 0.0195], [-0.8, 0.021], [-0.862, 0.0225]], 18, 0, 0, 1.25); K.lathe('tOrange', [[-0.68, 0.0212], [-0.7, 0.0214]], 18, 0, 0, 1.25); K.disc('tHell', -0.863, 0, 0.0225, -1, 18);
-  // head: from the point (t = +1, in front when it comes down) over the eye to the chisel (t = -1)
-  const N = 22, at = (i) => { const t = 1 - 2 * i / N, u = Math.abs(t), z = -t * 0.315, y = HY + 0.085 * u * u, pt = t > 0; // half width x, half height
-    const w = u < 0.16 ? 0.034 : pt ? 0.021 * (1 - ((u - 0.16) / 0.84) ** 1.6 * 0.9) + 0.0005 : 0.021 + 0.013 * ((u - 0.16) / 0.84) ** 2, h = u < 0.16 ? 0.036 : pt ? 0.025 * (1 - ((u - 0.16) / 0.84) ** 1.6 * 0.9) + 0.0005 : 0.025 * (1 - ((u - 0.16) / 0.84) ** 1.3 * 0.9); return { t, z, y, w, h, s: -0.17 * t / 0.315 }; };
-  for (let i = 0; i < N; i++) { const p = at(i), q = at(i + 1), mat = Math.min(Math.abs(p.t), Math.abs(q.t)) > 0.78 ? 'tHell' : 'tBlauStahl', P = (a, sx, sy) => [sx * a.w, a.y + sy * a.h, a.z], e = 0.55;
-    // eight sides: flat faces with broken edges
-    const R = (a) => [[1, e], [1, -e], [e, -1], [-e, -1], [-1, -e], [-1, e], [-e, 1], [e, 1]].map(([x, y]) => P(a, x, y)), A = R(p), B2 = R(q); for (let k = 0; k < 8; k++) { const l = (k + 1) % 8, f = [[1, 0], [0.7, -0.7], [0, -1], [-0.7, -0.7], [-1, 0], [-0.7, 0.7], [0, 1], [0.7, 0.7]][k]; G.face(mat, [A[k], A[l], B2[l], B2[k]], [f[0], f[1], -f[1] * (p.s + q.s) / 2], id); } }
-  { const c = at(N), R = [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([x, y]) => [x * c.w * 0.9, c.y + y * c.h, c.z]); G.face('tHell', R, [0, 0, 1], id); }
-  K.box('tBlauStahl', 0.074, 0.088, 0.085, 0, HY + 0.004, 0, 0.012); for (const s of [-1, 1]) K.bolt(s * 0.037, HY, 0, 'x', 0.02);
-  meshes(scene, G, root, 'hacke_'); return root;
+  const L = meshes(scene, G, root, 'hacke_'), S = new Geo(), E = new Geo(); drawHead(S, E); // (0.5.323: smooth forged head)
+  const mat = (n, o) => (scene['plus' + n] ||= pbr('plus' + n, o)); L.push(S.mesh('hackePlusKopf', scene, root, mat('Blau', { color: '#66727e', metallic: 0.62, roughness: 0.4 })), E.mesh('hackePlusSchliff', scene, root, mat('Schliff', { color: '#d3d8dc', metallic: 0.6, roughness: 0.32 })));
+  if (name === 'vmTool') for (const m of L) m.material = handMat(scene, m.material);
+  return root;
 }

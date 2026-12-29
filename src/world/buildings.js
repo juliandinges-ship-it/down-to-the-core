@@ -44,6 +44,7 @@ export const SHOP_SOLIDS = [
 ];
 // Waren, die man im Laden anschauen und kaufen kann (Laden-Koordinaten x, y, z der Warenmitte; r = Zielradius)
 // 0.5.290 (Julian: Vorschlag A): alle Werkzeuge hängen an der Wand oder liegen auf den Tischen, alle Behälter stehen im Laden; Fähigkeiten und Ausrüstung am Computer
+export const PICK_UP = 0.82; // how far the grip of a pick is below its head
 export const HANG = { back: ['spitzhacke_plus', 'spitzhacke', 'spaten', 'schaufel'], side: ['presslufthammer', 'bohrmaschine', 'bohrer_profi', 'bohrer_industrie', 'thermobohrer'], backX: (i) => -5.05 + i * 0.95, sideZ: (i) => -2.95 + i * 1.02, backY: 2.3, sideY: 2.55 };
 export const TABLE = [['sauger', -3.75, -0.6], ['sauger_industrie', -2.75, -0.6], ['eimer_klein', -1.02, -0.6], ['eimer_gross', -0.56, -0.6], ['loeffel', -0.1, -0.6], ['gartenschaufel', 0.24, -0.6], ['kinderschaufel', 0.62, -0.6]];
 export const BARROWS = [['schubkarre', 2.35], ['schubkarre_m', 3.55], ['schubkarre_g', 4.75]];
@@ -114,9 +115,10 @@ export function buildWorldBuildings(scene, gen, lights) {
     // goods: the real game models. lay: turned, then moved so that its middle is over (x, z) and its lowest point at y
     const calm = (obj) => { for (const q of obj.getChildMeshes(false)) removeCaster(q); /* inside the shop, behind glass: no shadow pass */ return obj; };
     const lay = (obj, x, y, z, rot = [0, 0, 0]) => { calm(obj); obj.parent = null; obj.position.set(0, 0, 0); obj.rotation.set(...rot); const bb = obj.getHierarchyBoundingVectors && obj.getHierarchyBoundingVectors(true), a = bb && bb.min, b = bb && bb.max; obj.parent = goods; if (a && b && isFinite(a.x) && isFinite(b.x)) obj.position.set(x - (a.x + b.x) / 2, y - a.y, z - (a.z + b.z) / 2); else obj.position.set(x, y, z); return obj; };
-    const hang = (id, x, y, z, ry) => { const o = calm(buildTool(id, scene, 'disp')); o.parent = goods; o.position.set(x, y, z); o.rotation.set(0, ry, 0); };
+    const hang = (id, x, y, z, ry, up = false) => { const o = calm(buildTool(id, scene, 'disp')); o.parent = goods; o.position.set(x, y, z); o.rotation.set(up ? Math.PI : 0, ry, 0); };
     wbox('pegBoard', 3.95, 2.0, 0.06, r, [-3.75, 1.85, -4.22], m.woodWarm, null, false); wbox('pegBoard', 0.06, 2.3, 5.4, r, [-5.73, 1.95, -0.92], m.woodWarm, null, false);
-    HANG.back.forEach((id, i) => { const x = HANG.backX(i); hang(id, x, HANG.backY, -4.1, id.startsWith('spitz') ? HP : 0); box('peg', 0.05, 0.05, 0.16, r, [x, HANG.backY + 0.05, -4.13], m.steelDark, null, false); });
+    HANG.back.forEach((id, i) => { const x = HANG.backX(i), pick = id.startsWith('spitz'); hang(id, x, pick ? HANG.backY - PICK_UP : HANG.backY, -4.1, pick ? HP : 0, pick);
+      for (const q of pick ? [-0.09, 0.09] : [0]) box('peg', pick ? 0.03 : 0.05, pick ? 0.03 : 0.05, 0.16, r, [x + q, HANG.backY + (pick ? -0.055 : 0.05), -4.13], m.steelDark, null, false); }); // (picks hang head up, the head rests on two pegs, 0.5.323)
     HANG.side.forEach((id, i) => { const z = HANG.sideZ(i); hang(id, -5.55, HANG.sideY, z, HP); box('peg', 0.2, 0.05, 0.05, r, [-5.62, HANG.sideY + 0.05, z], m.steelDark, null, false); });
     for (const [id, x, z] of TABLE) { if (id.startsWith('eimer')) lay(buildBucket(scene, id === 'eimer_gross').root, x, 0.99, z); else lay(buildTool(id, scene, 'disp'), x, 0.99, z, [HP, id.startsWith('sauger') ? 0.25 : 0.15, 0]); }
     BARROWS.forEach(([id, x], i) => lay(buildWheelbarrow(scene, ['klein', 'mittel', 'gross'][i]).root, x, 0.21, -2.5, [0, 0, 0]));
@@ -153,7 +155,7 @@ export function buildWorldBuildings(scene, gen, lights) {
     box('rackBack', 1.8, 1.6, 0.06, r, [4.4, 0.95, 5.2], m.woodWarm);
     box('rackBar', 1.8, 0.05, 0.1, r, [4.4, 1.7, 5.22], m.steel);
     for (const [i, id] of ['schaufel', 'spaten', 'spitzhacke'].entries()) {
-      const t = buildTool(id, scene, 'rack'); t.parent = r; t.position.set(3.8 + i * 0.55, 1.75, 5.3); t.rotation.z = 0.05;
+      const t = buildTool(id, scene, 'rack'); t.parent = r; const up = id === 'spitzhacke'; t.position.set(3.8 + i * 0.55, up ? 1.76 - PICK_UP : 1.75, 5.3); t.rotation.set(up ? Math.PI : 0, up ? HP : 0, up ? 0 : 0.05);
     }
     const pl = new BABYLON.PointLight('shopLight', BABYLON.Vector3.Zero(), scene); pl.parent = r; pl.position.set(0, 2.5, 6.4); pl.range = 18; pl.diffuse = new BABYLON.Color3(1, 0.93, 0.8);
     const pl2 = new BABYLON.PointLight('shopInLight', BABYLON.Vector3.Zero(), scene); pl2.parent = r; pl2.position.set(0, 3.6, 0.6); pl2.range = 12; pl2.diffuse = new BABYLON.Color3(1, 0.95, 0.85);

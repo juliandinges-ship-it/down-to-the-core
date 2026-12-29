@@ -5,8 +5,8 @@ SETUP="""() => { const d=window.__dttc, S=d.state; let st=document.getElementByI
 from PIL import Image
 def crop(f):
     i=Image.open(f).convert('RGBA'); b=i.getchannel('A').point(lambda v:255 if v>20 else 0).getbbox(); print(f,b); i=i.crop(b); w=max(i.size)+16; q=Image.new('RGBA',(w,w)); q.paste(i,((w-i.width)//2,(w-i.height)//2)); q.save(f)
-IC="""async ([id,tilt,diag,yaw,W,px]) => { const sc=BABYLON.EngineStore.LastCreatedScene, A=await import(new URL('src/render/schaufel.js', location.href).href), L=0x20000000, r=A.buildShovel(id,sc,'stud',1), Q=BABYLON.Quaternion, X=BABYLON.Axis;
- r.rotationQuaternion=Q.RotationAxis(X.Z,diag).multiply(Q.RotationAxis(X.X,tilt)).multiply(Q.RotationAxis(X.Y,Math.PI+yaw)); r.position.set(0,300,0); const ms=r.getChildMeshes(false), ya=-0.17, yb=(id==='schaufel'?-0.93:-0.775)+0.17+(id==='spaten'?0.19:0), f=id==='spaten'?0.06:0.3, cutl=(ya-yb)*(1-f);
+IC="""async ([id,tilt,diag,yaw,W,px]) => { const sc=BABYLON.EngineStore.LastCreatedScene, A=await import(new URL('src/render/models.js', location.href).href), L=0x20000000, r=A.buildTool(id,sc,'stud'), hack=id.startsWith('spitz'), Q=BABYLON.Quaternion, X=BABYLON.Axis;
+ r.rotationQuaternion=Q.RotationAxis(X.Z,diag).multiply(Q.RotationAxis(X.X,tilt)).multiply(Q.RotationAxis(X.Y,Math.PI+yaw)); r.position.set(0,300,0); const ms=r.getChildMeshes(false), ya=hack?-0.05:-0.17, yb=hack?-0.6:(id==='schaufel'?-0.93:-0.775)+0.17+(id==='spaten'?0.19:0), f=hack?0.45:id==='spaten'?0.06:0.3, cutl=(ya-yb)*(1-f);
  for(const m of ms){ const p=m.getVerticesData('position'); for(let i=1;i<p.length;i+=3){ const y=p[i]; p[i]=y>ya?y:y<yb?y+cutl:ya+(y-ya)*f; } m.setVerticesData('position',p); m.refreshBoundingInfo(); } r.computeWorldMatrix(true); for(const m of ms){m.layerMask=L;m.alwaysSelectAsActiveMesh=true;m.computeWorldMatrix(true);}
  const eye=new BABYLON.Vector3(0,300,-1.5), T=[]; for(const m of ms){ const p=m.getVerticesData('position'), w=m.getWorldMatrix(); for(let i=0;i<p.length;i+=9) T.push(BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(p[i],p[i+1],p[i+2]),w)); }
  // Kamera: Abstand vor dem vordersten Punkt, Bildausschnitt genau um das Werkzeug
@@ -17,8 +17,8 @@ IC="""async ([id,tilt,diag,yaw,W,px]) => { const sc=BABYLON.EngineStore.LastCrea
  const mm=[...new Set(ms.map(m=>m.material))], keep=mm.map(m=>[m.metallic,m.environmentIntensity,m.directIntensity]); for(const m of mm){ m.metallic=m.metallic>0.1?0.3:m.metallic; m.environmentIntensity=1.2; m.directIntensity=1.2; } const fog=sc.fogMode; sc.fogMode=0; const rt=new BABYLON.RenderTargetTexture('i',{width:W,height:W},sc,false,true,1); rt.samples=4; rt.activeCamera=c; rt.renderList=ms; rt.clearColor=new BABYLON.Color4(0,0,0,0); rt.ignoreCameraViewport=true; for(let q=0;q<40;q++){ rt.render(); if(q>4&&ms.every(m=>m.isReady(true)))break; await new Promise(z=>setTimeout(z,150)); } rt.render(); const d=await rt.readPixels(), cv=document.createElement('canvas'); cv.width=cv.height=W; const g=cv.getContext('2d'), im=g.createImageData(W,W); for(let y=0;y<W;y++)for(let x=0;x<W*4;x++){const v=Math.max(0,d[y*W*4+x]); im.data[(W-1-y)*W*4+x]=x%4===3?Math.min(1,v)*255:Math.pow(Math.min(1,1.9*v/(1+0.6*v)),1/2.2)*255;} g.putImageData(im,0,0); mm.forEach((m,k)=>{[m.metallic,m.environmentIntensity,m.directIntensity]=keep[k];}); rt.dispose();c.dispose();l1.dispose();l2.dispose();r.dispose();sc.fogMode=fog; return [cv.toDataURL('image/png')]; }"""
 with S() as s:
     s.new(); s.js(SETUP); s.pg.set_default_timeout(60000)
-    for id in('schaufel','spaten'):
-        for n,a in enumerate([(0.1,2.2,0.2)]):
+    for id in(sys.argv[1:] or ['schaufel','spaten','spitzhacke','spitzhacke_plus']):
+        for n,a in enumerate([(0.15,2.1,1.25) if id.startswith('spitz') else (0.1,2.2,0.2)]):
             u=s.js(IC,[id,a[0],a[1],a[2],1600]); open(f'/tmp/bilder/i_{id}_{n}.png','wb').write(base64.b64decode(u[0].split(',')[1]))
             f=f'/tmp/bilder/i_{id}_{n}.png'; crop(f)
             from PIL import ImageEnhance

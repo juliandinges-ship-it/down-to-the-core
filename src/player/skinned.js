@@ -107,7 +107,7 @@ export class SkinnedRig {
     this.tool = null; this.toolId = id;
     if (id === 'haende') return;
     this.tool = buildTool(id, this.scene, 'held'); this.tool.parent = this.toolNode;
-    this.tool.rotation.x = ['schaufel', 'spaten', 'spitzhacke'].includes(id) ? 0 : -0.6;
+    this.tool.rotation.x = ['schaufel', 'spaten', 'spitzhacke', 'spitzhacke_plus'].includes(id) ? 0 : -0.6;
   }
   setBucket(id) {
     if (this.bucketId === id) return;
@@ -134,7 +134,7 @@ export class SkinnedRig {
       // work animations loop while the player keeps digging
       if (!this.digAnim) {
         const id = this.toolId;
-        this.digAnim = id === 'spitzhacke' ? 'TreeChopping_Loop' : (id === 'schaufel' || id === 'spaten') ? 'Farm_Harvest' : s.low ? 'Farm_PlantSeed' : 'Interact';
+        this.digAnim = id === 'spitzhacke' || id === 'spitzhacke_plus' ? 'TreeChopping_Loop' : (id === 'schaufel' || id === 'spaten') ? 'Farm_Harvest' : s.low ? 'Farm_PlantSeed' : 'Interact';
       }
       name = this.digAnim; loop = true;
       speed = { TreeChopping_Loop: 1.0, Farm_Harvest: 1.6, Farm_PlantSeed: 1.5, Interact: 1.6 }[name] || 1;
@@ -174,7 +174,7 @@ export class SkinnedRig {
         q = BABYLON.Quaternion.RotationQuaternionFromAxis(V.Cross(y, z), y, z);
       } else {
         // walking/standing: carried calmly, hanging forward-down beside the leg (no swinging with the arm)
-        const long = ['schaufel', 'spaten', 'spitzhacke'].includes(this.toolId);
+        const long = ['schaufel', 'spaten', 'spitzhacke', 'spitzhacke_plus'].includes(this.toolId);
         q = BABYLON.Quaternion.RotationYawPitchRoll(yaw, long ? -0.7 : -0.2, 0);
       }
       this.toolQ = this.toolQ ? BABYLON.Quaternion.Slerp(this.toolQ, q, Math.min(1, dt * 14)) : q;

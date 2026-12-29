@@ -17,14 +17,14 @@ for (const k of ['shovel', 'pick', 'hammer', 'drill', 'small']) {
 check(vmPose({ ...base, kind: 'shovel' }).twoHand && vmPose({ ...base, kind: 'hammer' }).twoHand && !vmPose({ ...base, kind: 'small' }).twoHand, 'Schaufel/Hacke/Hammer mit beiden Händen, Kelle mit einer');
 // dig animations move and come back
 for (const k of ['hands', 'shovel', 'pick', 'hammer']) {
-  const rest = vmPose({ ...base, kind: k });
+  const rest = vmPose({ ...base, kind: k, raise: 1 }); // (a pick rests raised between two blows)
   let maxD = 0; for (let t = 0; t <= 1; t += 0.05) { const P = vmPose({ ...base, kind: k, dig: t }); maxD = Math.max(maxD, Math.hypot(P.R.x - rest.R.x, P.R.y - rest.R.y, P.R.z - rest.R.z) + Math.abs(P.rx - rest.rx) * 0.2); }
   const end = vmPose({ ...base, kind: k, dig: 1 });
   const back = Math.hypot(end.R.x - rest.R.x, end.R.y - rest.R.y, end.R.z - rest.R.z) + Math.abs(end.rx - rest.rx) * 0.2;
   check(maxD > 0.05 && back < 0.02, `Grabbewegung „${k}“: sichtbarer Ausschlag (${maxD.toFixed(2)}), endet in Ruhehaltung`);
 }
 // pick: wind-up raises the tool
-{ const up = vmPose({ ...base, kind: 'pick', dig: 0.42 }).rx, hit = vmPose({ ...base, kind: 'pick', dig: 0.56 }).rx; check(-Math.cos(up) > 0.9 && -Math.cos(hit) < 0.1, 'Spitzhacke holt nach oben aus und schlägt nach vorn unten'); }
+{ const up = vmPose({ ...base, kind: 'pick', dig: 0 }), hit = vmPose({ ...base, kind: 'pick', dig: 0.12 }); check(up.D[1] > 0.9 && up.D[2] < 0.2 && hit.D[2] > 0.9 && hit.D[0] < -0.3, 'Spitzhacke holt nach oben aus und schlägt nach vorn'); }
 // walking bob
 const a = vmPose({ ...base, kind: 'shovel', walk: 1, phase: 1.2 }), b = vmPose({ ...base, kind: 'shovel', walk: 1, phase: 2.6 });
 check(Math.hypot(a.R.x - b.R.x, a.R.y - b.R.y) > 0.005, 'Hände wippen beim Laufen');

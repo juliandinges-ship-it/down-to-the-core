@@ -11,6 +11,7 @@ import { buildMachine2 } from './maschinen2.js';
 import { buildSrad, buildSradGhost } from './srad.js';
 import { box, cyl, sphere, addCaster } from './geo.js';
 import { buildShovel } from './schaufel.js';
+import { buildHacke } from './hacke.js';
 import { M, pbr } from './materials.js';
 import { buildPower, buildPick, isPower } from './elektro.js';
 import { hasModel, place, localPoint } from './library.js';
@@ -22,6 +23,7 @@ import { buildStrom } from './strom.js';
 export function buildTool(id, scene, name = 'tool') {
   if (isPower(id)) return buildPower(id, scene, name);
   if (id === 'spitzhacke_plus') return buildPick(scene, name);
+  if (id === 'spitzhacke') return buildHacke(scene, name);
   if (id === 'schaufel' || id === 'spaten') return buildShovel(id, scene, name);
   const m = M();
   const root = new BABYLON.TransformNode(name + '_' + id, scene);
@@ -46,13 +48,6 @@ export function buildTool(id, scene, name = 'tool') {
       cyl('h', 0.038, 0.034, 0.13, root, [0, -0.03, 0], m.toolWood);
       cyl('s', 0.014, 0.014, 0.08, root, [0, -0.13, 0], m.toolMetal);
       sc(sphere('b', 0.12, root, [0, -0.25, 0.015], m.toolMetal, 12), [0.85, 1.5, 0.18]);
-      break;
-    case 'spitzhacke':
-      cyl('h', 0.042, 0.038, 0.85, root, [0, -0.3, 0], m.toolWood);
-      // head lies in the swing plane (forward/back), points slightly curved towards the grip
-      cyl('p1', 0.0, 0.07, 0.36, root, [0, -0.69, 0.18], m.toolMetal, [Math.PI / 2 - 0.25, 0, 0]);
-      cyl('p2', 0.03, 0.07, 0.3, root, [0, -0.69, -0.15], m.toolMetal, [-Math.PI / 2 + 0.25, 0, 0]);
-      box('eye', 0.075, 0.1, 0.08, root, [0, -0.72, 0], m.toolMetal);
       break;
     default: break;
   }

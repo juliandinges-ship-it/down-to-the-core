@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.323 – Neue Spitzhacken
+- Neue Modelle: geschmiedete Spitzhacke mit Holzstiel und Rost, die verbesserte mit neuem, glattem Kopf. Neue Symbole und Ladenbilder für beide.
+- Neuer Schlag über die rechte Schulter: Die Bildmitte bleibt frei, die Spitze trifft das Ziel, steckt kurz fest und wird herausgehebelt. An Gestein ab Härte 3 sprühen Funken.
+- Vor dem ersten Schlag holst du 0,2 Sekunden aus. Bei gehaltener Taste bleibt das Tempo gleich, auch Ertrag und Preis.
+- Im Laden und auf der Veranda hängen die Spitzhacken mit dem Kopf nach oben.
+
 ### 0.5.322 – Neue Schaufel, neuer Spaten
 - Neue Modelle: spitze Schaufel mit D-Griff, Spaten mit T-Griff und Stahlbändern, beide mit Rost, Kratzern und blank geschliffener Kante.
 - Neue Bewegung: einstechen, hebeln, anheben, wegwerfen. Das Blatt trifft das Ziel und verschwindet im Boden, der Spaten löst einen festen Block. Tempo und Ertrag unverändert.

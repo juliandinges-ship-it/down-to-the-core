@@ -308,6 +308,7 @@ async function buildGame(state) {
   // first person: hands + tool in front of the camera; the figure itself is hidden (except arms on the wheelbarrow)
   const vm = new ViewModel(scene, camera.cam);
   const digShake = new DigShake();
+  const WIND = 0.2; let windUp = 0, windGo = false, windStop = false, sparkT = 0; // pick: how far it is raised (0 … 1), and that a blow is on its way
   let vmGround = null, vmDig = -1, vmDigDur = 0.5, vmPhase = 0, rigHiddenFp = false;
   const ARM_MESH = /^(fore|palm)[LR]$/; // on the wheelbarrow you see your forearms and hands at the grips
   const isUnder = (m, root) => { for (let n = m; n; n = n.parent) if (n === root) return true; return false; };
@@ -379,6 +380,7 @@ async function buildGame(state) {
     return ps;
   };
   const clods = mkPS('clods', 600, { minSize: 0.03, maxSize: 0.09, minLifeTime: 0.45, maxLifeTime: 1.0, gravity: V3(0, -9.8, 0), direction1: V3(-1, 2.2, -1), direction2: V3(1, 3.8, 1), minEmitPower: 0.5, maxEmitPower: 1.3 });
+  const sparks = mkPS('sparks', 80, { minSize: 0.016, maxSize: 0.036, minLifeTime: 0.14, maxLifeTime: 0.45, gravity: V3(0, -7, 0), direction1: V3(-1.6, 0.8, -1.6), direction2: V3(1.6, 3, 1.6), minEmitPower: 0.8, maxEmitPower: 2.2, minEmitBox: V3(0, 0, 0), maxEmitBox: V3(0, 0, 0), color1: new BABYLON.Color4(4, 2.6, 1.1, 1), color2: new BABYLON.Color4(3, 1.3, 0.3, 1), colorDead: new BABYLON.Color4(0.7, 0.15, 0, 0) }); sparks.blendMode = BABYLON.ParticleSystem.BLENDMODE_ADD; // steel on rock (0.5.323)
   const dust = mkPS('dust', 200, { minSize: 0.25, maxSize: 0.7, minLifeTime: 0.8, maxLifeTime: 1.7, gravity: V3(0, 0.25, 0), direction1: V3(-0.4, 0.4, -0.4), direction2: V3(0.4, 1, 0.4), minEmitPower: 0.15, maxEmitPower: 0.45 });
   // 0.5.112: crumbs that fall off the tipped shovel into the barrow / bucket, and sand that trickles down the walls of the hole
   const spill = mkPS('spill', 120, { minSize: 0.025, maxSize: 0.06, minLifeTime: 0.3, maxLifeTime: 0.6, gravity: V3(0, -9.8, 0), direction1: V3(-0.25, -0.2, -0.25), direction2: V3(0.25, 0.1, 0.25), minEmitPower: 0.2, maxEmitPower: 0.6, minEmitBox: V3(-0.1, 0, -0.1), maxEmitBox: V3(0.1, 0, 0.1) });
@@ -1086,9 +1088,13 @@ async function buildGame(state) {
       const own = aim.heap ? true : gen.insideProperty(aim.x, aim.z);
       const M_ = MATERIALS[aim.mat];
       const firm = !aim.heap && game.tooFirm(tool, aim.mat, gen.height(aim.x, aim.z) - aim.y);
-      const digging = playing && !wareLook && input.mouseDown && game.digCooldown <= 0; // (a machine in front of the ground: 10 times a second for the display, anew for every strike)
+      const pickIn = toolKind(tool.id) === 'pick', wants = playing && !wareLook && (input.mouseDown || windGo) && game.digCooldown <= 0;
+      let digging = wants; // (a machine in front of the ground: 10 times a second for the display, anew for every strike)
       const way = aim.heap ? null : builder.inTheWay({ o: cp, d: fw }, camera.cur, Math.hypot(aim.x - cp.x, aim.y - cp.y, aim.z - cp.z), digging ? 0 : dt);
       const ok = aim.heap ? toolScoops(tool) : own && !way && M_.hardness <= tool.hard && !firm;
+      // a pick is raised before the first blow; while you keep the button down it is still up from the last one (0.5.323). A short click also swings right through
+      if (!input.mouseDown) windStop = false;
+      if (pickIn && ok && wants && windUp < 1 && !windStop) { digging = false; windGo = true; } else if (!ok || !pickIn) windGo = false;
       if (aim.heap) {
         const en = settings.lang === 'en', ld = aim.heap.load, nk = (v) => v.toLocaleString(en ? 'en-US' : 'de-DE', { maximumFractionDigits: v < 10 ? 1 : 0 });
         const parts = Object.keys(ld).sort((a, b) => ld[b] - ld[a]).slice(0, 3).map((m) => `${nk(ld[m])} kg ${tn(MATERIALS[m].name)}`);
@@ -1105,6 +1111,7 @@ async function buildGame(state) {
         const res = way ? { ok: false, reason: 'machineFront' } : game.dispatch({ type: 'dig', heap: aim.heap ? aim.heap.id : undefined, x: aim.x + fw.x * 0.1, y: aim.y + fw.y * 0.1, z: aim.z + fw.z * 0.1, px: ctrl.x, py: ctrl.y, pz: ctrl.z });
         if (res.ok) {
           const beat = Math.max(game.digInterval(tool), game.digCooldown); startDig(rig, (res.tired ? beat : game.digInterval(tool)) * 0.95);
+          windGo = windStop = false; if (pickIn) { windUp = 1; if (!aim.heap && MATERIALS[res.mat] && MATERIALS[res.mat].hardness >= 3) { sparks.emitter = V3(aim.x + aim.n[0] * 0.03, aim.y + aim.n[1] * 0.03, aim.z + aim.n[2] * 0.03); sparkT = 0.07; } }
           vmGround = aim.n; vmDig = 0; vmDigDur = Math.max(0.3, (res.tired ? beat : game.digInterval(tool)) * 0.95); if (res.tired && time > pantAt) { pantAt = time + 2.6; sfx.pant(); }
           digShake.strike(tool.sucks ? 'vacuum' : toolKind(tool.id), MATERIALS[res.mat] ? MATERIALS[res.mat].hardness / Math.max(1, tool.hard) : 0.3, vmDigDur);
           clods.emitter = V3(aim.x, aim.y + 0.05, aim.z); dust.emitter = clods.emitter;
@@ -1121,10 +1128,10 @@ async function buildGame(state) {
           if (tool.sucks) heapViews.suck(res.mat, aim, () => vm.tip() || [ctrl.x + Math.sin(camera.yaw) * 0.7, ctrl.y + 0.8, ctrl.z + Math.cos(camera.yaw) * 0.7], tool.id === 'sauger' ? 5 : 9, tool.id === 'sauger' ? 1 : 1.5);
           if (res.spoil) heapViews.toss(res.mat, aim, res.spoil, tool.power ? 3 : 5);
           builder.checkSupport(game);
-        } else if (res.reason !== 'cooldown') game.digCooldown = 0.6;
+        } else { windGo = false; windStop = true; if (res.reason !== 'cooldown') game.digCooldown = 0.6; } // (nothing to be had, e.g. the bucket is full: the pick goes down again)
       }
     } else {
-      marker.isVisible = false;
+      marker.isVisible = false; windGo = false;
       ui.target(playing && input.mouseDown && aim && !aim.inReach && aim.dist < 8 && !builder.active ? (isDe() ? 'Zu weit weg – geh näher heran' : 'Too far away – step closer') : '', null); // (0.5.288: said nothing at all before)
     }
     terrain.update(performance.now() - carveT < 4000 && performance.now() - digT > 600 ? 2 : 6); // (an excavator at work: fewer pieces per frame, so nothing stutters)
@@ -1516,6 +1523,8 @@ async function buildGame(state) {
     const cont = { name: tg.blocked ? CONTAINERS.find((x) => x.id === heldC.id).name : tg.name };
     const carried = game.loadOf(tgLoad);
     animate(rig, { dt, speed: hs, sprint, grounded: ctrl.grounded, vy: ctrl.vy, pitch: camera.pitch, time, low: aim ? aim.y < ctrl.y + 0.9 : true, hands: s.tool === 'haende', climbing: !!climb, crouch: ctrl.crouch });
+    if (sparkT > 0 && (sparkT -= dt) <= 0) sparks.manualEmitCount = 26; // (when the point arrives)
+    windUp = toolKind(s.tool) !== 'pick' ? 0 : windGo || (input.mouseDown && playing && windUp > 0.98 && !windStop) || vmDig >= 0 ? Math.min(1, windUp + (windGo ? dt / WIND : 0)) : Math.max(0, windUp - dt / 0.35); // (raised for the blow, slowly lowered afterwards)
     // first person view: hands/tool/bucket, hide the figure
     {
       const barrow = game.holdingBarrow();
@@ -1530,7 +1539,7 @@ async function buildGame(state) {
         vm.setTool(s.tool);
         vm.setBucket(heldC ? heldC.id : 'haende', false);
         if (heldC) vm.updateBucket(game.loadOf(heldC.load) / game.capOf(heldC), loadMat(heldC.load));
-        vm.update({ dt, dig: vmDig, ground: vmGround, phase: vmPhase, walk: ctrl.grounded ? hs / 4.2 : 0, sprint, time, climbing: !!climb, crouch: ctrl.crouch, landing: rig.land || 0 });
+        vm.update({ dt, dig: vmDig, raise: windUp, ground: vmGround, phase: vmPhase, walk: ctrl.grounded ? hs / 4.2 : 0, sprint, time, climbing: !!climb, crouch: ctrl.crouch, landing: rig.land || 0 });
       } else { vmPhase += dt * (hs > 0.15 ? 2.1 + hs * 1.35 : 0); vmDig = -1; }
     }
 

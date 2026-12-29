@@ -1,6 +1,6 @@
 // 0.5.285: you feel what you dig with – power tools shake the picture a little, a pickaxe gives it one short knock when it hits.
 // Only the direction of view moves (never the position or the aim), and it always comes back to exactly where it was. Pure logic.
-export const SHAKE = { vib: 0.0021, knock: 0.017, fade: 0.16, hitAt: 0.52, max: 0.03 };
+export const SHAKE = { vib: 0.0021, knock: 0.017, fade: 0.16, hitAt: 0.1, max: 0.03 };
 const FEEL = { hammer: 1.25, drill: 0.8, vacuum: 0.3 };
 export class DigShake {
   constructor() { this.v = 0; this.goal = 0; this.hold = 0; this.t = 0; this.wait = -1; this.next = 0; this.k = 0; this.kv = 0; this.side = 1; this.out = { pitch: 0, yaw: 0, roll: 0 }; }

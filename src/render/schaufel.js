@@ -35,9 +35,11 @@ function woodMap(wear, seed) {
   }
   return c;
 }
-function mats(scene, wear, own) { // own: materials of the tool in your hands (same pictures), the ground cuts those off while the blade bites
+// the tool in your hands needs materials of its own (same pictures): the ground cuts it off while it bites, see viewmodel.js
+export const ownMat = (m) => { const q = pbr(m.name + 'Vm', m.albedoTexture ? { tex: m.albedoTexture } : {}); q.albedoColor = m.albedoColor.clone(); for (const k of ['metallicTexture', 'metallic', 'roughness', 'useRoughnessFromMetallicTextureAlpha', 'useRoughnessFromMetallicTextureGreen', 'useMetallnessFromMetallicTextureBlue']) q[k] = m[k]; return q; };
+export function toolMats(scene, wear, own) {
   const key = 'dttcSpade' + wear + (own ? 'Vm' : ''); if (scene[key]) return scene[key];
-  if (own) { const A = mats(scene, wear), c = (m) => { const q = pbr(m.name + 'Vm', { tex: m.albedoTexture }); for (const k of ['metallicTexture', 'metallic', 'roughness', 'useRoughnessFromMetallicTextureAlpha', 'useRoughnessFromMetallicTextureGreen', 'useMetallnessFromMetallicTextureBlue']) q[k] = m[k]; return q; }; return (scene[key] = { steel: c(A.steel), wood: c(A.wood) }); }
+  if (own) { const A = toolMats(scene, wear); return (scene[key] = { steel: ownMat(A.steel), wood: ownMat(A.wood) }); }
   const [sc, sr] = steelMaps(wear, 77), steel = pbr('schaufelStahl', { tex: canvasTexture('schaufelStahlT', sc, { invertY: false }) });
   steel.metallicTexture = canvasTexture('schaufelStahlR', sr, { invertY: false, linear: true }); steel.metallic = 0.72; steel.roughness = 1; steel.useRoughnessFromMetallicTextureAlpha = false; steel.useRoughnessFromMetallicTextureGreen = true; steel.useMetallnessFromMetallicTextureBlue = true;
   const wood = pbr('schaufelHolz', { tex: canvasTexture('schaufelHolzT', woodMap(wear, 31), { invertY: false }), roughness: wear > 0.5 ? 0.62 : 0.5 });
@@ -45,7 +47,7 @@ function mats(scene, wear, own) { // own: materials of the tool in your hands (s
 }
 
 // collects smooth grids; every grid gets its own normals, so edges between them stay sharp
-class Geo {
+export class Geo {
   constructor() { this.p = []; this.n = []; this.u = []; this.i = []; }
   // out(p): roughly which way is outside; the faces are turned that way
   grid(nu, nv, f, out) {
@@ -82,7 +84,7 @@ function flatSheet(id, u, v) {
   const w = 0.093 - 0.009 * v, x = u * w; return [x, TOP[id] - v * (HIGH[id] - 0.016 * u * u), 0.011 * u * u - 0.012 + 0.012 * v * v - 0.011 * Math.exp(-((x / 0.019) ** 2)) * Math.max(0, 1 - v / 0.55)];
 }
 export function buildShovel(id, scene, name = 'tool', wear = 1) {
-  const root = new BABYLON.TransformNode(name + '_' + id, scene), S = new Geo(), W = new Geo(), M = mats(scene, wear, name === 'vmTool'), sp = id === 'spaten', T = 0.0013, top = TOP[id];
+  const root = new BABYLON.TransformNode(name + '_' + id, scene), S = new Geo(), W = new Geo(), M = toolMats(scene, wear, name === 'vmTool'), sp = id === 'spaten', T = 0.0013, top = TOP[id];
   const end = (b) => (sp ? b : 1 - Math.pow(1 - b, 1.9)); // (closer rows towards the tip, so it is round)
   const su = (u) => 0.5 + u * 0.48, sv = (v) => 0.02 + v * 0.96;
   for (const s of [1, -1]) S.grid(26, 26, (a, b) => { const u = a * 2 - 1, v = end(b), q = sheet(id, u, v); return [q[0], q[1], q[2] + s * T, su(u), sv(v)]; }, () => [0, 0, s]);

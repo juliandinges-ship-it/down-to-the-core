@@ -60,19 +60,45 @@ export const STROKE = {
     { t: 0.81, R: [0.21, -0.21, 0.62], D: [-0.44, 0.17], r: 1.65, g: 0.38 },
     { t: 1, R: [0.25, -0.20, 0.58], D: [-0.27, 0.03], r: 0, g: 0.3 },
   ],
+  spitzhacke: [
+    // swung over the right shoulder, so the view stays free. t = 0 is the top of the swing: the game breaks the ground when the stroke starts
+    { t: 0, R: [0.35, -0.17, 0.52], D: [0.12, 1.0, -0.1], r: 0, g: 0.13 },
+    { t: 0.1, R: [0.22, -0.27, 0.64], D: [-0.44, 0.94, 1], r: 0, g: 0.24 },    // hits
+    { t: 0.15, R: [0.21, -0.36, 0.66], D: [-0.43, 0.94, 1], r: 0, g: 0.25 },   // driven in
+    { t: 0.27, R: [0.21, -0.365, 0.66], D: [-0.43, 0.94, 1], r: 0, g: 0.27 },  // stuck: the blow is over
+    { t: 0.42, R: [0.24, -0.27, 0.68], D: [-0.42, 0.62, 1], r: 0, g: 0.34 },   // grip lifted, the point breaks a piece loose
+    { t: 0.6, R: [0.31, -0.28, 0.56], D: [-0.2, 0.75, 0.8], r: 0, g: 0.36 },  // drawn back
+    { t: 0.8, R: [0.35, -0.21, 0.50], D: [0.04, 1.0, 0.22], r: 0, g: 0.22 },
+    { t: 0.93, R: [0.35, -0.17, 0.52], D: [0.12, 1.0, -0.1], r: 0, g: 0.13 },
+    { t: 1, R: [0.35, -0.17, 0.52], D: [0.12, 1.0, -0.1], r: 0, g: 0.13 },
+  ],
 };
+STROKE.spitzhacke_plus = STROKE.spitzhacke;
+// how a pick is carried while you do not strike
+export const CARRY = { R: [0.29, -0.29, 0.53], D: [-0.25, 0.07, 1], r: 0, g: 0.36 };
+const flat = (q) => [...q.R, q.D[0], q.D[1], q.D[2] ?? 1, q.r, q.g], pose = (v) => ({ R: { x: v[0], y: v[1], z: v[2] }, D: [v[3], v[4], v[5]], roll: v[6], g: v[7] });
+export const raisePose = (id, k) => { const a = flat(CARRY), b = flat(STROKE[id][0]), e = ease(Math.min(1, Math.max(0, k))); return pose(a.map((v, i) => lerp(v, b[i], e))); };
 export function strokePose(id, t) {
   const K = STROKE[id], x = Math.min(1, Math.max(0, t)); let i = 0; while (i < K.length - 2 && x > K[i + 1].t) i++;
-  const flat = (q) => [...q.R, ...q.D, q.r, q.g], a = K[i], b = K[i + 1], p = K[Math.max(0, i - 1)], n = K[Math.min(K.length - 1, i + 2)], h = b.t - a.t, k = (x - a.t) / h;
+  const a = K[i], b = K[i + 1], p = K[Math.max(0, i - 1)], n = K[Math.min(K.length - 1, i + 2)], h = b.t - a.t, k = (x - a.t) / h;
   const A = flat(a), B = flat(b), P0 = flat(p), N = flat(n);
   const v = A.map((q, j) => { // smooth through every key pose, resting at both ends, never past a turning point
     const s0 = i ? (q - P0[j]) / (a.t - p.t) : 0, s1 = (B[j] - q) / h, s2 = b === n ? 0 : (N[j] - B[j]) / (n.t - b.t), mix = (u, w) => (u * w <= 0 ? 0 : 2 * u * w / (u + w)), m0 = mix(s0, s1) * h, m1 = mix(s1, s2) * h, k2 = k * k, k3 = k2 * k;
     return q * (2 * k3 - 3 * k2 + 1) + m0 * (k3 - 2 * k2 + k) + B[j] * (3 * k2 - 2 * k3) + m1 * (k3 - k2);
   });
-  return { R: { x: v[0], y: v[1], z: v[2] }, D: [v[3], v[4]], roll: v[5], g: v[6] };
+  return pose(v);
 }
+// axes of the tool in camera space: y along the shaft (away from the head), z the working side. A pick turns in the plane of its swing (also straight up), a blade lies level
+export function toolAxes(D, roll = 0, swing = false) {
+  const n = (v) => { const l = Math.hypot(...v) || 1; return v.map((q) => q / l); }, X = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], y = n([-D[0], -D[1], -(D[2] ?? 1)]);
+  let z; if (swing) z = X(n([1 - y[0] * y[0], -y[1] * y[0], -y[2] * y[0]]), y); else z = n([-y[0] * y[1], 1 - y[1] * y[1], -y[2] * y[1]]);
+  if (roll) { const x = X(y, z), c = Math.cos(roll), s = Math.sin(roll); z = z.map((v, i) => v * c + x[i] * s); }
+  return { x: X(y, z), y, z };
+}
+// where the edge or the point of a tool is, in camera space
+export function tipOf(id, p) { const A = toolAxes(p.D, 0, PICK.includes(id)), [L, F] = REACH[id]; return [p.R.x, p.R.y, p.R.z].map((v, i) => v - A.y[i] * L + A.z[i] * F); }
 // when the blade is in the ground (its tip hides there) and when the earth leaves it
-export const BITE = { schaufel: [0.05, 0.42, 0.24], spaten: [0.07, 0.52, 0.34] }, TOSS = { schaufel: [0.6, 0.74], spaten: [0.66, 0.79] }, REACH = { schaufel: [1.225, 0.148], spaten: [1.05, 0.057] }; // (how far the edge is from the grip: along the shaft, and forward because the blade is bent)
+export const BITE = { schaufel: [0.05, 0.42, 0.24], spaten: [0.07, 0.52, 0.34], spitzhacke: [0.085, 0.44, 0.2], spitzhacke_plus: [0.085, 0.44, 0.2] }, TOSS = { schaufel: [0.6, 0.74], spaten: [0.66, 0.79] }, REACH = { schaufel: [1.225, 0.148], spaten: [1.05, 0.057], spitzhacke: [0.715, -0.318], spitzhacke_plus: [0.725, -0.315] }; // (how far the edge is from the grip: along the shaft, and forward because the blade is bent)
 
 // Pose of both hands and the tool in camera space (x right, y up, z forward), radians for the tool tilt.
 // st: { kind, dig (0..1 or -1), phase, walk (0..1), sprint, time, climbing, crouch, bucket, landing }
@@ -83,9 +109,8 @@ export function vmPose(st) {
     R: { x: 0.25, y: -0.25, z: 0.46 }, L: { x: -0.25, y: -0.27, z: 0.46 },
     rx: -1.2, rz: -0.25, ry: 0, twoHand: false, showTool: k !== 'hands', bucket: !!st.bucket,
   };
-  const own = k === 'shovel' ? strokePose(st.id || 'schaufel', st.dig >= 0 ? st.dig : 0) : null;
-  if (own) { P.twoHand = true; P.R = own.R; P.R.z -= HAND_FWD; P.D = own.D; P.roll = own.roll; P.slide = own.g; }
-  if (k === 'pick') { P.rx = -1.42; P.rz = -0.4; P.R = { x: 0.25, y: -0.25, z: 0.4 }; P.twoHand = true; }
+  const pk = k === 'pick', own = k === 'shovel' ? strokePose(st.id || 'schaufel', st.dig >= 0 ? st.dig : 0) : pk ? (st.dig >= 0 ? strokePose('spitzhacke', st.dig) : raisePose('spitzhacke', st.raise || 0)) : null;
+  if (own) { P.twoHand = true; P.R = own.R; P.R.z -= HAND_FWD; P.D = own.D; P.roll = own.roll; P.slide = own.g; P.swing = pk; }
   // machines with a D-handle and a side handle (0.5.295): held at the lower right, the tip points at what you aim at
   const arm = k === 'hammer' || k === 'drill';
   if (arm) { P.twoHand = true; P.R = { x: 0.27, y: -0.29, z: 0.28 }; P.rx = -1.84 + (st.aim || 0); P.ry = -0.27; P.rz = 0; }
@@ -107,13 +132,6 @@ export function vmPose(st) {
       const carry = seg(t, 0.42, 0.6) * (1 - seg(t, 0.8, 0.95)); // the full hand/spoon is lifted into view
       P.R.y += -0.16 * down + 0.06 * up + 0.14 * carry; P.R.z += 0.2 * down + 0.08 * tipS; P.rx += 0.5 * down - 0.4 * up + 0.55 * tipS;
       if (k === 'hands') { P.L.y += -0.16 * down + 0.06 * up + 0.14 * carry; P.L.z += 0.2 * down + 0.08 * tipS; }
-    } else if (k === 'pick') {
-      // wind up over the shoulder, strike down
-      const up = seg(t, 0, 0.42), hit = seg(t, 0.42, 0.55), back = seg(t, 0.7, 1);
-      let r = lerp(0, -1.75, up); r = lerp(r, 0.14, hit); r = lerp(r, 0, back);   // (0.5.295: over the shoulder; it used to swing up from below)
-      let y = lerp(0, 0.2, up); y = lerp(y, -0.02, hit); y = lerp(y, 0, back);
-      let z = lerp(0, -0.12, up); z = lerp(z, 0.12, hit); z = lerp(z, 0, back);
-      P.rx += r; P.R.y += y; P.R.z += z;
     }
   }
   // the new machines keep running from stroke to stroke: leaned in, shaking, and they settle when you let go
@@ -239,7 +257,7 @@ export class ViewModel {
   sink(st) {
     const b = BITE[this.toolId]; if (!b || !this.cut) return;
     const on = st.dig >= 0 && st.dig < b[1] && !!st.ground;
-    if (on && !this.sunk) { const p = strokePose(this.toolId, b[0]), l = Math.hypot(p.D[0], p.D[1], 1), [L, F] = REACH[this.toolId], d = [p.D[0] / l, p.D[1] / l, 1 / l], c = Math.hypot(d[0], d[2]) || 1, f = [-d[0] * d[1] / c, c, -d[2] * d[1] / c]; this.sunk = { at: [p.R.x, p.R.y, p.R.z].map((v, j) => v + d[j] * L + f[j] * F), n: st.ground }; }
+    if (on && !this.sunk) { this.sunk = { at: tipOf(this.toolId, strokePose(this.toolId, b[0])), n: st.ground }; }
     if (!on) this.sunk = null;
     let plane = null; if (on) { this.root.computeWorldMatrix(true); const w = BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(...this.sunk.at), this.root.getWorldMatrix()), n = this.sunk.n; plane = new BABYLON.Plane(-n[0], -n[1], -n[2], n[0] * w.x + n[1] * w.y + n[2] * w.z); }
     for (const m of this.cut) m.clipPlane = plane;
@@ -249,13 +267,12 @@ export class ViewModel {
     // how much the machine runs (0 … 1): stays on between two strokes, runs down after the last one
     this.runT = st.dig >= 0 ? 0.14 : (this.runT || 0) - st.dt; this.run = lerp(this.run || 0, this.runT > 0 ? 1 : 0, Math.min(1, st.dt / (this.runT > 0 ? 0.07 : 0.16))); if (this.run < 0.004) this.run = 0;
     const P = vmPose({ ...st, id: this.toolId, kind: toolKind(this.toolId), bucket: !!this.bucket, aim: AIM[this.toolId], run: this.run });
-    const k = Math.min(1, st.dt * (P.D && st.dig >= 0 ? 40 : 20));
+    const k = Math.min(1, st.dt * (P.D && st.dig >= 0 ? (P.swing ? 70 : 40) : P.swing && st.raise > 0 ? 40 : 20));
     const H = (n, p) => { n.position.x = lerp(n.position.x, p.x, k); n.position.y = lerp(n.position.y, p.y, k); n.position.z = lerp(n.position.z, p.z, k); };
     H(this.hR, P.R);
     this.grip.rotation.x = lerp(this.grip.rotation.x, P.rx, k); this.grip.rotation.z = lerp(this.grip.rotation.z, P.rz, k); this.grip.rotation.y = lerp(this.grip.rotation.y, P.ry, k);
-    if (P.D) { // shovel and spade: along a direction instead of angles
-      const V = BABYLON.Vector3, l = Math.hypot(P.D[0], P.D[1], 1), y = new V(-P.D[0] / l, -P.D[1] / l, -1 / l); let z = new V(0, 1, 0); z = z.subtract(y.scale(V.Dot(z, y))).normalize();
-      const x = V.Cross(y, z), c = Math.cos(P.roll), s = Math.sin(P.roll), z2 = z.scale(c).add(x.scale(s)), q = BABYLON.Quaternion.RotationQuaternionFromAxis(V.Cross(y, z2), y, z2);
+    if (P.D) { // shovel, spade and pick: along a direction instead of angles
+      const A = toolAxes(P.D, P.roll, P.swing), V = (a) => new BABYLON.Vector3(a[0], a[1], a[2]), q = BABYLON.Quaternion.RotationQuaternionFromAxis(V(A.x), V(A.y), V(A.z));
       this.grip.rotationQuaternion = this.grip.rotationQuaternion ? BABYLON.Quaternion.Slerp(this.grip.rotationQuaternion, q, k) : q;
       if (this.tool) this.sink(st);
     } else if (this.grip.rotationQuaternion) this.grip.rotationQuaternion = null;
@@ -294,7 +311,7 @@ export class ViewModel {
     } else H(this.hL, P.L);
     if (this.bucket) { this.bucket.root.setEnabled(P.bucket); this.bucket.root.rotation.x = Math.sin(st.phase) * 0.08 * Math.min(1, st.walk || 0); }
     if (this.handR) { // gloved hands (render/hand.js): closed around handle, bucket or rung, else relaxed; digging without a tool the palms turn up
-      const T = LEFT[this.toolId] ? ARM : P.D ? BAR : SHAFT, hold = this.tool && P.showTool, scoop = (!this.toolId || this.toolId === 'haende') && !P.bucket ? shovelLoad(st.dig, 'hands') : 0;
+      const T = LEFT[this.toolId] ? ARM : P.D && !P.swing ? BAR : SHAFT, hold = this.tool && P.showTool, scoop = (!this.toolId || this.toolId === 'haende') && !P.bucket ? shovelLoad(st.dig, 'hands') : 0;
       const G = this.grip.rotationQuaternion ? new BABYLON.Matrix() : BABYLON.Matrix.RotationYawPitchRoll(this.grip.rotation.y, this.grip.rotation.x, this.grip.rotation.z); if (this.grip.rotationQuaternion) this.grip.rotationQuaternion.toRotationMatrix(G); const dirOf = (a) => { const v = BABYLON.Vector3.TransformNormal(new BABYLON.Vector3(a[0], a[1], a[2]), G); return [v.x, v.y, v.z]; };
       for (const [arm, node, h, sx, i] of [[this.armR, this.hR, this.handR, 1, 0], [this.armL, this.hL, this.handL, -1, 1]]) {
         const S = [0.3 * sx, -0.5, -0.05], at = [node.position.x, node.position.y, node.position.z], f = gloveDir({ x: S[0], y: S[1], z: S[2] }, node.position);
