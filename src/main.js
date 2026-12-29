@@ -400,13 +400,14 @@ async function buildGame(state) {
   marker.material = markerMat; marker.isPickable = false; marker.rotationQuaternion = new BABYLON.Quaternion();
 
   // game state & commands
+  const dugAt = []; let dugT = 0; // where machines took ground away: the stands of the belts there grow (0.5.332)
   let strike = false; let carveT = -1e9, carveG = -1e9, digT = -1e9;
   const world = {
     removedFrac: (x, y, z, R, a, st) => grid.removedFraction(x, y, z, R, a, st),   // share of new rock in a bagger step
-    dig: (x, y, z, R, a) => { const b = grid.dig(x, y, z, R, a); if (!b) return false; digT = performance.now(); strike = true; terrain.markDirty(grid.chunksForBox(b)); if (nature && nature.grassDirty && y + R > grid.heightAt(x, z) - R - 0.5) nature.grassDirty(); return true; }, // (deep down no grass is touched)
+    dig: (x, y, z, R, a) => { const b = grid.dig(x, y, z, R, a); if (!b) return false; digT = performance.now(); strike = true; dugAt.push({ x, z, r: R }); terrain.markDirty(grid.chunksForBox(b)); if (nature && nature.grassDirty && y + R > grid.heightAt(x, z) - R - 0.5) nature.grassDirty(); return true; }, // (deep down no grass is touched)
     // bucket-wheel excavator: one finished piece of its slice. Its chunks are rebuilt a few per frame (see terrain.update in the loop)
-    shaft: (...a) => { const b = grid.shaft(...a); if (!b) return false; digT = performance.now(); terrain.markDirty(grid.chunksForBox(b)); return true; },
-    room: (o) => { const b = grid.room(o); if (!b) return false; digT = performance.now(); terrain.markDirty(grid.chunksForBox(b)); return true; },
+    shaft: (...a) => { const b = grid.shaft(...a); if (!b) return false; dugAt.push({ x: a[0], z: a[1], r: a[2] }); digT = performance.now(); terrain.markDirty(grid.chunksForBox(b)); return true; },
+    room: (o) => { const b = grid.room(o); if (!b) return false; dugAt.push({ x: o.x, z: o.z, r: o.hw + o.hl }); digT = performance.now(); terrain.markDirty(grid.chunksForBox(b)); return true; },
     carve: (d) => { const b = carve(grid, d); if (!b) return false; terrain.markDirty(grid.chunksForBox(b)); carveT = performance.now(); if (d.lay === 0 && nature && nature.grassDirty && carveT - carveG > 2500) { carveG = carveT; nature.grassDirty(); } return true; },
     solidAt: (x, y, z) => grid.solid(x, y, z),
     floorY: (x, y, z) => { const r = grid.raycast(x, y + 0.5, z, 0, -1, 0, 80, 0.1); return r ? (r.t > 0 ? r.y : null) : y; },   // ground below a point (for heaps); null = the start lies inside rock
@@ -441,11 +442,11 @@ async function buildGame(state) {
   };
   const stopText = ({ p, reason }) => {
     const find = (id) => PLACEABLES.find((q) => q.id === id), nameOf = (id) => (find(id) ? tn(find(id).name) : id), en = settings.lang === 'en';
-    const why = /^srad/.test(p.t) ? t('sr_' + reason) : p.t === 'bagger' ? t('bg_' + reason) : t('issue_' + (reason === 'full' ? 'tbmFull' : reason));
+    const why = /^srad/.test(p.t) ? t('sr_' + reason) : p.t === 'bagger' ? t('bg_' + reason) : t('issue_' + (reason === 'full' ? 'tbmFull' : reason === 'blocked' ? 'tbmBlocked' : reason));
     const slow = reason === 'full' ? slowWay(logi, p, !en) : ''; if (slow) return `⚠ ${nameOf(p.t)}: ${slow}`;
     let what = '';
     if (/^srad/.test(p.t) && /full/i.test(reason)) what = beltTrouble(p);
-    if (reason === 'blocked' && p.blk && /^srad/.test(p.t)) { // say what it is, how far away and how deep
+    if (reason === 'blocked' && p.blk && (/^srad/.test(p.t) || p.t === 'tbm')) { // say what it is, how far away and how deep
       const q = state.placed.find((x) => x.t === p.blk[0] && Math.abs(x.x - p.blk[1]) < 0.06 && Math.abs(x.z - p.blk[2]) < 0.06), nf = (v) => v.toLocaleString(en ? 'en-US' : 'de-DE', { maximumFractionDigits: 0 });
       what = ` (${nameOf(p.blk[0])}${q ? `, ${nf(Math.hypot(q.x - ctrl.x, q.z - ctrl.z))} m ${en ? 'away' : 'entfernt'}${q.y < -0.5 ? `, ${nf(-q.y)} m ${en ? 'deep' : 'tief'}` : ''}` : ''})`;
     }
@@ -618,12 +619,12 @@ async function buildGame(state) {
   let flashlight = false;
   game.on((ev) => {
     if (ev.type === 'flipped') builder.onFlipped(ev.list);
-    if (ev.type === 'placed') { builder.onPlaced(ev.p); sfx.click(); }
+    if (ev.type === 'placed') { builder.onPlaced(ev.p); dugAt.push({ x: ev.p.x, z: ev.p.z, r: 3 }); sfx.click(); }
     if (ev.type === 'ladderUp') { builder.onLadderUp(ev.index); sfx.click(); }
     if (ev.type === 'autoSold') { autoSoldAcc += ev.total; }
     if (ev.type === 'hopperFull') { ui.toast(ev.t === 'lager' ? t('siloFull') : ev.shut ? t('hopperFullShut') : t('hopperFull'), 'bad'); }
     if (ev.type === 'refueled') { ui.toast(`${t('refuel')}: +${fmtKg(ev.kg)} → ${fmtKg(ev.fuel)}`, 'good'); sfx.click(); }
-    if (ev.type === 'unplaced') { builder.onUnplaced(ev.index); if (ev.falls && ev.falls.length) heapViews.fall(ev.p, ev.falls); const nm = tn(PLACEABLES.find((x) => x.id === ev.item).name); if (!ev.quiet) ui.toast(`${nm} ${t(ev.auto ? 'returned' : 'pickedUp')}: +${eur(ev.money)}`, ev.auto ? '' : 'good'); }
+    if (ev.type === 'unplaced') { builder.onUnplaced(ev.index); dugAt.push({ x: ev.p.x, z: ev.p.z, r: 3 }); if (ev.falls && ev.falls.length) heapViews.fall(ev.p, ev.falls); const nm = tn(PLACEABLES.find((x) => x.id === ev.item).name); if (!ev.quiet) ui.toast(`${nm} ${t(ev.auto ? 'returned' : 'pickedUp')}: +${eur(ev.money)}`, ev.auto ? '' : 'good'); }
     if (ev.type === 'container') { const c = CONTAINERS.find((x) => x.id === ev.id); ui.toast(`${t('containerNow')}: ${tn(c.name)}`); }
   });
   const act = (cmd) => {
@@ -668,7 +669,7 @@ async function buildGame(state) {
     let gpu = '-'; try { const gi = engine.getGlInfo(); gpu = `${gi.vendor} · ${gi.renderer} · WebGL ${engine.webGLVersion}`; } catch (e) { /* ignore */ }
     const cnt = {}; for (const p of state.placed) cnt[p.t] = (cnt[p.t] || 0) + 1;
     const grids = gridSummary(game).map((g, i) => `  Netz ${i + 1}: ${nf(g.used)} / ${nf(g.cap)} kW, ${g.gens} Gen. (${nf(g.fuel)} kg Kohle), ${g.wind} Windr., ${g.geo} Erdw., ${g.batts} Akku`).join('\n') || '  –';
-    const iss = collectIssues(game, logi, rails).map((x) => `  ${x.p.t} bei ${nf(x.p.x, 1)}/${nf(x.p.y, 1)}/${nf(x.p.z, 1)}: ${x.kind}${x.p.blk && x.kind === 'srBlocked' ? ` (im Weg: ${x.p.blk[0]} bei ${x.p.blk[1]}/${x.p.blk[2]})` : ''}`).join('\n') || '  –';
+    const iss = collectIssues(game, logi, rails).map((x) => `  ${x.p.t} bei ${nf(x.p.x, 1)}/${nf(x.p.y, 1)}/${nf(x.p.z, 1)}: ${x.kind}${x.p.blk && (x.kind === 'srBlocked' || x.kind === 'tbmBlocked') ? ` (im Weg: ${x.p.blk[0]} bei ${x.p.blk[1]}/${x.p.blk[2]})` : ''}`).join('\n') || '  –';
     const log = (window.__dttcLog || []).slice(-25).map((e) => `  [${e.t}] ${e.kind}: ${e.msg}`).join('\n') || '  keine';
     return [
       `Down to the Core – Fehlerbericht`,
@@ -926,6 +927,7 @@ async function buildGame(state) {
       for (const o of builder.lifts()) { if (o === onP) continue; const tgt = logi.autoTarget(o.lift, dt); if (tgt !== null) builder.callLift(o, tgt); }
     }
     if (playing || !ui.isOpen()) { game.tbmTick(dt); game.raeumerTick(dt); game.baggerTick(dt); game.sradTick(dt); rails.tick(dt); achT += dt; if (achT >= 1) { achT = 0; game.achCheck(); } }
+    dugT -= dt; if (dugT <= 0 && dugAt.length) { dugT = 0.5; builder.checkSupport(game, dugAt.splice(0)); }
     builder.syncRail();
     builder.syncTbm(dt); builder.syncBagger(dt); builder.syncSrad(dt, camera.cam ? camera.cam.position : ctrl, lumpMat, ctrl);
     { const b0 = performance.now(); builder.animateBelts(dt, logi.flow, lumpMat); cpuPart.belt = performance.now() - b0; }
@@ -1131,7 +1133,7 @@ async function buildGame(state) {
           if (tool.sucks) heapViews.suck(res.mat, aim, () => vm.tip() || [ctrl.x + Math.sin(camera.yaw) * 0.7, ctrl.y + 0.8, ctrl.z + Math.cos(camera.yaw) * 0.7], tool.id === 'sauger' ? 5 : 9, tool.id === 'sauger' ? 1 : 1.5);
           if (aim.heap) heapViews.bite(aim.heap.id, aim.x, aim.z, res.kg, tool.sucks ? 0 : vmDigDur * 0.3, aim.y, !tool.sucks);
           if (res.spoil) heapViews.toss(res.mat, aim, res.spoil, tool.power ? 3 : 5);
-          builder.checkSupport(game);
+          builder.checkSupport(game, dugAt.splice(0));
         } else { windGo = false; windStop = true; if (res.reason !== 'cooldown') game.digCooldown = 0.6; } // (nothing to be had, e.g. the bucket is full: the pick goes down again)
       }
     } else {

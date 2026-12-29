@@ -27,6 +27,13 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.332 – Nichts hängt mehr in der Luft
+- **Förderbänder** stehen auf Stützen, die beim Graben bis 20 m mitwachsen (vorher 8 m). Ab 5 m sind es Gerüsttürme mit Querstreben. Tiefer als 20 m lässt sich unter einer Stütze nicht graben, das Spiel sagt warum. Bänder lassen sich jetzt auch über bis zu 20 m tiefe Gruben bauen.
+- **Steilbänder** haben jetzt ebenfalls Stützen bis zum Boden.
+- Stützen rücken zur Seite, wenn eine Maschine, ein Gleis oder ein anderes Band darunter steht.
+- **Bohrmaschine:** Sie hält über Gebautem unter Tage an, nennt das Hindernis und bohrt nach dem Abbauen von selbst weiter. Das gilt auch für die Kammern der Sohlen. Lampen und Leitern packt sie ein, das Geld kommt zurück.
+- **Alte Spielstände:** Nichts wird gelöscht. Bänder bekommen Stützen, was sonst noch schwebt, zeigt im Baumodus ein großer orangefarbener Pfeil.
+
 ### 0.5.331 – Aufgeräumt: Trichter, Gleise, Haufen, Steilband
 - **Trichter** nehmen nur noch Material von Bändern an, die auf sie zeigen oder direkt über ihrer Öffnung enden, nicht mehr von Bändern, die zufällig daneben aufhören.
 - **Unter Gleisen** bleibt jetzt auch der Rand bis zu den Enden der Schwellen stehen.

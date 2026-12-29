@@ -22,8 +22,8 @@ check(mid.length >= 1 && mid.every((l) => l.len > 2.2), 'über der Grube reichen
 check(side.every((l) => l.len < 0.8), 'an den Enden bleiben sie kurz');
 check(legs0.map((l) => l.len).join() !== legs1.map((l) => l.len).join(), 'Änderung wird erkannt (Band wird neu gebaut)');
 // a belt over a deep gap: no legs in the air
-const high = { t: 'band', x: X - 14, y: g.heightAt(X - 14, Z) + 12, z: Z, yaw: 0, len: 4, h: 0 };
-check(B.beltLegs(high).length === 0, 'mehr als ~8,5 m Luft darunter: keine Beine ins Leere');
+const high = { t: 'band', x: X - 14, y: g.heightAt(X - 14, Z) + 23, z: Z, yaw: 0, len: 4, h: 0 };
+check(B.beltLegs(high).length === 0 && B.beltLegs({ ...high, y: high.y - 11 }).length === 1, 'Beine bis 20 m (0.5.332), mehr Luft darunter: keine Beine ins Leere');
 const main = readFileSync(new URL('../../src/main.js', import.meta.url), 'utf8');
 check(/hoch: \{[^}]*ssao: true/.test(main) && /hoch: \{[^}]*cascades: 3/.test(main), '„Hoch“: Umgebungsverdeckung (SSAO) und 3 Schattenstufen');
 check(/mittel: \{[^}]*ssao: false/.test(main) && /niedrig: \{[^}]*ssao: false/.test(main), '„Mittel“/„Niedrig“ bleiben leicht');

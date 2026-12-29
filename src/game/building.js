@@ -17,6 +17,7 @@ import { makeTrackLayer } from '../render/bahn.js';
 import { TOWER } from '../render/maschinen2.js';
 import { deviceHit, MIN_TOP, FOOT_BELOW, liftColliders } from './hitbox.js';
 import { guardPoints, standsFirm } from './standflaeche.js';
+import { BELT_STAND } from './stand.js';
 import { bechPowerY } from './netz.js';
 import { makeBuckets } from '../render/becher.js';
 import { makeMover, MOVING } from '../render/maschinen.js';
@@ -44,7 +45,7 @@ const STATIC_TYPES = new Set(['band', 'becherwerk', 'trichter', 'sieb', 'brecher
 const CABLE_H = { generator: 0.6, windrad: 0.8, solar: 0.4, akku: 1.4, bleispeicher: 1.7, geothermie: 1.6 };
 const NO_SHADOW = new Set(['band', 'gleis', 'gleis_kurve', 'grubenlampe', 'leiter']);
 const BACK = new Set(['band', 'sieb', 'brecher', 'teiler', 'sortierer2', 'sortierer3', 'ofen1', 'ofen2', 'ofen3']); // what a belt can be led to from behind, starting at its inlet
-export const BELT_MAX_DEG = 30, BELT_MAX_LEG = 8; // inclined belts: max angle, max trestle height
+export const BELT_MAX_DEG = 30, BELT_MAX_LEG = 8; // inclined belts: max angle, height that the mouse wheel sets (stands reach further: BELT_STAND)
 export const ROUTE_MAX = 60; // metres per click
 export const STEIL_MIN_DEG = 30, STEIL_MAX_DEG = 80; // steep belt: angle range
 const ROUTE = new Set(['gleis', 'band', 'steilband']); // built as a route: click start, click target
@@ -198,7 +199,7 @@ export class Builder {
   }
   spawn1(p) {
     const J = p.t === 'band' ? this.beltJoints(p) : {};
-    const legs = p.t === 'band' && !p.steil ? this.beltLegs(p, J) : undefined;
+    const legs = p.t === 'band' ? this.beltLegs(p, J) : undefined;
     const node = buildPlaceable(this.scene, p.t === 'eimerzug' && p.el ? 'elektrokran' : p.t === 'lore' && p.big ? 'lore_gross' : p.t, { h: p.t === 'band' ? (p.h || 0) + (J.eOut || 0) - (J.eIn || 0) : p.h, big: p.big, lg: p.lg, len: p.len, r: p.r, a: p.a, steil: p.steil, legs, p, low: !p.top, ...J });
     // static objects: parts merged per material (fewer draw calls), world matrix frozen
     const isStatic = STATIC_TYPES.has(p.t);
@@ -207,7 +208,7 @@ export class Builder {
     if (p.t === 'grubenlampe') orientToNormal(node, decodeNormal(p.h));
     if (isStatic) { node.computeWorldMatrix(true); for (const m of node.getChildMeshes(false)) { m.computeWorldMatrix(true); m.freezeWorldMatrix(); } }
     if (NO_SHADOW.has(p.t)) for (const m of node.getChildMeshes(false)) removeCaster(m);
-    const o = { node, light: null, collider: null, p, J, jSig: p.t === 'band' ? JSON.stringify(J) : '', legSig: legs ? legs.map((l) => l.len).join(',') : '' };
+    const o = { node, light: null, collider: null, p, J, jSig: p.t === 'band' ? JSON.stringify(J) : '', legSig: legs ? legs.map((l) => l.s + ':' + l.len).join(',') : '' };
     for (const m of node.getChildMeshes(false)) m.dttcObj = o; // for aiming at placed objects
     if (p.t === 'tbm') { const y0 = p.oy ?? p.y, S = SCHACHT.S; node.scaling.setAll(S); o.collider = { x: p.x, z: p.z, r: 2.05, minY: p.y - 0.5, maxY: p.y + 5.4, prop: true }; this.col.push(o.collider);
       const c = Math.cos(p.yaw), sn = Math.sin(p.yaw); // the legs of the start frame
@@ -283,7 +284,7 @@ export class Builder {
   }
   onPlaced(p) { this.objs.push(this.spawn(p)); this.refreshBelts(p); if (isTrack(p.t) || p.t === 'band') this.legsOffTrack(p); }
   // a track or belt laid under a high belt: its legs there are left out
-  legsOffTrack(p) { const s = this.game.s.placed; for (let i = 0; i < s.length; i++) if (s[i].t === 'band' && s[i] !== p && (s[i].lg || 0) > 0.4 && !s[i].steil && Math.hypot(s[i].x - p.x, s[i].z - p.z) < pieceLen(p) + (s[i].len || 2)) this.fitTrestle(s[i], i); }
+  legsOffTrack(p) { const s = this.game.s.placed; for (let i = 0; i < s.length; i++) if (s[i].t === 'band' && s[i] !== p && ((s[i].lg || 0) > 0.4 || s[i].steil) && Math.hypot(s[i].x - p.x, s[i].z - p.z) < pieceLen(p) + (s[i].len || 2)) this.fitTrestle(s[i], i); }
   onUnplaced(index) { const o = this.objs[index]; if (o) { this.despawn(o); this.objs.splice(index, 1); if (o.p) this.refreshBelts(o.p); } }
 
   // how many (metres) of a part you could put up right now; with none, noWhy says what is missing (0.5.320: paid when placed)
@@ -674,7 +675,7 @@ export class Builder {
       const rise = J[i + 1] - J[i], cx = S.x + ux * seg * (i + 0.5), cz = S.z + uz * seg * (i + 0.5), cy = (J[i] + J[i + 1]) / 2;
       const deg = Math.abs(Math.atan2(rise, seg)) * 180 / Math.PI; slope = Math.max(slope, deg);
       const p = { t: 'band', x: cx, y: cy, z: cz, yaw, len: seg, h: Math.abs(rise) < 0.02 ? 0 : rise, lg: 0 };
-      const hit = this.grid.raycast(cx, cy + 0.35, cz, 0, -1, 0, BELT_MAX_LEG + 0.4, 0.03);
+      const hit = this.grid.raycast(cx, cy + 0.35, cz, 0, -1, 0, BELT_STAND + 0.4, 0.03);
       let bad = deg > BELT_MAX_DEG + 0.01 ? 'beltSteep' : '';
       if (!bad && !hit) bad = 'beltHigh';
       if (!bad) p.lg = Math.max(0, cy - hit.y) < 0.12 ? 0 : Math.max(0, cy - hit.y);
@@ -902,7 +903,7 @@ export class Builder {
   onFlipped(list) {
     const s = this.game.s.placed; if (this.logi) for (const p of list) this.logi.flip(p);
     for (const p of list) { const i = s.indexOf(p), o = this.objs[i]; if (o && this.scene) { this.despawn(o); this.objs[i] = this.spawn(p); } }
-    for (const p of list) this.refreshBelts(p); for (const p of list) if (!p.steil) this.fitTrestle(p, s.indexOf(p)); this.portT = 0;
+    for (const p of list) this.refreshBelts(p); for (const p of list) this.fitTrestle(p, s.indexOf(p)); this.portT = 0;
   }
   // arrows along a belt, every 1.3 m
   beltArrows(p, c, list) { const L = p.len || 2, n = Math.max(1, Math.round(L / 1.3)), sx = Math.sin(p.yaw), sz = Math.cos(p.yaw); for (let i = 0; i < n; i++) { const u = (i + 0.5) / n - 0.5; list.push({ x: p.x + sx * L * u, y: p.y + (p.h || 0) * u + 0.85, z: p.z + sz * L * u, yaw: p.yaw, c }); } }
@@ -916,6 +917,7 @@ export class Builder {
     for (const p of all) for (const key of ['out', 'L', 'R']) { const tg = ports(p)[key] && L.targetOf(p, all, key); if (tg && tg.node) fed.add(tg.node); }
     const list = [], run = this.flipHint ? this.runOf(this.flipHint - 1).map((i) => this.game.s.placed[i]) : [];
     if (run.length) { const c = L.targetOf(run[run.length - 1], all) ? PORT_COL.ok : PORT_COL.run; for (const p of run) this.beltArrows(p, c, list); } // the stretch looked at: which way it runs (0.5.314)
+    for (const p of this.floating(px, py, pz)) list.push({ x: p.x, y: p.y + 2.1, z: p.z, yaw: 0, pitch: Math.PI / 2, big: 2, c: PORT_COL.run }); // these hang in the air (0.5.332)
     for (const p of near) {
       if (!FLOW_TYPES.has(p.t) || run.includes(p)) continue;
       const P = ports(p);
@@ -1633,24 +1635,30 @@ export class Builder {
     for (const sh of this.game.s.shafts || []) if (Math.hypot(sh.x - x, sh.z - z) < R + 7) guard(rimPointsOf(sh), 'tbm');
     // 0.5.270: every machine keeps the ground under its whole footprint
     for (const p of this.game.s.placed) if (!(skip && skip(p))) for (const q of guardPoints(p, x, y, z, R)) if (this.grid.solid(q.x, q.y, q.z)) beds.push({ q, t: p.el ? 'elektrokran' : p.t, firm: true });
-    if (!near.length && !beds.length) return null;
-    return this.grid.previewDig(x, y, z, R, amount, () => { const q = near.find((p) => !this.supported(p)); if (q) return q.t; const b = beds.find((e) => (e.firm ? !this.grid.solid(e.q.x, e.q.y, e.q.z) : !held(e.q))); return b ? b.t : null; });
+    // 0.5.332: a stand under a belt can grow to BELT_STAND, below that the ground stays
+    const feet = [];
+    for (const p of this.game.s.placed) if (p.t === 'band' && p.y + Math.abs(p.h || 0) / 2 - (y - R) > BELT_STAND - 1 && y - R < p.y && Math.hypot(p.x - x, p.z - z) < R + (p.len || 2) / 2 + 1) {
+      const sn = Math.sin(p.yaw || 0), cs = Math.cos(p.yaw || 0); for (const l of this.beltLegs(p, null)) { const fx = p.x + sn * l.s, fz = p.z + cs * l.s; if (Math.hypot(fx - x, fz - z) < R + 0.1 && l.top - (y - R) > BELT_STAND) feet.push([fx, l.top, fz]); } }
+    if (!near.length && !beds.length && !feet.length) return null;
+    return this.grid.previewDig(x, y, z, R, amount, () => { const q = near.find((p) => !this.supported(p)); if (q) return q.t; const b = beds.find((e) => (e.firm ? !this.grid.solid(e.q.x, e.q.y, e.q.z) : !held(e.q))); if (b) return b.t; return feet.some(([a, h, c]) => !this.grid.raycast(a, h - 0.02, c, 0, -1, 0, BELT_STAND + 0.6, 0.03)) ? 'stand' : null; });
   }
   // After digging: belts are never removed – their trestle reaches down to the new ground (at most BELT_MAX_LEG).
   // 0.5.101: nothing else is removed either. Built things never vanish by themselves (rails at a pit edge,
   // over a TBM hole, old saves): they stay where they are, the player removes them by hand (refund as always).
-  checkSupport(game) {
+  // spots: only near these places [{ x, z, r }]
+  checkSupport(game, spots = null) {
     for (let i = game.s.placed.length - 1; i >= 0; i--) {
       const p = game.s.placed[i];
-      if (p.t === 'band' && !p.steil) this.fitTrestle(p, i);
+      if (p.t !== 'band' && p.t !== 'trichter' || (spots && !spots.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < q.r + (p.len || 2) / 2 + 2))) continue;
+      if (p.t === 'band') this.fitTrestle(p, i);
       else if (p.t === 'trichter') this.fitHopper(p, i);
     }
   }
   // hopper: its legs always reach the ground below it (a hopper hanging at a belt end gets a stand with braces; old saves too)
   fitHopper(p, i) {
-    const hit = this.grid.raycast(p.x, p.y + 0.3, p.z, 0, -1, 0, BELT_MAX_LEG + 0.6, 0.03);
-    if (!hit) return; // nothing within 8 m: leave it as it is (never removed)
-    const gap = Math.max(0, p.y - hit.y), lg = gap < 0.12 ? 0 : Math.min(BELT_MAX_LEG, gap);
+    const hit = this.grid.raycast(p.x, p.y + 0.3, p.z, 0, -1, 0, BELT_STAND + 0.6, 0.03);
+    if (!hit) return; // nothing within reach: leave it as it is (never removed)
+    const gap = Math.max(0, p.y - hit.y), lg = gap < 0.12 ? 0 : Math.min(BELT_STAND, gap);
     if (Math.abs(lg - (p.lg || 0)) < 0.1) return;
     p.lg = Math.round(lg * 100) / 100; if (!p.lg) delete p.lg;
     if (this.objs && this.objs[i] && this.scene) { this.despawn(this.objs[i]); this.objs[i] = this.spawn(p); }
@@ -1658,29 +1666,45 @@ export class Builder {
   // belt: lg = distance from the belt centre down to the ground (used for walking underneath); the legs themselves
   // stand wherever there is ground (beltLegs) – the belt is rebuilt when any of them changes
   fitTrestle(p, i) {
-    const hit = this.grid.raycast(p.x, p.y + 0.35, p.z, 0, -1, 0, BELT_MAX_LEG + 0.4, 0.03);
-    const gap = hit ? Math.max(0, p.y - hit.y) : BELT_MAX_LEG;
-    const lg = gap < 0.12 ? 0 : Math.min(BELT_MAX_LEG, gap);
+    const hit = p.steil ? null : this.grid.raycast(p.x, p.y + 0.35, p.z, 0, -1, 0, BELT_STAND + 0.4, 0.03);
+    const gap = p.steil ? 0 : hit ? Math.max(0, p.y - hit.y) : BELT_STAND;
+    const lg = gap < 0.12 ? 0 : Math.min(BELT_STAND, gap);
     const o = this.objs && this.objs[i];
-    const sig = this.beltLegs(p, o && o.J).map((l) => l.len).join(',');
+    const sig = this.beltLegs(p, o && o.J).map((l) => l.s + ':' + l.len).join(',');
     if (Math.abs(lg - (p.lg || 0)) < 0.1 && (!o || o.legSig === sig)) return;
     p.lg = Math.round(lg * 100) / 100;
     if (o && this.scene) { this.despawn(o); this.objs[i] = this.spawn(p); }
   }
   // support points along a belt (0.5.229: about every 3 m, one per short piece – before it was two per piece) with the leg length down to the ground there;
-  // no leg where the ground is more than ~8.5 m below (the belt spans that gap)
-  beltLegs(p, J) {
+  // no leg where the ground is more than BELT_STAND below. A leg steps aside for tracks, other belts and machines underneath.
+  // [{ s along the belt, len, top (height it holds the belt at) }]; info.miss = places without any ground
+  beltLegs(p, J, info = null) {
     if (!this.grid || !this.grid.raycast) return [];
-    const L = p.len || 2, a = -L / 2 + ((J && J.cIn) || 0), b = L / 2 - ((J && J.cOut) || 0), n = Math.max(1, Math.round((b - a) / 3)), dx = Math.sin(p.yaw || 0), dz = Math.cos(p.yaw || 0), out = [];
+    const L = p.len || 2, h = p.h || 0, a = -L / 2 + ((J && J.cIn) || 0), b = L / 2 - ((J && J.cOut) || 0), n = Math.max(1, Math.round((b - a) / 3)), dx = Math.sin(p.yaw || 0), dz = Math.cos(p.yaw || 0), out = [];
+    const all = this.game ? this.game.s.placed : [], near = all.filter((q) => q !== p && Math.hypot(q.x - p.x, q.z - p.z) < L / 2 + 8), belts = near.filter((q) => q.t === 'band'), rail = near.filter((q) => isTrack(q.t));
+    const solid = near.filter((q) => q.t !== 'band' && !isTrack(q.t) && !isVehicle(q.t) && !isSrad(q.t) && q.t !== 'grubenlampe').flatMap(footprint);
+    const real = Math.hypot(L, h), ca = L / real, shift = p.steil ? 0.16 * h / real : 0; // (the underside of a steep belt lies further out)
+    const at = (sv) => {
+      const x = p.x + dx * sv, z = p.z + dz * sv, top = p.y + 0.5 + h * sv / L - (p.steil ? 0.16 / ca + 0.04 * Math.abs(h) / L : 0.17), hit = this.grid.raycast(x, top - 0.02, z, 0, -1, 0, BELT_STAND + 0.6, 0.03);
+      if (!hit) return null;
+      const taken = inTrack(rail, x, hit.y, z) || beltAt(belts, x, z, hit.y, top - 0.3) || [-0.37, 0.37].some((w) => solid.some((f) => f.y1 > hit.y + 0.1 && f.y0 < top - 0.3 && depthAt(f, x + dz * w, z - dx * w) < 0.08));
+      return { s: Math.round(sv * 100) / 100, len: Math.round(Math.max(0.02, top - hit.y) * 20) / 20, top, taken };
+    };
     for (let i = 0; i < n; i++) {
-      const sv = a + (b - a) * (i + 0.5) / n, top = p.y + 0.5 + (p.h || 0) * sv / L - 0.17;
-      const hit = this.grid.raycast(p.x + dx * sv, top - 0.02, p.z + dz * sv, 0, -1, 0, BELT_MAX_LEG + 0.6, 0.03);
-      if (!hit || (this.game && inTrack(this.game.s.placed, p.x + dx * sv, hit.y, p.z + dz * sv))) continue; // (no leg on a track underneath)
-      if (this.game && beltAt(this.game.s.placed.filter((q) => q.t === 'band' && q !== p), p.x + dx * sv, p.z + dz * sv, hit.y, top - 0.3)) continue; // (nor on a belt it crosses)
-      const len = Math.round(Math.max(0.02, top - hit.y) * 20) / 20;
-      out.push({ s: Math.round(sv * 100) / 100, len });
+      const mid = a + (b - a) * (p.steil && n === 1 ? 0.7 : (i + 0.5) / n) + shift; let l = at(mid);
+      if (!l && info) info.miss = (info.miss || 0) + 1;
+      if (l && l.taken) { l = null; for (const o of [0.5, -0.5, 1, -1, 1.4, -1.4]) if (mid + o > a + 0.2 && mid + o < b - 0.2) { const q = at(mid + o); if (q && !q.taken) { l = q; break; } } }
+      if (l) out.push({ s: l.s, len: l.len, top: l.top });
     }
     return out;
+  }
+  // what hangs in the air around the player (from old saves): looked up once a second
+  floating(px, py, pz) {
+    const now = performance.now(); if (this.floatT && now - this.floatT < 1000) return this.floats; this.floatT = now; if (!this.game || !this.game.s) return (this.floats = []);
+    const own = new Set(['aufzug', 'eimerzug', 'becherwerk', 'strommast', 'baustrahler']);
+    return (this.floats = this.game.s.placed.filter((p) => { if (p.fixed || p.m || own.has(p.t) || Math.hypot(p.x - px, p.z - pz) > 24 || Math.abs(p.y - py) > 14) return false;
+      if (p.t === 'band') { const i = {}; return !this.beltLegs(p, null, i).length && i.miss > 0; }
+      return Builder.checked(p.t) && !this.supported(p); }));
   }
 
   // Keep only the two closest work lights switched on (light limit per material).

@@ -75,6 +75,7 @@ export function collector(plain = false) { // plain = boxes without broken edges
 }
 // the C-section is not convex: split it for its end caps (other profiles are passed through)
 const convex = (p) => (p.length === 8 ? [[p[0], p[1], p[2], p[3]], [p[0], p[3], p[4], p[7]], [p[4], p[5], p[6], p[7]]] : [p]);
+const rotX = (a) => { const c = Math.cos(a), s = Math.sin(a); return (q) => [q[0], q[1] * c - q[2] * s, q[1] * s + q[2] * c]; };
 export const rotZ = (a) => { const c = Math.cos(a), s = Math.sin(a); return (q) => [q[0] * c - q[1] * s, q[0] * s + q[1] * c, q[2]]; };
 export const UP = (q) => [q[2], q[0], q[1]]; // cylinder standing upright
 
@@ -171,12 +172,19 @@ export function buildBelt(scene, ghost, opts = {}) {
     const nb = Math.max(2, Math.round(L / 2.5) + 1); for (let i = 0; i < nb; i++) { const z = -L / 2 + 0.3 + (L - 0.6) * i / (nb - 1); G.box('frame', 2 * o + 0.1, 0.07, 0.07, 0, S.bot - 0.03, z, tl, 0.01); for (const s of [-1, 1]) G.box('frame', 0.12, 0.02, 0.16, s * (o + 0.01), S.bot + 0.012, z, tl, 0.004); }
   }
   // legs from the real ground (opts.legs), braced when they are long; previews get simple short ones
-  const lx = (a + o) / 2, lw = S.leg, leg = (s, H, tf, top) => {
+  const lx = (a + o) / 2, lw = S.leg, tower = (s, H, tf, top) => { // tall stand (0.5.332): two frames one behind the other, braced to each other like a head frame
+    const d = Math.min(0.55, len * 0.3), w = 0.09, m = Math.max(2, Math.round(H / 2.2)), t = h / len, y0 = top - Math.abs(t) * d, sg = (H - 0.3 - Math.abs(t) * d) / m;
+    for (const q of [-d, d]) { for (const x of [-lx, lx]) { G.box('frame', w, H + 0.35 + t * q, w, x, top - 0.02 + t * q - (H + 0.35 + t * q) / 2, s + q, tf, 0.012); G.box('frame', w + 0.14, 0.03, w + 0.14, x, top - H + 0.015, s + q, tf, 0.006); } }
+    for (let k = 0; k <= m; k++) { const y = y0 - 0.2 - k * sg; for (const q of [-d, d]) G.box('frame', 2 * lx, 0.05, 0.05, 0, y, s + q, tf, 0.008); for (const x of [-lx, lx]) G.box('frame', 0.05, 0.05, 2 * d, x, y, s, tf, 0.008);
+      if (k === m) break; const a1 = Math.atan2(sg, 2 * lx), a2 = Math.atan2(sg, 2 * d), f = k % 2 ? 1 : -1; for (const q of [-d, d]) G.box('frame', Math.hypot(2 * lx, sg), 0.04, 0.03, 0, y - sg / 2, s + q, tf, 0.006, rotZ(f * a1)); for (const x of [-lx, lx]) G.box('frame', 0.03, 0.04, Math.hypot(2 * d, sg), x, y - sg / 2, s, tf, 0.006, rotX(f * a2)); }
+  }, leg = (s, H, tf, top) => {
+    if (H > 5) return tower(s, H, tf, top);
     for (const x of [-lx, lx]) { G.box('frame', lw, H, lw, x, top - H / 2, s, tf, 0.012); G.box('frame', lw + 0.11, 0.025, lw + 0.11, x, top - H + 0.0125, s, tf, 0.006); G.box('paint', 0.022, 0.15, lw + 0.12, x + Math.sign(x) * (lw / 2 + 0.008), top - 0.055, s, tf, 0.006);
       if (real) for (const q of [-1, 1]) { G.cyl('steel', 0.035, 0.018, x + Math.sign(x) * (lw / 2 + 0.026), top - 0.06, s + q * lw * 0.75, tf, 6); G.cyl('steel', 0.035, 0.03, x + Math.sign(x) * (lw / 2 + 0.03), top - H + 0.035, s + q * (lw / 2 + 0.02), tf, 6, UP); } }
     if (H > 0.2) G.box('frame', 2 * lx, 0.05, 0.05, 0, top - Math.min(0.16, H * 0.5), s, tf, 0.008);
     if (H > 1.0) { const m = Math.max(1, Math.round((H - 0.2) / 1.3)), sg = (H - 0.25) / m, dl = Math.hypot(2 * lx, sg), da = Math.atan2(sg, 2 * lx); for (let k = 0; k < m; k++) { const y = top - 0.16 - (k + 0.5) * sg; G.box('frame', 2 * lx, 0.045, 0.045, 0, y - sg / 2, s, tf, 0.008); G.box('frame', dl, 0.04, 0.03, 0, y, s + (k % 2 ? 0.02 : -0.02), tf, 0.006, rotZ((k % 2 ? 1 : -1) * da)); } } };
-  if (!steil) {
+  if (steil) { for (const q of opts.legs || []) if (q.len > 0.1) leg(q.s, q.len, id, 0.5 + h * q.s / len - 0.16 / ca - 0.04 * Math.abs(h) / len); }
+  else {
     if (opts.legs) for (const q of opts.legs) { const top = 0.5 + h * q.s / len + S.bot / Math.max(0.6, ca), H = q.len + (S.bot + 0.17); if (H > 0.03) leg(q.s, H, id, top); }
     else { const lg = Math.max(0, opts.lg || 0), H = 0.5 + S.bot + lg, m = Math.max(1, Math.round(L / 3)); if (lg < 0.05) for (let i = 0; i < m; i++) leg(-L / 2 + L * (i + 0.5) / m, H, ghost ? id : up, S.bot); else leg(0, H, ghost ? id : up, S.bot); }
   }

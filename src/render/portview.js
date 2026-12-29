@@ -1,5 +1,5 @@
 // Build mode helper: arrows at the inputs/outputs of conveyors and machines.
-// green = connected, red = output leads nowhere, blue = input nobody feeds yet, yellow = open track end.
+// green = connected, red = output leads nowhere, blue = input nobody feeds yet, yellow = open track end, big orange one from above = hangs in the air.
 export const PORT_COL = { ok: [0.25, 0.85, 0.35], open: [0.95, 0.25, 0.2], in: [0.3, 0.6, 1.0], rail: [1.0, 0.8, 0.2], run: [1.0, 0.55, 0.1] };
 
 export class PortView {
@@ -19,8 +19,8 @@ export class PortView {
     const mats = new Float32Array(n * 16), cols = new Float32Array(n * 4);
     const q = new BABYLON.Quaternion(), one = new BABYLON.Vector3(1, 1, 1), pos = new BABYLON.Vector3();
     list.forEach((a, i) => {
-      BABYLON.Quaternion.RotationYawPitchRollToRef(a.yaw, 0, 0, q); pos.set(a.x, a.y, a.z);
-      BABYLON.Matrix.Compose(one, q, pos).copyToArray(mats, i * 16);
+      BABYLON.Quaternion.RotationYawPitchRollToRef(a.yaw, a.pitch || 0, 0, q); pos.set(a.x, a.y, a.z);
+      BABYLON.Matrix.Compose(a.big ? new BABYLON.Vector3(a.big, a.big, a.big) : one, q, pos).copyToArray(mats, i * 16);
       cols.set([a.c[0], a.c[1], a.c[2], 1], i * 4);
     });
     this.mesh.thinInstanceSetBuffer('matrix', mats, 16, false);

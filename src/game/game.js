@@ -2,6 +2,7 @@
 // can later validate and broadcast the same commands in co-op (host-authoritative).
 import { SCHACHT, SOHLEN, ROOM, roomSpec, partsOf } from './schacht.js';
 import { kranFoot, kranCap } from './kran.js';
+import { boreBlock, roomBlock, clearWay } from './stand.js';
 import { linkOk } from './netz.js';
 import { cableAt } from './kabel.js';
 import { STONES, stonesOf, dropStones, settleStones, stonesAt, fitting } from './steine.js';
@@ -400,9 +401,11 @@ export class Game {
       if (!p.load) p.load = {};
       const sh = this.shaftOf(p);
       if (!p.on) continue;
+      if (this.solesDue(sh, p)) continue; // a chamber waits for something that stands in its way
       if (p.soles.length && (p.oy ?? p.y) - p.y >= Math.max(...p.soles) + SCHACHT.sump - 1e-6) { p.on = false; p.state = 'done'; this.emit({ type: 'tbm', on: false, done: true }); continue; }
       if ((p.oy ?? p.y) - p.y >= boreDepth(s.gear) - 1e-6) { p.on = false; p.state = 'head'; this.emit({ type: 'tbm', on: false, head: true }); continue; } // the rock is too hard for this head
       if (stageStops(s, sh, (p.oy ?? p.y) - p.y)) { p.state = 'stage'; continue; } // a new layer: it waits for its extension and goes on by itself (0.5.280)
+      if (p.blk) { const q = clearWay(this, () => boreBlock(s.placed, sh, p)); if (q) { this.boreStop(p, q); continue; } delete p.blk; } // still in the way: it stands and takes no power
       const dNow = (p.oy ?? p.y) - p.y; wearIn(p, dNow); const left = headLeft(p, dNow), worn = left < WEAR.slow;
       if (worn && !p.wornTold) this.emit({ type: 'tbm', on: true, worn: true }); p.wornTold = worn;
       if (left <= 0.001) { p.state = 'worn'; continue; } // the head is used up (0.5.281)
@@ -420,6 +423,7 @@ export class Game {
         const by = p.y - 1.1;
         const mat = this.world.materialAt(p.x, by, p.z);
         if ((MATERIALS[mat] || {}).hardness >= 99) { p.on = false; p.state = 'core'; this.emit({ type: 'tbm', on: false, core: true }); break; }
+        { const q = clearWay(this, () => boreBlock(s.placed, sh, p)); if (q) { this.boreStop(p, q); p.acc = 0; break; } } // built things keep their ground (0.5.332)
         this.carveShaft(sh, p.y - 0.7, p.y + 0.3);
         this.settleHeapsAt(p.x, by, p.z, SCHACHT.R);
         p.load[mat] = r3((p.load[mat] || 0) + 54);
@@ -483,11 +487,16 @@ export class Game {
     if (this.world.shaft) this.world.shaft(sh.x, sh.z, SCHACHT.R, y0, y1); else this.world.dig(sh.x, (y0 + y1) / 2, sh.z, SCHACHT.R, 3);
     this.s.digs.push({ sh: [r3(sh.x), r3(sh.z), SCHACHT.R, r3(y0), r3(y1)] });
   }
+  boreStop(p, q) { p.state = 'blocked'; p.blk = [q.t === 'band' && q.steil ? 'steilband' : q.t, r3(q.x), r3(q.z)]; }
+  // cuts the chambers the shaft has passed; true = one cannot be cut yet because something stands there
+  solesDue(sh, p) {
+    for (const d of p.soles) if (sh.top - p.y >= d + SCHACHT.sump - 1e-6 && !sh.soles.includes(d)) { const q = clearWay(this, () => roomBlock(this.s.placed, roomSpec(sh, d))); if (q) { this.boreStop(p, q); return true; } this.buildSole(sh, d); }
+    return false;
+  }
   // the machine went deeper: ladder follows just above it, soles it has passed are cut into the wall
   shaftGrow(sh, p) {
     sh.bottom = r3(Math.min(sh.bottom, p.y));
-    const deep = sh.top - p.y;
-    for (const d of p.soles) if (deep >= d + SCHACHT.sump - 1e-6 && !sh.soles.includes(d)) this.buildSole(sh, d);
+    this.solesDue(sh, p);
     sh.lb = r3(Math.min(sh.lb, sh.top, sh.bottom + SCHACHT.ladderTop));
   }
   buildSole(sh, d) {
@@ -781,6 +790,7 @@ export class Game {
         const R = r3(t.radius * DIG_SIZE.radius), A = Math.min(amount * DIG_SIZE.depth * (M.hardness === 3 ? 0.8 : 1), t.soft && mat === 'erde' ? Math.max(0.15, t.soft + 0.1 - deep) : Infinity); // (bare hands stop at the firm soil)
         // built things never vanish: a dig that would take the ground from under one is refused
         const under = this.world.undermines && this.world.undermines(x, y, z, R, A);
+        if (under === 'stand') return this.fail('standDeep');
         if (under) return this.fail(isSrad(under) || under === 'tbm' ? 'keepGround' : 'undermine', { what: under });
         if (cableAt(this.cableRuns, this.cablePoles, x, y, z, R)) return this.fail('cable');
         if (!this.world.dig(x, y, z, R, A)) return this.fail('nothing');
@@ -1224,7 +1234,7 @@ export class Game {
         if (sh.soles.includes(d)) return this.fail('invalid');
         if (d + SCHACHT.sump > boreDepth(s.gear) && !p.soles.includes(d)) return this.fail('needHead');
         p.soles = p.soles.includes(d) ? p.soles.filter((q) => q !== d) : [...p.soles, d].sort((a, b) => a - b);
-        if (sh.top - p.y >= d + SCHACHT.sump && p.soles.includes(d)) this.buildSole(sh, d); // already passed: cut it now
+        if (p.soles.includes(d) && this.solesDue(sh, p)) p.on = true; // already passed: cut it now
         if (p.state === 'done') p.state = 'off';
         return { ok: true, soles: p.soles };
       }
