@@ -59,7 +59,7 @@ export function trackBed(p) {
   const L = pieceLen(p), n = Math.max(2, Math.ceil(L / 0.25)), out = [];
   for (let i = 0; i <= n; i++) {
     const P = pointAt(p, L * i / n), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
-    for (const w of [-0.3, 0, 0.3]) out.push({ x: P.x + rx * w, y: P.y, z: P.z + rz * w });
+    for (const w of [-0.44, -0.3, 0, 0.3, 0.44]) out.push({ x: P.x + rx * w, y: P.y, z: P.z + rz * w });
   }
   return out;
 }
@@ -288,7 +288,7 @@ export class Rails {
     let best = null, bd = 99;
     for (const T of this.targets()) {
       const d = Math.hypot(T.x - v.x, T.z - v.z);
-      if (d < (T.r || 1.8) + extra && Math.abs(T.y - v.y) < 1.4 && d < bd && (full || loadOf(T.load) < T.cap - 0.5)) { bd = d; best = T; }
+      if (d < (T.r || 2.05) + extra && Math.abs(T.y - v.y) < 1.4 && d < bd && (full || loadOf(T.load) < T.cap - 0.5)) { bd = d; best = T; }
     }
     return best;
   }

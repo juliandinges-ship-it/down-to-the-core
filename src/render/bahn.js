@@ -1,6 +1,7 @@
 // Mine railway in the look of the excavator: ore cart, battery locomotive and ballasted track.
 // Root frame of a vehicle: y = 0.05 above the track ground, rail top at y = 0.15, +z = front. Gauge (rail centres ±0.38),
 // wheel positions (±0.45), coupling distance (1.85) and outer size are those of the old models, so saves and the silo keep working.
+import { cutStone } from './schuttform.js';
 import { isBar, barMat, meshOf, ingots, tubBars } from './barren.js';
 import { collector } from './bahnkit.js';
 import { emit, id, SIDE, ALONG, rotX } from './becher.js';
@@ -177,6 +178,7 @@ const ORE = [0.075, 130, 0.022, null, 0.3];
 const T = (1 + Math.sqrt(5)) / 2;
 const ICO = [[-1, T, 0], [1, T, 0], [-1, -T, 0], [1, -T, 0], [0, -1, T], [0, 1, T], [0, -1, -T], [0, 1, -T], [T, 0, -1], [T, 0, 1], [-T, 0, -1], [-T, 0, 1]].map((v) => v.map((w) => w / Math.hypot(1, T)));
 const ICOF = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+const STONES = [1, 2, 3, 5, 8, 11].map((s) => cutStone(ICO.flat(), s));
 let loadMat = null;   // (0.5.294: colours and veins come from brocken.js, the vertex colour carries the shade and the number of the material)
 export function loadGeometry(load, f) {
   const names = Object.keys(load).filter((m) => load[m] > 0).sort((a, b) => load[b] - load[a]), total = names.reduce((s, m) => s + load[m], 0) || 1;
@@ -202,14 +204,16 @@ export function loadGeometry(load, f) {
     const cx = u * Math.max(0.02, halfAt(level) - r * 0.8), cz = v * (zmax - r * 0.6), cy = height(u, v) + r * 0.18;
     const q = 0.78 + rnd(n, 6) * 0.45, k = [q, q, q, markOf(m)];
     const yaw = rnd(n, 7) * TAU, tilt = rnd(n, 8) * 1.2 - 0.6, sh = isGem(m) ? [0.6, 0.6, 1.25] : [1, 0.62 + rnd(n, 9) * 0.3, 0.85];   // crystals are long
-    const V = ICO.map((d, i) => { const j = 0.78 + rnd(n * 13 + i, 10) * 0.44; let [x, y, z] = [d[0] * r * sh[0] * j, d[1] * r * sh[1] * j, d[2] * r * sh[2] * j];
+    const cut = isGem(m) ? null : STONES[n % STONES.length], NV = [];   // broken stones like in the heaps (0.5.331)
+    const V = ICO.map((d0, i) => { const j = cut ? 1.08 : 0.78 + rnd(n * 13 + i, 10) * 0.44, d = cut ? cut.pos.slice(i * 3, i * 3 + 3) : d0; if (cut) { let [a, b, c] = cut.nor.slice(i * 3, i * 3 + 3); [b, c] = [b * Math.cos(tilt) - c * Math.sin(tilt), b * Math.sin(tilt) + c * Math.cos(tilt)]; [a, c] = [a * Math.cos(yaw) + c * Math.sin(yaw), -a * Math.sin(yaw) + c * Math.cos(yaw)]; NV.push([a, b, c]); }
+      let [x, y, z] = [d[0] * r * sh[0] * j, d[1] * r * sh[1] * j, d[2] * r * sh[2] * j];
       [y, z] = [y * Math.cos(tilt) - z * Math.sin(tilt), y * Math.sin(tilt) + z * Math.cos(tilt)]; [x, z] = [x * Math.cos(yaw) + z * Math.sin(yaw), -x * Math.sin(yaw) + z * Math.cos(yaw)];
       const lim = Math.max(0.02, halfAt(cy + y) - 0.004); return [Math.max(-lim, Math.min(lim, cx + x)), cy + y, Math.max(-zmax - 0.02, Math.min(zmax + 0.02, cz + z))]; });
     for (const [a, b, c] of ICOF) {
       const A = V[a], B = V[b], C = V[c], e = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], g = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
       let N = [e[1] * g[2] - e[2] * g[1], e[2] * g[0] - e[0] * g[2], e[0] * g[1] - e[1] * g[0]]; const l = Math.hypot(...N) || 1; N = N.map((w) => w / l);
       if (N[0] * ((A[0] + B[0] + C[0]) / 3 - cx) + N[1] * ((A[1] + B[1] + C[1]) / 3 - cy) + N[2] * ((A[2] + B[2] + C[2]) / 3 - cz) < 0) N = N.map((w) => -w);
-      tri(A, B, C, N, N, N, k);
+      if (cut) tri(A, B, C, NV[a], NV[b], NV[c], k); else tri(A, B, C, N, N, N, k);
     }
   }
   return { positions: pos, normals: nor, colors: col, indices: ind, top: level + crown };

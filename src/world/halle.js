@@ -1,5 +1,6 @@
 // 0.5.239: the raw material buyer's open hall (design 2): steel frames, boxes with heaps that grow with your sales, travelling crane, belt from the
 // Annahme, small office. Coordinates of the buyer's root (front looks to +z). Everything static is merged by buildings.js; what changes lives in HalleLive.
+import { cutMesh } from '../render/schutt.js';
 import { box, cyl, plane, prism } from '../render/geo.js';
 import { pbr } from '../render/materials.js';
 import { wbox, signTex } from './hallteile.js';
@@ -67,7 +68,7 @@ export class HalleLive {
     const B = BABYLON, L = LAYOUT.buyer, n = this.root = new B.TransformNode('halleLive', scene); n.position.set(L.x, y0, L.z); n.rotation.y = L.rot; this.scene = scene; this.t = 0; this.f = [-1, -1, -1]; this.mats = []; this.aabb = aabb; this.y0 = y0;
     this.cols = BAY_X.map(() => ({ minX: 0, maxX: 0, minZ: 0, maxZ: 0, maxY: -99, off: true }));
     const nx = 18, nz = 28; this.nx = nx; this.nz = nz; this.heaps = BAY_X.map((x0, k) => { const q = new B.Mesh('hallHeap' + k, scene); q.parent = n; q.position.x = x0; q.isPickable = false; q.receiveShadows = true; q.setEnabled(false); return q; });
-    this.rock = B.MeshBuilder.CreateIcoSphere('hallRocks', { radius: 1, subdivisions: 1, flat: true }, scene); this.rock.parent = n; this.rock.isPickable = false; this.rock.alwaysSelectAsActiveMesh = false; this.rock.material = lumpMat('erde'); this.rock.receiveShadows = true;
+    this.rock = cutMesh(scene, 'hallRocks', 1, 5); this.rock.parent = n; this.rock.isPickable = false; this.rock.alwaysSelectAsActiveMesh = false; this.rock.material = lumpMat('erde'); this.rock.receiveShadows = true;
     this.nB = 46; this.nF = 14; this.nH = 520; /* (0.5.294: covered with lumps, before 34) */ const N = this.nH * 3 + this.nB + this.nF; this.mtx = new Float32Array(N * 16); this.col = new Float32Array(N * 4).fill(1); this.rock.thinInstanceSetBuffer('matrix', this.mtx, 16, false); this.rock.thinInstanceSetBuffer('color', this.col, 4, false);
     this.tex = new B.DynamicTexture('hallBayTex', { width: 512, height: 512 }, scene, true); const m = new B.StandardMaterial('hallBayM', scene); m.emissiveTexture = this.tex; m.disableLighting = true; m.emissiveColor = new B.Color3(0, 0, 0); m.specularColor = new B.Color3(0, 0, 0);
     this.signs = BAY_X.map((x, k) => { const q = B.MeshBuilder.CreatePlane('hallBaySign' + k, { width: 1.5, height: 0.44 }, scene), u = q.getVerticesData && q.getVerticesData('uv'); if (u && u.length) { for (let i = 1; i < u.length; i += 2) u[i] = 1 - (k + 1 - u[i]) / 3; q.setVerticesData('uv', u); } q.parent = n; q.position.set(x, 2.68, -6.82); q.rotation.y = Math.PI; q.material = m; q.isPickable = false; return q; });

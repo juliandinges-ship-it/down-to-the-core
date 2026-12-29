@@ -83,11 +83,7 @@ export class LumpPlugin extends BABYLON.MaterialPluginBase {
             #endif
           }   // layered rock
           else if (k < 4.5) { 
-            #ifdef DTTC_STONE
             vec3 g = sin(p * 9.1 + 2.3 * sin(p.zxy * 5.3)); m = smoothstep(0.0, 1.3, 0.55 + 0.7 * g.x * g.y * g.z + 0.35 * n) * s; mean = s * 0.42;   // fine grain, no spots
-            #else
-            vec3 g = sin(p * 5.1 + 1.7 * sin(p.zxy * 3.3)); m = smoothstep(0.95 - s, 1.15 - s, g.x * g.y * g.z + 0.35); mean = s * 0.6; 
-            #endif
           }   // speckled
           else if (k < 5.5) { float v = abs(sin(q.x * 1.1 + q.y * 0.8) + sin(q.z * 1.2 - q.x * 0.6)); m = 1.0 - smoothstep(0.05, 0.3 + px * 0.2, v); mean = 0.12; }   // glowing cracks
           else { vec3 g = sin(p * 9.0 + 2.1 * sin(p.yzx * 6.1)); m = 0.5 + 0.5 * g.x * g.y; }   // sand

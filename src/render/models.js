@@ -3,6 +3,7 @@ import { barFill, bucketBars, tubBars } from './barren.js';
 import { ladderDims } from '../game/leiter.js';
 import { buildTbm } from './tbm.js';
 import { buildTunnelbagger } from './tunnelbagger.js';
+import { cutMesh } from './schutt.js';
 import { buildLift, buildSolar, buildGeo, buildKran, buildPump, buildFan } from './anlagen.js';
 import { buildBelt } from './belt.js';
 import { buildBecherwerk } from './becher.js';
@@ -45,7 +46,7 @@ export function buildBucket(scene, large = false) {
     const D = BUCKET[lib];
     let fill = BABYLON.MeshBuilder.CreateCylinder('bucketFill', { diameterTop: D.rTop * 2, diameterBottom: D.rBot * 2, height: D.rim - D.bottom, tessellation: 20 }, scene);
     const top = [fill], R = D.rTop, Hf = D.rim - D.bottom, rn = (i, k) => { const v = Math.sin((i + 1) * 127.1 + k * 311.7) * 43758.5; return v - Math.floor(v); };   // loose pieces on top (0.5.294)
-    for (let i = 0; i < 34; i++) { const a = i * 2.39996, r = Math.sqrt((i + 0.5) / 34) * R * 0.86, q = BABYLON.MeshBuilder.CreateIcoSphere('bucketL', { radius: R * (0.13 + rn(i, 1) * 0.1), subdivisions: 1, flat: true }, scene); q.position.set(Math.cos(a) * r, Hf / 2 + R * 0.12 * (1 - r / R), Math.sin(a) * r); q.rotation.set(rn(i, 2) * 6, rn(i, 3) * 6, rn(i, 4) * 6); top.push(q); }
+    for (let i = 0; i < 34; i++) { const a = i * 2.39996, r = Math.sqrt((i + 0.5) / 34) * R * 0.86, q = cutMesh(scene, 'bucketL', R * (0.15 + rn(i, 1) * 0.11), i % 7); q.position.set(Math.cos(a) * r, Hf / 2 + R * 0.12 * (1 - r / R), Math.sin(a) * r); q.rotation.set(rn(i, 2) * 6, rn(i, 3) * 6, rn(i, 4) * 6); top.push(q); }
     fill = BABYLON.Mesh.MergeMeshes(top, true, true) || fill; fill.name = 'bucketFill';
     fill.parent = holder; fill.material = m.dirtHeap; fill.isPickable = false; fill.isVisible = false;
     return { root, fill, s: 1, glb: true, dims: D, gripH: g.y };
@@ -190,7 +191,7 @@ export async function loadBarrowModels(scene) {
 export function lumpHeap(name, scene) {
   const core = BABYLON.MeshBuilder.CreateSphere(name + 'Core', { diameter: 0.9, segments: 8 }, scene), parts = [core], rnd = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5; return v - Math.floor(v); };
   for (let i = 0; i < 90; i++) {
-    const y = 1 - (i + 0.5) / 90 * 1.12, r = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996, s = 0.055 + 0.05 * rnd(i, 1) ** 2, q = BABYLON.MeshBuilder.CreateIcoSphere(name + 'L', { radius: s, subdivisions: 1, flat: true }, scene);
+    const y = 1 - (i + 0.5) / 90 * 1.12, r = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996, s = 0.055 + 0.05 * rnd(i, 1) ** 2, q = cutMesh(scene, name + 'L', s * 1.12, i % 7);
     q.position.set(Math.cos(a) * r * 0.44, y * 0.44, Math.sin(a) * r * 0.44); q.rotation.set(rnd(i, 2) * 6, rnd(i, 3) * 6, rnd(i, 4) * 6); q.scaling.set(1 + rnd(i, 5) * 0.5, 0.75 + rnd(i, 6) * 0.4, 1); parts.push(q);
   }
   const m = BABYLON.Mesh.MergeMeshes(parts, true, true); m.name = name; return m;

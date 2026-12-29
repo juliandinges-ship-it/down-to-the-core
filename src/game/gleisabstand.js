@@ -56,6 +56,8 @@ function dist(f, x, z) {
 const size = (p) => (p.t === 'band' ? (p.len || 2) / 2 : 4);
 // does this end of track q lead nowhere? tracks = all track pieces around
 const openAt = (q, P, tracks) => !tracks.some((o) => o !== q && [0, pieceLen(o)].some((s) => { const E = pointAt(o, s); return Math.hypot(E.x - P.x, E.z - P.z) < 0.3 && Math.abs(E.y - P.y) < 0.4; }));
+// does the outlet of hopper p point at the curve q?
+const fills = (p, q) => { const M = pointAt(q, pieceLen(q) / 2), d = Math.hypot(M.x - p.x, M.z - p.z) || 1; return (Math.sin(p.yaw || 0) * (M.x - p.x) + Math.cos(p.yaw || 0) * (M.z - p.z)) / d > 0.6; };
 // stands object p in the way of track piece q?
 function clash(p, fp, q, tracks) {
   const L = pieceLen(q); if (!fp.length || Math.hypot(p.x - q.x, p.z - q.z) > L + size(p) + 1.5) return false;
@@ -63,7 +65,8 @@ function clash(p, fp, q, tracks) {
   if (w === RAILGAP.dock) { if (openAt(q, pointAt(q, 0), tracks)) a = Math.min(RAILGAP.end, L / 2); if (openAt(q, pointAt(q, L), tracks)) b = Math.max(L - RAILGAP.end, L / 2); }
   const n = Math.max(1, Math.ceil((b - a) / 0.12));
   // 0.5.272: long carts swing out with their corners on the outside of a curve (hoppers stay close, so that carts can tip into them)
-  const bow = q.t === 'gleis_kurve' && p.t !== 'trichter' ? (w === RAILGAP.dock ? 0.3 : 0.06) : 0, sg = (q.a ?? 1) < 0 ? -1 : 1;
+  // 0.5.331: a hopper that only takes from the carts keeps that distance too; one that fills them has to stay close to reach them
+  const bow = q.t === 'gleis_kurve' && !(p.t === 'trichter' && fills(p, q)) ? (w === RAILGAP.dock ? 0.3 : 0.06) : 0, sg = (q.a ?? 1) < 0 ? -1 : 1;
   for (let i = 0; i <= n; i++) {
     const P = pointAt(q, a + (b - a) * i / n);
     for (const f of fp) if (f.y0 < P.y + RAILGAP.top && f.y1 > P.y - 0.05 && (dist(f, P.x, P.z) < w - 1e-6 || (bow && dist(f, P.x - sg * Math.cos(P.yaw) * bow, P.z + sg * Math.sin(P.yaw) * bow) < w - 1e-6))) return true;
@@ -95,6 +98,6 @@ export function besideTrack(p, placed, from) {
   const { P } = best, rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw), l = (p.x - P.x) * rx + (p.z - P.z) * rz;
   const side = Math.abs(l) > 0.25 ? Math.sign(l) : Math.sign((from.x - P.x) * rx + (from.z - P.z) * rz) || 1;
   const yaw = P.yaw + Math.round(((p.yaw || 0) - P.yaw) / (Math.PI / 2)) * Math.PI / 2;
-  for (let d = 1.4; d <= 1.76; d += 0.04) { const c = { ...p, x: P.x + rx * side * d, z: P.z + rz * side * d, yaw }; if (!onRails(c, placed)) return { ...c, feeds: -(Math.sin(yaw) * rx + Math.cos(yaw) * rz) * side > 0.7 }; } // (feeds: its outlet points at the track, it fills carts; otherwise carts tip into it)
+  for (let d = 1.4; d <= 2.0; d += 0.04) { const c = { ...p, x: P.x + rx * side * d, z: P.z + rz * side * d, yaw }; if (!onRails(c, placed)) return { ...c, feeds: -(Math.sin(yaw) * rx + Math.cos(yaw) * rz) * side > 0.7 }; } // (feeds: its outlet points at the track, it fills carts; otherwise carts tip into it)
   return null;
 }

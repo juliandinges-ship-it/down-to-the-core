@@ -262,7 +262,7 @@ export class Builder {
   dressBelt(o, node, p, J) {
     const lp = (node.metadata && node.metadata.tilt) || node;
     const bl = Math.hypot(p.len || 2, p.h || 0), seed = Math.round((p.x + p.z) * 10);
-    if (this.scene) { const Jl = { ...J, len: p.len || 2, h: p.h || 0, lg: p.lg || 0, steil: p.steil }; o.bed = makeBed(this.scene, bl, seed, Jl); if (o.bed.bow) { const w = o.bed.bow.mesh; w.parent = node; w.position.y = 0.005; w.isVisible = false; } o.bed.parent = lp; o.bed.position.y = 0.005; o.bed.isVisible = false; o.rocks = makeRocks(this.scene, bl, seed, Jl); o.newRocks = (kind) => { const q = makeRocks(this.scene, bl, seed, Jl, kind === 'bar', kind === 'bar' ? null : kind); q.mesh.parent = o.rocks.mesh.parent; return q; }; o.rocks.mesh.parent = lp; if (!p.steil) { o.path = beltPath(bl, Jl); o.tilt = lp; o.run = 0; } }
+    if (this.scene) { const Jl = { ...J, len: p.len || 2, h: p.h || 0, lg: p.lg || 0, steil: p.steil }; o.bed = makeBed(this.scene, bl, seed, Jl); if (o.bed.bow) { const w = o.bed.bow.mesh; w.parent = node; w.position.y = 0.005; w.isVisible = false; } o.bed.parent = lp; o.bed.position.y = 0.005; o.bed.isVisible = false; o.rocks = makeRocks(this.scene, bl, seed, Jl); o.newRocks = (kind) => { const q = makeRocks(this.scene, bl, seed, Jl, kind === 'bar', kind === 'bar' ? null : kind); q.mesh.parent = o.rocks.mesh.parent; return q; }; o.rocks.mesh.parent = lp; o.path = beltPath(bl, Jl); o.tilt = lp; o.run = 0; }
   }
   // the discharge belts of the excavators: built like every other belt and rebuilt when something joins or leaves
   syncDischarge() {
@@ -1071,7 +1071,7 @@ export class Builder {
     if (!this.dis) this.syncDischarge();
     this.linkBelts();
     const ribs = this.ribs || (this.ribs = new BeltRibs(this.scene));
-    ribs.begin(); this.beltFrame = (this.beltFrame || 0) + 1; let slot = 0;
+    ribs.begin(); const cleats = this.cleats || (this.cleats = new BeltRibs(this.scene, 900, true)); cleats.begin(); this.beltFrame = (this.beltFrame || 0) + 1; let slot = 0;
     const cam = this.scene && this.scene.activeCamera, e = cam && cam.globalPosition;
     for (const o of this.objs) { // shaft bucket belts
       const p = o.p; if (!p.shaft || !p.sole) continue;
@@ -1117,7 +1117,7 @@ export class Builder {
       // the belt itself runs too, loaded or empty, at the speed of the material
       if (o.path && o.node.isEnabled() && !(e && Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z) > RIB.near + (p.len || 2) / 2)) {
         if (runs) o.run = (o.run + Math.min(0.1, dt) * FLOW.speed / RIB.spacing) % 1;
-        if (inView) ribs.keep(o, o.path, o.run, o.world || (o.world = o.tilt.computeWorldMatrix(true).m.slice()), due);
+        if (inView) (p.steil ? cleats : ribs).keep(o, o.path, o.run, o.world || (o.world = o.tilt.computeWorldMatrix(true).m.slice()), due);
       }
       o.bed.isVisible = has && !o.asBars; if (o.bed.bow) o.bed.bow.mesh.isVisible = has && !o.asBars;
       // the lumps only near you: further away the heap alone is enough
@@ -1138,7 +1138,7 @@ export class Builder {
       const thin = e ? rockThin(Math.max(0, Math.hypot(e.x - p.x, e.y - p.y, e.z - p.z) - (p.len || 2) / 2)) : 1;
       if (near && (runs || o.rkRun !== runs || Math.abs((o.rkSc || 0) - sc) > 0.03 || o.rkThin !== thin || o.rkMark !== mark || o.rkDom !== colour)) { o.rkRun = runs; o.rkSc = sc; o.rkThin = thin; o.rkMark = mark; o.rkDom = colour; o.rocks.step(runs ? o.late * FLOW.speed : 0, sc, thin, whole ? null : (u) => weight(st, u), colour ? { dom: colour, shares: mixShares(st.mix) } : null, runs ? o.drop : -9); o.late = 0; /* (a belt that stops leaves nothing hanging in the air) */ }
     }
-    ribs.end();
+    ribs.end(); cleats.end();
   }
   // bucket-wheel excavator: the whole field is shown in front of the player (turns in 90° steps, slides back inside the property)
   updateSrad(it, count, camYaw, px, pz) {
@@ -1617,11 +1617,12 @@ export class Builder {
     if (!this.grid.previewDig) return null;
     const near = this.game.s.placed.filter((p) => Builder.checked(p.t) && Math.hypot(p.x - x, p.z - z) < R + 6 && Math.abs(p.y - y) < R + 4 && this.supported(p));
     // 0.5.229: under a track nothing may be dug away, anywhere along the piece (not only under its three support points)
-    const held = (q) => this.grid.solid(q.x, q.y - 0.12, q.z) || this.grid.solid(q.x, q.y - 0.3, q.z);
+    // 0.5.331: the layer it lies on stays, not only the one below it (its edge could be scraped off), out to the ends of the sleepers
+    const held = (q) => this.grid.solid(q.x, q.y - (q.low ? 0.3 : 0.12), q.z);
     const beds = [];
     for (const p of this.game.s.placed) {
       if (!isTrack(p.t) || Math.hypot(p.x - x, p.z - z) > R + 7) continue;
-      for (const q of trackBed(p)) if (Math.hypot(q.x - x, q.z - z) < R + 0.3 && q.y - y < R + 0.5 && y - q.y < R + 0.3 && held(q)) beds.push({ q, t: p.t });
+      for (const q of trackBed(p)) if (Math.hypot(q.x - x, q.z - z) < R + 0.3 && q.y - y < R + 0.5 && y - q.y < R + 0.3 && (held(q) || (q.low = true, held(q)))) beds.push({ q, t: p.t });
     }
     // 0.5.266: the parts of the excavators at the surface keep their ground, and so does the first piece of a belt right behind an outlet
     const guard = (pts, t) => { for (const q of pts) if (Math.hypot(q.x - x, q.y - y, q.z - z) < R + 0.4 && this.grid.solid(q.x, q.y, q.z)) beds.push({ q, t, firm: true }); };

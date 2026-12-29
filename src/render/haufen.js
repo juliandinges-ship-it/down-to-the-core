@@ -140,13 +140,13 @@ export class HeapViews {
       if (!q.v.by || q.v.keep !== keep || q.C !== q.v.chunks) { const g = new Map(); for (const c of q.C.slice(0, Math.ceil(q.C.length * keep))) { const k = c.pallet ? 'pallet:' : (c.core ? (c.own ? 'mound:' : 'core:') : c.grit ? 'grit:' : c.bar ? 'bar:' : '') + c.m; let a = g.get(k); if (!a) g.set(k, (a = [])); a.push(c); } q.v.by = g; q.v.keep = q.C === q.v.chunks ? keep : -1; q.v.gver = ++this.ver; }
       for (const [k, a] of q.v.by) { let l = by.get(k); if (!l) by.set(k, (l = [])); for (const c of a) l.push(c); sigs.set(k, (sigs.get(k) || '') + q.v.gver + ','); }
     }
-    for (const m of by.keys()) if (!this.meshes.has(m)) this.meshes.set(m, m.startsWith('mound:') ? moundMesh(this.scene, m.slice(6), by.get(m).map((c) => ({ h: c.h, r: c.sx, hh: c.sy, dents: c.dents, tint: c.tint }))) : m.startsWith('grit:') ? stoneMesh(this.scene, m.slice(5), true) : m === 'pallet:' ? this.pallet() : m.startsWith('core:') ? this.core(m.slice(5)) : m.startsWith('bar:') ? this.bar(m.slice(4)) : this.stone(m));
+    for (const m of by.keys()) if (!this.meshes.has(m)) this.meshes.set(m, m.startsWith('mound:') ? moundMesh(this.scene, m.slice(6), by.get(m).map((c) => ({ h: c.h, r: c.sx, hh: c.sy, dents: c.dents, holes: c.holes, tint: c.tint }))) : m.startsWith('grit:') ? stoneMesh(this.scene, m.slice(5), true) : m === 'pallet:' ? this.pallet() : m.startsWith('core:') ? this.core(m.slice(5)) : m.startsWith('bar:') ? this.bar(m.slice(4)) : this.stone(m));
     for (const [m, mesh] of this.meshes) {
       const list = by.get(m);
       mesh.setEnabled(!!list);
       if (!list) { mesh.dttcSig = ''; continue; }
       if (mesh.dttcSig === sigs.get(m)) continue; mesh.dttcSig = sigs.get(m);
-      if (m.startsWith('mound:')) { moundMesh(this.scene, m.slice(6), list.map((c) => ({ h: c.h, r: c.sx, hh: c.sy, dents: c.dents, tint: c.tint })), mesh); continue; }
+      if (m.startsWith('mound:')) { moundMesh(this.scene, m.slice(6), list.map((c) => ({ h: c.h, r: c.sx, hh: c.sy, dents: c.dents, holes: c.holes, tint: c.tint })), mesh); continue; }
       const mats = new Float32Array(list.length * 16), cols = new Float32Array(list.length * 4);
       list.forEach((c, i) => { chunkMatrix(c, mats, i * 16); const w = c.warm || 0; cols[i * 4] = c.tint * (1 + w); cols[i * 4 + 1] = c.tint; cols[i * 4 + 2] = c.tint * (1 - w * 1.2); cols[i * 4 + 3] = 1; });
       mesh.thinInstanceSetBuffer('matrix', mats, 16, false);

@@ -2,6 +2,7 @@
 // really run up and down inside, closed boot with feed hopper (−z) and a head with grey hood, drive and discharge chute (+z).
 // Origin = floor of the shaft, centred. Ports (logistics.js): in = 1.1 m behind the foot, out = 1.15 m in front at height len;
 // belts run 0.5 m above both points.
+import { cutMesh } from './schutt.js';
 import { collector, rotZ, UP, rubberMat } from './belt.js';
 import { sradMats } from './srad.js';
 import { addCaster } from './geo.js';
@@ -120,7 +121,7 @@ export function makeBuckets(scene, len) {
       for (let i = 0; i <= nz; i++) for (let j = 0; j <= nx; j++) { const f = i / nz, x = (j / nx - 0.5) * 2, h = (1 - x * x) * 0.06 * Math.sin(Math.PI * (0.15 + f * 0.7)) + Math.sin(i * 2.3 + j * 1.7) * 0.008; pos.push(x * w, ya + (yb - ya) * f + h, za + (zb - za) * f); uv.push(x * w * 2, f * 1.4); }
       for (let i = 0; i < nz; i++) for (let j = 0; j < nx; j++) { const q = b + i * (nx + 1) + j, r = q + nx + 1; ind.push(q, q + 1, r, q + 1, r + 1, r); } }
     BABYLON.VertexData.ComputeNormals(pos, ind, nor); flowM = new BABYLON.Mesh('bwFlow', scene); const vd = new BABYLON.VertexData(); Object.assign(vd, { positions: pos, normals: nor, uvs: uv, indices: ind }); vd.applyToMesh(flowM); flowM.parent = root; flowM.isPickable = false; flowM.isVisible = false;
-    lumps = BABYLON.MeshBuilder.CreateIcoSphere('bwLump', { radius: 1, subdivisions: 1, flat: true }, scene); lumps.parent = root; lumps.isPickable = false; lumps.isVisible = false; lumps.alwaysSelectAsActiveMesh = true; lumps.thinInstanceSetBuffer('matrix', buf, 16, false); }
+    lumps = cutMesh(scene, 'bwLump', 1, 5); lumps.parent = root; lumps.isPickable = false; lumps.isVisible = false; lumps.alwaysSelectAsActiveMesh = true; lumps.thinInstanceSetBuffer('matrix', buf, 16, false); }
   const q = new BABYLON.Quaternion(), mt = new BABYLON.Matrix(), sc = new BABYLON.Vector3(), pv = new BABYLON.Vector3(); let tm = 0;
   const slide = () => { for (let i = 0; i < 16; i++) { const [za, ya, zb, yb, w] = slides[i % 2], r = (k) => { const x = Math.sin(i * 12.99 + k * 78.2) * 43758.5; return x - Math.floor(x); }, f = (i / 16 + r(1) * 0.1 + tm * 0.75) % 1, z = 0.022 + r(2) * 0.03;
       pv.set((r(3) - 0.5) * 1.5 * w, ya + (yb - ya) * f + 0.06 * Math.sin(Math.PI * (0.15 + f * 0.7)) * (1 - (r(3) * 1.5 - 0.75) ** 2) + z * 0.4, za + (zb - za) * f); sc.set(z * 1.2, z, z); BABYLON.Quaternion.RotationYawPitchRollToRef(r(4) * 6, r(5) * 6, 0, q); BABYLON.Matrix.ComposeToRef(sc, q, pv, mt); mt.copyToArray(buf, i * 16); }

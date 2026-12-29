@@ -1,6 +1,7 @@
 // Shape of a heap (0.5.214): which chunks lie where. Pure numbers, no graphics – render/haufen.js draws them, the tests check them.
+import { deviceHit } from '../game/hitbox.js';
 import { MATERIALS } from '../data/catalog.js';
-import { rubble } from './schuttform.js';
+import { rubble, moundAt } from './schuttform.js';
 import { heapKg, heapSize, heapShape, BAR, PAL } from '../game/haufen.js';
 
 // (crystals: bigger pieces, dark between them; the same list as KIND 'crystal' in brocken.js – checked by a test)
@@ -32,8 +33,16 @@ export function carsAt(h, placed) {
     if (Math.hypot(p.x - h.x, p.z - h.z) > r * 1.3 + s.l || floor > h.y + hh + 0.3 || p.y + 1.2 < h.y) continue;
     out.push({ x: p.x, z: p.z, sin: Math.sin(p.yaw || 0), cos: Math.cos(p.yaw || 0), w: s.w, l: s.l, floor });
   }
+  // machines (0.5.331): the stones lie around them, not inside. solid: it stands on the ground, the mound may be as high as it likes there
+  for (const p of placed) {
+    if (Math.abs(p.x - h.x) > 7 || Math.abs(p.z - h.z) > 7 || !BULKY.has(p.t)) continue; const d = deviceHit(p); if (!d || d.minY > h.y + hh || d.maxY < h.y + 0.1) continue;
+    if (p.t === 'trichter' && (p.lg || 0) > hh) continue;   // it stands on legs above the heap
+    const c = Math.cos(p.yaw || 0), s = Math.sin(p.yaw || 0), b = d.obb ? [d.x0, d.x1, d.z0, d.z1] : [-d.r, d.r, -d.r, d.r], mx = (b[0] + b[1]) / 2, mz = (b[2] + b[3]) / 2, w = (b[1] - b[0]) / 2, l = (b[3] - b[2]) / 2, x = p.x + mx * c + mz * s, z = p.z - mx * s + mz * c;
+    if (Math.hypot(x - h.x, z - h.z) < r * 1.15 + Math.max(w, l)) out.push({ x, z, sin: s, cos: c, w, l, top: d.maxY, floor: 1e9, solid: true });
+  }
   return out;
 }
+const BULKY = new Set(['trichter', 'sieb', 'brecher', 'raeumer', 'zusammen', 'teiler', 'sortierer2', 'sortierer3', 'pumpe', 'luefter', 'ofen1', 'ofen2', 'ofen3', 'generator', 'akku', 'bleispeicher', 'geothermie', 'lager']);
 // across / along the wagon
 const local = (c, x, z) => [(x - c.x) * c.cos - (z - c.z) * c.sin, (x - c.x) * c.sin + (z - c.z) * c.cos];
 
@@ -44,6 +53,7 @@ export function heapChunks(h, thin = 1, ground = null, cars = [], live = null, m
   const kg = heapKg(h), { r, h: full } = heapShape(h.load), out = [];
   let hh = full;   // under a wagon the mound stays below its floor
   for (const c of cars) {
+    if (c.solid) continue;
     const [u, v] = local(c, h.x, h.z), near = Math.hypot(Math.max(0, Math.abs(u) - c.w), Math.max(0, Math.abs(v) - c.l)) / r;
     if (near < 1) hh = Math.min(hh, Math.max(0.05, c.floor - h.y) / Math.max(0.05, coreHeight(near)));
   }
@@ -57,10 +67,12 @@ export function heapChunks(h, thin = 1, ground = null, cars = [], live = null, m
   const s0 = size(mats[0]);
   const real = Math.ceil(kg / BAR.kg), n = bars ? Math.max(1, Math.round(Math.min(HEAP_CHUNKS.perHeap, real <= 12 ? real : Math.max(Math.min(real, 40), r * r * 420)) * (real > 40 ? thin : 1))) : Math.max(24, Math.round(Math.min(HEAP_CHUNKS.perHeap, (isGem(mats[0]) ? 4.4 : hard(mats[0]) ? 2.2 : 1) * r * r / (s0 * s0)) * thin));
   if (!mats.some(bar)) {   // (0.5.329: real broken rock, see schuttform.js)
-    const aside = cars.length ? (x, z, s, q) => { for (const c of cars) { const [u, v] = local(c, x, z); if (Math.abs(u) >= c.w + s || Math.abs(v) >= c.l + s) continue; const to = (u < 0 ? -1 : 1) * (c.w + s + q * 0.25); x += (to - u) * c.cos; z -= (to - u) * c.sin; } return [x, z]; } : null;
-    if (cars.length) hh *= 0.84; const C = rubble(h, r, hh, thin, ground ? floor : null, matAt, live, max, aside);
+    const aside = cars.length ? (x, z, s, q) => { for (const c of cars) { const [u, v] = local(c, x, z); if (Math.abs(u) >= c.w + s || Math.abs(v) >= c.l + s || (c.solid && h.y + moundAt(h, r, hh, x, z) > c.top)) continue;   // (buried machine: the stones go on over it)
+      if (c.solid && c.l - Math.abs(v) < c.w - Math.abs(u)) { const to = (v < 0 ? -1 : 1) * (c.l + s + q * 0.25); x += (to - v) * c.sin; z += (to - v) * c.cos; continue; }   // (out by the nearer side)
+      const to = (u < 0 ? -1 : 1) * (c.w + s + q * 0.25); x += (to - u) * c.cos; z -= (to - u) * c.sin; } return [x, z]; } : null;
+    if (cars.some((c) => !c.solid)) hh *= 0.84; const C = rubble(h, r, hh, thin, ground ? floor : null, matAt, live, max, aside);
     if (isGem(mats[0])) for (const c of C) if (c.grit) c.m = under(mats[0]);
-    C.unshift({ core: true, own: true, m: under(mats[0]), h, dents: live ? live.dents : [], x: h.x, y: h.y, z: h.z, sx: r, sy: hh, sz: r, ax: 0, ay: 0, az: 0, tint: 0.8 }); return C;
+    C.unshift({ core: true, own: true, holes: cars.some((c) => c.solid) ? cars.filter((c) => c.solid) : null, m: under(mats[0]), h, dents: live ? live.dents : [], x: h.x, y: h.y, z: h.z, sx: r, sy: hh, sz: r, ax: 0, ay: 0, az: 0, tint: 0.8 }); return C;
   }
   // with metal bars in it: the older way (0.5.292)
   // the core: a solid mound, the pieces lie on its surface

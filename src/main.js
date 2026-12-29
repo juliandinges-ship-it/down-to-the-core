@@ -1608,7 +1608,7 @@ async function buildGame(state) {
       if (m && settings.dynRes) { resol.step(m, (QUALITY[settings.quality] || QUALITY.hoch).scale(), performance.now()); applyScale(); }
     } else { meter.pause(); resol.rest(); }
     perfTick();
-    if (fpsT <= 0) { fpsT = 0.5; ui.fps(`${DEV ? 'DEV · ' : ''}${engine.getFps().toFixed(0)} FPS · ${engine.getHardwareScalingLevel().toFixed(2)}x${terrain.fellBack ? ' · flat' : ''}${perf ? ` · Frame ${perf.frameTimeCounter.lastSecAverage.toFixed(1)} ms · Render ${perf.renderTimeCounter.lastSecAverage.toFixed(1)} ms · Meshes ${perf.activeMeshesEvaluationTimeCounter.lastSecAverage.toFixed(1)} ms · DC ${perf.drawCallsCounter ? perf.drawCallsCounter.current : "-"} · Obj ${scene.getActiveMeshes().length}` : ''}`, settings.showFps); }
+    if (fpsT <= 0) { fpsT = 0.5; ui.fps(`${DEV ? 'DEV · ' : ''}${Number.isFinite(engine.getFps()) ? engine.getFps().toFixed(0) : '–'} FPS · ${engine.getHardwareScalingLevel().toFixed(2)}x${terrain.fellBack ? ' · flat' : ''}${perf ? ` · Frame ${perf.frameTimeCounter.lastSecAverage.toFixed(1)} ms · Render ${perf.renderTimeCounter.lastSecAverage.toFixed(1)} ms · Meshes ${perf.activeMeshesEvaluationTimeCounter.lastSecAverage.toFixed(1)} ms · DC ${perf.drawCallsCounter ? perf.drawCallsCounter.current : "-"} · Obj ${scene.getActiveMeshes().length}` : ''}`, settings.showFps); }
     saveT += dt;
     if (saveT > 60 && playing) { saveT = 0; doSave(true); }
 

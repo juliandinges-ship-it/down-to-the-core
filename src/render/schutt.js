@@ -66,6 +66,11 @@ class StonePlugin extends BABYLON.MaterialPluginBase {
     };
   }
 }
+// a broken stone as a mesh of its own (20 triangles, normals from its break faces): lumps on belts, in buckets, barrows … (0.5.331)
+export function cutMesh(scene, name, radius = 1, seed = 5) {
+  const q = BABYLON.MeshBuilder.CreateIcoSphere(name, { radius: 1, subdivisions: 1, flat: false, updatable: true }, scene), d = q.getVerticesData && q.getVerticesData('position'); if (!d || typeof d[0] !== 'number') return q;
+  const { pos, nor } = cutStone(d, seed); q.setVerticesData('position', pos.map((v) => v * radius)); q.setVerticesData('normal', nor); return q;
+}
 const cache = new WeakMap();
 export function stoneMat(scene, m, core = false) {
   if (!LOOK[m]) m = 'erde'; let C = cache.get(scene); if (!C) cache.set(scene, (C = { mats: {} })); const k = (core ? 'c_' : '') + m; if (C.mats[k]) return C.mats[k];
@@ -82,7 +87,10 @@ export function stoneMesh(scene, m, grit) {
 // the mounds of all heaps of one material as one mesh. L: [{ h, r, hh, s (scale while it falls), dents }]
 export function moundMesh(scene, m, L, old) {
   const seg = 40, rings = [0, 0.12, 0.25, 0.38, 0.5, 0.62, 0.74, 0.85, 0.94, 1.0], pos = [], ind = [], nor = [], col = [];
-  for (const { h, r, hh, dents, tint } of L) { const o = pos.length / 3; for (const q of [...rings, 1.03]) for (let j = 0; j <= seg; j++) { const a = j / seg * Math.PI * 2, R = q * r * wob(h.id, a) * 0.995, x = h.x + Math.cos(a) * R, z = h.z + Math.sin(a) * R; pos.push(x, q > 1 ? h.y - 0.6 : h.y + moundAt(h, r, hh, x, z, dents) - (q === 1 ? 0.02 : 0), z); col.push(tint, tint, tint, 1); }
+  for (const { h, r, hh, dents, tint, holes } of L) {
+    // no gravel inside a machine that stands in the heap (0.5.331)
+    const up = (x, z) => { const y = moundAt(h, r, hh, x, z, dents); if (holes) for (const c of holes) { const dx = x - c.x, dz = z - c.z; if (Math.abs(dx * c.cos - dz * c.sin) < c.w && Math.abs(dx * c.sin + dz * c.cos) < c.l && h.y + y < c.top) return 0; } return y; };
+    const o = pos.length / 3; for (const q of [...rings, 1.03]) for (let j = 0; j <= seg; j++) { const a = j / seg * Math.PI * 2, R = q * r * wob(h.id, a) * 0.995, x = h.x + Math.cos(a) * R, z = h.z + Math.sin(a) * R; pos.push(x, q > 1 ? h.y - 0.6 : h.y + up(x, z) - (q === 1 ? 0.02 : 0), z); col.push(tint, tint, tint, 1); }
     for (let i = 0; i < rings.length; i++) for (let j = 0; j < seg; j++) { const p = o + i * (seg + 1) + j, q = p + seg + 1; ind.push(p, q, p + 1, p + 1, q, q + 1); } }
   BABYLON.VertexData.ComputeNormals(pos, ind, nor); const vd = new BABYLON.VertexData(); vd.positions = pos; vd.indices = ind; vd.normals = nor; vd.colors = col;
   const q = old || new BABYLON.Mesh('heapLumpCore_' + m, scene); vd.applyToMesh(q, true); if (!old) { q.material = stoneMat(scene, m, true); q.isPickable = false; q.receiveShadows = true; q.alwaysSelectAsActiveMesh = true; } return q;

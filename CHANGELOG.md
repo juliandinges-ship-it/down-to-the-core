@@ -27,6 +27,14 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.331 – Aufgeräumt: Trichter, Gleise, Haufen, Steilband
+- **Trichter** nehmen nur noch Material von Bändern an, die auf sie zeigen oder direkt über ihrer Öffnung enden, nicht mehr von Bändern, die zufällig daneben aufhören.
+- **Unter Gleisen** bleibt jetzt auch der Rand bis zu den Enden der Schwellen stehen.
+- **Trichter an Kurven** rücken beim Bauen so weit nach außen, dass große Loren vorbeikommen. Loren kippen dafür bis 2,05 m weit (vorher 1,8 m). Schon gebaute Trichter bleiben, wo sie sind.
+- **Haufen** liegen um Maschinen herum statt in ihnen.
+- **Steilband:** Die Mitnehmer laufen mit dem Band mit.
+- **Material** auf Bändern, in Loren, Schubkarren, Eimern und im Becherwerk hat dieselben Bruchsteine wie die Haufen. Neues Symbol für den Tunnelbagger, keine „Infinity FPS“ mehr.
+
 ### 0.5.330 – Regen sammelt sich in der Grube
 - **Regenwasser** sammelt sich an den tiefsten Stellen der Grube, höchstens knöcheltief (20 cm). Tropfen ziehen Ringe, nach dem Regen versickert es in etwa fünf Spielstunden.
 - **Es fließt weiter:** Gräbt man daneben tiefer, läuft das Wasser als Rinnsal dorthin, auch in abfallende Stollen. In Schächten, die tiefer als 45 m sind, verschwindet es.

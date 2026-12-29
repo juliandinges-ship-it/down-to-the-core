@@ -50,7 +50,8 @@ export function ribs(path, phase, world, buf, n) {
 export const upload = (mesh, n) => (mesh.thinInstancePartialBufferUpdate ? mesh.thinInstancePartialBufferUpdate('matrix', n, 0) : mesh.thinInstanceBufferUpdated('matrix'));
 
 export class BeltRibs {
-  constructor(scene, max = 2400) { this.scene = scene; this.max = max; this.one = null; }
+  constructor(scene, max = 2400, tall = false) { this.tall = tall;   // tall: the cleats of a steep belt (0.5.331)
+    this.scene = scene; this.max = max; this.one = null; }
   set() {
     if (this.one) return this.one;
     // the rib follows the trough: flat in the middle, up the two sides
@@ -58,8 +59,11 @@ export class BeltRibs {
     for (const z of [-RIB.length / 2, RIB.length / 2]) for (const x of xs) pos.push(x, Math.max(0, (Math.abs(x) - S.f / 2) / half) * S.rise + 0.005, z);
     for (let i = 0; i < 3; i++) ind.push(i, i + 4, i + 1, i + 1, i + 4, i + 5);
     for (let i = 0; i < 8; i++) nor.push(0, 1, 0);
+    if (this.tall) { pos.length = ind.length = nor.length = 0; const y = (x) => Math.max(0, (Math.abs(x) - S.f / 2) / half) * S.rise, t = 0.0125, H = 0.095, X = [xs[0] * 0.92, xs[1], xs[2], xs[3] * 0.92];
+      const quad = (a, b, c, d, n) => { const o = pos.length / 3; for (const v of [a, b, c, d]) { pos.push(...v); nor.push(...n); } ind.push(o, o + 1, o + 2, o, o + 2, o + 3); };
+      for (let i = 0; i < 3; i++) { const p = X[i], q = X[i + 1], a = y(p), b = y(q); for (const s of [-1, 1]) quad([p, a, s * t], [q, b, s * t], [q, b + H, s * t], [p, a + H, s * t], [0, 0, s]); quad([p, a + H, -t], [q, b + H, -t], [q, b + H, t], [p, a + H, t], [0, 1, 0]); } }
     const mesh = new BABYLON.Mesh('beltRibs', this.scene), vd = new BABYLON.VertexData(); vd.positions = pos; vd.indices = ind; vd.normals = nor; vd.applyToMesh(mesh);
-    const mat = pbr('beltRib', { color: '#55555a', roughness: 0.85 }); mat.backFaceCulling = false;
+    const mat = pbr(this.tall ? 'beltCleat' : 'beltRib', { color: this.tall ? '#2b2b2e' : '#55555a', roughness: 0.85 }); mat.backFaceCulling = false;
     mesh.material = mat; mesh.isPickable = false; mesh.alwaysSelectAsActiveMesh = true;
     const buf = new Float32Array(this.max * 16);
     mesh.thinInstanceSetBuffer('matrix', buf, 16, false); mesh.thinInstanceCount = 0; mesh.isVisible = false;

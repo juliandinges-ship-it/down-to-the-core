@@ -97,6 +97,13 @@ export function liftDockDir(yaw, ux, uz) {
   const side = lx < 0 ? -1 : 1;
   return [side * c, -side * s];
 }
+// 0.5.331: a belt that runs past beside a hopper and merely ends near it does not feed it: it has to point at the mouth (within 0.9 m of its middle).
+// Whatever ends right over the mouth counts from every side.
+export function aims(p, key, q, o) {
+  if (p.t !== 'band' || key !== 'out' || q.t !== 'trichter') return true;
+  const x = q.x - o.x, z = q.z - o.z; if (x * x + z * z < 0.7 * 0.7) return true;
+  const [dx, dz] = dirOf(p); return x * dx + z * dz > 0 && Math.abs(x * dz - z * dx) < 0.9;
+}
 export const HOPPER_REACH = 1.25, HOPPER_DOCK = 0.8; // an output ending within 1.25 m of the hopper centre drops into its mouth; belts built to it stop 0.8 m short
 export const PIT_REACH = 2.0;   // a belt/output ending within 2 m of the pit centre drops onto its grate
 export const PIT_DOCK = 0.8;    // docked belts end 0.8 m from the centre, over the grate
@@ -201,7 +208,7 @@ export class Logistics {
         for (const e of list) {
           if (e.q === p) continue;
           const i = e.i, d = Math.hypot(i.x - o.x, i.z - o.z), r = i.r || bd;
-          if (d < r && (i.top ? o.y > i.y - 0.35 && o.y < i.y + 2 : i.y - o.y < 0.8 && o.y - i.y < (i.up || 0.8)) && (!best || d < best.d || (d === best.d && (e.qi < bi || (e.qi === bi && e.ii < bj))))) { best = { node: e.q, d }; bi = e.qi; bj = e.ii; }
+          if (d < r && aims(p, key, e.q, o) && (i.top ? o.y > i.y - 0.35 && o.y < i.y + 2 : i.y - o.y < 0.8 && o.y - i.y < (i.up || 0.8)) && (!best || d < best.d || (d === best.d && (e.qi < bi || (e.qi === bi && e.ii < bj))))) { best = { node: e.q, d }; bi = e.qi; bj = e.ii; }
         }
       }
     } else
@@ -210,7 +217,7 @@ export class Logistics {
       const pi = PO(q).in; if (!pi) continue;
       for (const i of pi.alt ? [pi, pi.alt] : [pi]) {
         const d = Math.hypot(i.x - o.x, i.z - o.z), r = i.r || bd;
-        if (d < r && (i.top ? o.y > i.y - 0.35 && o.y < i.y + 2 : i.y - o.y < 0.8 && o.y - i.y < (i.up || 0.8)) && d < (best ? best.d : 99)) best = { node: q, d };
+        if (d < r && aims(p, key, q, o) && (i.top ? o.y > i.y - 0.35 && o.y < i.y + 2 : i.y - o.y < 0.8 && o.y - i.y < (i.up || 0.8)) && d < (best ? best.d : 99)) best = { node: q, d };
       }
     }
     if (best) return best;
@@ -232,7 +239,7 @@ export class Logistics {
         if (q.t !== 'band') continue;
         const Q = PO(q), A = Q.in, E = Q.out, vx = E.x - A.x, vz = E.z - A.z, l2 = vx * vx + vz * vz;
         if (l2 < 0.01 || Math.abs(E.y - A.y) > 0.7 * Math.sqrt(l2)) continue;       // steep belts take no side feeding
-        if (p.t === 'trichter' && Math.hypot(E.x - p.x, E.z - p.z) < HOPPER_REACH + 0.15) continue;      // that belt delivers into this hopper
+        if (p.t === 'trichter' && Math.hypot(E.x - p.x, E.z - p.z) < HOPPER_REACH + 0.15 && aims(q, 'out', p, E)) continue;      // that belt delivers into this hopper
         const t = ((o.x - A.x) * vx + (o.z - A.z) * vz) / l2; if (t < 0 || t > 1) continue;
         const d = Math.hypot(A.x + vx * t - o.x, A.z + vz * t - o.z), yAt = A.y + (E.y - A.y) * t;
         if (d < 0.6 && Math.abs(yAt - o.y) < 0.6 && (!best || d < best.d)) best = { node: q, d, mid: true };

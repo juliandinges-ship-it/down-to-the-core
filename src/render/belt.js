@@ -2,6 +2,7 @@
 // carrying idlers in sets of three, big end drums, dark legs. Everything of one piece goes straight into a few vertex lists
 // (colour = vertex colour), so a piece is only one mesh per material family – cheap to build and to draw.
 // Local frame: +z = flow, belt surface at y 0.5 (the ports), origin on the ground in the middle of the piece.
+import { cutMesh } from './schutt.js';
 import { lumpMaterial } from './bandfluss.js';
 import { markOf, lumpScale, crystal } from './brocken.js';
 import { ingotMesh, meshOf } from './barren.js';
@@ -166,7 +167,7 @@ export function buildBelt(scene, ghost, opts = {}) {
       G.cyl('dark', 0.2 * k, 0.05, x + 0.07 * k, y + 0.01, z - 0.45 * k, tl, 16, (q) => [q[1], q[2], q[0]]); G.box('dark', 0.09, 0.06, 0.1, x + 0.07 * k, y + 0.13 * k, z - 0.27 * k, tl, 0.01); G.box('frame', 0.2 * k, 0.03, 0.5 * k, x + 0.04 * k, y - 0.115 * k, z - 0.2 * k, tl, 0.006); } }
   if (steil) { // steep belt: higher side walls and cleats keep the material from sliding back; hung on wall brackets
     for (const s of [-1, 1]) { G.box('paint', 0.03, 0.15, L, s * (a + 0.015), S.top + 0.07, 0, tl, 0.006); for (let i = 0; i <= n; i++) G.box('paint', 0.03, 0.17, 0.05, s * (a + 0.04), S.top + 0.06, -L / 2 + 0.06 + (L - 0.12) * i / n, tl, 0.006); }
-    const nc = Math.max(2, Math.round(L / 0.45)); for (let i = 0; i < nc; i++) { const z = -L / 2 + 0.2 + (L - 0.4) * i / (nc - 1); if (troughAt(z, L, free) < 0.7) continue; G.box('black', S.f + 0.04, 0.1, 0.025, 0, 0.045, z, tl, 0.006); for (const s of [-1, 1]) G.box('black', wing * 0.8, 0.08, 0.025, s * (f2 + w2) / 2, rise / 2 + 0.035, z, tl, 0.006, rotZ(s * 0.42)); }
+    const nc = real ? 0 : Math.max(2, Math.round(L / 0.45)); for (let i = 0; i < nc; i++)   /* (0.5.331: on a built one they run with the belt, bandgurt.js) */ { const z = -L / 2 + 0.2 + (L - 0.4) * i / (nc - 1); if (troughAt(z, L, free) < 0.7) continue; G.box('black', S.f + 0.04, 0.1, 0.025, 0, 0.045, z, tl, 0.006); for (const s of [-1, 1]) G.box('black', wing * 0.8, 0.08, 0.025, s * (f2 + w2) / 2, rise / 2 + 0.035, z, tl, 0.006, rotZ(s * 0.42)); }
     const nb = Math.max(2, Math.round(L / 2.5) + 1); for (let i = 0; i < nb; i++) { const z = -L / 2 + 0.3 + (L - 0.6) * i / (nb - 1); G.box('frame', 2 * o + 0.1, 0.07, 0.07, 0, S.bot - 0.03, z, tl, 0.01); for (const s of [-1, 1]) G.box('frame', 0.12, 0.02, 0.16, s * (o + 0.01), S.bot + 0.012, z, tl, 0.004); }
   }
   // legs from the real ground (opts.legs), braced when they are long; previews get simple short ones
@@ -239,7 +240,7 @@ export function makeRocks(scene, L, seed, J = {}, bars = false, gem = null) {
   // way of a lump: along the straight part, through the round bends this piece carries (s = metres along the belt)
   const ca = J.len ? J.len / L : 1, sa = (J.h || 0) / L, A0 = J.len && arcOf(J, 0, J.len, J.h || 0), A1 = J.len && arcOf(J, 1, J.len, J.h || 0), za = -L / 2 + (J.cIn || 0) / ca, zb = L / 2 - (J.cOut || 0) / ca, s0 = za - (A0 ? A0.len : 0), s1 = zb + (A1 ? A1.len : 0), W0 = s1 - s0, free = J.len ? freeEnds(J) : [false, false], falls = free[1] && !J.steil, W = W0 + (falls ? (J.lg > 2.5 ? DROP.high : DROP.ext) : 0), zd = L / 2 - END.R;
   const put = (i, s, x, y) => { let q = [x, y, s]; const A = s < za ? A0 : s > zb ? A1 : null; if (A) { const r = A.at(Math.max(0, Math.min(1, A === A0 ? (s - s0) / A.len : (s - zb) / A.len)))([x, y, 0]), d = r[1] - 0.5; q = [r[0], d * ca - r[2] * sa, r[2] * ca + d * sa]; } else if (falls && s > zd) { const d = dropAt(s - zd); q[1] -= d * ca; q[2] -= d * sa; } buf[i * 16 + 12] = q[0]; buf[i * 16 + 13] = q[1]; buf[i * 16 + 14] = q[2]; };
-  const S = beltSize(), n = bars ? Math.max(2, Math.round(W / BAR_GAP)) : Math.min(ROCKS.max, Math.max(12, Math.round(W * ROCKS.perMetre))), xs = new Float32Array(n), m = bars ? ingotMesh(scene, 'beltRockBars') : gem ? meshOf(scene, 'beltRockGems', crystal(gem)) : BABYLON.MeshBuilder.CreateIcoSphere('beltRock', { radius: 1, subdivisions: 1, flat: true }, scene), buf = new Float32Array(n * 16), col = new Float32Array(n * 4);
+  const S = beltSize(), n = bars ? Math.max(2, Math.round(W / BAR_GAP)) : Math.min(ROCKS.max, Math.max(12, Math.round(W * ROCKS.perMetre))), xs = new Float32Array(n), m = bars ? ingotMesh(scene, 'beltRockBars') : gem ? meshOf(scene, 'beltRockGems', crystal(gem)) : cutMesh(scene, 'beltRock', 1, 5), buf = new Float32Array(n * 16), col = new Float32Array(n * 4);
   const at0 = new Float32Array(n), top = new Float32Array(n), floor = new Float32Array(n), up = new Float32Array(n), half = (S.W - S.f) / 2;
   const rnd = (i, k) => { const v = Math.sin((i + 1) * 127.1 + k * 311.7 + seed * 5.3) * 43758.5; return v - Math.floor(v); }, q = new BABYLON.Quaternion(), mt = new BABYLON.Matrix(), V = (x, y, w) => new BABYLON.Vector3(x, y, w);
   // bars: one behind the other, a little askew; a fixed step through the places, so that fewer of them are spread too
