@@ -20,6 +20,8 @@ export function sweep(t) {
   const q = ((t % PATH.L) + PATH.L) % PATH.L; let i = 0; while (PATH.len[i + 1] < q) i++;
   const a = PATH.all[i], b = PATH.all[(i + 1) % PATH.all.length], l = PATH.len[i + 1] - PATH.len[i], k = l > 1e-9 ? (q - PATH.len[i]) / l : 0; return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
 }
+// speed of the head (m/s): brisk along a row, slow where it turns and bites into the next one
+export function paceAt(t) { const q = ((t % PATH.L) + PATH.L) % PATH.L; let i = 0; while (PATH.len[i + 1] < q) i++; const e = Math.min(1, Math.min(q - PATH.len[i], PATH.len[i + 1] - q) / 0.3); return 0.4 + 1.0 * e * e * (3 - 2 * e); }
 // how far the tracks stand above the machine's own level: mean floor under them (floors: heights over that level, null = none there)
 export function standOn(floors) { const l = floors.filter((v) => Number.isFinite(v) && v > -0.6 && v < 1); return l.length ? Math.max(0, Math.min(0.45, l.reduce((a, b) => a + b, 0) / l.length)) : 0; }
 // middle of the cutter head in the machine frame. lag, lift: how far the shown machine is behind / raised

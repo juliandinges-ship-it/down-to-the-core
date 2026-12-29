@@ -6,7 +6,8 @@ import { drawHead, handMat } from './hacke.js';
 import { collector as base } from './belt.js';
 import { FAM } from './srad.js';
 import { id, SIDE } from './becher.js';
-import { pbr, M, canvasTexture } from './materials.js';
+import { pbr, M } from './materials.js';
+import { usedTex, lay } from './gebraucht.js';
 import { addCaster } from './geo.js';
 import { MACHINE } from '../player/maschine.js';
 
@@ -15,33 +16,12 @@ const TAU = Math.PI * 2;
 const COL = { kGelb: ['tLack', '#b59a5c'], kDunkel: ['tLack', '#6d7176'], kRot: ['tLack', '#a06a56'],  tGelb: ['tLack', '#d99a18'], tBlau: ['tLack', '#2f6590'], tRot: ['tLack', '#9c2c1c'], tDunkel: ['tLack', '#33383e'], tOrange: ['tLack', '#d8661e'], tSchild: ['tLack', '#c9ccc8'],
   tStahl: ['tMetall', '#a2a8ae'], tHell: ['tMetall', '#d5dade'], tBlank: ['tMetall', '#737a82'], tBlauStahl: ['tMetall', '#56616f'], tGummi: ['tGummi', '#1d1f22'], tSchlitz: ['tGummi', '#0c0d0e'], tGrau: ['tGummi', '#3b3f44'], tGlut: ['tGlut', '#6b5048'] };
 for (const k in COL) FAM[k] = COL[k];
-// used look (0.5.326): one painted tile of 25 cm per material, laid on from the side the face looks to
-const rnd = (seed) => { let q = seed; return () => (q = (q * 16807) % 2147483647) / 2147483647; };
-function tile(kind) {
-  const N = 512, c = document.createElement('canvas'), g = c.getContext('2d'), R = rnd({ lack: 71, metall: 137, gummi: 211 }[kind]); c.width = c.height = N; g.fillStyle = kind === 'gummi' ? '#a9a59f' : '#f1efec'; g.fillRect(0, 0, N, N);
-  const wrap = (x, y, w, f) => { for (const ox of [0, -N, N]) for (const oy of [0, -N, N]) if (x + ox > -w && x + ox < N + w && y + oy > -w && y + oy < N + w) f(x + ox, y + oy); };
-  const blot = (n, col, a, r0, r1) => { for (let k = 0; k < n; k++) { const w = r0 + R() * (r1 - r0); wrap(R() * N, R() * N, w, (x, y) => { const G = g.createRadialGradient(x, y, 0, x, y, w); G.addColorStop(0, `rgba(${col},${a})`); G.addColorStop(1, `rgba(${col},0)`); g.fillStyle = G; g.fillRect(x - w, y - w, 2 * w, 2 * w); }); } };
-  const line = (n, col, l0, l1, w0) => { for (let k = 0; k < n; k++) { const l = l0 + R() * (l1 - l0), a = R() * TAU, W = w0 * (0.5 + R()), al = 0.25 + R() * 0.5; wrap(R() * N, R() * N, l, (x, y) => { g.strokeStyle = `rgba(${col},${al})`; g.lineWidth = W; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }); } };
-  if (kind === 'gummi') { blot(40, '230,214,190', 0.35, 20, 80); blot(30, '60,56,52', 0.35, 20, 60); line(60, '240,230,214', 6, 40, 1.2); return c; }
-  blot(26, '120,96,70', 0.34, 40, 120); blot(46, '88,66,46', 0.36, 10, 42); // dried soil and grease
-  if (kind === 'metall') { blot(34, '150,84,44', 0.42, 6, 34); line(190, '70,72,76', 14, 90, 0.9); line(120, '255,255,255', 10, 70, 0.9); return c; }
-  line(90, '60,56,52', 8, 60, 1.1); line(60, '255,255,250', 8, 50, 1);
-  for (let k = 0; k < 42; k++) { const w = 2 + R() * R() * 13; wrap(R() * N, R() * N, w * 2, (x, y) => { const q = rnd(k * 97 + 5); const P = Array.from({ length: 9 }, (_, i) => { const a = i / 9 * TAU, r = w * (0.5 + q() * 0.7); return [x + Math.cos(a) * r * 1.4, y + Math.sin(a) * r]; }); // chips down to the primer
-    for (const [o, col] of [[1.2, 'rgba(255,252,240,0.55)'], [0, 'rgba(74,70,66,0.92)']]) { g.fillStyle = col; g.beginPath(); P.forEach(([a, b], i) => g[i ? 'lineTo' : 'moveTo'](a - o, b - o)); g.closePath(); g.fill(); } }); }
-  return c;
-}
 const sets = {}; let owner = null;
 function toolMats(own = false) {
-  const sc = M().steel && M().steel.getScene ? M().steel.getScene() : null; if (owner !== sc) { delete sets.a; delete sets.b; delete sets.T; owner = sc; } const key = own ? 'b' : 'a'; if (sets[key]) return sets[key];
-  const T = sets.T ||= { lack: canvasTexture('tLackT', tile('lack')), metall: canvasTexture('tMetallT', tile('metall')), gummi: canvasTexture('tGummiT', tile('gummi')) }, n = own ? 'Vm' : '';
+  const sc = M().steel && M().steel.getScene ? M().steel.getScene() : null; if (owner !== sc) { delete sets.a; delete sets.b; owner = sc; } const key = own ? 'b' : 'a'; if (sets[key]) return sets[key];
+  const T = { lack: usedTex(sc, 'lack'), metall: usedTex(sc, 'metall'), gummi: usedTex(sc, 'gummi') }, n = own ? 'Vm' : '';
   const S = sets[key] = { tLack: pbr('tLack' + n, { tex: T.lack, metallic: 0.08, roughness: 0.56 }), tMetall: pbr('tMetall' + n, { tex: T.metall, metallic: 0.58, roughness: 0.5 }), tGummi: pbr('tGummi' + n, { tex: T.gummi, roughness: 0.9 }) };
   S.tGummi.albedoColor = new BABYLON.Color3(1.7, 1.65, 1.6); return S;
-}
-// texture coordinates from the position, seen from the side a face looks to (tile = 25 cm)
-function lay(g) { // one side for all corners of a face, otherwise the picture is twisted across it
-  const last = g.p.length / 3, starts = [...new Set(g.i.filter((_, k) => k % 3 === 0))].sort((a, b) => a - b);
-  starts.forEach((b, k) => { const e = starts[k + 1] ?? last, m = [0, 0, 0]; for (let i = b; i < e; i++) for (let j = 0; j < 3; j++) m[j] += g.n[i * 3 + j]; const [A, B, C] = m.map(Math.abs);
-    for (let i = b; i < e; i++) { const x = g.p[i * 3], y = g.p[i * 3 + 1], z = g.p[i * 3 + 2], [u, v] = A >= B && A >= C ? [z + 0.03, y] : C >= B ? [x + 0.11, y + 0.07] : [x + 0.17, z + 0.05]; g.u[i * 2] = u * 4; g.u[i * 2 + 1] = v * 4; } });
 }
 function kit() {
   const G = collector(), K = { G };

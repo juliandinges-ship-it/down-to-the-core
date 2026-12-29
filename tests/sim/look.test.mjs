@@ -52,7 +52,7 @@ check(W.wear(ghost, 'paint') === ghost && !ghost.dttcWear, 'durchsichtige Materi
 console.log('Lampenlicht auf dem Gras (0.5.104)');
 const TR = await import('../../src/world/terrain.js');
 const lampCode = TR.LampLightPlugin.prototype.getCustomCode.call({}, 'fragment');
-check(lampCode && /dttcL7/.test(lampCode.CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR) && /finalColor\.rgb \+= surfaceAlbedo/.test(lampCode.CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR), 'Gras bekommt das Licht der Grubenlampen (gleiche 8 Lampen wie der Boden)');
+check(lampCode && /dttcL7/.test(lampCode.CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR) && /vec3 dLit = surfaceAlbedo\.rgb \* dLamp.*finalColor\.rgb \+= dLit/.test(lampCode.CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR), 'Gras bekommt das Licht der Grubenlampen (gleiche 8 Lampen wie der Boden)');
 const ub = TR.LampLightPlugin.prototype.getUniforms.call({});
 check(ub.ubo.length === 8 && /uniform vec4 dttcL0;/.test(ub.fragment), 'Lampen-Uniforms deklariert');
 const got = [];

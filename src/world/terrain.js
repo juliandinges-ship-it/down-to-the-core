@@ -175,7 +175,7 @@ class TerrainPlugin extends BABYLON.MaterialPluginBase {
             dLamp += att * (0.25 + 0.75 * max(dot(normalW, dl / max(dd, 0.001)), 0.0));
             if (dGl > 0.01) dSpec += att * pow(max(dot(normalW, normalize(dl / max(dd, 0.001) + dV)), 0.0), 42.0);
           }
-          finalColor.rgb += surfaceAlbedo.rgb * dLamp * vec3(2.4, 1.85, 1.25);
+          vec3 dLit = surfaceAlbedo.rgb * dLamp * vec3(2.4, 1.85, 1.25); finalColor.rgb += dLit / (1.0 + 2.4 * max(0.0, max(dLit.r, max(dLit.g, dLit.b)) - 0.4)); // (0.5.327: pale rock close to a lamp no longer burns out, soil stays as it was)
           ${rich ? `if (dttcAir.x > 0.01) { // glow of the lamps in the dusty air (light scattered along the line of sight)
             vec3 rd = vPositionW - vEyePosition.xyz; float D = length(rd); rd /= D; float gl = 0.0;
             for (int i = 0; i < 8; i++) { vec3 ro = vEyePosition.xyz - dLs[i].xyz; float t0 = -dot(ro, rd), h = sqrt(max(dot(ro, ro) - t0 * t0, 0.0) + 0.02); gl += (atan((D - t0) / h) + atan(t0 / h)) / h * max(0.0, 1.0 - h / dLs[i].w) * step(0.01, dLs[i].w); }
@@ -199,7 +199,7 @@ const LAMP_GLSL = `
             float att = max(0.0, 1.0 - dd / dLs[i].w); att *= att;
             dLamp += att * (0.25 + 0.75 * max(dot(normalW, dl / max(dd, 0.001)), 0.0));
           }
-          finalColor.rgb += surfaceAlbedo.rgb * dLamp * vec3(2.4, 1.85, 1.25);`;
+          vec3 dLit = surfaceAlbedo.rgb * dLamp * vec3(2.4, 1.85, 1.25); finalColor.rgb += dLit / (1.0 + 2.4 * max(0.0, max(dLit.r, max(dLit.g, dLit.b)) - 0.4)); // (0.5.327: pale rock close to a lamp no longer burns out, soil stays as it was)`;
 export class LampLightPlugin extends BABYLON.MaterialPluginBase {
   constructor(material, source) {
     super(material, 'DttcLampLight', 210, { DTTC_LAMPLIGHT: false });

@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.327 – Tunnelbagger mit Doppeltrommel
+- **Neuer Fräskopf:** zwei Trommeln links und rechts am Arm mit aufgeschweißten Spiralen, Meißeln mit Hartmetallspitzen und Wasserdüsen. Sie rollen von oben nach unten über die Wand.
+- **Maschine:** Klappen mit Griffen, Geländer, Hydraulikschläuche, Werkzeugkasten, Feuerlöscher, Motor mit Kühlrippen am Arm. Gelber statt oranger Lack mit Kratzern und Schmutz, schlammiges Fahrwerk.
+- **Bewegung:** Der Kopf fährt die Wand Reihe für Reihe ab, bremst an den Rändern und zittert beim Schneiden, der Rumpf lehnt sich dagegen. Mehr Brocken und Staub. Tempo, Ertrag, Preis und Stollengröße sind unverändert.
+- **Behoben:** Helles Gestein nahe an Lampen und Scheinwerfern war grell überstrahlt.
+
 ### 0.5.326 – Elektrowerkzeuge mit eigener Bewegung
 - Alle sieben Elektrowerkzeuge sehen gebraucht aus: Kratzer und Abplatzer im Lack, blanke Kanten, Rost und Erde am Metall, Typenschilder.
 - **Presslufthammer** schlägt sich hinein und hebelt ein Stück heraus. **Bohrer** schrauben sich in den Boden und reißen beim Anlaufen an den Armen, der Industriebohrer läuft schwer an. **Sauger** schwenken über den Haufen, der Schlauch pulsiert.
