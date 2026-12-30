@@ -1,6 +1,6 @@
 // 0.5.316: small stones in the soil (Julian): digging leaves them lying, each with its own weight. Picked up by hand into bucket or
 // barrow they are plain fieldstone, sold by the kilo – how many pieces it were does not matter. Pure logic.
-export const STONES = { mat: 'feldstein', sizes: [[0.1, 0.24], [0.25, 0.34], [0.5, 0.22], [0.8, 0.14], [1.2, 0.06]], base: 0.05, share: 0.1, most: 0.6, deep: 0.5, more: 1.6, max: 250, reach: 0.75 };
+export const STONES = { mat: 'feldstein', sizes: [[0.1, 0.24], [0.25, 0.34], [0.5, 0.22], [0.8, 0.14], [1.2, 0.06]], base: 0.05, share: 0.1, most: 0.6, deep: 0.5, more: 1.6, max: 250, reach: 1.1 };
 const r3 = (v) => Math.round(v * 1000) / 1000;
 const MEAN = STONES.sizes.reduce((q, [kg, w]) => q + kg * w, 0);
 // what one strike in soil sets free: about a tenth of the weight dug, never a whole hail of stones
@@ -28,6 +28,16 @@ export function settleStones(s, floorY, x, y, z, R) {
 }
 // those around a point, nearest first
 export const stonesAt = (s, x, y, z, r = STONES.reach) => (s.stones || []).map((q) => [Math.hypot(q.x - x, q.y - y, q.z - z), q]).filter((e) => e[0] <= r).sort((a, b) => a[0] - b[0]).map((e) => e[1]);
+// spread over several stores (the buckets you carry, 0.5.333): what does not fit into the first goes into the next → [{ store, got }]
+export function spread(list, stores) {
+  const out = []; let rest = list;
+  for (const T of stores) {
+    if (!rest.length) break;
+    const have = Object.values(T.load).reduce((a, b) => a + b, 0), got = fitting(rest, T.cap - have, have < 0.001 && T.cap >= 1);
+    if (got.length) { out.push({ store: T, got }); rest = rest.filter((q) => !got.includes(q)); }
+  }
+  return out;
+}
 // which of them fit: whole stones only; into something empty the first one always goes
 export function fitting(list, free, empty) {
   const out = []; let left = free;

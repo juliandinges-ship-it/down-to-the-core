@@ -373,7 +373,7 @@ export class Builder {
     this.note = ''; let lad = null;
     if (it.id === 'leiter') { const q = this.ladderExtend(count, px, py, pz, aim); if (q) return q; if (aim) { lad = this.ladderSpot(aim, camYaw, px, py, pz, count); aim = lad.aim; } }
     if (!aim) { if (this.ghost) this.ghost.setEnabled(false); this.hidePool(); return; }
-    if (ROUTE.has(it.id)) return this.updateRoute(it, aim, camYaw, px, py, pz);
+    if (ROUTE.has(it.id)) return this.updateRoute(it, aim, camYaw, px, py, pz, count);
     let h = 0;
     const crane = it.id === 'eimerzug' || it.id === 'elektrokran', el = it.id === 'elektrokran';
     let yaw = lad ? lad.yaw : crane ? camYaw - Math.PI / 2 + this.rot : camYaw + this.rot;
@@ -794,7 +794,7 @@ export class Builder {
     const fin = pointAt(last, pieceLen(last));
     return { pieces, len: total, end: { x: fin.x, y: fin.y, z: fin.z, out: fin.yaw }, ...(J ? { dock: 'gleis' } : {}) };
   }
-  updateRoute(it, aim, camYaw, px, py, pz) {
+  updateRoute(it, aim, camYaw, px, py, pz, count = 1) {
     if (this.ghost) this.ghost.setEnabled(false);
     const s = this.game.s;
     if (!this.route) {
@@ -805,7 +805,7 @@ export class Builder {
       const first = it.id === 'gleis' ? { t: 'gleis', x: S.x, y: S.y, z: S.z, yaw: S.fixed ? S.out : camYaw, h: 0, len: 1 } : { t: 'band', x: S.x + Math.sin(camYaw) * (S.rev ? -0.5 : 0.5), y: S.y, z: S.z + Math.cos(camYaw) * (S.rev ? -0.5 : 0.5), yaw: camYaw, h: 0, len: 1 };
       const rails = it.id !== 'gleis' && !S.fixed && onRails({ ...first, len: 0.3, x: S.x, z: S.z }, s.placed);
       const clash = this.clashOf({ ...first, len: 0.3, x: S.x, z: S.z });
-      this.valid = reach && own && !rails && !clash; this.reason = !own ? 'buildArea' : !reach ? 'tooFar' : rails ? 'onRails' : clash;
+      this.reason = count <= 0 && this.noWhy ? this.noWhy : !own ? 'buildArea' : !reach ? 'tooFar' : rails ? 'onRails' : clash || ''; this.valid = !this.reason;
       this.showPool([first], [this.valid]);
       this.routeDock = S.fixed ? (S.dock || 'gleis') : null; this.dockPt = S.fixed ? { x: S.x, y: S.y, z: S.z } : null;
       this.target = { routeStart: S };
@@ -833,7 +833,7 @@ export class Builder {
     this.valid = !why; this.reason = why;
     this.routeLen = metres; this.routeCost = cost; this.routeCount = plan.pieces.length;
     this.routeSlope = plan.slope || 0; this.routeDock = plan.dock || null;
-    this.showPool(plan.pieces, ok);
+    this.showPool(plan.pieces, cost > s.money ? ok.map(() => false) : ok); // not enough money: all of it red, not just green up to the message (0.5.333)
     this.target = {
       route: plan.pieces.map((p) => ({ item: p.t, x: p.x, y: p.y, z: p.z, yaw: p.yaw, h: p.h || 0, len: p.len, ...(p.t === 'gleis_kurve' ? { r: p.r, a: p.a } : {}), ...(p.t === 'band' && p.lg ? { lg: p.lg } : {}) })).map((q, i) => (plan.pieces[i].steil ? { ...q, item: 'steilband' } : q)),
       end: plan.end, dock: plan.dock || null,

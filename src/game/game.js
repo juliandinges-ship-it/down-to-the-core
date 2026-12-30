@@ -5,7 +5,7 @@ import { kranFoot, kranCap } from './kran.js';
 import { boreBlock, roomBlock, clearWay } from './stand.js';
 import { linkOk } from './netz.js';
 import { cableAt } from './kabel.js';
-import { STONES, stonesOf, dropStones, settleStones, stonesAt, fitting } from './steine.js';
+import { STONES, stonesOf, dropStones, settleStones, stonesAt, spread } from './steine.js';
 import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, beltMetres, skillPrice, skillMax, skillWorth, TOOL_UP, toolUpPrice, LOOSE, toolScoops, looseFactor } from '../data/catalog.js';
 import { LAYOUT } from '../world/generator.js';
 import { syncSlots, firstSlots, slotOfTool, slotOfCont, freeSlot, familyOf, isBucket, SLOTS } from './inventar.js';
@@ -259,6 +259,15 @@ export class Game {
   payFor(it, units) { const e = Math.round(itemPrice(this.s, it) * units * 100) / 100; if (it.needs) this.takeNeeds(it.needs); this.s.money = Math.round((this.s.money - e) * 100) / 100; return e; }
   // where a picked up stone goes: like the soil you dig, and also into the barrow you are holding
   stoneTarget(px, py, pz) { const h = this.held(); return this.isBarrow(h) ? { c: h, cap: this.capOf(h), load: h.load } : this.digTarget(px, py, pz); }
+  // … and with several buckets on you, all of them in turn, the one in your hand first (0.5.333)
+  stoneStores(px, py, pz) {
+    const s = this.s, h = this.held(), at = isBucket(h) && !this.isSack(h) && s.slots ? slotOfCont(s, h.uid) : -1, out = [this.stoneTarget(px, py, pz)];
+    if (at >= 0) for (let k = 1; k < SLOTS; k++) {
+      const q = s.slots[(at + k) % SLOTS], c = q && q.c !== undefined ? s.conts.find((x) => x.uid === q.c) : null;
+      if (c && c.where === 'belt' && isBucket(c)) out.push({ c, cap: this.capOf(c), load: c.load });
+    }
+    return out.filter((T) => T.load);
+  }
   digTarget(px, py, pz) {
     const h = this.held();
     if (h) return this.isBarrow(h) ? { blocked: 'barrowHands' } : this.isSack(h) ? { blocked: 'sackHands' } : { c: h, cap: this.capOf(h), load: h.load, name: CONTAINERS.find((x) => x.id === h.id).name };
@@ -1026,9 +1035,11 @@ export class Game {
       }
       case 'pickStones': {
         // everything lying around that spot, as far as it fits (0.5.316)
-        const list = stonesAt(s, cmd.x, cmd.y, cmd.z); if (!list.length) return this.fail('nothing'); this.turnBucket(true);
-        const tg = this.stoneTarget(cmd.px ?? cmd.x, cmd.py ?? cmd.y, cmd.pz ?? cmd.z), have = this.loadOf(tg.load), got = fitting(list, tg.cap - have, have < 0.001 && tg.cap >= 1); if (!got.length) return this.fail('full');
-        const kg = r3(got.reduce((q, p) => q + p.kg, 0)), M = STONES.mat; tg.load[M] = r3((tg.load[M] || 0) + kg); s.stones = s.stones.filter((q) => !got.includes(q)); this.stoneV = (this.stoneV || 0) + 1;
+        const list = stonesAt(s, cmd.x, cmd.y, cmd.z); if (!list.length) return this.fail('nothing');
+        const parts = spread(list, this.stoneStores(cmd.px ?? cmd.x, cmd.py ?? cmd.y, cmd.pz ?? cmd.z)), got = parts.flatMap((q) => q.got); if (!got.length) return this.fail('full');
+        const kgOfAll = (l) => r3(l.reduce((q, p) => q + p.kg, 0)), kg = kgOfAll(got), M = STONES.mat; for (const { store, got: g } of parts) store.load[M] = r3((store.load[M] || 0) + kgOfAll(g));
+        const last = parts[parts.length - 1].store.c, h = this.held(); if (h && last && last !== h && last.where === 'belt') { h.where = 'belt'; last.where = 'hand'; s.held = last.uid; } // the bucket that is being filled is the one in your hand
+        s.stones = s.stones.filter((q) => !got.includes(q)); this.stoneV = (this.stoneV || 0) + 1;
         s.stats.stoneKg = r3((s.stats.stoneKg || 0) + kg); if (!s.stats.found) s.stats.found = {}; if (!s.stats.found[M]) { s.stats.found[M] = 1; this.emit({ type: 'found', mat: M }); }
         this.goalCheck(); return { ok: true, kg, n: got.length, rest: list.length - got.length };
       }

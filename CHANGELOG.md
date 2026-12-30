@@ -27,6 +27,14 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.333 – Kleine Verbesserungen: Hinweise, Eimer, Bauvorschau
+- **Hinweise** sind rund ein Viertel größer: Infokarte rechts, Tastenhinweise, Meldungen, Tippkarten, Preiskarten im Laden. Auf kleinen Fenstern bleibt die Größe wie bisher.
+- **Steine aufheben** füllt jetzt alle Eimer nacheinander, mit einem Druck auf E. Bisher blieb es am fast vollen Eimer hängen.
+- **Größerer Abstand zum Aufheben:** Steine 1,1 m um den Zielpunkt (vorher 0,75 m), Eimer, Schubkarren und Säcke 2,6 m (vorher 2 m), Werkzeuge 2,4 m (vorher 1,8 m).
+- **Bauvorschau:** Reicht das Geld nicht, ist die ganze Strecke rot, auch bei Gleisen, Bändern und Steilbändern.
+- **Annahme:** Die gelb-grauen Streifen flackern an den Ecken nicht mehr, sie lagen dort doppelt.
+- **Bestzeiten-Tafel** steht rund 3 m weiter vorne neben dem Laden.
+
 ### 0.5.332 – Nichts hängt mehr in der Luft
 - **Förderbänder** stehen auf Stützen, die beim Graben bis 20 m mitwachsen (vorher 8 m). Ab 5 m sind es Gerüsttürme mit Querstreben. Tiefer als 20 m lässt sich unter einer Stütze nicht graben, das Spiel sagt warum. Bänder lassen sich jetzt auch über bis zu 20 m tiefe Gruben bauen.
 - **Steilbänder** haben jetzt ebenfalls Stützen bis zum Boden.

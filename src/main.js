@@ -64,13 +64,13 @@ import { THROUGH, zoneAt, canMove } from './game/bauregeln.js';
 import { ringScale } from './render/markierung.js';
 import { DEMAND } from './game/power.js';
 import { canRest, Rest } from './game/ruhe.js';
-import { stonesAt, fitting } from './game/steine.js';
+import { stonesAt, spread } from './game/steine.js';
 import { StoneViews } from './render/steine.js';
 import { makeStopWatch } from './game/meldung.js';
 import { TIPS } from './data/tips.js';
 import { ContainerViews, ToolViews, loadMat } from './game/containers.js';
 import { splitPrompt, applyZoom } from './ui/anzeige.js';
-import { SLOTS as PLACES, CHEST_REACH, slotView, wheelSlot } from './game/inventar.js';
+import { SLOTS as PLACES, CHEST_REACH, PICK_REACH, slotView, wheelSlot } from './game/inventar.js';
 import { coverCache, coverKey } from './world/bewuchs.js';
 import { HeapViews } from './render/haufen.js';
 import { palletNear, palletSpot, barsIn, PAL } from './game/palette.js';
@@ -847,9 +847,9 @@ async function buildGame(state) {
         if (game.held()) {
           // barrow: crouch and set it down first (drop happens when the animation ends)
           if (game.holdingBarrow() && rig.bucket && rig.bucket.barrow && !rig.skinned) { if (!rig.barrowAnim) { rig.barrowAnim = { mode: 'down', t: 0 }; sfx.click(); } }
-          else { const l = game.holdingBarrow() ? null : toolViews.nearest(ctrl.x, ctrl.y, ctrl.z, 1.8); if (l) takeLying(l); else { game.dispatch({ type: 'dropCont', ...frontSpot(game.holdingBarrow() ? 0.98 : 0.55) }); sfx.click(); } }
+          else { const l = game.holdingBarrow() ? null : toolViews.nearest(ctrl.x, ctrl.y, ctrl.z, PICK_REACH.tool); if (l) takeLying(l); else { game.dispatch({ type: 'dropCont', ...frontSpot(game.holdingBarrow() ? 0.98 : 0.55) }); sfx.click(); } }
         } else {
-          const c = contViews.nearest(ctrl.x, ctrl.y, ctrl.z, 2.0), l = toolViews.nearest(ctrl.x, ctrl.y, ctrl.z, 1.8);
+          const c = contViews.nearest(ctrl.x, ctrl.y, ctrl.z, PICK_REACH.cont), l = toolViews.nearest(ctrl.x, ctrl.y, ctrl.z, PICK_REACH.tool);
           if (l && (!c || l.d < Math.hypot(c.x - ctrl.x, c.z - ctrl.z))) takeLying(l);
           else if (!c) dropTool();   // nothing near: put down the tool in your hand
           else {
@@ -1179,8 +1179,8 @@ async function buildGame(state) {
       ui.wareCard({ name: inf.name, eff: inf.eff, status, cls });
     } else ui.wareCard(null);
     let nearPile = null;
-    for (const p of piles) if (Math.hypot(ctrl.x - p.x, ctrl.y - p.y, ctrl.z - p.z) < 2) nearPile = p;
-    const nearCont = contViews.nearest(ctrl.x, ctrl.y, ctrl.z, 2.0);
+    for (const p of piles) if (Math.hypot(ctrl.x - p.x, ctrl.y - p.y, ctrl.z - p.z) < PICK_REACH.cont) nearPile = p;
+    const nearCont = contViews.nearest(ctrl.x, ctrl.y, ctrl.z, PICK_REACH.cont);
     const contName = (c) => tn(CONTAINERS.find((x) => x.id === c.id).name);
     const pr = [];
     // lift: standing on a platform takes over E (and Q)
@@ -1387,7 +1387,7 @@ async function buildGame(state) {
     let stoneAct = null;
     if (playing && !builder.active && aim && !aim.heap && aim.dist < 3.2 && !near && !nearPile && !railV && !onLift && !ez) {
       const L = stonesAt(s, aim.x, aim.y, aim.z);
-      if (L.length) { const T = game.stoneTarget(ctrl.x, ctrl.y, ctrl.z), have = game.loadOf(T.load), got = fitting(L, T.cap - have, have < 0.001 && T.cap >= 1), kg = got.reduce((a, q) => a + q.kg, 0), n1 = (v) => v.toLocaleString(isDe() ? 'de-DE' : 'en-US', { maximumFractionDigits: 2 });
+      if (L.length) { const got = spread(L, game.stoneStores(ctrl.x, ctrl.y, ctrl.z)).flatMap((q) => q.got), kg = got.reduce((a, q) => a + q.kg, 0), n1 = (v) => v.toLocaleString(isDe() ? 'de-DE' : 'en-US', { maximumFractionDigits: 2 });
         if (got.length) { stoneAct = { x: aim.x, y: aim.y, z: aim.z }; pr.push([K('interact'), `${t('stonesTake')} (${got.length > 1 ? got.length + (isDe() ? ' Stück, ' : ' pieces, ') : ''}${n1(kg)} kg)`]); } else pr.push(['ℹ', t('stonesFull')]); }
     }
     if (nearCont && !stoneAct && !palAct && !palTake && dumpI < 0 && barsI < 0 && logiI < 0 && !railV && !onLift && !ez && !callLift && genI < 0 && tbmI < 0 && sradI < 0 && !nearPile && !near && !builder.active) {
@@ -1415,7 +1415,7 @@ async function buildGame(state) {
     else if (near && near.id === 'buyer') { const o = scaleOffer(game, scaleNear()); pr.push(o.kg > 0.001 ? [K('interact'), `${t('sellAll')} (${fmtKg(o.kg)} → ${eur(o.eur)})`] : ['ℹ', t('scaleEmpty')]); }
     else if (near) pr.push([near.id === 'bank' && !canRest(s.minute) ? 'ℹ' : K('interact'), near.id === 'shop' ? t('shopPc') : near.id === 'bank' ? (canRest(s.minute) ? (isDe() ? 'Bis 6 Uhr ausruhen' : 'Rest until 6 o’clock') : (isDe() ? 'Ausruhen geht von 22 bis 6 Uhr' : 'You can rest from 22 to 6 o’clock')) : near.id === 'zeiten' ? (isDe() ? 'Bestzeiten ansehen' : 'Look at the best times') : t('houseAction')]);
     const heldNow = game.held();
-    const nearTool = !game.holdingBarrow() && !builder.active ? toolViews.nearest(ctrl.x, ctrl.y, ctrl.z, 1.8) : null;
+    const nearTool = !game.holdingBarrow() && !builder.active ? toolViews.nearest(ctrl.x, ctrl.y, ctrl.z, PICK_REACH.tool) : null;
     if (heldNow && !nearTool) pr.push([K('container'), `${contName(heldNow)} ${t('putDownShort')}`]);
     else if (nearTool && (!nearCont || heldNow || nearTool.d < Math.hypot(nearCont.x - ctrl.x, nearCont.z - ctrl.z))) pr.push([K('container'), `${toolName(nearTool.id)} ${t('toolTake')}`]);
     else if (nearCont) pr.push([K('container'), `${contName(nearCont)} ${t('take').toLowerCase()}`, `${contName(nearCont)}: ${num1(game.loadOf(nearCont.load))} / ${game.capOf(nearCont).toFixed(0)} kg`]);

@@ -297,3 +297,12 @@ select, select option { background-color: #1b2128; color: #e6edf3; } select { co
 .warefacts td:nth-child(2) { font-weight: 700; } .warefacts .up { color: var(--ok); } .warefacts .down { color: var(--bad); }
 .scard.back { cursor: default; }
 .panel.shop:not(.cat) .shoptabs { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: minmax(0, 1fr); }
+
+/* 0.5.333: hints about a quarter larger; small windows keep the old sizes */
+@media (min-width: 1200px) and (min-height: 641px) {
+  #infocard { width: 310px; font-size: 16.5px; padding: 12px 17px; } #infocard b { font-size: 19px; }
+  #prompt { font-size: 17.5px; max-width: 560px; padding: 10px 17px; }
+  #target { font-size: 15.5px; } .toast, #stopline { font-size: 17px; }
+  #warecard { max-width: 440px; } #warecard .wn { font-size: 19px; } #warecard .we { font-size: 15px; } #warecard .wp { font-size: 16.5px; }
+  #tipcard { font-size: 16px; width: min(430px, calc(40vw / var(--ui))); } #tipcard .tt { font-size: 17.5px; } #tipcard .tf { font-size: 13.5px; }
+}

@@ -4,6 +4,7 @@
 import { TOOLS, CONTAINERS } from '../data/catalog.js';
 
 export const SLOTS = 5;
+export const PICK_REACH = { cont: 2.6, tool: 2.4 };   // m: buckets, barrows, sacks and things dropped / tools lying around (0.5.333; before 2.0 and 1.8)
 export const CHEST_REACH = 9;   // m around the shop door
 const isBarrow = (c) => { const q = CONTAINERS.find((x) => x.id === c.id) || {}; return !!(q.barrow || q.sack); }; // what never takes a place: wheelbarrows and sacks of coal (0.5.320)
 const toolOf = (id) => TOOLS.find((t) => t.id === id);
