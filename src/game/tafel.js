@@ -18,3 +18,9 @@ export function matList(L, most = 4) {
   const A = Object.entries(L || {}).filter(([, kg]) => kg > 0.004).sort((a, b) => b[1] - a[1]);
   return A.length <= most ? A : [...A.slice(0, most - 1), ['', A.slice(most - 1).reduce((n, q) => n + q[1], 0)]];
 }
+
+// the night order in one line (0.5.340)
+export function nightLine(N, de, name) {
+  const kg = N.kg.toLocaleString(de ? 'de-DE' : 'en-US'), what = N.mats ? name(N.mats[0]) : de ? 'Material (egal welches)' : 'of any material', x = N.x === 1.5 ? (de ? 'zum 1,5-fachen Preis' : 'at 1.5 times the price') : N.x === 3 ? (de ? 'zum dreifachen Preis' : 'at three times the price') : de ? 'zum doppelten Preis' : 'at twice the price';
+  return de ? `Liefere bis 6 Uhr ${kg} kg ${what} ${x}. Bonus ${N.bonus.toLocaleString('de-DE')} €.` : `Deliver ${kg} kg ${what} by 6 o’clock ${x}. Bonus ${N.bonus.toLocaleString('en-US')} €.`;
+}

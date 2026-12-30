@@ -27,6 +27,11 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.340 – Nachtaufträge
+- **Jeden Abend um 22 Uhr** meldet sich ein Kunde, der bis 6 Uhr etwas braucht. Jedes Kilo davon bringt sofort mehr Geld, die ganze Menge zusätzlich einen Bonus. Wer es nicht schafft, verliert nichts.
+- **Vier Arten:** Erde (300 kg, doppelter Preis), Steine (40 kg, mit Spitzhacke 80 kg, dreifacher Preis), Lehm (200 kg, doppelter Preis), Großlieferung (1.500 kg, egal welches Material, 1,5-facher Preis, erst mit Lore oder Band). Die Mengen wachsen mit der Mine.
+- Der Auftrag steht mit Fortschritt über den Zielen und in der Betriebsübersicht. Lieferungen über Lore und Förderband zählen mit, auch während du auf der Bank ausruhst.
+
 ### 0.5.339 – Vier Wege statt einer Zielliste
 - **Nach der Schubkarre sind vier Ziele gleichzeitig offen**, je eines auf den Wegen Schiene, Förderband, Strom und Tiefe. Die Reihenfolge bestimmst du.
 - **Neue Schritte:** 25 m Gleis, zweite Lore, 10.000 kg mit der Lore, Grubenlok, große Lore, Steilband oder Becherwerk, Strommasten, Solarmodul, Akku, Windrad, Erdwärme.

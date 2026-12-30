@@ -46,7 +46,7 @@ import { moveSite } from './game/umzug.js';
 import { Game, newState, normalizeState, prestigeState } from './game/game.js';
 import { shopFloors, nearShopFloor } from './world/laden.js';
 import { scaleFloors, nearScale, onScale } from './world/waage.js';
-import { boardData, boardKey, scaleOffer, matList } from './game/tafel.js';
+import { nightLine, boardData, boardKey, scaleOffer, matList } from './game/tafel.js';
 import { findLoose, looseLoad, takeLoose } from './world/lose.js';
 import { addSplit, addTime, dropTime, timesBoard, hms, diffText } from './game/zeit.js';
 import { loadBest, saveBest } from './core/bestzeiten.js';
@@ -457,6 +457,7 @@ async function buildGame(state) {
     }
     return `⚠ ${nameOf(p.t)} ${en ? 'stopped' : 'steht'}: ${why}${what}`;
   };
+  const nightText = (N) => nightLine(N, isDe(), (m) => tn(MATERIALS[m].name)); let nightAcc = 0, nightT = 0, nightW = 0;   // extra money of the night order, shown a moment after the last sale
   // “500 kg (400 kg Erde, 100 kg Feldstein)” (0.5.335)
   const matText = (L) => matList(L).map(([m, kg]) => `${fmtKg(kg)} ${m ? tn(MATERIALS[m].name) : isDe() ? 'Übriges' : 'other'}`).join(', '), soldText = (L, kg) => (matList(L).length > 1 ? `${fmtKg(kg)} (${matText(L)})` : matText(L) || fmtKg(kg));
   game.on((ev) => {
@@ -483,6 +484,9 @@ async function buildGame(state) {
     if (ev.type === 'tbm' && ev.head) ui.toast(t('tbmHead'), 'bad');
     if (ev.type === 'tbm' && ev.worn) ui.toast(settings.lang === 'en' ? 'Boring machine: head worn, it bores at half speed. Repair it with bars.' : 'Bohrmaschine: Bohrkopf abgenutzt, sie bohrt nur noch halb so schnell. Mit Barren reparieren.', 'bad');
     if (ev.type === 'split') { const df = addSplit(best, state, ev.d, ev.t); saveBest(best); if (ev.d >= 35 && !state.run.bad) { const en = settings.lang === 'en'; ui.toast(`⏱ ${ev.d.toLocaleString(en ? 'en-US' : 'de-DE')} m · ${hms(ev.t)}${df === null ? '' : ` · ${diffText(df)} ${en ? 'to your best time' : 'zur Bestzeit'}`}`, df !== null && df > 0 ? '' : 'good', 5000); } }
+    if (ev.type === 'night') { ui.toast(`🌙 ${t('nightJob')}: ${nightText(ev.job)}`, 'good', 9000); sfx.coins(); wantTip('nachtauftrag'); }
+    if (ev.type === 'nightPay') { nightAcc += ev.pay - (ev.finished ? ev.job.bonus : 0); nightT = 0; if (ev.finished) { ui.toast(`🌙 ${t('nightDone')} · +${eur(ev.job.bonus)}`, 'good', 7000); sfx.coins(); } }
+    if (ev.type === 'nightEnd' && ev.job.done < ev.job.kg) ui.toast(`🌙 ${t('nightOver')}: ${fmtKg(ev.job.done)} / ${fmtKg(ev.job.kg)}`, '', 6000);
     if (ev.type === 'big') { const en = settings.lang === 'en', key = K('inventory'); ui.toast(ev.what === 'late' ? (en ? 'The time for your big order is up' : 'Die Zeit für deinen Großauftrag ist um') : en ? `New big orders: choose one in the overview (${key})` : `Neue Großaufträge: Such dir in der Betriebsübersicht (${key}) einen aus`, ev.what === 'late' ? 'bad' : 'good', 6000); }
     if (ev.type === 'bigDone') { ui.toast(`${settings.lang === 'en' ? 'Big order fulfilled' : 'Großauftrag erfüllt'} · +${eur(ev.job.bonus)}`, 'good', 6000); sfx.coins(); }
     if (ev.type === 'mechMiss') ui.toast(`${settings.lang === 'en' ? 'Mechanic: missing on pallets and in silos' : 'Mechaniker: Auf Paletten und in Silos fehlen'} ${Object.keys(ev.miss).map((m) => `${fmtKg(ev.miss[m])} ${tn(MATERIALS[m].name)}`).join(', ')}`, 'bad', 6000);
@@ -1009,6 +1013,7 @@ async function buildGame(state) {
     if (!rig.barrowAnim) rig.root.rotation.y += dy * (camera.mode === 'fp' ? 1 : Math.min(1, dt * 22));
     // first person: slight head bob while walking
     camera.bob = camera.mode === 'fp' && ctrl.grounded ? -Math.abs(Math.cos(vmPhase)) * 0.035 * Math.min(1, hs / 4.2) : 0;
+    if (nightAcc > 0) { nightT += dt; nightW += dt; if (nightT > 1.2 || nightW > 15) { ui.toast(`🌙 ${t('nightJob')}: +${eur(nightAcc)}`, 'good', 3500); nightAcc = nightT = nightW = 0; } }
     autoSoldT += dt; if (autoSoldT > 15) { autoSoldT = 0; if (autoSoldAcc > 0.05) { const L = matText(autoSoldMats); ui.toast(`${t('autoSold')}: ${L ? L + ' → ' : ''}+${eur(autoSoldAcc)}`, 'good', 4500); sfx.coins(); autoSoldAcc = 0; autoSoldMats = {}; } }
     cableT -= dt; if (cableT <= 0) {
       cableT = 1; builder.updateCables();
@@ -1607,7 +1612,8 @@ async function buildGame(state) {
       { const off = logi.motors.lines.filter((l) => l.why === 'noPower' && l.kw > 0).length; ui.stopLines([...stopWatch.active(state.placed).map(stopText), ...(off ? [`⚠ ${off > 1 ? off + ' × ' : ''}${t('beltStopped')}`] : [])]); }
       ui.updateHUD({ name: s.name, money: s.money, minute: s.minute, day: s.day, depth, region: tn(regionAt(depth).name) + (lastHz && lastHz.inWater > 0 ? ` · ${t('water')}` : '') + (lastHz && lastHz.gasZone ? ` · ${t('air')} ${Math.round(lastHz.air * 100)} %` : '') + (lastHz && lastHz.hotZone ? ` · ${Math.round(lastHz.temp)} °C` : ''), tool, container: cont, carried, capacity: tgCap, stamina: s.stamina, maxStamina: game.maxStamina(), health: s.health, slots: s.slots.map((_, i) => slotView(s, i)), maxDepth: s.stats.maxDepth || 0 });
       { const L = settings.tutorial ? game.goals() : [], num = (v) => v.toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE'), pay = (g, long) => (g.reward ? ` · ${long ? t('reward') + ' ' : '+'}${num(g.reward)} €` : '');
-        ui.tutorial(!settings.tutorial ? null : L.length ? L.map(({ g, way, i, of }) => { const no = g.needs && g.needs(s); return { head: `${way ? tn(way.name) : t('goal')} ${i + 1}/${of}${pay(g, !way)}`, text: tn(g.text), note: no ? tn(no) : '', prog: g.prog && !no ? goalProg(g.prog(s)) : null }; }) : [{ head: '', text: t('goalsAllDone') }]);
+        const N = s.night && s.night.done < s.night.kg ? [{ night: true, head: `🌙 ${t('nightJob')} · ${t('until6')}`, text: nightText(s.night), prog: goalProg([s.night.done, s.night.kg, 'kg']) }] : [];
+        ui.tutorial(!settings.tutorial ? (N.length ? N : null) : N.concat(L.length ? L.map(({ g, way, i, of }) => { const no = g.needs && g.needs(s); return { head: `${way ? tn(way.name) : t('goal')} ${i + 1}/${of}${pay(g, !way)}`, text: tn(g.text), note: no ? tn(no) : '', prog: g.prog && !no ? goalProg(g.prog(s)) : null }; }) : [{ head: '', text: t('goalsAllDone') }]));
         shopNote(); }
     }
     if (B.halle) B.halle.update(dt, game, ctrl.x, ctrl.z, settings.lang);

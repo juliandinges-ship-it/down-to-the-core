@@ -7,7 +7,7 @@ import { WERT, FINDS, RARITY } from '../data/fundstuecke.js';
 import { ACHIEVEMENTS, ACH_SORTED, CATS, TIERS } from '../data/achievements.js';
 import { VERSION } from '../version.js';
 import { wareFacts } from './steckbrief.js';
-import { matList } from '../game/tafel.js';
+import { matList, nightLine } from '../game/tafel.js';
 import { resaleTool, resaleCont, itemPrice, rises, ownedCount, RISE, boreDepth, nextHead, COAL_SACK, afterOk, TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, BUILD_GROUPS, START, WAYS, isUpgradeGear, skillPrice, skillMax, skillLabel, skillDesc, TOOL_UP, toolUpPrice, PERKS, PRESTIGE_DEPTH, REGIONS, CORE_DEPTH, coreProgress } from '../data/catalog.js';
 import { sradSpec, sradRate, SR, planOf, pitDepth } from '../game/srad.js';
 import { prestigeDraft, buyPerk, tbmUnlocked } from '../game/game.js';
@@ -199,8 +199,8 @@ export class UI {
   // the open goals (0.5.339): one box each. list: [{ head, text, prog, note }] or null
   tutorial(list) {
     const e = $('#tutorial', this.hud); e.classList.toggle('hidden', !list || !list.length); const k = list ? JSON.stringify(list.map((q) => [q.head, q.text, q.note, q.prog && q.prog.text])) : ''; if (!k || this.goalKey === k) return; this.goalKey = k;
-    e.textContent = ''; e.classList.toggle('ways', list.length > 1);
-    for (const q of list) { const d = h('div', 'goal'); if (q.head) d.appendChild(h('b', 'ghead', q.head)); d.appendChild(h('span', '', q.text)); if (q.note) d.appendChild(h('div', 'gnote', q.note));
+    e.textContent = ''; e.classList.toggle('ways', list.length > 1); e.classList.toggle('tight', list.length > 4);
+    for (const q of list) { const d = h('div', 'goal' + (q.night ? ' night' : '')); if (q.head) d.appendChild(h('b', 'ghead', q.head)); d.appendChild(h('span', '', q.text)); if (q.note) d.appendChild(h('div', 'gnote', q.note));
       if (q.prog) { const p = h('div', 'gprog', q.prog.text), b = h('div', 'gbar'), i = h('i'); i.style.width = Math.round(q.prog.part * 100) + '%'; b.appendChild(i); d.append(p, b); } e.appendChild(d); }
   }
   fps(v, show) { const e = $('#fps', this.hud); e.classList.toggle('hidden', !show); if (show) e.textContent = v; }
@@ -546,8 +546,9 @@ export class UI {
   // trader orders (shown in the overview and at the buyer)
   ordersHtml(game) {
     const de = getLang() === 'de', s = game.s;
-    if (!s.orders.length) return `<p class="empty">${de ? (s.day < 2 ? 'Ab Tag 2 bieten die Händler jeden Morgen neue Aufträge an.' : 'Gerade keine Aufträge – morgen früh gibt es neue.') : (s.day < 2 ? 'From day 2 the traders offer new orders every morning.' : 'No orders right now – new ones tomorrow morning.')}</p>`;
-    return `<div class="orders">${s.orders.map((o) => {
+    const N = s.night, night = N ? `<div class="order"><div class="ico">🌙</div><div class="info"><div class="nm">${de ? 'Nachtauftrag' : 'Night order'}</div><div class="pbar"><i style="width:${Math.round(N.done / N.kg * 100)}%"></i></div><div class="st">${fmtKgUi(N.done)} / ${fmtKgUi(N.kg)} · ${nightLine(N, de, (m) => tn(MATERIALS[m].name))}</div></div></div>` : '';
+    if (!s.orders.length) return night ? `<div class="orders">${night}</div>` : `<p class="empty">${de ? (s.day < 2 ? 'Ab Tag 2 bieten die Händler jeden Morgen neue Aufträge an.' : 'Gerade keine Aufträge – morgen früh gibt es neue.') : (s.day < 2 ? 'From day 2 the traders offer new orders every morning.' : 'No orders right now – new ones tomorrow morning.')}</p>`;
+    return `<div class="orders">${night}${s.orders.map((o) => {
       const left = o.until - s.day, pct = Math.round(o.done / o.kg * 100);
       return `<div class="order"><div class="ico">${icon(o.mat)}</div><div class="info"><div class="nm">${fmtKgUi(o.kg)} ${tn(MATERIALS[o.mat].name)} <span class="lvl">${left <= 0 ? (de ? 'heute letzter Tag' : 'last day today') : (de ? `noch ${left} Tag${left > 1 ? 'e' : ''}` : `${left} day${left > 1 ? 's' : ''} left`)}</span></div>
         <div class="pbar"><i style="width:${pct}%"></i></div><div class="st">${fmtKgUi(o.done)} / ${fmtKgUi(o.kg)} · ${de ? 'Bonus' : 'bonus'} <b>${eur(o.reward)}</b> ${de ? 'zusätzlich zum Verkaufspreis' : 'on top of the sale price'}</div></div></div>`;

@@ -12,6 +12,7 @@ import { syncSlots, firstSlots, slotOfTool, slotOfCont, freeSlot, familyOf, isBu
 import { STAGES, UNLOCK_DEPTH, barsLeft, stageStops, firstBore, WEAR, wearIn, headLeft, canFix, fixLeft, repair, NICKEL, nickelLeft, nickelTo } from './ausbau.js';
 import { newRun, firstRun, runTick } from './zeit.js';
 import { bigTick, takeBig, dropBig, bigSale } from './gross.js';
+import { NIGHT, startNight, nightSale, endNight } from './nachtauftrag.js';
 import { MECH, mechTick, mechPay, siloHas, takeOut } from './mechaniker.js';
 import { PAL, stackBars, takeBars, palletsAt, inPallets } from './palette.js';
 import { resaleTool, resaleCont, PERKS, shardsFor, afterOk, boreDepth, COAL_SACK, itemPrice, refundOf, rises } from '../data/catalog.js';
@@ -54,7 +55,7 @@ export function newState(seed, name) {
     skills: { kraft: 0, ausdauer: 0, tragkraft: 0, laufen: 0, handel: 0, grabtempo: 0, zaehigkeit: 0, erzgespuer: 0, technik: 0, geologe: 0 },
     carry: {}, stamina: 100, health: 100,
     digs: [], shafts: [], stats: { dugKg: 0, soldKg: 0, earned: 0, maxDepth: 0, beltPit: 0, beltKg: 0 },
-    beltPw: 1, goal: 0, goalDone: [], goalVer: 12, bore: { stage: 0, stock: {} }, big: { offers: [], job: null, next: 0, done: 0 }, mech: 0, run: newRun(), earnDays: [], earnBase: null, soldDays: [], soldBase: null, matNow: {}, matDays: [], goalDone: [], heads: 1,
+    beltPw: 1, goal: 0, goalDone: [], goalVer: 12, night: null, nights: 0, nightLast: '', bore: { stage: 0, stock: {} }, big: { offers: [], job: null, next: 0, done: 0 }, mech: 0, run: newRun(), earnDays: [], earnBase: null, soldDays: [], soldBase: null, matNow: {}, matDays: [], goalDone: [], heads: 1,
     pos: null, yaw: 0, created: Date.now(),
     meta: { shards: 0, runs: 1, perks: {}, best: { depth: 0, earned: 0 }, ach: {}, finds: {}, wert: {} },   // survives a restart with bonus
     bays: {}, bayMats: [...BAY_START], orders: [], orderDay: 0, nextOrder: 1, known: {},   // known: building pieces ever owned
@@ -692,6 +693,7 @@ export class Game {
   recordSale(m, kg, euro, auto) {
     bayAdd(this.s, m, kg); if (auto) { this.pitT = this.clock || 0; this.pitMat = m; } // heaps in the buyer's hall
     { const N = this.s.matNow || (this.s.matNow = {}); N[m] = r3((N[m] || 0) + kg); } // sold today, per material (size of orders, 0.5.288)
+    { const N = this.s.night, q = nightSale(this.s, m, kg, euro); if (q) { this.s.money = Math.round((this.s.money + q.pay) * 100) / 100; this.s.stats.earned = Math.round((this.s.stats.earned + q.pay) * 100) / 100; this.emit({ type: 'nightPay', pay: q.pay, finished: q.finished, job: N }); } }
     const J = bigSale(this.s, m, kg);
     if (J) { this.s.money = Math.round((this.s.money + J.bonus) * 100) / 100; this.s.stats.earned = Math.round((this.s.stats.earned + J.bonus) * 100) / 100; this.emit({ type: 'bigDone', job: J }); }
     if (!this.sales) this.sales = [];
@@ -754,6 +756,8 @@ export class Game {
     const s = this.s;
     const before = s.minute;
     s.minute += dt * DAY_MINUTES / REAL_SECONDS_PER_DAY;
+    if (before < NIGHT.from && s.minute >= NIGHT.from) { endNight(s); const N = startNight(s, (m) => this.sellPrice(m)); if (N) this.emit({ type: 'night', job: N }); }
+    if (before < NIGHT.to && s.minute >= NIGHT.to && s.night) this.emit({ type: 'nightEnd', job: endNight(s) });
     if (before < OPEN_TO - 60 && s.minute >= OPEN_TO - 60) this.emit({ type: 'closingSoon' }); // one in-game hour before the shop shuts
     if (s.minute >= DAY_MINUTES) { s.minute -= DAY_MINUTES; s.day++; bayNight(s); this.dayEnd(); this.emit({ type: 'newDay', day: s.day }); }
     this.clock = (this.clock || 0) + dt; runTick(s, dt, (e) => this.emit(e));

@@ -26,6 +26,7 @@ button { font-family: var(--font); }
 .cp-bar b { position: absolute; top: 0; bottom: 0; width: 1px; background: #fff4; }
 #tutorial .gprog { margin-top: 6px; font-weight: 600; } #tutorial .gbar { height: 5px; margin-top: 4px; border-radius: 3px; background: #ffffff22; overflow: hidden; } #tutorial .gbar i { display: block; height: 100%; background: var(--acc); }
 #tutorial .ghead { display: block; color: var(--acc); font-size: 12px; margin-bottom: 2px; }
+#tutorial .night .ghead { color: #a9c4ff; } #tutorial .night .gbar i { background: #8fb0ff; } #tutorial.tight .goal:not(.night) .gprog, #tutorial.tight .goal:not(.night) .gbar { display: none; }
 #tutorial .goal + .goal { margin-top: 7px; padding-top: 7px; border-top: 1px solid #ffffff1c; } #tutorial .gnote { color: var(--acc2); font-size: 12px; margin-top: 2px; }
 #tutorial.ways { font-size: 12.5px; line-height: 1.32; padding: 8px 12px; } #tutorial.ways .gprog { margin-top: 2px; font-size: 12px; } #tutorial.ways .gbar { height: 4px; margin-top: 2px; }
 .way { margin: 6px 0 10px; } .way .steps { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; } .way .steps span { font-size: 12.5px; padding: 2px 8px; border-radius: 10px; background: #ffffff10; color: var(--mut); } .way .steps .ok { color: #9fd6a0; } .way .steps .now { color: var(--txt); background: #e8a13c33; outline: 1px solid var(--acc); }
