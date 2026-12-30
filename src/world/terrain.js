@@ -16,6 +16,7 @@ const TRI_COMMON = `
 `;
 import { LAND } from './landschaft.js';
 import { SOIL_DEF, soilCode } from './erdschichten.js';
+import { HOST_LIFT } from './gestein.js';
 const V3S = (a) => `vec3(${a.map((v) => v.toFixed(3)).join()})`;
 export const LAYER_SCALE = { grass: 0.36, soil: 0.45, rock: 0.32, clay: 0.42 };
 let pendingRich = false; // (Babylon may ask for the code inside super(), before this.rich exists)
@@ -110,8 +111,8 @@ class TerrainPlugin extends BABYLON.MaterialPluginBase {
           float dMacro = dttcTri(dttcSoil, vPositionW * 0.017, dTw, 0.017).g;
           dC *= 0.82 + dMacro * 0.5;
           // next to plain soil (all 0) the host colour fades out: keep its brightness and blend instead of running into black (0.5.279)
-          float hs = vDA.r + vDA.g + vDA.b, hc = smoothstep(0.02, 0.8, hs); float so = clamp((dW.g - 0.35) / 0.65, 0.0, 0.88); vec3 host = vDA.rgb * max(1.0 / (1.0 - so), 0.8 / max(0.02, hs)); // (so = share of plain soil here, from the soil weight alone: 1 in soil, 0.35 and less in everything else, without it a dark seam ran round every rock, 0.5.319)
-          dgRock = step(0.02, hs);
+          float hs = vDA.r + vDA.g + vDA.b, hc = smoothstep(0.02, 0.8, hs); float so = clamp((dW.g - 0.35) / 0.65, 0.0, 0.88); vec3 host = vDA.rgb * ${HOST_LIFT}; // (so = share of plain soil here, from the soil weight alone: 1 in soil, 0.35 and less in everything else, without it a dark seam ran round every rock, 0.5.319)
+          dgRock = max(step(0.02, hs), step(0.02, vDB.a));
           if (dgRock > 0.5) {
             float ml = (dW.g * 0.342 + dW.b * 0.431 + dW.a * 0.580) / max(0.001, dW.g + dW.b + dW.a), lu = dot(dC, vec3(0.299, 0.587, 0.114));
             vec3 q1 = dttcTri(dttcRock, vPositionW * 0.9, dTw, 0.9), q2 = ${rich ? 'dttcTri(dttcClay, vPositionW * vec3(0.05, 0.5, 0.05), dTw, 0.5)' : 'vec3(0.580)'}, q3 = dttcTri(dttcRock, vPositionW * 0.13 + 0.37, dTw, 0.13);
@@ -124,7 +125,7 @@ class TerrainPlugin extends BABYLON.MaterialPluginBase {
               float n = 0.55 * dgN + 0.45 * big;
               vec3 q4 = ${rich ? 'dttcTri(dttcRock, vPositionW * 2.3 + 0.61, dTw, 2.3)' : 'q1'}, q5 = dttcTri(dttcClay, vPositionW * vec3(0.55, 1.5, 0.55), dTw, 1.5);
               float gr = dot(q4, vec3(0.333)) / 0.431, sv = dot(q5, vec3(0.333)) / 0.580; // grains, and seams along the layers
-              dgOre = smoothstep(0.45, 0.57, min(vDB.a, 0.8) - 0.1 + (n - 1.0) * 0.4 + (gr - 1.0) * 0.42 + (sv - 1.0) * 0.75); dgKind = max(0.0, vDA.a) / max(0.05, vDB.a); dgCol = vDB.rgb / vDB.a;
+              dgOre = smoothstep(0.45, 0.57, min(vDB.a, 0.8) - 0.1 + (n - 1.0) * 0.4 + (gr - 1.0) * 0.42 + (sv - 1.0) * 0.75); dgKind = vDA.a < 0.0 ? 0.5 : vDA.a / max(0.05, vDB.a); dgCol = vDB.rgb / vDB.a;
               dC = mix(dC, dgCol * (0.35 + 0.65 * clamp(gr * 0.6 + dgN * 0.4, 0.3, 1.9)), dgOre * 0.92);
               dC *= 1.0 - 0.35 * smoothstep(0.0, 0.5, dgOre) * (1.0 - dgOre);
             }

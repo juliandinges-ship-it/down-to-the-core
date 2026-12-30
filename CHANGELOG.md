@@ -27,6 +27,9 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.344 – Kein grelles Weiß mehr rund um Raseneisenerz
+- **Behoben:** In rund 4 bis 10 m Tiefe leuchtete die Erde rund um Raseneisenerz grell weiß, mit eckigem Rand. Der Bodenshader hellte sie dort bis zum Achtfachen auf. Jetzt laufen die Erdschichten rund um das Erz normal weiter.
+
 ### 0.5.343 – Gleise mit Steigung, Stützen und Weichen
 - **Gleise über Gruben und in die Tiefe (A68):** Fehlt der Boden darunter, baut das Spiel von selbst eine Brücke aus Stahl mit Stützen und einem Holzsteg zum Laufen. Klickst du auf den Grubenboden, führt das Gleis als Rampe hinunter. Mit dem Mausrad setzt du das Ziel höher (bis 12 m).
 - Höchstens 22 % Steigung. Ist es zu steil, steht dabei, wie viele Meter fehlen. Die Bauleiste zeigt Steigung und Höhe der Stützen.
