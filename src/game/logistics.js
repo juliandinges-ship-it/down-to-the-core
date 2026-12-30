@@ -139,7 +139,7 @@ export function crush(load) {
 // sell a load at the full price (no fee) – only the Annahme does this; returns the sold kg
 export function autoSell(game, load) {
   const s = game.s;
-  let total = 0, kg = 0;
+  let total = 0, kg = 0; const mats = { ...load };
   for (const m in load) {
     const e = load[m] * game.sellPrice(m); total += e; kg += load[m];
     if (m === 'kernmetall') s.stats.coreSold = r3((s.stats.coreSold || 0) + load[m]);
@@ -150,7 +150,7 @@ export function autoSell(game, load) {
   total = Math.round(total * 100) / 100;
   s.money = Math.round((s.money + total) * 100) / 100;
   s.stats.soldKg = r3(s.stats.soldKg + kg); s.stats.earned = Math.round((s.stats.earned + total) * 100) / 100;
-  game.emit({ type: 'autoSold', total, kg });
+  game.emit({ type: 'autoSold', total, kg, mats });
   return kg;
 }
 

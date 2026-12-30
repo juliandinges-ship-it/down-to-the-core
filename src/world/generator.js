@@ -95,19 +95,24 @@ export function makeGenerator(seed) {
   // Region borders wobble by a few metres so they are not perfectly flat.
   const vein = (x, y, z, f, o, thr) => N.n3(x * f + o, y * f - o * 0.7, z * f + o * 1.3) > thr;
   const thin = (dd) => Math.max(0, 10 - dd) * 0.011;   // fewer and smaller nests above 10 m
-  function materialAt(x, y, z, h0) {
+  // boulders in soil, sand and gravel: 0 outside … 0.5 = edge … 1 well inside (smooth, so that the ground can show round outlines, 0.5.335)
+  function boulderAt(x, y, z, h0) {
+    const d = h0 - y; if (d < 0.7) return 0; const dd = d + (N.n3(x * 0.05 + 40, y * 0.02, z * 0.05 - 40) - 0.5) * 6; if (dd >= 80) return 0;
+    const v = 0.5 + (N.n3(x * 0.42 + 11, y * 0.42, z * 0.42 - 5) - (dd < 35 ? 0.83 : 0.86)) * 5; return Math.max(0, Math.min(1, v, 0.5 + (d - 0.9) * 2.5));
+  }
+  function materialAt(x, y, z, h0, bare = false) { // bare: what lies around the boulders
     if (y < BEDROCK_Y) return 'grundgestein';
     const d = h0 - y;
     const wob = (N.n3(x * 0.05 + 40, y * 0.02, z * 0.05 - 40) - 0.5) * 6;
     const dd = d + wob;
     if (dd < 35) {
-      if (d > 0.9 && N.n3(x * 0.42 + 11, y * 0.42, z * 0.42 - 5) > 0.83) return 'feldstein';
+      if (!bare && d > 0.9 && N.n3(x * 0.42 + 11, y * 0.42, z * 0.42 - 5) > 0.83) return 'feldstein';
       if (dd > 5.5 && vein(x, y, z, 0.2, 201, 0.79 + thin(dd))) return 'raseneisen';   // (0.5.278) nests of poor ore near the surface; few and small ones from about 5 m (0.5.279)
       const clay = 6.5 + N.fbm2(x * 0.04 + 3, z * 0.04 - 7, 3) * 4 + (N.n3(x * 0.2, y * 0.2, z * 0.2) - 0.5) * 1.6;
       return d > clay ? 'lehm' : 'erde';
     }
     if (dd < 80) {
-      if (N.n3(x * 0.42 + 11, y * 0.42, z * 0.42 - 5) > 0.86) return 'feldstein';
+      if (!bare && N.n3(x * 0.42 + 11, y * 0.42, z * 0.42 - 5) > 0.86) return 'feldstein';
       if (vein(x, y, z, 0.2, 207, 0.795)) return 'malachit';
       return N.n3(x * 0.09 + 7, y * 0.12, z * 0.09) > 0.5 ? 'kies' : 'sand';
     }
@@ -167,7 +172,7 @@ export function makeGenerator(seed) {
   // Terrain splat weights [grass, soil, rock, clay] for a surface vertex.
   function vertexWeights(x, y, z, nx, ny, nz, h0) {
     const d = h0 - y;
-    const m = materialAt(x, y - 0.15, z, h0);
+    const m = materialAt(x, y - 0.15, z, h0, true), stone = boulderAt(x, y - 0.15, z, h0);
     let w0 = 0, w1 = 1, w2 = 0, w3 = 0;
     if (m === 'lehm') { w1 = 0.2; w3 = 1; }
     else if (m === 'sand' || m === 'kies') { w1 = 0.35; w3 = 0.9; }
@@ -181,7 +186,8 @@ export function makeGenerator(seed) {
     if (d < 0.2) { const pw = pathWeight(x, z); if (pw > 0) { w3 += pw * 1.3; w1 += pw * 0.3; } } // sandy field paths
     if (d < 0.3 && ny < 0.75 && y > 2) w2 += (0.75 - ny) * 3.2;
     if (y > 120 && ny > 0.6) w2 += 0.6;
-    return [w0, w1, w2, w3, ...rockOf(m, d, d > 3.5 ? oreNear(x, y - 0.15, z, h0) : null)];
+    const rock = rockOf(m, d, d > 3.5 && stone < 0.5 ? oreNear(x, y - 0.15, z, h0) : null); if (stone > 0 && !rock[7]) rock[7] = -stone; // (the 8th number below 0: a boulder, drawn in terrain.js)
+    return [w0, w1, w2, w3, ...rock];
   }
 
   function insideProperty(x, z, margin = 0) {
@@ -189,7 +195,7 @@ export function makeGenerator(seed) {
     return x >= P.x0 + margin && x <= P.x1 - margin && z >= P.z0 + margin && z <= P.z1 - margin;
   }
 
-  return { oreNear, noise: N, height, rawHeight, pathDist, pathWeight, streamX, streamInfo, materialAt, vertexWeights, insideProperty };
+  return { oreNear, boulderAt, noise: N, height, rawHeight, pathDist, pathWeight, streamX, streamInfo, materialAt, vertexWeights, insideProperty };
 }
 
 // Splat weights -> visible colour (fallback when the triplanar shader is unavailable).

@@ -7,6 +7,7 @@ import { WERT, FINDS, RARITY } from '../data/fundstuecke.js';
 import { ACHIEVEMENTS, ACH_SORTED, CATS, TIERS } from '../data/achievements.js';
 import { VERSION } from '../version.js';
 import { wareFacts } from './steckbrief.js';
+import { matList } from '../game/tafel.js';
 import { resaleTool, resaleCont, itemPrice, rises, ownedCount, RISE, boreDepth, nextHead, COAL_SACK, afterOk, TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, BUILD_GROUPS, isUpgradeGear, skillPrice, skillMax, skillLabel, skillDesc, TOOL_UP, toolUpPrice, PERKS, PRESTIGE_DEPTH, REGIONS, CORE_DEPTH, coreProgress } from '../data/catalog.js';
 import { sradSpec, sradRate, SR, planOf, pitDepth } from '../game/srad.js';
 import { prestigeDraft, buyPerk, tbmUnlocked } from '../game/game.js';
@@ -863,7 +864,7 @@ export class UI {
   restUpdate(rest, stops) {
     const E = this._rest; if (!E) return; const de = getLang() === 'de', m = Math.floor(rest.s.minute), p2 = (v) => String(v).padStart(2, '0');
     E.clock.textContent = `${p2(Math.floor(m / 60))}:${p2(m % 60)}`; E.bar.firstElementChild.style.width = Math.round(rest.part * 100) + '%';
-    E.txt.innerHTML = `${rest.done ? `<b>${de ? 'Guten Morgen! Der Laden hat auf.' : 'Good morning! The shop is open.'}</b><br>` : ''}${de ? 'Über Nacht verdient' : 'Earned overnight'}: <b>${eur(rest.income)}</b> · ${de ? 'verkauft' : 'sold'} ${fmtKgUi(rest.kg)}${stops.length ? '<br>' + stops.join('<br>') : ''}`;
+    E.txt.innerHTML = `${rest.done ? `<b>${de ? 'Guten Morgen! Der Laden hat auf.' : 'Good morning! The shop is open.'}</b><br>` : ''}${de ? 'Über Nacht verdient' : 'Earned overnight'}: <b>${eur(rest.income)}</b> · ${de ? 'verkauft' : 'sold'} ${fmtKgUi(rest.kg)}${rest.kg > 0.01 ? ` (${matList(rest.mats).map(([m, kg]) => `${fmtKgUi(kg)} ${m ? tn(MATERIALS[m].name) : de ? 'Übriges' : 'other'}`).join(', ')})` : ''}${stops.length ? '<br>' + stops.join('<br>') : ''}`;
     E.btn.textContent = rest.done ? (de ? 'Aufstehen' : 'Get up') : (de ? 'Jetzt schon aufstehen' : 'Get up now'); E.btn.className = 'buy big' + (rest.done ? '' : ' ghost');
   }
   // best times (0.5.283): this run against the best one, and the ten fastest runs to the core

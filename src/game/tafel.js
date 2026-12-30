@@ -12,3 +12,9 @@ export function boardData(game) {
 export const boardKey = (d, lang) => lang + d.day + d.prices.map((p) => p.mat + p.price).join() + d.orders.map((o) => o.mat + o.kg + '/' + Math.floor(o.done) + '/' + o.left).join();
 // what one press of E at the scale would bring
 export function scaleOffer(game, near) { let kg = 0, eur = 0; for (const L of game.sellLoads(near)) for (const m in L) { kg += L[m]; eur += L[m] * game.sellPrice(m); } return { kg, eur }; }
+
+// what was sold, the most first: [[material, kg]…], more than four kinds end in one line ['', kg] (0.5.335)
+export function matList(L, most = 4) {
+  const A = Object.entries(L || {}).filter(([, kg]) => kg > 0.004).sort((a, b) => b[1] - a[1]);
+  return A.length <= most ? A : [...A.slice(0, most - 1), ['', A.slice(most - 1).reduce((n, q) => n + q[1], 0)]];
+}

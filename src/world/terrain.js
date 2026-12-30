@@ -48,7 +48,7 @@ class TerrainPlugin extends BABYLON.MaterialPluginBase {
     if (shaderType !== 'fragment') return null;
     const S = LAYER_SCALE, low = this.low, rich = this.rich ?? pendingRich, nA = low ? 18 : 35, nB = low ? 32 : 60; // (how far the fine relief of the ground is worked out)
     return {
-      CUSTOM_FRAGMENT_DEFINITIONS: 'varying vec4 vDA; varying vec4 vDB; ' + SOIL_DEF + ' float dgOre = 0.0; float dgWet = 0.0; float dgKind = 0.0; vec3 dgCol = vec3(0.0); float dgRock = 0.0; float dgN = 0.0;' + TRI_COMMON + TRI_GLSL('dttc', isGL2()),
+      CUSTOM_FRAGMENT_DEFINITIONS: 'varying vec4 vDA; varying vec4 vDB; ' + SOIL_DEF + ' float dgOre = 0.0; float dgWet = 0.0; float dgKind = 0.0; vec3 dgCol = vec3(0.0); float dgRock = 0.0; float dgN = 0.0; float dgB = 0.0;' + TRI_COMMON + TRI_GLSL('dttc', isGL2()),
       CUSTOM_FRAGMENT_UPDATE_ALBEDO: `
         #if defined(DTTC_TERRAIN) && defined(VERTEXCOLOR)
         {
@@ -133,6 +133,14 @@ class TerrainPlugin extends BABYLON.MaterialPluginBase {
             dgWet = clamp(smoothstep(0.92, 1.18, big * 0.55 + st * 0.45) + smoothstep(0.6, 0.95, dN.y) * 0.35, 0.0, 1.0) * hc;
             dC *= 1.0 - 0.42 * dgWet;` : ''}
           }
+          // boulders (0.5.335): the outline is worked out pixel by pixel – before, it ran along the 33 cm grid of the ground with straight edges
+          float bf = -vDB.a;
+          if (bf > 0.05) {
+            float b1 = dot(dttcTri(dttcRock, vPositionW * 0.45, dTw, 0.45), vec3(0.333)) / 0.431, b2 = dot(dttcTri(dttcRock, vPositionW * 1.3 + 0.4, dTw, 1.3), vec3(0.333)) / 0.431;
+            float bv = bf + (b1 - 1.0) * 0.3 + (b2 - 1.0) * 0.14; dgB = smoothstep(0.46, 0.53, bv);
+            dC *= 1.0 - 0.5 * smoothstep(0.3, 0.5, bv) * (1.0 - dgB);
+            dC = mix(dC, vec3(0.47, 0.46, 0.44) * (0.3 + 0.7 * b1) * (0.45 + 0.55 * b2) * (0.72 + 0.28 * smoothstep(0.5, 0.75, bv)), dgB);
+          }
           surfaceAlbedo = toLinearSpace(dC);
         }
         #endif`,
@@ -157,7 +165,8 @@ class TerrainPlugin extends BABYLON.MaterialPluginBase {
             if (dW.g > 0.001) dB += dttcTriN(dttcSoilN, vPositionW * ${S.soil.toFixed(3)}, dTw, dN, ${S.soil.toFixed(3)}) * dW.g;
             if (dW.b > 0.001) dB += dttcTriN(dttcRockN, vPositionW * ${S.rock.toFixed(3)}, dTw, dN, ${S.rock.toFixed(3)}) * dW.b;
             if (dW.a > 0.001) dB += dttcTriN(dttcClayN, vPositionW * ${S.clay.toFixed(3)}, dTw, dN, ${S.clay.toFixed(3)}) * dW.a;
-            vec3 dNb = normalize(dB / dS);
+            dB /= dS; if (dgB > 0.01) dB = mix(dB, dttcTriN(dttcRockN, vPositionW * 0.45, dTw, dN, 0.45), dgB);
+            vec3 dNb = normalize(dB);
             float dFade = 1.0 - smoothstep(${nA.toFixed(1)}, ${nB.toFixed(1)}, dDist);
             normalW = normalize(mix(normalW, dNb, 0.85 * dFade));
           }

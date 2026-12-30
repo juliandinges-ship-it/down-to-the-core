@@ -307,8 +307,9 @@ export class Rails {
     if (!T || !v.load) return 0;
     const have = loadOf(v.load), room = T.cap - loadOf(T.load), amt = Math.min(kg, have, room);
     if (amt <= 0) return 0;
+    this.tipped = { pit: !!T.pit, mats: {} };   // what the last tipping brought (for the message)
     for (const m in v.load) {
-      const part = amt * v.load[m] / have;
+      const part = amt * v.load[m] / have; this.tipped.mats[m] = part;
       T.load[m] = Math.round(((T.load[m] || 0) + part) * 1000) / 1000;
       v.load[m] = Math.round((v.load[m] - part) * 1000) / 1000;
       if (v.load[m] <= 0.001) delete v.load[m];

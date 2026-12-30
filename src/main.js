@@ -34,7 +34,7 @@ import { makeFraeseFx } from './render/fraesefx.js';
 import { loadDriver } from './render/fahrer.js';
 import { makeShadowFilter, takeTurns } from './render/schatten.js';
 import { skipDarkLights, drawOrder, drawFrom } from './render/spar.js';
-import { LOOK, lookAt, keepRidges } from './render/licht.js';
+import { LOOK, lookAt, keepRidges, quietSet } from './render/licht.js';
 import { weatherAt, CLEAR } from './game/wetter.js';
 import { Wasser, soak } from './game/wasser.js';
 import { PoolViews } from './render/pfuetzen.js';
@@ -46,7 +46,8 @@ import { moveSite } from './game/umzug.js';
 import { Game, newState, normalizeState, prestigeState } from './game/game.js';
 import { shopFloors, nearShopFloor } from './world/laden.js';
 import { scaleFloors, nearScale, onScale } from './world/waage.js';
-import { boardData, boardKey, scaleOffer } from './game/tafel.js';
+import { boardData, boardKey, scaleOffer, matList } from './game/tafel.js';
+import { findLoose, looseLoad, takeLoose } from './world/lose.js';
 import { addSplit, addTime, dropTime, timesBoard, hms, diffText } from './game/zeit.js';
 import { loadBest, saveBest } from './core/bestzeiten.js';
 import { TIMES_POS } from './render/zeittafel.js';
@@ -409,6 +410,10 @@ async function buildGame(state) {
     shaft: (...a) => { const b = grid.shaft(...a); if (!b) return false; dugAt.push({ x: a[0], z: a[1], r: a[2] }); digT = performance.now(); terrain.markDirty(grid.chunksForBox(b)); return true; },
     room: (o) => { const b = grid.room(o); if (!b) return false; dugAt.push({ x: o.x, z: o.z, r: o.hw + o.hl }); digT = performance.now(); terrain.markDirty(grid.chunksForBox(b)); return true; },
     carve: (d) => { const b = carve(grid, d); if (!b) return false; terrain.markDirty(grid.chunksForBox(b)); carveT = performance.now(); if (d.lay === 0 && nature && nature.grassDirty && carveT - carveG > 2500) { carveG = carveT; nature.grassDirty(); } return true; },
+    // pieces of rock that hang in the air after digging (0.5.335): taken out of the ground, the game makes heaps of them. Nothing built may stand on them
+    loosePieces: (x, y, z, R) => findLoose(grid, x, y, z, R).filter((P) => !builder.undermines(P.x, P.y, P.z, P.r + 0.6, 3)).map((P) => {
+      const load = looseLoad(grid, P, world.materialAt), b = takeLoose(grid, P); terrain.markDirty(grid.chunksForBox(b)); digT = performance.now(); strike = true; dugAt.push({ x: P.x, z: P.z, r: P.r });
+      const f = grid.raycast(P.x, P.top, P.z, 0, -1, 0, 80, 0.1); return { x: P.x, y: f && f.t > 0 ? f.y : P.low, z: P.z, load }; }),
     solidAt: (x, y, z) => grid.solid(x, y, z),
     floorY: (x, y, z) => { const r = grid.raycast(x, y + 0.5, z, 0, -1, 0, 80, 0.1); return r ? (r.t > 0 ? r.y : null) : y; },   // ground below a point (for heaps); null = the start lies inside rock
     groundAt: (x, z) => { const r = grid.raycast(x, 4.9, z, 0, -1, 0, 400, 0.25); return r ? r.y : grid.heightAt(x, z); },
@@ -422,7 +427,7 @@ async function buildGame(state) {
     cartPit: { x: LAYOUT.cartPit.x, y: grid.heightAt(LAYOUT.cartPit.x, LAYOUT.cartPit.z), z: LAYOUT.cartPit.z },
   };
   const game = new Game(state, world);
-  const siteMoved = moveSite(game);
+  const siteMoved = moveSite(game); B.marks(world.groundAt);
   const piles = [];
   const stopWatch = makeStopWatch();
   const isDe = () => settings.lang !== 'en';
@@ -452,9 +457,12 @@ async function buildGame(state) {
     }
     return `⚠ ${nameOf(p.t)} ${en ? 'stopped' : 'steht'}: ${why}${what}`;
   };
+  // “500 kg (400 kg Erde, 100 kg Feldstein)” (0.5.335)
+  const matText = (L) => matList(L).map(([m, kg]) => `${fmtKg(kg)} ${m ? tn(MATERIALS[m].name) : isDe() ? 'Übriges' : 'other'}`).join(', '), soldText = (L, kg) => (matList(L).length > 1 ? `${fmtKg(kg)} (${matText(L)})` : matText(L) || fmtKg(kg));
   game.on((ev) => {
     if (ev.type === 'fail' && ev.reason && t('fail_' + ev.reason)) { const it = ev.what && PLACEABLES.find((x) => x.id === ev.what); ui.toast(t('fail_' + ev.reason).replace('{what}', it ? tn(it.name) : ''), 'bad'); if (ev.reason !== 'cooldown') sfx.error(); }
-    if (ev.type === 'sold') { ui.toast(`${t('sold')}: ${fmtKg(ev.kg)} → ${eur(ev.total)}`, 'good'); sfx.coins(); }
+    if (ev.type === 'sold') { ui.toast(`${t('sold')}: ${soldText(ev.mats, ev.kg)} → +${eur(ev.total)}`, 'good', 4500); sfx.coins(); }
+    if (ev.type === 'rockFall') { ui.toast(`${t('rockFall')}: ${matText(ev.load)}`, 'good', 4500); sfx.pour(ev.kg); }
     if (ev.type === 'bought' || ev.type === 'skill') sfx.buy();
     if (ev.type === 'wareSold') { ui.toast(`${t('sold')}: ${tn((ev.kind === 'tool' ? TOOLS : CONTAINERS).find((x) => x.id === ev.id).name)} · +${eur(ev.back)}`, 'good'); sfx.coins(); contViews.update(); }
     if (ev.type === 'itemSold') { ui.toast(`${t('sold')}: ${tn(PLACEABLE_NAME(ev.id))} · +${eur(ev.back)}`, 'good'); sfx.coins(); }
@@ -507,7 +515,7 @@ async function buildGame(state) {
     for (const p of game.s.placed) {
       if (p.t === 'trichter' && !p.rl) { if (!p.load) p.load = {}; T.push({ x: p.x, y: p.y, z: p.z, r: 1.7, load: p.load, cap: LOGI.hopperCap }); }
     }
-    for (const q of game.pits) T.push({ x: q.x, y: q.y, z: q.z, r: LAYOUT.sellPit.half + 2.4, load: q.load, cap: LOGI.pitCap, fed: (kg) => { const q = game.s.stats; q.cartKg = (q.cartKg || 0) + kg; } });
+    for (const q of game.pits) T.push({ x: q.x, y: q.y, z: q.z, r: LAYOUT.sellPit.half + 2.4, load: q.load, cap: LOGI.pitCap, pit: true, fed: (kg) => { const q = game.s.stats; q.cartKg = (q.cartKg || 0) + kg; } });
     for (const o of builder.lifts()) {
       const L = o.lift; if (!L.p.load) L.p.load = {};
       if (L.target !== null) continue;
@@ -579,7 +587,10 @@ async function buildGame(state) {
     ui.tip(tn(tp.title), tn(tp.text));
   };
   const openHandbook = () => { input.unlock(); ui.openHandbook(TIPS, seenTips, () => { seenTips = new Set(); try { localStorage.removeItem('dttc_tips_seen'); } catch (e) { /* ignore */ } }, relockAfterClose); };
-  let autoSoldAcc = 0, autoSoldT = 0;
+  const checkGround = () => { const L = dugAt.splice(0); builder.checkSupport(game, L); B.marks(world.groundAt, L); }; // what stands on the ground follows it
+  let autoSoldAcc = 0, autoSoldT = 0, autoSoldMats = {};
+  // tipped into the Annahme by hand: say at once what it brings; the collected message every 15 s then leaves it out
+  const pitSold = (mats, kg) => { let worth = 0; for (const m in mats) { worth += mats[m] * game.sellPrice(m); autoSoldMats[m] = (autoSoldMats[m] || 0) - mats[m]; } autoSoldAcc -= worth; ui.toast(`${t('sold')}: ${soldText(mats, kg)} → +${eur(worth)}`, 'good', 4500); sfx.pour(kg); sfx.coins(); };
   const num1 = (v) => v.toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const dockName = (id) => { if (id === 'abwurf') return t('pitName'); const it = PLACEABLES.find((x) => x.id === id); return it ? tn(it.name) : id; };
   // 0.5.86: transfer stations were removed and refunded – say so once
@@ -622,7 +633,7 @@ async function buildGame(state) {
     if (ev.type === 'flipped') builder.onFlipped(ev.list);
     if (ev.type === 'placed') { builder.onPlaced(ev.p); dugAt.push({ x: ev.p.x, z: ev.p.z, r: 3 }); sfx.click(); }
     if (ev.type === 'ladderUp') { builder.onLadderUp(ev.index); sfx.click(); }
-    if (ev.type === 'autoSold') { autoSoldAcc += ev.total; }
+    if (ev.type === 'autoSold') { autoSoldAcc += ev.total; for (const m in ev.mats) { autoSoldMats[m] = (autoSoldMats[m] || 0) + ev.mats[m]; if (rest) rest.mats[m] = (rest.mats[m] || 0) + ev.mats[m]; } }
     if (ev.type === 'hopperFull') { ui.toast(ev.t === 'lager' ? t('siloFull') : ev.shut ? t('hopperFullShut') : t('hopperFull'), 'bad'); }
     if (ev.type === 'refueled') { ui.toast(`${t('refuel')}: +${fmtKg(ev.kg)} → ${fmtKg(ev.fuel)}`, 'good'); sfx.click(); }
     if (ev.type === 'unplaced') { builder.onUnplaced(ev.index); dugAt.push({ x: ev.p.x, z: ev.p.z, r: 3 }); if (ev.falls && ev.falls.length) heapViews.fall(ev.p, ev.falls); const nm = tn(PLACEABLES.find((x) => x.id === ev.item).name); if (!ev.quiet) ui.toast(`${nm} ${t(ev.auto ? 'returned' : 'pickedUp')}: +${eur(ev.money)}`, ev.auto ? '' : 'good'); }
@@ -924,7 +935,7 @@ async function buildGame(state) {
       for (const o of builder.lifts()) { if (o === onP) continue; const tgt = logi.autoTarget(o.lift, dt); if (tgt !== null) builder.callLift(o, tgt); }
     }
     if (playing || !ui.isOpen()) { game.tbmTick(dt); game.raeumerTick(dt); game.baggerTick(dt); game.sradTick(dt); rails.tick(dt); achT += dt; if (achT >= 1) { achT = 0; game.achCheck(); } }
-    dugT -= dt; if (dugT <= 0 && dugAt.length) { dugT = 0.5; builder.checkSupport(game, dugAt.splice(0)); }
+    dugT -= dt; if (dugT <= 0 && dugAt.length) { dugT = 0.5; checkGround(); }
     builder.syncRail();
     builder.syncTbm(dt); builder.syncBagger(dt); builder.syncSrad(dt, camera.cam ? camera.cam.position : ctrl, lumpMat, ctrl);
     { const b0 = performance.now(); builder.animateBelts(dt, logi.flow, lumpMat); cpuPart.belt = performance.now() - b0; }
@@ -997,7 +1008,7 @@ async function buildGame(state) {
     if (!rig.barrowAnim) rig.root.rotation.y += dy * (camera.mode === 'fp' ? 1 : Math.min(1, dt * 22));
     // first person: slight head bob while walking
     camera.bob = camera.mode === 'fp' && ctrl.grounded ? -Math.abs(Math.cos(vmPhase)) * 0.035 * Math.min(1, hs / 4.2) : 0;
-    autoSoldT += dt; if (autoSoldT > 15) { autoSoldT = 0; if (autoSoldAcc > 0.05) { ui.toast(`${t('autoSold')}: +${eur(autoSoldAcc)}`, 'good'); sfx.coins(); autoSoldAcc = 0; } }
+    autoSoldT += dt; if (autoSoldT > 15) { autoSoldT = 0; if (autoSoldAcc > 0.05) { const L = matText(autoSoldMats); ui.toast(`${t('autoSold')}: ${L ? L + ' → ' : ''}+${eur(autoSoldAcc)}`, 'good', 4500); sfx.coins(); autoSoldAcc = 0; autoSoldMats = {}; } }
     cableT -= dt; if (cableT <= 0) {
       cableT = 1; builder.updateCables();
       if (!s.won && (s.stats.coreSold || 0) >= 100) { s.won = true; const tm = addTime(best, s, new Date().toISOString().slice(0, 10)); saveBest(best); doSave(true); input.unlock(); ui.victory(s, () => relockAfterClose(), tm); sfx.coins(); } terrain.setLamps(builder.lampPoints(nightOf(dayNow)), ctrl.x, ctrl.y, ctrl.z);
@@ -1130,7 +1141,7 @@ async function buildGame(state) {
           if (tool.sucks) heapViews.suck(res.mat, aim, () => vm.tip() || [ctrl.x + Math.sin(camera.yaw) * 0.7, ctrl.y + 0.8, ctrl.z + Math.cos(camera.yaw) * 0.7], tool.id === 'sauger' ? 5 : 9, tool.id === 'sauger' ? 1 : 1.5);
           if (aim.heap) heapViews.bite(aim.heap.id, aim.x, aim.z, res.kg, tool.sucks ? 0 : vmDigDur * 0.3, aim.y, !tool.sucks);
           if (res.spoil) heapViews.toss(res.mat, aim, res.spoil, tool.power ? 3 : 5);
-          builder.checkSupport(game, dugAt.splice(0));
+          checkGround();
         } else { windGo = false; windStop = true; if (res.reason !== 'cooldown') game.digCooldown = 0.6; } // (nothing to be had, e.g. the bucket is full: the pick goes down again)
       }
     } else {
@@ -1481,7 +1492,7 @@ async function buildGame(state) {
     const shiftQ = input.down('sprint');
     if (playing && railV && !lockE && input.hitAction('action2')) {
       if (shiftQ && (railV.cp || []).length) { rails.uncouple(railV); sfx.click(); }
-      else if (!shiftQ && railTip) { const kgT = rails.dump(railV, 1e9); if (kgT > 0) { ui.toast(`${t('cartTipped')}: ${fmtKg(kgT)}`, 'good'); sfx.pour(kgT); } }
+      else if (!shiftQ && railTip) { const kgT = rails.dump(railV, 1e9); if (kgT > 0) { if (rails.tipped.pit) pitSold(rails.tipped.mats, kgT); else { ui.toast(`${t('cartTipped')}: ${soldText(rails.tipped.mats, kgT)}`, 'good', 4500); sfx.pour(kgT); } } }
     }
     const pourAct = playing && pourC && input.hitAction('interact') ? { uid: pourC.uid } : playing && takeC && input.hitAction('action2') ? { uid: takeC.uid, take: true } : null;
     const catOpen = playing && builder.active && !lockE && !builder.route && !builder.moving && !builder.bechFoot && input.hitAction('interact');
@@ -1493,7 +1504,7 @@ async function buildGame(state) {
     else if (playing && palAct && input.hitAction('interact')) { const r = game.dispatch({ type: 'stackBars', ...palAct }); if (r.ok) { ui.toast(`${t('palDone')}: ${fmtKg(r.kg)}`, 'good'); sfx.click(); } else { ui.toast(t('fail_' + r.reason) || '', 'bad'); sfx.error(); } }
     else if (playing && railAct && input.hitAction('interact')) {
       rails.toggleLoco(railV); sfx.liftClunk();
-    } else if (playing && dumpI !== -1 && input.hitAction('interact')) { const r = game.dispatch(dumpI === -2 ? { type: 'dumpInto', pit: true, n: game.pitNear(ctrl.x, ctrl.z).n } : { type: 'dumpInto', index: dumpI }); if (r.ok) { ui.toast(`${t('dumped')}: ${fmtKg(r.kg)}${dumpI === -2 ? ` · +${eur(r.worth)}` : ''}`, 'good'); sfx.pour(r.kg); if (dumpI === -2) { autoSoldAcc -= r.worth; sfx.coins(); } } else { ui.toast(t('fail_' + r.reason) || '', 'bad'); sfx.error(); } }
+    } else if (playing && dumpI !== -1 && input.hitAction('interact')) { const r = game.dispatch(dumpI === -2 ? { type: 'dumpInto', pit: true, n: game.pitNear(ctrl.x, ctrl.z).n } : { type: 'dumpInto', index: dumpI }); if (r.ok) { if (dumpI === -2) pitSold(r.mats, r.kg); else { ui.toast(`${t('dumped')}: ${fmtKg(r.kg)}`, 'good'); sfx.pour(r.kg); } } else { ui.toast(t('fail_' + r.reason) || '', 'bad'); sfx.error(); } }
     else if (playing && gateI >= 0 && input.hitAction('interact')) { const r = game.dispatch({ type: 'hopperGate', index: gateI }); if (r.ok) { ui.toast(r.shut ? t('gateClosed') : t('gateOpened'), 'good'); sfx.click(); } }
     else if (playing && sortI >= 0 && input.hitAction('interact')) { (s.placed[sortI].t === 'teiler' ? ui.openSplitter : s.placed[sortI].t === 'bagger' ? ui.openBagger : ui.openSorter).call(ui, game, s.placed[sortI], relockAfterClose); input.unlock(); }
     else if (playing && ridePrio && input.hitAction('interact')) rideSrad(s.placed[liftI]);
@@ -1642,7 +1653,7 @@ async function buildGame(state) {
     sun.position = sun.direction.scale(-250);
     const lk = lookNow = lookAt(day, low, under, LOOK, deepNow, RICH), fc = lk.fog, gl = greyLook(wetNow, day, 1 - under); sunDirNow = sunDir; sun.intensity *= gl.sun; lk.env *= gl.env; lk.hemi *= gl.hemi; // clouds and rain take the sun away and turn the haze grey
     for (let i = 0; i < 3; i++) fc[i] += (gl.fog[i] - fc[i]) * gl.mix; scene.fogDensity = lk.fogDensity + Math.max(0, gl.density - lk.fogDensity) * gl.mix; sun.intensity *= lk.sun; sun.diffuse.g *= lk.sunG; sun.diffuse.b *= lk.sunB;
-    if (pipeline && pipeline.imageProcessing) { const ip = pipeline.imageProcessing; if (Math.abs(ip.exposure - lk.exposure) > 0.002) ip.exposure = lk.exposure; if (Math.abs(ip.contrast - lk.contrast) > 0.002) ip.contrast = lk.contrast; if (ip.colorCurves && Math.abs(ip.colorCurves.globalSaturation - lk.saturation) > 0.2) ip.colorCurves.globalSaturation = lk.saturation; }
+    if (pipeline && pipeline.imageProcessing) { const ip = pipeline.imageProcessing; if (Math.abs(ip.exposure - lk.exposure) > 0.002) quietSet(ip, 'exposure', lk.exposure); if (Math.abs(ip.contrast - lk.contrast) > 0.002) quietSet(ip, 'contrast', lk.contrast); if (ip.colorCurves && Math.abs(ip.colorCurves.globalSaturation - lk.saturation) > 0.2) ip.colorCurves.globalSaturation = lk.saturation; }
     scene.fogColor.set(fc[0], fc[1], fc[2]); scene.clearColor.set(fc[0], fc[1], fc[2], 1);
     if (skyMat) { skyMat.sunPosition = sunDir.scale(1000); skyMat.luminance = 0.12 + day * 0.9; }
     nature.cloudMat.emissiveColor.set(0.08 + day * 0.9 + low * 0.05 * day, 0.08 + day * (0.88 - low * 0.2), 0.1 + day * (0.88 - low * 0.35));

@@ -4,7 +4,7 @@ export const REST = { from: 22 * 60, to: 6 * 60, h: 0.1, budget: 28, look: 4.5 }
 export const canRest = (minute) => minute >= REST.from || minute < REST.to;
 export const minutesLeft = (minute) => (minute >= REST.from ? 1440 - minute + REST.to : Math.max(0, REST.to - minute));
 export class Rest {
-  constructor(s) { this.s = s; this.total = Math.max(0.01, minutesLeft(s.minute)); this.earned = s.stats.earned || 0; this.sold = s.stats.soldKg || 0; this.stops = new Map(); this.done = !canRest(s.minute); }
+  constructor(s) { this.s = s; this.total = Math.max(0.01, minutesLeft(s.minute)); this.earned = s.stats.earned || 0; this.sold = s.stats.soldKg || 0; this.stops = new Map(); this.mats = {}; this.done = !canRest(s.minute); }
   // as many steps as fit into `ms` → true when it is morning
   run(step, now, ms = REST.budget, dt = 0) {
     const t0 = now(), most = dt > 0 ? Math.max(1, Math.ceil(this.total * 1.25 / REST.look * dt / REST.h)) : Infinity; let n = 0; // (1 game minute = 1.25 s)

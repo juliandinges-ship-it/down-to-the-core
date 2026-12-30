@@ -68,6 +68,15 @@ function signMat(name, text, sub, bg, fg, subFg) {
   return signLight(m, t);
 }
 
+// boundary stones stand on the ground: all of them are one mesh, so the corners of a single stone are moved. ground(x, z) → height, near: only around these places
+export function markStones(meshes, spots) {
+  return (ground, near = null) => {
+    const moved = []; spots.forEach((p, i) => { if (near && !near.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < q.r + 0.5)) return; const g = ground(p.x, p.z), y = g < p.h - 0.05 ? g : p.h; if (Math.abs(y - p.y) > 0.01) { moved.push([i, y - p.y]); p.y = y; } });
+    if (moved.length) for (const q of meshes) { const k = BABYLON.VertexBuffer.PositionKind, P = q.getVerticesData(k), n = P.length / spots.length; for (const [i, d] of moved) for (let j = i * n + 1; j < (i + 1) * n; j += 3) P[j] += d; q.setVerticesData(k, P, true); q.refreshBoundingInfo(); }
+    return moved.length;
+  };
+}
+
 export function buildWorldBuildings(scene, gen, lights) {
   let shopY = 0, wareMeshes = [];
   const m = M();
@@ -179,13 +188,15 @@ export function buildWorldBuildings(scene, gen, lights) {
     interact.push({ id: 'zeiten', x: P.x + Math.sin(P.rot) * 1.8, z: P.z + Math.cos(P.rot) * 1.8, r: 3 }); }
 
   // ---------------- Grenzsteine statt Zaun (0.5.183) ----------------
+  let marks = () => {};
   {
     const P = LAYOUT.property;
-    const stones = [], caps = []; // 0.5.260: one mesh for all stones, one for all caps
-    const put = (x, z) => { const h = gen.height(x, z); const a = BABYLON.MeshBuilder.CreateBox('stone', { width: 0.26, height: 0.55, depth: 0.26 }, scene); a.position.set(x, h + 0.2, z); stones.push(a); const c = BABYLON.MeshBuilder.CreateBox('stoneCap', { width: 0.34, height: 0.08, depth: 0.34 }, scene); c.position.set(x, h + 0.51, z); caps.push(c); };
+    const stones = [], caps = [], spots = []; // 0.5.260: one mesh for all stones, one for all caps
+    const put = (x, z) => { const h = gen.height(x, z); spots.push({ x, z, h, y: h }); const a = BABYLON.MeshBuilder.CreateBox('stone', { width: 0.26, height: 0.55, depth: 0.26 }, scene); a.position.set(x, h + 0.2, z); stones.push(a); const c = BABYLON.MeshBuilder.CreateBox('stoneCap', { width: 0.34, height: 0.08, depth: 0.34 }, scene); c.position.set(x, h + 0.51, z); caps.push(c); };
     const side = (ax, az, bx, bz) => { const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 8)); for (let i = 0; i < n; i++) put(ax + (bx - ax) * i / n, az + (bz - az) * i / n); };
     side(P.x0, P.z0, P.x1, P.z0); side(P.x1, P.z0, P.x1, P.z1); side(P.x1, P.z1, P.x0, P.z1); side(P.x0, P.z1, P.x0, P.z0);
-    { const a = BABYLON.Mesh.MergeMeshes(stones, true, true), c = BABYLON.Mesh.MergeMeshes(caps, true, true); a.name = 'stone'; a.material = m.concrete; c.name = 'stoneCap'; c.material = m.yellow; }
+    { const a = BABYLON.Mesh.MergeMeshes(stones, true, true), c = BABYLON.Mesh.MergeMeshes(caps, true, true); a.name = 'stone'; a.material = m.concrete; c.name = 'stoneCap'; c.material = m.yellow;
+      marks = markStones([a, c], spots); } // they sink when the ground below them is dug away (0.5.335)
   }
 
   // fewer draw calls: merge the many small static parts per material
@@ -195,5 +206,5 @@ export function buildWorldBuildings(scene, gen, lights) {
     console.info('buildings merged', st);
   } catch (e) { console.warn('merge failed', e); }
   const wares = shopWaresWorld(gen.height(LAYOUT.shop.x, LAYOUT.shop.z));
-  return { colliders: colliders.filter((c) => !c.gone), natureBlocks: blocks(colliders), interact, scaleScreen, board, times, buyerY, shopY, halle, wares, wareMeshes };
+  return { colliders: colliders.filter((c) => !c.gone), natureBlocks: blocks(colliders), interact, marks, scaleScreen, board, times, buyerY, shopY, halle, wares, wareMeshes };
 }

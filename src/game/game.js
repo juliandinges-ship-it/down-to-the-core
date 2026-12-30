@@ -784,6 +784,7 @@ export class Game {
         if (!this.world.insideProperty(x, z)) return this.fail('outside');
         const mat = this.world.materialAt(x, y, z);
         const M = MATERIALS[mat];
+        if (M.hardness > t.hard && this.breakLoose(x, y, z, 0.6)) return { ok: false, reason: 'cooldown' };   // (a rock that already hangs in the air comes down at a knock, whatever you hold)
         if (M.hardness > t.hard) return this.fail(mat === 'grundgestein' ? 'bedrock' : 'tooHard', { mat });
         const deep = this.world.depthAt ? this.world.depthAt(x, y, z) : 0;
         if (this.tooFirm(t, mat, deep)) return this.fail('firmSoil');
@@ -819,7 +820,7 @@ export class Game {
         if (cableAt(this.cableRuns, this.cablePoles, x, y, z, R)) return this.fail('cable');
         if (!this.world.dig(x, y, z, R, A)) return this.fail('nothing');
         s.digs.push([r3(x), r3(y), r3(z), R, r3(A)]);
-        this.settleHeapsAt(x, y, z, R);   // heaps sink with the ground
+        this.breakLoose(x, y, z, R); this.settleHeapsAt(x, y, z, R);   // heaps sink with the ground
         let stones = null; if (mat === 'erde' && this.world.floorY) { stones = dropStones(s, stonesOf(kg, deep), { x, y, z, R, px: cmd.px ?? x, pz: cmd.pz ?? z }, (a, b, c) => this.world.floorY(a, b, c)); if (stones.length) this.stoneV = (this.stoneV || 0) + 1; }
         let heapId = null, spoil = null;
         if (loosen) {   // the loosened rock collects on one pile beside / behind you (0.5.275); without room it falls to the floor in front of the face
@@ -851,7 +852,7 @@ export class Game {
       }
       case 'sell': {
         const loads = this.sellLoads(cmd.near || []);
-        let total = 0, kg = 0;
+        let total = 0, kg = 0; const mats = {}; for (const L of loads) for (const m in L) mats[m] = r3((mats[m] || 0) + L[m]);
         for (const L of loads) for (const m in L) { const e = L[m] * this.sellPrice(m); total += e; kg += L[m]; if (m === 'kernmetall') s.stats.coreSold = r3((s.stats.coreSold || 0) + L[m]); this.recordSale(m, L[m], e, false); }
         if (kg <= 0) return this.fail('nothingToSell');
         total = Math.round(total * 100) / 100;
@@ -859,8 +860,8 @@ export class Game {
         for (const L of loads) for (const m in L) delete L[m];
         s.stats.soldKg = r3(s.stats.soldKg + kg); s.stats.earned = Math.round((s.stats.earned + total) * 100) / 100;
         this.goalCheck();
-        this.emit({ type: 'sold', total, kg });
-        return { ok: true, total, kg };
+        this.emit({ type: 'sold', total, kg, mats });
+        return { ok: true, total, kg, mats };
       }
       case 'buyTool': case 'buyContainer': {
         if (!this.isOpen()) return this.fail('closed');
@@ -1133,7 +1134,7 @@ export class Game {
         const { kg: amt, mats } = this.pourOut(p.load, room, takes);
         let worth = 0; if (cmd.pit) for (const m in mats) worth += mats[m] * this.sellPrice(m);
         this.emit({ type: 'dumped', kg: amt, into: p.t });
-        return { ok: true, kg: amt, worth: Math.round(worth * 100) / 100 };
+        return { ok: true, kg: amt, mats, worth: Math.round(worth * 100) / 100 };
       }
       case 'takeBars': {   // bars out of a furnace by hand (0.5.278)
         const p = s.placed[cmd.index]; if (!p || !OFEN[p.t] || !p.load) return this.fail('invalid');
@@ -1348,6 +1349,13 @@ export class Game {
       }
       default: return this.fail('unknown');
     }
+  }
+
+  // rock that nothing holds any more falls down and lies there as a heap (0.5.335, world/lose.js); returns the kg
+  breakLoose(x, y, z, R) {
+    let kg = 0; if (!this.world.loosePieces) return 0;
+    for (const P of this.world.loosePieces(x, y, z, R)) { const n = this.loadOf(P.load), h = n > 0 ? addHeap(this.s, P.x, P.y, P.z, P.load) : null; kg += n; if (h) this.emit({ type: 'rockFall', kg: n, load: P.load, x: P.x, y: P.y, z: P.z }); }
+    return kg;
   }
 
   // hands + held container + standing containers the client reports as being at the scale

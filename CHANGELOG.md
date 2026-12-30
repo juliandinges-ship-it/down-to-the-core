@@ -27,6 +27,14 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.335 – Verkaufsliste, nichts schwebt, ruhige Dämmerung
+- **Verkaufen:** Die Meldung nennt jede Sorte und das Geld, zum Beispiel „500 kg (400 kg Erde, 100 kg Feldstein) → +203,80 €“. Das gilt für Waage, Annahme, das Auskippen der Lore und die Übersicht am Morgen.
+- **Loser Fels fällt:** Ist ein Feldstein ringsum freigegraben oder hängt er nur noch an einer dünnen Spitze, bricht er herunter und liegt als Haufen da. Schwebt schon einer, genügt ein Schlag darauf, auch mit der Schaufel. Er bringt ungefähr so viel wie mit der Spitzhacke.
+- **Grenzsteine** sinken mit dem Boden, wenn man unter ihnen gräbt.
+- **Feldsteine im Boden** haben einen natürlichen, unregelmäßigen Umriss und eine Felsoberfläche statt heller Flecken mit geraden Kanten.
+- **Laden:** Über Schubkarren und andere Möbel kann man nicht mehr springen, man blieb darin stecken. Auch auf niedrigen Geländern hängt man nicht mehr fest.
+- **Dämmerung und Schlafen laufen ruhiger:** Bei jeder kleinen Änderung der Helligkeit wurden alle rund 160 Materialien neu geprüft, beim Schlafen ab etwa 5 Uhr in jedem Bild. Das entfällt.
+
 ### 0.5.334 – Einheitliche Tasten: E für Material, R für Schubkarre und Lore
 - **Ein Druck auf E leert alle Eimer**, überall gleich: Waage, Annahme, Lore, Trichter, Förderband, Becherwerk, Kraneimer und Schmelzofen (dort nur Erz).
 - **R greift Schubkarre und Lore** und lässt sie wieder los. G bleibt für Eimer, Kohlesäcke und Werkzeug. Shift+E zum Schieben entfällt.

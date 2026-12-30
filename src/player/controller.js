@@ -22,7 +22,7 @@ function hits(C, list, x, y, z, still) {
     } else if (c.r !== undefined) {
       if (c.maxY !== undefined && (y > c.maxY || y + C.top() < c.minY)) continue; // Kreis mit Höhe (Geräte, Bäume)
       if (C.ignoreCol && C.ignoreCol.has(c)) continue; if (Math.hypot(x - c.x, z - c.z) < c.r + r) return true; }
-    else if (x > c.minX - r && x < c.maxX + r && z > c.minZ - r && z < c.maxZ + r && y < c.maxY) return true;
+    else if (x > c.minX - r && x < c.maxX + r && z > c.minZ - r && z < c.maxZ + r && y < c.maxY && !(C.ignoreCol && C.ignoreCol.has(c))) return true;
   }
   return false;
 }
@@ -78,7 +78,8 @@ export class Controller {
   tryMove(nx, nz) {
     // already inside an obstacle (landed on a belt, it was built around us …): it must not trap us – only the others count
     this.ignoreCol = null;
-    if (this.blockedColliders(this.x, this.y, this.z)) { this.ignoreCol = new Set(this.col.filter((c) => (c.seg || c.obb || c.r !== undefined) && this.blockedColliders1(c, this.x, this.y, this.z))); }
+    if (this.blockedColliders(this.x, this.y, this.z)) { this.ignoreCol = new Set(this.col.filter((c) => (c.seg || c.obb || c.r !== undefined || c.maxY - this.y < 1.5) && // (0.5.335: also low furniture and railings you jumped onto)
+      this.blockedColliders1(c, this.x, this.y, this.z))); }
     try { return this.tryMove0(nx, nz); } finally { this.ignoreCol = null; }
   }
   blockedColliders1(c, x, y, z) { return hits(this, [c], x, y, z, true); }

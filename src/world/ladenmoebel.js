@@ -10,8 +10,9 @@ export const BUCKETS = [['eimer_klein', 1.3], ['eimer_gross', 0.72]], BUCKET_Z =
 export const PODIUM = { x0: -5.7, x1: -4.72, z0: -2.55, z1: 1.35, top: 0.5 }, VACS = [['sauger', -1.62], ['sauger_industrie', 0.36]];
 // the wheelbarrows stand on a low island in the middle, wheels towards the door (Julian 29.12.)
 export const ISLE = { x0: -1.95, x1: 1.95, z0: -1.55, z1: 0.45, top: 0.3 }, ISLE_Z = -0.55;
-// what one bumps into [x0, x1, z0, z1, top]
-export const FURNITURE_SOLIDS = [[-1.85, 1.85, -4.2, -3.55, 5.5], [1.85, 5.7, -4.2, -3.45, 5.5], [-5.75, -4.68, -2.6, 1.4, 1.1], [ISLE.x0, ISLE.x1, ISLE.z0, ISLE.z1, 1.3], [4.55, 5.45, -0.75, 2.55, 1.5], [-5.2, -3.6, 2.1, 2.9, 1.2], [-3.15, -1.95, 2.1, 2.9, 0.7]];
+// what one bumps into [x0, x1, z0, z1, top]. TALL: higher than one can jump (1.4 m), else one landed in the middle of the wheelbarrows and got stuck (0.5.335)
+const TALL = 2.4;
+export const FURNITURE_SOLIDS = [[-1.85, 1.85, -4.2, -3.55, 5.5], [1.85, 5.7, -4.2, -3.45, 5.5], [-5.75, -4.68, -2.6, 1.4, TALL], [ISLE.x0, ISLE.x1, ISLE.z0, ISLE.z1, TALL], [4.55, 5.45, -0.75, 2.55, TALL], [-5.2, -3.6, 2.1, 2.9, TALL], [-3.15, -1.95, 2.1, 2.9, TALL]];
 
 const canvas = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return c; };
 export function buildFurniture(scene, r, m, p, planks) {

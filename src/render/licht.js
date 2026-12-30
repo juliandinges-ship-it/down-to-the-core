@@ -33,3 +33,10 @@ export function keepRidges(store, share = LOOK.ridge) {
   if (!src.includes(a)) { console.warn('fog shader looks different, mountains stay flat'); return false; }
   inc.fogFragment = src.replace(a, `fog=max(toLinearSpace(fog),${share.toFixed(3)}); // DTTC_RIDGE`); return true;
 }
+
+// Changing the exposure the normal way makes Babylon check every material again (162 of them, 15 ms and more) – in every picture while the day breaks
+// or the night passes quickly (0.5.335). The value itself is read anew for each picture anyway; only a change from or to exactly 1 needs that check.
+export function quietSet(post, key, v) {
+  const c = post && post.imageProcessingConfiguration, f = '_' + key;
+  if (c && typeof c[f] === 'number' && c[f] !== 1 && v !== 1) c[f] = v; else post[key] = v;
+}
