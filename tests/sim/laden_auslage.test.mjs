@@ -39,7 +39,7 @@ check(a.price === 150 && !a.owned && a.shop && /kg/.test(a.eff), 'Spaten: Preis 
 game.s.tools.push('spaten');
 check(!wareInfo(game, { kind: 'tool', id: 'spaten' }).owned && wareInfo(game, { kind: 'tool', id: 'spaten' }).have === 1, 'nach dem Kauf: zeigt „im Besitz: 1“, weiter kaufbar');
 const sb = wareInfo(game, { kind: 'container', id: 'schubkarre' });
-check(sb.price === 80 && /50/.test(sb.eff), 'Schubkarre: 80 €, fasst 50 kg');
+check(sb.price === 80 && /100/.test(sb.eff), 'Schubkarre: 80 €, fasst 100 kg');
 
 // Fähigkeiten, Ausrüstung, Werkbank
 const g2 = { s: { tools: ['haende', 'spaten'], tool: 'spaten', containers: ['haende'], items: {}, gear: [], skills: {}, toolUp: {}, money: 1000 } };

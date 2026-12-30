@@ -78,10 +78,10 @@ export const regionAt = (depth) => REGIONS.find((r) => depth < r.to) || REGIONS[
 // hard = maximale Materialhärte, reach = Reichweite (m), stamina = Ausdauer pro Grabung (Elektrowerkzeuge: 0, ihre Grenze ist der Strom; 0.5.274).
 export const TOOLS = [
   { id: 'haende',         name: { de: 'Bloße Hände', en: 'Bare hands' },        price: 0,   soft: 0.5, kg: 0.4, depth: 0.22,  radius: 0.64, interval: 0.55, hard: 1, reach: 2.6, stamina: 4 },
-  { id: 'loeffel',        name: { de: 'Löffel', en: 'Spoon' },                  price: 1.5, soft: 0.5, kg: 0.88, depth: 0.27,  radius: 0.64, interval: 0.45, hard: 1, reach: 2.5, stamina: 3 },
+  { id: 'loeffel',        name: { de: 'Löffel', en: 'Spoon' },                  price: 1.5, soft: 1, kg: 0.88, depth: 0.27,  radius: 0.64, interval: 0.45, hard: 1, reach: 2.5, stamina: 3 },
   { id: 'kinderschaufel', name: { de: 'Kinderschaufel', en: 'Toy shovel' },      price: 6,   kg: 2, depth: 0.38,  radius: 0.72, interval: 0.55, hard: 1, reach: 2.7, stamina: 4 },
   { id: 'gartenschaufel', name: { de: 'Gartenschaufel', en: 'Garden trowel' },   price: 22,  kg: 4.8, depth: 0.49,  radius: 0.78, interval: 0.55, hard: 2, reach: 2.7, stamina: 5 },
-  { id: 'schaufel',       name: { de: 'Große Schaufel', en: 'Shovel' },          price: 60,  kg: 12, depth: 0.7,  radius: 0.94, interval: 0.75, hard: 2, reach: 3.0, stamina: 7 },
+  { id: 'schaufel',       name: { de: 'Große Schaufel', en: 'Shovel' },          price: 60,  kg: 10, depth: 0.7,  radius: 0.94, interval: 0.75, hard: 2, reach: 3.0, stamina: 7 },
   { id: 'spaten',         name: { de: 'Spaten', en: 'Spade' },                   price: 150, kg: 18, depth: 0.86,  radius: 1, interval: 0.80, hard: 2, reach: 3.0, stamina: 8 },
   { id: 'spitzhacke_plus', name: { de: 'Verbesserte Spitzhacke', en: 'Improved pickaxe' }, price: 1200, kg: 12.8, depth: 0.68, radius: 0.84, interval: 0.8, hard: 4, reach: 3.0, stamina: 9 },
   { id: 'spitzhacke',     name: { de: 'Spitzhacke', en: 'Pickaxe' },            price: 280, kg: 8.8, depth: 0.59,  radius: 0.78, interval: 0.85, hard: 3, reach: 3.0, stamina: 9 },
@@ -115,14 +115,14 @@ export const looseFactor = (toolHard, matHard) => Math.min(LOOSE.cap, LOOSE.base
 
 export const CONTAINERS = [
   { id: 'haende',      name: { de: 'Hände', en: 'Hands' },               price: 0,  cap: 1.0 },
-  { id: 'eimer_klein', name: { de: 'Kleiner Eimer', en: 'Small bucket' }, price: 4,  cap: 5 },
-  { id: 'eimer_gross', name: { de: 'Großer Eimer', en: 'Large bucket' },  price: 18, cap: 12 },
+  { id: 'eimer_klein', name: { de: 'Kleiner Eimer', en: 'Small bucket' }, price: 4,  cap: 10 },
+  { id: 'eimer_gross', name: { de: 'Großer Eimer', en: 'Large bucket' },  price: 18, cap: 20 },
   // a sack of coal from the shop (0.5.320): carried like a bucket without a place on the belt, only emptied, gone once it is empty
   { id: 'kohlesack',   name: { de: 'Sack Kohle', en: 'Sack of coal' },  price: 200, cap: 25, sack: true },
   // wheelbarrows: barrow = model file; speed = walking speed factor while pushing; reach = drop distance in front
-  { id: 'schubkarre',   name: { de: 'Garten-Schubkarre', en: 'Garden wheelbarrow' }, price: 80, cap: 50, barrow: 'klein', speed: 0.85 },
-  { id: 'schubkarre_m', name: { de: 'Bau-Schubkarre', en: 'Builder wheelbarrow' },  price: 450, cap: 100, barrow: 'mittel', speed: 0.8 },
-  { id: 'schubkarre_g', name: { de: 'Profi-Schubkarre (2 Räder)', en: 'Pro wheelbarrow (2 wheels)' }, price: 1400, cap: 180, barrow: 'gross', speed: 0.7 },
+  { id: 'schubkarre',   name: { de: 'Garten-Schubkarre', en: 'Garden wheelbarrow' }, price: 80, cap: 100, barrow: 'klein', speed: 0.85 },
+  { id: 'schubkarre_m', name: { de: 'Bau-Schubkarre', en: 'Builder wheelbarrow' },  price: 450, cap: 175, barrow: 'mittel', speed: 0.8 },
+  { id: 'schubkarre_g', name: { de: 'Profi-Schubkarre (2 Räder)', en: 'Pro wheelbarrow (2 wheels)' }, price: 1400, cap: 250, barrow: 'gross', speed: 0.7 },
 ];
 
 // One-time equipment
@@ -259,7 +259,7 @@ export const GOALS = [
   { id: 'skill1', reward: 5, check: (s) => Object.values(s.skills || {}).some((v) => v > 0),
     text: { de: 'Lerne am Computer im Minenbedarf eine Fähigkeit, zum Beispiel Kraft (2,50 €).', en: 'Learn a skill at the computer in the mining supply, for example Strength (2.50 €).' } },
   { id: 'bucket2', reward: 6, prog: saving(18), check: (s) => anyCont(s, (c) => c.id === 'eimer_gross' || c.id.startsWith('schubkarre')) || !!s.stats.beltPit,
-    text: { de: 'Kaufe den großen Eimer (18 €): Er trägt 12 kg statt 5.', en: 'Buy the large bucket (18 €): it carries 12 kg instead of 5.' } },
+    text: { de: 'Kaufe den großen Eimer (18 €): Er trägt 20 kg statt 10.', en: 'Buy the large bucket (18 €): it carries 20 kg instead of 10.' } },
   { id: 'trowel', reward: 10, prog: saving(22), check: (s) => s.tools.some((id) => ((TOOLS.find((x) => x.id === id) || {}).kg || 0) >= 4.8),
     text: { de: 'Kaufe die Gartenschaufel (22 €) oder gleich etwas Größeres.', en: 'Buy the garden trowel (22 €) or something bigger right away.' } },
   { id: 'sold200', reward: 15, prog: kgOf('soldKg', 200), check: (s) => s.stats.soldKg >= 200,
@@ -267,7 +267,7 @@ export const GOALS = [
   { id: 'sold500', reward: 20, prog: kgOf('soldKg', 500), check: (s) => s.stats.soldKg >= 500,
     text: { de: 'Verkaufe insgesamt 500 kg. Die große Schaufel (60 €) hilft dabei.', en: 'Sell 500 kg in total. The shovel (60 €) helps.' } },
   { id: 'barrow', reward: 25, prog: saving(80), check: (s) => anyCont(s, (c) => c.id.startsWith('schubkarre')) || !!s.stats.beltPit,
-    text: { de: 'Spare auf die Garten-Schubkarre (80 €): 50 kg auf einmal statt 12.', en: 'Save up for the garden wheelbarrow (80 €): 50 kg at once instead of 12.' } },
+    text: { de: 'Spare auf die Garten-Schubkarre (80 €): 100 kg auf einmal statt 20.', en: 'Save up for the garden wheelbarrow (80 €): 100 kg at once instead of 20.' } },
   { id: 'build1', reward: 10, check: (s) => !!s.stats.build || s.placed.length > 0,
     text: { de: 'Öffne mit {k:build} den Baumodus. Dort baust du Leitern, Gleise und Maschinen.', en: 'Open build mode with {k:build}. There you build ladders, tracks and machines.' } },
   { id: 'pick', reward: 150, prog: saving(280), check: (s) => s.tools.includes('spitzhacke') || s.tools.includes('spitzhacke_plus'),

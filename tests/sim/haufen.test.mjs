@@ -98,9 +98,9 @@ const mk = () => {
   s.conts.push({ uid: 7, id: 'eimer_klein', where: 'hand', load: {} }); s.held = 7;
   addHeap(s, 0, 0, 0, { kies: 50 });
   for (let i = 0; i < 4; i++) { g.digCooldown = 0; s.stamina = 100; g.dispatch({ type: 'dig', heap: s.heaps[0].id, x: 0, y: 0.2, z: 0 }); }
-  check(Math.abs(sum(s.conts[0].load) - 5) < 1e-6, 'kleiner Eimer ist nach ein paar Schaufeln voll (5 kg)');
+  check(Math.abs(sum(s.conts[0].load) - 10) < 1e-6, 'kleiner Eimer ist nach ein paar Schaufeln voll (10 kg)');
   g.digCooldown = 0; s.stamina = 100; const r = g.dispatch({ type: 'dig', heap: s.heaps[0].id, x: 0, y: 0.2, z: 0 });
-  check(!r.ok && r.reason === 'full' && Math.abs(heapKg(s.heaps[0]) - 45) < 1e-6, 'voller Eimer: kein Aufnehmen, der Haufen bleibt (45 kg)');
+  check(!r.ok && r.reason === 'full' && Math.abs(heapKg(s.heaps[0]) - 40) < 1e-6, 'voller Eimer: kein Aufnehmen, der Haufen bleibt (40 kg)');
 }
 { // Trichter daneben bekommt die Schaufel (wie beim normalen Graben)
   const { s, g } = mk(); s.tools.push('schaufel'); s.tool = 'schaufel';

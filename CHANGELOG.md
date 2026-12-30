@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.338 – Mehr Zeit in der Grube, größere Ladung
+- **Große Schaufel:** 10 kg je Schlag (vorher 12).
+- **Eimer:** kleiner 10 kg, großer 20 kg (vorher 5 und 12).
+- **Schubkarren:** 100, 175 und 250 kg (vorher 50, 100 und 180). Preise unverändert.
+- **Löffel** gräbt bis 1 m tief, die Hände weiter bis 0,5 m.
+
 ### 0.5.337 – Auf die Schubkarren springen (Spielinhalt wie 0.5.336, nur ein Test angepasst)
 - **Laden:** Man kann auf die ausgestellten Schubkarren und darüber springen, steht oben ruhig auf dem Rand der Wanne und kommt in jede Richtung wieder herunter. Seit 0.5.335 waren sie gesperrt, davor blieb man darin stecken.
 
