@@ -27,7 +27,7 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
-### 0.5.336 – Auf die Schubkarren springen
+### 0.5.337 – Auf die Schubkarren springen (Spielinhalt wie 0.5.336, nur ein Test angepasst)
 - **Laden:** Man kann auf die ausgestellten Schubkarren und darüber springen, steht oben ruhig auf dem Rand der Wanne und kommt in jede Richtung wieder herunter. Seit 0.5.335 waren sie gesperrt, davor blieb man darin stecken.
 
 ### 0.5.335 – Verkaufsliste, nichts schwebt, ruhige Dämmerung
