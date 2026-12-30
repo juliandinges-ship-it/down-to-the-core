@@ -27,6 +27,9 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.336 – Auf die Schubkarren springen
+- **Laden:** Man kann auf die ausgestellten Schubkarren und darüber springen, steht oben ruhig auf dem Rand der Wanne und kommt in jede Richtung wieder herunter. Seit 0.5.335 waren sie gesperrt, davor blieb man darin stecken.
+
 ### 0.5.335 – Verkaufsliste, nichts schwebt, ruhige Dämmerung
 - **Verkaufen:** Die Meldung nennt jede Sorte und das Geld, zum Beispiel „500 kg (400 kg Erde, 100 kg Feldstein) → +203,80 €“. Das gilt für Waage, Annahme, das Auskippen der Lore und die Übersicht am Morgen.
 - **Loser Fels fällt:** Ist ein Feldstein ringsum freigegraben oder hängt er nur noch an einer dünnen Spitze, bricht er herunter und liegt als Haufen da. Schwebt schon einer, genügt ein Schlag darauf, auch mit der Schaufel. Er bringt ungefähr so viel wie mit der Spitzhacke.

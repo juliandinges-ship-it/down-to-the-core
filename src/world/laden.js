@@ -5,7 +5,7 @@ import { box, cyl, plane } from '../render/geo.js';
 import { pbr, canvasTexture, signLight } from '../render/materials.js';
 import { wbox } from './hallteile.js';
 import { LAYOUT } from './generator.js';
-import { buildFurniture } from './ladenmoebel.js';
+import { buildFurniture, BARROW_TOPS } from './ladenmoebel.js';
 const HP = Math.PI / 2, T = 1.6; // T: metres per picture of the planks
 export const PORCH = { x: 6.4, z0: -4.8, z1: 7.1, top: 0.15, inside: 0.21, rail: 6.95, gate: 3.4 };
 // solid railings left and right of the steps [x0, x1, z0, z1, top]
@@ -65,6 +65,6 @@ export function buildShopInside(scene, r, m) {
 let floors = null;
 export function shopFloors(y0) {
   if (floors && floors.y0 === y0) return floors; const L = LAYOUT.shop, c = Math.cos(L.rot), s = Math.sin(L.rot), F = (z0, z1, hx, y) => { const z = (z0 + z1) / 2; return { x: L.x + z * s, y: y0 + y, z: L.z + z * c, yaw: L.rot, half: hx, halfZ: (z1 - z0) / 2 }; };
-  floors = [F(PORCH.z0, PORCH.z1, PORCH.x, PORCH.top), F(-4.4, 3.4, 5.8, PORCH.inside)]; floors.y0 = y0; return floors;
+  floors = [F(PORCH.z0, PORCH.z1, PORCH.x, PORCH.top), F(-4.4, 3.4, 5.8, PORCH.inside), ...BARROW_TOPS.map(([x0, x1, z0, z1, y]) => { const f = F(z0, z1, (x1 - x0) / 2, y), x = (x0 + x1) / 2; f.x += x * c; f.z -= x * s; return f; })]; floors.y0 = y0; return floors;
 }
 export const nearShopFloor = (x, z) => Math.hypot(x - LAYOUT.shop.x, z - LAYOUT.shop.z) < 12;

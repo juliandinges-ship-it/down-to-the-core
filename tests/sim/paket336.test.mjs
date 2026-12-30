@@ -1,0 +1,17 @@
+// 0.5.336: im Laden auf die Schubkarren und darüber springen, ohne darin zu stecken
+import { check, done } from './_helpers.mjs';
+const imp = (f) => import('../../src/' + f), { Controller } = await imp('player/controller.js'), { shopFloors } = await imp('world/laden.js'), { shopSolidsWorld } = await imp('world/buildings.js'), { LAYOUT } = await imp('world/generator.js'), { ISLE, BARROW_TOPS } = await imp('world/ladenmoebel.js');
+const L = LAYOUT.shop, a = Math.cos(L.rot), b = Math.sin(L.rot), W = (x, z) => [L.x + x * a + z * b, L.z - x * b + z * a], I = (X, Z) => { const dx = X - L.x, dz = Z - L.z; return [dx * a - dz * b, dx * b + dz * a]; };
+const c = new Controller({ sample: (x, y) => -y }, shopSolidsWorld()); c.floors = shopFloors(0);
+const on = () => c.grounded && c.y > 0.9, over = () => { const [x, z] = I(c.x, c.z); return x > ISLE.x0 - 0.3 && x < ISLE.x1 + 0.3 && z > ISLE.z0 - 0.3 && z < ISLE.z1 + 0.3; };
+const run = (from, to, delay, n = 170, jump = true, fps = 60) => { const [x, z] = W(...from), [tx, tz] = W(...to), D = Math.hypot(tx - x, tz - z), mx = (tx - x) / D, mz = (tz - z) / D; c.setPos(x, 0.25, z); let top = false, shake = 0, last = 0, low = 0;
+  for (let i = 0; i < n; i++) { const y0 = c.y, g0 = c.grounded; c.update(1 / fps, { mx, mz, jump: jump && i >= delay && (i - delay) % 50 < 4 }, 5); if (on()) top = true; if (g0 && c.grounded && over() && Math.abs(c.y - y0) > 0.02 && Math.sign(c.y - y0) === -last) shake++; if (!g0 || !c.grounded) last = 0; else if (Math.abs(c.y - y0) > 0.02) last = Math.sign(c.y - y0); if (over() && c.grounded && c.y < 0.9) low++; }
+  return { top, shake, low, at: I(c.x, c.z) }; };
+const starts = [[[0, 2.6], [0, -3]], [[-1.2, 2.6], [-1.2, -3]], [[1.2, 2.6], [1.2, -3]], [[3.6, -0.5], [-4, -0.5]], [[-3.6, -0.5], [4, -0.5]], [[0, -2.8], [0, 3]], [[2.8, 1.8], [-3, -2.4]]];
+let up = 0, stuck = 0, shaky = 0, all = 0; for (const fps of [30, 60]) for (const [f, t] of starts) for (let d = 0; d < 60; d += 3) { const r = run(f, t, d, 170 * fps / 60, true, fps); all++; if (r.top) up++; shaky += r.shake; if (c.blockedColliders(c.x, c.y, c.z)) { const p = [c.x, c.z]; let free = false; for (let k = 0; k < 8 && !free; k++) { c.setPos(p[0], c.y, p[1]); for (let i = 0; i < 60; i++) c.update(1 / 60, { mx: Math.sin(k * 0.785), mz: Math.cos(k * 0.785), jump: false }, 4); free = !over(); } if (!free) stuck++; } }
+check(up > all * 0.6, `mit Anlauf kommt man auf die Schubkarren (${up} von ${all})`); check(stuck === 0, `niemand steckt fest (${stuck})`); check(shaky === 0, `oben kein Zittern (${shaky})`);
+{ const r = run([0, 2.6], [0, -3], 999, 170, false); check(r.at[1] > ISLE.z1 + 0.2 && !r.top, 'zu Fuß laufen geht nicht hindurch'); }
+{ const [x, z] = W(0, -0.5); c.setPos(x, 1.4, z); let lo = 9, hi = -9; for (let i = 0; i < 240; i++) { c.update(1 / 60, { mx: 0, mz: 0, jump: false }, 4); if (i > 60) { lo = Math.min(lo, c.y); hi = Math.max(hi, c.y); } } check(hi - lo < 0.001 && Math.abs(c.y - 0.99) < 0.02, `oben steht man ruhig auf dem Rand der Wanne (${c.y.toFixed(2)} m)`);
+  let far = 0; for (let k = 0; k < 16; k++) { c.setPos(x, 1.02, z); for (let i = 0; i < 150; i++) c.update(1 / 60, { mx: Math.sin(k * 0.3927), mz: Math.cos(k * 0.3927), jump: false }, 4); if (!over() && c.grounded && c.y < 0.3) far++; } check(far === 16, `in jede Richtung wieder herunter (${far} von 16)`); }
+check(BARROW_TOPS.every((q) => q[4] - 0.21 < 0.9), 'Höhe passt zur Sprunghöhe');
+done();

@@ -35,7 +35,7 @@ const hollow = (g, x, y, z, R, keep) => { const n = Math.ceil(R / g.vs), c = [x 
   check(f((x) => (x === 0 ? -1.5 : 0)) === 1 && P[1] === -0.5 && P[4] === 0.5 && P[7] === 1, 'nur der untergrabene Stein sinkt'); check(f((x) => (x === 0 ? -1.5 : 0)) === 0, 'danach bleibt er ruhig liegen'); check(f(() => -3, [{ x: 5, z: 0.5, r: 1 }]) === 1 && P[1] === -0.5 && P[7] === -2, 'geprüft wird nur, wo gegraben wurde'); }
 
 // ---- Möbel im Laden (A51) ----
-{ const { FURNITURE_SOLIDS } = await imp('world/ladenmoebel.js'); check(FURNITURE_SOLIDS.every((q) => q[4] >= 1.6), 'auf kein Möbel im Laden kann man springen');
+{ const { FURNITURE_SOLIDS } = await imp('world/ladenmoebel.js'); check(FURNITURE_SOLIDS.filter((q) => q[4] < 1.6).length === 1, 'nur auf die Schubkarren kann man springen');
   const { Controller } = await imp('player/controller.js'); const c = new Controller({ sample: (x, y) => -y }, [{ minX: -1, maxX: 1, minZ: -0.6, maxZ: 0.6, maxY: 1.0 }]); let stuck = 0;
   for (let k = 0; k < 30; k++) { c.setPos(-0.6 + k * 0.04, 1.02, 0); for (let i = 0; i < 90; i++) c.update(1 / 60, { mx: 0, mz: 1, jump: false }, 4); if (c.z < 1) stuck++; } check(stuck === 0, `auf ein niedriges Möbel gesprungen: man kommt immer wieder weg (${stuck} von 30 hängen)`);
   c.setPos(0, 0, -2); for (let i = 0; i < 90; i++) c.update(1 / 60, { mx: 0, mz: 1, jump: false }, 4); check(c.z < -0.8, 'zu Fuß hält es weiter auf'); }

@@ -1,6 +1,8 @@
 // Character movement against the voxel density field + simple building/tree colliders.
 // how far you can lift the wheelbarrow over a bank in front of you (lower edge at your hands; 0.5.248, before: 0.35)
 export const BARROW_LIFT = 0.8;
+// how deep a point is inside the box c (widened by r)
+const inside = (c, x, z, r) => Math.min(x - c.minX, c.maxX - x, z - c.minZ, c.maxZ - z) + r;
 // does the body of C touch one of these? (still: also count the ones kept in the map of squares)
 function hits(C, list, x, y, z, still) {
   const r = C.radius;
@@ -22,7 +24,7 @@ function hits(C, list, x, y, z, still) {
     } else if (c.r !== undefined) {
       if (c.maxY !== undefined && (y > c.maxY || y + C.top() < c.minY)) continue; // Kreis mit Höhe (Geräte, Bäume)
       if (C.ignoreCol && C.ignoreCol.has(c)) continue; if (Math.hypot(x - c.x, z - c.z) < c.r + r) return true; }
-    else if (x > c.minX - r && x < c.maxX + r && z > c.minZ - r && z < c.maxZ + r && y < c.maxY && !(C.ignoreCol && C.ignoreCol.has(c))) return true;
+    else if (x > c.minX - r && x < c.maxX + r && z > c.minZ - r && z < c.maxZ + r && y < c.maxY && !(C.ignoreCol && C.ignoreCol.has(c) && inside(c, x, z, r) <= inside(c, C.x, C.z, r) + 1e-6)) return true; // (slipped in from above: only the way out is free)
   }
   return false;
 }
