@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.341 – Dichte Wiese, matte Gleise
+- **Weitaus mehr Gras (A47):** Die Wiese reicht jetzt rund 65 m weit statt 20 m (Grafikstufe Mittel; Niedrig 35 m, Hoch 85 m, Maximal 110 m) und ist auch in der Nähe dichter.
+- **Nichts taucht mehr auf:** Jeder Halm wächst und schrumpft stufenlos mit dem Abstand, statt am Rand aufzuploppen. Blumen stehen in kleineren Büscheln. Ferne Halme haben keine dunklen Ränder mehr.
+- **Neue Einstellung „Dichte Wiese bis in die Ferne“:** ausschalten, falls es auf schwachen Geräten ruckelt. F9 misst den Unterschied mit.
+- **Keine weißen Blitze mehr auf den Gleisen (A64):** Die Schrauben an den Schienenstößen hatten kein eigenes Material und glänzten weiß; die Schienen sind jetzt matter, abgefahrener Stahl.
+
 ### 0.5.340 – Nachtaufträge
 - **Jeden Abend um 22 Uhr** meldet sich ein Kunde, der bis 6 Uhr etwas braucht. Jedes Kilo davon bringt sofort mehr Geld, die ganze Menge zusätzlich einen Bonus. Wer es nicht schafft, verliert nichts.
 - **Vier Arten:** Erde (300 kg, doppelter Preis), Steine (40 kg, mit Spitzhacke 80 kg, dreifacher Preis), Lehm (200 kg, doppelter Preis), Großlieferung (1.500 kg, egal welches Material, 1,5-facher Preis, erst mit Lore oder Band). Die Mengen wachsen mit der Mine.

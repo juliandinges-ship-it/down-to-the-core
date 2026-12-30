@@ -5,7 +5,6 @@ import { cutStone } from './schuttform.js';
 import { isBar, barMat, meshOf, ingots, tubBars } from './barren.js';
 import { collector } from './bahnkit.js';
 import { emit, id, SIDE, ALONG, rotX } from './becher.js';
-import { sradMats } from './srad.js';
 import { rotZ, UP } from './belt.js';
 import { pbr } from './materials.js';
 import { wear } from './wear.js';
@@ -281,7 +280,9 @@ function trackMats(scene) {
   if (mats && mats.scene === scene) return mats;
   const stein = pbr('bahnBett', { color: '#ffffff', roughness: 0.96 }); // ballast and sleepers share it (colours in the mesh)
   wear(stein, 'wood');
-  return (mats = { scene, eisen: sradMats(scene).eisen, stein });
+  // rails: dull, worn steel. A thin bright strip that mirrors the sun flashes white with every step (0.5.341)
+  const eisen = pbr('bahnEisen', { color: '#ffffff', metallic: 0.15, roughness: 0.8 }); eisen.specularIntensity = 0.3; eisen.environmentIntensity = 0.7; wear(eisen, { chip: 0, rust: 0.25, dirt: 0.6, dust: 0.7, dent: 0, scale: 0.9 });
+  return (mats = { scene, eisen, stein });
 }
 const RAILPROF = [[-0.048, 0.104], [0.048, 0.104], [0.048, 0.114], [0.013, 0.122], [0.012, 0.166], [0.033, 0.173], [0.033, 0.196], [0.026, 0.2], [-0.026, 0.2], [-0.033, 0.196], [-0.033, 0.173], [-0.012, 0.166], [-0.013, 0.122], [-0.048, 0.114]];
 const frameAt = (p, s, side = 0) => { const P = pointAt(p, s), c = Math.cos(P.yaw), sn = Math.sin(P.yaw), ox = P.x + side * c, oz = P.z - side * sn;
@@ -315,7 +316,7 @@ function trackPiece(G, p, seed, ghost) {
     G.sweep('rust', RAILPROF, (t) => frameAt(p, L * t, side), n);
     G.sweep('lauf', [[-0.024, 0.199], [0.024, 0.199], [0.018, 0.2015], [-0.018, 0.2015]], (t) => frameAt(p, L * t, side), n);
     if (!ghost) for (const e of [1, -1]) { const F = frameAt(p, e > 0 ? 0.065 : L - 0.065, side); // fishplate half at each end
-      for (const x of [-0.018, 0.018]) { G.box('dark', 0.012, 0.038, 0.13, x, 0.144, 0, F, 0.003); for (const z of [-0.035, 0.03]) G.cyl('steel', 0.022, 0.018, x * 1.6, 0.144, z, F, 6); } }
+      for (const x of [-0.018, 0.018]) { G.box('dark', 0.012, 0.038, 0.13, x, 0.144, 0, F, 0.003); for (const z of [-0.035, 0.03]) G.cyl('dark', 0.022, 0.018, x * 1.6, 0.144, z, F, 6); /* (had no material of its own until 0.5.340: shiny white) */ } }
   }
 }
 const seedOf = (p) => Math.abs(Math.round(p.x * 7 + p.z * 13)) % 997;

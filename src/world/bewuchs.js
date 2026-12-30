@@ -33,7 +33,7 @@ export function coverCache(s) {
   return (px, pz) => {
     const k = coverKey(s); if (k !== key) { key = k; known = new Map(); } else if (known.size > 60000) known.clear();
     let f, made = false;
-    return (x, z, y) => { const id = Math.round(x * 100) * 1e6 + Math.round(z * 100); let v = known.get(id); if (v === undefined) { if (!made) { f = coverOf(s, px, pz); made = true; } v = !!f && f(x, z, y); known.set(id, v); } return v; };
+    return (x, z, y) => { const id = Math.round(x * 100) * 1e6 + Math.round(z * 100); let v = known.get(id); if (v === undefined) { if (!made) { f = coverOf(s, px, pz, 130); made = true; } v = !!f && f(x, z, y); known.set(id, v); } return v; };
   };
 }
 // changes whenever something was put up, moved or taken away

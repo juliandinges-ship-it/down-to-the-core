@@ -923,6 +923,7 @@ export class UI {
           <label class="chk"><input type="checkbox" ${st.shake !== false ? 'checked' : ''} data-k="shake"> ${t('shakeSetting')}</label>
           <label class="chk"><input type="checkbox" ${st.stones !== false ? 'checked' : ''} data-k="stones"> ${t('stonesSetting')}</label>
           <label>${t('graphics')} <select data-k="quality">${['ultra', 'hoch', 'mittel', 'niedrig'].map((q) => `<option value="${q}" ${st.quality === q ? 'selected' : ''}>${t(q)}</option>`).join('')}</select></label>
+          <label class="chk"><input type="checkbox" ${st.meadow !== false ? 'checked' : ''} data-k="meadow"> ${t('meadowSetting')}</label>
           <label class="chk"><input type="checkbox" ${st.shadows !== false ? 'checked' : ''} data-k="shadows"> ${t('shadowSetting')}</label>
           <label class="chk"><input type="checkbox" ${st.weather !== false ? 'checked' : ''} data-k="weather"> ${t('weatherSetting')}</label>
           <label class="chk"><input type="checkbox" ${st.dynRes ? 'checked' : ''} data-k="dynRes"> ${t('dynRes')}</label>

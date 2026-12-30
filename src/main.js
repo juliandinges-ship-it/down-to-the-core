@@ -239,7 +239,7 @@ async function buildGame(state) {
   try { fernSrc = await loadFern(scene); } catch (e) { console.warn('fern model failed: no ferns', e); }
   const meshesBeforeNature = new Set(scene.meshes);
   const nature = buildNature(scene, gen, colliders, B.natureBlocks, settings.quality, fernSrc, terrain.mat, grid, B.colliders);
-  if (nature.setNoGrass) { nature.setNoGrass((x, z) => onScale(x, z) || inShop(x, z)); nature.setCover(coverCache(state)); }
+  if (nature.setNoGrass) { nature.setNoGrass((x, z) => onScale(x, z) || inShop(x, z)); nature.setCover(coverCache(state)); nature.setWide(settings.meadow !== false); }
   // building lights don't reach grass/trees (saves per-pixel light work; those materials use max. 3 lights: sun, sky, head lamp)
   for (const l of lights) if (l.light && nature.lightLimited) l.light.excludedMeshes.push(...nature.lightLimited);
 
@@ -548,6 +548,7 @@ async function buildGame(state) {
     { id: 'normal', de: 'Normal', en: 'Normal', on() {}, off() {} },
     { id: 'shadows', de: 'ohne Schatten', en: 'no shadows', on() { shadowsOff(true); }, off() { shadowsOff(false); } },
     { id: 'stones', de: 'ohne Steine in der Erdwand', en: 'no stones in the soil', on() { stonesOff = true; }, off() { stonesOff = false; } },
+    { id: 'meadow', de: 'ohne weite Wiese', en: 'no wide meadow', on() { nature.setWide && nature.setWide(false); }, off() { nature.setWide && nature.setWide(settings.meadow !== false); } },
     { id: 'nature', de: 'ohne Gras/Bäume', en: 'no grass/trees', on() { for (const m of natureMeshes) m.setEnabled(false); }, off() { for (const m of natureMeshes) m.setEnabled(true); } },
     { id: 'built', de: 'ohne deine Bauten', en: 'without your buildings', on() { for (const o of builder.objs) o.node.setEnabled(false); builder.track && builder.track.show(false); }, off() { for (const o of builder.objs) o.node.setEnabled(true); builder.cull(ctrl.x, ctrl.y, ctrl.z); } },
     { id: 'post', de: 'ohne Bildeffekte', en: 'no picture effects', on() { scene.postProcessesEnabled = false; }, off() { scene.postProcessesEnabled = true; } },
@@ -763,6 +764,7 @@ async function buildGame(state) {
         if (k === 'fov') camera.cam.fov = settings.fov * Math.PI / 180;
         if (k === 'lang') input.lang = settings.lang;
         if (k === 'dynRes' && !settings.dynRes) { resol.reset((QUALITY[settings.quality] || QUALITY.hoch).scale()); applyScale(); } // switched off = full sharpness again
+        if (k === 'meadow' && nature.setWide) nature.setWide(settings.meadow !== false);
         if (k === 'shadows') setShadows(settings.shadows !== false);
         if (k === 'quality') { const qq = QUALITY[settings.quality]; resol.reset(qq.scale()); applyScale(); setSSAO(qq.ssao); ui.toast(settings.lang === 'en' ? 'Shadow/vegetation detail applies after restart.' : 'Schatten-/Vegetationsdetails greifen nach Neustart.'); }
       },

@@ -7,23 +7,27 @@ import { makeNoise } from '../core/noise.js';
 import { grade } from '../render/grade.js';
 import { LampLightPlugin } from './terrain.js';
 import { LAND, PLANTS } from './landschaft.js';
+import { RINGS, STEP, fades, makeRing, putPatch } from './wiese.js';
 import { loadTreeMaterials, buildPhotoTree, buildPhotoBush } from './trees.js';
 
 const lin = (hex) => BABYLON.Color3.FromHexString(hex).toLinearSpace();
 
 // Wind for grass/flower thin instances: bends the upper part of each blade (vertex shader plugin).
 class WindPlugin extends BABYLON.MaterialPluginBase {
-  constructor(material) { super(material, 'DttcWind', 220, { DTTC_WIND: false }); this.time = 0; this._enable(true); }
+  constructor(material) { super(material, 'DttcWind', 220, { DTTC_WIND: false }); this.time = 0; this.eye = [0, 0]; this.ring = [-2, -1, 1e5, 1e6]; this._enable(true); }
   prepareDefines(d) { d.DTTC_WIND = true; }
   getClassName() { return 'DttcWindPlugin'; }
-  getUniforms() { return { ubo: [{ name: 'dttcTime', size: 1, type: 'float' }], vertex: 'uniform float dttcTime;' }; }
-  bindForSubMesh(ubo) { ubo.updateFloat('dttcTime', this.time); }
+  getUniforms() { return { ubo: [{ name: 'dttcTime', size: 1, type: 'float' }, { name: 'dttcEye2', size: 2, type: 'vec2' }, { name: 'dttcRing', size: 4, type: 'vec4' }], vertex: 'uniform float dttcTime; uniform vec2 dttcEye2; uniform vec4 dttcRing;' }; }
+  bindForSubMesh(ubo) { const r = this.ring; ubo.updateFloat('dttcTime', this.time); ubo.updateFloat2('dttcEye2', this.eye[0], this.eye[1]); ubo.updateFloat4('dttcRing', r[0], r[1], r[2], r[3]); }
   getCustomCode(type) {
     if (type !== 'vertex') return null;
     return {
       CUSTOM_VERTEX_UPDATE_WORLDPOS: `
         #ifdef DTTC_WIND
         {
+          // every plant grows and shrinks steadily with the distance to you: nothing pops up (0.5.341)
+          vec3 root = finalWorld[3].xyz; float away = distance(root.xz, dttcEye2);
+          worldPos.xyz = mix(root, worldPos.xyz, smoothstep(dttcRing.x, dttcRing.y, away) * (1.0 - smoothstep(dttcRing.z, dttcRing.w, away)));
           float h = clamp(position.y / 0.34, 0.0, 1.0); h *= h;
           vec2 wp = worldPos.xz;
           // small, local motion: neighbouring clumps move out of step so the meadow never "heaves" as a whole
@@ -274,10 +278,14 @@ export function buildNature(scene, gen, allColliders, buildingColliders, quality
     gm.maxSimultaneousLights = 5;
     if (terrainMat && terrainMat.dttc) { try { gm.dttcLamp = new LampLightPlugin(gm, terrainMat.dttc); } catch (e) { console.warn('grass lamp light failed', e); } }
   }
-  grade(grassMat, LAND.bladeSat, LAND.bladeTint); grade(flowerMat, 0.75, [0.9, 0.92, 0.85]);
-  for (const gm of [grassMat, flowerMat]) {
-    try { winds.push(new WindPlugin(gm)); } catch (e) { console.warn('wind plugin failed', e); }
-    gm.transparencyMode = BABYLON.Material.MATERIAL_ALPHATEST; gm.alphaCutOff = 0.4; gm.useAlphaFromAlbedoTexture = true; gm.backFaceCulling = false;
+  // the wider rings: the same grass, each with its own distances
+  const RG = RINGS[quality] || RINGS.mittel, FD = fades(RG), ringMats = {}, eyes = [];
+  for (const k of ['mid', 'far', 'tall']) { const q = ringMats[k] = pbr('grass_' + k, { tex: grassTex, roughness: 0.85 }); q.maxSimultaneousLights = 5; if (terrainMat && terrainMat.dttc) { try { q.dttcLamp = new LampLightPlugin(q, terrainMat.dttc); } catch (e) { /* without lamp light */ } } }
+  const allGrass = [[grassMat, FD.near], [flowerMat, FD.near], [ringMats.mid, FD.mid], [ringMats.far, FD.far], [ringMats.tall, [-2, -1, 45, 85]]];
+  for (const [gm] of allGrass) if (gm !== flowerMat) grade(gm, LAND.bladeSat, LAND.bladeTint); grade(flowerMat, 0.75, [0.9, 0.92, 0.85]);
+  for (const [gm, ring] of allGrass) {
+    try { const w = new WindPlugin(gm); w.ring = ring; winds.push(w); eyes.push(w); } catch (e) { console.warn('wind plugin failed', e); }
+    gm.transparencyMode = BABYLON.Material.MATERIAL_ALPHATEST; gm.alphaCutOff = gm === ringMats.far ? 0.17 : gm === ringMats.mid ? 0.27 : 0.4; /* (thin blades fade in the small versions of the picture) */ gm.useAlphaFromAlbedoTexture = true; gm.backFaceCulling = false;
   }
   const clump = (name, w, h, mat) => {
     const pos = [], nor = [], uv = [], idx = [];
@@ -297,7 +305,7 @@ export function buildNature(scene, gen, allColliders, buildingColliders, quality
   const TUFTS = [[47, 424, 196, 560], [281, 409, 476, 557], [546, 364, 739, 565], [791, 324, 964, 567], [693, 107, 976, 249], [543, 27, 685, 242]];
   const STEMS = [[359, 25, 487, 325], [43, 692, 180, 1016], [230, 640, 400, 1015], [428, 696, 635, 1020], [709, 676, 891, 1020]];
   const DRY = [[40, 158, 322, 301]];
-  const grassClump = (name, seed) => {
+  const grassClump = (name, seed, o = {}) => { // o: { n, r, k, mat } number of cards, radius, size, material
     const R = mulberry(seed * 31 + 5);
     const pos = [], nor = [], uv = [], idx = [];
     const card = (S0, ox, oz, yaw, k) => {
@@ -305,23 +313,23 @@ export function buildNature(scene, gen, allColliders, buildingColliders, quality
       const w = (S[2] - S[0]) / 1024 * 0.9 * k, h = (S[3] - S[1]) / 1024 * 0.9 * k;
       const c = Math.cos(yaw) * w / 2, s = Math.sin(yaw) * w / 2, b = pos.length / 3;
       const tilt = 0.08 * h; // lean the top slightly away from the clump centre
-      const tx = ox * 0.6 + Math.sin(yaw + 1.57) * tilt, tz = oz * 0.6 + Math.cos(yaw + 1.57) * tilt;
+      const tx = ox * (o.r ? 0.1 : 0.6) + Math.sin(yaw + 1.57) * tilt, tz = oz * (o.r ? 0.1 : 0.6) + Math.cos(yaw + 1.57) * tilt;
       pos.push(ox - c, -0.01, oz - s, ox + c, -0.01, oz + s, ox + c + tx, h, oz + s + tz, ox - c + tx, h, oz - s + tz);
       for (let q = 0; q < 4; q++) nor.push(0, 1, 0);
       const u0 = S[0] / 1024, u1 = S[2] / 1024, v0 = 1 - S[3] / 1024, v1 = 1 - S[1] / 1024;
       if (R() < 0.5) uv.push(u0, v0, u1, v0, u1, v1, u0, v1); else uv.push(u1, v0, u0, v0, u0, v1, u1, v1);
       idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
     };
-    const n = 4 + Math.floor(R() * 2);
+    const n = o.n || 4 + Math.floor(R() * 2);
     for (let i = 0; i < n; i++) {
-      const r = Math.sqrt(R()) * 0.18, a = R() * 6.28;
+      const r = Math.sqrt(R()) * (o.r || 0.18), a = R() * 6.28;
       const pick = R();
       const S = pick < 0.55 ? TUFTS[Math.floor(R() * TUFTS.length)] : pick < 0.92 ? STEMS[Math.floor(R() * STEMS.length)] : DRY[0];
-      card(S, Math.cos(a) * r, Math.sin(a) * r, R() * Math.PI, 0.85 + R() * 0.4);
+      card(S, Math.cos(a) * r, Math.sin(a) * r, R() * Math.PI, (0.85 + R() * 0.4) * (o.k || 1));
     }
     const mesh = new BABYLON.Mesh(name, scene);
     const vd = new BABYLON.VertexData(); vd.positions = pos; vd.normals = nor; vd.uvs = uv; vd.indices = idx; vd.applyToMesh(mesh);
-    mesh.material = grassMat; mesh.receiveShadows = quality === 'ultra'; mesh.isPickable = false;
+    mesh.material = o.mat || grassMat; mesh.receiveShadows = quality === 'ultra'; mesh.isPickable = false;
     return mesh;
   };
   const grassVariants = [0, 1, 2].map((i) => grassClump('grass' + i, i));
@@ -349,11 +357,12 @@ export function buildNature(scene, gen, allColliders, buildingColliders, quality
     return n;
   };
   // the meadow beyond the ring that follows the player (0.5.268)
-  if (Q.meadow) for (let i = 0; i < 3; i++) { const g = grassClump('meadow' + i, i + 7), n = fill(g, Q.meadow, 105, 0, LAND.tall[0], LAND.tall[1]); g.isVisible = n > 0; g.thinInstanceRefreshBoundingInfo(false); }
+  const tallSets = [];
+  if (Q.meadow) for (let i = 0; i < 3; i++) { const g = grassClump('meadow' + i, i + 7, { mat: ringMats.tall }), n = fill(g, Q.meadow, 105, 0, LAND.tall[0], LAND.tall[1]); g.isVisible = n > 0; g.thinInstanceRefreshBoundingInfo(false); tallSets.push(g); }
   // Grass follows the player: dense ring of clumps around them (cached per 0.5 m cell, deterministic),
   // rebuilt when they move a few metres or dig. Far meadows are carried by the terrain's grass texture.
   // denser and wider on the higher settings (made for stronger PCs; 'mittel'/'niedrig' stay light)
-  const GR = quality === 'ultra' ? 40 : quality === 'hoch' ? 26 : quality === 'mittel' ? 20 : 16; // 0.5.123: smaller ring on hoch/mittel (grass+trees were ~300 draw calls / -37 % FPS)
+  const GR = RG.near;
   const CELL = Q.cell, GDENS = CELL < 0.4 ? 1 : 0.9 * (CELL / 0.5) ** 2; // share of the cells that carry a clump
   // grass grows on the property too (that is where you stand most of the time) – just not where it was dug away
   let noGrass = null; // e.g. the ballast of the railway
@@ -362,7 +371,7 @@ export function buildNature(scene, gen, allColliders, buildingColliders, quality
     if (gen.pathDist(x, z) < 1.0) return true;
     for (const c of now) if (x > c.minX - 1.8 && x < c.maxX + 1.8 && z > c.minZ - 1.8 && z < c.maxZ + 1.8) return true;
     const L = LAYOUT.lake; if (Math.hypot(x - L.x, z - L.z) < L.r + 0.8) return true;
-    if (gen.streamInfo(x, z).dx < 2.3) return true;
+    if (gen.streamInfo(x, z).dx < 2.4 || gen.height(x, z) < L.level + 0.35) return true; // (bare, wet bank)
     return false;
   };
   const grassSets = [...grassVariants, flowers];
@@ -381,7 +390,7 @@ export function buildNature(scene, gen, allColliders, buildingColliders, quality
         const y = gen.height(x, z);
         if (slope(x, z) < 0.6 && y < 60) {
           const f = hash(ix, iz, 4);
-          c = { x, y, z, v: f < 0.04 ? 3 : Math.floor(hash(ix, iz, 5) * 3), s: (0.8 + hash(ix, iz, 6) * 0.55) * LAND.bladeH, ry: hash(ix, iz, 7) * 6.283 };
+          c = { x, y, z, v: f < 0.07 ? 3 : Math.floor(hash(ix, iz, 5) * 3), s: (0.8 + hash(ix, iz, 6) * 0.55) * LAND.bladeH * (f < 0.07 ? 0.62 : 1), ry: hash(ix, iz, 7) * 6.283 };
         }
       }
     }
@@ -402,9 +411,7 @@ export function buildNature(scene, gen, allColliders, buildingColliders, quality
       const d = Math.hypot(c.x - px, c.z - pz); if (d > GR) continue;
       if (grid && grid.inRegion && grid.inRegion(c.x, c.z) && grid.sample(c.x, c.y - 0.06, c.z) <= 0) continue; // dug away
       if (covered && covered(c.x, c.z, c.y)) continue;
-      const fade = Math.min(1, (GR - d) / 6); // shrink towards the edge → no hard border
-      const sc = c.s * (0.25 + 0.75 * fade);
-      gsc.set(sc, sc * (0.85 + 0.3 * fade), sc); BABYLON.Quaternion.RotationYawPitchRollToRef(c.ry, 0, 0, gq2); gps.set(c.x, c.y - 0.03, c.z);
+      const sc = c.s; gsc.set(sc, sc * 1.15, sc); /* the shader shrinks them towards the edge */ BABYLON.Quaternion.RotationYawPitchRollToRef(c.ry, 0, 0, gq2); gps.set(c.x, c.y - 0.03, c.z);
       BABYLON.Matrix.ComposeToRef(gsc, gq2, gps, gm);
       gm.copyToArray(bufs[c.v], counts[c.v] * 16); counts[c.v]++;
     }
@@ -415,9 +422,30 @@ export function buildNature(scene, gen, allColliders, buildingColliders, quality
       if (moved || !m.dttcBox) { m.thinInstanceRefreshBoundingInfo(false); m.dttcBox = true; } // (blades only go while you stand: the old box still holds)
     });
   };
+  // ---- the two wider rings of patches (0.5.341)
+  const env = { height: (x, z) => gen.height(x, z), free: (x, z) => !grassBlocked(x, z) && gen.pathDist(x, z) > 1.5, dense: (x, z) => N.fbm2(x * 0.08, z * 0.08, 2) };
+  const wide = [['mid', RG.midCell, 0, 11, { n: 13, r: 0.68, k: 1.5 }], ['far', RG.farCell, Math.max(0, FD.far[0] - STEP.far), 31, { n: 14, r: 1.15, k: 2.3 }]].map(([k, cell, r0, seed, o]) => ({
+    k, r0, r1: RG[k], step: STEP[k], ring: makeRing(cell, env, seed), x: 1e9, z: 1e9, dirty: 0, meshes: [0, 1].map((i) => grassClump('wiese_' + k + i, seed + i, { ...o, mat: ringMats[k] })),
+    bufs: [0, 1].map(() => new Float32Array(Math.ceil(Math.PI * (RG[k] + cell) ** 2 / (cell * cell)) * 16)),
+  }));
+  let wideOn = true;
+  // slow: only begins; the rest follows in the next pictures (goOn), so that nothing stutters while you walk
+  const layWide = (w, px, pz, slow = false) => {
+    w.x = px; w.z = pz; w.dirty = 0; w.job = null;
+    if (!wideOn) { for (const m of w.meshes) m.isVisible = false; return; }
+    const covered = coverAt && coverAt(px, pz);
+    const gone = (x, z, y) => (grid && grid.inRegion && grid.inRegion(x, z) && grid.sample(x, y - 0.12, z) <= 0) || (covered && covered(x, z, y));
+    if (slow) w.job = w.ring.slowly(px, pz, w.r0, w.r1, gone, 700); else fillWide(w, w.ring.around(px, pz, w.r0, w.r1, gone));
+  };
+  const goOn = (w) => { const r = w.job.next(); if (r.done) { w.job = null; fillWide(w, r.value); } };
+  const fillWide = (w, list) => {
+    const n = [0, 0];
+    for (const c of list) { const o = n[c.v] * 16; if (o >= w.bufs[c.v].length) continue; putPatch(w.bufs[c.v], o, c); n[c.v]++; }
+    w.meshes.forEach((m, i) => { m.isVisible = n[i] > 0; if (!n[i]) return; m.thinInstanceSetBuffer('matrix', w.bufs[i].subarray(0, n[i] * 16), 16, false); m.thinInstanceRefreshBoundingInfo(false); });
+  };
   // pre-warm the cell cache for the valley so walking around later only costs a quick lookup
   for (let iz = Math.floor(-60 / CELL); iz <= 60 / CELL; iz++) for (let ix = Math.floor(-50 / CELL); ix <= 70 / CELL; ix++) cellInfo(ix, iz);
-  rebuildGrass(LAYOUT.spawn ? LAYOUT.spawn.x : 0, LAYOUT.spawn ? LAYOUT.spawn.z : 0);
+  { const S = LAYOUT.spawn || { x: 0, z: 0 }; rebuildGrass(S.x, S.z); for (const w of wide) layWide(w, S.x, S.z); }
 
   // ---------- water ----------
   const water = pbr('water', { color: '#2a4f5c', roughness: 0.04, alpha: 0.82 });
@@ -448,17 +476,26 @@ export function buildNature(scene, gen, allColliders, buildingColliders, quality
   const clouds = BABYLON.MeshBuilder.CreateGround('clouds', { width: 6000, height: 6000 }, scene);
   clouds.position.y = 420; clouds.material = cloudMat; clouds.isPickable = false; clouds.applyFog = false;
 
-  const lightLimited = [...grassSets];
+  const lightLimited = [...grassSets, ...tallSets, ...wide.flatMap((w) => w.meshes)];
   if (photo) { photo.mats.leaves.maxSimultaneousLights = 3; photo.mats.bark.maxSimultaneousLights = 3; for (const t of photo.list) lightLimited.push(t.trunk, t.crown, t.far); lightLimited.push(...photo.bushes); for (const t of photo.list) if (quiet.get(t.trunk)) lightLimited.push(quiet.get(t.trunk)); }
   return {
     lightLimited,
-    grassDirty() { grassDirty = true; },
-    setCover(fn) { coverAt = fn; grassDirty = true; },
-    setNoGrass(fn) { noGrass = fn; cells.clear(); grassDirty = true; },
+    grassDirty() { grassDirty = true; for (const w of wide) if (!w.dirty) w.dirty = 1; },
+    setWide(on) { if (on === wideOn) return; wideOn = on; for (const w of wide) layWide(w, w.x, w.z); }, // (setting „Dichte Wiese“)
+    setCover(fn) { coverAt = fn; this.grassDirty(); },
+    setNoGrass(fn) { noGrass = fn; cells.clear(); for (const w of wide) w.ring.clear(); this.grassDirty(); },
     // busy: the ground is just being rebuilt – the grass follows a picture later, so that both do not fall into the same one (0.5.307)
     update(t, camPos, player, busy = false) {
       const gp = player || camPos; if (grassDirty && busy && ++grassWait < 6) { /* next time */ } else
       if (grassDirty || Math.abs(gp.x - gcx) > 4 || Math.abs(gp.z - gcz) > 4) rebuildGrass(gp.x, gp.z);
+      else for (const w of wide) { // one ring per picture; after digging the patches follow a moment later
+        if (w.job) { goOn(w); break; }
+        const d = Math.hypot(gp.x - w.x, gp.z - w.z); if (w.dirty) w.dirty++;
+        if (d > w.step + 2) { layWide(w, gp.x, gp.z); break; } // (jumped somewhere else: at once)
+        if (d > w.step - 1.2 || w.dirty > (w.k === 'mid' ? 8 : 90)) { layWide(w, gp.x, gp.z, true); break; }
+        if (wideOn) w.ring.prepare(gp.x, gp.z, w.r1 + w.step + 3);
+      }
+      for (const w of eyes) { w.eye[0] = gp.x; w.eye[1] = gp.z; }
       for (const s of sway) {
         if (Math.abs(s.m.position.x - camPos.x) > 90 || Math.abs(s.m.position.z - camPos.z) > 90) continue;
         s.m.rotation.z = Math.sin(t * 1.3 + s.ph) * s.a; s.m.rotation.x = Math.cos(t * 1.1 + s.ph * 1.7) * s.a * 0.7;

@@ -10,7 +10,7 @@
 | Löffel, Kinder- und Gartenschaufel, Schaufel, Spaten, Spitzhacken Elektrowerkzeuge und Tunnelbagger (`src/render/kleinwerkzeug.js`, `schaufel.js`, `hacke.js`, `elektro.js`, `gebraucht.js`, `fraeskopf.js`, `tunnelbagger.js`) und ihre Symbole (`assets/icons/*.webp`, aus dem Modell gerendert) | Eigene Erstellung für das Projekt (mit Claude im Code gebaut) – **KI-generiert, bei Steam angeben** | ja | Hand, Laden, Inventar, Steckbrief |
 | Einrichtung des Ladens (`src/world/ladenmoebel.js`) | Eigene Erstellung für das Projekt (mit Claude im Code gebaut) – **KI-generiert, bei Steam angeben** | ja | Laden innen |
 | Steinhaufen (`src/render/schuttform.js`, `schutt.js`) | Eigene Erstellung für das Projekt (mit Claude im Code gebaut) – **KI-generiert, bei Steam angeben**; Oberfläche aus der vorhandenen Felstextur des Geländes (`assets/terrain/rock_diff.jpg`, CC0) | ja | Haufen, Steine auf Schaufel und in der Hand |
-| Poly Haven – Grass Bermuda 01 (Modell-Texturen: Diffuse, Alpha) | CC0 | ja | Gras-Büschel (assets/grass/grass_card.png, zusammengeführt) |
+| Poly Haven – Grass Bermuda 01 (Modell-Texturen: Diffuse, Alpha) | CC0 | ja | Gras-Büschel (assets/grass/grass_card.png, zusammengeführt, Farbe der Halme in die durchsichtigen Ränder verlängert) |
 | Poly Haven – Tree Small 02 (Modell-Texturen: Blätter, Rinde) | CC0 | ja | Eigene Laubbäume (assets/trees, zugeschnitten/aufbereitet) |
 | Poly Haven – Brown Mud (Texture) | CC0 | ja | Gelände: Erde |
 | Poly Haven – Dirt Floor (Texture) | CC0 | ja | Gelände: Lehm, Feldwege |
