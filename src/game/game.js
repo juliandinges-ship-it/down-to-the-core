@@ -259,6 +259,21 @@ export class Game {
   payFor(it, units) { const e = Math.round(itemPrice(this.s, it) * units * 100) / 100; if (it.needs) this.takeNeeds(it.needs); this.s.money = Math.round((this.s.money - e) * 100) / 100; return e; }
   // where a picked up stone goes: like the soil you dig, and also into the barrow you are holding
   stoneTarget(px, py, pz) { const h = this.held(); return this.isBarrow(h) ? { c: h, cap: this.capOf(h), load: h.load } : this.digTarget(px, py, pz); }
+  // everything you carry that can be poured out: what is in your hand (bucket, barrow or bare hands), then the other buckets on you (0.5.334: like the scale, one press empties all)
+  pourLoads() { const h = this.held(); return [h ? h.load : this.s.carry, ...this.s.conts.filter((c) => c.where === 'belt' && c !== h && isBucket(c) && !this.isSack(c)).map((c) => c.load)]; }
+  carriedAll(takes = () => true) { let kg = 0; for (const L of this.pourLoads()) for (const m in L) if (takes(m)) kg += L[m]; return kg; }
+  // pours up to room kg into a load → { kg, mats }
+  pourOut(into, room, takes = () => true) {
+    let left = room; const mats = {};
+    for (const src of this.pourLoads()) {
+      let have = 0; for (const m in src) if (takes(m)) have += src[m];
+      if (have <= 0.001 || left <= 0.0005) continue;
+      const amt = Math.min(have, left); left -= amt;
+      for (const m in src) { if (!takes(m)) continue; const part = src[m] * amt / have; mats[m] = (mats[m] || 0) + part; src[m] = r3(src[m] - part); if (src[m] <= 0.001) delete src[m]; }
+    }
+    for (const m in mats) into[m] = r3((into[m] || 0) + mats[m]);
+    return { kg: room - left, mats };
+  }
   // … and with several buckets on you, all of them in turn, the one in your hand first (0.5.333)
   stoneStores(px, py, pz) {
     const s = this.s, h = this.held(), at = isBucket(h) && !this.isSack(h) && s.slots ? slotOfCont(s, h.uid) : -1, out = [this.stoneTarget(px, py, pz)];
@@ -1108,22 +1123,15 @@ export class Game {
       case 'dumpInto': {
         // empty what you carry (bucket, wheelbarrow, hands) into a hopper, the Annahme at the buyer or straight onto a belt or into a mine cart
         const p = cmd.pit ? this.pits[cmd.n || 0] : s.placed[cmd.index], oven = p && OFEN[p.t]; if (!p || !oven && !['trichter', 'abwurf', 'band', 'becherwerk', 'lore'].includes(p.t)) return this.fail('invalid');
-        const h = this.held(), src = h ? h.load : s.carry, takes = (m) => !oven || !!SMELT[m];   // a furnace takes only ore out of your bucket (0.5.278)
-        let have = 0; for (const m in src) if (takes(m)) have += src[m];
-        if (have <= 0.001) return this.fail(oven && this.loadOf(src) > 0.001 ? 'noOre' : 'nothingCarried');
+        const takes = (m) => !oven || !!SMELT[m];   // a furnace takes only ore out of your buckets (0.5.278)
+        if (this.carriedAll(takes) <= 0.001) return this.fail(oven && this.carriedAll() > 0.001 ? 'noOre' : 'nothingCarried');
         if (!p.load) p.load = {};
         let inside = 0; for (const m in p.load) inside += p.load[m];
         // a belt takes a heap of up to 3× its running load (at least 60 kg) and carries it off at its normal rate
         const room = (oven ? oven.cap : p.t === 'trichter' ? LOGI.hopperCap : p.t === 'band' ? beltHeap(p) : p.t === 'becherwerk' ? LOGI.becherCap : p.t === 'lore' ? capOfCart(p) : LOGI.pitCap) - inside;
         if (room <= 0.01) return this.fail('targetFull');
-        const amt = Math.min(have, room);
-        let worth = 0; if (cmd.pit) for (const m in src) worth += src[m] * amt / have * this.sellPrice(m);
-        for (const m in src) {
-          if (!takes(m)) continue;
-          const part = src[m] * amt / have;
-          p.load[m] = r3((p.load[m] || 0) + part); src[m] = r3(src[m] - part);
-          if (src[m] <= 0.001) delete src[m];
-        }
+        const { kg: amt, mats } = this.pourOut(p.load, room, takes);
+        let worth = 0; if (cmd.pit) for (const m in mats) worth += mats[m] * this.sellPrice(m);
         this.emit({ type: 'dumped', kg: amt, into: p.t });
         return { ok: true, kg: amt, worth: Math.round(worth * 100) / 100 };
       }
@@ -1161,14 +1169,11 @@ export class Game {
       case 'eimerFill': {
         // pour what you carry (container or hands) into the bucket of a bucket hoist
         const p = s.placed[cmd.index]; if (!p || p.t !== 'eimerzug') return this.fail('invalid');
-        const h = this.held(), src = h ? h.load : s.carry;
-        let have = 0; for (const m in src) have += src[m];
-        if (have <= 0.001) return this.fail('nothingCarried');
+        if (this.carriedAll() <= 0.001) return this.fail('nothingCarried');
         if (!p.load) p.load = {};
         const room = kranCap(p) - this.loadOf(p.load);
         if (room <= 0.01) return this.fail('targetFull');
-        const amt = Math.min(have, room);
-        for (const m in src) { const part = src[m] * amt / have; p.load[m] = r3((p.load[m] || 0) + part); src[m] = r3(src[m] - part); if (src[m] <= 0.001) delete src[m]; }
+        const { kg: amt } = this.pourOut(p.load, room);
         this.emit({ type: 'dumped', kg: amt, into: 'eimerzug' });
         return { ok: true, kg: amt };
       }

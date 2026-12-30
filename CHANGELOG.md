@@ -27,6 +27,13 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.334 – Einheitliche Tasten: E für Material, R für Schubkarre und Lore
+- **Ein Druck auf E leert alle Eimer**, überall gleich: Waage, Annahme, Lore, Trichter, Förderband, Becherwerk, Kraneimer und Schmelzofen (dort nur Erz).
+- **R greift Schubkarre und Lore** und lässt sie wieder los. G bleibt für Eimer, Kohlesäcke und Werkzeug. Shift+E zum Schieben entfällt.
+- **Schubkarre in die Lore kippen** geht jetzt mit E.
+- **Lore nur schieben:** Zurückgehen zieht sie nicht mehr mit. Entfernst du dich, lässt du von selbst los.
+- **Weg vor dem Laden:** Speicherpult und Werkzeugständer. Gespeichert wird weiter automatisch alle 2 Minuten und über das Menü.
+
 ### 0.5.333 – Kleine Verbesserungen: Hinweise, Eimer, Bauvorschau
 - **Hinweise** sind rund ein Viertel größer: Infokarte rechts, Tastenhinweise, Meldungen, Tippkarten, Preiskarten im Laden. Auf kleinen Fenstern bleibt die Größe wie bisher.
 - **Steine aufheben** füllt jetzt alle Eimer nacheinander, mit einem Druck auf E. Bisher blieb es am fast vollen Eimer hängen.

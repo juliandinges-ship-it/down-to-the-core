@@ -92,11 +92,11 @@ export const beltAt = (belts, x, z, y0, y1) => belts.some((q) => { if (Math.hypo
 const box = (x0, x1, z0, z1) => ({ x: 0, z: 0, c: 1, s: 0, x0, x1, z0, z1, y0: -3, y1: 60 });
 // local rectangle of a building (its front looks to local +z) → world
 const inB = (B, x0, x1, z0, z1) => { const c = Math.round(Math.cos(B.rot)), s = Math.round(Math.sin(B.rot)), P = [[x0, z0], [x1, z1]].map(([a, b]) => [B.x + a * c + b * s, B.z - a * s + b * c]); return box(Math.min(P[0][0], P[1][0]), Math.max(P[0][0], P[1][0]), Math.min(P[0][1], P[1][1]), Math.max(P[0][1], P[1][1])); };
-const S = LAYOUT.shop, H = LAYOUT.buyer, V = LAYOUT.savePost, W = LAYOUT.spawn;
+const S = LAYOUT.shop, H = LAYOUT.buyer, W = LAYOUT.spawn;
 // all: nothing at all; otherwise belts, steep belts and tracks may pass
 export const ZONES = [
   { id: 'shop', all: true, f: inB(S, -6.4, 6.4, -4.8, 7.1) }, { id: 'shopDoor', all: true, f: inB(S, -3.4, 3.4, 7.1, 9.1) },
-  { id: 'save', all: true, f: box(V.x - 1.7, V.x + 0.8, V.z - 1.2, V.z + 1.2) }, { id: 'spawn', all: true, f: { x: W.x, z: W.z, r: 1.2, y0: -3, y1: 60 } },
+  { id: 'spawn', all: true, f: { x: W.x, z: W.z, r: 1.2, y0: -3, y1: 60 } },
   { id: 'hall', all: true, f: inB(H, -6.2, 6.2, -7.15, 7.1) }, { id: 'hall', all: true, f: inB(H, 7.0, 9.8, -6.6, -0.2) },
   { id: 'hallGate', f: inB(H, -6.0, 1.6, 7.1, 8.5) },
   { id: 'scale', all: true, f: inB(H, -4.0, -0.6, 8.5, 14.0) }, { id: 'scale', f: inB(H, -4.0, -0.6, 14.0, 15.6) }, { id: 'board', all: true, f: inB(H, -7.2, -4.2, 8.0, 11.0) },

@@ -22,6 +22,17 @@ export const RAIL = {
   shuntSpeed: 1.5,        // m/s while the next cart is moved under the loading point (0.5.250)
   waitIdle: 10,           // loco departs when carts stop filling for this long (and are not empty)
 };
+// pushing by hand (0.5.334, Julian: pushing only, no pulling). grip = which way along the cart's heading it goes (dir), how close you stand to its
+// middle on that line (gap), and the distance at which you have let go of it (off)
+export function pushGrip(v, x, z, look = 0) {
+  const s = Math.sin(v.yaw), c = Math.cos(v.yaw), at = (v.x - x) * s + (v.z - z) * c, beside = Math.abs(at) < 0.6;
+  return { dir: (beside ? Math.sin(look) * s + Math.cos(look) * c : at) < 0 ? -1 : 1, gap: beside ? at * (Math.sin(look) * s + Math.cos(look) * c < 0 ? -1 : 1) : Math.min(1.35, Math.abs(at)), off: Math.max(2.3, Math.hypot(v.x - x, v.z - z) + 0.5) };
+}
+// metres (signed, along the heading) the cart has to move so that you do not walk into it; stepping back moves nothing
+export function pushStep(v, grip, x, z) {
+  const at = ((v.x - x) * Math.sin(v.yaw) + (v.z - z) * Math.cos(v.yaw)) * grip.dir;
+  return Math.max(0, grip.gap - at) * grip.dir;
+}
 export const isTrack = (t) => t === 'gleis' || t === 'gleis_kurve';
 export const isVehicle = (t) => t === 'lore' || t === 'lok' || t === 'lore_gross';
 export const capOfCart = (p) => (p && p.big ? RAIL.bigCap : RAIL.cartCap);

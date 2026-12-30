@@ -67,10 +67,10 @@ export class ContainerViews {
     for (const [uid, v] of this.views) if (!alive.has(uid)) { this.drop(v); this.views.delete(uid); }
   }
   // nearest standing container within reach of the player
-  nearest(px, py, pz, maxD = 1.7) {
+  nearest(px, py, pz, maxD = 1.7, ok = null) {
     let best = null, bd = maxD;
     for (const c of this.game.s.conts) {
-      if (c.where !== 'world' || c.y === null) continue;
+      if (c.where !== 'world' || c.y === null || (ok && !ok(c))) continue;
       const d = Math.hypot(c.x - px, c.z - pz);
       if (d < bd && Math.abs(c.y - py) < 1.6) { bd = d; best = c; }
     }

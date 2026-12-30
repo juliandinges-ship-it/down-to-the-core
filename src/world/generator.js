@@ -16,7 +16,6 @@ export const LAYOUT = {
   lake: { x: -58, z: 34, r: 15, level: -0.7 },
   spawn: { x: 27.2, z: 17 },                     // in front of the Minenbedarf (restart point), looking at the shop
   spawnYaw: Math.PI / 2,
-  savePost: { x: 28.6, z: 19.4 },
   shopDoor: { x: 31.2, z: 17 },
   buyerScale: { x: 29.7, z: -3.3 },
   sellPit: { x: 27.0, z: 2.6, half: 1.6 },       // Annahme (drop pit) in front of the hall: belts, carts and containers unload here and it sells at once

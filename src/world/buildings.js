@@ -1,5 +1,5 @@
 // "Minenbedarf" (shop), "Rohstoffankauf" (raw material buyer), save post and property boundary stones.
-import { box, cyl, plane, mergeStatic, removeCaster } from '../render/geo.js';
+import { box, plane, mergeStatic, removeCaster } from '../render/geo.js';
 import { M, pbr, canvasTexture, signLight } from '../render/materials.js';
 import { paintSign } from '../render/textures.js';
 import { buildTool, buildBucket, buildWheelbarrow } from '../render/models.js';
@@ -89,17 +89,8 @@ export function buildWorldBuildings(scene, gen, lights) {
   // backface culling off for materials used on prisms (safe for closed shapes)
   for (const k of ['plaster', 'corrBlue', 'corrugated', 'concrete']) m[k].backFaceCulling = false;
 
-  // ---------------- Speicherpult am Eingang des Minenbedarfs (ersetzt das Wohnhaus, 0.5.183) ----------------
-  {
-    const S = LAYOUT.savePost, y = gen.height(S.x, S.z);
-    const r = root(scene, 'savePost', S.x, y, S.z, 0);
-    cyl('savePole', 0.07, 0.07, 1.1, r, [0, 0.55, 0], m.steelDark);
-    box('saveBox', 0.5, 0.42, 0.3, r, [0, 1.25, 0], m.steelDark, [0.25, 0, 0]);
-    plane('saveSign', 0.46, 0.22, r, [-0.16, 1.27, 0], signMat('saveSignMat', 'SPEICHERN', 'E', '#e8c35a', '#23303b'), [0.25, Math.PI / 2, 0]);
-    box('saveBase', 0.5, 0.1, 0.5, r, [0, 0.03, 0], m.concrete);
-    colliders.push(aabb(r, -0.25, 0.25, -0.25, 0.25, 1.4));
-    interact.push({ id: 'save', x: S.x - 0.9, z: S.z, r: 1.9 });
-  }
+  // the save desk beside the entrance is gone (0.5.334); trees and rocks still keep clear of its place, so they stay where they were
+  { const x = 28.6, z = 19.4; colliders.push({ minX: x - 0.25, maxX: x + 0.25, minZ: z - 0.25, maxZ: z + 0.25, maxY: gen.height(x, z) + 1.4, gone: true }); }
 
   // ---------------- Minenbedarf (0.5.184: Werkstatt-Baumarkt, hell, Holz und Stahl, begehbar wirkender Innenraum hinter Glas) ----------------
   {
@@ -145,16 +136,10 @@ export function buildWorldBuildings(scene, gen, lights) {
     prop('deko_holzkiste', r, -5.6, 5.4, 0.0, 0.3, 0.2, 0.4);
     prop('deko_fass', r, -5.65, 6.2, 0, 0.3, 0.3, 0.9);
     prop('deko_werkbank', r, 2.6, 4.6, 0, 0.75, 0.33, 0.9);
-    box('rackBack', 1.8, 1.6, 0.06, r, [4.4, 0.95, 5.2], m.woodWarm);
-    box('rackBar', 1.8, 0.05, 0.1, r, [4.4, 1.7, 5.22], m.steel);
-    for (const [i, id] of ['schaufel', 'spaten', 'spitzhacke'].entries()) {
-      const t = buildTool(id, scene, 'rack'); t.parent = r; const up = id === 'spitzhacke'; t.position.set(3.8 + i * 0.55, up ? 1.76 - PICK_UP : 1.75, 5.3); t.rotation.set(up ? Math.PI : 0, up ? HP : 0, up ? 0 : 0.05);
-    }
     const pl = new BABYLON.PointLight('shopLight', BABYLON.Vector3.Zero(), scene); pl.parent = r; pl.position.set(0, 2.5, 6.4); pl.range = 18; pl.diffuse = new BABYLON.Color3(1, 0.93, 0.8);
     const pl2 = new BABYLON.PointLight('shopInLight', BABYLON.Vector3.Zero(), scene); pl2.parent = r; pl2.position.set(0, 3.6, 0.6); pl2.range = 12; pl2.diffuse = new BABYLON.Color3(1, 0.95, 0.85);
     lights.push({ light: pl, power: 12, mesh: strip }, { light: pl2, power: 9, day: 6, mesh: bulbs, always: true });
     for (const q of SHOP_SOLIDS) colliders.push(aabb(r, ...q));
-    colliders.push({ ...aabb(r, 3.5, 5.3, 5.1, 5.42, 1.9), added: true }); // the tool rack on the veranda (0.5.270; added: trees stay where they were)
     colliders.push(aabb(r, -4.85, -3.55, 5.05, 6.15, 1.2));
     { const b = toWorld(r, 2.6, 5.7); interact.push({ id: 'bank', x: b[0], z: b[1], r: 1.5 }); } // the bench on the veranda: rest until morning (0.5.286)
     const cw = toWorld(r, 3.9, 0.9); // at the computer on the counter (inside, on the customer side)
@@ -210,5 +195,5 @@ export function buildWorldBuildings(scene, gen, lights) {
     console.info('buildings merged', st);
   } catch (e) { console.warn('merge failed', e); }
   const wares = shopWaresWorld(gen.height(LAYOUT.shop.x, LAYOUT.shop.z));
-  return { colliders, natureBlocks: blocks(colliders), interact, scaleScreen, board, times, buyerY, shopY, halle, wares, wareMeshes };
+  return { colliders: colliders.filter((c) => !c.gone), natureBlocks: blocks(colliders), interact, scaleScreen, board, times, buyerY, shopY, halle, wares, wareMeshes };
 }

@@ -945,7 +945,7 @@ export class UI {
         { // controller layout (0.5.117)
         const de = getLang() !== 'en';
         const cp = h('div', 'keybinds');
-        const PN = { primary: ['Graben / Hauptaktion', 'Dig / main action'], action2: ['Zweite Aktion / abbrechen', 'Secondary / cancel'], jump: ['Springen', 'Jump'], crouch: ['Ducken', 'Crouch'], interact: ['Benutzen', 'Interact'], container: ['Behälter nehmen/abstellen', 'Pick up / put down container'], toolPrev: ['Voriges Werkzeug', 'Previous tool'], toolNext: ['Nächstes Werkzeug', 'Next tool'], sprint: ['Sprint (an/aus)', 'Sprint (toggle)'], map: ['Karte', 'Map'], lamp: ['Lampe', 'Lamp'], pickup: ['Aufheben', 'Pick up'], build: ['Baumodus', 'Build mode'], rotate: ['Drehen', 'Rotate'] };
+        const PN = { primary: ['Graben / Hauptaktion', 'Dig / main action'], action2: ['Zweite Aktion / abbrechen', 'Secondary / cancel'], jump: ['Springen', 'Jump'], crouch: ['Ducken', 'Crouch'], interact: ['Benutzen', 'Interact'], container: ['Eimer/Werkzeug nehmen, abstellen', 'Pick up / put down bucket or tool'], toolPrev: ['Voriges Werkzeug', 'Previous tool'], toolNext: ['Nächstes Werkzeug', 'Next tool'], sprint: ['Sprint (an/aus)', 'Sprint (toggle)'], map: ['Karte', 'Map'], lamp: ['Lampe', 'Lamp'], pickup: ['Aufheben', 'Pick up'], build: ['Baumodus', 'Build mode'], rotate: ['Schubkarre/Lore greifen, Drehen', 'Hold barrow/cart, rotate'] };
         const sl = (k, lo, hi, st, v, name) => `<label>${name} <span class="${k}v">${(+v).toFixed(2)}</span> <input type="range" min="${lo}" max="${hi}" step="${st}" value="${v}" data-k="${k}"></label>`;
         cp.innerHTML = `<h3>🎮 Controller</h3>
           ${sl('padSens', 0.3, 3, 0.05, st.padSens || 1, de ? 'Stick-Empfindlichkeit' : 'Stick sensitivity')}
