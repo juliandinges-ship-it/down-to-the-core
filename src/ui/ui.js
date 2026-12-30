@@ -8,7 +8,7 @@ import { ACHIEVEMENTS, ACH_SORTED, CATS, TIERS } from '../data/achievements.js';
 import { VERSION } from '../version.js';
 import { wareFacts } from './steckbrief.js';
 import { matList } from '../game/tafel.js';
-import { resaleTool, resaleCont, itemPrice, rises, ownedCount, RISE, boreDepth, nextHead, COAL_SACK, afterOk, TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, BUILD_GROUPS, isUpgradeGear, skillPrice, skillMax, skillLabel, skillDesc, TOOL_UP, toolUpPrice, PERKS, PRESTIGE_DEPTH, REGIONS, CORE_DEPTH, coreProgress } from '../data/catalog.js';
+import { resaleTool, resaleCont, itemPrice, rises, ownedCount, RISE, boreDepth, nextHead, COAL_SACK, afterOk, TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, BUILD_GROUPS, START, WAYS, isUpgradeGear, skillPrice, skillMax, skillLabel, skillDesc, TOOL_UP, toolUpPrice, PERKS, PRESTIGE_DEPTH, REGIONS, CORE_DEPTH, coreProgress } from '../data/catalog.js';
 import { sradSpec, sradRate, SR, planOf, pitDepth } from '../game/srad.js';
 import { prestigeDraft, buyPerk, tbmUnlocked } from '../game/game.js';
 import { catOf, BORDERS, hms, diffText } from '../game/zeit.js';
@@ -196,7 +196,13 @@ export class UI {
   }
   // 0.5.185: the bar is rewritten only when its text changed (it used to be rebuilt, icons included, every frame)
   buildbar(html) { const e = $('#buildbar', this.hud); e.classList.toggle('hidden', !html); if (html && html !== this._bbHtml) { e.innerHTML = html; this._bbHtml = html; } else if (!html) this._bbHtml = null; }
-  tutorial(text, head = '', prog = null) { const e = $('#tutorial', this.hud); e.classList.toggle('hidden', !text); const k = head + '|' + text + (prog ? '|' + prog.text : ''); if (!text || this.goalKey === k) return; this.goalKey = k; e.textContent = ''; if (head) e.appendChild(h('b', 'ghead', head)); e.appendChild(h('span', '', text)); if (prog) { e.appendChild(h('div', 'gprog', prog.text)); const b = h('div', 'gbar'), i = h('i'); i.style.width = Math.round(prog.part * 100) + '%'; b.appendChild(i); e.appendChild(b); } }
+  // the open goals (0.5.339): one box each. list: [{ head, text, prog, note }] or null
+  tutorial(list) {
+    const e = $('#tutorial', this.hud); e.classList.toggle('hidden', !list || !list.length); const k = list ? JSON.stringify(list.map((q) => [q.head, q.text, q.note, q.prog && q.prog.text])) : ''; if (!k || this.goalKey === k) return; this.goalKey = k;
+    e.textContent = ''; e.classList.toggle('ways', list.length > 1);
+    for (const q of list) { const d = h('div', 'goal'); if (q.head) d.appendChild(h('b', 'ghead', q.head)); d.appendChild(h('span', '', q.text)); if (q.note) d.appendChild(h('div', 'gnote', q.note));
+      if (q.prog) { const p = h('div', 'gprog', q.prog.text), b = h('div', 'gbar'), i = h('i'); i.style.width = Math.round(q.prog.part * 100) + '%'; b.appendChild(i); d.append(p, b); } e.appendChild(d); }
+  }
   fps(v, show) { const e = $('#fps', this.hud); e.classList.toggle('hidden', !show); if (show) e.textContent = v; }
 
   // result of the performance test
@@ -572,6 +578,9 @@ export class UI {
       const sec = (title, html) => { const d = h('div', 'ovsec'); d.innerHTML = `<h3>${title}</h3>${html}`; b.appendChild(d); };
       sec(de ? 'Einnahmen' : 'Income', `<p><b>${eur(inc.perHour)}</b> ${de ? 'pro Stunde (letzte 10 Minuten)' : 'per hour (last 10 minutes)'} · ${de ? 'davon automatisch' : 'automatic'} ${Math.round(inc.autoShare * 100)} %</p>
         <p class="st">${de ? 'Insgesamt verdient' : 'Earned in total'} ${eur(st.earned)} · ${de ? 'verkauft' : 'sold'} ${nf(st.soldKg)} kg · ${de ? 'tiefster Punkt' : 'deepest point'} ${nf(st.maxDepth || 0)} m · ${de ? 'Aufträge erfüllt' : 'orders done'} ${st.orders || 0}</p>`);
+      { const done = new Set(game.s.goalDone), first = START.some((g) => !done.has(g.id));
+        sec(de ? 'Deine Wege' : 'Your ways', first ? `<p class="empty">${de ? 'Nach der ersten Schubkarre öffnen sich vier Wege: Schiene, Förderband, Strom und Tiefe.' : 'After your first wheelbarrow four ways open up: rails, belts, power and depth.'}</p>`
+          : WAYS.map((w) => { const k = w.goals.findIndex((g) => !done.has(g.id)), n = w.goals.filter((g) => done.has(g.id)).length; return `<div class="way"><b>${tn(w.name)}</b> <span class="lvl">${n} / ${w.goals.length}</span><div class="steps">${w.goals.map((g, i) => `<span class="${done.has(g.id) ? 'ok' : i === k ? 'now' : ''}">${done.has(g.id) ? '✓ ' : i === k ? '▶ ' : ''}${tn(g.n)}</span>`).join('')}</div></div>`; }).join('')); }
       b.appendChild(this.bigBox(game));
       sec(de ? 'Aufträge' : 'Orders', this.ordersHtml(game));
       sec(de ? 'Stromnetze' : 'Power grids', data.grids.length ? data.grids.map((g, i) => {

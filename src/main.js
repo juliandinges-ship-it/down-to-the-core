@@ -53,7 +53,7 @@ import { loadBest, saveBest } from './core/bestzeiten.js';
 import { TIMES_POS } from './render/zeittafel.js';
 import { carve, pitDepth, isSrad, liftSpot, liftEnds, liftPath, safeSpot } from './game/srad.js';
 import { migrateLocal, listSlots, loadSlot, saveSlot, restoreCopy, keepSaves, deleteSlot, exportSlot, importFile, lastSlot, SLOTS } from './core/storage.js';
-import { itemPrice, TOOLS, MATERIALS, PLACEABLES, CONTAINERS, GOALS, regionAt, REGIONS, LOOSE, toolScoops } from './data/catalog.js';
+import { itemPrice, TOOLS, MATERIALS, PLACEABLES, CONTAINERS, regionAt, REGIONS, LOOSE, toolScoops } from './data/catalog.js';
 import { Builder } from './game/building.js';
 import { Rails, railLoad, capOfCart, trackFloors, pushGrip, pushStep } from './game/rails.js';
 import { BARROW } from './render/models.js';
@@ -495,8 +495,9 @@ async function buildGame(state) {
     if (ev.type === 'wert') { const R = RARITY[ev.w.r], L = settings.lang === 'en' ? 'en' : 'de'; ui.toast(`${ev.w.ic} ${ev.w.name[L]} (${R.name[L]}) · +${eur(ev.w.v)}${ev.by !== 'hand' ? ' · ' + (ev.by === 'bagger' ? t('bagger') : 'TBM') : ''}`, 'good'); sfx.coins(); }
     if (ev.type === 'fundSold') { ui.toast(`${t('fundSold')}: ${ev.n} → ${eur(ev.sum)}`, 'good'); sfx.coins(); }
     if (ev.type === 'ach') { ui.toast(`🏆 ${t('achDone')}: ${ev.ach.name[settings.lang === 'en' ? 'en' : 'de']}${ev.ach.money ? ' · +' + eur(ev.ach.money) : ''}${ev.ach.shards ? ' · +' + ev.ach.shards + ' ' + t('shards') : ''}`, 'good'); sfx.achievement(); }
-    if (ev.type === 'goal' && ev.next && ev.next.id === 'belt') wantTip('erstesband');
-    if (ev.type === 'goal') { ui.toast(`✓ ${t('goalDone')}${ev.goal.reward ? ' · +' + eur(ev.goal.reward) : ''}`, 'good'); sfx.coins(); }
+    if (ev.type === 'goal' && ev.goal.id === 'power') wantTip('erstesband');
+    if (ev.type === 'goal' && ev.open) wantTip('wege');
+    if (ev.type === 'goal') { ui.toast(`✓ ${t('goalDone')}${ev.way ? ` (${tn(ev.way.name)})` : ''}${ev.goal.reward ? ' · +' + eur(ev.goal.reward) : ''}`, 'good'); sfx.coins(); }
   });
   const builder = new Builder(scene, grid, game, colliders); builder.sunOn = () => sun.shadowEnabled !== false;
   builder.onTrackChange = () => nature.grassDirty && nature.grassDirty(); // no grass through new ballast, grass back after removing track
@@ -1605,8 +1606,8 @@ async function buildGame(state) {
       hudT = 0.1;
       { const off = logi.motors.lines.filter((l) => l.why === 'noPower' && l.kw > 0).length; ui.stopLines([...stopWatch.active(state.placed).map(stopText), ...(off ? [`⚠ ${off > 1 ? off + ' × ' : ''}${t('beltStopped')}`] : [])]); }
       ui.updateHUD({ name: s.name, money: s.money, minute: s.minute, day: s.day, depth, region: tn(regionAt(depth).name) + (lastHz && lastHz.inWater > 0 ? ` · ${t('water')}` : '') + (lastHz && lastHz.gasZone ? ` · ${t('air')} ${Math.round(lastHz.air * 100)} %` : '') + (lastHz && lastHz.hotZone ? ` · ${Math.round(lastHz.temp)} °C` : ''), tool, container: cont, carried, capacity: tgCap, stamina: s.stamina, maxStamina: game.maxStamina(), health: s.health, slots: s.slots.map((_, i) => slotView(s, i)), maxDepth: s.stats.maxDepth || 0 });
-      { const g = game.goal(); const gi = s.goal + 1;
-        ui.tutorial(settings.tutorial ? (g ? tn(g.text) : t('goalsAllDone')) : null, g ? `${t('goal')} ${gi}/${GOALS.length}${g.reward ? ` · ${t('reward')} ${g.reward.toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE')} €` : ''}` : '', g && g.prog ? goalProg(g.prog(s)) : null);
+      { const L = settings.tutorial ? game.goals() : [], num = (v) => v.toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE'), pay = (g, long) => (g.reward ? ` · ${long ? t('reward') + ' ' : '+'}${num(g.reward)} €` : '');
+        ui.tutorial(!settings.tutorial ? null : L.length ? L.map(({ g, way, i, of }) => { const no = g.needs && g.needs(s); return { head: `${way ? tn(way.name) : t('goal')} ${i + 1}/${of}${pay(g, !way)}`, text: tn(g.text), note: no ? tn(no) : '', prog: g.prog && !no ? goalProg(g.prog(s)) : null }; }) : [{ head: '', text: t('goalsAllDone') }]);
         shopNote(); }
     }
     if (B.halle) B.halle.update(dt, game, ctrl.x, ctrl.z, settings.lang);

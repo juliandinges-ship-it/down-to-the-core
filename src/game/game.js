@@ -6,7 +6,7 @@ import { boreBlock, roomBlock, clearWay } from './stand.js';
 import { linkOk } from './netz.js';
 import { cableAt } from './kabel.js';
 import { STONES, stonesOf, dropStones, settleStones, stonesAt, spread } from './steine.js';
-import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, beltMetres, skillPrice, skillMax, skillWorth, TOOL_UP, toolUpPrice, LOOSE, toolScoops, looseFactor } from '../data/catalog.js';
+import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, START, WAYS, beltMetres, skillPrice, skillMax, skillWorth, TOOL_UP, toolUpPrice, LOOSE, toolScoops, looseFactor } from '../data/catalog.js';
 import { LAYOUT } from '../world/generator.js';
 import { syncSlots, firstSlots, slotOfTool, slotOfCont, freeSlot, familyOf, isBucket, SLOTS } from './inventar.js';
 import { STAGES, UNLOCK_DEPTH, barsLeft, stageStops, firstBore, WEAR, wearIn, headLeft, canFix, fixLeft, repair, NICKEL, nickelLeft, nickelTo } from './ausbau.js';
@@ -54,7 +54,7 @@ export function newState(seed, name) {
     skills: { kraft: 0, ausdauer: 0, tragkraft: 0, laufen: 0, handel: 0, grabtempo: 0, zaehigkeit: 0, erzgespuer: 0, technik: 0, geologe: 0 },
     carry: {}, stamina: 100, health: 100,
     digs: [], shafts: [], stats: { dugKg: 0, soldKg: 0, earned: 0, maxDepth: 0, beltPit: 0, beltKg: 0 },
-    beltPw: 1, goal: 0, goalVer: 11, bore: { stage: 0, stock: {} }, big: { offers: [], job: null, next: 0, done: 0 }, mech: 0, run: newRun(), earnDays: [], earnBase: null, soldDays: [], soldBase: null, matNow: {}, matDays: [], goalDone: [], heads: 1,
+    beltPw: 1, goal: 0, goalDone: [], goalVer: 12, bore: { stage: 0, stock: {} }, big: { offers: [], job: null, next: 0, done: 0 }, mech: 0, run: newRun(), earnDays: [], earnBase: null, soldDays: [], soldBase: null, matNow: {}, matDays: [], goalDone: [], heads: 1,
     pos: null, yaw: 0, created: Date.now(),
     meta: { shards: 0, runs: 1, perks: {}, best: { depth: 0, earned: 0 }, ach: {}, finds: {}, wert: {} },   // survives a restart with bonus
     bays: {}, bayMats: [...BAY_START], orders: [], orderDay: 0, nextOrder: 1, known: {},   // known: building pieces ever owned
@@ -113,6 +113,7 @@ const GOALS_V7 = GOALS_V6.filter((id) => !['power', 'furnace'].includes(id)).fla
 const GOALS_V8 = ['dig2', 'sell1', 'upgrade1', 'skill1', 'bucket2', 'trowel', 'sold200', 'sold500', 'barrow', 'build1', 'belt', 'belt1000', 'pick', 'lift', 'depth35', 'hopper', 'power', 'furnace', 'depth80', 'pickplus', 'hammer', 'motor', 'depth150', 'srad', 'winch', 'pump', 'depth250', 'crusher', 'tbm', 'sole', 'depth450', 'head2', 'depth1000', 'head3', 'depth2000', 'head4', 'core']; // order from 0.5.284 to 0.5.314
 const GOALS_V9 = GOALS_V8.filter((id) => id !== 'pick').flatMap((id) => (id === 'belt' ? ['pick', 'cart', 'cart1000', id] : [id])); // order of 0.5.315
 const GOALS_V10 = GOALS_V9.flatMap((id) => (id === 'upgrade1' ? [id, 'stones', 'shovel1'] : [id])); // order of 0.5.316 and 0.5.317
+const GOALS_V11 = GOALS_V10.filter((id) => id !== 'power').flatMap((id) => (id === 'belt' ? ['power', id] : [id])); // order from 0.5.318 to 0.5.338
 // the machine can be bought once the mine is 150 m deep; who has or had one keeps it
 // 0.5.320: there is no storage any more. What an older save still has in it is paid out in full, coal waits as sacks in front of the shop
 export function payOutStock(s) {
@@ -129,10 +130,10 @@ export function payOutStock(s) {
 }
 export const tbmUnlocked = (s) => (s.stats.maxDepth || 0) >= UNLOCK_DEPTH - 0.5 || s.items.tbm > 0 || !!(s.known && s.known.tbm) || (s.shafts || []).length > 0 || s.placed.some((p) => p.t === 'tbm');
 export function normalizeState(s) {
-  const goalsOld = (s.goalVer || 0) < 11;      // saved before the last goals rework (0.5.203: version 2, 0.5.249: version 3, 0.5.253: version 4, 0.5.273: version 5, 0.5.274: version 6, 0.5.278: version 7, 0.5.284: version 8, 0.5.315: version 9, 0.5.316: version 10, 0.5.318: version 11)
+  const goalsOld = (s.goalVer || 0) < 12 || s.goal === undefined;      // saved before the last goals rework (0.5.203: version 2, 0.5.249: version 3, 0.5.253: version 4, 0.5.273: version 5, 0.5.274: version 6, 0.5.278: version 7, 0.5.284: version 8, 0.5.315: version 9, 0.5.316: version 10, 0.5.318: version 11, 0.5.339: version 12, four ways)
   const slotsOld = s.slots === undefined;     // saved before the five places (0.5.277)
   const headsOld = s.heads === undefined;     // saved before the boring heads (0.5.253)
-  const goalList = { 2: GOALS_V2, 3: GOALS_V3, 4: GOALS_V4, 5: GOALS_V5, 6: GOALS_V6, 7: GOALS_V7, 8: GOALS_V8, 9: GOALS_V9, 10: GOALS_V10 }[s.goalVer], goalWas = goalList ? goalList.slice(0, s.goal || 0).concat(s.goalDone || []) : [];
+  const goalList = { 2: GOALS_V2, 3: GOALS_V3, 4: GOALS_V4, 5: GOALS_V5, 6: GOALS_V6, 7: GOALS_V7, 8: GOALS_V8, 9: GOALS_V9, 10: GOALS_V10, 11: GOALS_V11 }[s.goalVer], goalWas = goalList ? goalList.slice(0, s.goal || 0).concat(s.goalDone || []) : [];
   if (goalWas.includes('skill1')) goalWas.push('stones', 'shovel1'); if (goalWas.includes('barrow')) goalWas.push('sold500'); if (goalWas.includes('sieve')) goalWas.push('hopper'); if (goalWas.includes('power')) goalWas.push('pickplus'); if (s.goalVer < 7 && goalWas.includes('hopper')) goalWas.push('furnace'); // new in 0.5.273 / 0.5.274, in places already passed
   const d = newState(s.seed, s.name); if (s.site === undefined) s.site = 1;   // buildings still at their places of before 0.5.289, see umzug.js
   // before 0.5.82 belts and tracks were bought as 2 m pieces (curves: 90°, r = 2 m) – now the stock is in metres
@@ -182,13 +183,12 @@ export function normalizeState(s) {
   // goals were reworked in 0.5.203 (fewer, new order): everything already fulfilled counts as done, without a second reward
   // 0.5.249: more and smaller goals; whoever already had the belt goal is not sent back to the first steps
   if (goalsOld) {
-    const had = new Set(goalWas), belt = GOALS.findIndex((g) => g.id === 'belt'), past = had.has('belt') || GOALS[belt].check(s);
-    s.goalDone = GOALS.filter((g, i) => had.has(g.id) || (past && i <= belt && g.id !== 'pick' && g.id !== 'power') || g.check(s)).map((g) => g.id); s.goal = 0; s.goalVer = 11;
-    while (s.goal < GOALS.length && s.goalDone.includes(GOALS[s.goal].id)) s.goal++;
+    // 0.5.339: whoever was past the wheelbarrow finds the four ways open; what was done or is there already counts, nothing is paid for it
+    const had = new Set(goalWas), begun = WAYS.some((w) => w.goals.some((g) => had.has(g.id))) || GOALS.find((g) => g.id === 'belt').check(s);
+    s.goalDone = GOALS.filter((g) => had.has(g.id) || g.check(s) || (begun && START.includes(g))).map((g) => g.id); s.goalVer = 12;
   }
   if (!s.goalDone) s.goalDone = [];
-  // goals: older saves skip goals they already fulfil (no reward for those)
-  while (s.goal < GOALS.length && GOALS[s.goal].check(s)) s.goal++;
+  s.goal = s.goalDone.length;
   // v0.2 -> v0.3: containers become real objects; old ones wait in front of the shop
   if (!s.conts.length) {
     let i = 0;
@@ -1431,16 +1431,18 @@ export class Game {
     }
     return n;
   }
-  // current goal (or null when all are done)
-  goal() { return GOALS[this.s.goal] || null; }
+  // the goals that are open now (0.5.339): one while you learn the first steps, then one of each way. [{ g, way, i, of }]
+  goals() {
+    const done = new Set(this.s.goalDone), i = START.findIndex((g) => !done.has(g.id)); if (i >= 0) return [{ g: START[i], way: null, i, of: START.length }];
+    return WAYS.map((way) => { const k = way.goals.findIndex((g) => !done.has(g.id)); return k < 0 ? null : { g: way.goals[k], way, i: k, of: way.goals.length }; }).filter(Boolean);
+  }
   goalCheck() {
-    const s = this.s;
-    let g;
-    while ((g = GOALS[s.goal]) && (g.check(s) || (s.goalDone || []).includes(g.id))) {
-      s.goal++;
-      if ((s.goalDone || []).includes(g.id)) continue;      // already done before the rework: no reward, no message
-      if (g.reward) s.money = Math.round((s.money + g.reward) * 100) / 100;
-      this.emit({ type: 'goal', goal: g, next: GOALS[s.goal] || null });
+    const s = this.s; if (!s.goalDone) s.goalDone = [];
+    for (let n = 0; n < GOALS.length; n++) {
+      const q = this.goals().find((e) => e.g.check(s)); if (!q) return;
+      s.goalDone.push(q.g.id); s.goal = s.goalDone.length;
+      if (q.g.reward) s.money = Math.round((s.money + q.g.reward) * 100) / 100;
+      this.emit({ type: 'goal', goal: q.g, way: q.way, open: !q.way && q.i === START.length - 1 });   // open: from now on there are four ways
     }
   }
 }

@@ -1,5 +1,5 @@
 // 0.5.273: Paket aus dem Gesamttest 0.5.272 (Aufzug und Gleis, zwei Loks, Brecher, Sieb-Warnung, Ziele, Eimertausch, Schilder)
-import { check, done } from './_helpers.mjs';
+import { check, done, openGoals } from './_helpers.mjs';
 import { Game, newState, normalizeState } from '../../src/game/game.js';
 import { GOALS, TOOLS, MATERIALS, GEAR } from '../../src/data/catalog.js';
 import { Logistics, LOGI, crush } from '../../src/game/logistics.js';
@@ -48,10 +48,10 @@ check(TOOLS.find((x) => x.id === 'thermobohrer').hard >= MATERIALS.kernmetall.ha
 
 // Ziele
 const ids = GOALS.map((x) => x.id), at = (x) => ids.indexOf(x);
-check(!ids.includes('sieve') && at('power') === at('belt') - 1 && at('hopper') < at('furnace') && at('furnace') < at('depth80') && at('crusher') > at('depth250') && at('crusher') < at('tbm'), 'kein Sieb-Ziel mehr, Ofen seit 0.5.278 vor 80 m, Brecher nach 250 m');
-{ const s = newState(1), g = new Game(s, world), b = s.items.band || 0; s.goal = at('build1'); s.stats.build = 1; g.goalCheck(); check((s.items.band || 0) === b, 'Baumodus geöffnet: kein geschenktes Band mehr (0.5.315)'); }
-{ const o = newState(2); o.goalVer = 4; o.goal = 9; o.stats.soldKg = 2000; o.stats.build = 1; o.conts = [{ uid: 1, id: 'schubkarre', where: 'world', load: {} }]; o.money = 50; normalizeState(o); check(GOALS[o.goal].id === 'pick' && o.money === 50, 'alter Spielstand vor dem Band: weiter mit Spitzhacke und Lore'); }
-{ const o = newState(2); o.goalVer = 4; o.goal = 17; o.stats.soldKg = 5000; o.stats.beltPit = 1; o.placed = [{ t: 'band', x: 0, y: 0, z: 0, len: 15 }]; normalizeState(o); check(GOALS[o.goal].id === 'hammer' && !o.items.band, 'alter Spielstand nach dem Sieb: kein Rücksprung zum Trichter-Ziel'); }
+check(!ids.includes('sieve') && at('hopper') < at('furnace') && at('furnace') < at('crusher'), 'kein Sieb-Ziel mehr, erst Trichter, dann Ofen, dann Brecher');
+{ const s = newState(1), g = new Game(s, world), b = s.items.band || 0; s.stats.build = 1; g.goalCheck(); check((s.items.band || 0) === b, 'Baumodus geöffnet: kein geschenktes Band mehr (0.5.315)'); }
+{ const o = newState(2); o.goalVer = 4; o.goal = 9; o.stats.soldKg = 2000; o.stats.build = 1; o.conts = [{ uid: 1, id: 'schubkarre', where: 'world', load: {} }]; o.money = 50; normalizeState(o); check(openGoals(o) === 'cart,belt,power,pick' && o.money === 50, 'alter Spielstand vor dem Band: vier Wege offen'); }
+{ const o = newState(2); o.goalVer = 4; o.goal = 17; o.stats.soldKg = 5000; o.stats.beltPit = 1; o.placed = [{ t: 'band', x: 0, y: 0, z: 0, len: 15 }]; normalizeState(o); check(openGoals(o) === 'cart,climb,mast,hammer' && !o.items.band, 'alter Spielstand nach dem Sieb: kein Rücksprung zum Trichter-Ziel'); }
 
 // Eimertausch beim Kauf
 { const s = newState(1), g = new Game(s, world); s.minute = 600; s.money = 1000; s.tools.push('loeffel', 'gartenschaufel', 'schaufel', 'spitzhacke'); g.dispatch({ type: 'buyContainer', id: 'eimer_klein' }); const r = g.dispatch({ type: 'buyContainer', id: 'eimer_gross', deliver: { x: 5, y: 0, z: 5 } }); check(r.swapped === 'eimer_klein' && g.held().id === 'eimer_gross' && s.conts[0].where === 'world' && s.conts[0].x === 5, 'alle Plätze voll: leerer kleiner Eimer macht dem großen Platz');

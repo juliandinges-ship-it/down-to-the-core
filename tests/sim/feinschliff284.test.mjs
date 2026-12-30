@@ -1,5 +1,5 @@
 // 0.5.284: erschöpft langsamer weiterarbeiten, Eimer bremsen, Brecher lässt Erde und Lehm durch, Trichter-Ziel früher
-import { check, done } from './_helpers.mjs';
+import { check, done, openGoals } from './_helpers.mjs';
 import { Game, newState, normalizeState } from '../../src/game/game.js';
 import { GOALS, MATERIALS } from '../../src/data/catalog.js';
 import { crush } from '../../src/game/logistics.js';
@@ -15,7 +15,7 @@ const a = hold('spaten', 0), b = hold('spaten', 8), c = hold('spaten', 0, true);
 // ---- Steinbrecher
 { const r = crush({ erde: 10, lehm: 10, sand: 5, kies: 5, schiefer: 100 }); check(r.erde === 10 && r.lehm === 10 && r.schotter === 10 && r.kohle === 15, 'Erde und Lehm unverändert, Sand und Kies zu Schotter, Resterz wie bisher'); for (const m in MATERIALS) { const o = crush({ [m]: 100 }), v = Object.entries(o).reduce((q, [k, kg]) => q + kg * MATERIALS[k].price, 0); if (v > MATERIALS[m].price * 100 * 1.5) check(false, m + ' wird zu wertvoll'); } }
 // ---- Ziele
-{ const ids = GOALS.map((g) => g.id); check(ids.indexOf('hopper') < ids.indexOf('furnace') && ids.indexOf('power') === ids.indexOf('belt') - 1 && ids.indexOf('hopper') > ids.indexOf('depth35'), 'Generator direkt vor dem Band, Trichter vor dem Ofen');
-  const alt = ids.filter((x) => !['hopper', 'pick', 'cart', 'cart1000', 'stones', 'shovel1', 'power'].includes(x)); alt.splice(alt.indexOf('belt1000') + 1, 0, 'pick'); alt.splice(alt.indexOf('furnace'), 0, 'power'); alt.splice(alt.indexOf('pickplus') + 1, 0, 'hopper'); const V7 = (id) => { const o = newState(2); o.goalVer = 7; o.goal = alt.indexOf(id); o.money = 5; normalizeState(o); return GOALS[o.goal].id + o.money; };
-  check(V7('dig2') === 'dig25' && V7('depth35') === 'power5' && V7('hammer') === 'hammer5' && V7('winch') === 'winch5', 'Spielstände aus 0.5.283 machen beim selben Ziel weiter'); check(V7('furnace') === 'hopper5', 'wer noch keinen Trichter hat, bekommt ihn jetzt zuerst'); }
+{ const ids = GOALS.map((g) => g.id); check(ids.indexOf('hopper') < ids.indexOf('furnace') && GOALS.find((g) => g.id === 'belt').needs({ placed: [] }) && !GOALS.find((g) => g.id === 'belt').needs({ placed: [{ t: 'generator' }] }), 'Band sagt, dass es zuerst Strom braucht, Trichter vor dem Ofen');
+  const alt = 'dig2 sell1 upgrade1 skill1 bucket2 trowel sold200 sold500 barrow build1 belt belt1000 pick lift depth35 power furnace depth80 pickplus hopper hammer motor depth150 srad winch'.split(' '); const V7 = (id) => { const o = newState(2); o.goalVer = 7; o.goal = alt.indexOf(id); o.money = 5; normalizeState(o); return openGoals(o) + ' ' + o.money; };
+  check(V7('dig2') === 'dig2 5' && V7('depth35') === 'cart,hopper,power,depth35 5' && V7('hammer') === 'cart,climb,mast,hammer 5' && V7('winch') === 'cart,climb,mast,winch 5', 'Spielstände aus 0.5.283 machen beim selben Ziel weiter'); check(V7('furnace') === 'cart,hopper,mast,depth80 5', 'wer noch keinen Trichter hat, bekommt ihn jetzt zuerst'); }
 done();

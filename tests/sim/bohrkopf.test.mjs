@@ -1,5 +1,5 @@
 // 0.5.253: Balancing Variante C – Bohrmaschine in Stufen, Kohle im Katalog, Strom günstiger, neue Ziele nach 150 m
-import { check, done } from './_helpers.mjs';
+import { check, done, openGoals } from './_helpers.mjs';
 import { Game, newState, normalizeState } from '../../src/game/game.js';
 import { GOALS, GEAR, PLACEABLES, boreDepth, nextHead, COAL_SACK, isUpgradeGear } from '../../src/data/catalog.js';
 const world = { insideProperty: () => true, materialAt: () => 'lehm', dig: () => true, depthAt: () => 1 };
@@ -30,7 +30,7 @@ check(boreDepth(old((o) => { o.placed.push({ t: 'tbm', x: 0, y: -900, oy: 0, z: 
 check(boreDepth(old((o) => { o.items.tbm = 1; }).gear) > 3000 && boreDepth(old((o) => { o.shafts = [{ soles: [] }]; }).gear) > 3000, 'auch im Lager oder mit fertigem Schacht');
 const n = old(() => {}); check(boreDepth(n.gear) === 450, 'ohne Bohrmaschine: erster Bohrkopf');
 n.items.tbm = 1; normalizeState(n); check(boreDepth(n.gear) === 450, 'nach dem Laden kein geschenkter Bohrkopf');
-const o3 = old((o) => { o.goal = 20; o.stats.maxDepth = 155; o.money = 77; }); check(GOALS[o3.goal].id === 'srad' && o3.money === 77 && o3.goalVer === 11, 'Spielstand aus 0.5.252 macht beim selben Ziel weiter (' + GOALS[o3.goal].id + ')');
+const o3 = old((o) => { o.goal = 20; o.stats.maxDepth = 155; o.money = 77; }); check(openGoals(o3) === 'cart,climb,mast,srad' && o3.money === 77 && o3.goalVer === 12, 'Spielstand aus 0.5.252 macht beim selben Ziel weiter (' + openGoals(o3) + ')');
 
 // Kohle
 const c = newState(1), gc = new Game(c, world); c.money = 1000; c.placed.push({ t: 'generator', x: 0, y: 0, z: 0, fuel: 0 }); const G = c.placed[0];

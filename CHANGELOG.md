@@ -27,6 +27,13 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.339 – Vier Wege statt einer Zielliste
+- **Nach der Schubkarre sind vier Ziele gleichzeitig offen**, je eines auf den Wegen Schiene, Förderband, Strom und Tiefe. Die Reihenfolge bestimmst du.
+- **Neue Schritte:** 25 m Gleis, zweite Lore, 10.000 kg mit der Lore, Grubenlok, große Lore, Steilband oder Becherwerk, Strommasten, Solarmodul, Akku, Windrad, Erdwärme.
+- **„Baumodus öffnen“ ist kein Ziel mehr.** Das Lore-Ziel erklärt jetzt das Baumenü.
+- **Betriebsübersicht (Tab):** zeigt alle Wege mit erledigten, aktuellen und kommenden Schritten.
+- **Alte Spielstände:** Erledigtes zählt weiter, bezahlt wird nichts doppelt.
+
 ### 0.5.338 – Mehr Zeit in der Grube, größere Ladung
 - **Große Schaufel:** 10 kg je Schlag (vorher 12).
 - **Eimer:** kleiner 10 kg, großer 20 kg (vorher 5 und 12).

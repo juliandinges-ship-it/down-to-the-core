@@ -1,5 +1,5 @@
 // 0.5.315 Spielanfang: Preise, Fortschritt der Ziele, Lore vor Band, Hinweise zur Nacht
-import { check, done } from './_helpers.mjs';
+import { check, done, openGoals } from './_helpers.mjs';
 import { readFileSync } from 'node:fs';
 import { Game, newState, normalizeState } from '../../src/game/game.js';
 import { TOOLS, CONTAINERS, PLACEABLES, SKILLS, GOALS, skillPrice, trackMetres } from '../../src/data/catalog.js';
@@ -17,7 +17,7 @@ check(['sold200', 'sold500', 'cart1000', 'belt1000', 'depth35', 'depth2000', 'ho
 s.placed.push({ t: 'gleis', len: 6 }, { t: 'gleis_kurve', r: 2 }); check(Math.abs(trackMetres(s) - 9.14) < 0.01, 'Kurven zählen als Gleis mit');
 { let n = 0; const v = { t: 'lore', id: 1, x: 0, y: 0, z: 0, load: { erde: 100 } }, T = { x: 0, y: 0, z: 0, r: 3, load: {}, cap: 60, fed: (kg) => { n += kg; } }, R = new Rails(g, () => [T]); R.dump(v, 80, T); check(n === 60 && v.load.erde === 40, 'Auskippen meldet die Menge an die Annahme (' + n + ' kg)'); }
 { const e = newState(1), h = new Game(e, { insideProperty: () => true }); e.conts = [{ uid: 1, id: 'eimer_klein', where: 'hand', load: { erde: 10 } }]; e.held = 1; check(Math.abs(h.loadSlow() - 0.95) < 1e-9, 'voller Eimer bremst 5 %'); }
-{ const o = newState(2); o.goalVer = 8; o.goal = 12; o.goalDone = []; o.stats.soldKg = 9000; o.stats.beltPit = 1; o.stats.beltKg = 5000; o.placed.push({ t: 'band', x: 0, y: 0, z: 0, len: 20 }); o.money = 7; normalizeState(o); check(GOALS[o.goal].id === 'pick' && o.goalDone.includes('cart') && o.money === 7, 'Spielstand mit Band: bleibt beim Ziel Spitzhacke, Lore ist kein Muss mehr'); }
+{ const o = newState(2); o.goalVer = 8; o.goal = 12; o.goalDone = []; o.stats.soldKg = 9000; o.stats.beltPit = 1; o.stats.beltKg = 5000; o.placed.push({ t: 'band', x: 0, y: 0, z: 0, len: 20 }); o.money = 7; normalizeState(o); check(openGoals(o) === 'cart,hopper,power,pick' && o.money === 7, 'Spielstand mit Band: Band-Ziele erledigt, alle Wege offen, nichts bezahlt'); }
 { const q = readFileSync(new URL('../../src/ui/i18n.js', import.meta.url), 'utf8'); check(q.split('shopSoon:').length === 3 && q.split('shopShut:').length === 3, 'Nachthinweis deutsch und englisch'); }
 { const m = readFileSync(new URL('../../src/main.js', import.meta.url), 'utf8'); check(/\? 6\.2 : 4\.0\)/.test(m) && /shopNote\(\)/.test(m), 'Gehen 4,0 m/s, Hinweis eingebaut'); }
 done();
