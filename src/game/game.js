@@ -21,6 +21,7 @@ import { WERT, WERT_RATE, FINDS, FIND_RATE, RARITY, findById } from '../data/fun
 import { Power, DEMAND, NODE_TYPES, sunAt, isBatt } from './power.js';
 import { BULK, LOGI, beltCapOf, BAGGER, RAEUMER, BECHER_PICK, OFEN, SMELT, BARS } from './logistics.js';
 import { capOfCart, isTrack } from './rails.js';
+import { cutPiece } from './weichen.js';
 import { buildClash, MOVABLE, tooFarFull, onPoleOf } from './bauregeln.js';
 import { onRails, railObstacle } from './gleisabstand.js';
 import { dropPieceLoad, takeFromHeap, heapDominant, heapKg, settleHeaps, addHeap, spoilSpot } from './haufen.js';
@@ -981,6 +982,8 @@ export class Game {
         for (const t in need) { // what could not be placed is paid back, nothing stays in stock (0.5.320)
           const left = Math.max(0, r1(s.items[t] - Math.max(0, had[t] - need[t]))), paid = Math.max(0, need[t] - had[t]), back = Math.min(left, paid); if (back > 0) { s.items[t] = r1(s.items[t] - back); const e = Math.round(back * PLACEABLES.find((x) => x.id === t).price * 100) / 100; s.money = Math.round((s.money + e) * 100) / 100; cost = Math.round((cost - e) * 100) / 100; }
         }
+        // a track that branches off or joins in the middle of a piece: the old piece is cut there (0.5.343)
+        if (n > 0) for (const c of cmd.cuts || []) if (s.placed.includes(c.p) && isTrack(c.p.t)) { const q = cutPiece(c.p, c.s); s.placed.push(q); this.emit({ type: 'trackCut', p: c.p, index: s.placed.indexOf(c.p) }); this.emit({ type: 'placed', p: q, index: s.placed.length - 1 }); }
         return { ok: n > 0, n, cost, bought: cost > 0 };
       }
       case 'place': {
@@ -1015,6 +1018,7 @@ export class Game {
         if (cmd.item === 'lore_gross') p.big = 1; // big cart: 2000 kg, only the loco moves it (0.5.208)
         if ((p.t === 'band' || p.t === 'gleis') && !p.steil && cmd.len && Math.abs(cmd.len - 2) > 1e-3) p.len = r3(cmd.len);
         if (p.t === 'gleis_kurve' && cmd.a !== undefined) { p.r = r3(cmd.r || 2); p.a = r3(cmd.a); }
+        if (isTrack(p.t) && cmd.st) p.st = 1; // on stands (0.5.343)
         if ((p.t === 'band' || p.t === 'trichter') && cmd.lg > 0) p.lg = r3(cmd.lg);
         if (p.t === 'trichter' && cmd.rl) p.rl = 1; // stands high to fill carts on a track (0.5.302)
         if (p.t === 'trichter' || p.t === 'lager') p.top = 1; // filled from above (0.5.141)

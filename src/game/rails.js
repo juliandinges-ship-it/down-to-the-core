@@ -7,6 +7,8 @@
 // Vehicles p: { t: 'lore' | 'lok', x, y, z, yaw, id, cp: [ids of coupled neighbours], load }
 // Runtime position on the net: { k: piece, s: distance along it, dir: ±1 (vehicle front vs. piece direction) }
 
+import { addSwitches, onSwitch, setWay } from './weichen.js';
+
 export const RAIL = {
   len: 2, R: 2,           // defaults of old pieces: straight length, curve radius
   routeR: 3,              // curve radius of routes built today
@@ -82,7 +84,7 @@ export function trackFloors(placed, x, y, z) {
     const L = pieceLen(p), n = Math.max(1, Math.ceil(L / 0.4));
     for (let i = 0; i <= n; i++) {
       const P = pointAt(p, L * i / n);
-      if (Math.hypot(P.x - x, P.z - z) < 2.2 && Math.abs(P.y - y) < 3) out.push({ x: P.x, y: P.y + 0.07, z: P.z, yaw: P.yaw, half: 0.42 });
+      if (Math.hypot(P.x - x, P.z - z) < 2.2 && Math.abs(P.y - y) < 3) out.push({ x: P.x, y: P.y + 0.07, z: P.z, yaw: P.yaw, half: p.st ? 0.62 : 0.42 });
     }
   }
   return out;
@@ -96,15 +98,22 @@ export function buildNet(placed) {
     const len = pieceLen(p);
     pcs.push({ p, i, len, ends: [pointAt(p, 0), pointAt(p, len)], link: [null, null] });
   });
+  // three ends in one place are a switch (0.5.343)
+  const spots = new Map(), groups = [], busy = new Set(), id = (k, e) => k * 2 + e;
+  pcs.forEach((pc, k) => pc.ends.forEach((E, e) => { const q = Math.round(E.x) + ':' + Math.round(E.z); if (!spots.has(q)) spots.set(q, []); spots.get(q).push([k, e]); }));
+  pcs.forEach((pc, k) => pc.ends.forEach((E, e) => { if (busy.has(id(k, e))) return; const g = []; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [k2, e2] of spots.get((Math.round(E.x) + i) + ':' + (Math.round(E.z) + j)) || []) { const F = pcs[k2].ends[e2]; if (Math.hypot(E.x - F.x, E.z - F.z) < 0.3 && Math.abs(E.y - F.y) < 0.25 && !busy.has(id(k2, e2))) g.push([k2, e2]); }
+    if (g.length > 2 && new Set(g.map((q) => q[0])).size === g.length) { // (a tiny piece has both its ends in one place: no switch)
+      for (const [a, b] of g) busy.add(id(a, b)); groups.push(g); } }));
   for (let a = 0; a < pcs.length; a++) for (let b = a + 1; b < pcs.length; b++) {
     for (let ea = 0; ea < 2; ea++) for (let eb = 0; eb < 2; eb++) {
       const A = pcs[a].ends[ea], B = pcs[b].ends[eb];
-      if (Math.hypot(A.x - B.x, A.z - B.z) < 0.3 && Math.abs(A.y - B.y) < 0.25 && !pcs[a].link[ea] && !pcs[b].link[eb]) {
+      if (Math.hypot(A.x - B.x, A.z - B.z) < 0.3 && Math.abs(A.y - B.y) < 0.25 && !pcs[a].link[ea] && !pcs[b].link[eb] && !busy.has(id(a, ea)) && !busy.has(id(b, eb))) {
         pcs[a].link[ea] = { k: b, e: eb }; pcs[b].link[eb] = { k: a, e: ea };
       }
     }
   }
-  return { pcs };
+  const net = { pcs, switches: [] }; if (groups.length) addSwitches(net, groups);
+  return net;
 }
 // open track ends: { x,y,z, out (heading away from the track) }
 export function openEnds(net) {
@@ -128,7 +137,8 @@ export function nearest(net, x, y, z, maxD = 1.2) {
   return best;
 }
 // move a position by d metres along the vehicle's own forward direction; stops at dead ends
-export function move(net, pos, d) {
+// pick(k, e): another way than the one the switch is set to (looking for a way), or null
+export function move(net, pos, d, pick = null) {
   let { k, s, dir } = pos, blocked = false, moved = 0;
   if (!d) return { pos: { k, s, dir }, moved: 0, blocked: false };
   const sg = Math.sign(d);
@@ -138,7 +148,7 @@ export function move(net, pos, d) {
     if (ns >= 0 && ns <= pc.len) { s = ns; moved += Math.abs(rem); break; }
     const end = ns > pc.len ? 1 : 0, over = end ? ns - pc.len : -ns;
     moved += Math.abs(rem) - over;
-    const L = pc.link[end];
+    const L = (pick && pc.alt && pc.alt[end] && pick(k, end)) || pc.link[end];
     if (!L) { s = end ? pc.len : 0; blocked = true; break; }
     k = L.k;
     const m = L.e === 0 ? 1 : -1;            // direction of travel on the new piece
@@ -163,7 +173,7 @@ export class Rails {
   vehicles() { return this.game.s.placed.filter((p) => isVehicle(p.t)); }
   sync() {
     const pl = this.game.s.placed;
-    let sig = pl.length + ':'; for (const p of pl) if (isTrack(p.t)) sig += p.x + ',' + p.z + ';';
+    let sig = pl.length + ':'; for (const p of pl) if (isTrack(p.t)) sig += p.x + ',' + p.z + ',' + (p.len || p.a || 0) + ';';
     if (sig === this.sig) return;
     this.sig = sig; this.net = buildNet(pl);
     const old = this.pos; this.pos = new Map();
@@ -248,23 +258,45 @@ export class Rails {
     const steps = Math.max(1, Math.ceil(Math.abs(d) / 0.05)), sd = d / steps;
     for (let i = 0; i < steps; i++) {
       const save = train.map((v) => [v, this.pos.get(v), v.x, v.y, v.z, v.yaw]);
-      let hit = false;
+      let hit = false; const cross = [];
       for (const v of train) {
         const q0 = this.pos.get(v), r = move(this.net, q0, sd * (sign.get(v) || 1));
+        if (r.pos.k !== q0.k && this.net.switches.length) cross.push([q0.k, r.pos.k]);
         const e0 = this.endDist(q0), e1 = this.endDist(r.pos);
         if (r.blocked || (e1 < 0.9 && e1 < e0 - 1e-6)) hit = true; // buffer: vehicles stop before the last sleeper
         this.pos.set(v, r.pos); this.apply(v);
       }
       let bump = null;
-      for (const v of train) for (const w of others) if (Math.hypot(v.x - w.x, v.z - w.z) < gapOf(v, w) - 0.01 && Math.abs(v.y - w.y) < 1) bump = [v, w];
+      for (const v of train) for (const w of others) { const D = Math.hypot(v.x - w.x, v.z - w.z); if (D >= gapOf(v, w) - 0.01 || Math.abs(v.y - w.y) >= 1) continue;
+        // on the other way of a switch or on a crossing track they do not couple; they only stop when they would touch (0.5.343)
+        if (!this.net.switches.length || this.sameLine(v, w)) bump = [v, w]; else if (D < 1.15) hit = true; }
       if (hit || bump) {
         for (const [v, q, x, y, z, yaw] of save) { this.pos.set(v, q); v.x = x; v.y = y; v.z = z; v.yaw = yaw; }
         if (bump) this.couple(bump[0], bump[1]);
         blocked = true; break;
       }
+      for (const [a, b] of cross) for (const sw of this.net.switches) if (sw.k === b) { const i = sw.alts.findIndex((q) => q.k === a); if (i >= 0 && i !== sw.i) this.throwTo(sw, i); } // coming out of a branch: the train moves the switch itself
       done += Math.abs(sd);
     }
     return { moved: done, blocked };
+  }
+  // is w the next vehicle on the same line as v?
+  sameLine(v, w) {
+    const q0 = this.pos.get(v), far = gapOf(v, w) + 0.3;
+    for (const sg of [1, -1]) { let q = q0; for (let d = 0; d < far; d += 0.15) { const r = move(this.net, q, sg * 0.15); q = r.pos; const P = posPoint(this.net, q); if (Math.hypot(P.x - w.x, P.z - w.z) < 0.3) return true; if (r.blocked) break; } }
+    return false;
+  }
+  // ---- switches (0.5.343) ----
+  throwTo(sw, i) { setWay(this.net, sw, i); this.game.emit && this.game.emit({ type: 'switch', sw }); }
+  trains() { const seen = new Set(), out = []; for (const v of this.vehicles()) if (!seen.has(v)) { const t = this.consist(v); t.forEach((w) => seen.add(w)); out.push(t); } return out; }
+  // by hand or by the loco: 'busy' while a train stands on it
+  throwSwitch(sw, i = (sw.i + 1) % sw.alts.length) { if (i === sw.i) return ''; if (onSwitch(sw, this.trains())) return 'busy'; this.throwTo(sw, i); return ''; }
+  switchNear(x, y, z, r) { let b = null, bd = r; for (const sw of this.net.switches) { const P = leverAt(sw), d = Math.min(Math.hypot(P.x - x, P.z - z), Math.hypot(sw.x - x, sw.z - z)); if (d < bd && Math.abs(sw.y - y) < 1.6) { bd = d; b = sw; } } return b; }
+  // the switch in front of the cart you push (you come from its toe), up to r metres ahead
+  switchAhead(v, dir, r = 7) {
+    let q = this.pos.get(v); if (!q) return null;
+    for (let d = 0; d < r; d += 0.2) { const n = move(this.net, q, dir * 0.2); if (n.blocked) return null; if (n.pos.k !== q.k) { const sw = this.net.switches.find((w) => w.k === q.k && w.alts.some((a) => a.k === n.pos.k)); if (sw) return sw; } q = n.pos; }
+    return null;
   }
   endDist(q) {
     const pc = this.net.pcs[q.k]; let d = Infinity;
@@ -344,7 +376,19 @@ export class Rails {
     return seq.filter((q) => q.t === 'lore');
   }
   // signed way along the track (in w's own forward direction) until w stands at P, or null
-  wayTo(w, P, max = 200) {
+  wayTo(w, P, max = 200) { const r = this.way(w, P, max); return r && r.d; }
+  // the same with the switches that have to be set for it: { d, set: [{ p, e, to }] } (all ways are tried, at most 16)
+  way(w, P, max = 200) {
+    if (!this.net.switches.length) { const d = this.wayOn(w, P, max); return d === null ? null : { d, set: [] }; }
+    const N = this.net, todo = [new Map()]; let best = null;
+    for (let n = 0; n < todo.length && n < 16; n++) {
+      const R = todo[n], met = [], d = this.wayOn(w, P, max, (k, e) => { const id = k * 2 + e; if (!met.includes(id)) met.push(id); return R.get(id) || null; });
+      for (const id of met) if (!R.has(id)) { const k = id >> 1, e = id & 1, L = N.pcs[k].link[e]; for (const a of N.pcs[k].alt[e]) if (a.k !== L.k) { const Q = new Map(R); for (const o of met) if (o !== id && !Q.has(o) && met.indexOf(o) < met.indexOf(id)) Q.set(o, N.pcs[o >> 1].link[o & 1]); Q.set(id, a); todo.push(Q); } }
+      if (d !== null && (!best || Math.abs(d) < Math.abs(best.d) - 0.05)) best = { d, set: [...R].map(([id, a]) => ({ p: N.pcs[id >> 1].p, e: id & 1, to: N.pcs[a.k].p })) };
+    }
+    return best;
+  }
+  wayOn(w, P, max, pick = null) {
     const q0 = this.pos.get(w); if (!q0) return null;
     const off = (q) => { const c = posPoint(this.net, q); return Math.abs(c.y - P.y) > 1.6 ? 9 : Math.hypot(c.x - P.x, c.z - P.z); };
     let best = null;
@@ -352,10 +396,10 @@ export class Rails {
       let q = q0, near = null;
       for (let d = 0; d <= max; d += 0.2) {
         const e = off(q); if (e < 1 && (!near || e < near.e)) near = { e, d }; else if (near && e > near.e + 0.3) break;
-        const r = move(this.net, q, sg * 0.2); if (r.blocked) break; q = r.pos;
+        const r = move(this.net, q, sg * 0.2, pick); if (r.blocked) break; q = r.pos;
       }
       if (!near) continue;
-      for (const h of [0.1, 0.05, 0.02]) for (const t of [-h, h]) { const d = near.d + t; if (d < 0) continue; const e = off(move(this.net, q0, sg * d).pos); if (e < near.e) near = { e, d }; }
+      for (const h of [0.1, 0.05, 0.02]) for (const t of [-h, h]) { const d = near.d + t; if (d < 0) continue; const e = off(move(this.net, q0, sg * d, pick).pos); if (e < near.e) near = { e, d }; }
       if (!best || near.d < Math.abs(best)) best = sg * near.d;
     }
     return best;
@@ -381,9 +425,10 @@ export class Rails {
     return best && best.P;
   }
   // order the loco to put cart w under P; way in the loco's own forward direction
-  jobFor(v, train, w, P) { const d = this.wayTo(w, P); return d === null ? null : { w, rem: d * (this.signs(v, train).get(w) || 1) }; }
+  jobFor(v, train, w, P) { const r = this.way(w, P); return r === null ? null : { w, rem: r.d * (this.signs(v, train).get(w) || 1), set: r.set }; }
   drive(v, M, speed, dt) {
-    const J = M.job, d = Math.sign(J.rem) * Math.min(Math.abs(J.rem), speed * dt), r = this.locoMove(v, d);
+    const J = M.job; for (const q of J.set || []) { const sw = this.net.switches.find((n) => this.net.pcs[n.k].p === q.p && n.e === q.e), i = sw ? sw.alts.findIndex((a) => this.net.pcs[a.k].p === q.to) : -1; if (i >= 0 && i !== sw.i && this.consist(v).some((w) => Math.hypot(w.x - sw.x, w.z - sw.z) < 7)) this.throwSwitch(sw, i); } // the loco sets the switches on its way back
+    const d = Math.sign(J.rem) * Math.min(Math.abs(J.rem), speed * dt), r = this.locoMove(v, d);
     J.rem -= Math.sign(d) * r.moved;
     return r.blocked ? 'blocked' : Math.abs(J.rem) < 0.01 ? 'there' : 'driving';
   }
@@ -455,13 +500,15 @@ export class Rails {
   }
 }
 export const railLoad = loadOf;
+// the lever of a switch stands beside its point, on the side the branch does not go to
+export function leverAt(sw) { const s = sw.alts.reduce((a, q) => a + q.side, 0) > 0 ? -1 : 1; return { x: sw.x + s * Math.cos(sw.yaw) * 1.0 - Math.sin(sw.yaw) * 0.25, y: sw.y, z: sw.z - s * Math.sin(sw.yaw) * 1.0 - Math.cos(sw.yaw) * 0.25, side: s }; }
 
 // all track pieces connected to the piece at placed-index i (for removing a whole line)
 export function connectedTrack(placed, i) {
   const net = buildNet(placed), k0 = net.pcs.findIndex((pc) => pc.i === i);
   if (k0 < 0) return [i];
   const seen = new Set([k0]), q = [k0];
-  while (q.length) { const k = q.shift(); for (const L of net.pcs[k].link) if (L && !seen.has(L.k)) { seen.add(L.k); q.push(L.k); } }
+  while (q.length) { const k = q.shift(); for (const L of [...net.pcs[k].link, ...(net.pcs[k].alt || []).flatMap((a) => a || [])]) if (L && !seen.has(L.k)) { seen.add(L.k); q.push(L.k); } }
   return [...seen].map((k) => net.pcs[k].i);
 }
 

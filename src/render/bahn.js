@@ -289,7 +289,7 @@ const RAILPROF = [[-0.048, 0.104], [0.048, 0.104], [0.048, 0.114], [0.013, 0.122
 const frameAt = (p, s, side = 0) => { const P = pointAt(p, s), c = Math.cos(P.yaw), sn = Math.sin(P.yaw), ox = P.x + side * c, oz = P.z - side * sn;
   return (q, k) => [k * ox + q[0] * c + q[2] * sn, k * P.y + q[1], k * oz - q[0] * sn + q[2] * c]; };
 function trackStones(G, p, seed) {
-  if (onGrate(p)) return;
+  if (onGrate(p) || p.st) return;
   const L = pieceLen(p);
   for (let i = 0, N = Math.round(L * 60); i < N; i++) { const side = rnd(i, seed + 20) < 0.5 ? -1 : 1, r = 0.018 + rnd(i, seed + 21) * 0.03; // stones spilling over the edge
     const F = frameAt(p, rnd(i, seed + 22) * L, side * (0.68 + rnd(i, seed + 23) ** 2 * 0.17)), a = rnd(i, seed + 24) * TAU, V = [0, 1, 2, 3].map((k) => [Math.cos(a + k * PI / 2) * r, -0.004, Math.sin(a + k * PI / 2) * r * 0.8]), top = [0, r * 0.9, 0];
@@ -301,13 +301,26 @@ function trackStones(G, p, seed) {
     for (let k = 0; k < 4; k++) { const A = V[k], B = V[(k + 1) % 4], C = V[4], m = [(A[0] + B[0] + C[0]) / 3, (A[1] + B[1] + C[1]) / 3 - y + 0.012, (A[2] + B[2] + C[2]) / 3], l = Math.hypot(...m) || 1; G.face(tone, [A, B, C], [m[0] / l, m[1] / l, m[2] / l], F); }
   }
 }
-function trackPiece(G, p, seed, ghost) {
+// raised track: two steel girders below the sleepers, planks to walk on, stands down to the ground
+function trackDeck(G, p, L, n, stands) {
+  for (const x of [-0.38, 0.38]) { G.sweep('frame', [[x - 0.06, -0.2], [x + 0.06, -0.2], [x + 0.06, -0.18], [x + 0.015, -0.18], [x + 0.015, 0.01], [x + 0.06, 0.01], [x + 0.06, 0.03], [x - 0.06, 0.03], [x - 0.06, 0.01], [x - 0.015, 0.01], [x - 0.015, -0.18], [x - 0.06, -0.18]], (t) => frameAt(p, L * t), n); }
+  for (const x of [-0.17, 0, 0.17]) G.sweep(x ? 'holz' : 'holzAlt', [[x - 0.078, 0.106], [x + 0.078, 0.106], [x + 0.078, 0.13], [x - 0.078, 0.13]], (t) => frameAt(p, L * t), n);
+  for (const q of stands) { const c = Math.cos(q.yaw), sn = Math.sin(q.yaw), F = (v, k) => [k * q.x + v[0] * c + v[2] * sn, k * q.top + v[1], k * q.z - v[0] * sn + v[2] * c], H = q.len, w = 0.42, foot = Math.min(0.5, H * 0.1), pair = H > 5 ? [-0.5, 0.5] : [0]; // (H = from the ground to the underside)
+    for (const z of pair) { G.box('frame', 1.1, 0.12, 0.14, 0, -0.02, z, F, 0.01);
+      for (const s of [-1, 1]) { const a = Math.atan2(foot, H), l = Math.hypot(foot, H) + 0.06; G.box('frame', 0.1, l, 0.1, s * (w + foot / 2), -H / 2, z, F, 0.012, (v) => [v[0] * Math.cos(a) - s * v[1] * Math.sin(a), s * v[0] * Math.sin(a) + v[1] * Math.cos(a), v[2]]); G.box('schotterHell', 0.34, 0.16, 0.34, s * (w + foot), -H + 0.02, z, F, 0.02); }
+      if (H > 1) { const m = Math.max(1, Math.round((H - 0.4) / 1.5)), g = (H - 0.35) / m, half = (y) => w + foot * -y / H; for (let k = 0; k < m; k++) { const y0 = -0.12 - k * g, y1 = y0 - g, a0 = half(y0), a1 = half(y1), f = k % 2 ? 1 : -1, dx = a0 + a1, l = Math.hypot(dx, g), b = Math.atan2(g, dx) * f, C = Math.cos(b), S = Math.sin(b); G.box('frame', 2 * a1, 0.06, 0.06, 0, y1, z, F, 0.008); G.box('frame', l, 0.05, 0.035, 0, (y0 + y1) / 2, z, F, 0.006, (v) => [v[0] * C - v[1] * S, v[0] * S + v[1] * C, v[2]]); } } }
+    if (pair.length > 1) { const m = Math.round(H / 2.4); for (let k = 0; k <= m; k++) for (const s of [-1, 1]) { const y = -0.25 - (H - 0.6) * k / m; G.box('frame', 0.05, 0.05, 1.0, s * (w + foot * -y / H), y, 0, F, 0.008); } } }
+}
+// skip = [a, b]: no sleepers on the first a and the last b metres (there lie those of the main track at a switch)
+function trackPiece(G, p, seed, ghost, stands = null, skip = [0, 0]) {
   const L = pieceLen(p), curve = p.t !== 'gleis', n = curve ? Math.max(6, Math.ceil(L / 0.22)) : Math.max(1, Math.ceil(L / 1));
   const bare = onGrate(p); // on the grate of a drop pit: only the rails, no stones hang in the shaft (0.5.342)
   // ballast bed
-  if (!bare) G.sweep('stein', [[-0.73, -0.02], [-0.6, 0.042], [0.6, 0.042], [0.73, -0.02]], (t) => frameAt(p, L * t), n);
+  if (p.st && !ghost) trackDeck(G, p, L, n, stands || []); // on stands: steel instead of ballast (0.5.343)
+  else if (!bare) G.sweep('stein', [[-0.73, -0.02], [-0.6, 0.042], [0.6, 0.042], [0.73, -0.02]], (t) => frameAt(p, L * t), n);
   // sleepers every 0.5 m with base plates and coach screws
   if (!bare) for (let s = 0.25, i = 0; s < L; s += 0.5, i++) {
+    if (s < skip[0] || s > L - skip[1]) continue;
     const F = frameAt(p, s), wob = (rnd(i, seed + 7) - 0.5) * 0.035, len = 1.16 + (rnd(i, seed + 8) - 0.5) * 0.07;
     G.box(rnd(i, seed + 9) < 0.5 ? 'holz' : 'holzAlt', len, 0.074, 0.17, (rnd(i, seed + 10) - 0.5) * 0.02, 0.067, 0, F, 0.012, (q) => [q[0] * Math.cos(wob) + q[2] * Math.sin(wob), q[1], -q[0] * Math.sin(wob) + q[2] * Math.cos(wob)]);
     if (ghost) continue;
@@ -323,9 +336,9 @@ function trackPiece(G, p, seed, ghost) {
   }
 }
 const seedOf = (p) => Math.abs(Math.round(p.x * 7 + p.z * 13)) % 997;
-export function buildTrackMeshes(scene, pieces, ghost, name = 'bahn') {
+export function buildTrackMeshes(scene, pieces, ghost, name = 'bahn', more = () => ({})) {
   const G = collector(!!ghost);
-  pieces.forEach((p) => trackPiece(G, p, seedOf(p), !!ghost));
+  pieces.forEach((p) => { const q = more(p); trackPiece(G, p, seedOf(p), !!ghost, q.stands, q.skip); });
   const solid = G.fam.stein ? G.fam.stein.i.length : 0; // loose stones come after everything else
   if (!ghost) pieces.forEach((p) => trackStones(G, p, seedOf(p)));
   const Mt = ghost ? null : trackMats(scene), out = [];
@@ -343,21 +356,23 @@ export const TRACK = { cell: 24, far: 110, stones: 30 }; // metres: beyond `far`
 export function makeTrackLayer(scene, onChange = () => {}) {
   const cells = new Map(); // key -> { sig, meshes, x, y, z, r, near }
   let sig = '';
-  return { cells, sync(placed) {
+  return { cells, sync(placed, standsAt = () => null, net = null) {
     const list = placed.filter((p) => p.t === 'gleis' || p.t === 'gleis_kurve');
-    const of = (p) => `${p.t},${p.x},${p.y},${p.z},${p.yaw},${p.h},${p.len},${p.a},${p.r};`;
+    const of = (p) => `${p.t},${p.x},${p.y},${p.z},${p.yaw},${p.h},${p.len},${p.a},${p.r},${p.st ? (standsAt(p) || []).map((q) => q.s.toFixed(1) + '/' + q.len).join('+') : ''};`;
     const next = list.map(of).join('');
     if (next === sig) return; sig = next;
+    const skips = new Map(); for (const sw of (net && net.switches) || []) sw.alts.forEach((q, i) => { if (i === sw.main) return; const p = net.pcs[q.k].p, S = skips.get(p) || [0, 0]; S[q.e] = 1.5; skips.set(p, S); });
+    const more = (p) => ({ stands: standsAt(p), skip: skips.get(p) }), ofS = (p) => of(p) + (skips.get(p) || '');
     const by = new Map();
     for (const p of list) { const k = Math.floor(p.x / TRACK.cell) + ':' + Math.floor(p.z / TRACK.cell) + ':' + Math.floor(p.y / 12); if (!by.has(k)) by.set(k, []); by.get(k).push(p); }
     for (const [k, c] of cells) if (!by.has(k)) { for (const m of c.meshes) m.dispose(); cells.delete(k); }
     for (const [k, ps] of by) {
-      const s = ps.map(of).join(''), old = cells.get(k);
+      const s = ps.map(ofS).join(''), old = cells.get(k);
       if (old && old.sig === s) continue;
       if (old) for (const m of old.meshes) m.dispose();
       const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
       for (const p of ps) for (const q of [pointAt(p, 0), pointAt(p, pieceLen(p) / 2), pointAt(p, pieceLen(p))]) [q.x, q.y, q.z].forEach((v, i) => { lo[i] = Math.min(lo[i], v); hi[i] = Math.max(hi[i], v); });
-      cells.set(k, { sig: s, meshes: buildTrackMeshes(scene, ps, null, 'bahn' + k), x: (lo[0] + hi[0]) / 2, y: (lo[1] + hi[1]) / 2, z: (lo[2] + hi[2]) / 2, r: Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2 + 1, near: true });
+      cells.set(k, { sig: s, meshes: buildTrackMeshes(scene, ps, null, 'bahn' + k, more), x: (lo[0] + hi[0]) / 2, y: (lo[1] + hi[1]) / 2, z: (lo[2] + hi[2]) / 2, r: Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2 + 1, near: true });
     }
     onChange();
   }, show(on) { for (const c of cells.values()) for (const m of c.meshes) m.setEnabled(on); }, cull(px, py, pz) {

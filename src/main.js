@@ -57,6 +57,7 @@ import { migrateLocal, listSlots, loadSlot, saveSlot, restoreCopy, keepSaves, de
 import { itemPrice, TOOLS, MATERIALS, PLACEABLES, CONTAINERS, regionAt, REGIONS, LOOSE, toolScoops } from './data/catalog.js';
 import { Builder } from './game/building.js';
 import { Rails, railLoad, capOfCart, trackFloors, pushGrip, pushStep } from './game/rails.js';
+import { wayName } from './game/weichen.js';
 import { BARROW } from './render/models.js';
 const PLACEABLE_NAME = (id) => PLACEABLES.find((x) => x.id === id).name;
 import { OreScan, SCAN } from './render/scan.js';
@@ -531,7 +532,7 @@ async function buildGame(state) {
   }, (near) => logi.feeders(near));
   builder.rails = rails; builder.logi = logi;
   const nameOf = (p) => { const it = PLACEABLES.find((x) => x.id === (p.big ? 'lore_gross' : p.el ? 'elektrokran' : p.steil ? 'steilband' : p.t)); return it ? tn(it.name) : ''; };
-  const buildWhy = () => { const b = builder.blockBy, it = b && PLACEABLES.find((x) => x.id === (b.big ? 'lore_gross' : b.el ? 'elektrokran' : b.steil ? 'steilband' : b.t)); return (t('fail_' + (builder.reason === 'overlap' && b && builder.route && ['band', 'steilband'].includes(builder.selId) && THROUGH.has(b.t) ? 'beltThrough' : builder.reason)) || '').replace('{what}', it ? tn(it.name) : t('somethingThere')) + (builder.reason === 'beltSteep' && builder.steepNeed > 0.05 ? ' ' + t('steepNeed').replace('{m}', (Math.ceil(builder.steepNeed * 10) / 10).toLocaleString(isDe() ? 'de-DE' : 'en-US')) : ''); };
+  const buildWhy = () => { const b = builder.blockBy, it = b && PLACEABLES.find((x) => x.id === (b.big ? 'lore_gross' : b.el ? 'elektrokran' : b.steil ? 'steilband' : b.t)); return (t('fail_' + (builder.reason === 'overlap' && b && builder.route && ['band', 'steilband'].includes(builder.selId) && THROUGH.has(b.t) ? 'beltThrough' : builder.reason)) || '').replace('{what}', it ? tn(it.name) : t('somethingThere')) + (builder.reason === 'beltSteep' && builder.steepNeed > 0.05 ? ' ' + t('steepNeed').replace('{m}', (Math.ceil(builder.steepNeed * 10) / 10).toLocaleString(isDe() ? 'de-DE' : 'en-US')) : builder.reason === 'tooSteep' && builder.steepNeed > 0.05 ? ' ' + t('railNeed').replace('{m}', Math.ceil(builder.steepNeed)) : ''); };
   let pushCart = null, pushGrab = null, cullT = 0;
   const notBarrow = (c) => !game.isBarrow(c), onlyBarrow = (c) => game.isBarrow(c);
   let eimerCmd = { o: null, dir: 0 }, eimerHoldE = 0, eimerHoldQ = 0, eimerSnd = 0, eimerSticky = null; // bucket hoist: what the player is cranking right now
@@ -599,7 +600,7 @@ async function buildGame(state) {
   // tipped into the Annahme by hand: say at once what it brings; the collected message every 15 s then leaves it out
   const pitSold = (mats, kg) => { let worth = 0; for (const m in mats) { worth += mats[m] * game.sellPrice(m); autoSoldMats[m] = (autoSoldMats[m] || 0) - mats[m]; } autoSoldAcc -= worth; ui.toast(`${t('sold')}: ${soldText(mats, kg)} → +${eur(worth)}`, 'good', 4500); sfx.pour(kg); sfx.coins(); };
   const num1 = (v) => v.toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  const dockName = (id) => { if (id === 'abwurf') return t('pitName'); const it = PLACEABLES.find((x) => x.id === id); return it ? tn(it.name) : id; };
+  const dockName = (id) => { if (id === 'abwurf') return t('pitName'); if (id === 'weiche') return t('switchName'); const it = PLACEABLES.find((x) => x.id === id); return it ? tn(it.name) : id; };
   // 0.5.86: transfer stations were removed and refunded – say so once
   if (state.beltNews) { delete state.beltNews; setTimeout(() => ui.toast(t('beltNews'), 'bad', 14000), 3500); } // 0.5.318
   if (state.beltRefund) { const R = state.beltRefund; delete state.beltRefund; setTimeout(() => ui.toast(t('beltRefund').replace('{m}', R.m).replace('{e}', eur(R.money)), 'good'), 3500); } // 0.5.231
@@ -639,6 +640,8 @@ async function buildGame(state) {
   game.on((ev) => {
     if (ev.type === 'flipped') builder.onFlipped(ev.list);
     if (ev.type === 'placed') { builder.onPlaced(ev.p); dugAt.push({ x: ev.p.x, z: ev.p.z, r: 3 }); sfx.click(); }
+    if (ev.type === 'trackCut') builder.onCut(ev.p, ev.index);
+    if (ev.type === 'switch' && Math.hypot(ev.sw.x - ctrl.x, ev.sw.z - ctrl.z) < 25) sfx.couple();
     if (ev.type === 'ladderUp') { builder.onLadderUp(ev.index); sfx.click(); }
     if (ev.type === 'autoSold') { autoSoldAcc += ev.total; for (const m in ev.mats) { autoSoldMats[m] = (autoSoldMats[m] || 0) + ev.mats[m]; if (rest) rest.mats[m] = (rest.mats[m] || 0) + ev.mats[m]; } }
     if (ev.type === 'hopperFull') { ui.toast(ev.t === 'lager' ? t('siloFull') : ev.shut ? t('hopperFullShut') : t('hopperFull'), 'bad'); }
@@ -864,7 +867,7 @@ async function buildGame(state) {
       if (builder.active && game.held()) builder.toggle(false);
       if (builder.active) {
         for (let i = 0; i < 5; i++) if (input.hit('Digit' + (i + 1))) builder.selectGroup(i);
-        if (input.wheel) { if (builder.route && (builder.selId === 'band' || builder.selId === 'steilband')) builder.raise(-Math.sign(input.wheel)); else builder.cycle(input.wheel); }
+        if (input.wheel) { if (builder.route && (builder.selId === 'band' || builder.selId === 'steilband' || builder.selId === 'gleis')) builder.raise(-Math.sign(input.wheel)); else builder.cycle(input.wheel); }
         if (input.hitAction('rotate')) {
           if (!builder.canFlip()) builder.rotate();
           else { const idx = builder.runOf(builder.hoverIndex), end = s.placed[idx[0]], r = game.dispatch({ type: 'flipBelts', index: idx }); // (what was the start is the new end)
@@ -956,7 +959,7 @@ async function buildGame(state) {
     }
     if (playing || !ui.isOpen()) { game.tbmTick(dt); game.raeumerTick(dt); game.baggerTick(dt); game.sradTick(dt); rails.tick(dt); achT += dt; if (achT >= 1) { achT = 0; game.achCheck(); } }
     dugT -= dt; if (dugT <= 0 && dugAt.length) { dugT = 0.5; checkGround(); }
-    builder.syncRail();
+    builder.syncRail(dt);
     builder.syncTbm(dt); builder.syncBagger(dt); builder.syncSrad(dt, camera.cam ? camera.cam.position : ctrl, lumpMat, ctrl);
     { const b0 = performance.now(); builder.animateBelts(dt, logi.flow, lumpMat); cpuPart.belt = performance.now() - b0; }
     builder.tickEimer(dt, eimerCmd.o, eimerCmd.dir, s.stamina);
@@ -1085,7 +1088,7 @@ async function buildGame(state) {
         if (routeItem) {
           const r = builder.valid ? builder.routeClick() : null;
           if (r === 'start') sfx.click();
-          else if (r && r.many) { const res = game.dispatch({ type: 'placeMany', pieces: r.many }); if (!res.ok) { ui.toast(t('fail_' + res.reason) || '', 'bad'); sfx.error(); } else { builder.routeContinue(r); sfx.click(); if (res.bought) ui.toast(`${t('routeBuilt')} · ${t('routeBought')} ${eur(res.cost)}`, 'good'); if (r.dock) ui.toast(t('docked'), 'good'); } }
+          else if (r && r.many) { const res = game.dispatch({ type: 'placeMany', pieces: r.many, cuts: r.cuts }); if (!res.ok) { ui.toast(t('fail_' + res.reason) || '', 'bad'); sfx.error(); } else { builder.routeContinue(r); sfx.click(); if (res.bought) ui.toast(`${t('routeBuilt')} · ${t('routeBought')} ${eur(res.cost)}`, 'good'); if (r.dock) ui.toast(t('docked'), 'good'); if (r.cuts && r.cuts.length) wantTip('weiche'); } }
           else { ui.toast(buildWhy() || '', 'bad'); sfx.error(); }
         } else if (it.id === 'becherwerk') {
           const r = builder.valid ? builder.bechClick() : null;
@@ -1112,12 +1115,12 @@ async function buildGame(state) {
       const hp = builder.hoverIndex >= 0 ? s.placed[builder.hoverIndex] : null;
       const lineable = hp && (hp.t === 'band' || hp.t === 'gleis' || hp.t === 'gleis_kurve');
       const hov = hp ? `<span class="help">${builder.canFlip() ? `<b>${K('rotate')}</b> ${t('beltFlip')} · ` : ''}<b>${K('pickup')}</b> ${tn(PLACEABLES.find((x) => x.id === hp.t).name)} ${t('pickUpHint').replace(/^X: ?/, '')}${lineable ? ` · <b>${K('sprint')}+${K('pickup')}</b> ${t('removeLine')}` : ''}</span>` : '';
-      const rt = routeItem ? `<span class="help">${builder.route ? `${t('routeTarget')} · ${(builder.routeLen || 0).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 1 })} m${builder.selId === 'band' && builder.routeSlope >= 1 ? ` · ${t('slope')} ${Math.round(builder.routeSlope)}°` : ''}${builder.selId !== 'gleis' ? ` · <b>${t('wheel')}</b> ${t('routeHeight')} ${(builder.up || 0).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { minimumFractionDigits: 1 })} m` : ''}${builder.routeCost > 0 ? ' · ' + t('routeBuy') + ' ' + eur(builder.routeCost) : ''}${builder.routeDock ? ` · <b class="dock">⚓ ${t('dockOn')} ${dockName(builder.routeDock)}</b>` : ''}${builder.selId !== 'gleis' ? ` · ⚡ ${t('beltNeeds')}` : ''} · <b>${t('rightClick')}/${K('action2')}</b> ${t('routeEnd')}` : `${builder.routeDock ? `<b class="dock">⚓ ${t('dockFrom')} ${dockName(builder.routeDock)}</b> · ` : ''}${t('routeStartHint')}`}</span>` : '';
+      const rt = routeItem ? `<span class="help">${builder.route ? `${t('routeTarget')} · ${(builder.routeLen || 0).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 1 })} m${builder.selId === 'band' && builder.routeSlope >= 1 ? ` · ${t('slope')} ${Math.round(builder.routeSlope)}°` : ''}${builder.selId === 'gleis' && builder.railGrade > 0.004 ? ` · ${t('slope')} ${Math.round(builder.railGrade * 100)} %` : ''}${builder.selId === 'gleis' && builder.railHigh > 0.3 ? ` · ${t('railStand')} ${num1(builder.railHigh)} m` : ''}${builder.selId ? ` · <b>${t('wheel')}</b> ${t('routeHeight')} ${(builder.up || 0).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { minimumFractionDigits: 1 })} m` : ''}${builder.routeCost > 0 ? ' · ' + t('routeBuy') + ' ' + eur(builder.routeCost) : ''}${builder.routeDock ? ` · <b class="dock">⚓ ${t('dockOn')} ${dockName(builder.routeDock)}</b>` : ''}${builder.selId !== 'gleis' ? ` · ⚡ ${t('beltNeeds')}` : ''} · <b>${t('rightClick')}/${K('action2')}</b> ${t('routeEnd')}` : `${builder.routeDock ? `<b class="dock">⚓ ${t('dockFrom')} ${dockName(builder.routeDock)}</b> · ` : ''}${t('routeStartHint')}`}</span>` : '';
       const bt = it && it.id === 'becherwerk' ? `<span class="help">${builder.bechFoot ? `${t('bechTop')} · ${(builder.bechLen || 0).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 1 })} m · <b>${t('rightClick')}/${K('action2')}</b> ${t('routeEnd')}` : t('bechFootHint')}</span>` : '';
       const ln = it && it.id === 'leiter' && builder.target && builder.note ? `<span class="help">${t(['ladderNeed', 'ladderMore', 'ladderLonger'][builder.note[2] || 0]).replace('{n}', builder.note[0]).replace('{m}', builder.note[0] * 3)}${builder.note[1] < builder.note[0] ? ' ' + t('ladderShort').replace('{n}', builder.note[0] - Math.max(0, builder.note[1])) : ''}</span>` : '';
       const dk = (it && it.id === 'trichter' || builder.moving) && builder.snapDock ? `<span class="help"><b class="dock">⚓ ${t('dockOn')} ${dockName(builder.snapDock)}</b></span>` : '';
       const mv = builder.moving ? `<span class="help">${t(builder.moving.p.t === 'trichter' ? 'moveBar' : 'moveAny')}</span>` : (canMove(hp) ? `<span class="help"><b>${K('move')}</b> ${t('moveHint')}</span>` : '');
-      ui.buildbar(`${slots}<div class="binfo">${why}${rt}${bt}${ln}${dk}${mv}${hov}</div><div class="help">${builder.route && (builder.selId === 'band' || builder.selId === 'steilband') ? t('buildHelp').replace(/ · (Mausrad blättern|wheel browse)/, '') : builder.canFlip() ? t('buildHelp').replace(/ · [^·]+ (drehen|rotate)(?= ·)/, '') : t('buildHelp')}</div>`);
+      ui.buildbar(`${slots}<div class="binfo">${why}${rt}${bt}${ln}${dk}${mv}${hov}</div><div class="help">${builder.route && (builder.selId === 'band' || builder.selId === 'steilband' || builder.selId === 'gleis') ? t('buildHelp').replace(/ · (Mausrad blättern|wheel browse)/, '') : builder.canFlip() ? t('buildHelp').replace(/ · [^·]+ (drehen|rotate)(?= ·)/, '') : t('buildHelp')}</div>`);
     } else ui.buildbar(null);
     if (!builder.active && aim && aim.inReach) {
       const own = aim.heap ? true : gen.insideProperty(aim.x, aim.z);
@@ -1273,7 +1276,14 @@ async function buildGame(state) {
     // railway: push / tip / uncouple carts, switch the loco
     // at the shop/buyer counter E belongs to the counter (unless you are pushing a cart)
     const aimed = !lockE && !builder.active && builder.hoverIndex >= 0 ? s.placed[builder.hoverIndex] : null, siloAim = !pushCart && aimed && aimed.t === 'lager' && Math.hypot(aimed.x - ctrl.x, aimed.z - ctrl.z) < 5;
-    const railI = !siloAim && !lockE && !callLift && genI < 0 && tbmI < 0 && !builder.active && (pushCart || !near) ? (pushCart ? s.placed.indexOf(pushCart) : barrowHeld ? builder.nearPlaced(['lore'], ctrl.x + Math.sin(camera.yaw) * 1.1, ctrl.y, ctrl.z + Math.cos(camera.yaw) * 1.1, 2.0) : builder.nearPlaced(['lore', 'lok'], ctrl.x, ctrl.y, ctrl.z, 2.0)) : -1; // (the barrow keeps you further away: measured from its tub)
+    // switch: E at its lever, or from behind the cart you push towards it (0.5.343)
+    const swN = playing && !lockE && !builder.active && !climb ? (pushCart ? rails.switchAhead(pushCart, pushGrab ? pushGrab.dir : 1) : rails.switchNear(ctrl.x, ctrl.y, ctrl.z, barrowHeld ? 2.1 : 1.6)) : null;
+    if (swN) {
+      const wayText = (i) => ({ left: t('way_left'), right: t('way_right'), straight: t('way_straight') })[wayName(swN, i)];
+      const nx = (swN.i + 1) % swN.alts.length; pr.push([K('interact'), `${t('switchTo')} ${wayText(nx)}`, `${t('switchName')}: ${wayText(swN.i)}`]);
+      if (input.hitAction('interact')) { if (rails.throwSwitch(swN, nx) === 'busy') { ui.toast(t('switchBusy'), 'bad'); sfx.error(); } input.pressed.delete(input.bind.interact); input.padHit.delete('interact'); }
+    }
+    const railI = !(swN && !pushCart) && !siloAim && !lockE && !callLift && genI < 0 && tbmI < 0 && !builder.active && (pushCart || !near) ? (pushCart ? s.placed.indexOf(pushCart) : barrowHeld ? builder.nearPlaced(['lore'], ctrl.x + Math.sin(camera.yaw) * 1.1, ctrl.y, ctrl.z + Math.cos(camera.yaw) * 1.1, 2.0) : builder.nearPlaced(['lore', 'lok'], ctrl.x, ctrl.y, ctrl.z, 2.0)) : -1; // (the barrow keeps you further away: measured from its tub)
     const railV = railI >= 0 ? s.placed[railI] : null;
     let railAct = null, railTip = false, railDump = -1, grabAct = null;
     if (railV) {

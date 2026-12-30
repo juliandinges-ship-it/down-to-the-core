@@ -27,6 +27,14 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.343 – Gleise mit Steigung, Stützen und Weichen
+- **Gleise über Gruben und in die Tiefe (A68):** Fehlt der Boden darunter, baut das Spiel von selbst eine Brücke aus Stahl mit Stützen und einem Holzsteg zum Laufen. Klickst du auf den Grubenboden, führt das Gleis als Rampe hinunter. Mit dem Mausrad setzt du das Ziel höher (bis 12 m).
+- Höchstens 22 % Steigung. Ist es zu steil, steht dabei, wie viele Meter fehlen. Die Bauleiste zeigt Steigung und Höhe der Stützen.
+- Unter einem Gleis auf Stützen darfst du graben, die Stützen wachsen mit (bis 20 m). Unter Gleisen am Boden bleibt der Boden geschützt.
+- **Weichen (A69):** Beginnt oder endet ein neues Gleis mitten auf einem alten, entsteht dort eine Weiche. Sie kostet nichts extra. E am Hebel stellt sie um, der helle Pfeil zeigt den Weg. Beim Schieben einer Lore geht E schon vor der Weiche.
+- Kommt ein Zug aus dem Abzweig, stellt er die Weiche selbst. Die Lok stellt sie auf dem Rückweg zum Ladepunkt ebenfalls selbst.
+- Loren auf dem Nachbargleis einer Weiche oder auf einem kreuzenden Gleis kuppeln nicht mehr versehentlich an.
+
 ### 0.5.342 – Ladentüren und Gleise an der Annahme
 - **Der Minenbedarf hat Schiebetüren (A79):** Um 24 Uhr gehen sie zu und um 6 Uhr wieder auf, nachts hängt ein Schild „Geschlossen“ daran. Von innen öffnen sie sich immer, eingesperrt wird niemand. Steht jemand, eine Schubkarre oder ein Eimer im Weg, warten sie.
 - An die Werkzeugkiste kommst du von draußen nur noch, solange der Laden offen ist.
