@@ -3,7 +3,7 @@ import { barFill, bucketBars, tubBars } from './barren.js';
 import { ladderDims } from '../game/leiter.js';
 import { buildTbm } from './tbm.js';
 import { buildTunnelbagger } from './tunnelbagger.js';
-import { cutMesh } from './schutt.js';
+import { showLoad, coneShape, boxShape, tubShape } from './ladung.js';
 import { buildLift, buildSolar, buildGeo, buildKran, buildPump, buildFan } from './anlagen.js';
 import { buildBelt } from './belt.js';
 import { buildBecherwerk } from './becher.js';
@@ -33,6 +33,7 @@ export function buildTool(id, scene, name = 'tool') {
 
 // Bucket models: inner fill volume (bottom/rim height, inner radius at rim/bottom), relative to the model's floor.
 export const BUCKET = { eimer_klein: { bottom: 0.01, rim: 0.2, rTop: 0.102, rBot: 0.075 }, eimer_gross: { bottom: 0.02, rim: 0.252, rTop: 0.14, rBot: 0.105 } };
+const bucketIn = {}, barrowIn = {};
 export function buildBucket(scene, large = false) {
   const m = M();
   const lib = large ? 'eimer_gross' : 'eimer_klein';
@@ -44,12 +45,9 @@ export function buildBucket(scene, large = false) {
     const g = localPoint(copy, 'Grip') || new BABYLON.Vector3(0, large ? 0.38 : 0.29, 0);
     holder.position.set(-g.x, -g.y, -g.z);
     const D = BUCKET[lib];
-    let fill = BABYLON.MeshBuilder.CreateCylinder('bucketFill', { diameterTop: D.rTop * 2, diameterBottom: D.rBot * 2, height: D.rim - D.bottom, tessellation: 20 }, scene);
-    const top = [fill], R = D.rTop, Hf = D.rim - D.bottom, rn = (i, k) => { const v = Math.sin((i + 1) * 127.1 + k * 311.7) * 43758.5; return v - Math.floor(v); };   // loose pieces on top (0.5.294)
-    for (let i = 0; i < 34; i++) { const a = i * 2.39996, r = Math.sqrt((i + 0.5) / 34) * R * 0.86, q = cutMesh(scene, 'bucketL', R * (0.15 + rn(i, 1) * 0.11), i % 7); q.position.set(Math.cos(a) * r, Hf / 2 + R * 0.12 * (1 - r / R), Math.sin(a) * r); q.rotation.set(rn(i, 2) * 6, rn(i, 3) * 6, rn(i, 4) * 6); top.push(q); }
-    fill = BABYLON.Mesh.MergeMeshes(top, true, true) || fill; fill.name = 'bucketFill';
+    const fill = new BABYLON.Mesh('bucketFill', scene), shape = bucketIn[lib] || (bucketIn[lib] = coneShape(D.rBot, D.rTop, D.bottom, D.rim)); fill.receiveShadows = true;
     fill.parent = holder; fill.material = m.dirtHeap; fill.isPickable = false; fill.isVisible = false;
-    return { root, fill, s: 1, glb: true, dims: D, gripH: g.y };
+    return { root, fill, shape, s: 1, glb: true, dims: D, gripH: g.y };
   }
   const root = new BABYLON.TransformNode('bucket', scene);
   const s = large ? 1.3 : 1;
@@ -70,16 +68,12 @@ export function buildCarry(scene, id, held = false) {
   return { root, sack: true, gripH: 0 };
 }
 
-export function setBucketFill(b, f, colorMat) {
+export function setBucketFill(b, f, colorMat, load) {
   if (b.sack) return;
   if (b.glb) {
     const D = b.dims, k = Math.max(0, Math.min(1, f)), H = D.rim - D.bottom;
     if (barFill(b, k, colorMat, (q) => bucketBars(q, D.rBot, H).map((v) => ({ ...v, y: v.y + D.bottom })))) return;
-    b.fill.isVisible = k > 0.01;
-    const sx = (D.rBot + (D.rTop - D.rBot) * k) / D.rTop;
-    b.fill.scaling.set(sx, Math.max(0.02, k), sx);
-    b.fill.position.y = D.bottom + H * Math.max(0.02, k) / 2;
-    if (colorMat) b.fill.material = colorMat;
+    showLoad(b.fill, b.shape, load || { erde: 1 }, k);
     return;
   }
   const s = b.s;
@@ -187,27 +181,19 @@ export async function loadBarrowModels(scene) {
     } catch (e) { console.warn('wheelbarrow model failed', k, e); }
   }));
 }
-// 0.5.266: a heap of chunks as big as a ball of diameter 1 (it used to be a smooth ball): a core and lumps all over its upper half
-export function lumpHeap(name, scene) {
-  const core = BABYLON.MeshBuilder.CreateSphere(name + 'Core', { diameter: 0.9, segments: 8 }, scene), parts = [core], rnd = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5; return v - Math.floor(v); };
-  for (let i = 0; i < 90; i++) {
-    const y = 1 - (i + 0.5) / 90 * 1.12, r = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996, s = 0.055 + 0.05 * rnd(i, 1) ** 2, q = cutMesh(scene, name + 'L', s * 1.12, i % 7);
-    q.position.set(Math.cos(a) * r * 0.44, y * 0.44, Math.sin(a) * r * 0.44); q.rotation.set(rnd(i, 2) * 6, rnd(i, 3) * 6, rnd(i, 4) * 6); q.scaling.set(1 + rnd(i, 5) * 0.5, 0.75 + rnd(i, 6) * 0.4, 1); parts.push(q);
-  }
-  const m = BABYLON.Mesh.MergeMeshes(parts, true, true); m.name = name; return m;
+// the inside of a wheelbarrow, measured once per size from its model (0.5.345)
+function barrowShape(size, B, holder, fill) {
+  if (barrowIn[size]) return barrowIn[size]; const T = []; holder.computeWorldMatrix(true); const back = holder.getWorldMatrix().clone(); back.invert();
+  for (const q of holder.getChildMeshes(false)) { const P = q !== fill && !/^Wheel/.test(q.name) && q.getVerticesData && q.getVerticesData('position'), X = P && q.getIndices(); if (!X || typeof P[0] !== 'number') continue; q.computeWorldMatrix(true); const W = q.getWorldMatrix().multiply(back), V = []; for (let i = 0; i < P.length; i += 3) { const v = BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(P[i], P[i + 1], P[i + 2]), W); V.push(v.x, v.y, v.z); } for (const i of X) T.push(V[i * 3], V[i * 3 + 1], V[i * 3 + 2]); }
+  const S = tubShape(T, [-B.w / 2 - 0.06, B.w / 2 + 0.06, B.cz - B.d / 2 - 0.06, B.cz + B.d / 2 + 0.06], B.rim); return (barrowIn[size] = S && S.cells.length > 300 ? S : boxShape(B.w * 0.7, B.d * 0.75, B.cz, B.bottom, B.rim));
 }
-// Load heap in the tub: squashed heap, grows with the fill level.
-export function setBarrowFill(model, k, mat) {
+// load in the tub
+export function setBarrowFill(model, k, mat, load) {
   const f = model.fill; if (!f) return;
   const B = model.dims;
   k = Math.max(0, Math.min(1, k));
   if (barFill(model, k, mat, (q) => tubBars(q, B.rim - B.bottom + 0.03, (y) => B.w * (0.3 + 0.14 * Math.min(1, y / (B.rim - B.bottom))), (y) => B.d * (0.3 + 0.12 * Math.min(1, y / (B.rim - B.bottom)))).map((v) => ({ ...v, y: v.y + B.bottom + 0.02, z: v.z + B.cz })))) return;
-  f.isVisible = k > 0.01;
-  if (!f.isVisible) return;
-  const h = 0.04 + k * (B.rim - B.bottom + 0.06);
-  f.scaling.set(B.w * (0.5 + 0.4 * k), h * 1.6, B.d * (0.5 + 0.42 * k));   // (0.5.294: no piece pokes through the side any more)
-  f.position.set(0, B.bottom + h * 0.45, B.cz);
-  if (mat) f.material = mat;
+  showLoad(f, model.shape, load || { erde: 1 }, k);
 }
 export function buildWheelbarrow(scene, size = 'klein') {
   const B = BARROW[size] || BARROW.klein, tpl = barrowTpl[size] || barrowTpl.klein;
@@ -226,10 +212,10 @@ export function buildWheelbarrow(scene, size = 'klein') {
   tpl.setEnabled(false);
   if (inst) inst.setEnabled(true);
   for (const m of (inst ? inst.getChildMeshes(false) : [])) addCaster(m);
-  const fill = lumpHeap('barrowFill', scene);
-  fill.parent = holder; fill.material = M().dirtHeap; fill.isPickable = false; fill.receiveShadows = true; fill.isVisible = false;
+  const fill = new BABYLON.Mesh('barrowFill', scene), shape = barrowShape(barrowTpl[size] ? size : 'klein', B, holder, fill);
+  fill.parent = holder; fill.isPickable = false; fill.receiveShadows = true; fill.isVisible = false;
   const wheel = { rotation: { get x() { return wheels[0] ? wheels[0].rotation.x : 0; }, set x(v) { for (const w of wheels) w.rotation.x = v; } } };
-  return { root, pivot, wheel, wheels, fill, dims: B, glb: true };
+  return { root, pivot, wheel, wheels, fill, shape, dims: B, glb: true };
 }
 // Barrow pushed by the player: grips ~0.26 m in front of the body at hand height (~0.69 m).
 export function attachPlayerBarrow(scene, size, parent) {
@@ -267,7 +253,7 @@ function buildWheelbarrowProc(scene) {
   const green = m.plasticGreen;
   box('tray', 0.62, 0.26, 0.86, root, [0, 0.5, 0.05], green);
   box('trayLip', 0.68, 0.04, 0.92, root, [0, 0.64, 0.05], m.steelDark);
-  const fill = lumpHeap('barrowFill', scene); fill.parent = root; fill.material = m.dirtHeap; fill.isPickable = false; fill.isVisible = false;
+  const fill = new BABYLON.Mesh('barrowFill', scene); fill.parent = root; fill.isPickable = false; fill.isVisible = false;
   const wheel = new BABYLON.TransformNode('wheel', scene); wheel.parent = root; wheel.position.set(0, 0.19, 0.62);
   cyl('tyre', 0.38, 0.38, 0.09, wheel, [0, 0, 0], m.steelDark, [0, 0, Math.PI / 2], 18);
   cyl('hub', 0.12, 0.12, 0.11, wheel, [0, 0, 0], m.steel, [0, 0, Math.PI / 2], 10);
@@ -276,7 +262,7 @@ function buildWheelbarrowProc(scene) {
     box('grip', 0.05, 0.05, 0.16, root, [sx * 0.27, 0.69, -0.72], m.boots);
     box('legB', 0.04, 0.38, 0.04, root, [sx * 0.22, 0.2, -0.2], m.steel);
   }
-  return { root, wheel, fill, dims: { bottom: 0.4, rim: 0.64, w: 0.5, d: 0.72, cz: 0.05, wheelR: 0.19, wheelZ: 0.62, gripZ: -0.72, gripY: 0.69, col: 0.42, hit: [0.29, -0.65, 0.65] } };
+  return { root, wheel, fill, shape: boxShape(0.5, 0.72, 0.05, 0.4, 0.64), dims: { bottom: 0.4, rim: 0.64, w: 0.5, d: 0.72, cz: 0.05, wheelR: 0.19, wheelZ: 0.62, gripZ: -0.72, gripY: 0.69, col: 0.42, hit: [0.29, -0.65, 0.65] } };
 }
 
 let lampMat = null, lampSc = null; // (once per scene, 0.5.311)

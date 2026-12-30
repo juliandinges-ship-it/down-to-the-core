@@ -118,10 +118,10 @@ export class SkinnedRig {
     if (it && it.barrow) { this.bucket = attachPlayerBarrow(this.scene, it.barrow, this.root); return; }
     this.bucket = buildCarry(this.scene, id, true);
   }
-  updateBucket(fill, mat) {
+  updateBucket(fill, mat, load) {
     const b = this.bucket; if (!b) return;
-    if (b.barrow) { setBarrowFill(b, fill, mat); return; }
-    setBucketFill(b, fill, mat);
+    if (b.barrow) { setBarrowFill(b, fill, mat, load); return; }
+    setBucketFill(b, fill, mat, load);
   }
   startDig(dur) { this.digUntil = performance.now() / 1000 + dur + 0.35; this.digT = 0; }
 

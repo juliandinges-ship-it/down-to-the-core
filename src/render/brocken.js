@@ -51,7 +51,7 @@ export class LumpPlugin extends BABYLON.MaterialPluginBase {
           if (instanceColor.a > 1.5) bn = instanceColor.a - 2.0;
           vColor = vec4(instanceColor.rgb, 1.0); bs = fract(instanceColor.r * 37.0) * 40.0;
           #elif defined(VERTEXCOLOR)
-          if (color.a > 1.5) bn = color.a - 2.0;
+          if (color.a > 1.5) bn = mod(color.a, 100.0) - 2.0;   // (100 more: the fine fill of a tub, ladung.js)
           vColor = vec4(color.rgb, 1.0); bs = fract(color.r * 37.0) * 40.0;
           #endif
           int bi = int(clamp(bn + 0.5, 0.0, ${(LOADS.length - 0.5).toFixed(1)}));

@@ -1570,7 +1570,7 @@ async function buildGame(state) {
     setBucket(rig, scene, heldC ? heldC.id : 'haende');
     // both hands on the wheelbarrow → tool is put away while pushing
     if (rig.tool && rig.tool.setEnabled) rig.tool.setEnabled(!game.holdingBarrow());
-    if (heldC) updateBucket(rig, game.loadOf(heldC.load) / game.capOf(heldC), loadMat(heldC.load));
+    if (heldC) updateBucket(rig, game.loadOf(heldC.load) / game.capOf(heldC), loadMat(heldC.load), heldC.load);
     contViews.update(dt, ctrl); toolViews.update(dt);
     heapViews.update(dt, ctrl.x, ctrl.z); stoneViews.update(dt, ctrl.x, ctrl.z);
     // HUD shows where the next shovel load goes
@@ -1594,7 +1594,7 @@ async function buildGame(state) {
         if (spillT >= 0) { spillT -= dt; if (spillT < 0 && spillAt) { spill.emitter = spillAt; spill.color1 = matColor(spillMat, 1); spill.color2 = matColor(spillMat, 0.9); spill.colorDead = matColor(spillMat, 0); spill.manualEmitCount = 12; spillAt = null; } }
         vm.setTool(s.tool);
         vm.setBucket(heldC ? heldC.id : 'haende', false);
-        if (heldC) vm.updateBucket(game.loadOf(heldC.load) / game.capOf(heldC), loadMat(heldC.load));
+        if (heldC) vm.updateBucket(game.loadOf(heldC.load) / game.capOf(heldC), loadMat(heldC.load), heldC.load);
         vm.update({ dt, dig: vmDig, raise: windUp, ground: vmGround, phase: vmPhase, walk: ctrl.grounded ? hs / 4.2 : 0, sprint, time, climbing: !!climb, crouch: ctrl.crouch, landing: rig.land || 0 });
       } else { vmPhase += dt * (hs > 0.15 ? 2.1 + hs * 1.35 : 0); vmDig = -1; }
     }

@@ -375,7 +375,7 @@ export class Game {
     if (t.power) { this.toolUseT = 0.7; if (!this.powerUse('tool', cmd.px ?? h.x, cmd.py ?? h.y, cmd.pz ?? h.z, t.kw || 5)) return this.fail(this.power.fail); } // the vacuum needs power
     const per = t.kg * LOOSE.scoopKg * (1 + 0.12 * this.sk('kraft')) * (1 + 0.05 * this.perk('bergmann')) * (this.cond('gestein') ? 0.8 : 1) * (1 + TOOL_UP.kgPer * this.toolLvl(t.id));
     const mat = heapDominant(h.load);
-    const got = takeFromHeap(s, h.id, Math.min(free, per));
+    const got = takeFromHeap(s, h.id, Math.min(free, per), cmd.px === undefined ? null : [cmd.px, cmd.pz]);
     if (got.kg <= 0) return this.fail('nothing');
     for (const m in got.taken) tg.load[m] = r3((tg.load[m] || 0) + got.taken[m]);
     s.stamina = Math.max(0, s.stamina - cost);

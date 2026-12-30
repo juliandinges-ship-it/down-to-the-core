@@ -2,7 +2,7 @@
 import { deviceHit } from '../game/hitbox.js';
 import { MATERIALS } from '../data/catalog.js';
 import { rubble, moundAt } from './schuttform.js';
-import { heapKg, heapSize, heapShape, BAR, PAL } from '../game/haufen.js';
+import { heapKg, heapSize, shapeOf, BAR, PAL } from '../game/haufen.js';
 
 // (crystals: bigger pieces, dark between them; the same list as KIND 'crystal' in brocken.js – checked by a test)
 const GEMS = new Set(['schwefel', 'quarz', 'amethyst', 'topas', 'smaragd', 'saphir', 'rubin', 'diamant', 'magmakristall']);
@@ -26,7 +26,7 @@ export const coreHeight = (rho) => CORE_H * heapProfile(rho);
 export const CAR = { lore: { w: 0.6, l: 0.75 }, lore_gross: { w: 0.68, l: 1.12 }, lok: { w: 0.7, l: 1.3 }, floor: 0.4 };
 // the wagons (from the placed pieces) that stand in heap h
 export function carsAt(h, placed) {
-  const { r, h: hh } = heapShape(h.load), out = [];
+  const { r, h: hh } = shapeOf(h), out = [];
   for (const p of placed) {
     if (p.t !== 'lore' && p.t !== 'lok') continue;
     const s = CAR[p.t === 'lore' && p.big ? 'lore_gross' : p.t], floor = p.y + CAR.floor;
@@ -50,7 +50,7 @@ const local = (c, x, z) => [(x - c.x) * c.cos - (z - c.z) * c.sin, (x - c.x) * c
 export function heapChunks(h, thin = 1, ground = null, cars = [], live = null, max = HEAP_CHUNKS.perHeap) {
   const floor = (x, z) => { const y = ground && ground(x, z); return Number.isFinite(y) ? Math.max(h.y - 2.5, Math.min(h.y + 0.4, y)) : h.y; };
   if (h.pal) return palletChunks(h);
-  const kg = heapKg(h), { r, h: full } = heapShape(h.load), out = [];
+  const kg = heapKg(h), { r, h: full } = shapeOf(h), out = [];
   let hh = full;   // under a wagon the mound stays below its floor
   for (const c of cars) {
     if (c.solid) continue;
@@ -145,6 +145,7 @@ export function fallChunks(chunks, parts, t, kg) {
   let done = g >= 1;
   const out = chunks.map((c, i) => {
     if (c.pallet) return c;
+    if (c.core && (c.dents || []).some((d) => d.R !== undefined)) return c;
     if (c.core) return { ...c, sx: was.r + (c.sx - was.r) * e, sz: was.r + (c.sz - was.r) * e, sy: was.h + (c.sy - was.h) * e };
     let pick = rnd(i, 11) - 0, q = null;
     for (const part of parts) { if (pick < part.share) { q = part; break; } pick -= part.share; }

@@ -33,7 +33,7 @@ import { AIR } from '../render/srad.js';
 import { isSrad, sradDark, SRAD, fieldCheck, oldPit, fieldLoop, toWorld, toLocal, sradOut, OUT2, fieldHalf, pitColliders, dischargeBelt, rimPoints } from './srad.js';
 import { RAIL, capOfCart, gapOf, isTrack, isVehicle, trackBed, openEnds, placeFrom, pieceLen, pointAt, nearest, connectedTrack, railLeg, railLegTo } from './rails.js';
 import { pallets } from './palette.js';
-import { heapNear, heapKg, heapShape, PAL } from './haufen.js';
+import { heapNear, heapKg, shapeOf, PAL } from './haufen.js';
 import { isBar } from '../render/barren.js';
 import { isCrystal } from '../render/brocken.js';
 import { isGem, under } from '../render/haufenform.js';
@@ -1137,7 +1137,7 @@ export class Builder {
     if (tg && !tg.node) return 0.9;                                                   // lift platform
     if (tg) return { trichter: 0.55, lager: 0.7, abwurf: 1.25, zusammen: 0.35, becherwerk: 0.35, lore: Math.max(0.12, top - tg.node.y - 0.9) }[tg.node.t] ?? 0.08; // machines: straight into their mouth
     const g = this.groundY(out.x, out.z, out.y), r = g === null ? this.grid.raycast(out.x, out.y + 0.3, out.z, 0, -1, 0, 9, 0.05) : { y: g }, y = r ? r.y : out.y - 9;
-    const h = heapNear(this.game.s, out.x, y, out.z, p.load), H = h ? (h.pal ? PAL.h + heapKg(h) / PAL.cap * 0.45 : heapShape(h.load).h * 0.6) : 0;
+    const h = heapNear(this.game.s, out.x, y, out.z, p.load), H = h ? (h.pal ? PAL.h + heapKg(h) / PAL.cap * 0.45 : shapeOf(h).h * 0.6) : 0;
     return Math.max(0.1, top - y - H);
   }
   animateBelts(dt, flow, matFor) {

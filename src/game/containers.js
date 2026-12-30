@@ -61,8 +61,8 @@ export class ContainerViews {
       if (v.collider) { v.collider.x = c.x; v.collider.z = c.z; v.collider.c = Math.cos(c.yaw); v.collider.s = Math.sin(c.yaw); v.collider.minY = c.y - 0.3; v.collider.maxY = c.y + 1.2; }
       const f = this.game.loadOf(c.load) / this.game.capOf(c);
       if (v.barrow) {
-        setBarrowFill(v.model, f, loadMat(c.load));
-      } else setBucketFill(v.model, f, loadMat(c.load));
+        setBarrowFill(v.model, f, loadMat(c.load), c.load);
+      } else setBucketFill(v.model, f, loadMat(c.load), c.load);
     }
     for (const [uid, v] of this.views) if (!alive.has(uid)) { this.drop(v); this.views.delete(uid); }
   }

@@ -93,14 +93,14 @@ export function setBucket(rig, scene, id) {
   rig.bucket.root.position.set(-0.3, 0.98, 0.02);
 }
 
-export function updateBucket(rig, fill, mat) {
-  if (rig.skinned) return rig.updateBucket(fill, mat);
+export function updateBucket(rig, fill, mat, load) {
+  if (rig.skinned) return rig.updateBucket(fill, mat, load);
   if (!rig.bucket) return;
   if (rig.bucket.barrow) {
-    setBarrowFill(rig.bucket, fill, mat);
+    setBarrowFill(rig.bucket, fill, mat, load);
     return;
   }
-  setBucketFill(rig.bucket, fill, mat);
+  setBucketFill(rig.bucket, fill, mat, load);
 }
 
 export function startDig(rig, dur) {

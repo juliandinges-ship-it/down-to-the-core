@@ -1,6 +1,7 @@
 // Heaps of broken rock (0.5.329): where which stone lies, what a stone looks like, what happens when a shovel goes in. Pure numbers, no graphics;
 // schutt.js draws them, the tests check them.
 import { MATERIALS } from '../data/catalog.js';
+import { moundAt, wob, cutAt } from '../game/haufenprofil.js';
 
 // p: how sharp the edges are · big / grit: stones per m² · s: radius of the smallest big stone (m) · wide: how much bigger the biggest is · few: exponent, high = few big ones
 export const ROCK = { n: 9, p: 60, big: 50, grit: 120, s: 0.052, wide: 2.0, few: 3.0, gs: 0.03, flat: 0.72 };
@@ -18,16 +19,7 @@ export function cutStone(dirs, seed, p = ROCK.p, N = ROCK.n) {
   return { pos, nor };
 }
 
-// uneven mound: how far the rim reaches in this direction, and the height at (x, z) without what is taken out
-export const wob = (id, a) => 1 + 0.07 * Math.sin(a * 2 + id * 1.7) + 0.05 * Math.sin(a * 3 + id * 2.9) + 0.03 * Math.sin(a * 5 + id);
-const TOP = (rho) => { const q = Math.max(0, 1 - rho); return rho >= 1 ? 0 : (1 - Math.pow(rho, 1.35)) * (0.93 + 0.07 * q); };
-export function moundAt(h, r, hh, x, z, dents = []) {
-  if (r < 0.02) return 0;
-  const dx = x - h.x, dz = z - h.z, a = Math.atan2(dz, dx), rho = Math.hypot(dx, dz) / (r * wob(h.id, a)); if (rho >= 1) return 0;
-  let y = hh * 0.95 * TOP(rho) * (1 + 0.07 * Math.sin(dx * 2.1 / r + h.id) * Math.sin(dz * 2.7 / r + h.id * 2)) + 0.05 * hh * Math.sin(dx * 5.3 / r) * Math.sin(dz * 4.7 / r + h.id) * Math.min(1, (1 - rho) * 5);
-  for (const d of dents) { const u = Math.hypot(x - d.x, z - d.z) / d.r; if (u < 1.5) y -= d.d * (Math.exp(-u * u * 2.6) - 0.16 * Math.exp(-((u - 1.15) ** 2) * 22)); }
-  return Math.max(0, y);
-}
+export { moundAt, wob } from '../game/haufenprofil.js';
 const hardOf = (m) => ((MATERIALS[m] || {}).hardness || 1) >= 3;
 // the pieces of a heap: [{ m, grit, x, y, z, sx, sy, sz, ax, ay, az, tint }]
 export function rubble(h, r, hh, thin, ground, matAt, live = null, max = 1700, aside = null) {
@@ -73,4 +65,17 @@ export function follow(L, C, dt) {   // (dt = Infinity: at once)
     if (!down && Math.abs(c.x - q[0]) + Math.abs(c.y - q[1]) + Math.abs(c.z - q[2]) < 0.0015) return q[3] || q[0] !== c.x ? { ...c, x: q[0], y: q[1], z: q[2], ax: c.ax + q[3] } : c; const f = 1 - Math.exp(-dt * (c.grit ? 9 : 6) * (0.6 + rnd(c.nr, 21) * 0.8)), dx = (c.x - q[0]) * f, dy = (c.y - down - q[1]) * f, dz = (c.z - q[2]) * f; q[0] += dx; q[1] += dy; q[2] += dz; q[3] += Math.hypot(dx, dy, dz) / Math.max(0.03, c.sy) * 0.7; seen.set(c.nr, q);
     return { ...c, x: q[0], y: q[1], z: q[2], ax: c.ax + q[3] }; });
   L.fresh = null; return out;
+}
+
+// ---- a heap that you have shovelled into (0.5.345): the stones above the bite slide down its face towards you, the ones it has passed are gone but for a few.
+// Everything follows from the radius of the cuts alone, so it moves as smoothly as that grows. Stones out of its way stay the same objects.
+export function applyCut(h, r, hh, C, cuts) {
+  return C.map((c) => {
+    if (c.core) return { ...c, dents: cuts }; let d = null, s = 1e9; for (const q of cuts) { const y = cutAt(q, c.x, c.z); if (y < s) { s = y; d = q; } }
+    const was = moundAt(h, r, hh, c.x, c.z), drop = was < 0.004 ? 0 : was - Math.min(was, s), pass = was < 0.004 || rnd(c.nr, 61) <= (c.grit ? 0.2 : 0.05) ? 0 : Math.max(0, (0.1 - Math.hypot(c.x - d.x, c.z - d.z) + d.R) / 0.24);
+    if (pass >= 1) return null; if (drop <= 0 && !pass) return c;   // (pass: the edge of the bite goes by, the stone sinks away)
+    const l = Math.hypot(d.x - c.x, d.z - c.z) || 1, go = Math.min(0.32, drop * 0.5, l * 0.5), x = c.x + (d.x - c.x) / l * go, z = c.z + (d.z - c.z) / l * go, now = moundAt(h, r, hh, x, z, cuts);
+    const y = Math.max(c.gy, h.y + now) + c.off - pass * (c.sy * 1.4 + c.off), roll = { x, z, ax: c.ax + drop * 5, ay: c.ay + drop * 1.5 };
+    return { ...c, ...roll, y };
+  }).filter(Boolean);
 }

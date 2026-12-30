@@ -298,7 +298,7 @@ export class ViewModel {
     this.bucket.root.parent = this.hL; this.bucket.root.position.set(0, -0.02, 0); this.bucket.root.scaling.setAll(0.85);
     for (const ms of this.bucket.root.getChildMeshes(false)) this.flag(ms);
   }
-  updateBucket(fill, mat) { if (this.bucket) setBucketFill(this.bucket, fill, mat); for (const ms of this.bucket ? this.bucket.root.getChildMeshes(false) : []) if (ms.renderingGroupId !== VM_GROUP) this.flag(ms); }
+  updateBucket(fill, mat, load) { if (this.bucket) setBucketFill(this.bucket, fill, mat, load); for (const ms of this.bucket ? this.bucket.root.getChildMeshes(false) : []) if (ms.renderingGroupId !== VM_GROUP) this.flag(ms); }
   setEnabled(on) { if (this.enabled === on) return; this.enabled = on; this.root.setEnabled(on); }
   // stretch a cylinder (height 1 along y) between a and b
   stretch(mesh, a, b) {

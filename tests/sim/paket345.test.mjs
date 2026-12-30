@@ -1,0 +1,38 @@
+// 0.5.345: Ladung liegt in der Form des Behälters und zeigt die Mischung · Haufen werden dort weniger, wo man schaufelt
+import { check, done } from './_helpers.mjs';
+const { coneShape, boxShape, tubShape, layout, loadGeo, loadKey, surface, SKIN } = await import('../../src/render/ladung.js'), { markOf } = await import('../../src/render/brocken.js');
+const { addHeap, takeFromHeap, heapKg, heapSize, shapeOf, rayHeaps } = await import('../../src/game/haufen.js'), { moundAt } = await import('../../src/game/haufenprofil.js');
+const { heapChunks } = await import('../../src/render/haufenform.js'), { applyCut } = await import('../../src/render/schuttform.js'), { Game, newState } = await import('../../src/game/game.js');
+
+// ---- Ladung
+const cone = coneShape(0.105, 0.14, 0.02, 0.252), inside = (g, lim) => { let bad = 0; for (let i = 0; i < g.positions.length; i += 3) { const [x, y, z] = g.positions.slice(i, i + 3); if (y < 0.252 && Math.hypot(x, z) > lim(y)) bad++; if (y < 0.0) bad++; } return bad; };
+for (const f of [0.1, 0.5, 1]) for (const load of [{ feldstein: 1 }, { erde: 0.7, feldstein: 0.3 }, { sand: 1 }]) { const g = loadGeo(cone, load, f), b = inside(g, (y) => 0.105 + 0.035 * Math.min(1, Math.max(0, (y - 0.02) / 0.232)) + 0.02); if (b > g.positions.length / 3 * 0.01) check(false, `ragt aus dem Eimer: ${JSON.stringify(load)} ${f}: ${b}`); if (!g.positions.every(Number.isFinite) || g.indices.some((i) => i >= g.positions.length / 3)) check(false, 'kaputte Zahlen'); }
+check(true, 'Eimer: nichts ragt durch die Wand, in jeder Füllhöhe');
+{ const v = (f) => { const t = surface(cone, f); return cone.cells.reduce((a, k) => a + Math.max(0, t(k) - cone.H[k]), 0) * cone.c ** 2 / cone.vol; }; check([0.1, 0.3, 0.6, 0.9].every((f) => Math.abs(v(f) - f * 1.06) < 0.05), 'die Menge passt zur Höhe'); }
+{ const L = layout(cone, { erde: 60, feldstein: 40 }, 0.6), q = L.stones.filter((s) => s.m === 'feldstein').length / L.stones.length, g = loadGeo(cone, { erde: 60, feldstein: 40 }, 0.6), M = new Set(g.colors.filter((_, i) => i % 4 === 3)); check(L.top && L.soil === 'erde' && q > 0.25 && q < 0.6 && M.has(markOf('erde') + SKIN) && M.has(markOf('feldstein')), `gemischte Ladung zeigt beides (${Math.round(q * 100)} % Steine)`); }
+{ const B = boxShape(0.5, 0.8, 0, 0.4, 0.65), L = layout(B, { feldstein: 12 }, 0.12); check(!L.top && L.stones.length > 5 && L.stones.length < 60 && L.stones.every((s) => s.y - s.s < 0.47), `wenige Steine liegen einzeln am Boden (${L.stones.length})`); const H = layout(B, { feldstein: 230 }, 0.95); check(H.top && H.stones.length > 100, 'eine volle Karre ist bedeckt'); }
+{ // eine Wanne aus Dreiecken: Boden 0,4, Rand 0,6, außen Fläche darunter
+  const T = [], quad = (a, b, c, d) => T.push(...a, ...b, ...c, ...a, ...c, ...d), ring = (r, y) => [[-r, y, -r], [r, y, -r], [r, y, r], [-r, y, r]], lo = ring(0.2, 0.4), hi = ring(0.3, 0.6), out = ring(0.36, 0.3); quad(...lo); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; quad(lo[i], lo[j], hi[j], hi[i]); quad(hi[i], hi[j], out[j], out[i]); }
+  const S = tubShape(T, [-0.4, 0.4, -0.4, 0.4], 0.6), xs = S.cells.map((k) => Math.abs(S.x0 + (k % S.nx + 0.5) * S.c)); check(Math.max(...xs) < 0.32 && Math.max(...xs) > 0.27, 'die Innenform hört am Rand auf'); }
+check(loadKey({ erde: 10, feldstein: 5 }, 0.5) === loadKey({ erde: 10.1, feldstein: 5.02 }, 0.502) && loadKey({ erde: 10 }, 0.5) !== loadKey({ erde: 14 }, 0.7), 'neu gebaut wird nur bei sichtbarer Änderung');
+{ const t = performance.now(); for (let i = 0; i < 10; i++) loadGeo(boxShape(0.5, 0.8, 0, 0.4, 0.65, 0.016), { erde: 60, feldstein: 40 + i }, 0.7); const ms = (performance.now() - t) / 10; check(ms < 60, `Aufbau dauert ${ms.toFixed(1)} ms`); }
+
+// ---- Haufen
+const mk = (kg = 250) => { const s = newState(3); s.heaps = []; const h = addHeap(s, 0, 0, 0, { feldstein: kg }); return { s, h }; };
+const dig = (q, px, pz, kg = 10) => { takeFromHeap(q.s, q.h.id, kg, [px, pz]); };
+const vol = (h) => { const { r, h: hh } = shapeOf(h); let v = 0; for (let x = -r; x <= r; x += 0.05) for (let z = -r; z <= r; z += 0.05) v += moundAt(h, r, hh, h.x + x, h.z + z, h.cut || []); return v; };
+{ const q = mk(), v0 = vol(q.h), { r, h: hh } = heapSize(250), back = moundAt(q.h, r, hh, 0, 1); for (let i = 0; i < 12; i++) dig(q, 0, -3);
+  check(q.h.cut && q.h.cut.length === 1 && shapeOf(q.h).r === r, 'der Haufen behält seine Größe und hat einen Abstich'); check(Math.abs(vol(q.h) / v0 - 130 / 250) < 0.04, `so viel Form ist noch da wie Gewicht (${Math.round(vol(q.h) / v0 * 100)} %)`);
+  check(moundAt(q.h, r, hh, 0, -r * 0.7, q.h.cut) === 0 && Math.abs(moundAt(q.h, r, hh, 0, 1, q.h.cut) - back) < 1e-9, 'vorn ist er weg, hinten unverändert');
+  dig(q, 3, 0); check(q.h.cut.length === 2, 'von der anderen Seite beginnt ein neuer Abstich'); dig(q, 0.3, -3); check(q.h.cut.length === 2 && q.h.cut[1].z < -1, 'zurück an der ersten Stelle geht es dort weiter');
+  const share = heapKg(q.h); addHeap(q.s, 0, 0, 0, { feldstein: 30 }); check(q.h.cut && Math.abs(vol(q.h) / v0 - (share + 30) / 250) < 0.05, 'neues Material füllt den Abstich wieder auf'); addHeap(q.s, 0, 0, 0, { feldstein: 300 }); check(!q.h.cut && q.h.k0 === undefined, 'ist er wieder voll, ist es ein normaler Haufen'); }
+{ // von vorn bis zum Ende: man trifft ihn immer, nichts bleibt übrig
+  const q = mk(400); let n = 0, miss = 0; while (q.s.heaps.length && n < 80) { const h = q.h, { r, h: hh } = shapeOf(h); let best = null; for (let a = -0.5; a <= 0.5; a += 0.05) for (let z = -r; z <= r; z += 0.1) if (moundAt(h, r, hh, h.x + a, h.z + z, h.cut || []) > 0.05) { best = best || [h.x + a, h.z + z]; }
+    const p = best ? [best[0], best[1] - 1.2] : [h.x, h.z - 1.2], tx = best ? best[0] : h.x, tz = best ? best[1] + 0.15 : h.z, d = [tx - p[0], -1.55, tz - p[1]], l = Math.hypot(...d), hit = rayHeaps(q.s, p[0], 1.6, p[1], d[0] / l, d[1] / l, d[2] / l, 3.5); if (!hit) miss++; dig(q, p[0], p[1]); n++; }
+  check(!q.s.heaps.length && n >= 40 && n <= 42, `400 kg sind nach ${n} Schaufeln ganz weg`); check(miss === 0, `das Fadenkreuz trifft den Rest immer (${miss} daneben)`); }
+{ // Steine gleiten, statt zu springen, und hinten bleibt alles liegen
+  const q = mk(), { r, h: hh } = heapSize(250), C = heapChunks(q.h), cut = (R) => applyCut(q.h, r, C[0].sy, C, [{ x: 0, z: -r - 0.1, R }]); let step = 0, was = new Map(cut(0.1).map((c) => [c.nr, c])); for (let R = 0.11; R < 2.2; R += 0.01) { const n = cut(R); for (const c of n) { const p = was.get(c.nr); if (p && !c.core) step = Math.max(step, Math.hypot(c.x - p.x, c.y - p.y, c.z - p.z)); } was = new Map(n.map((c) => [c.nr, c])); }
+  check(step < 0.08, `größter Schritt eines Steins ${(step * 100).toFixed(1)} cm, wenn der Abstich 1 cm wächst`); const D = cut(0.6), same = D.filter((c) => C.includes(c)).length; check(same > C.length * 0.6 && D.length < C.length, `die übrigen Steine bleiben liegen (${same} von ${C.length})`); }
+{ const s = newState(5), g = new Game(s, { insideProperty: () => true, materialAt: () => 'erde' }); s.tools = ['schaufel']; s.tool = 'schaufel'; s.stamina = 100; s.conts = [{ uid: 1, id: 'schubkarre', where: 'world', x: 1, y: 0, z: -3, load: {} }]; s.heaps = []; const h = addHeap(s, 0, 0, 0, { feldstein: 200 }), r = g.dispatch({ type: 'dig', heap: h.id, px: 0, py: 0, pz: -2.5, x: 0, y: 0.2, z: -1 }); check(r.ok && h.cut && h.cut.length === 1, 'im Spiel: eine Schaufel macht einen Abstich auf deiner Seite'); check(JSON.parse(JSON.stringify(h)).cut[0].R > 0, 'er steht im Spielstand'); }
+{ const s = newState(5); s.heaps = []; const h = addHeap(s, 0, 0, 0, { eisenbarren: 200 }); takeFromHeap(s, h.id, 20, [0, -2]); check(!h.cut, 'Haufen aus Barren bleiben, wie sie waren'); }
+done();

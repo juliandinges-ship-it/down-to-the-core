@@ -1,6 +1,7 @@
 // Heaps on the ground (0.5.205): whatever a piece carried when you take it down does not vanish – it falls to the ground below as a heap,
 // stays there (and in the save) until you pick it up again with the shovel. Pure logic, no graphics; the game core and the tests use it.
 // A heap is { id, x, y, z, load: { material: kg } } in s.heaps; y is the ground it lies on.
+import { fitCut, cutInto, rayCut } from './haufenprofil.js';
 export const HEAP = {
   mergeR: 1.6,    // loads dropped this close to an existing heap (horizontally) join it
   mergeDy: 1.6,   // ... and not further apart than this in height
@@ -26,16 +27,20 @@ export function heapShape(load) {
   const rb = 0.12 + 0.075 * Math.cbrt(bars); if (!rest) return { r: Math.min(3.2, rb), h: 0.5 * Math.min(3.2, rb) };
   const r = Math.min(3.2, Math.cbrt(rb ** 3 + heapSize(rest).r ** 3)); return { r, h: 0.6 * r };
 }
+// the size of the whole heap; one you have shovelled from keeps the size it had (0.5.345)
+export const shapeOf = (h) => (h.cut ? heapSize(h.k0) : heapShape(h.load));
+// you took something out of heap h from where you stand (was = kg before): it gets smaller on that side
+export function digInto(h, px, pz, was) { const kg = heapKg(h); if (h.pal || kg < 0.001 || Object.keys(h.load).some(isBar)) return; cutInto(h, px, pz, was, kg, heapSize); }
 export const heapDominant = (load) => { let dom = 'erde', best = -1; for (const k in load) if (load[k] > best) { best = load[k]; dom = k; } return dom; };
 
-function join(into, load) { for (const m in load) if (load[m] > 0) into.load[m] = r3((into.load[m] || 0) + load[m]); }
+function join(into, load) { for (const m in load) if (load[m] > 0) into.load[m] = r3((into.load[m] || 0) + load[m]); if (into.cut) { if (Object.keys(into.load).some(isBar)) { delete into.cut; delete into.k0; delete into.kf; } else fitCut(into, heapKg(into), heapSize); } }
 
 // the heap that a load dropped at (x, y, z) would join (same rule as addHeap), or null. A pallet only takes bars, and only right above it.
 export function heapNear(s, x, y, z, load = null) {
   let best = null, bd = 1e9; const bars = !!load && onlyBars(load);
   for (const h of s.heaps || []) {
     if (h.pal && !bars) continue;
-    const d = Math.hypot(h.x - x, h.z - z), reach = h.pal ? PAL.join : Math.max(HEAP.mergeR, heapShape(h.load).r + 0.4), e = h.pal ? d - 5 : d;
+    const d = Math.hypot(h.x - x, h.z - z), reach = h.pal ? PAL.join : Math.max(HEAP.mergeR, shapeOf(h).r + 0.4), e = h.pal ? d - 5 : d;
     if (d < reach && Math.abs(h.y - y) < HEAP.mergeDy && e < bd) { bd = e; best = h; }
   }
   return best;
@@ -138,7 +143,8 @@ export function dropPieceLoad(s, p, floorY) {
 }
 
 // take up to `kg` from a heap (every material in the share it has in the heap). Returns { taken, kg }; an empty heap is removed.
-export function takeFromHeap(s, id, kg) {
+// from = [x, z]: where you stand with the shovel, the heap gets smaller on that side
+export function takeFromHeap(s, id, kg, from = null) {
   const i = s.heaps.findIndex((h) => h.id === id);
   if (i < 0) return { taken: {}, kg: 0 };
   const h = s.heaps[i], tot = heapKg(h), want = Math.min(kg, tot), taken = {};
@@ -146,7 +152,7 @@ export function takeFromHeap(s, id, kg) {
   if (want >= tot - 0.001) { Object.assign(taken, h.load); s.heaps.splice(i, 1); return { taken, kg: tot }; }
   const f = want / tot;
   for (const m in h.load) { const k = r3(h.load[m] * f); if (k > 0) taken[m] = k; h.load[m] = r3(h.load[m] - k); if (h.load[m] <= 0.0005) delete h.load[m]; }
-  if (heapKg(h) < 0.001) s.heaps.splice(i, 1);
+  if (heapKg(h) < 0.001) s.heaps.splice(i, 1); else if (from) digInto(h, from[0], from[1], tot); else if (h.cut) fitCut(h, heapKg(h), heapSize);
   return { taken, kg: sumKg(taken) };
 }
 
@@ -156,8 +162,9 @@ export function rayHeaps(s, ox, oy, oz, dx, dy, dz, maxDist) {
   let best = null;
   for (const h of s.heaps || []) {
     if (h.pal) continue;   // (bars on a pallet are taken by hand, not dug)
-    const { r, h: hh } = heapShape(h.load);
+    const { r, h: hh } = shapeOf(h);
     if (Math.hypot(h.x - ox, h.z - oz) > maxDist + r + 1) continue;
+    if (h.cut) { const q = rayCut(h, r, hh, ox, oy, oz, dx, dy, dz, best ? Math.min(best.t, maxDist) : maxDist); if (q) best = { heap: h, ...q }; continue; }
     // ellipsoid -> unit sphere
     const px = (ox - h.x) / r, py = (oy - h.y) / hh, pz = (oz - h.z) / r, vx = dx / r, vy = dy / hh, vz = dz / r;
     const a = vx * vx + vy * vy + vz * vz, b = 2 * (px * vx + py * vy + pz * vz), c = px * px + py * py + pz * pz - 1;

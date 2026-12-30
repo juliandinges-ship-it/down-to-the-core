@@ -27,6 +27,11 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.345 – Ladung liegt richtig im Behälter, Haufen werden dort kleiner, wo du schaufelst
+- **Ladung in Schubkarren und Eimern** folgt der Innenform, füllt sich vom Boden her und zeigt die Mischung: feine Schüttung, in der Bruchsteine, Erz oder Kristalle stecken. Wenige Steine liegen einzeln.
+- **Haufen abschaufeln:** Der Haufen verliert Material auf deiner Seite, die Steine darüber rutschen nach, der Rest bleibt liegen. Von einer anderen Seite beginnt ein neuer Abstich, neues Material füllt ihn wieder auf. Die Form steht im Spielstand. Mengen und Tempo sind unverändert, Haufen mit Barren bleiben wie bisher.
+- **Schaufel:** Zwischen den kleinen Steinen liegen jetzt auch größere.
+
 ### 0.5.344 – Kein grelles Weiß mehr rund um Raseneisenerz
 - **Behoben:** In rund 4 bis 10 m Tiefe leuchtete die Erde rund um Raseneisenerz grell weiß, mit eckigem Rand. Der Bodenshader hellte sie dort bis zum Achtfachen auf. Jetzt laufen die Erdschichten rund um das Erz normal weiter.
 
