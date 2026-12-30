@@ -6,7 +6,8 @@ import { buildTool, buildBucket, buildWheelbarrow } from '../render/models.js';
 import { place, hasModel } from '../render/library.js';
 import { LAYOUT } from './generator.js';
 import { buildHall, HalleLive } from './halle.js';
-import { buildShopFront, buildShopInside, PORCH_RAILS } from './laden.js';
+import { doorSolid } from '../game/ladentuer.js';
+import { buildShopDoors, buildShopFront, buildShopInside, PORCH_RAILS } from './laden.js';
 import { PEG, PEG_Y, BUCKETS, BUCKET_Z, CAB, PODIUM, VACS, FURNITURE_SOLIDS, ISLE, ISLE_Z } from './ladenmoebel.js';
 import { buildPit } from './annahme.js';
 import { buildScale, SCALE_SOLIDS } from './waage.js';
@@ -78,7 +79,7 @@ export function markStones(meshes, spots) {
 }
 
 export function buildWorldBuildings(scene, gen, lights) {
-  let shopY = 0, wareMeshes = [];
+  let shopY = 0, wareMeshes = [], doors = null;
   const m = M();
   const colliders = [], interact = [];
   // Props (glTF models): placed on the terrain in a building's local frame; rot in multiples of 90°.
@@ -149,6 +150,7 @@ export function buildWorldBuildings(scene, gen, lights) {
     const pl2 = new BABYLON.PointLight('shopInLight', BABYLON.Vector3.Zero(), scene); pl2.parent = r; pl2.position.set(0, 3.6, 0.6); pl2.range = 12; pl2.diffuse = new BABYLON.Color3(1, 0.95, 0.85);
     lights.push({ light: pl, power: 12, mesh: strip }, { light: pl2, power: 9, day: 6, mesh: bulbs, always: true });
     for (const q of SHOP_SOLIDS) colliders.push(aabb(r, ...q));
+    { doors = buildShopDoors(scene, { x: L.x, y, z: L.z, rot: L.rot }, m); const c = aabb(r, ...doorSolid); c.added = true; c.off = true; doors.solid = c; colliders.push(c); } // (0.5.342: shut from 24 to 6 o'clock)
     colliders.push(aabb(r, -4.85, -3.55, 5.05, 6.15, 1.2));
     { const b = toWorld(r, 2.6, 5.7); interact.push({ id: 'bank', x: b[0], z: b[1], r: 1.5 }); } // the bench on the veranda: rest until morning (0.5.286)
     const cw = toWorld(r, 3.9, 0.9); // at the computer on the counter (inside, on the customer side)
@@ -206,5 +208,5 @@ export function buildWorldBuildings(scene, gen, lights) {
     console.info('buildings merged', st);
   } catch (e) { console.warn('merge failed', e); }
   const wares = shopWaresWorld(gen.height(LAYOUT.shop.x, LAYOUT.shop.z));
-  return { colliders: colliders.filter((c) => !c.gone), natureBlocks: blocks(colliders), interact, marks, scaleScreen, board, times, buyerY, shopY, halle, wares, wareMeshes };
+  return { colliders: colliders.filter((c) => !c.gone), natureBlocks: blocks(colliders), interact, marks, scaleScreen, board, times, buyerY, shopY, halle, wares, wareMeshes, doors };
 }

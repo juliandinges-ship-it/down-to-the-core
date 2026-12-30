@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.342 – Ladentüren und Gleise an der Annahme
+- **Der Minenbedarf hat Schiebetüren (A79):** Um 24 Uhr gehen sie zu und um 6 Uhr wieder auf, nachts hängt ein Schild „Geschlossen“ daran. Von innen öffnen sie sich immer, eingesperrt wird niemand. Steht jemand, eine Schubkarre oder ein Eimer im Weg, warten sie.
+- An die Werkzeugkiste kommst du von draußen nur noch, solange der Laden offen ist.
+- **Gleise rasten an der Annahme und der Loren-Annahme ein (A62):** Ziel grob aufs Gitter, den Rest macht das Spiel. Das Gleis führt gerade über das Gitter, und die Lore hält genau über der Mitte. Du kannst die Strecke auch dort beginnen. Gelbe Pfeile zeigen beim Bauen die freien Seiten.
+- Ein zweites Gleis endet am Rand des Gitters und kippt von dort aus hinein.
+
 ### 0.5.341 – Dichte Wiese, matte Gleise
 - **Weitaus mehr Gras (A47):** Die Wiese reicht jetzt rund 65 m weit statt 20 m (Grafikstufe Mittel; Niedrig 35 m, Hoch 85 m, Maximal 110 m) und ist auch in der Nähe dichter.
 - **Nichts taucht mehr auf:** Jeder Halm wächst und schrumpft stufenlos mit dem Abstand, statt am Rand aufzuploppen. Blumen stehen in kleineren Büscheln. Ferne Halme haben keine dunklen Ränder mehr.

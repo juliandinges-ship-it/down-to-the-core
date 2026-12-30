@@ -155,7 +155,7 @@ export class UI {
       for (const l of s.lying) ow.appendChild(chip(l.id, L('liegt draußen', 'lying outside'), L('Zurückholen', 'Bring back'), true));
       if (!s.chest.length && !s.lying.length) ow.appendChild(h('div', 'shopnone', L('Die Kiste ist leer.', 'The chest is empty.')));
       b.appendChild(ow);
-      b.appendChild(h('div', 'hint', near ? L('Sind alle Plätze voll, tauschst du mit dem ausgewählten Platz, sonst mit einem Werkzeug derselben Art.', 'If all places are taken, it swaps with the selected place, otherwise with a tool of the same kind.') : L('Einpacken und zurückholen kannst du am Minenbedarf.', 'You can pack and bring back tools at the mining supply.')));
+      b.appendChild(h('div', 'hint', near ? L('Sind alle Plätze voll, tauschst du mit dem ausgewählten Platz, sonst mit einem Werkzeug derselben Art.', 'If all places are taken, it swaps with the selected place, otherwise with a tool of the same kind.') : L('Einpacken und zurückholen kannst du am Minenbedarf, solange er offen ist (6 bis 24 Uhr).', 'You can pack and bring back tools at the mining supply while it is open (6 to 24 o’clock).')));
     }, () => { removeEventListener('keydown', keyH, true); onClose && onClose(); });
   }
 

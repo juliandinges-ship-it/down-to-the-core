@@ -44,6 +44,7 @@ import { findClimb, climbDown, CLIMB } from './game/ladderclimb.js';
 import { barrowInCage, inCage, atLanding, sendCage, tickCages, cageY, shaftFloors } from './game/schacht.js';
 import { moveSite } from './game/umzug.js';
 import { Game, newState, normalizeState, prestigeState } from './game/game.js';
+import { ShopDoor } from './game/ladentuer.js';
 import { shopFloors, nearShopFloor } from './world/laden.js';
 import { scaleFloors, nearScale, onScale } from './world/waage.js';
 import { nightLine, boardData, boardKey, scaleOffer, matList } from './game/tafel.js';
@@ -628,7 +629,7 @@ async function buildGame(state) {
   const openBag = () => {
     input.unlock();
     ui.openBag(game, {
-      chest: () => Math.hypot(ctrl.x - LAYOUT.shopDoor.x, ctrl.z - LAYOUT.shopDoor.z) < CHEST_REACH && Math.abs(ctrl.y - grid.heightAt(LAYOUT.shopDoor.x, LAYOUT.shopDoor.z)) < 4,
+      chest: () => (game.isOpen() || inShop(ctrl.x, ctrl.z)) && Math.hypot(ctrl.x - LAYOUT.shopDoor.x, ctrl.z - LAYOUT.shopDoor.z) < CHEST_REACH && Math.abs(ctrl.y - grid.heightAt(LAYOUT.shopDoor.x, LAYOUT.shopDoor.z)) < 4,
       do: (cmd) => { const r = game.dispatch(cmd); if (!r.ok) slotFail(r); else sfx.click(); ui.refresh(); },
       drop: (q) => { if (q.t) dropTool(q.t); else if (state.held === q.c || game.dispatch({ type: 'slot', i: state.slots.indexOf(q) }).ok) { game.dispatch({ type: 'dropCont', ...frontSpot(0.55) }); sfx.click(); } ui.refresh(); },
     }, relockAfterClose);
@@ -819,6 +820,18 @@ async function buildGame(state) {
     const h = state.minute / 60, k = h >= 23 ? 'a' : h < 4 ? 'b' : '', key = k + (k === 'a' ? state.day : state.day - 1); if (!k || rest || key === noted || ui.isOpen()) return;
     noted = key; ui.toast(t(k === 'a' ? 'shopSoon' : 'shopShut'), '', 10000);
   };
+  // sliding doors of the shop (0.5.342)
+  const shopDoor = new ShopDoor(game.isOpen()), doorL = LAYOUT.shop, dc = Math.cos(doorL.rot), ds = Math.sin(doorL.rot), inDoor = (x, z) => { const dx = x - doorL.x, dz = z - doorL.z; return [dx * dc - dz * ds, dx * ds + dz * dc]; };
+  let doorA = -1;
+  const doorTick = (dt) => {
+    if (!B.doors) return; const near = Math.hypot(ctrl.x - doorL.x, ctrl.z - doorL.z) < 20 && Math.abs(ctrl.y - B.shopY) < 3, b = near && ctrl.barrow, open = game.isOpen();
+    const me = near ? [inDoor(ctrl.x, ctrl.z), ...(b ? [0.6, 1.2, 1.8].map((d) => inDoor(ctrl.x + b.fx * d, ctrl.z + b.fz * d)) : [])] : null;
+    const things = open || shopDoor.a === 0 ? [] : state.conts.filter((c) => c.where === 'world' && Math.hypot(c.x - doorL.x, c.z - doorL.z) < 6).map((c) => inDoor(c.x, c.z));
+    const ev = shopDoor.update(dt, open, me, things); B.doors.solid.off = !shopDoor.shut;
+    if (shopDoor.a !== doorA) { doorA = shopDoor.a; for (const s of [-1, 1]) B.doors.set(s, shopDoor.at(s)); B.doors.note(!open && doorA < 0.5); }
+    if (ev && near) sfx.liftClunk();
+  };
+  const atShutDoor = () => { if (!shopDoor.shut || builder.active) return false; const [x, z] = inDoor(ctrl.x, ctrl.z); return Math.abs(x) < 1.8 && z > 3.9 && z < 5.6 && Math.abs(ctrl.y - B.shopY) < 2; };
   const openRest = () => { if (!canRest(state.minute) || rest) return; rest = new Rest(state); input.unlock(); ui.openRest(rest, () => { rest = null; relockAfterClose(); }); };
 
   engine.runRenderLoop(() => {
@@ -950,6 +963,7 @@ async function buildGame(state) {
     builder.tickFans(dt);
     if (playing || !ui.isOpen()) { for (const sh of tickCages(s.shafts, dt, s.conts)) if (Math.hypot(sh.x - ctrl.x, sh.z - ctrl.z) < 20) sfx.liftClunk(); }
     if (eimerCmd.dir > 0 && eimerCmd.o && !eimerCmd.o.eimer.p.el && eimerCmd.o.eimer.moving) { s.stamina = Math.max(0, s.stamina - 3 * dt); regenDelay = 0.6; }
+    doorTick(dt);
     ctrl.floors = builder.tickLifts(dt, ctrl); ctrl.floors.push(...trackFloors(s.placed, ctrl.x, ctrl.y, ctrl.z), ...shaftFloors(s.shafts, ctrl.x, ctrl.y, ctrl.z)); builder.eye = ctrl; builder.syncShafts(ctrl.x, ctrl.y, ctrl.z); if (nearScale(ctrl.x, ctrl.z)) ctrl.floors.push(...scaleFloors(B.buyerY)); if (nearShopFloor(ctrl.x, ctrl.z)) ctrl.floors.push(...shopFloors(B.shopY)); contViews.floors = ctrl.floors; // (tracks are walkable like a path)
     if (builder.liftMoving !== liftWasMoving) { sfx.liftClunk(); liftWasMoving = builder.liftMoving; }
     { let lv = 0; if (builder.liftMoving) for (const o of builder.lifts()) { if (o.lift.target === null) continue; const lp = o.lift.p; lv = Math.max(lv, liftLoudness(Math.hypot(lp.x - ctrl.x, lp.y + o.lift.y - ctrl.y, lp.z - ctrl.z), builder.liftAt(ctrl.x, ctrl.y, ctrl.z) === o)); }
@@ -1429,6 +1443,7 @@ async function buildGame(state) {
     else if (near && near.id === 'buyer') { const o = scaleOffer(game, scaleNear()); pr.push(o.kg > 0.001 ? [K('interact'), `${t('sellAll')} (${fmtKg(o.kg)} → ${eur(o.eur)})`] : ['ℹ', t('scaleEmpty')]); }
     else if (near) pr.push([near.id === 'bank' && !canRest(s.minute) ? 'ℹ' : K('interact'), near.id === 'shop' ? t('shopPc') : near.id === 'bank' ? (canRest(s.minute) ? (isDe() ? 'Bis 6 Uhr ausruhen' : 'Rest until 6 o’clock') : (isDe() ? 'Ausruhen geht von 22 bis 6 Uhr' : 'You can rest from 22 to 6 o’clock')) : near.id === 'zeiten' ? (isDe() ? 'Bestzeiten ansehen' : 'Look at the best times') : t('houseAction')]);
     const heldNow = game.held();
+    if (!near && atShutDoor()) pr.push(['ℹ', t('closedNow')]);
     const nearTool = !game.holdingBarrow() && !builder.active ? toolViews.nearest(ctrl.x, ctrl.y, ctrl.z, PICK_REACH.tool) : null;
     const nearBucket = contViews.nearest(ctrl.x, ctrl.y, ctrl.z, PICK_REACH.cont, notBarrow), nearBarrow = heldNow && game.isBarrow(heldNow) || pushCart || builder.active || srDeck ? null : contViews.nearest(ctrl.x, ctrl.y, ctrl.z, PICK_REACH.cont, onlyBarrow);
     if (heldNow && !nearTool) pr.push([K(game.isBarrow(heldNow) ? 'rotate' : 'container'), `${contName(heldNow)} ${t('putDownShort')}`]);

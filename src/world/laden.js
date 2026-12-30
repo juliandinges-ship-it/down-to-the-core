@@ -1,12 +1,14 @@
 // 0.5.241: the mining supply shop as a gold-digger store (design 4): plank walls, false front with the sign above the porch roof, veranda.
 // Front and inside are two separate parts, so the furnishing can change without touching the building. Coordinates of the shop's root (front
 // looks to +z). Tables, counter, boards and goods for sale stay in buildings.js at their old places.
-import { box, cyl, plane } from '../render/geo.js';
+import { box, cyl, plane, addCaster } from '../render/geo.js';
+import { DOOR } from '../game/ladentuer.js';
 import { pbr, canvasTexture, signLight } from '../render/materials.js';
 import { wbox } from './hallteile.js';
 import { LAYOUT } from './generator.js';
 import { buildFurniture, BARROW_TOPS } from './ladenmoebel.js';
 const HP = Math.PI / 2, T = 1.6; // T: metres per picture of the planks
+export { DOOR } from '../game/ladentuer.js';
 export const PORCH = { x: 6.4, z0: -4.8, z1: 7.1, top: 0.15, inside: 0.21, rail: 6.95, gate: 3.4 };
 // solid railings left and right of the steps [x0, x1, z0, z1, top]
 export const PORCH_RAILS = [-1, 1].map((s) => [Math.min(s * 3.4, s * 6.0), Math.max(s * 3.4, s * 6.0), PORCH.rail - 0.05, PORCH.rail + 0.05, 1.15]);
@@ -41,10 +43,35 @@ export function buildShopFront(scene, r, m) {
   for (const x of [-6.0, -3.4, 3.4, 6.0]) { box('shopPost', 0.2, 2.75, 0.2, r, [x, 1.5, PORCH.rail], p.wall); box('shopFoot', 0.34, 0.12, 0.34, r, [x, 0.21, PORCH.rail], p.red, null, false); box('shopRafter', 0.12, 0.16, 3.5, r, [x, 3.06, 5.3], p.wall, [0.09, 0, 0], false); for (const s of [-1, 1]) if (Math.abs(x + s * 0.4) < 6.2) box('shopKnee', 0.7, 0.1, 0.1, r, [x + s * 0.28, 2.6, PORCH.rail], p.red, [0, 0, s * 0.8]); }
   for (const s of [-1, 1]) { for (const y of [0.4, 1.07]) box('shopRail', 2.5, 0.08, 0.08, r, [s * 4.7, y, PORCH.rail], p.red); for (let i = 0; i < 9; i++) box('shopBar', 0.05, 0.68, 0.05, r, [s * 4.7 - 1.12 + i * 0.28, 0.73, PORCH.rail], p.red, null, false); }
   // wagon wheel leaning at the wall
-  { const n = new BABYLON.TransformNode('shopWheel', scene); n.parent = r; n.position.set(-2.55, 0.66, 3.86); n.rotation.set(-0.2, 0, 0); const K = (q) => { q.parent = n; q.material = p.wall; q.receiveShadows = true; q.isPickable = false; }; K(BABYLON.MeshBuilder.CreateTorus('shopTyre', { diameter: 0.94, thickness: 0.09, tessellation: 28 }, scene)); n.getChildMeshes().forEach((q) => { q.rotation.x = HP; }); cyl('shopHub', 0.2, 0.2, 0.18, n, [0, 0, 0], p.wall, [HP, 0, 0], 12); for (let i = 0; i < 5; i++) box('shopSpoke', 0.88, 0.05, 0.05, n, [0, 0, 0], p.wall, [0, 0, i * Math.PI / 5], false); }
+  { const n = new BABYLON.TransformNode('shopWheel', scene); n.parent = r; n.position.set(-4.6, 0.66, 3.86); /* (0.5.342: beside the open door, before: behind it) */ n.rotation.set(-0.2, 0, 0); const K = (q) => { q.parent = n; q.material = p.wall; q.receiveShadows = true; q.isPickable = false; }; K(BABYLON.MeshBuilder.CreateTorus('shopTyre', { diameter: 0.94, thickness: 0.09, tessellation: 28 }, scene)); n.getChildMeshes().forEach((q) => { q.rotation.x = HP; }); cyl('shopHub', 0.2, 0.2, 0.18, n, [0, 0, 0], p.wall, [HP, 0, 0], 12); for (let i = 0; i < 5; i++) box('shopSpoke', 0.88, 0.05, 0.05, n, [0, 0, 0], p.wall, [0, 0, i * Math.PI / 5], false); }
   // lanterns
   const L = []; for (const x of [-4.7, -1.9, 1.9, 4.7]) { L.push(cyl('shopLantern', 0.2, 0.26, 0.32, r, [x, 2.42, 6.4], m.lampOn, null, 8, false)); cyl('shopLanternTop', 0.03, 0.36, 0.14, r, [x, 2.65, 6.4], m.steelDark, null, 8, false); cyl('shopLanternFoot', 0.3, 0.3, 0.04, r, [x, 2.25, 6.4], m.steelDark, null, 8, false); cyl('shopHook', 0.02, 0.02, 0.4, r, [x, 2.86, 6.4], m.steelDark, null, 6, false); }
   return BABYLON.Mesh.MergeMeshes(L, true, true) || L[0];
+}
+
+// two sliding doors on a rail in front of the wall (0.5.342): planks below, glass above, a sign that only shows while they are shut. Not merged with the
+// building: root of their own at the place of the shop. set(side, x) moves a leaf, note(on) shows the sign
+export function buildShopDoors(scene, at, m) {
+  const p = P(scene), r = new BABYLON.TransformNode('shopDoors', scene); r.position.set(at.x, at.y, at.z); r.rotation.y = at.rot;
+  const z = 3.81, y0 = 0.23, H = 2.68, w = DOOR.leaf, leaves = [];
+  for (const s of [-1, 1]) {
+    const n = new BABYLON.TransformNode('shopDoor', scene); n.parent = r; n.position.set(s * DOOR.open, 0, z);
+    const B = (W, h, x, y, d = 0.07, mt = p.red, dz = 0, rot = null) => box('shopDoorPart', W, h, d, n, [x, y, dz], mt, rot);
+    wbox('shopDoorPlank', w - 0.1, 1.0, 0.04, n, [0, y0 + 0.6, 0], p.wall, null, true, T);
+    for (const x of [-1, 1]) B(0.13, H, x * (w / 2 - 0.065), y0 + H / 2); for (const y of [0.07, 1.14, H - 0.07]) B(w - 0.26, 0.14, 0, y0 + y);
+    B(1.36, 0.09, 0, y0 + 0.605, 0.03, p.red, 0.03, [0, 0, s * 0.62]); B(0.05, 1.33, 0, y0 + 1.875, 0.05); B(w - 0.26, 0.05, 0, y0 + 1.875, 0.05);
+    box('shopDoorGlass', w - 0.26, 1.33, 0.015, n, [0, y0 + 1.875, 0], m.glass, null, false);
+    for (const x of [-0.5, 0.5]) { box('shopDoorHang', 0.07, 0.3, 0.02, n, [x, y0 + H - 0.02, 0.045], m.steelDark, null, false); cyl('shopDoorRoll', 0.13, 0.13, 0.03, n, [x, 3.02, 0.03], m.steelDark, [HP, 0, 0], 14, false); }
+    cyl('shopDoorGrip', 0.03, 0.03, 0.36, n, [-s * (w / 2 - 0.065), y0 + 1.05, 0.075], m.steelDark, null, 8, false);
+    leaves.push(n);
+  }
+  box('shopDoorRail', 6.1, 0.06, 0.03, r, [0, 2.955, z + 0.03], m.steelDark, null, false); box('shopDoorSlot', 6.1, 0.03, 0.09, r, [0, 0.185, z], m.steelDark, null, false);
+  const c = canvas(640, 280, (g, W, h) => { g.fillStyle = '#efe2c4'; g.fillRect(0, 0, W, h); g.strokeStyle = '#6e2419'; g.lineWidth = 12; g.strokeRect(12, 12, W - 24, h - 24); g.textAlign = 'center'; g.textBaseline = 'middle'; const F = '"Rockwell", Georgia, serif'; g.fillStyle = '#6e2419'; g.font = `800 82px ${F}`; g.fillText('GESCHLOSSEN', W / 2, 108, W * 0.88); g.fillStyle = '#4a3326'; g.font = `700 50px ${F}`; g.fillText('Wir öffnen um 6 Uhr', W / 2, 200, W * 0.86); });
+  const note = plane('shopDoorNote', 0.8, 0.35, leaves[0], [0, y0 + 1.86, 0.045], signMat('shopDoorNote', c), [0, Math.PI, 0]); note.isVisible = false;
+  // few draw calls: the parts of a leaf that share a material become one
+  for (const n of leaves) { const G = new Map(); for (const q of n.getChildMeshes(false)) if (q !== note) { const L = G.get(q.material); if (L) L.push(q); else G.set(q.material, [q]); }
+    for (const L of G.values()) if (L.length > 1) { for (const q of L) { q.parent = null; q.computeWorldMatrix(true); } const u = BABYLON.Mesh.MergeMeshes(L, true, true); if (u) { u.parent = n; u.receiveShadows = true; u.isPickable = false; if (L[0].material !== m.steelDark) addCaster(u); } } }
+  return { root: r, set(side, x) { leaves[side < 0 ? 0 : 1].position.x = x; }, note(on) { note.isVisible = on; } };
 }
 
 // walls, floor, shelves and lamps inside; returns the lamps (one mesh)

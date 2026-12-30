@@ -22,6 +22,7 @@ import { bechPowerY } from './netz.js';
 import { makeBuckets } from '../render/becher.js';
 import { makeMover, MOVING } from '../render/maschinen.js';
 import { planCables } from './kabel.js';
+import { pitJoints, pitAimed, pitTail, pickSide, onPit } from './gleisannahme.js';
 import { onRails, railObstacle, inTrack, besideTrack, footprint } from './gleisabstand.js';
 import { NODE_TYPES, DEMAND, chargeOf } from './power.js';
 import { drawCables, makeAirCable } from '../render/kabel.js';
@@ -586,14 +587,18 @@ export class Builder {
     if (it.id === 'gleis') {
       if (this.rails) this.rails.sync();
       let J = null, bd = 1.6;
-      for (const e of this.rails ? openEnds(this.rails.net) : []) { const d = Math.hypot(e.x - aim.x, e.z - aim.z) + Math.max(0, Math.abs(e.y - aim.y) - 0.6); if (d < bd) { bd = d; J = e; } }
+      for (const e of this.freeEnds()) { const d = Math.hypot(e.x - aim.x, e.z - aim.z) + Math.max(0, Math.abs(e.y - aim.y) - 0.6); if (d < bd) { bd = d; J = e; } }
       if (J) return { x: J.x, y: J.y, z: J.z, out: J.out, fixed: true };
+      const pit = pitAimed(this.game.pits, aim), P = pit && pickSide(pitJoints(pit, this.game.s.placed), pit, aim, camYaw);
+      if (P) return { x: P.x, y: P.y, z: P.z, out: P.out, fixed: true, dock: 'abwurf', pre: pitTail(P, false) }; // begins on the grate of the drop pit (0.5.342)
       return { x: aim.x, y: aim.y, z: aim.z, out: Math.round(camYaw / (Math.PI / 4)) * (Math.PI / 4), fixed: false };
     }
     // belt: continue at a free output (hopper, belt end, sieve, machine …), or at the free start of a belt or inlet of a machine: then it is built backwards (0.5.313)
     const o = this.outNear(aim), i = this.inNear(aim); if (i && (!o || i.d < o.d)) return i;
     return o || { x: aim.x, y: aim.y, z: aim.z, fixed: false };
   }
+  // open track ends; the ones that lie on the grate of a drop pit are where they belong
+  freeEnds() { return this.rails ? openEnds(this.rails.net).filter((e) => !onPit(this.game.pits, e)) : []; }
   outNear(aim) {
     let best = null, bd = 2.2;
     if (this.logi) {
@@ -752,17 +757,25 @@ export class Builder {
   railEndNear(S, E) {
     if (!this.rails) return null;
     let J = null, bd = 1.6;
-    for (const e of openEnds(this.rails.net)) {
+    for (const e of this.freeEnds()) {
       if (Math.hypot(e.x - S.x, e.z - S.z) < 0.6) continue; // the end we start from
       const d = Math.hypot(e.x - E.x, e.z - E.z) + Math.max(0, Math.abs(e.y - E.y) - 0.6); if (d < bd) { bd = d; J = e; }
     }
     return J;
   }
   planRailLeg(S, E) {
-    const J = this.railEndNear(S, E);
-    const geo = J ? railLegTo(S, S.fixed ? S.out : null, J) : railLeg(S, S.fixed ? S.out : null, E);
+    let J = this.railEndNear(S, E), dock = 'gleis', way = null;
+    if (!J && !(S.pre || S.dock === 'abwurf')) { // onto the grate of a drop pit: from the side that gives the shortest way without anything in it (0.5.342)
+      const pit = pitAimed(this.game.pits, E); let best = 1e9;
+      for (const q of pit ? pitJoints(pit, this.game.s.placed) : []) {
+        const g = railLegTo(S, S.fixed ? S.out : null, q); if (g.err) continue;
+        const n = g.reduce((a, p) => a + pieceLen(p), 0) + (g.some((p) => this.clashOf({ ...p, y: q.y, h: 0 })) ? 500 : 0) + Math.hypot(E.x - q.x, E.z - q.z);
+        if (n < best) { best = n; J = q; way = g; dock = 'abwurf'; }
+      }
+    }
+    const geo = way || (J ? railLegTo(S, S.fixed ? S.out : null, J) : railLeg(S, S.fixed ? S.out : null, E));
     if (geo.err) return geo;
-    const total = geo.reduce((a, g) => a + pieceLen(g), 0);
+    const tail = dock === 'abwurf' ? pitTail(J, true) : null, total = geo.reduce((a, g) => a + pieceLen(g), 0) + (tail ? tail.len : 0) + (S.pre ? S.pre.len : 0);
     if (total > ROUTE_MAX) return { err: 'tooLong' };
     const perM = RAIL.maxSlope / RAIL.len, raw = [];
     let y = S.y;
@@ -791,8 +804,10 @@ export class Builder {
       if (Math.abs(nh) > perM * pieceLen(last) + 0.05) last.steep = true;
       last.h = Math.round(nh * 100) / 100;
     }
-    const fin = pointAt(last, pieceLen(last));
-    return { pieces, len: total, end: { x: fin.x, y: fin.y, z: fin.z, out: fin.yaw }, ...(J ? { dock: 'gleis' } : {}) };
+    if (tail) pieces.push(tail);
+    if (S.pre) pieces.unshift({ ...S.pre });
+    const end = pieces[pieces.length - 1], fin = pointAt(end, pieceLen(end));
+    return { pieces, len: total, end: { x: fin.x, y: fin.y, z: fin.z, out: fin.yaw }, ...(J ? { dock } : {}) };
   }
   updateRoute(it, aim, camYaw, px, py, pz, count = 1) {
     if (this.ghost) this.ghost.setEnabled(false);
@@ -802,9 +817,9 @@ export class Builder {
       const S = this.routeStart(it, aim, camYaw);
       const reach = Math.hypot(S.x - px, S.z - pz) < 6 && Math.abs(S.y - py) < 3.5;
       const own = this.canBuild(S.x, S.z);
-      const first = it.id === 'gleis' ? { t: 'gleis', x: S.x, y: S.y, z: S.z, yaw: S.fixed ? S.out : camYaw, h: 0, len: 1 } : { t: 'band', x: S.x + Math.sin(camYaw) * (S.rev ? -0.5 : 0.5), y: S.y, z: S.z + Math.cos(camYaw) * (S.rev ? -0.5 : 0.5), yaw: camYaw, h: 0, len: 1 };
+      const first = S.pre ? { ...S.pre } : it.id === 'gleis' ? { t: 'gleis', x: S.x, y: S.y, z: S.z, yaw: S.fixed ? S.out : camYaw, h: 0, len: 1 } : { t: 'band', x: S.x + Math.sin(camYaw) * (S.rev ? -0.5 : 0.5), y: S.y, z: S.z + Math.cos(camYaw) * (S.rev ? -0.5 : 0.5), yaw: camYaw, h: 0, len: 1 };
       const rails = it.id !== 'gleis' && !S.fixed && onRails({ ...first, len: 0.3, x: S.x, z: S.z }, s.placed);
-      const clash = this.clashOf({ ...first, len: 0.3, x: S.x, z: S.z });
+      const clash = this.clashOf(S.pre ? first : { ...first, len: 0.3, x: S.x, z: S.z });
       this.reason = count <= 0 && this.noWhy ? this.noWhy : !own ? 'buildArea' : !reach ? 'tooFar' : rails ? 'onRails' : clash || ''; this.valid = !this.reason;
       this.showPool([first], [this.valid]);
       this.routeDock = S.fixed ? (S.dock || 'gleis') : null; this.dockPt = S.fixed ? { x: S.x, y: S.y, z: S.z } : null;
@@ -931,7 +946,8 @@ export class Builder {
     }
     // which way the belt in hand will run (0.5.313)
     for (const p of (T && T.route) || []) if (p.item === 'band' || p.item === 'steilband') this.beltArrows(p, this.valid ? PORT_COL.ok : PORT_COL.open, list);
-    if (this.rails) for (const e of openEnds(this.rails.net)) if (Math.hypot(e.x - px, e.z - pz) < 24 && Math.abs(e.y - py) < 8) list.push({ x: e.x, y: e.y + 0.45, z: e.z, yaw: e.out, c: PORT_COL.rail });
+    if (this.selId === 'gleis' && !(this.route && this.route.S.pre)) for (const pit of this.game.pits || []) if (Math.hypot(pit.x - px, pit.z - pz) < 24 && Math.abs(pit.y - py) < 8) for (const J of pitJoints(pit, this.game.s.placed)) list.push({ x: J.x, y: J.y + 0.55, z: J.z, yaw: J.out + (this.route ? Math.PI : 0), c: PORT_COL.rail });
+    for (const e of this.freeEnds()) if (Math.hypot(e.x - px, e.z - pz) < 24 && Math.abs(e.y - py) < 8) list.push({ x: e.x, y: e.y + 0.45, z: e.z, yaw: e.out, c: PORT_COL.rail });
     return list;
   }
   // ---- railway placement: tracks snap to open track ends and need solid ground; carts/locos go on a track ----

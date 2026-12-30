@@ -7,6 +7,7 @@ import { collector } from './bahnkit.js';
 import { emit, id, SIDE, ALONG, rotX } from './becher.js';
 import { rotZ, UP } from './belt.js';
 import { pbr } from './materials.js';
+import { onGrate } from '../game/gleisannahme.js';
 import { wear } from './wear.js';
 import { addCaster } from './geo.js';
 import { pieceLen, pointAt } from '../game/rails.js';
@@ -288,6 +289,7 @@ const RAILPROF = [[-0.048, 0.104], [0.048, 0.104], [0.048, 0.114], [0.013, 0.122
 const frameAt = (p, s, side = 0) => { const P = pointAt(p, s), c = Math.cos(P.yaw), sn = Math.sin(P.yaw), ox = P.x + side * c, oz = P.z - side * sn;
   return (q, k) => [k * ox + q[0] * c + q[2] * sn, k * P.y + q[1], k * oz - q[0] * sn + q[2] * c]; };
 function trackStones(G, p, seed) {
+  if (onGrate(p)) return;
   const L = pieceLen(p);
   for (let i = 0, N = Math.round(L * 60); i < N; i++) { const side = rnd(i, seed + 20) < 0.5 ? -1 : 1, r = 0.018 + rnd(i, seed + 21) * 0.03; // stones spilling over the edge
     const F = frameAt(p, rnd(i, seed + 22) * L, side * (0.68 + rnd(i, seed + 23) ** 2 * 0.17)), a = rnd(i, seed + 24) * TAU, V = [0, 1, 2, 3].map((k) => [Math.cos(a + k * PI / 2) * r, -0.004, Math.sin(a + k * PI / 2) * r * 0.8]), top = [0, r * 0.9, 0];
@@ -301,10 +303,11 @@ function trackStones(G, p, seed) {
 }
 function trackPiece(G, p, seed, ghost) {
   const L = pieceLen(p), curve = p.t !== 'gleis', n = curve ? Math.max(6, Math.ceil(L / 0.22)) : Math.max(1, Math.ceil(L / 1));
+  const bare = onGrate(p); // on the grate of a drop pit: only the rails, no stones hang in the shaft (0.5.342)
   // ballast bed
-  G.sweep('stein', [[-0.73, -0.02], [-0.6, 0.042], [0.6, 0.042], [0.73, -0.02]], (t) => frameAt(p, L * t), n);
+  if (!bare) G.sweep('stein', [[-0.73, -0.02], [-0.6, 0.042], [0.6, 0.042], [0.73, -0.02]], (t) => frameAt(p, L * t), n);
   // sleepers every 0.5 m with base plates and coach screws
-  for (let s = 0.25, i = 0; s < L; s += 0.5, i++) {
+  if (!bare) for (let s = 0.25, i = 0; s < L; s += 0.5, i++) {
     const F = frameAt(p, s), wob = (rnd(i, seed + 7) - 0.5) * 0.035, len = 1.16 + (rnd(i, seed + 8) - 0.5) * 0.07;
     G.box(rnd(i, seed + 9) < 0.5 ? 'holz' : 'holzAlt', len, 0.074, 0.17, (rnd(i, seed + 10) - 0.5) * 0.02, 0.067, 0, F, 0.012, (q) => [q[0] * Math.cos(wob) + q[2] * Math.sin(wob), q[1], -q[0] * Math.sin(wob) + q[2] * Math.cos(wob)]);
     if (ghost) continue;
