@@ -33,7 +33,7 @@ for (const w of wd) {
 check(seen >= 5, 'von einer Stelle vor Schrank und Werkzeugwand erreicht man mindestens 5 Waren (' + seen + ')');
 
 // Info-Karte
-const game = { s: { tools: ['haende'], containers: ['haende'], items: {}, gear: [], money: 100 } };
+const game = { digKg: (q) => q.kg, s: { tools: ['haende'], containers: ['haende'], items: {}, gear: [], money: 100 } };
 const a = wareInfo(game, { kind: 'tool', id: 'spaten' });
 check(a.price === 150 && !a.owned && a.shop && /kg/.test(a.eff), 'Spaten: Preis 150 €, nicht gekauft, Effekt mit kg');
 game.s.tools.push('spaten');
@@ -42,7 +42,7 @@ const sb = wareInfo(game, { kind: 'container', id: 'schubkarre' });
 check(sb.price === 80 && /100/.test(sb.eff), 'Schubkarre: 80 €, fasst 100 kg');
 
 // Fähigkeiten, Ausrüstung, Werkbank
-const g2 = { s: { tools: ['haende', 'spaten'], tool: 'spaten', containers: ['haende'], items: {}, gear: [], skills: {}, toolUp: {}, money: 1000 } };
+const g2 = { digKg: (q) => q.kg, s: { tools: ['haende', 'spaten'], tool: 'spaten', containers: ['haende'], items: {}, gear: [], skills: {}, toolUp: {}, money: 1000 } };
 const up = wareInfo(g2, { kind: 'toolup', id: 'bench' }), sp = TOOLS.find((x) => x.id === 'spaten');
 check(up.cmd.type === 'buyToolUp' && up.cmd.id === 'spaten' && up.price === toolUpPrice(sp, 0), 'Werkbank: verbessert das ausgerüstete Werkzeug (Spaten, Stufe 1)');
 g2.s.tool = 'haende'; check(!!wareInfo(g2, { kind: 'toolup', id: 'bench' }).blocked, 'Werkbank: mit Händen (und anderem Werkzeug im Besitz) nicht möglich');

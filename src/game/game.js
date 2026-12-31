@@ -374,7 +374,7 @@ export class Game {
     const free = tg.cap - this.loadOf(tg.load);
     if (free <= 0.0005) return this.fail('full');
     if (t.power) { this.toolUseT = 0.7; if (!this.powerUse('tool', cmd.px ?? h.x, cmd.py ?? h.y, cmd.pz ?? h.z, t.kw || 5)) return this.fail(this.power.fail); } // the vacuum needs power
-    const per = t.kg * LOOSE.scoopKg * (1 + 0.12 * this.sk('kraft')) * (1 + 0.05 * this.perk('bergmann')) * (this.cond('gestein') ? 0.8 : 1) * (1 + TOOL_UP.kgPer * this.toolLvl(t.id));
+    const per = this.digKg(t) * LOOSE.scoopKg;
     const mat = heapDominant(h.load);
     const got = takeFromHeap(s, h.id, Math.min(free, per), cmd.px === undefined ? null : [cmd.px, cmd.pz]);
     if (got.kg <= 0) return this.fail('nothing');
@@ -671,6 +671,8 @@ export class Game {
   liftDual() { return this.s.gear.includes('korb2'); }
   liftSpec() { return [{ speed: 1.6, max: 120 }, { speed: 3, max: 400 }, { speed: 6, max: 1200 }, { speed: 12, max: 3000 }][this.liftLevel()]; }
   toolLvl(id) { return (this.s.toolUp && this.s.toolUp[id]) || 0; }
+  // what one strike really brings: the only place for it, so every display follows skills and upgrades (0.5.349)
+  digKg(t) { return t.kg * (1 + 0.12 * this.sk('kraft')) * (1 + 0.05 * this.perk('bergmann')) * (this.cond('gestein') ? 0.8 : 1) * (1 + TOOL_UP.kgPer * this.toolLvl(t.id)); }
   digInterval(t) { return t.interval * (1 - 0.04 * this.sk('grabtempo')) * (1 - TOOL_UP.speedPer * this.toolLvl(t.id)); }
   toughMul() { return 1 - 0.1 * (this.s.skills.zaehigkeit || 0); }
   techMul() { return 1 + 0.05 * (this.s.skills.technik || 0); }
@@ -805,7 +807,7 @@ export class Game {
         if (loosen) {
           if (this.holdingBarrow()) return this.fail('barrowHands');
           const f = looseFactor(t.hard, M.hardness);   // a jackhammer in soft rock takes off more than a pickaxe at its limit
-          kg = r3(t.kg * f * (1 + 0.12 * this.sk('kraft')) * (1 + 0.05 * this.perk('bergmann')) * (this.cond('gestein') ? 0.8 : 1) * (1 + TOOL_UP.kgPer * this.toolLvl(t.id)) * sense);
+          kg = r3(this.digKg(t) * f * sense);
           amount = t.depth * Math.min(LOOSE.hole, Math.sqrt(f / LOOSE.base));
         } else {
           this.turnBucket(true);
@@ -814,8 +816,8 @@ export class Game {
           const free = tg.cap - this.loadOf(tg.load);
           if (free <= 0.0005) return this.fail('full');
           const hf = M.hardness === 1 ? 1 : 0.7;
-          kg = r3(Math.min(free, t.kg * hf * (1 + 0.12 * this.sk('kraft')) * (1 + 0.05 * this.perk('bergmann')) * (this.cond('gestein') ? 0.8 : 1) * (1 + TOOL_UP.kgPer * this.toolLvl(t.id)) * sense));
-          amount = t.depth * Math.min(1, kg / (t.kg * hf * (1 + 0.12 * this.sk('kraft')) * (1 + 0.05 * this.perk('bergmann')) * (this.cond('gestein') ? 0.8 : 1) * (1 + TOOL_UP.kgPer * this.toolLvl(t.id))));
+          kg = r3(Math.min(free, this.digKg(t) * hf * sense));
+          amount = t.depth * Math.min(1, kg / (this.digKg(t) * hf));
         }
         // hole per strike (0.5.90: bigger – the yield in kg stays the same, you just get down faster)
         const R = r3(t.radius * DIG_SIZE.radius), A = Math.min(amount * DIG_SIZE.depth * (M.hardness === 3 ? 0.8 : 1), t.soft && mat === 'erde' ? Math.max(0.15, t.soft + 0.1 - deep) : Infinity); // (bare hands stop at the firm soil)

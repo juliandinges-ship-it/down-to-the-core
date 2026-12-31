@@ -12,14 +12,15 @@ export function rival(s, id) {
   return own.filter((t) => familyOf(t.id) === fam && t.id !== 'haende').sort((a, b) => b.price - a.price)[0] || (own.find((t) => t.id === s.tool && !t.sucks === !(TOOLS.find((x) => x.id === id) || {}).sucks)) || null;
 }
 // → { rows: [{ name, now, mine, better }], mine: name of the compared one or null, note }
-export function wareFacts(s, w) {
+// eff(tool): the tool with the player's skills and upgrades in it (0.5.349); without it the basic values
+export function wareFacts(s, w, eff = null) {
   const de = getLang() === 'de', L = (a, b) => (de ? a : b), nf = (v, d = 1) => v.toLocaleString(de ? 'de-DE' : 'en-US', { maximumFractionDigits: d }), eu = (v) => nf(v, 2) + ' €';
-  const rows = [], add = (name, val, show, a, b, up = 1) => { const x = val(a), y = b ? val(b) : null; rows.push({ name, now: show(x, a), mine: b ? show(y, b) : null, better: b && typeof x === 'number' && typeof y === 'number' && Math.abs(x - y) > 1e-9 ? (x - y) * up > 0 : null }); };
+  const E = eff || ((q) => q), rows = [], add = (name, val, show, a, b, up = 1) => { const x = val(a), y = b ? val(b) : null; rows.push({ name, now: show(x, a), mine: b ? show(y, b) : null, better: b && typeof x === 'number' && typeof y === 'number' && Math.abs(x - y) > 1e-9 ? (x - y) * up > 0 : null }); };
   if (w.kind === 'tool') {
     const a = TOOLS.find((t) => t.id === w.id), b = rival(s, a.id), yes = (v) => (v ? L('ja', 'yes') : L('nein', 'no'));
-    if (!a.sucks) add(L('Abbau pro Schlag', 'Yield per strike'), (t) => t.kg, (v) => nf(v, 2) + ' kg', a, b);
-    if (!a.sucks) add(L('Schläge pro Minute', 'Strikes per minute'), (t) => 60 / t.interval, (v) => nf(v, 0), a, b);
-    add(a.sucks ? L('Saugt pro Minute', 'Takes up per minute') : L('Abbau pro Minute', 'Yield per minute'), perMinute, (v) => nf(v, 0) + ' kg', a, b);
+    if (!a.sucks) add(L('Abbau pro Schlag', 'Yield per strike'), (t) => E(t).kg, (v) => nf(v, 2) + ' kg', a, b);
+    if (!a.sucks) add(L('Schläge pro Minute', 'Strikes per minute'), (t) => 60 / E(t).interval, (v) => nf(v, 0), a, b);
+    add(a.sucks ? L('Saugt pro Minute', 'Takes up per minute') : L('Abbau pro Minute', 'Yield per minute'), (t) => perMinute(E(t)), (v) => nf(v, 0) + ' kg', a, b);
     if (!a.sucks) add(L('Schafft Härte bis', 'Breaks hardness up to'), (t) => t.hard, (v) => `${v} (${tn(MATERIALS[hardestFor(v)].name)})`, a, b);
     if (!a.sucks) { add(L('Tiefe pro Schlag', 'Depth per strike'), (t) => t.depth, (v) => nf(v * 100, 0) + ' cm', a, b); add(L('Breite des Lochs', 'Width of the hole'), (t) => t.radius * 2, (v) => nf(v * 100, 0) + ' cm', a, b); }
     add(L('Reichweite', 'Reach'), (t) => t.reach, (v) => nf(v) + ' m', a, b);
@@ -29,7 +30,7 @@ export function wareFacts(s, w) {
     add(L('Verbesserungen', 'Upgrades'), (t) => `${(s.toolUp && s.toolUp[t.id]) || 0} / ${TOOL_UP.max}`, (v) => v, a, b);
     add(L('In deinem Besitz', 'You own'), (t) => countTool(s, t.id), (v) => String(v), a, b); rows[rows.length - 1].better = null;
     add(L('Rückkauf am Computer', 'Sells back for'), (t) => resaleTool(s, t), eu, a, b); rows[rows.length - 1].better = null;
-    return { rows, mine: b ? tn(b.name) : null, note: (a.power ? L('Grundwerte ohne deine Fähigkeiten. Braucht ein Stromnetz in der Nähe.', 'Basic values without your skills. Needs a power grid nearby.') : L('Grundwerte ohne deine Fähigkeiten und Verbesserungen.', 'Basic values without your skills and upgrades.')) + (s.tools.includes(a.id) ? L(' Verbesserungen gelten für alle deine Geräte dieser Sorte.', ' Upgrades count for all your tools of this kind.') : '') };
+    return { rows, mine: b ? tn(b.name) : null, note: (eff ? (a.power ? L('Mit deinen Fähigkeiten und Verbesserungen. Braucht ein Stromnetz in der Nähe.', 'With your skills and upgrades. Needs a power grid nearby.') : L('Mit deinen Fähigkeiten und Verbesserungen gerechnet.', 'With your skills and upgrades.')) : a.power ? L('Grundwerte ohne deine Fähigkeiten. Braucht ein Stromnetz in der Nähe.', 'Basic values without your skills. Needs a power grid nearby.') : L('Grundwerte ohne deine Fähigkeiten und Verbesserungen.', 'Basic values without your skills and upgrades.')) + (s.tools.includes(a.id) ? L(' Verbesserungen gelten für alle deine Geräte dieser Sorte.', ' Upgrades count for all your tools of this kind.') : '') };
   }
   const a = CONTAINERS.find((c) => c.id === w.id), have = (s.conts || []).map((c) => CONTAINERS.find((x) => x.id === c.id)).filter((c) => c && c.id !== a.id && !c.barrow === !a.barrow).sort((x, y) => y.cap - x.cap)[0] || null;
   add(L('Fasst', 'Holds'), (c) => c.cap, (v) => nf(v, 0) + ' kg', a, have);

@@ -27,6 +27,10 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.349 – Abbaumenge wird richtig angezeigt
+- **Anzeige unten:** Die kg pro Schlag enthalten jetzt deine Kraft, die Verbesserungen des Werkzeugs und deine Neustart-Boni. Vorher stand dort immer der Grundwert.
+- **Laden:** Karte und Steckbrief eines Werkzeugs rechnen ebenso, auch Schläge und Abbau pro Minute mit deinem Grabtempo.
+
 ### 0.5.348 – Bauvorschau und Baumenü
 - **Vorschau immer da:** Grün heißt „passt“, Rot heißt „passt nicht“, bei allem, was du aufstellst. Bisher verschwand sie beim Blick in die Ferne, beim Blick auf ein vorhandenes Band und bei Strecken, die nicht gehen (zum Beispiel „Kurve zu eng“). Jetzt siehst du auch dort, was los ist.
 - **Abstand:** Große Maschinen halten in der Vorschau Abstand zu dir, statt dass du mitten in ihnen stehst. In engen Gruben bleiben sie, wo du hinzielst.

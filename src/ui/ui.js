@@ -45,7 +45,7 @@ export function wareInfo(game, w) {
   const nf = (v, d = 1) => v.toLocaleString(de ? 'de-DE' : 'en-US', { maximumFractionDigits: d });
   if (w.kind === 'tool') {
     const it = TOOLS.find((x) => x.id === w.id), have = countTool(s, it.id); // everything as often as you like (0.5.312)
-    return { name: tn(it.name), price: it.price, owned: false, have, eff: `${it.power ? '⚡ ' + (it.kw || 5) + ' kW · ' : ''}${nf(it.kg)} kg ${L('pro Schlag', 'per strike')} · ${L('Härte', 'hardness')} ${it.hard} · ${L('Reichweite', 'reach')} ${nf(it.reach)} m`, shop: true, cmd: { type: 'buyTool', id: it.id } };
+    return { name: tn(it.name), price: it.price, owned: false, have, eff: `${it.power ? '⚡ ' + (it.kw || 5) + ' kW · ' : ''}${nf(game.digKg(it))} kg ${L('pro Schlag', 'per strike')} · ${L('Härte', 'hardness')} ${it.hard} · ${L('Reichweite', 'reach')} ${nf(it.reach)} m`, shop: true, cmd: { type: 'buyTool', id: it.id } };
   }
   if (w.kind === 'container') {
     const it = CONTAINERS.find((x) => x.id === w.id), have = (s.conts || []).filter((c) => c.id === it.id).length;
@@ -111,7 +111,7 @@ export class UI {
     $('.depth', this.hud).textContent = `${t('depth')} ${d.depth.toFixed(1).replace('.', getLang() === 'de' ? ',' : '.')} m${d.region ? ' · ' + d.region : ''}`;
     this.coreProgress(d.maxDepth);
     $('.tname', this.hud).textContent = tn(d.tool.name); this.slotBar(d.slots || []);
-    $('.tsub', this.hud).textContent = `${tn(d.container.name)} · ${d.tool.kg.toLocaleString(getLang() === 'de' ? 'de-DE' : 'en-US')} ${t('perDig')}`;
+    $('.tsub', this.hud).textContent = `${tn(d.container.name)} · ${(d.digKg ?? d.tool.kg).toLocaleString(getLang() === 'de' ? 'de-DE' : 'en-US', { maximumFractionDigits: (d.digKg ?? d.tool.kg) < 10 ? 2 : 1 })} ${t('perDig')}`;
     const bar = (cls, label, v, max, txt) => { const b = $('.bar.' + cls, this.hud); $('label', b).textContent = `${label} ${txt}`; $('i', b).style.width = Math.max(0, Math.min(100, v / max * 100)) + '%'; };
     bar('carry', t('carry'), d.carried, d.capacity, `${kg(d.carried)} / ${kg(d.capacity)}`);
     bar('stamina', t('stamina'), d.stamina, d.maxStamina, '');
@@ -420,7 +420,7 @@ export class UI {
   openWare(game, act, w, onClose) {
     const de = getLang() === 'de', L = (a, b) => (de ? a : b), it = (w.kind === 'tool' ? TOOLS : CONTAINERS).find((x) => x.id === w.id), s = game.s; let go = null;
     const build = (b) => {
-      const inf = wareInfo(game, w), F = wareFacts(s, w), open = game.isOpen(), can = open && !inf.owned && s.money >= inf.price;
+      const inf = wareInfo(game, w), F = wareFacts(s, w, (q) => ({ ...q, kg: game.digKg(q), interval: game.digInterval(q) })), open = game.isOpen(), can = open && !inf.owned && s.money >= inf.price;
       go = can ? () => { const m0 = s.money; this.close(); act({ ...inf.cmd }); if (s.money < m0) this.toast(`${tn(it.name)} ${L('gekauft', 'bought')}`, 'good'); } : null;
       const head = h('div', 'warehead', `<div class="ico">${icon(it.id)}</div><div class="tx"><div class="pr ${s.money >= inf.price || inf.owned ? '' : 'no'}">${eur(inf.price)}</div><div class="ef">${L('Kontostand', 'Balance')}: ${eur(s.money)}</div></div>`); b.appendChild(head);
       b.appendChild(h('table', 'warefacts', `<thead><tr><th></th><th>${tn(it.name)}</th>${F.mine ? `<th>${L('Dein', 'Your')}: ${F.mine}</th>` : ''}</tr></thead><tbody>${F.rows.map((r) => `<tr><td>${r.name}</td><td class="${r.better === null ? '' : r.better ? 'up' : 'down'}">${r.now}${r.better === null ? '' : r.better ? ' ▲' : ' ▼'}</td>${F.mine ? `<td>${r.mine || ''}</td>` : ''}</tr>`).join('')}</tbody>`));
