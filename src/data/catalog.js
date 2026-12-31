@@ -248,29 +248,29 @@ export const trackMetres = (s) => s.placed.reduce((a, p) => a + (p.t === 'gleis'
 // how far a goal is (0.5.315): [have, need, unit]; the display rounds down, so it never says “done” too early
 const kgOf = (key, need) => (s) => [s.stats[key] || 0, need, 'kg'], toDepth = (need) => (s) => [s.stats.maxDepth || 0, need, 'm'], saving = (need) => (s) => [Math.max(0, s.money), need, '€'];
 const hasPower = (s) => s.placed.some((p) => ['generator', 'windrad', 'solar', 'geothermie'].includes(p.t));
-// The first steps one after the other, up to the wheelbarrow. After that four ways lie open at the same time (0.5.339, Julian), one goal of each.
+// The first steps. The first five are open at the same time (0.5.352, Julian); once they are done the list opens with all the others, in any order.
 export const START = [
-  { id: 'dig2', reward: 2, check: (s) => (s.stats.hits || 0) >= 2 || s.stats.dugKg >= 1,
+  { id: 'dig2', n: { de: 'Zweimal graben', en: 'Dig twice' }, reward: 2, check: (s) => (s.stats.hits || 0) >= 2 || s.stats.dugKg >= 1,
     text: { de: 'Dreh dich um und grabe zweimal auf deinem Grundstück (linke Maustaste halten).', en: 'Turn around and dig twice on your property (hold the left mouse button).' } },
-  { id: 'sell1', reward: 3, check: (s) => s.stats.soldKg > 0,
+  { id: 'sell1', n: { de: 'Erste Erde verkaufen', en: 'Sell your first soil' }, reward: 3, check: (s) => s.stats.soldKg > 0,
     text: { de: 'Verkaufe deine Erde beim Rohstoffankauf im Osten: auf die Waage und {k:interact}.', en: 'Sell your soil at the raw material buyer in the east: onto the scale, then {k:interact}.' } },
-  { id: 'upgrade1', reward: 4, check: (s) => s.tools.length > 1 || anyCont(s, (c) => c.id !== 'haende'),
-    text: { de: 'Kauf im Minenbedarf einen Eimer (4 €) oder ein Werkzeug: ansehen, {k:interact}, Enter.', en: 'Buy a bucket (4 €) or a tool in the mining supply: look at it, {k:interact}, Enter.' } },
-  { id: 'stones', reward: 5, prog: kgOf('stoneKg', 2), check: (s) => (s.stats.stoneKg || 0) >= 2,
+  { id: 'upgrade1', n: { de: 'Eimer kaufen', en: 'Buy a bucket' }, reward: 4, check: (s) => anyCont(s, (c) => c.id !== 'haende' && c.id !== 'kohlesack'),
+    text: { de: 'Kauf im Minenbedarf einen Eimer (4 €): ansehen, {k:interact}, Enter.', en: 'Buy a bucket (4 €) in the mining supply: look at it, {k:interact}, Enter.' } },
+  { id: 'stones', n: { de: '2 kg Steine sammeln', en: 'Collect 2 kg of stones' }, reward: 5, prog: kgOf('stoneKg', 2), check: (s) => (s.stats.stoneKg || 0) >= 2,
     text: { de: 'Beim Graben bleiben Steine liegen. Sammle mit {k:interact} 2 kg ein, sie bringen 1 €/kg.', en: 'Digging leaves stones behind. Collect 2 kg with {k:interact}, they are worth 1 €/kg.' } },
-  { id: 'shovel1', reward: 5, prog: saving(6), check: (s) => s.tools.some((id) => !(TOOLS.find((x) => x.id === id) || { soft: 1 }).soft),
+  { id: 'shovel1', n: { de: 'Kinderschaufel kaufen', en: 'Buy the toy shovel' }, reward: 5, prog: saving(6), check: (s) => s.tools.some((id) => !(TOOLS.find((x) => x.id === id) || { soft: 1 }).soft),
     text: { de: 'Ab 0,5 m ist die Erde zu fest für die Hände: Kaufe die Kinderschaufel (6 €).', en: 'Below 0.5 m the soil is too firm for your hands: buy the toy shovel (6 €).' } },
-  { id: 'skill1', reward: 5, check: (s) => Object.values(s.skills || {}).some((v) => v > 0),
+  { id: 'skill1', n: { de: 'Erste Fähigkeit', en: 'First skill' }, reward: 5, check: (s) => Object.values(s.skills || {}).some((v) => v > 0),
     text: { de: 'Lerne am Computer im Minenbedarf eine Fähigkeit, zum Beispiel Kraft (2,50 €).', en: 'Learn a skill at the computer in the mining supply, for example Strength (2.50 €).' } },
-  { id: 'bucket2', reward: 6, prog: saving(18), check: (s) => anyCont(s, (c) => c.id === 'eimer_gross' || c.id.startsWith('schubkarre')) || !!s.stats.beltPit,
+  { id: 'bucket2', n: { de: 'Großer Eimer', en: 'Large bucket' }, reward: 6, prog: saving(18), check: (s) => anyCont(s, (c) => c.id === 'eimer_gross' || c.id.startsWith('schubkarre')) || !!s.stats.beltPit,
     text: { de: 'Kaufe den großen Eimer (18 €): Er trägt 20 kg statt 10.', en: 'Buy the large bucket (18 €): it carries 20 kg instead of 10.' } },
-  { id: 'trowel', reward: 10, prog: saving(22), check: (s) => s.tools.some((id) => ((TOOLS.find((x) => x.id === id) || {}).kg || 0) >= 4.8),
+  { id: 'trowel', n: { de: 'Gartenschaufel', en: 'Garden trowel' }, reward: 10, prog: saving(22), check: (s) => s.tools.some((id) => ((TOOLS.find((x) => x.id === id) || {}).kg || 0) >= 4.8),
     text: { de: 'Kaufe die Gartenschaufel (22 €) oder gleich etwas Größeres.', en: 'Buy the garden trowel (22 €) or something bigger right away.' } },
-  { id: 'sold200', reward: 15, prog: kgOf('soldKg', 200), check: (s) => s.stats.soldKg >= 200,
+  { id: 'sold200', n: { de: '200 kg verkaufen', en: 'Sell 200 kg' }, reward: 15, prog: kgOf('soldKg', 200), check: (s) => s.stats.soldKg >= 200,
     text: { de: 'Verkaufe insgesamt 200 kg. Jede volle Ladung zählt.', en: 'Sell 200 kg in total. Every full load counts.' } },
-  { id: 'sold500', reward: 20, prog: kgOf('soldKg', 500), check: (s) => s.stats.soldKg >= 500,
+  { id: 'sold500', n: { de: '500 kg verkaufen', en: 'Sell 500 kg' }, reward: 20, prog: kgOf('soldKg', 500), check: (s) => s.stats.soldKg >= 500,
     text: { de: 'Verkaufe insgesamt 500 kg. Die große Schaufel (60 €) hilft dabei.', en: 'Sell 500 kg in total. The shovel (60 €) helps.' } },
-  { id: 'barrow', reward: 25, prog: saving(80), check: (s) => anyCont(s, (c) => c.id.startsWith('schubkarre')) || !!s.stats.beltPit,
+  { id: 'barrow', n: { de: 'Schubkarre', en: 'Wheelbarrow' }, reward: 25, prog: saving(80), check: (s) => anyCont(s, (c) => c.id.startsWith('schubkarre')) || !!s.stats.beltPit,
     text: { de: 'Spare auf die Garten-Schubkarre (80 €): 100 kg auf einmal statt 20.', en: 'Save up for the garden wheelbarrow (80 €): 100 kg at once instead of 20.' } },
 ];
 export const WAYS = [
@@ -364,6 +364,9 @@ export const WAYS = [
   ] },
 ];
 export const GOALS = [...START, ...WAYS.flatMap((w) => w.goals)];
+export const FIRST = 5, MAX_PINS = 5;
+// the groups of the task list in the tablet
+export const TASKS = [{ id: 'anfang', name: { de: 'Anfang', en: 'Beginning' }, goals: START.slice(FIRST) }, ...WAYS];
 
 
 // ---- Neustart-Bonus: dauerhafte Freischaltungen für Kernsplitter (bleiben über alle Durchgänge) ----

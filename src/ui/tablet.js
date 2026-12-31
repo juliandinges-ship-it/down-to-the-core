@@ -1,7 +1,8 @@
 // The tablet (0.5.350, Julian): home screen with apps and widgets, the lift at the side shows how deep you are. The app "Bauen" replaces the old build menu on B.
 import { t, tn, getLang } from './i18n.js';
+import { icon } from './icons.js';
 import { potential } from '../game/potenzial.js';
-import { itemPrice, rises, ownedCount, RISE, afterOk, MATERIALS, GEAR, PLACEABLES, BUILD_GROUPS, REGIONS, SKILLS, skillLabel, skillMax } from '../data/catalog.js';
+import { itemPrice, rises, ownedCount, RISE, afterOk, MATERIALS, GEAR, PLACEABLES, BUILD_GROUPS, TASKS, MAX_PINS, GOALS, REGIONS, SKILLS, skillLabel, skillMax } from '../data/catalog.js';
 import { tbmUnlocked } from '../game/game.js';
 
 const G = {
@@ -16,11 +17,14 @@ const G = {
 };
 const sv = (k) => `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${G[k]}</svg>`;
 export const APPS = [
-  ['bauen', 'Bauen', 'Build', '#ffb03a', '#d9630a'], ['aufgaben', 'Aufgaben', 'Goals', '#ef6a4c', '#b32d1b'], ['skills', 'Skills', 'Skills', '#8dbb50', '#467a22'], ['betrieb', 'Betrieb', 'Business', '#2f9d8f', '#0f5b58'],
+  ['bauen', 'Bauen', 'Build', '#ffb03a', '#d9630a'], ['aufgaben', 'Aufgaben', 'Tasks', '#ef6a4c', '#b32d1b'], ['skills', 'Skills', 'Skills', '#8dbb50', '#467a22'], ['betrieb', 'Betrieb', 'Business', '#2f9d8f', '#0f5b58'],
   ['karte', 'Karte', 'Map', '#a87850', '#5e3b22'], ['auftraege', 'Aufträge', 'Orders', '#a8608f', '#5f2d52'], ['strom', 'Strom', 'Power', '#e9c02d', '#a37306'], ['handbuch', 'Handbuch', 'Handbook', '#7b8791', '#3f4a54'],
 ];
 // colours and picture of the seven groups
 export const GROUP_LOOK = { foerderung: ['#e58a2f', '#8f4310', 'trichter'], verarbeitung: ['#c4553d', '#6f2318', 'ofen2'], ausbau: ['#9a7350', '#523520', 'elektrokran'], bahn: ['#5f7f56', '#2f4a2b', 'lok'], strom: ['#d0a21e', '#7c5404', 'windrad'], graben: ['#c9702a', '#6a3208', 'srad_a'], licht: ['#67758a', '#343f50', 'baustrahler'] };
+// picture of a task: a part, or a symbol
+const PIC = { dig2: 'haende', sell1: 'erde', upgrade1: 'eimer_klein', stones: 'feldstein', shovel1: 'kinderschaufel', skill1: 'kraft', bucket2: 'eimer_gross', trowel: 'gartenschaufel', sold200: 'schaufel', sold500: 'schaufel', barrow: 'schubkarre', cart1000: 'lore', cart2: 'lore', track25: '=gleis', cart: '=lore', cart10t: '=lore', loco: '=lok', cartbig: '=lore_gross', belt: '=band', belt1000: '=band', hopper: '=trichter', climb: '=steilband', furnace: '=ofen1', motor: 'band2', crusher: '=brecher', power: '=generator', mast: '=strommast', solar: '=solar', battery: '=akku', wind: '=windrad', geo: '=geothermie', pick: 'spitzhacke', lift: '=aufzug', pickplus: 'spitzhacke_plus', hammer: 'presslufthammer', srad: '=srad_a', winch: 'winde3', pump: '=pumpe', tbm: '=tbm', sole: '=tbm', head2: 'tbm2', head3: 'tbm3', head4: 'tbm4', core: 'kernmetall' };
+export const taskPic = (id) => { const p = PIC[id]; return !p ? `<span class="tief">${sv('karte')}</span>` : p[0] === '=' ? partImg(p.slice(1)) : icon(p); };
 export const partImg = (id, alt = '') => `<img src="assets/teile/${id}.webp" alt="${alt}" draggable="false">`;
 
 // what the app "Bauen" shows for one part; short = one-line effects of the shop
@@ -46,7 +50,7 @@ export function shaftScale(now, rec) {
 export function openTablet(ui, game, api, page = 'home', partId = null) {
   const s = game.s, de = getLang() === 'de', L = (a, b) => (de ? a : b), nf = (v, d = 0) => (v || 0).toLocaleString(de ? 'de-DE' : 'en-US', { maximumFractionDigits: d }), eu = (v) => `${nf(v, v < 100 ? 2 : 0)} €`, m1 = (v) => `${nf(Math.floor(v * 10) / 10, 1)} m`;
   const mass = (v) => (v >= 10000 ? `${nf(v / 1000, 1)} t` : `${nf(v)} kg`);
-  let pg = page, grp = null, sel = partId;
+  let pg = page, grp = null, sel = partId, tsk = null;
   const D = api.data();
   if (partId) { const g = BUILD_GROUPS.find((x) => x.items.includes(partId)); grp = g ? g.id : null; }
   const row = (n, w, p) => `<div class="z"><div class="rw"><span>${n}</span><span class="nw">${w}</span></div>${p === null || p === undefined ? '' : `<div class="br"><i style="width:${Math.round(Math.max(0, Math.min(1, p)) * 100)}%"></i></div>`}</div>`;
@@ -57,15 +61,15 @@ export function openTablet(ui, game, api, page = 'home', partId = null) {
   };
   const potTxt = (p) => (p.id === 'heaps' ? L(`${mass(p.kg)} liegen lose auf Haufen`, `${mass(p.kg)} lie loose in heaps`) : p.id === 'conts' ? L(`${mass(p.kg)} in abgestellten Behältern`, `${mass(p.kg)} in containers left standing`) : p.id === 'carts' ? L(`${mass(p.kg)} in Loren`, `${mass(p.kg)} in mine carts`)
     : p.id === 'silos' ? L(`${mass(p.kg)} in Silos und geschlossenen Trichtern`, `${mass(p.kg)} in silos and closed hoppers`) : L(`Auftrag: noch ${mass(p.left)} ${tn(MATERIALS[p.mat].name)}`, `Order: ${mass(p.left)} ${tn(MATERIALS[p.mat].name)} to go`));
-  const inc = game.incomeRate(), pot = potential(game), goals = api.goals();
+  const inc = game.incomeRate(), pot = potential(game); let goals = api.goals(), gifts = s.goalClaim;
   const ten = L('je Stunde, letzte 10 Minuten', 'per hour, last 10 minutes');
   const W = [
     ['betrieb', L('Produktivität', 'Productivity'), () => `<div><b class="g">${mass(inc.kgPerHour)}</b><span class="mu">${L('je Stunde', 'per hour')}</span></div><div>${row(L('Automatisch', 'Automatic'), mass(inc.kgAuto), inc.kgPerHour ? inc.kgAuto / inc.kgPerHour : 0)}${row(L('Von Hand', 'By hand'), mass(inc.kgPerHour - inc.kgAuto), inc.kgPerHour ? 1 - inc.kgAuto / inc.kgPerHour : 0)}</div>`],
     ['betrieb', L('Einnahmen', 'Income'), () => `<div><b class="g">${eu(inc.perHour)}</b><span class="mu">${L('je Stunde', 'per hour')}</span></div>${curve()}`],
-    ['aufgaben', L('Nächste Aufgaben', 'Next goals'), () => `<div class="fz">${goals.slice(0, 3).map((q) => `<div class="z"><div class="${goals.length > 1 ? 'ln' : 'l4'}">${q.short}</div>${q.prog ? `<div class="br"><i style="width:${Math.round(q.prog.part * 100)}%"></i></div>` : ''}</div>`).join('') || `<span class="mu">${L('Alles geschafft', 'All done')}</span>`}</div>`],
+    ['aufgaben', L('Aufgaben', 'Tasks'), () => gifts.length ? `<div><b class="g">${gifts.length}</b><span class="mu">${t(gifts.length > 1 ? 'giftsWait' : 'giftWaits')}</span></div><div class="z hol">${L('Jetzt abholen', 'Collect now')}</div>` : `<div class="fz">${goals.slice(0, 3).map((q) => `<div class="z"><div class="ln">${q.name}</div>${q.prog ? `<div class="br"><i style="width:${Math.round(q.prog.part * 100)}%"></i></div>` : ''}</div>`).join('') || `<span class="mu">${game.openTasks().length ? L('Such dir Aufgaben aus', 'Choose your tasks') : L('Alles geschafft', 'All done')}</span>`}</div>`],
     ['betrieb', L('Hier liegt noch Geld', 'Money still lying here'), () => { const p = pot[0], lies = pot.filter((q) => q.id !== 'order'), sum = lies.reduce((a, q) => a + q.eur, 0); return p ? `<div><b class="g">${eu(sum || p.eur)}</b><span class="mu">${sum ? L('noch nicht verkauft', 'not sold yet') : L('Bonus wartet', 'bonus waiting')}</span></div><div class="z">${potTxt(p)}</div>` : `<div><b class="g">0 €</b><span class="mu">${L('Nichts liegen geblieben', 'Nothing left lying')}</span></div>`; }],
   ];
-  const badge = (id) => { const n = id === 'betrieb' ? D.issues.length : id === 'auftraege' && s.big && !s.big.job ? s.big.offers.length : 0; return n ? `<span class="zl">${n}</span>` : ''; };
+  const badge = (id) => { const n = id === 'aufgaben' ? s.goalClaim.length : id === 'betrieb' ? D.issues.length : id === 'auftraege' && s.big && !s.big.job ? s.big.offers.length : 0; return n ? `<span class="zl">${n}</span>` : ''; };
   const shaft = () => {
     const now = Math.max(0, api.depth()), rec = Math.max(now, s.stats.maxDepth || 0), S = shaftScale(now, rec), Y = (d) => 12 + d / S.bottom * 82, near = (d) => Math.abs(d - now) < S.bottom * 0.1;
     return `<button class="lift" data-a="karte" aria-label="${L('Tiefe', 'Depth')} ${m1(now)}, ${L('Karte öffnen', 'open map')}"><span class="sh"><i style="height:calc(${Y(now)}% - 24px)"></i><b style="top:${Y(now)}%"></b></span>${S.marks.filter((m) => !near(m.d)).map((m) => `<span class="mk" style="top:${Y(m.d)}%"><b>${nf(m.d)} m</b>${tn(m.name)}</span>`).join('')}${rec - now > S.bottom * 0.1 && !S.marks.some((m) => Math.abs(m.d - rec) < S.bottom * 0.1) ? `<span class="mk rc" style="top:${Y(rec)}%"><b>${m1(rec)}</b>${L('Rekord', 'Record')}</span>` : ''}<span class="mk me" style="top:${Y(now)}%"><b>${m1(now)}</b>${L('Du', 'You')}</span></button>`;
@@ -83,7 +87,16 @@ export function openTablet(ui, game, api, page = 'home', partId = null) {
       return head(t('grp_' + g.id), '', 'bauen0') + `<div class="b1"><div class="gi">${P.map((q) => `<button class="te${q.locked ? ' lk' : ''}" data-w="${q.id}" aria-pressed="${q.id === sel}"><span class="im">${partImg(q.id)}</span><span class="tx">${q.name}<b class="${q.poor && !q.locked ? 'no' : ''}">${q.locked ? L('Gesperrt', 'Locked') : q.priceTxt}</b></span></button>`).join('')}</div>
         <div class="de"><div class="im">${partImg(p.id, p.name)}</div><div class="tx"><h3>${p.name}</h3><span class="mu">${p.short}</span><p class="ds">${p.desc}${p.rise ? `${/[.!?]$/.test(p.desc) ? '' : '.'} ${p.rise}` : ''}</p>${p.needs.map((q) => `<div class="nd ${q.miss > 0 ? 'no' : ''}">${tn(MATERIALS[q.m].name)}: ${nf(Math.floor(q.need - q.miss))} ${L('von', 'of')} ${nf(q.need)} kg</div>`).join('')}<div class="rw"><b class="pr${p.poor ? ' no' : ''}">${p.priceTxt}</b>${p.built ? `<span class="mu">${L('Aufgebaut', 'Built')}: ${nf(p.built)}</span>` : ''}</div>${why ? `<div class="wy">${why}</div>` : ''}<button class="bt o" data-b="${p.id}"${p.can ? '' : ' disabled'}>${L('Aufstellen', 'Put up')}</button>${!p.metal && ui.dev ? `<button class="bt" data-gift="${p.id}">DEV: Barren schenken</button>` : ''}</div></div></div>`;
     },
-    aufgaben: () => head(L('Aufgaben', 'Goals')) + `<div class="g2">${goals.map((q) => `<div class="kt"><div class="rw"><b>${q.head}</b></div><p>${q.text}</p>${q.note ? `<p class="mu">${q.note}</p>` : ''}${q.prog ? `<div class="br"><i style="width:${Math.round(q.prog.part * 100)}%"></i></div><div class="mu rt">${q.prog.text}</div>` : ''}</div>`).join('') || `<div class="kt">${L('Alles geschafft.', 'All done.')}</div>`}</div><h3 class="zw">${L('Deine Wege', 'Your ways')}</h3><div class="kt">${ui.waysHtml(game)}</div>`,
+    aufgaben: () => {
+      const start = game.startTasks().length > 0, pins = game.pinned(), done = new Set(s.goalDone), claim = s.goalClaim.map((id) => GOALS.find((g) => g.id === id));
+      const card = (q) => { const on = pins.includes(q.id); return `<div class="kt ta${on && !start ? ' on' : ''}"><span class="im">${taskPic(q.id)}</span><div class="tm"><div class="rw"><h3>${q.name}</h3>${q.pay ? `<b class="ge">${q.pay}</b>` : ''}</div><p>${q.text}</p>${q.note ? `<p class="mu">${q.note}</p>` : ''}${q.prog ? `<div class="rw pz"><div class="br"><i style="width:${Math.round(q.prog.part * 100)}%"></i></div><span class="mu nw">${q.prog.text}</span></div>` : ''}</div>${start ? '' : `<button class="bt pn" data-n="${q.id}" aria-pressed="${on}">${on ? L('Lösen', 'Unpin') : L('Anpinnen', 'Pin')}</button>`}</div>`; };
+      const gift = claim.length ? `<div class="gf"><div class="rw"><h3>${claim.length} ${t(claim.length > 1 ? 'giftsWait' : 'giftWaits')}</h3>${claim.length > 1 ? `<button class="bt" data-c="*">${L('Alle abholen', 'Collect all')}</button>` : ''}</div><div class="g2">${claim.map((g) => `<div class="gc"><span class="im">${taskPic(g.id)}</span><span class="tm"><b>${tn(g.n)}</b>+${eu(g.reward)}</span><button class="bt" data-c="${g.id}">${L('Abholen', 'Collect')}</button></div>`).join('')}</div></div>` : '';
+      if (start) return head(L('Aufgaben', 'Tasks'), `<span class="mu">${5 - pins.length} ${L('von', 'of')} 5</span>`) + gift + `<div class="g2">${goals.map(card).join('')}<div class="kt vor"><h3>${L('Danach öffnet sich die ganze Liste', 'Then the whole list opens')}</h3><p class="mu">${L(`${TASKS.reduce((a, w) => a + w.goals.length, 0)} Aufgaben rund um Schiene, Förderband, Strom und Tiefe. Du suchst dir aus, womit du weitermachst.`, `${TASKS.reduce((a, w) => a + w.goals.length, 0)} tasks about rails, belts, power and depth. You choose how to go on.`)}</p></div></div>`;
+      if (!tsk) tsk = (TASKS.find((w) => w.goals.some((g) => !done.has(g.id))) || TASKS[0]).id;
+      const w = TASKS.find((x) => x.id === tsk), left = w.goals.filter((g) => !done.has(g.id)), rest = left.filter((g) => !pins.includes(g.id)), ok = w.goals.filter((g) => done.has(g.id));
+      return head(L('Aufgaben', 'Tasks'), `<span class="mu">${pins.length} ${L('von', 'of')} ${MAX_PINS} ${L('angepinnt', 'pinned')}</span>`) + gift + (goals.length ? `<h3 class="zw">${L('Angepinnt', 'Pinned')}</h3><div class="g2">${goals.map(card).join('')}</div>` : '')
+        + `<h3 class="zw">${L('Alle Aufgaben', 'All tasks')}</h3><div class="gp">${TASKS.map((x) => `<button data-t="${x.id}" aria-pressed="${x.id === tsk}">${tn(x.name)} <span>${x.goals.filter((g) => done.has(g.id)).length}/${x.goals.length}</span></button>`).join('')}</div><div class="g2">${rest.map((g) => card(api.task(g))).join('') || `<div class="kt">${left.length ? L('Alles Offene von hier ist angepinnt.', 'Everything open here is pinned.') : L('Hier hast du alles geschafft.', 'You have done everything here.')}</div>`}</div>${ok.length ? `<p class="fe"><b>${L('Geschafft', 'Done')}:</b> ${ok.map((g) => tn(g.n)).join(' · ')}</p>` : ''}`;
+    },
     skills: () => head('Skills') + `<p class="hinw">${L('Neue Stufen lernst du zurzeit am Computer im Minenbedarf.', 'For now you learn new levels at the computer in the mining supply.')}</p><div class="g2">${SKILLS.map((k) => { const lv = s.skills[k.id] || 0, mx = skillMax(k); return `<div class="kt"><div class="rw"><b>${tn(k.name)}</b><span>${skillLabel(k, lv, de)}</span></div><p class="mu">${tn(k.desc)}</p><div class="br"><i style="width:${Math.round(lv / mx * 100)}%"></i></div></div>`; }).join('')}</div>`,
     betrieb: () => { const st = s.stats; return head(L('Betrieb', 'Business')) + `<div class="g2"><div class="kt"><h3>${L('Einnahmen', 'Income')}</h3><b class="g">${eu(inc.perHour)}</b><span class="mu">${ten}</span><div class="gr">${curve()}</div>${((s.hours && s.hours.list) || []).length > 1 ? `<div class="rw mu"><span>${L('letzte 24 Spielstunden', 'last 24 hours of the game')}</span><span>${L('jetzt', 'now')}</span></div>` : ''}${row(L('Automatisch verkauft', 'Sold automatically'), `${Math.round(inc.autoShare * 100)} %`, inc.autoShare)}</div>
       <div class="kt og"><h3>${L('Hier liegt noch Geld', 'Money still lying here')}</h3>${pot.map((p) => `<div class="po"><span>${potTxt(p)}</span><b>${p.id === 'order' ? '+' : ''}${eu(p.eur)}</b></div>`).join('') || `<p>${L('Nichts liegen geblieben. Alles ist verkauft.', 'Nothing left lying. Everything is sold.')}</p>`}</div>
@@ -97,9 +110,12 @@ export function openTablet(ui, game, api, page = 'home', partId = null) {
     if (a === 'bauen0') { pg = 'bauen'; grp = null; } else { pg = a; if (a === 'bauen') grp = null; }
     draw(true);
   };
-  let box = null;
+  let box = null, mem = null;
+  // where the page stands and which button has the focus (kept when the page is built anew after a purchase or a pin)
+  const look = () => { const p = box && box.querySelector('.pg'), f = document.activeElement; return p ? { y: p.scrollTop, fk: f && box.contains(f) ? [...f.attributes].find((q) => q.name.startsWith('data-')) : null } : null; };
   const draw = (top) => {
-    const was = box && box.querySelector('.pg'), y = was ? was.scrollTop : 0, f = document.activeElement, fk = f && box && box.contains(f) ? [...f.attributes].find((q) => q.name.startsWith('data-')) : null;
+    goals = api.goals(); gifts = s.goalClaim;
+    const now = look() || mem || { y: 0, fk: null }, y = now.y, fk = now.fk; mem = null;
     const hh = Math.floor(s.minute / 60), mm = Math.floor(s.minute % 60);
     box.className = 'body tb ' + (pg === 'home' ? 'home' : 'app');
     box.innerHTML = `<div class="scr"><div class="sb"><b>${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}</b><span>${t('day')} ${s.day}</span><span class="sp"></span><b>${eu(s.money)}</b><button data-x="1"><kbd>${api.key}</kbd>${L('Schließen', 'Close')}</button></div><div class="pg">${PG[pg]()}</div><button class="hb" data-a="home" aria-label="${L('Zum Homescreen', 'To the home screen')}"><i></i></button></div>`;
@@ -109,8 +125,8 @@ export function openTablet(ui, game, api, page = 'home', partId = null) {
     ui.tabletPage = pg;
   };
   const click = (e) => {
-    const b = e.target.closest('button'); if (!b || b.disabled || !box.contains(b)) return; const d = b.dataset;
-    if (d.x) ui.close(); else if (d.a) go(d.a); else if (d.k) { grp = d.k; sel = null; draw(true); } else if (d.w) { sel = d.w; draw(); } else if (d.b) api.pick(d.b); else if (d.gift) api.act({ type: 'buyItem', id: d.gift, gift: true });
+    const b = e.target.closest('button'); if (!b || b.disabled || !box.contains(b)) return; const d = b.dataset; mem = look();
+    if (d.x) ui.close(); else if (d.a) go(d.a); else if (d.k) { grp = d.k; sel = null; draw(true); } else if (d.w) { sel = d.w; draw(); } else if (d.t) { tsk = d.t; draw(); } else if (d.n) api.act({ type: 'pinGoal', id: d.n }); else if (d.c) api.act({ type: 'claimGoal', id: d.c === '*' ? undefined : d.c }); else if (d.b) api.pick(d.b); else if (d.gift) api.act({ type: 'buyItem', id: d.gift, gift: true });
   };
   const key = (e) => {
     if (!ui.panel || ui.panel.kind !== 'tablet' || e.__pad) return; const m = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[e.code];

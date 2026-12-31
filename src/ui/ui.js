@@ -8,7 +8,7 @@ import { ACHIEVEMENTS, ACH_SORTED, CATS, TIERS } from '../data/achievements.js';
 import { VERSION } from '../version.js';
 import { wareFacts } from './steckbrief.js';
 import { matList, nightLine } from '../game/tafel.js';
-import { resaleTool, resaleCont, boreDepth, nextHead, COAL_SACK, TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, START, WAYS, isUpgradeGear, skillPrice, skillMax, skillLabel, skillDesc, TOOL_UP, toolUpPrice, PERKS, PRESTIGE_DEPTH, REGIONS, CORE_DEPTH, coreProgress } from '../data/catalog.js';
+import { resaleTool, resaleCont, boreDepth, nextHead, COAL_SACK, TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, isUpgradeGear, skillPrice, skillMax, skillLabel, skillDesc, TOOL_UP, toolUpPrice, PERKS, PRESTIGE_DEPTH, REGIONS, CORE_DEPTH, coreProgress } from '../data/catalog.js';
 import { sradSpec, sradRate, SR, planOf, pitDepth } from '../game/srad.js';
 import { prestigeDraft, buyPerk } from '../game/game.js';
 import { catOf, BORDERS, hms, diffText } from '../game/zeit.js';
@@ -204,7 +204,7 @@ export class UI {
   tutorial(list) {
     const e = $('#tutorial', this.hud); e.classList.toggle('hidden', !list || !list.length); const k = list ? JSON.stringify(list.map((q) => [q.head, q.text, q.note, q.prog && q.prog.text])) : ''; if (!k || this.goalKey === k) return; this.goalKey = k;
     e.textContent = ''; e.classList.toggle('ways', list.length > 1); e.classList.toggle('tight', list.length > 4);
-    for (const q of list) { const d = h('div', 'goal' + (q.night ? ' night' : '')); if (q.head) d.appendChild(h('b', 'ghead', q.head)); d.appendChild(h('span', '', q.text)); if (q.note) d.appendChild(h('div', 'gnote', q.note));
+    for (const q of list) { const d = h('div', 'goal' + (q.night ? ' night' : '') + (q.gift ? ' gift' : '')); if (q.head) d.appendChild(h('b', 'ghead', q.head)); d.appendChild(h('span', '', q.text)); if (q.note) d.appendChild(h('div', 'gnote', q.note));
       if (q.prog) { const p = h('div', 'gprog', q.prog.text), b = h('div', 'gbar'), i = h('i'); i.style.width = Math.round(q.prog.part * 100) + '%'; b.appendChild(i); d.append(p, b); } e.appendChild(d); }
   }
   fps(v, show) { const e = $('#fps', this.hud); e.classList.toggle('hidden', !show); if (show) e.textContent = v; }
@@ -560,12 +560,7 @@ export class UI {
     else d.appendChild(h('p', 'empty', (game.s.stats.maxDepth || 0) < 150 ? (de ? 'Ab 150 m Tiefe wollen große Kunden Barren von dir.' : 'From 150 m depth big customers want bars from you.') : (de ? 'Gerade keine – bald kommen neue.' : 'None right now – new ones soon.')));
     return d;
   }
-  // the four ways with all their steps, and the power grids (pages of the tablet)
-  waysHtml(game) {
-    const de = getLang() === 'de', done = new Set(game.s.goalDone);
-    if (START.some((g) => !done.has(g.id))) return `<p class="empty">${de ? 'Nach der ersten Schubkarre öffnen sich vier Wege: Schiene, Förderband, Strom und Tiefe.' : 'After your first wheelbarrow four ways open up: rails, belts, power and depth.'}</p>`;
-    return WAYS.map((w) => { const k = w.goals.findIndex((g) => !done.has(g.id)), n = w.goals.filter((g) => done.has(g.id)).length; return `<div class="way"><b>${tn(w.name)}</b> <span class="lvl">${n} / ${w.goals.length}</span><div class="steps">${w.goals.map((g, i) => `<span class="${done.has(g.id) ? 'ok' : i === k ? 'now' : ''}">${done.has(g.id) ? '✓ ' : i === k ? '▶ ' : ''}${tn(g.n)}</span>`).join('')}</div></div>`; }).join('');
-  }
+  // the power grids (a page of the tablet)
   gridsHtml(grids) {
     const de = getLang() === 'de', nf = (v) => Math.round(v).toLocaleString(de ? 'de-DE' : 'en-US');
     if (!grids.length) return `<p class="empty">${de ? 'Noch kein Stromnetz. Stell einen Generator auf.' : 'No power grid yet. Put up a generator.'}</p>`;

@@ -7,7 +7,7 @@ import { boreBlock, roomBlock, clearWay } from './stand.js';
 import { linkOk } from './netz.js';
 import { cableAt } from './kabel.js';
 import { STONES, stonesOf, dropStones, settleStones, stonesAt, spread } from './steine.js';
-import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, START, WAYS, beltMetres, skillPrice, skillMax, skillWorth, TOOL_UP, toolUpPrice, LOOSE, toolScoops, looseFactor } from '../data/catalog.js';
+import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, START, WAYS, TASKS, FIRST, MAX_PINS, beltMetres, skillPrice, skillMax, skillWorth, TOOL_UP, toolUpPrice, LOOSE, toolScoops, looseFactor } from '../data/catalog.js';
 import { LAYOUT } from '../world/generator.js';
 import { syncSlots, firstSlots, slotOfTool, slotOfCont, freeSlot, familyOf, isBucket, SLOTS } from './inventar.js';
 import { STAGES, UNLOCK_DEPTH, barsLeft, stageStops, firstBore, WEAR, wearIn, headLeft, canFix, fixLeft, repair, NICKEL, nickelLeft, nickelTo } from './ausbau.js';
@@ -58,7 +58,7 @@ export function newState(seed, name) {
     skills: { kraft: 0, ausdauer: 0, tragkraft: 0, laufen: 0, handel: 0, grabtempo: 0, zaehigkeit: 0, erzgespuer: 0, technik: 0, geologe: 0 },
     carry: {}, stamina: 100, health: 100,
     digs: [], shafts: [], stats: { dugKg: 0, soldKg: 0, earned: 0, maxDepth: 0, beltPit: 0, beltKg: 0 },
-    beltPw: 1, goal: 0, goalDone: [], goalVer: 12, night: null, nights: 0, nightLast: '', bore: { stage: 0, stock: {} }, big: { offers: [], job: null, next: 0, done: 0 }, mech: 0, run: newRun(), earnDays: [], earnBase: null, hours: null, soldDays: [], soldBase: null, matNow: {}, matDays: [], goalDone: [], heads: 1,
+    beltPw: 1, goal: 0, goalDone: [], goalClaim: [], pins: [], goalVer: 13, night: null, nights: 0, nightLast: '', bore: { stage: 0, stock: {} }, big: { offers: [], job: null, next: 0, done: 0 }, mech: 0, run: newRun(), earnDays: [], earnBase: null, hours: null, soldDays: [], soldBase: null, matNow: {}, matDays: [], goalDone: [], heads: 1,
     pos: null, yaw: 0, created: Date.now(),
     meta: { shards: 0, runs: 1, perks: {}, best: { depth: 0, earned: 0 }, ach: {}, finds: {}, wert: {} },   // survives a restart with bonus
     bays: {}, bayMats: [...BAY_START], orders: [], orderDay: 0, nextOrder: 1, known: {},   // known: building pieces ever owned
@@ -189,9 +189,15 @@ export function normalizeState(s) {
   if (goalsOld) {
     // 0.5.339: whoever was past the wheelbarrow finds the four ways open; what was done or is there already counts, nothing is paid for it
     const had = new Set(goalWas), begun = WAYS.some((w) => w.goals.some((g) => had.has(g.id))) || GOALS.find((g) => g.id === 'belt').check(s);
-    s.goalDone = GOALS.filter((g) => had.has(g.id) || g.check(s) || (begun && START.includes(g))).map((g) => g.id); s.goalVer = 12;
+    s.goalDone = GOALS.filter((g) => had.has(g.id) || g.check(s) || (begun && START.includes(g))).map((g) => g.id);
   }
   if (!s.goalDone) s.goalDone = [];
+  // 0.5.352: the order is free and rewards wait in the tablet. What an older save has already fulfilled counts as done, without money; the next task of each way is pinned
+  if ((s.goalVer || 0) < 13) {
+    if (START.slice(0, FIRST).every((g) => s.goalDone.includes(g.id))) for (const g of GOALS) if (!s.goalDone.includes(g.id) && g.check(s)) s.goalDone.push(g.id);
+    s.goalClaim = []; s.pins = TASKS.map((w) => w.goals.find((g) => !s.goalDone.includes(g.id))).filter(Boolean).slice(0, MAX_PINS).map((g) => g.id); s.goalVer = 13;
+  }
+  s.goalClaim = (s.goalClaim || []).filter((id) => GOALS.some((g) => g.id === id)); if (!s.pins) s.pins = [];
   s.goal = s.goalDone.length;
   // v0.2 -> v0.3: containers become real objects; old ones wait in front of the shop
   if (!s.conts.length) {
@@ -765,7 +771,7 @@ export class Game {
     if (before < NIGHT.to && s.minute >= NIGHT.to && s.night) this.emit({ type: 'nightEnd', job: endNight(s) });
     if (before < OPEN_TO - 60 && s.minute >= OPEN_TO - 60) this.emit({ type: 'closingSoon' }); // one in-game hour before the shop shuts
     if (s.minute >= DAY_MINUTES) { s.minute -= DAY_MINUTES; s.day++; bayNight(s); this.dayEnd(); this.emit({ type: 'newDay', day: s.day }); }
-    hourTick(s); this.clock = (this.clock || 0) + dt; runTick(s, dt, (e) => this.emit(e));
+    hourTick(s); this.clock = (this.clock || 0) + dt; this.goalCheck(true); runTick(s, dt, (e) => this.emit(e));
     if (this.orderT === undefined || (this.orderT -= dt) <= 0) { this.orderT = 5; this.orderTick(); const b = bigTick(s); if (b) this.emit({ type: 'big', what: b }); }
     this.digCooldown = Math.max(0, this.digCooldown - dt);
   }
@@ -1112,6 +1118,8 @@ export class Game {
         this.emit({ type: 'unplaced', p, index: cmd.index, auto: !!cmd.auto, quiet: !!cmd.quiet, falls, money, item: back });
         return { ok: true, heaps: heaps.map((h) => h.id), money };
       }
+      case 'claimGoal': return this.claim(cmd.id);
+      case 'pinGoal': return this.pin(cmd.id);
       case 'buyCoal': {
         // a sack of coal from the shop (0.5.320): into the wheelbarrow you push, into your hands, or it waits in front of the shop
         if (!this.isOpen()) return this.fail('closed');
@@ -1451,18 +1459,34 @@ export class Game {
     }
     return n;
   }
-  // the goals that are open now (0.5.339): one while you learn the first steps, then one of each way. [{ g, way, i, of }]
-  goals() {
-    const done = new Set(this.s.goalDone), i = START.findIndex((g) => !done.has(g.id)); if (i >= 0) return [{ g: START[i], way: null, i, of: START.length }];
-    return WAYS.map((way) => { const k = way.goals.findIndex((g) => !done.has(g.id)); return k < 0 ? null : { g: way.goals[k], way, i: k, of: way.goals.length }; }).filter(Boolean);
-  }
-  goalCheck() {
+  // tasks (0.5.352): the five first ones together, then every other one in any order. Fulfilled = goalDone; its reward waits in goalClaim until it is collected in the tablet
+  startTasks() { const done = new Set(this.s.goalDone); return START.slice(0, FIRST).filter((g) => !done.has(g.id)); }
+  openTasks() { const first = this.startTasks(), done = new Set(this.s.goalDone); return first.length ? first : TASKS.flatMap((w) => w.goals).filter((g) => !done.has(g.id)); }
+  pinned() { const first = this.startTasks(), done = new Set(this.s.goalDone); return first.length ? first.map((g) => g.id) : (this.s.pins || []).filter((id) => !done.has(id)); }
+  // the tasks in the box on the left: [{ g, way }]
+  goals() { return this.pinned().map((id) => ({ g: GOALS.find((q) => q.id === id), way: TASKS.find((w) => w.goals.some((q) => q.id === id)) || null })); }
+  goalCheck(lazy = false) {
     const s = this.s; if (!s.goalDone) s.goalDone = [];
+    if (lazy) { if (Math.abs((this.clock || 0) - (this.goalT || 0)) < 0.5) return; this.goalT = this.clock || 0; }
     for (let n = 0; n < GOALS.length; n++) {
-      const q = this.goals().find((e) => e.g.check(s)); if (!q) return;
-      s.goalDone.push(q.g.id); s.goal = s.goalDone.length;
-      if (q.g.reward) s.money = Math.round((s.money + q.g.reward) * 100) / 100;
-      this.emit({ type: 'goal', goal: q.g, way: q.way, open: !q.way && q.i === START.length - 1 });   // open: from now on there are four ways
+      const first = this.startTasks().length > 0, g = this.openTasks().find((q) => q.check(s)); if (!g) return;
+      const way = first ? null : TASKS.find((w) => w.goals.includes(g)), at = (s.pins || []).indexOf(g.id);
+      s.goalDone.push(g.id); s.goal = s.goalDone.length; if (g.reward) s.goalClaim.push(g.id);
+      if (at >= 0) { const next = way.goals.find((q) => !s.goalDone.includes(q.id) && !s.pins.includes(q.id)); s.pins.splice(at, 1, ...(next ? [next.id] : [])); }   // its place goes to the next one of the same group
+      const open = first && !this.startTasks().length; if (open) s.pins = ['skill1', 'bucket2', 'sold200'].filter((id) => !s.goalDone.includes(id));
+      this.emit({ type: 'goal', goal: g, way, open });   // open: from now on there is the whole list
     }
+  }
+  // collect one reward, or all of them
+  claim(id) {
+    const s = this.s, L = id ? s.goalClaim.filter((q) => q === id) : [...s.goalClaim]; if (!L.length) return this.fail('invalid');
+    const money = L.reduce((a, q) => a + ((GOALS.find((g) => g.id === q) || {}).reward || 0), 0);
+    s.goalClaim = s.goalClaim.filter((q) => !L.includes(q)); s.money = Math.round((s.money + money) * 100) / 100;
+    this.emit({ type: 'claimed', ids: L, money }); return { ok: true, money, n: L.length };
+  }
+  pin(id) {
+    const s = this.s, L = this.pinned(); if (this.startTasks().length || !this.openTasks().some((g) => g.id === id)) return this.fail('invalid');
+    if (L.includes(id)) s.pins = L.filter((q) => q !== id); else if (L.length >= MAX_PINS) return this.fail('pinFull'); else s.pins = [...L, id];
+    return { ok: true, on: s.pins.includes(id) };
   }
 }

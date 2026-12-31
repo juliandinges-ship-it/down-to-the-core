@@ -43,6 +43,6 @@ check(barYield('eisenerz') === 0.8, 'die tiefen Erze unverändert 80 %');
   const alt = ['dig2', 'sell1', 'upgrade1', 'skill1', 'bucket2', 'trowel', 'sold200', 'sold500', 'barrow', 'build1', 'belt', 'belt1000', 'pick', 'lift', 'depth35', 'depth80', 'pickplus', 'power', 'hopper', 'hammer', 'motor', 'depth150', 'srad', 'winch', 'pump', 'depth250', 'furnace', 'crusher'];
   const V6 = (id) => { const o = newState(2); o.goalVer = 6; o.goal = alt.indexOf(id); o.money = 5; normalizeState(o); return o; };
   check(openGoals(V6('dig2')) === 'dig2' && openGoals(V6('sold200')) === 'sold200' && openGoals(V6('depth35')) === 'cart,hopper,power,depth35', 'Spielstand aus 0.5.277: selbes Ziel, mit Band aber ohne Strom erst der Generator');
-  const o = V6('winch'); check(openGoals(o).endsWith(',winch') && o.money === 5 && o.goalVer === 12, 'weit gekommen: kein Rücksprung, kein geschenktes Geld (' + openGoals(o) + ')');
+  const o = V6('winch'); check(openGoals(o).endsWith(',winch') && o.money === 5 && o.goalVer === 13, 'weit gekommen: kein Rücksprung, kein geschenktes Geld (' + openGoals(o) + ')');
   check(openGoals(V6('crusher')) === 'cart,climb,mast,tbm', 'Ofen schon gebaut: auf dem Weg Förderband fehlt nur das Steilband davor'); }
 done();

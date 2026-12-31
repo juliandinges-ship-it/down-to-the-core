@@ -11,12 +11,12 @@ const len = (x) => x.replace(/\{k:\w+\}/g, 'E').length;
 check(GOALS.every((g) => g.text.de && g.text.en && g.reward >= 0 && len(g.text.de) <= 90 && len(g.text.en) <= 90), 'alle Texte deutsch und englisch, höchstens 90 Zeichen');
 const r = GOALS.slice(START.length, -1).filter((g) => g.id !== 'core').map((g) => g.reward); check(G('depth35').reward >= 400 && G('depth1000').reward > G('depth450').reward && r.every((v) => v >= 150), 'nach dem Band spürbare Belohnungen');
 check(TIPS.some((x) => x.id === 'erstesband'), 'Anleitung zum ersten Band steht im Handbuch');
-const s0 = newState(1); check(s0.goalVer === 12 && s0.goalDone.length === 0, 'neuer Spielstand: Zielversion 12, nichts erledigt');
+const s0 = newState(1); check(s0.goalVer === 13 && s0.goalDone.length === 0, 'neuer Spielstand: Zielversion 13, nichts erledigt');
 check(GOALS.every((g) => g.check(s0) === false), 'auf einem leeren Spielstand ist jedes Ziel offen');
 
 // Spielverlauf bis zum Band
 const s = newState(1), g = new Game(s, { insideProperty: () => true, materialAt: () => 'erde', dig: () => true, depthAt: () => 0.3 });
-const ev = []; g.on((e) => { if (e.type === 'goal') ev.push(e.goal.id); }); s.minute = 10 * 60;
+const ev = []; g.on((e) => { if (e.type === 'goal') { ev.push(e.goal.id); g.claim(e.goal.id); } }); // (whoever collects at once has the money as before) s.minute = 10 * 60;
 const hit = () => { g.digCooldown = 0; s.stamina = 100; g.dispatch({ type: 'dig', x: 0, y: -1, z: 0 }); g.goalCheck(); };
 const act = (cmd) => { const q = g.dispatch(cmd); g.goalCheck(); return q; };
 hit(); check(s.goal === 0 && s.money === 0, 'ein Schlag reicht noch nicht');
@@ -41,12 +41,12 @@ check(G('sole').check({ shafts: [{ soles: [40] }] }) && !G('sole').check({ shaft
 // alte Spielstände (Version 2, Reihenfolge bis 0.5.248): nichts doppelt bezahlt, kein Rücksprung an den Anfang
 const load = (goal, f) => { const o = newState(2); o.goalVer = 2; o.goal = goal; o.goalDone = []; o.money = 123; delete o.stats.beltKg; f(o); normalizeState(o); new Game(o, { insideProperty: () => true, materialAt: () => 'erde', dig: () => true, depthAt: () => 1 }).goalCheck(); return o; };
 const a = load(8, (o) => { o.tools = ['haende', 'spaten', 'spitzhacke']; o.stats.maxDepth = 40; o.stats.soldKg = 4000; o.stats.pitKg = 3500; o.stats.beltPit = 1; o.placed.push({ t: 'band', x: 1, y: 0, z: 0, len: 14 }); });
-check(openGoals(a) === 'cart,hopper,power,lift' && a.money === 123 && a.goalVer === 12, 'Spielstand mit Band: weiter beim ersten neuen offenen Ziel, ohne Nachzahlung (' + openGoals(a) + ')');
+check(openGoals(a) === 'cart,hopper,power,lift' && a.money === 123 && a.goalVer === 13, 'Spielstand mit Band: weiter beim ersten neuen offenen Ziel, ohne Nachzahlung (' + openGoals(a) + ')');
 const b = load(8, (o) => { o.tools = ['haende', 'spitzhacke']; o.stats.maxDepth = 40; }); // Band wieder abgebaut
 check(b.goalDone.includes('belt') && b.goalDone.includes('skill1') && openGoals(b).split(',')[2] === 'power' && b.money === 123, 'Band wieder abgebaut: es zählt trotzdem');
 const c = load(3, (o) => { o.tools = ['haende', 'kinderschaufel']; o.stats.soldKg = 60; o.stats.hits = 9; o.conts.push({ uid: 9, id: 'eimer_klein', where: 'hand', load: {} }); });
 check(openGoals(c) === 'stones' && c.money === 123, 'wer bei „5 m tief“ stand, ist jetzt bei den Steinen');
 const d = load(15, (o) => { o.stats.maxDepth = 2900; o.shafts = [{ soles: [40] }]; o.stats.soldKg = 1e6; }); check(!d.goalDone.includes('core') && d.goalDone.includes('tbm') && d.goalDone.includes('sole') && d.money === 123, 'später Spielstand: Erreichtes ist abgehakt');
 const copy = JSON.parse(JSON.stringify(a)); normalizeState(copy); check(copy.goal === a.goal && copy.goalDone.length === a.goalDone.length, 'Speichern und Laden behält den Fortschritt');
-const v1 = newState(3); v1.goalVer = undefined; delete v1.goalDone; v1.goal = 9; v1.stats.soldKg = 5; normalizeState(v1); check(v1.goalVer === 12 && v1.goalDone.includes('sell1'), 'sehr alte Spielstände werden auch umgestellt');
+const v1 = newState(3); v1.goalVer = undefined; delete v1.goalDone; v1.goal = 9; v1.stats.soldKg = 5; normalizeState(v1); check(v1.goalVer === 13 && v1.goalDone.includes('sell1'), 'sehr alte Spielstände werden auch umgestellt');
 done();

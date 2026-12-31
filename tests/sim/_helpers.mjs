@@ -4,9 +4,9 @@ const stub = () => new Proxy(function () {}, { get: (t, k) => (k === 'copyToArra
 globalThis.BABYLON = stub();
 // belts need power since 0.5.318; tests about other things run them without a grid (paket318 switches this off again)
 const { BeltMotors } = await import('../../src/game/bandmotor.js'); BeltMotors.free = true;
-// ids of the goals that are open in a state (0.5.339: one, or one of each way)
-const { Game } = await import('../../src/game/game.js');
-export const openGoals = (s) => new Game(s, { insideProperty: () => true }).goals().map((q) => q.g.id).join();
+// the next task of each group that is not done yet (0.5.352: the order is free, this only shows how far an old save has come)
+const { START, WAYS } = await import('../../src/data/catalog.js');
+export const openGoals = (s) => { const d = new Set(s.goalDone), a = START.find((g) => !d.has(g.id)); return a ? a.id : WAYS.map((w) => w.goals.find((g) => !d.has(g.id))).filter(Boolean).map((g) => g.id).join(); };
 let fails = 0, passes = 0;
 export function check(cond, msg) {
   if (cond) { passes++; console.log('  ✓', msg); } else { fails++; process.exitCode = 1; console.log('  ✗ FEHLER:', msg); }

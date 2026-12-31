@@ -27,6 +27,13 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.352 – Aufgaben im Tablet
+- **Fünf Start-Aufgaben gleichzeitig:** graben, verkaufen, Eimer kaufen, 2 kg Steine sammeln, Kinderschaufel kaufen. Die Reihenfolge ist frei.
+- **Danach öffnet sich die ganze Liste:** 46 Aufgaben in fünf Gruppen (Anfang, Schiene, Förderband, Strom, Tiefe), ebenfalls in freier Reihenfolge. Vorher war je Weg immer nur die nächste offen.
+- **Anpinnen:** Bis zu fünf Aufgaben stehen links im Bild. Ist eine geschafft, rückt die nächste aus derselben Gruppe nach.
+- **Belohnungen abholen:** Das Geld kommt nicht mehr von selbst, du holst es in der App „Aufgaben“ ab, einzeln oder alle zusammen. Eine rote Zahl an der App, das Widget und ein Hinweis links zeigen, was wartet.
+- **Alte Spielstände:** Was schon erfüllt ist, zählt als geschafft, ohne Nachzahlung.
+
 ### 0.5.350 – Das Tablet
 - **Tab öffnet ein Tablet** mit Homescreen: acht Apps, vier Widgets (Produktivität, Einnahmen, Nächste Aufgaben, Hier liegt noch Geld) und an der Seite der Aufzug. Er zeigt deine Tiefe, deinen Rekord und die nächsten Schichten. Widgets und Aufzug lassen sich anklicken.
 - **App „Bauen“ ersetzt das alte Baumenü:** sieben Gruppen, 39 Teile mit Bildern aus den echten Modellen, Preis, Beschreibung und „Aufstellen“. Die Taste B entfällt. Beim Bauen führt Tab zurück zu den Teilen, Rechtsklick beendet.

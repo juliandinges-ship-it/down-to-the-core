@@ -2,7 +2,7 @@ import { check, done, openGoals } from './_helpers.mjs';
 import { Game, newState, normalizeState } from '../../src/game/game.js';
 import { GOALS } from '../../src/data/catalog.js';
 const s=newState(1); const g=new Game(s,{ insideProperty:()=>true, materialAt:()=> 'erde', dig:()=>true, depthAt:()=>0.3 });
-const ev=[]; g.on(e=>{ if(e.type==='goal') ev.push(e.goal.id); });
+const ev=[]; g.on(e=>{ if(e.type==='goal') { ev.push(e.goal.id); g.claim(e.goal.id); } });
 s.minute=10*60;
 for(let i=0;i<20;i++){ g.digCooldown=0; s.stamina=100; g.dispatch({type:'dig',x:0,y:-3,z:0}); }
 console.log('after digs goal', s.goal, GOALS[s.goal].id, 'events', ev, 'money', s.money, 'maxDepth', s.stats.maxDepth);

@@ -43,7 +43,7 @@ const syncProperty = () => setPropertyLevel(['grund3', 'grund2', 'grund1'].reduc
 const HANDMAX = +E.HANDMAX || 35;                                    // so tief gräbt der Bot von Hand (ohne Aufzug/Becherwerk)
 const HX = +E.HX || 12, HZ = E.HZ !== undefined ? +E.HZ : 12;   // Trichter-Position (Standard: hintere Ecke; HZ=-12 nahe der Annahme)
 const PIT = game.pit, P = () => game.s.placed;
-const events = {}; game.on((e) => { events[e.type] = (events[e.type] || 0) + 1; });
+const events = {}; game.on((e) => { if (e.type === 'goal' && e.goal.reward) game.claim(e.goal.id); /* the player collects at once */ events[e.type] = (events[e.type] || 0) + 1; });
 const failReasons = {}; const D = (cmd) => { const r = game.dispatch(cmd); if (r && r.ok === false) { const k = cmd.type + ':' + (r.reason || '?'); failReasons[k] = (failReasons[k] || 0) + 1; } return r; };
 const log = (...a) => console.log(...a);
 

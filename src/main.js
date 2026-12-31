@@ -508,7 +508,8 @@ async function buildGame(state) {
     if (ev.type === 'ach') { ui.toast(`🏆 ${t('achDone')}: ${ev.ach.name[settings.lang === 'en' ? 'en' : 'de']}${ev.ach.money ? ' · +' + eur(ev.ach.money) : ''}${ev.ach.shards ? ' · +' + ev.ach.shards + ' ' + t('shards') : ''}`, 'good'); sfx.achievement(); }
     if (ev.type === 'goal' && ev.goal.id === 'power') wantTip('erstesband');
     if (ev.type === 'goal' && ev.open) wantTip('wege');
-    if (ev.type === 'goal') { ui.toast(`✓ ${t('goalDone')}${ev.way ? ` (${tn(ev.way.name)})` : ''}${ev.goal.reward ? ' · +' + eur(ev.goal.reward) : ''}`, 'good'); sfx.coins(); }
+    if (ev.type === 'goal') { ui.toast(`✓ ${tn(ev.goal.n)}${ev.goal.reward ? ` · ${eur(ev.goal.reward)} ${t('goalFetch')} (${input.key('inventory')})` : ''}`, 'good', 4500); sfx.click(); }
+    if (ev.type === 'claimed') { ui.toast(`${t('reward')}: +${eur(ev.money)}`, 'good'); sfx.coins(); }
   });
   const builder = new Builder(scene, grid, game, colliders); builder.sunOn = () => sun.shadowEnabled !== false;
   builder.onTrackChange = () => nature.grassDirty && nature.grassDirty(); // no grass through new ballast, grass back after removing track
@@ -737,7 +738,7 @@ async function buildGame(state) {
   };
   const openTablet = (page = 'home', part = null) => {
     input.unlock();
-    ui.openTablet(game, { data: tabletData, goals: () => goalRows(true), act, key: input.key('inventory'), depth: () => grid.heightAt(ctrl.x, ctrl.z) - ctrl.y, map: () => openMap(() => openTablet()), book: () => openHandbook(() => openTablet()), onClose: relockAfterClose,
+    ui.openTablet(game, { data: tabletData, goals: goalRows, task: (g) => taskRow({ g }), act, key: input.key('inventory'), depth: () => grid.heightAt(ctrl.x, ctrl.z) - ctrl.y, map: () => openMap(() => openTablet()), book: () => openHandbook(() => openTablet()), onClose: relockAfterClose,
       pick: (id) => {
         if (!builder.active && busyHands()) { ui.toast(t('buildBusy'), 'bad'); sfx.error(); return; }   // building only with free hands
         ui.close(); builder.select(id); builder.moveOnly = false; if (!builder.active) builder.toggle(true); sfx.click();
@@ -841,10 +842,11 @@ async function buildGame(state) {
   };
   // how far the current goal is: “320 von 500 kg” (0.5.315)
   // the open goals as rows for the box on the left and the tablet (all = also with the short name)
-  const goalRows = (all = false) => game.goals().map(({ g, way, i, of }) => {
-    const no = g.needs && g.needs(state), num = (v) => v.toLocaleString(isDe() ? 'de-DE' : 'en-US'), pay = g.reward ? ` · ${way ? '+' : t('reward') + ' '}${num(g.reward)} €` : '';
-    return { head: `${way ? tn(way.name) : t('goal')} ${i + 1}/${of}${pay}`, text: tn(g.text), note: no ? tn(no) : '', prog: g.prog && !no ? goalProg(g.prog(state)) : null, ...(all ? { short: g.n ? tn(g.n) : tn(g.text) } : {}) };
-  });
+  const taskRow = ({ g, way }) => {
+    const no = g.needs && g.needs(state), num = (v) => v.toLocaleString(isDe() ? 'de-DE' : 'en-US');
+    return { id: g.id, name: tn(g.n), way: way ? tn(way.name) : '', pay: g.reward ? `${num(g.reward)} €` : '', head: `${tn(g.n)}${g.reward ? ` · ${num(g.reward)} €` : ''}`, text: tn(g.text), note: no ? tn(no) : '', prog: g.prog && !no ? goalProg(g.prog(state)) : null };
+  };
+  const goalRows = () => game.goals().map(taskRow);
   const goalProg = ([have, need, unit]) => { const de = isDe(), v = Math.min(need, Math.max(0, have)), f = (x) => (unit === 'm' && need < 100 ? Math.floor(x * 10) / 10 : Math.floor(x)).toLocaleString(de ? 'de-DE' : 'en-US'); return { text: `${f(v)} ${de ? 'von' : 'of'} ${f(need)} ${unit}`, part: v / need }; };
   // the shop closes at midnight: say so an hour before (75 s) and when it is shut, and how to skip the night
   let noted = '';
@@ -1678,7 +1680,7 @@ async function buildGame(state) {
       { const off = logi.motors.lines.filter((l) => l.why === 'noPower' && l.kw > 0).length; ui.stopLines([...stopWatch.active(state.placed).map(stopText), ...(off ? [`⚠ ${off > 1 ? off + ' × ' : ''}${t('beltStopped')}`] : [])]); }
       ui.updateHUD({ digKg: game.digKg(tool) * (tool.sucks ? LOOSE.scoopKg : 1), name: s.name, money: s.money, minute: s.minute, day: s.day, depth, region: tn(regionAt(depth).name) + (lastHz && lastHz.inWater > 0 ? ` · ${t('water')}` : '') + (lastHz && lastHz.gasZone ? ` · ${t('air')} ${Math.round(lastHz.air * 100)} %` : '') + (lastHz && lastHz.hotZone ? ` · ${Math.round(lastHz.temp)} °C` : ''), tool, container: cont, carried, capacity: tgCap, stamina: s.stamina, maxStamina: game.maxStamina(), health: s.health, slots: s.slots.map((_, i) => slotView(s, i)), maxDepth: s.stats.maxDepth || 0 });
       { const N = s.night && s.night.done < s.night.kg ? [{ night: true, head: `🌙 ${t('nightJob')} · ${t('until6')}`, text: nightText(s.night), prog: goalProg([s.night.done, s.night.kg, 'kg']) }] : [];
-        const L = settings.tutorial ? goalRows() : []; ui.tutorial(!settings.tutorial ? (N.length ? N : null) : N.concat(L.length ? L : [{ head: '', text: t('goalsAllDone') }]));
+        const L = settings.tutorial ? goalRows() : []; ui.tutorial(!settings.tutorial ? (N.length ? N : null) : N.concat(state.goalClaim.length ? [{ gift: true, head: `${state.goalClaim.length} ${t(state.goalClaim.length > 1 ? 'giftsWait' : 'giftWaits')}`, text: `${t('giftHow')} (${input.key('inventory')})` }] : [], L.length ? L : [{ head: '', text: t(game.openTasks().length ? 'pinHint' : 'goalsAllDone') }]));
         shopNote(); }
     }
     if (B.halle) B.halle.update(dt, game, ctrl.x, ctrl.z, settings.lang);
