@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.350 – Das Tablet
+- **Tab öffnet ein Tablet** mit Homescreen: acht Apps, vier Widgets (Produktivität, Einnahmen, Nächste Aufgaben, Hier liegt noch Geld) und an der Seite der Aufzug. Er zeigt deine Tiefe, deinen Rekord und die nächsten Schichten. Widgets und Aufzug lassen sich anklicken.
+- **App „Bauen“ ersetzt das alte Baumenü:** sieben Gruppen, 39 Teile mit Bildern aus den echten Modellen, Preis, Beschreibung und „Aufstellen“. Die Taste B entfällt. Beim Bauen führt Tab zurück zu den Teilen, Rechtsklick beendet.
+- **Betriebsübersicht aufgeteilt** auf die Apps Aufgaben, Betrieb, Aufträge und Strom.
+- **Neu im Betrieb:** Einnahmenkurve der letzten 24 Spielstunden, kg je Stunde (automatisch und von Hand) und die Liste, wo noch Unverkauftes liegt.
+
 ### 0.5.349 – Abbaumenge wird richtig angezeigt
 - **Anzeige unten:** Die kg pro Schlag enthalten jetzt deine Kraft, die Verbesserungen des Werkzeugs und deine Neustart-Boni. Vorher stand dort immer der Grundwert.
 - **Laden:** Karte und Steckbrief eines Werkzeugs rechnen ebenso, auch Schläge und Abbau pro Minute mit deinem Grabtempo.

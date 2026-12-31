@@ -25,37 +25,34 @@ async def main():
             await pg.keyboard.press(k); await pg.wait_for_timeout(wait)
         T = lambda: pg.evaluate("() => [...document.querySelectorAll('.toast')].map(e=>e.innerText).slice(-1)[0] || ''")
         st = "window.__dttc.state"; B = "window.__dttc.builder"
-        # 1) empty storage: build mode still opens and explains
-        await pg.evaluate(f"() => {{ const it = {st}.items; for (const k in it) it[k] = 0; {st}.known = {{}}; }}")
-        await key('b'); out['1_leer'] = await pg.evaluate(f"() => ({{ aktiv: {B}.active, leiste: document.getElementById('buildbar').innerText.slice(0,90) }})")
-        await key('b')
-        # 2) with pieces: groups, number keys, wheel
-        await pg.evaluate(f"() => {{ Object.assign({st}.items, {{ trichter: 2, band: 3, generator: 1, leiter: 2 }}); {st}.money = 5000; }}")
-        await key('b'); out['2_auf'] = await pg.evaluate(f"() => ({{ aktiv: {B}.active, gruppen: {B}.groups().map(g => g.id).join(','), wahl: {B}.selected().id }})")
-        await key('1'); a = await pg.evaluate(f"() => {B}.selected().id")
-        await key('2'); b2 = await pg.evaluate(f"() => {B}.selected().id")
-        await key('2'); c = await pg.evaluate(f"() => {B}.selected().id")
-        await pg.mouse.wheel(0, 100); await pg.wait_for_timeout(200); d = await pg.evaluate(f"() => {B}.selected().id")
-        out['2_tasten'] = [a, b2, c, d]
-        await key('b'); out['2_zu'] = await pg.evaluate(f"() => {B}.active")
-        # 3) belts used up: still in the bar (known), build mode opens
-        await pg.evaluate(f"() => {{ {st}.items.band = 0; {st}.items.trichter = 0; {st}.items.generator = 0; {st}.items.leiter = 0; }}")
-        await key('b'); out['3_band_bekannt'] = await pg.evaluate(f"() => ({{ aktiv: {B}.active, sichtbar: {B}.visible().map(x => x.id).join(',') }})")
-        await key('b')
+        # 1) 0.5.350: B does nothing any more, Tab opens the tablet on its home screen and closes it again
+        await key('b'); out['1_b_tot'] = await pg.evaluate(f"() => !{B}.active && !window.__dttc.ui.isOpen()")
+        await key('Tab', 400); out['1_home'] = await pg.evaluate("() => [document.querySelectorAll('.tb .ap').length, document.querySelectorAll('.tb .wi').length, !!document.querySelector('.tb .lift')]")
+        await key('Tab', 400); out['1_zu'] = await pg.evaluate("() => !window.__dttc.ui.isOpen()")
+        # 2) choose a part, the wheel browses, Tab goes back to the parts, right click ends building
+        await pg.evaluate(f"() => {{ {st}.money = 5000; window.__dttc.tablet('bauen'); document.querySelector('.tb [data-k=foerderung]').click(); document.querySelector('.tb [data-w=trichter]').click(); document.querySelector('.tb [data-b]').click(); }}"); await pg.wait_for_timeout(300)
+        out['2_auf'] = await pg.evaluate(f"() => [{B}.active, {B}.selId]")
+        await pg.mouse.wheel(0, 100); await pg.wait_for_timeout(200); out['2_rad'] = await pg.evaluate(f"() => {B}.selId")
+        await key('Tab', 400); out['2_tab'] = await pg.evaluate("() => (document.querySelector('.tb [data-w][aria-pressed=true]') || {dataset:{}}).dataset.w")
+        await key('Tab', 400); await pg.mouse.click(300, 300, button='right'); await pg.wait_for_timeout(250); out['2_zu'] = await pg.evaluate(f"() => {B}.active")
+        # 3) hands full: no building
+        await pg.evaluate(f"() => {{ const d = window.__dttc, u = {st}.nextUid++; {st}.conts.push({{ uid: u, id: 'eimer_klein', where: 'hand', load: {{}} }}); {st}.held = u; d.tablet('bauen', 'trichter'); document.querySelector('.tb [data-b]').click(); }}"); await pg.wait_for_timeout(200)
+        out['3_voll'] = await pg.evaluate(f"() => {{ const r = [{B}.active, window.__dttc.ui.isOpen()]; {st}.held = null; window.__dttc.ui.close(); return r; }}"); await pg.wait_for_timeout(300)
+        assert out['1_b_tot'] and out['1_home'] == [8, 4, True] and out['1_zu'] and out['2_auf'] == [True, 'trichter'] and out['2_rad'] == out['2_tab'] != 'trichter' and out['2_zu'] is False and out['3_voll'] == [False, True], out
         # 4) every game event once (orders, finds …) – handlers must not crash
         out['4_events'] = await pg.evaluate('''() => { const d = window.__dttc, g = d.game, p = g.player, h0 = d.state.health;
           for (const ev of [{ type: 'orders', n: 2 },
             { type: 'orderDone', order: { mat: 'kupfererz', reward: 100 } }, { type: 'coupled' }, { type: 'found', mat: 'kupfererz' }, { type: 'dumped', kg: 5 }, { type: 'tbm', on: false, core: true }, { type: 'perk', id: 'kapital' }]) g.emit(ev);
           return { gesundheitVorher: h0, nachher: d.state.health }; }''')
         await pg.wait_for_timeout(300)
-        # 5) change a key binding in the menu: build mode on N; N was free; then put build on X (pick up) → swapped
+        # 5) change a key binding in the menu: tablet on N; N was free; then put it on X (pick up) → swapped
         await pg.evaluate("() => { localStorage.removeItem('dttc_keys'); window.__dttc.input.resetBindings(); window.__dttc.openMenu(); }")
         await pg.wait_for_timeout(200)
-        clickKey = "() => [...document.querySelectorAll('.kbrow')].find(r => r.firstChild.textContent === 'Baumodus').querySelector('button').click()"
+        clickKey = "() => [...document.querySelectorAll('.kbrow')].find(r => r.firstChild.textContent === 'Tablet').querySelector('button').click()"
         await pg.evaluate(clickKey); await pg.keyboard.press('n'); await pg.wait_for_timeout(150)
-        lbl = await pg.evaluate("() => [...document.querySelectorAll('.kbrow')].find(r => r.firstChild.textContent === 'Baumodus').querySelector('button').innerText")
+        lbl = await pg.evaluate("() => [...document.querySelectorAll('.kbrow')].find(r => r.firstChild.textContent === 'Tablet').querySelector('button').innerText")
         await pg.evaluate(clickKey); await pg.keyboard.press('x'); await pg.wait_for_timeout(150)
-        out['5_tasten'] = await pg.evaluate("() => ({ bau: window.__dttc.input.bind.build, aufheben: window.__dttc.input.bind.pickup, gespeichert: JSON.parse(localStorage.getItem('dttc_keys')).build, steuerung: document.querySelector('.panel.menu .controls').innerText.slice(0, 60) })")
+        out['5_tasten'] = await pg.evaluate("() => ({ tablet: window.__dttc.input.bind.inventory, aufheben: window.__dttc.input.bind.pickup, gespeichert: JSON.parse(localStorage.getItem('dttc_keys')).inventory, steuerung: document.querySelector('.panel.menu .controls').innerText.slice(0, 60) })")
         out['5_label_nach_N'] = lbl
         await pg.evaluate("() => { window.__dttc.input.resetBindings(); window.__dttc.ui.close(); }")
         # 6) tips: first one appears after a few seconds, handbook opens with H and lists every tip

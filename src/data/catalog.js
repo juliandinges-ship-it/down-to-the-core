@@ -152,7 +152,7 @@ export const GEAR = [
   { id: 'korb2', requires: null, liftDual: true, name: { de: 'Aufzug: Zweiter Förderkorb', en: 'Lift: second cage' }, desc: { de: 'Jeder Aufzug bekommt einen zweiten Korb: Während einer oben auf das Band entlädt, wird der andere unten beladen – sie fahren im Wechsel (Dauerbetrieb, kein Warten mehr). Nur im Automatikbetrieb, nicht wenn du mitfährst', en: 'Every lift gets a second cage: while one unloads onto the belt at the top, the other is loaded below – they run in turns (continuous, no more waiting). Only in automatic mode, not while you ride along' }, price: 4000 },
 ];
 
-// groups of the build menu (number keys in build mode, catalog tabs)
+// groups of the app "Bauen" in the tablet
 export const BUILD_GROUPS = [
   // seven groups (0.5.348, Julian): before, 18 of the 39 parts sat in one group
   { id: 'foerderung', items: ['band', 'steilband', 'becherwerk', 'trichter', 'teiler', 'zusammen', 'raeumer', 'lager'] },
@@ -276,7 +276,7 @@ export const START = [
 export const WAYS = [
   { id: 'schiene', name: { de: 'Schiene', en: 'Rails' }, goals: [
   { id: 'cart', n: { de: 'Lore', en: 'Mine cart' }, reward: 200, prog: (s) => [trackMetres(s), 8, 'm'], check: (s) => s.placed.some((p) => p.t === 'lore') && trackMetres(s) >= 8,
-    text: { de: 'Öffne mit {k:build} das Baumenü: 8 m Gleis zur Annahme (25 €/m), darauf eine Lore (200 €).', en: 'Open the build menu ({k:build}): 8 m of track to the drop pit (25 €/m) and a cart (200 €).' } },
+    text: { de: 'Bau im Tablet ({k:inventory}) 8 m Gleis zur Annahme (25 €/m), darauf eine Lore (200 €).', en: 'Build with the tablet ({k:inventory}): 8 m of track to the drop pit (25 €/m) and a cart (200 €).' } },
   { id: 'cart1000', n: { de: '1.000 kg mit der Lore', en: '1,000 kg by cart' }, reward: 150, prog: kgOf('cartKg', 1000), check: (s) => (s.stats.cartKg || 0) >= 1000,
     text: { de: 'Verkaufe 1.000 kg mit der Lore. Sie fasst 500 kg auf einmal.', en: 'Sell 1,000 kg with the mine cart. It holds 500 kg at once.' } },
   { id: 'track25', n: { de: '25 m Gleis', en: '25 m of track' }, reward: 200, prog: (s) => [trackMetres(s), 25, 'm'], check: (s) => trackMetres(s) >= 25,

@@ -32,7 +32,7 @@ async def main():
             const r=B.routeClick(); const res=r&&r.many? d.game.dispatch({type:'placeMany',pieces:r.many}) : null; out.push('gebaut:'+JSON.stringify(res));
             st.items.gleis=0; B.update({x:4,y,z:-12,n:[0,1,0],dist:2}, 0, 4, y, -14);
             out.push('gruppen:'+B.groups().map(g=>g.id+'='+g.items.join('/')).join(' '));
-            B.selectGroup(0); out.push('taste1:'+B.selected().id); B.cycle(1); out.push('mausrad:'+B.selected().id);
+            B.cycle(1); out.push('mausrad:'+B.selected().id);
             await_frame=1; return JSON.stringify(out); }''')
         await pg.wait_for_timeout(300)
         await pg.evaluate("() => { const d=window.__dttc, st=d.state; st.items.band=3; st.items.sieb=1; st.items.brecher=1; d.builder.select('band'); }")

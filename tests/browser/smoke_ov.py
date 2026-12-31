@@ -28,7 +28,7 @@ async def main():
         r = await pg.evaluate('''async () => { const d=window.__dttc, st=d.state; st.day=3; st.stats.found={kupfererz:1,kohle:1}; st.stats.earned=5000; d.game.orderT=0; d.game.tick(0.1);
           for(let i=0;i<200;i++) d.grid.dig(3+i*0.03,-1-i*0.15,2,0.9,3);
           st.placed.find(p=>p.t==='generator').fuel=2;
-          d.overview(); const ov=document.querySelector('.panel.overview').innerText.replace(/\\n+/g,' | ').slice(0,700); d.ui.close();
+          let ov=''; for (const a of ['home','betrieb','aufgaben','auftraege','strom']) { d.tablet(a); const x=document.querySelector('.panel.tablet .pg').innerText.replace(/\\n+/g,' | '); if (x.length<20) throw new Error('Seite leer: '+a); ov+=a+': '+x.slice(0,220)+'  '; d.ui.close(); }
           d.map(); const cv=document.querySelector('.mapcv'); const px=cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data; let n=0; for(let i=0;i<px.length;i+=4) if(px[i]>200&&px[i+1]>160&&px[i+2]<130) n++;
           const leg=document.querySelector('.panel.minemap .st').innerText; d.ui.close();
           const buy=(await import('/src/game/tafel.js')).boardData(d.game).orders.length>0;

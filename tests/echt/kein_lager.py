@@ -8,12 +8,12 @@ def check(ok, tx):
 with S() as s:
     s.new(); s.js("() => { const d = window.__dttc, u = d.ui, o = u.toast.bind(u); window.__m = []; u.toast = (m, k, ms) => { __m.push(m); return o(m, k, ms); }; d.state.minute = 720; d.state.money = 3000; }")
     # Baumenü: Katalog, Generator wählen, aufstellen
-    r = s.js("""() => { const d = window.__dttc, S = d.state; d.ctrl.setPos(0, d.grid.heightAt(0, -6) + 0.05, -6); d.camera.yaw = 0; d.camera.pitch = 0.55; T.frame(5); T.tap('KeyB'); T.frame(5); T.tap('Digit4'); T.frame(3); T.tap('KeyE'); T.frame(5);
-      return [d.ui.isOpen(), [...document.querySelectorAll('.shoptabs button')].map((b) => b.textContent).join(' '), document.querySelector('.scard.sel').innerText.replace(/\\n/g, ' | ')]; }""")
-    check(r[0] and 'Upgrades' not in r[1] and 'Bauen' in r[2] and '800' in r[2], f'Katalog: {r}'); s.shot('k_katalog')
-    r = s.js("""() => { const d = window.__dttc, S = d.state; document.querySelector('.scard.sel .buy').click(); T.frame(5); document.querySelector('.clickplay')?.click(); T.frame(20); return [d.ui.isOpen(), d.builder.active, d.builder.selId, d.builder.valid, d.builder.reason, S.money, document.getElementById('buildbar').innerText.replace(/\\n/g, ' | ')]; }""")
+    r = s.js("""() => { const d = window.__dttc, S = d.state; d.ctrl.setPos(0, d.grid.heightAt(0, -6) + 0.05, -6); d.camera.yaw = 0; d.camera.pitch = 0.55; T.frame(5); T.tap('Tab'); T.frame(5); document.querySelector('.tb .ap[data-a=bauen]').click(); const g = [...document.querySelectorAll('.tb .ord h3')].map((b) => b.textContent).join(' '); document.querySelector('.tb [data-k=strom]').click(); T.frame(3);
+      return [d.ui.isOpen(), g, document.querySelector('.tb .de').innerText.replace(/\\n/g, ' | ')]; }""")
+    check(r[0] and 'Bahn' in r[1] and 'Aufstellen' in r[2] and '800' in r[2], f'Katalog: {r}'); s.shot('k_katalog')
+    r = s.js("""() => { const d = window.__dttc, S = d.state; document.querySelector('.tb [data-b]').click(); T.frame(5); document.querySelector('.clickplay')?.click(); T.frame(20); return [d.ui.isOpen(), d.builder.active, d.builder.selId, d.builder.valid, d.builder.reason, S.money, document.getElementById('buildbar').innerText.replace(/\\n/g, ' | ')]; }""")
     check(not r[0] and r[1] and r[2] == 'generator' and r[3] and r[5] == 3000, f'gewählt, noch nichts bezahlt: {r}'); s.shot('k_bauen')
-    r = s.js("""() => { const d = window.__dttc, S = d.state; T.click(); T.frame(5); const a = S.money, n = S.placed.length; T.tap('KeyB'); T.frame(20); const p = T.prompt(); T.tap('KeyX'); T.frame(5); return [a, n, p, S.money, S.placed.length, __m.slice(-3)]; }""")
+    r = s.js("""() => { const d = window.__dttc, S = d.state; T.click(); T.frame(5); const a = S.money, n = S.placed.length; T.tap('KeyQ'); T.frame(20); const p = T.prompt(); T.tap('KeyX'); T.frame(5); return [a, n, p, S.money, S.placed.length, __m.slice(-3)]; }""")
     check(r[0] == 2200 and r[1] == 1 and r[3] in (3000, 3030) and r[4] == 0, f'aufgestellt 800 € weg, abgebaut 800 € zurück: {r}')
     # Laden: Kohlesack
     r = s.js("""async () => { const d = window.__dttc, S = d.state, B = await import(new URL('src/world/buildings.js', location.href).href), L = (await import(new URL('src/world/generator.js', location.href).href)).LAYOUT.shop, w = B.shopWaresWorld(d.grid.heightAt(L.x, L.z)).find((q) => q.kind === 'coal');

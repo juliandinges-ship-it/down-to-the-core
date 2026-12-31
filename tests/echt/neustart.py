@@ -33,7 +33,7 @@ with S() as s:
     # auf Solarmodul zielen: erkannt, aber ohne gelbe Ecken
     r = s.js("""() => { const d = window.__dttc; d.state.held = null; d.ctrl.setPos(0.55, d.grid.heightAt(0.55, -2.6) + 0.05, -2.6); T.frame(3); d.camera.yaw = 0; d.camera.pitch = 0.3; T.frame(30);
       const F = () => BABYLON.EngineStore.LastCreatedScene.meshes.some((m) => m.name === 'hoverFrame'), a = d.builder.hoverIndex, e1 = F(), tx = document.body.innerText.includes('Solarmodul');
-      T.tap('KeyB'); T.frame(10); const bau = d.builder.active, e2 = F(); T.tap('KeyB'); T.frame(5); return [a, e1 || e2, tx, bau]; }""")
+      d.builder.toggle(true); T.frame(10); const bau = d.builder.active, e2 = F(); d.builder.toggle(false); T.frame(5); return [a, e1 || e2, tx, bau]; }""")
     check(r[0] >= 0 and r[2] and not r[1] and r[3], f'Solarmodul anvisiert (auch im Baumodus): Name im Hinweis, keine gelben Ecken ({r})'); s.shot('n_ziel')
     # 0.5.318: der Hinweis zum angeschauten Teil darf in keinem Bild fehlen (flackerte bis 0.5.317)
     r = s.js("""() => { let n = 0, tx = new Set(); for (let i = 0; i < 60; i++) { T.frame(1, 22); if (window.__dttc.builder.hoverIndex >= 0) n++; tx.add(T.prompt()); } return [n, tx.size]; }""")

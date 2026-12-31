@@ -1,4 +1,4 @@
-# 0.5.190: Baumodus -> E öffnet den Katalog beim gewählten Teil, Enter kauft (auch nachts), E schließt, Teil ist danach im Lager
+# 0.5.350: Bauen im Tablet (früher Katalog im Baumodus): Gruppe, Teil, Aufstellen, nachts, zu teuer, gesperrt
 import asyncio, os, json
 from playwright.async_api import async_playwright
 D = os.path.dirname(os.path.abspath(__file__)) + '/'
@@ -24,24 +24,20 @@ async def main():
             await pg.keyboard.press(k); await pg.wait_for_timeout(wait)
         st = "window.__dttc.state"; B = "window.__dttc.builder"
         await pg.evaluate(f"() => {{ const it = {st}.items; for (const k in it) it[k] = 0; {st}.known = {{}}; {st}.items.leiter = 2; {st}.money = 100000; {st}.minute = 180; }}")
-        await key('b'); out['bar_ohne_besitz'] = await pg.evaluate(f"() => document.getElementById('buildbar').innerText.replace(/\\n/g,' | ').slice(0,160)")
-        await key('5'); out['gruppe_strom'] = await pg.evaluate(f"() => {B}.selId")      # Strom-Gruppe: Generator noch nicht gekauft
-        out['bar_strom'] = await pg.evaluate("() => document.getElementById('buildbar').innerText.replace(/\\n/g,' | ').slice(0,200)")
-        await key('e', 400)
-        out['katalog'] = await pg.evaluate("() => ({ offen: window.__dttc.ui.isOpen(), titel: (document.querySelector('.panel h2, .panel .ptitle, .panel header') || {}).innerText, tab: (document.querySelector('.shoptabs button.on') || {}).innerText, sel: (document.querySelector('.scard.sel .nm') || {}).innerText, kopf: (document.querySelector('.shopopen') || {}).innerText })")
+        await key('Tab', 400); await pg.click('.tb .ap[data-a=bauen]'); out['gruppen'] = await pg.evaluate("() => document.querySelectorAll('.tb .ord button').length")
+        await pg.click('.tb [data-k=strom]'); out['teile'] = await pg.evaluate("() => document.querySelectorAll('.tb .te').length"); await pg.click('.tb [data-w=generator]')
         await pg.screenshot(path=D + 'out_katalog.png')
-        g0 = await pg.evaluate(f"() => ({st}.items.generator || 0)")
-        await key('Enter', 300)
-        out['gewaehlt'] = await pg.evaluate(f"() => [{st}.items.generator || 0, {st}.money, {B}.selId, window.__dttc.ui.isOpen()]")
-        await key('e', 400)
-        await key('3', 300); out['tab3'] = await pg.evaluate("() => document.querySelector('.shoptabs button.on').innerText")
-        out['reiter'] = await pg.evaluate("() => document.querySelectorAll('.shoptabs button').length"); await pg.wait_for_timeout(300)
-        await key('e', 300); out['zu'] = await pg.evaluate("() => !window.__dttc.ui.isOpen()")
-        out['baumodus_noch_an'] = await pg.evaluate(f"() => {B}.active")
-        out['bar_nach_kauf'] = await pg.evaluate("() => document.getElementById('buildbar').innerText.replace(/\\n/g,' | ').slice(0,200)")
+        await pg.click('.tb [data-b]'); await pg.wait_for_timeout(400)
+        out['gewaehlt'] = await pg.evaluate(f"() => [{B}.active, {B}.selId, {st}.money, window.__dttc.ui.isOpen()]")
+        out['leiste'] = await pg.evaluate("() => document.getElementById('buildbar').innerText.replace(/\\n/g,' | ')")
+        await key('Tab', 400); out['zurueck'] = await pg.evaluate("() => document.querySelector('.tb [aria-pressed=true]').dataset.w")
+        out['zu_teuer'] = await pg.evaluate(f"() => {{ {st}.money = 10; window.__dttc.ui.refresh(); return [document.querySelector('.tb [data-b]').disabled, document.querySelector('.tb .wy').innerText]; }}")
+        await pg.evaluate(f"() => {{ {st}.stats.maxDepth = 3; {st}.shafts = []; {st}.placed = {st}.placed.filter((p) => p.t !== 'tbm'); }}"); await pg.click('.tb .sback'); await pg.click('.tb [data-k=graben]'); await pg.click('.tb [data-w=tbm]'); out['gesperrt'] = await pg.evaluate("() => [document.querySelector('.tb [data-b]').disabled, document.querySelector('.tb .wy').innerText]")
+        await pg.click('.tb .hb'); out['home'] = await pg.evaluate("() => !!document.querySelector('.tb .dock')"); await pg.click('.tb .ap[data-a=karte]'); out['karte'] = await pg.evaluate("() => !!document.querySelector('.panel.minemap')")
+        await pg.evaluate("() => window.__dttc.ui.close()"); out['karte_zurueck'] = await pg.evaluate("() => !!document.querySelector('.tb .dock')")
         print(json.dumps(out, ensure_ascii=False, indent=1))
-        ok = (out['gruppe_strom'] == 'generator' and out['katalog']['offen'] and 'Katalog' in (out['katalog']['kopf'] or '') and g0 == 0
-              and out['gewaehlt'][0] == 0 and out['gewaehlt'][1] >= 100000 and out['gewaehlt'][2:] == ['generator', False] and out['reiter'] == 7 and '1.060 €' in out['bar_strom'] and out['zu'] and out['baumodus_noch_an'])
+        ok = (out['gruppen'] == 7 and out['teile'] == 8 and out['gewaehlt'][:2] == [True, 'generator'] and out['gewaehlt'][2] >= 100000 and out['gewaehlt'][3] is False and 'Generator' in out['leiste'] and 'Rechtsklick Ende' in out['leiste'] and out['zurueck'] == 'generator' and out['zu_teuer'][0] and 'fehlen' in out['zu_teuer'][1]
+              and out['gesperrt'][0] and '150 m' in out['gesperrt'][1] and out['home'] and out['karte'] and out['karte_zurueck'])
         errs = [l for l in logs if 'PAGEERROR' in l or l.startswith('error')]
         for e in errs[:5]: print('ERR', e[:300])
         print('RESULT', 'OK' if ok and not errs else 'FAIL')

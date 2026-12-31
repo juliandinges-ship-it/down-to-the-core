@@ -8,9 +8,9 @@ import { ACHIEVEMENTS, ACH_SORTED, CATS, TIERS } from '../data/achievements.js';
 import { VERSION } from '../version.js';
 import { wareFacts } from './steckbrief.js';
 import { matList, nightLine } from '../game/tafel.js';
-import { resaleTool, resaleCont, itemPrice, rises, ownedCount, RISE, boreDepth, nextHead, COAL_SACK, afterOk, TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, BUILD_GROUPS, START, WAYS, isUpgradeGear, skillPrice, skillMax, skillLabel, skillDesc, TOOL_UP, toolUpPrice, PERKS, PRESTIGE_DEPTH, REGIONS, CORE_DEPTH, coreProgress } from '../data/catalog.js';
+import { resaleTool, resaleCont, boreDepth, nextHead, COAL_SACK, TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, START, WAYS, isUpgradeGear, skillPrice, skillMax, skillLabel, skillDesc, TOOL_UP, toolUpPrice, PERKS, PRESTIGE_DEPTH, REGIONS, CORE_DEPTH, coreProgress } from '../data/catalog.js';
 import { sradSpec, sradRate, SR, planOf, pitDepth } from '../game/srad.js';
-import { prestigeDraft, buyPerk, tbmUnlocked } from '../game/game.js';
+import { prestigeDraft, buyPerk } from '../game/game.js';
 import { catOf, BORDERS, hms, diffText } from '../game/zeit.js';
 import { CLIENTS } from '../game/gross.js';
 import { MECH } from '../game/mechaniker.js';
@@ -18,6 +18,7 @@ import { WORLDS, worldPlus } from '../data/welten.js';
 import { STAGES, BAR_FROM, nextStage, barsLeft, stageNeeds, borderAt, headLeft, canFix, fixLeft, fixBars, fixRisk, WEAR, NICKEL, nickelIn, nickelLeft, nickelTo } from '../game/ausbau.js';
 import { BINDING_ORDER, PAD_ORDER, PAD_BUTTONS } from '../core/input.js';
 import { UI_SIZES, applyZoom } from './anzeige.js';
+import { openTablet } from './tablet.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
@@ -193,7 +194,12 @@ export class UI {
     if (html === this._icHtml) return; this._icHtml = html; e.classList.toggle('hidden', !html); e.innerHTML = html;
   }
   // 0.5.185: the bar is rewritten only when its text changed (it used to be rebuilt, icons included, every frame)
-  buildbar(html) { const e = $('#buildbar', this.hud); e.classList.toggle('hidden', !html); if (html && html !== this._bbHtml) { e.innerHTML = html; this._bbHtml = html; } else if (!html) this._bbHtml = null; }
+// head = picture, name, price; rest = the lines that change all the time (kept apart: the picture must not be loaded anew and flicker)
+  buildbar(head, rest = '') {
+    const e = $('#buildbar', this.hud); e.classList.toggle('hidden', !head); if (!head) return;
+    if (!e.firstElementChild) e.append(h('div', 'bh'), h('div', 'bl'));
+    if (this._bbHead !== head) { this._bbHead = head; e.firstElementChild.innerHTML = head; } if (this._bbRest !== rest) { this._bbRest = rest; e.lastElementChild.innerHTML = rest; }
+  }
   // the open goals (0.5.339): one box each. list: [{ head, text, prog, note }] or null
   tutorial(list) {
     const e = $('#tutorial', this.hud); e.classList.toggle('hidden', !list || !list.length); const k = list ? JSON.stringify(list.map((q) => [q.head, q.text, q.note, q.prog && q.prog.text])) : ''; if (!k || this.goalKey === k) return; this.goalKey = k;
@@ -282,25 +288,22 @@ export class UI {
   // Shop (0.5.108, after Julian's design): 5 full-width tabs (keys 1–5), sections "Zu kaufen" (card grid with a short
   // effect line, red price when too expensive, selected card shows the full text), "Noch gesperrt" (lock + requirement)
   // and "Im Besitz" (compact chips). Mouse works as before; arrows select, Enter buys, E/Esc close.
-  // mode 'shop' = the computer on the counter of the mining supply (0.5.290: skills, equipment, tool upgrades, selling back; since 0.5.320 also the upgrades of machines; tools and containers are bought from the wall and the tables); mode 'catalog' = parts catalog of the build menu (0.5.190, opened with E in build mode; no opening hours)
-  openShop(game, act, onClose, mode = 'shop', startId = null) {
+  // mode 'shop' = the computer on the counter of the mining supply (0.5.290: skills, equipment, tool upgrades, selling back; since 0.5.320 also the upgrades of machines; tools and containers are bought from the wall and the tables); the parts to build are in the tablet since 0.5.350, see tablet.js
+  openShop(game, act, onClose) {
     const de = getLang() === 'de', L = (a, b) => (de ? a : b);
-    const cat = mode === 'catalog';
-    const s = game.s, TABS = cat ? [...BUILD_GROUPS.map((g) => [g.id, t('grp_' + g.id)])]
-      : [['skills', L('Fähigkeiten', 'Skills')], ['gear', L('Ausrüstung', 'Equipment')], ['maschinen', L('Maschinen', 'Machines')], ['tools', L('Verbessern', 'Upgrade')], ['sell', L('Verkaufen', 'Sell')]];
-    const tk = cat ? '_catTab' : '_shopTab';
+    const s = game.s, TABS = [['skills', L('Fähigkeiten', 'Skills')], ['gear', L('Ausrüstung', 'Equipment')], ['maschinen', L('Maschinen', 'Machines')], ['tools', L('Verbessern', 'Upgrade')], ['sell', L('Verkaufen', 'Sell')]];
+    const tk = '_shopTab';
     this._tabKeys = TABS.map((x) => x[0]);
-    if (cat && startId) { const g = BUILD_GROUPS.find((x) => x.items.includes(startId)); this._catTab = g ? g.id : 'ausbau'; this._shopSel = startId; }
     if (!TABS.some((x) => x[0] === this[tk])) this[tk] = TABS[0][0];
     const num = (v, d = 0) => v.toLocaleString(de ? 'de-DE' : 'en-US', { maximumFractionDigits: d });
     const money0 = (v) => (v >= 100 ? num(Math.round(v)) : num(v, 2)) + ' €';
     const gearName = (id) => { const g = GEAR.find((x) => x.id === id); return g ? tn(g.name) : id; };
     let cards = [], keyH = null;
     const build = (b) => {
-      const tab = this[tk], open = cat || game.isOpen(); this._tabCur = tab;
+      const tab = this[tk], open = game.isOpen(); this._tabCur = tab;
       b.innerHTML = '';
       const head = h('div', 'shophead');
-      head.innerHTML = `${cat ? `<div class="shopopen ok">${L('Katalog · jederzeit', 'Catalog · any time')}</div>` : `<div class="shopopen ${open ? 'ok' : 'bad'}">${open ? t('open') : t('closedNow')}</div>`}<div class="shopwallet"><span>${L('Kontostand', 'Balance')}</span><b>${eur(s.money)}</b></div>`;
+      head.innerHTML = `<div class="shopopen ${open ? 'ok' : 'bad'}">${open ? t('open') : t('closedNow')}</div><div class="shopwallet"><span>${L('Kontostand', 'Balance')}</span><b>${eur(s.money)}</b></div>`;
       b.appendChild(head);
       const tabs = h('div', 'shoptabs');
       TABS.forEach(([k, nm], i) => {
@@ -324,16 +327,6 @@ export class UI {
       } else if (tab === 'sell') {
         for (const it of TOOLS) if (it.id !== 'haende' && s.tools.includes(it.id)) { const n = countTool(s, it.id), out = s.lying.filter((l) => l.id === it.id).length >= n, lv = (s.toolUp && s.toolUp[it.id]) || 0; back.push({ id: it.id, name: tn(it.name) + (n > 1 ? ` (${n}×)` : ''), eff: out ? L('liegt draußen – erst holen', 'lies outside – fetch it first') : lv ? L(`mit ${lv} Verbesserungen`, `with ${lv} upgrades`) : s.chest.includes(it.id) ? L('an der Werkzeugwand', 'on the tool wall') : L('dabei', 'with you'), price: resaleTool(s, it), can: !out, on: () => act({ type: 'sellTool', id: it.id }) }); }
         for (const c of s.conts) { const it = CONTAINERS.find((x) => x.id === c.id); if (!it || it.id === 'haende' || it.sack) continue; const far = c.where === 'world' && !(game.shopNear && game.shopNear(c)), full = game.loadOf(c.load) > 0.01; back.push({ id: it.id, name: tn(it.name), eff: full ? L('erst ausleeren', 'empty it first') : far ? L('steht zu weit weg – vor den Laden bringen', 'too far away – bring it to the shop') : c.where === 'world' ? L('steht vor dem Laden', 'stands in front of the shop') : L('dabei', 'with you'), price: resaleCont(it), can: !far && !full, on: () => act({ type: 'sellCont', uid: c.uid }) }); }
-      } else if (cat) {
-        const grp = BUILD_GROUPS.find((g) => g.id === tab);
-        for (const id of grp ? grp.items : []) {
-          const it = PLACEABLES.find((x) => x.id === id); if (!it || it.hidden) continue;
-          if (it.requires && !s.gear.includes(it.requires)) { locked.push({ id: it.id, name: tn(it.name), req: `${L('Benötigt', 'Requires')}: ${gearName(it.requires)}` }); continue; }
-          if (id === 'tbm' && !tbmUnlocked(s)) { locked.push({ id: it.id, name: tn(it.name), req: `${L('Benötigt', 'Requires')}: ${L('Mine 150 m tief', 'mine 150 m deep')} (${L('jetzt', 'now')} ${num(Math.floor(s.stats.maxDepth || 0))} m)` }); continue; }
-          if (!afterOk(it, s)) { locked.push({ id: it.id, name: tn(it.name), req: `${L('Benötigt', 'Requires')}: ${tn(PLACEABLES.find((x) => x.id === it.after).name)}` }); continue; }
-          const up = rises(it.id), own = up ? ownedCount(s, it.id) : 0, sh = SHOP_SHORT[it.id];
-          buy.push({ id: it.id, name: tn(it.name), eff: sh ? (de ? sh[0] : sh[1]) : '', stock: up ? `${L('Aufgebaut', 'Built')}: ${num(own)}` : '', desc: tn(it.desc) + (up ? `<br>${L(`Jedes weitere Stück kostet ${Math.round(RISE.mul * 100 - 100)} % mehr. Beim Abbauen (X) bekommst du den Preis des letzten Stücks zurück, und der Preis sinkt wieder.`, `Every further one costs ${Math.round(RISE.mul * 100 - 100)} % more. Taking one down (X) pays back the price of the last one and the price drops again.`)}` : ''), price: itemPrice(s, it), unit: it.unit === 'm' ? '/m' : '', go: L('Bauen', 'Build'), needs: it.needs ? Object.keys(it.needs).map((m) => { const miss = game.needsMiss({ [m]: it.needs[m] })[m] || 0; return { m, need: it.needs[m], miss }; }) : null, onGift: it.needs && this.dev ? () => act({ type: 'buyItem', id: it.id, gift: true }) : null, onBuy: () => act({ type: 'pickPart', id: it.id }) });
-        }
       } else if (tab === 'maschinen') {
         for (const g of GEAR) {
           if (!isUpgradeGear(g)) continue;
@@ -361,13 +354,13 @@ export class UI {
       cards = buy;
       if (!buy.find((c) => c.id === this._shopSel)) this._shopSel = (buy.find((c) => c.can) || buy[0] || {}).id || null;
       const sec = (title) => b.appendChild(h('div', 'shopsec', `<span>${title}</span><i></i>`));
-      sec(tab === 'sell' && !cat ? L('Rückkauf zum halben Preis', 'Sold back for half the price') : L('Zu kaufen', 'For sale'));
+      sec(tab === 'sell' ? L('Rückkauf zum halben Preis', 'Sold back for half the price') : L('Zu kaufen', 'For sale'));
       const grid = h('div', 'shopgrid'); b.appendChild(grid);
       for (const c of back) {
         const el = h('div', 'scard back', `<div class="top"><div class="ico">${icon(c.id)}</div><div class="tx"><div class="nm">${c.name}</div><div class="ef">${c.eff}</div></div></div><div class="bot"><span class="pr">+${eur(c.price)}</span></div>`);
         const bt = h('button', 'buy', open ? L('Verkaufen', 'Sell') : L('Geschlossen', 'Closed')); bt.disabled = !open || !c.can; bt.onclick = (e) => { e.stopPropagation(); c.on(); }; $('.bot', el).appendChild(bt); grid.appendChild(el);
       }
-      if (tab === 'sell' && !cat) { if (!back.length) grid.appendChild(h('div', 'shopnone', L('Du hast nichts zum Verkaufen. Rohstoffe verkaufst du nebenan beim Rohstoffankauf.', 'You have nothing to sell. Raw materials are sold next door at the buyer.'))); }
+      if (tab === 'sell') { if (!back.length) grid.appendChild(h('div', 'shopnone', L('Du hast nichts zum Verkaufen. Rohstoffe verkaufst du nebenan beim Rohstoffankauf.', 'You have nothing to sell. Raw materials are sold next door at the buyer.'))); }
       else if (!buy.length) grid.appendChild(h('div', 'shopnone', L('Alles gekauft.', 'Everything bought.')));
       for (const c of buy) {
         const sel = c.id === this._shopSel;
@@ -397,9 +390,8 @@ export class UI {
           ow.appendChild(chip);
         }
       }
-      if (cat) b.appendChild(h('div', 'hint', L('Bezahlt wird erst beim Aufstellen. Abbauen (X) bringt den vollen Preis zurück. Bessere Antriebe, Bandmotoren und Bohrköpfe gibt es am Computer im Laden.', 'You pay when you put a part up. Taking it down (X) pays back the full price. Better drives, belt motors and boring heads are sold at the shop’s computer.')));
       const kb = (k) => `<kbd>${k}</kbd>`;
-      b.appendChild(h('div', 'shopkeys', `<span>${kb(L('Maus', 'Mouse'))}${cat ? L('anklicken &amp; bauen', 'click &amp; build') : L('anklicken &amp; kaufen', 'click &amp; buy')}</span><span>${kb('← → ↑ ↓')}${L('wählen', 'select')}</span><span>${kb('1–' + TABS.length)}${L('Reiter', 'tabs')}</span><span>${kb('Enter')}${cat ? L('bauen', 'build') : L('kaufen', 'buy')}</span><span>${kb('E')}${kb('Esc')}${L('schließen', 'close')}</span>`));
+      b.appendChild(h('div', 'shopkeys', `<span>${kb(L('Maus', 'Mouse'))}${L('anklicken &amp; kaufen', 'click &amp; buy')}</span><span>${kb('← → ↑ ↓')}${L('wählen', 'select')}</span><span>${kb('1–' + TABS.length)}${L('Reiter', 'tabs')}</span><span>${kb('Enter')}${L('kaufen', 'buy')}</span><span>${kb('E')}${kb('Esc')}${L('schließen', 'close')}</span>`));
     };
     keyH = (e) => {
       if (!this.panel || this.panel.kind !== 'shop') return;
@@ -413,7 +405,7 @@ export class UI {
       if ((e.code === 'Enter' || e.code === 'NumpadEnter') && i >= 0) { e.preventDefault(); if (cards[i].can) cards[i].onBuy(); }
     };
     addEventListener('keydown', keyH, true);
-    this.openPanel('shop', cat ? L('Baumenü · Katalog', 'Build menu · catalog') : t('shop'), '', build, () => { removeEventListener('keydown', keyH, true); onClose && onClose(); });
+    this.openPanel('shop', t('shop'), '', build, () => { removeEventListener('keydown', keyH, true); onClose && onClose(); });
   }
 
   // 0.5.290: profile of a good in the shop: all values, next to what you have; Enter or the button buys
@@ -568,29 +560,22 @@ export class UI {
     else d.appendChild(h('p', 'empty', (game.s.stats.maxDepth || 0) < 150 ? (de ? 'Ab 150 m Tiefe wollen große Kunden Barren von dir.' : 'From 150 m depth big customers want bars from you.') : (de ? 'Gerade keine – bald kommen neue.' : 'None right now – new ones soon.')));
     return d;
   }
-  // operations overview (Tab)
-  openOverview(game, data, onClose) {
-    const de = getLang() === 'de';
-    this.openPanel('overview', de ? 'Betriebsübersicht' : 'Operations overview', `${t('day')} ${game.s.day} · ${eur(game.s.money)}`, (b) => {
-      const inc = game.incomeRate(), st = game.s.stats;
-      const nf = (v) => Math.round(v).toLocaleString(de ? 'de-DE' : 'en-US');
-      const sec = (title, html) => { const d = h('div', 'ovsec'); d.innerHTML = `<h3>${title}</h3>${html}`; b.appendChild(d); };
-      sec(de ? 'Einnahmen' : 'Income', `<p><b>${eur(inc.perHour)}</b> ${de ? 'pro Stunde (letzte 10 Minuten)' : 'per hour (last 10 minutes)'} · ${de ? 'davon automatisch' : 'automatic'} ${Math.round(inc.autoShare * 100)} %</p>
-        <p class="st">${de ? 'Insgesamt verdient' : 'Earned in total'} ${eur(st.earned)} · ${de ? 'verkauft' : 'sold'} ${nf(st.soldKg)} kg · ${de ? 'tiefster Punkt' : 'deepest point'} ${nf(st.maxDepth || 0)} m · ${de ? 'Aufträge erfüllt' : 'orders done'} ${st.orders || 0}</p>`);
-      { const done = new Set(game.s.goalDone), first = START.some((g) => !done.has(g.id));
-        sec(de ? 'Deine Wege' : 'Your ways', first ? `<p class="empty">${de ? 'Nach der ersten Schubkarre öffnen sich vier Wege: Schiene, Förderband, Strom und Tiefe.' : 'After your first wheelbarrow four ways open up: rails, belts, power and depth.'}</p>`
-          : WAYS.map((w) => { const k = w.goals.findIndex((g) => !done.has(g.id)), n = w.goals.filter((g) => done.has(g.id)).length; return `<div class="way"><b>${tn(w.name)}</b> <span class="lvl">${n} / ${w.goals.length}</span><div class="steps">${w.goals.map((g, i) => `<span class="${done.has(g.id) ? 'ok' : i === k ? 'now' : ''}">${done.has(g.id) ? '✓ ' : i === k ? '▶ ' : ''}${tn(g.n)}</span>`).join('')}</div></div>`; }).join('')); }
-      b.appendChild(this.bigBox(game));
-      sec(de ? 'Aufträge' : 'Orders', this.ordersHtml(game));
-      sec(de ? 'Stromnetze' : 'Power grids', data.grids.length ? data.grids.map((g, i) => {
-        const pct = g.cap > 0 ? Math.min(100, Math.round(g.used / g.cap * 100)) : 100;
-        const src = [g.gens && `${g.gens}× ${de ? 'Generator' : 'generator'} (${nf(g.fuel)} kg ${de ? 'Kohle' : 'coal'})`, g.wind && `${g.wind}× ${de ? 'Windrad' : 'turbine'} (Wind ${g.windPct} %)`, g.geo && `${g.geo}× ${de ? 'Erdwärme' : 'geothermal'}`, g.batts && `${g.batts}× ${de ? 'Akku' : 'battery'}`, g.leads && `${g.leads}× ${de ? 'Bleispeicher' : 'lead battery'}`, (g.batts || g.leads) && g.batt !== null && `${de ? 'geladen' : 'charged'} ${Math.round(g.batt * 100)} %`].filter(Boolean).join(' · ');
-        return `<div class="grid"><div class="nm">${de ? 'Netz' : 'Grid'} ${i + 1} <span class="lvl">${nf(g.depth)} m</span></div><div class="pbar ${pct >= 95 ? 'hot' : ''}"><i style="width:${pct}%"></i></div><div class="st">${nf(g.used)} / ${nf(g.cap)} kW · ${src || (de ? 'kein Erzeuger' : 'no source')}</div></div>`;
-      }).join('') : `<p class="empty">${de ? 'Noch kein Stromnetz.' : 'No power grid yet.'}</p>`);
-      sec(de ? 'Störungen' : 'Problems', data.issues.length ? `<ul class="issues">${data.issues.map((x) => `<li><b>${x.name}</b> · ${nf(x.depth)} m – ${x.msg}</li>`).join('')}</ul>` : `<p class="empty">${de ? 'Alles läuft. 👍' : 'Everything is running. 👍'}</p>`);
-      const btns = h('div', 'menubtns'); const ok = h('button', 'buy big', 'OK'); ok.onclick = () => this.close(); btns.appendChild(ok); b.appendChild(btns);
-    }, onClose);
+  // the four ways with all their steps, and the power grids (pages of the tablet)
+  waysHtml(game) {
+    const de = getLang() === 'de', done = new Set(game.s.goalDone);
+    if (START.some((g) => !done.has(g.id))) return `<p class="empty">${de ? 'Nach der ersten Schubkarre öffnen sich vier Wege: Schiene, Förderband, Strom und Tiefe.' : 'After your first wheelbarrow four ways open up: rails, belts, power and depth.'}</p>`;
+    return WAYS.map((w) => { const k = w.goals.findIndex((g) => !done.has(g.id)), n = w.goals.filter((g) => done.has(g.id)).length; return `<div class="way"><b>${tn(w.name)}</b> <span class="lvl">${n} / ${w.goals.length}</span><div class="steps">${w.goals.map((g, i) => `<span class="${done.has(g.id) ? 'ok' : i === k ? 'now' : ''}">${done.has(g.id) ? '✓ ' : i === k ? '▶ ' : ''}${tn(g.n)}</span>`).join('')}</div></div>`; }).join('');
   }
+  gridsHtml(grids) {
+    const de = getLang() === 'de', nf = (v) => Math.round(v).toLocaleString(de ? 'de-DE' : 'en-US');
+    if (!grids.length) return `<p class="empty">${de ? 'Noch kein Stromnetz. Stell einen Generator auf.' : 'No power grid yet. Put up a generator.'}</p>`;
+    return grids.map((g, i) => {
+      const pct = g.cap > 0 ? Math.min(100, Math.round(g.used / g.cap * 100)) : 100;
+      const src = [g.gens && `${g.gens}× ${de ? 'Generator' : 'generator'} (${nf(g.fuel)} kg ${de ? 'Kohle' : 'coal'})`, g.wind && `${g.wind}× ${de ? 'Windrad' : 'turbine'} (Wind ${g.windPct} %)`, g.geo && `${g.geo}× ${de ? 'Erdwärme' : 'geothermal'}`, g.batts && `${g.batts}× ${de ? 'Akku' : 'battery'}`, g.leads && `${g.leads}× ${de ? 'Bleispeicher' : 'lead battery'}`, (g.batts || g.leads) && g.batt !== null && `${de ? 'geladen' : 'charged'} ${Math.round(g.batt * 100)} %`].filter(Boolean).join(' · ');
+      return `<div class="grid"><div class="nm">${de ? 'Netz' : 'Grid'} ${i + 1} <span class="lvl">${nf(g.depth)} m</span></div><div class="pbar ${pct >= 95 ? 'hot' : ''}"><i style="width:${pct}%"></i></div><div class="st">${nf(g.used)} / ${nf(g.cap)} kW · ${src || (de ? 'kein Erzeuger' : 'no source')}</div></div>`;
+    }).join('');
+  }
+  openTablet(game, api, page, part) { openTablet(this, game, { ...api, short: SHOP_SHORT }, page, part); }
   // side view of the mine (M): dug rock, lifts, tracks, machines, you
   openMap(data, onClose) {
     const de = getLang() === 'de';
@@ -955,7 +940,7 @@ export class UI {
         { // controller layout (0.5.117)
         const de = getLang() !== 'en';
         const cp = h('div', 'keybinds');
-        const PN = { primary: ['Graben / Hauptaktion', 'Dig / main action'], action2: ['Zweite Aktion / abbrechen', 'Secondary / cancel'], jump: ['Springen', 'Jump'], crouch: ['Ducken', 'Crouch'], interact: ['Benutzen', 'Interact'], container: ['Eimer/Werkzeug nehmen, abstellen', 'Pick up / put down bucket or tool'], toolPrev: ['Voriges Werkzeug', 'Previous tool'], toolNext: ['Nächstes Werkzeug', 'Next tool'], sprint: ['Sprint (an/aus)', 'Sprint (toggle)'], map: ['Karte', 'Map'], lamp: ['Lampe', 'Lamp'], pickup: ['Aufheben', 'Pick up'], build: ['Baumodus', 'Build mode'], rotate: ['Schubkarre/Lore greifen, Drehen', 'Hold barrow/cart, rotate'] };
+        const PN = { primary: ['Graben / Hauptaktion', 'Dig / main action'], action2: ['Zweite Aktion / abbrechen', 'Secondary / cancel'], jump: ['Springen', 'Jump'], crouch: ['Ducken', 'Crouch'], interact: ['Benutzen', 'Interact'], container: ['Eimer/Werkzeug nehmen, abstellen', 'Pick up / put down bucket or tool'], toolPrev: ['Voriges Werkzeug', 'Previous tool'], toolNext: ['Nächstes Werkzeug', 'Next tool'], sprint: ['Sprint (an/aus)', 'Sprint (toggle)'], map: ['Karte', 'Map'], lamp: ['Lampe', 'Lamp'], pickup: ['Aufheben', 'Pick up'], build: ['Tablet: Bauen', 'Tablet: build'], rotate: ['Schubkarre/Lore greifen, Drehen', 'Hold barrow/cart, rotate'] };
         const sl = (k, lo, hi, st, v, name) => `<label>${name} <span class="${k}v">${(+v).toFixed(2)}</span> <input type="range" min="${lo}" max="${hi}" step="${st}" value="${v}" data-k="${k}"></label>`;
         cp.innerHTML = `<h3>🎮 Controller</h3>
           ${sl('padSens', 0.3, 3, 0.05, st.padSens || 1, de ? 'Stick-Empfindlichkeit' : 'Stick sensitivity')}

@@ -313,13 +313,6 @@ export class Builder {
   }
   selected() { return PLACEABLES.find((x) => x.id === this.selId) || null; }
   select(id) { if (id !== this.selId) { this.selId = id; this.clearGhost(); this.cancelRoute(); } }
-  // number key k: jump to group k (again: next item in that group)
-  selectGroup(k) {
-    const g = this.groups()[k]; if (!g) return;
-    const i = g.items.indexOf(this.selId);
-    this.select(i < 0 ? g.items[0] : g.items[(i + 1) % g.items.length]);
-  }
-
   toggle(on) {
     this.active = on ?? !this.active;
     if (!this.active) { this.clearGhost(); this.cancelRoute(); if (this.portView) this.portView.hide(); this.hoverIndex = -1; }

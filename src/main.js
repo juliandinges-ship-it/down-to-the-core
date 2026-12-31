@@ -59,6 +59,7 @@ import { loadBest, saveBest } from './core/bestzeiten.js';
 import { TIMES_POS } from './render/zeittafel.js';
 import { carve, pitDepth, isSrad, liftSpot, liftEnds, liftPath, safeSpot } from './game/srad.js';
 import { migrateLocal, listSlots, loadSlot, saveSlot, restoreCopy, keepSaves, deleteSlot, exportSlot, importFile, lastSlot, SLOTS } from './core/storage.js';
+import { partImg } from './ui/tablet.js';
 import { itemPrice, TOOLS, MATERIALS, PLACEABLES, CONTAINERS, regionAt, REGIONS, LOOSE, toolScoops } from './data/catalog.js';
 import { Builder } from './game/building.js';
 import { Rails, railLoad, capOfCart, trackFloors, pushGrip, pushStep } from './game/rails.js';
@@ -84,7 +85,6 @@ import { HeapViews } from './render/haufen.js';
 import { palletNear, palletSpot, barsIn, PAL } from './game/palette.js';
 import { Resolution, Meter, reportLines } from './render/aufloesung.js';
 import { rayHeaps, heapDominant } from './game/haufen.js';
-import { icon } from './ui/icons.js';
 import { UI, eur, kg as fmtKg, wareInfo } from './ui/ui.js';
 import { setKeyResolver, t, tn, setLang } from './ui/i18n.js';
 
@@ -609,7 +609,7 @@ async function buildGame(state) {
   const pourTo = (p, pit) => pit ? { x: p.x, z: p.z, half: LAYOUT.sellPit.half, stay: 1, turn: 1 } : { x: p.x, z: p.z, y: p.y ?? ctrl.y, top: p.t === 'lore' ? (p.big ? 1.0 : 0.9) : p.t === 'band' ? 0.6 : HIT[p.t] ? HIT[p.t].h - 0.1 : 0.35, turn: p.t !== 'band' };
   const snapB = () => { const h = game.held(); return h && game.isBarrow(h) && !Object.keys(h.load).some((m) => BARS.has(m)) ? Karre.snap(h, game.capOf(h)) : null; };
   const pourB = (sn, p, pit, kg) => { const h = game.held(); if (!sn || !h || h.uid !== sn.uid) { sfx.pour(kg); return; } karre.pour(sn, h.load, pourTo(p, pit), pourFx(sn.load, () => sfx.pour(kg))); };
-  const openHandbook = () => { input.unlock(); ui.openHandbook(TIPS, seenTips, () => { seenTips = new Set(); try { localStorage.removeItem('dttc_tips_seen'); } catch (e) { /* ignore */ } }, relockAfterClose); };
+  const openHandbook = (back = null) => { input.unlock(); ui.openHandbook(TIPS, seenTips, () => { seenTips = new Set(); try { localStorage.removeItem('dttc_tips_seen'); } catch (e) { /* ignore */ } }, back || relockAfterClose); };
   const checkGround = () => { const L = dugAt.splice(0); builder.checkSupport(game, L); B.marks(world.groundAt, L); }; // what stands on the ground follows it
   let autoSoldAcc = 0, autoSoldT = 0, autoSoldMats = {};
   // tipped into the Annahme by hand: say at once what it brings; the collected message every 15 s then leaves it out
@@ -674,12 +674,11 @@ async function buildGame(state) {
       if (r.ok && before) { const c = CONTAINERS.find((x) => x.id === (r.swapped || cmd.id)); ui.toast(`${tn(c.name)} ${t(r.belt ? 'onBelt' : r.shelf ? 'onShelf' : 'delivered')}`, 'good'); }
     } else if (cmd.type === 'buyTool') { const r = game.dispatch(cmd); if (r.ok && r.chest) ui.toast(`${toolName(cmd.id)}: ${t(r.twin ? 'chestTwin' : 'chestNew')}`, 'good'); }
     else if (cmd.type === 'buyCoal') { const D = LAYOUT.shopDoor, n = state.conts.filter((c) => c.where === 'world').length, r = game.dispatch({ ...cmd, deliver: { x: D.x - 3.6, y: null, z: D.z + 2.2 + (n % 4) * 0.7, yaw: 0 } }); if (r.ok) ui.toast(t(r.where === 'hand' ? 'sack_hand' : r.where === 'barrow' ? 'sack_barrow' : 'sack_world'), 'good', 6000); }
-    else if (cmd.type === 'pickPart') { ui.close(); builder.select(cmd.id); return; }
     else if (cmd.type === 'sell') game.dispatch({ ...cmd, near: scaleNear() });
     else game.dispatch(cmd);
     ui.refresh();
   };
-  window.__dttc = { pools, game, shadowTurns, heapViews, ui, act, ctrl, camera, vm, terrain, setView: (m) => setView(m), openShop: () => ui.openShop(game, act, relockAfterClose), openMenu: () => openMenu(), state, rails, builder, grid, save: (q) => doSave(q), overview: () => openOverview(), map: () => openMap(), report: () => buildReport(), perfTest: () => startPerfTest(), perfResult: () => ({ lastPerf, perfRun }), input, handbook: () => openHandbook(), tips: () => ({ seen: [...seenTips], queue: tipQueue.slice() }) };
+  window.__dttc = { pools, game, shadowTurns, heapViews, ui, act, ctrl, camera, vm, terrain, setView: (m) => setView(m), openShop: () => ui.openShop(game, act, relockAfterClose), openMenu: () => openMenu(), state, rails, builder, grid, save: (q) => doSave(q), tablet: (p, q) => openTablet(p, q), map: () => openMap(), report: () => buildReport(), perfTest: () => startPerfTest(), perfResult: () => ({ lastPerf, perfRun }), input, handbook: () => openHandbook(), tips: () => ({ seen: [...seenTips], queue: tipQueue.slice() }) };
 
   // interaction & menus
   let wareLook = null;
@@ -729,15 +728,24 @@ async function buildGame(state) {
     ].join('\n');
   };
   const openReport = () => { input.unlock(); ui.openReport(buildReport(), relockAfterClose); };
-  // operations overview (Tab) and mine map (M)
-  const openOverview = () => {
+  // the tablet (Tab, 0.5.350) and the mine map (M)
+  const busyHands = () => srDeck || game.held() || rig.digT >= 0 || wasClimbing || rig.barrowAnim;
+  const tabletData = () => {
     const H = (p) => grid.heightAt(p.x, p.z) - p.y;
-    const issues = collectIssues(game, logi, rails).map((x) => ({ name: tn((PLACEABLES.find((q) => q.id === x.p.t) || { name: { de: x.p.t, en: x.p.t } }).name), depth: Math.max(0, H(x.p)), msg: t('issue_' + x.kind) }));
-    const grids = gridSummary(game).map((g) => ({ ...g, depth: Math.max(0, H(g)) }));
-    input.unlock(); ui.openOverview(game, { issues, grids }, relockAfterClose);
+    return { issues: collectIssues(game, logi, rails).map((x) => ({ name: tn((PLACEABLES.find((q) => q.id === x.p.t) || { name: { de: x.p.t, en: x.p.t } }).name), depth: Math.max(0, H(x.p)), msg: t('issue_' + x.kind) })),
+      grids: gridSummary(game).map((g) => ({ ...g, depth: Math.max(0, H(g)) })) };
+  };
+  const openTablet = (page = 'home', part = null) => {
+    input.unlock();
+    ui.openTablet(game, { data: tabletData, goals: () => goalRows(true), act, key: input.key('inventory'), depth: () => grid.heightAt(ctrl.x, ctrl.z) - ctrl.y, map: () => openMap(() => openTablet()), book: () => openHandbook(() => openTablet()), onClose: relockAfterClose,
+      pick: (id) => {
+        if (!builder.active && busyHands()) { ui.toast(t('buildBusy'), 'bad'); sfx.error(); return; }   // building only with free hands
+        ui.close(); builder.select(id); builder.moveOnly = false; if (!builder.active) builder.toggle(true); sfx.click();
+        if (!state.stats.build) { state.stats.build = 1; game.goalCheck(); }
+      } }, page, part);
   };
   let mapAxis = 'x';
-  const openMap = () => {
+  const openMap = (back = null) => {
     // dug rock from the stored pages: air where there was rock, projected on the chosen axis
     const dug = [], seen = new Set(), vs = grid.vs;
     for (const [key, pg] of grid.pages) {
@@ -760,7 +768,7 @@ async function buildGame(state) {
       else if (!['leiter', 'grubenlampe', 'baustrahler', 'verteiler', 'strommast'].includes(p.t)) objs.push({ t: p.t, a, d, c: ['generator', 'windrad', 'solar', 'akku', 'bleispeicher', 'geothermie'].includes(p.t) ? '#7be07b' : '#e0a21a' });
     }
     input.unlock();
-    ui.openMap({ dug, objs, regions: REGIONS, axis: mapAxis, player: { a: mapAxis === 'x' ? ctrl.x : ctrl.z, d: grid.heightAt(ctrl.x, ctrl.z) - ctrl.y }, swap: () => { mapAxis = mapAxis === 'x' ? 'z' : 'x'; openMap(); } }, relockAfterClose);
+    ui.openMap({ dug, objs, regions: REGIONS, axis: mapAxis, player: { a: mapAxis === 'x' ? ctrl.x : ctrl.z, d: grid.heightAt(ctrl.x, ctrl.z) - ctrl.y }, swap: () => { mapAxis = mapAxis === 'x' ? 'z' : 'x'; openMap(back); } }, back || relockAfterClose);
   };
   const openTimes = () => { input.unlock(); ui.openTimes(game.s, best, (id) => { dropTime(best, id); saveBest(best); }, relockAfterClose); };
   // restart with bonus: new world, Kernsplitter and perks carry over
@@ -832,6 +840,11 @@ async function buildGame(state) {
     game.hazardTick(h, ctrl.x, ctrl.y, ctrl.z, 0); achT += h; if (achT >= 1) { achT = 0; game.achCheck(); }
   };
   // how far the current goal is: “320 von 500 kg” (0.5.315)
+  // the open goals as rows for the box on the left and the tablet (all = also with the short name)
+  const goalRows = (all = false) => game.goals().map(({ g, way, i, of }) => {
+    const no = g.needs && g.needs(state), num = (v) => v.toLocaleString(isDe() ? 'de-DE' : 'en-US'), pay = g.reward ? ` · ${way ? '+' : t('reward') + ' '}${num(g.reward)} €` : '';
+    return { head: `${way ? tn(way.name) : t('goal')} ${i + 1}/${of}${pay}`, text: tn(g.text), note: no ? tn(no) : '', prog: g.prog && !no ? goalProg(g.prog(state)) : null, ...(all ? { short: g.n ? tn(g.n) : tn(g.text) } : {}) };
+  });
   const goalProg = ([have, need, unit]) => { const de = isDe(), v = Math.min(need, Math.max(0, have)), f = (x) => (unit === 'm' && need < 100 ? Math.floor(x * 10) / 10 : Math.floor(x)).toLocaleString(de ? 'de-DE' : 'en-US'); return { text: `${f(v)} ${de ? 'von' : 'of'} ${f(need)} ${unit}`, part: v / need }; };
   // the shop closes at midnight: say so an hour before (75 s) and when it is shut, and how to skip the night
   let noted = '';
@@ -869,20 +882,14 @@ async function buildGame(state) {
     // --- look & tool switching ---
     if (playing) {
       camera.rotate(input.dx, input.dy, 0.0022 * settings.sens, settings.invertY);
-      if (input.hitAction('build')) {
-        // building only with free hands and when not doing anything else
-        if (!builder.active && (srDeck || game.held() || rig.digT >= 0 || wasClimbing || rig.barrowAnim)) ui.toast(t('buildBusy'), 'bad');
-        else { builder.toggle(); if (builder.active && !s.stats.build) { s.stats.build = 1; game.goalCheck(); } ui.toast(builder.active ? t('buildMode') : t('buildMode') + ' ✕'); }
-      }
       if (playing && input.hitAction('move') && !builder.moving && builder.hoverIndex >= 0 && canMove(s.placed[builder.hoverIndex])) {
         // move a machine: works from normal play too (switches into build mode) – only with free hands
         const hi = builder.hoverIndex;
-        if (!builder.active && (srDeck || game.held() || rig.digT >= 0 || wasClimbing || rig.barrowAnim)) ui.toast(t('buildBusy'), 'bad');
+        if (!builder.active && busyHands()) ui.toast(t('buildBusy'), 'bad');
         else { const was = builder.active; if (!was) builder.toggle(true); if (builder.startMove(hi)) { builder.moveOnly = !was; sfx.click(); } } // (from normal play: back to it afterwards)
       }
       if (builder.active && game.held()) builder.toggle(false);
       if (builder.active) {
-        for (let i = 0; i < 7; i++) if (input.hit('Digit' + (i + 1))) builder.selectGroup(i);
         if (input.wheel) { if (builder.route && (builder.selId === 'band' || builder.selId === 'steilband' || builder.selId === 'gleis')) builder.raise(-Math.sign(input.wheel)); else builder.cycle(input.wheel); }
         if (input.hitAction('rotate')) {
           if (!builder.canFlip()) builder.rotate();
@@ -912,7 +919,9 @@ async function buildGame(state) {
       if (input.hitAction('bag') && !builder.active) openBag();
       if (input.hitAction('handbook')) openHandbook();
       if (input.hitAction('view')) setView(camera.mode === 'fp' ? 'tp' : 'fp');
-      if (input.hitAction('inventory') && !builder.active) openOverview();
+      if (input.hitAction('inventory') || input.hitAction('build')) { // Tab: the home screen; while building: back to the parts. (On the controller the build button goes straight to the app.)
+        if (builder.active) { if (builder.moving) builder.cancelRoute(); openTablet('bauen', builder.selId); } else openTablet(input.hitAction('build') ? 'bauen' : 'home');
+      }
       if (input.hitAction('map') && !builder.active) openMap();
       if (input.hitAction('geologist') && (s.skills.geologe || 0) > 0) {
         if (oreScan.cool > 0) ui.toast(t('scanWait').replace('{s}', Math.ceil(oreScan.cool)));
@@ -1115,18 +1124,16 @@ async function buildGame(state) {
         else { ui.toast(buildWhy() || '', 'bad'); sfx.error(); }
       }
       if (playing && (builder.route || builder.bechFoot || builder.moving) && (input.rightHit || input.hitAction('action2'))) { const back = builder.moving && builder.moveOnly; builder.cancelRoute(); if (back) builder.toggle(false); sfx.click(); }
+      else if (playing && (input.rightHit || input.hitAction('action2'))) { builder.toggle(false); sfx.click(); }   // nothing begun: right click ends building (0.5.350, was B)
       if (playing && input.hitAction('pickup') && builder.hoverIndex >= 0) {
         // Shift+X: the whole line (all connected track pieces / belts)
         const idx = input.down('sprint') ? builder.lineOf(builder.hoverIndex) : [builder.hoverIndex];
         let n = 0, sum = 0; for (const i of idx.sort((a, b) => b - a)) { const r = game.dispatch({ type: 'unplace', index: i, quiet: idx.length > 1 }); if (r.ok) { n++; sum += r.money; } }
         if (idx.length > 1) ui.toast(`${n} ${t('routeRemoved')}: +${eur(sum)}`, 'good');
       }
-      // compact bar: group tabs (number keys), the piece in hand, the other pieces of its group
-      const grps = builder.groups(), cur = grps.find((g) => it && g.items.includes(it.id));
-      const tabs = grps.map((g, i) => `<span class="btab ${g === cur ? 'on' : ''}"><b>${i + 1}</b> ${t('grp_' + g.id)}</span>`).join('');
-      const nf2 = (v) => v.toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 2 }), partOf = (id) => PLACEABLES.find((x) => x.id === id), costOf = (q) => `${nf2(itemPrice(s, q))} €${q.unit === 'm' ? '/m' : ''}`; // (price instead of a stock, 0.5.320)
-      const others = cur ? cur.items.filter((id) => id !== it.id).map((id) => { const q = partOf(id); return `<span class="bmini${game.lacks(q) ? ' off' : ''}" title="${tn(q.name)}">${icon(id)}</span>`; }).join('') : '';
-      const slots = it ? `<div class="btabs">${tabs}</div><div class="bsel"><div class="ico">${icon(it.id)}</div><div><div class="bnm">${tn(it.name)}</div><div class="bcnt"><b>${costOf(it)}</b>${it.needs ? Object.keys(it.needs).map((m) => ` + ${it.needs[m]} kg ${tn(MATERIALS[m].name)}`).join('') : ''} · <b>${K('interact')}</b> ${t('catalogHint')}</div></div>${others ? `<div class="bothers">${others}</div>` : ''}</div>` : `<div class="bsel"><span class="why">${t('nothingToBuild')}</span></div>`;
+      // slim bar (0.5.350): the piece in hand; all others are in the tablet
+      const nf2 = (v) => v.toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 2 }), costOf = (q) => `${nf2(itemPrice(s, q))} €${q.unit === 'm' ? '/m' : ''}`; // (price instead of a stock, 0.5.320)
+      const slots = it ? `<div class="bsel"><div class="ico">${partImg(it.id)}</div><div><div class="bnm">${tn(it.name)}</div><div class="bcnt"><b class="${game.lacks(it) ? 'no' : ''}">${costOf(it)}</b>${it.needs ? Object.keys(it.needs).map((m) => ` + ${it.needs[m]} kg ${tn(MATERIALS[m].name)}`).join('') : ''}</div></div></div>` : `<div class="bsel"><span class="why">${t('nothingToBuild')}</span></div>`;
       const why = builder.target && !builder.valid && builder.reason ? `<span class="why">${buildWhy()}</span>` : builder.target && builder.valid && builder.noDrop ? `<span class="why">${t(builder.noDrop).replace('{k}', input.key('rotate'))}</span>` : builder.target && builder.valid && builder.selId === 'aufzug' ? `<span class="help">${t('liftShaftInfo').replace('{m}', (builder.shaftFree || 0).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 1, minimumFractionDigits: 1 }))}</span>` : '';
       const hp = builder.hoverIndex >= 0 ? s.placed[builder.hoverIndex] : null;
       const lineable = hp && (hp.t === 'band' || hp.t === 'gleis' || hp.t === 'gleis_kurve');
@@ -1136,7 +1143,7 @@ async function buildGame(state) {
       const ln = it && it.id === 'leiter' && builder.target && builder.note ? `<span class="help">${t(['ladderNeed', 'ladderMore', 'ladderLonger'][builder.note[2] || 0]).replace('{n}', builder.note[0]).replace('{m}', builder.note[0] * 3)}${builder.note[1] < builder.note[0] ? ' ' + t('ladderShort').replace('{n}', builder.note[0] - Math.max(0, builder.note[1])) : ''}</span>` : '';
       const dk = (it && it.id === 'trichter' || builder.moving) && builder.snapDock ? `<span class="help"><b class="dock">⚓ ${t('dockOn')} ${dockName(builder.snapDock)}</b></span>` : '';
       const mv = builder.moving ? `<span class="help">${t(builder.moving.p.t === 'trichter' ? 'moveBar' : 'moveAny')}</span>` : (canMove(hp) ? `<span class="help"><b>${K('move')}</b> ${t('moveHint')}</span>` : '');
-      ui.buildbar(`${slots}<div class="binfo">${why}${rt}${bt}${ln}${dk}${mv}${hov}</div><div class="help">${builder.route && (builder.selId === 'band' || builder.selId === 'steilband' || builder.selId === 'gleis') ? t('buildHelp').replace(/ · (Mausrad blättern|wheel browse)/, '') : builder.canFlip() ? t('buildHelp').replace(/ · [^·]+ (drehen|rotate)(?= ·)/, '') : t('buildHelp')}</div>`);
+      ui.buildbar(slots, `<div class="binfo">${why}${rt}${bt}${ln}${dk}${mv}${hov}</div><div class="help">${builder.route && (builder.selId === 'band' || builder.selId === 'steilband' || builder.selId === 'gleis') ? t('buildHelp').replace(/ · (Mausrad blättern|wheel browse)/, '').replace(/ · (Rechtsklick Ende|right click exit)$/, '') : builder.canFlip() ? t('buildHelp').replace(/ · [^·]+ (drehen|rotate)(?= ·)/, '') : t('buildHelp')}</div>`);
     } else ui.buildbar(null);
     if (!builder.active && aim && aim.inReach) {
       const own = aim.heap ? true : gen.insideProperty(aim.x, aim.z);
@@ -1552,11 +1559,9 @@ async function buildGame(state) {
       else if (!shiftQ && railTip) { tipSnd = () => sfx.pour(railV ? 200 : 100); const kgT = rails.dump(railV, 1e9), seen = (builder.objs.find((q) => q.p === railV)?.node.metadata || {}).kipp?.busy; tipSnd = null; if (kgT > 0) { if (rails.tipped.pit) pitSold(rails.tipped.mats, kgT, seen); else { ui.toast(`${t('cartTipped')}: ${soldText(rails.tipped.mats, kgT)}`, 'good', 4500); if (!seen) sfx.pour(kgT); } } }
     }
     const pourAct = playing && pourC && input.hitAction('interact') ? { uid: pourC.uid } : playing && takeC && input.hitAction('action2') ? { uid: takeC.uid, take: true } : null;
-    const catOpen = playing && builder.active && !lockE && !builder.route && !builder.moving && !builder.bechFoot && input.hitAction('interact');
     if (playing && barsI >= 0 && input.hitAction('action2')) { const r = game.dispatch({ type: 'takeBars', index: barsI }); if (r.ok) { ui.toast(`${t('barsOut')}: ${fmtKg(r.kg)}`, 'good'); sfx.click(); } else sfx.error(); }
     if (playing && palTake && input.hitAction('action2')) { const r = game.dispatch({ type: 'unstackBars', id: palTake.id }); if (r.ok) { ui.toast(`${t('barsOut')}: ${fmtKg(r.kg)}`, 'good'); sfx.click(); } else sfx.error(); }
-    if (catOpen) { ui.openShop(game, act, relockAfterClose, 'catalog', builder.selId); input.unlock(); }
-    else if (playing && stoneAct && input.hitAction('interact')) { const r = game.dispatch({ type: 'pickStones', ...stoneAct, px: ctrl.x, py: ctrl.y, pz: ctrl.z }); if (r.ok) { sfx.dig('feldstein'); } else { ui.toast(t('fail_' + r.reason) || '', 'bad'); sfx.error(); } }
+    if (playing && stoneAct && input.hitAction('interact')) { const r = game.dispatch({ type: 'pickStones', ...stoneAct, px: ctrl.x, py: ctrl.y, pz: ctrl.z }); if (r.ok) { sfx.dig('feldstein'); } else { ui.toast(t('fail_' + r.reason) || '', 'bad'); sfx.error(); } }
     else if (pourAct && !karre.busy) { const sn = pourAct.take ? null : snapB(), to = s.conts.find((c) => c.uid === pourAct.uid), r = game.dispatch({ type: 'pourCont', ...pourAct }); if (r.ok) { ui.toast(`${t('poured')}: ${fmtKg(r.kg)}`, 'good'); pourB(sn, to, false, r.kg); } else sfx.error(); }
     else if (playing && palAct && input.hitAction('interact')) { const r = game.dispatch({ type: 'stackBars', ...palAct }); if (r.ok) { ui.toast(`${t('palDone')}: ${fmtKg(r.kg)}`, 'good'); sfx.click(); } else { ui.toast(t('fail_' + r.reason) || '', 'bad'); sfx.error(); } }
     else if (playing && railAct && input.hitAction('interact')) {
@@ -1590,7 +1595,7 @@ async function buildGame(state) {
       else if (near && near.id === 'zeiten') openTimes();
       else if (near && near.id === 'bank') openRest();
     } else if (!playing && ui.isOpen() && (ui.panel.kind === 'shop' || ui.panel.kind === 'ware') && input.hitAction('interact')) ui.close();
-    else if (!playing && ui.isOpen() && ((ui.panel.kind === 'overview' && input.hitAction('inventory')) || (ui.panel.kind === 'bag' && input.hitAction('bag')) || (ui.panel.kind === 'minemap' && input.hitAction('map')) || (ui.panel.kind === 'handbook' && input.hitAction('handbook'))) && performance.now() - (ui.openedAt || 0) > 250) ui.close();
+    else if (!playing && ui.isOpen() && ((ui.panel.kind === 'tablet' && input.hitAction('inventory')) || (ui.panel.kind === 'bag' && input.hitAction('bag')) || (ui.panel.kind === 'minemap' && input.hitAction('map')) || (ui.panel.kind === 'handbook' && input.hitAction('handbook'))) && performance.now() - (ui.openedAt || 0) > 250) ui.close();
 
     // --- character animation & held items ---
     setTool(rig, scene, s.tool);
@@ -1672,9 +1677,8 @@ async function buildGame(state) {
       hudT = 0.1;
       { const off = logi.motors.lines.filter((l) => l.why === 'noPower' && l.kw > 0).length; ui.stopLines([...stopWatch.active(state.placed).map(stopText), ...(off ? [`⚠ ${off > 1 ? off + ' × ' : ''}${t('beltStopped')}`] : [])]); }
       ui.updateHUD({ digKg: game.digKg(tool) * (tool.sucks ? LOOSE.scoopKg : 1), name: s.name, money: s.money, minute: s.minute, day: s.day, depth, region: tn(regionAt(depth).name) + (lastHz && lastHz.inWater > 0 ? ` · ${t('water')}` : '') + (lastHz && lastHz.gasZone ? ` · ${t('air')} ${Math.round(lastHz.air * 100)} %` : '') + (lastHz && lastHz.hotZone ? ` · ${Math.round(lastHz.temp)} °C` : ''), tool, container: cont, carried, capacity: tgCap, stamina: s.stamina, maxStamina: game.maxStamina(), health: s.health, slots: s.slots.map((_, i) => slotView(s, i)), maxDepth: s.stats.maxDepth || 0 });
-      { const L = settings.tutorial ? game.goals() : [], num = (v) => v.toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE'), pay = (g, long) => (g.reward ? ` · ${long ? t('reward') + ' ' : '+'}${num(g.reward)} €` : '');
-        const N = s.night && s.night.done < s.night.kg ? [{ night: true, head: `🌙 ${t('nightJob')} · ${t('until6')}`, text: nightText(s.night), prog: goalProg([s.night.done, s.night.kg, 'kg']) }] : [];
-        ui.tutorial(!settings.tutorial ? (N.length ? N : null) : N.concat(L.length ? L.map(({ g, way, i, of }) => { const no = g.needs && g.needs(s); return { head: `${way ? tn(way.name) : t('goal')} ${i + 1}/${of}${pay(g, !way)}`, text: tn(g.text), note: no ? tn(no) : '', prog: g.prog && !no ? goalProg(g.prog(s)) : null }; }) : [{ head: '', text: t('goalsAllDone') }]));
+      { const N = s.night && s.night.done < s.night.kg ? [{ night: true, head: `🌙 ${t('nightJob')} · ${t('until6')}`, text: nightText(s.night), prog: goalProg([s.night.done, s.night.kg, 'kg']) }] : [];
+        const L = settings.tutorial ? goalRows() : []; ui.tutorial(!settings.tutorial ? (N.length ? N : null) : N.concat(L.length ? L : [{ head: '', text: t('goalsAllDone') }]));
         shopNote(); }
     }
     if (B.halle) B.halle.update(dt, game, ctrl.x, ctrl.z, settings.lang);

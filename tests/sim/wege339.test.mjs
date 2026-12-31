@@ -2,7 +2,7 @@
 import { check, done, openGoals } from './_helpers.mjs';
 const { Game, newState, normalizeState } = await import('../../src/game/game.js'), { START, WAYS, GOALS } = await import('../../src/data/catalog.js'), { TIPS } = await import('../../src/data/tips.js');
 check(WAYS.map((w) => w.id).join() === 'schiene,band,strom,tiefe' && WAYS.every((w) => w.name.de && w.name.en && w.goals.length >= 6), 'vier Wege mit Namen'); check(new Set(GOALS.map((g) => g.id)).size === GOALS.length && !GOALS.some((g) => g.id === 'build1'), 'jedes Ziel einmal, „Baumodus öffnen“ ist weg');
-check(WAYS.every((w) => w.goals.every((g) => g.n.de && g.n.en && g.n.de.length <= 22)), 'jeder Schritt hat einen kurzen Namen'); check(/\{k:build\}/.test(WAYS[0].goals[0].text.de), 'das Lore-Ziel erklärt das Baumenü'); check(TIPS.some((t) => t.id === 'wege'), 'ein Tipp erklärt die Wege');
+check(WAYS.every((w) => w.goals.every((g) => g.n.de && g.n.en && g.n.de.length <= 22)), 'jeder Schritt hat einen kurzen Namen'); check(/Tablet \(\{k:inventory\}\)/.test(WAYS[0].goals[0].text.de), 'das Lore-Ziel nennt das Tablet'); check(TIPS.some((t) => t.id === 'wege'), 'ein Tipp erklärt die Wege');
 const fresh = () => { const s = newState(1), g = new Game(s, { insideProperty: () => true }), ev = []; g.on((e) => { if (e.type === 'goal') ev.push(e); }); return { s, g, ev }; };
 { const { s, g, ev } = fresh(); check(openGoals(s) === 'dig2', 'am Anfang genau ein Ziel'); s.placed.push({ t: 'generator', fuel: 5 }); g.goalCheck(); check(ev.length === 0, 'die Wege zählen erst nach den ersten Schritten');
   s.goalDone = START.slice(0, -1).map((q) => q.id); s.conts = [{ uid: 1, id: 'schubkarre', where: 'world', load: {} }]; const m = s.money; g.goalCheck();
