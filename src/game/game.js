@@ -13,6 +13,7 @@ import { syncSlots, firstSlots, slotOfTool, slotOfCont, freeSlot, familyOf, isBu
 import { STAGES, UNLOCK_DEPTH, barsLeft, stageStops, firstBore, WEAR, wearIn, headLeft, canFix, fixLeft, repair, NICKEL, nickelLeft, nickelTo } from './ausbau.js';
 import { newRun, firstRun, runTick } from './zeit.js';
 import { bigTick, takeBig, dropBig, bigSale } from './gross.js';
+import { planInsert, planClose } from './einbau.js';
 import { NIGHT, startNight, nightSale, endNight } from './nachtauftrag.js';
 import { MECH, mechTick, mechPay, siloHas, takeOut } from './mechaniker.js';
 import { PAL, stackBars, takeBars, palletsAt, inPallets } from './palette.js';
@@ -1056,6 +1057,19 @@ export class Game {
         this.emit({ type: 'placed', p, index: s.placed.length - 1 });
         return { ok: true, p, paid };
       }
+      case 'buildIn': { // a machine into a belt that lies there already (0.5.355, einbau.js): { item, belt: index, u: metres from its start }
+        const b = s.placed[cmd.belt], def = PLACEABLES.find((x) => x.id === cmd.item); if (!b || b.t !== 'band' || !def) return this.fail('invalid');
+        const P = planInsert(s.placed, cmd.item, { b, u: cmd.u, open: false }); if (!P) return this.fail('invalid'); if (P.reason) return this.fail(P.reason);
+        const short = (s.items[cmd.item] || 0) >= 0.949 ? 0 : 1, no = short ? this.lacks(def, short) : ''; if (no) return this.fail(no);
+        if (!(this.world.canBuild ? this.world.canBuild(P.x, P.z) : this.world.insideProperty(P.x, P.z))) return this.fail('outside');
+        const q = { t: cmd.item, x: P.x, y: P.y, z: P.z, yaw: P.yaw }, rest = [...s.placed.filter((o) => !P.gone.includes(o)), ...P.rests];
+        if (onRails(q, rest)) return this.fail('onRails'); const c = buildClash(q, rest, { shafts: s.shafts || [] }); if (c) return this.fail(c.reason);
+        this.swapBelts(P.gone, P.rests);
+        const r = this._dispatch({ type: 'place', item: cmd.item, x: P.x, y: P.y, z: P.z, yaw: P.yaw }); if (!r.ok) return r;
+        if (Object.keys(P.load).length) r.p.load = { ...P.load };
+        const back = refundOf(s, PLACEABLES.find((x) => x.id === 'band'), P.cut); s.money = Math.round((s.money + back) * 100) / 100;
+        this.emit({ type: 'builtIn', p: r.p, cut: P.cut, back, rests: P.rests }); return { ...r, cut: P.cut, back };
+      }
       case 'ladderUp': { // another 3 m section on a standing ladder
         const p = s.placed[cmd.index]; if (!p || p.t !== 'leiter') return this.fail('invalid');
         if (unitsOf(p) >= 12) return this.fail('ladderMax');
@@ -1115,6 +1129,7 @@ export class Game {
         const falls = heaps.map((h) => ({ id: h.id, share: 1 - (had.get(h.id) || 0) / heapKg(h) }));
         // sold on the spot for the full price (0.5.320); counted before it is gone, so a rising price gives back what the last one cost
         const back = p.steil ? 'steilband' : p.el ? 'elektrokran' : p.big ? 'lore_gross' : stockOf(p.t), money = refundOf(s, PLACEABLES.find((x) => x.id === back), unitsOf(p));
+        const gap = cmd.auto ? null : planClose(s.placed, p); // (built into a belt: the belt grows together again, 0.5.355)
         s.placed.splice(cmd.index, 1);
         // the state of the boring head and the bars already delivered stay with the shaft: picking the machine up is no free repair (0.5.304)
         if (p.t === 'tbm' && p.srv) { const sh = (s.shafts || []).find((q) => q.id === p.sid); if (sh) sh.head = JSON.parse(JSON.stringify({ srv: p.srv, fix: p.fix || {}, ...(p.ni !== undefined ? { ni: p.ni } : {}), ...(p.wornTold ? { wornTold: true } : {}) })); }
@@ -1122,6 +1137,10 @@ export class Game {
         if (p.t === 'tbm' && s.shafts) s.shafts = s.shafts.filter((q) => q.id !== p.sid || q.soles.length || q.top - q.bottom > 0.25);
         s.money = Math.round((s.money + money) * 100) / 100;
         this.emit({ type: 'unplaced', p, index: cmd.index, auto: !!cmd.auto, quiet: !!cmd.quiet, falls, money, item: back });
+        if (gap) {
+          const band = PLACEABLES.find((x) => x.id === 'band'), cost = Math.round(itemPrice(s, band) * gap.len * 100) / 100, rest = s.placed.filter((q) => !gap.gone.includes(q));
+          if (s.money >= cost && !buildClash(gap.add, rest, { shafts: s.shafts || [] })) { s.money = Math.round((s.money - cost) * 100) / 100; this.swapBelts(gap.gone, [gap.add]); this.emit({ type: 'beltClosed', p: gap.add, len: gap.len, cost }); }
+        }
         return { ok: true, heaps: heaps.map((h) => h.id), money };
       }
       case 'claimGoal': return this.claim(cmd.id);
@@ -1495,6 +1514,11 @@ export class Game {
     s.goalClaim = s.goalClaim.filter((q) => !L.includes(q)); s.money = Math.round((s.money + money) * 100) / 100; s.sp += points;
     s.pins = (s.pins || []).filter((q) => !L.includes(q)); this.fillPins();
     this.emit({ type: 'claimed', ids: L, money, points }); return { ok: true, money, points, n: L.length };
+  }
+  // belts change places with others: nothing falls down, nothing is paid (0.5.355)
+  swapBelts(gone, add) {
+    const s = this.s; for (const q of gone) { const i = s.placed.indexOf(q); s.placed.splice(i, 1); this.emit({ type: 'beltSwap', p: q, index: i }); }
+    for (const q of add) { s.placed.push(q); this.emit({ type: 'beltSwap', p: q, add: true }); }
   }
   // the three proposals at the start of the list move in once there is room; after that only you pin
   fillPins() { const s = this.s; while (s.pinNext && s.pinNext.length && s.pins.length < MAX_PINS) { const id = s.pinNext.shift(); if (!s.goalDone.includes(id) && !s.pins.includes(id)) s.pins.push(id); } if (s.pinNext && !s.pinNext.length) delete s.pinNext; }

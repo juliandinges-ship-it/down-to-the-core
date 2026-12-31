@@ -25,6 +25,7 @@ import { makeBuckets } from '../render/becher.js';
 import { makeMover, MOVING } from '../render/maschinen.js';
 import { planCables } from './kabel.js';
 import { pitJoints, pitAimed, pitTail, pickSide, onPit } from './gleisannahme.js';
+import { INLINE, FIT, beltAimed, planInsert } from './einbau.js';
 import { gradePieces, railLine, splitHigh, steepest, underTrack, standsOf, highSolids, aimTrack, HIGH } from './gleishoehe.js';
 import { trackPlace, runsAlong } from './weichen.js';
 import { onRails, railObstacle, inTrack, besideTrack, footprint } from './gleisabstand.js';
@@ -367,14 +368,15 @@ export class Builder {
   }
   // what the piece in hand would look like where you aim, and whether it may stand there → this.target, valid, reason
   preview(aim, camYaw, px, py, pz) {
-    const it = this.selected();
+    this.into = null; const it = this.selected();
     if (!it) { if (this.ghost) this.ghost.setEnabled(false); this.hidePool(); return; }
     const count = this.canGet(it);
     if (!ROUTE.has(it.id)) { if (this.route) this.cancelRoute(); this.hidePool(); }
     if (it.id !== 'becherwerk') this.bechFoot = null;
     if (it.id !== 'trichter') this.snapDock = null;
     if (isSrad(it.id)) return this.updateSrad(it, count, camYaw, px, pz); // (shows its field in front of you, wherever you look)
-    this.note = ''; let lad = null;
+    this.note = ''; let lad = null; const moving = !!this.game.s.placed.moving;
+    if (INLINE[it.id] && !moving && this.previewInto(it, aim, px, py, pz, count)) return; // aimed at a belt: it goes into it (0.5.355)
     if (it.id === 'leiter') { const q = this.ladderExtend(count, px, py, pz, aim); if (q) return q; if (aim) { lad = this.ladderSpot(aim, camYaw, px, py, pz, count); aim = lad.aim; } }
     if (!aim) { if (this.ghost) this.ghost.setEnabled(false); this.hidePool(); return; }
     if (ROUTE.has(it.id)) return this.updateRoute(it, aim, camYaw, px, py, pz, count);
@@ -458,6 +460,24 @@ export class Builder {
     this.paintGhost(this.ghost, gm);
     this.target = { item: it.id, ...(onPole ? { m: 1 } : {}), ...(lad ? { n: lad.n } : {}), x: aim.x, y: it.id === 'grubenlampe' ? aim.y : onPole ? onPole.y : gy, z: aim.z, yaw, h: it.id === 'grubenlampe' ? encodeNormal(aim.n) : h, ...(it.id === 'becherwerk' ? { len: bwLen, h: 0 } : {}), ...(it.id === 'trichter' && lgS > 0 ? { lg: lgS, h: 0, ...(this.overRail ? { rl: 1 } : {}) } : {}) };
   }
+
+  // a machine over a belt: shown where it will sit in it, turned the way the belt runs → true when this is what is meant
+  previewInto(it, aim, px, py, pz, count) {
+    const s = this.game.s, hit = beltAimed(s.placed, aim, this.pickRay); if (!hit) return false;
+    const P = planInsert(s.placed, it.id, hit); if (!P) return false;
+    const q = { t: it.id, x: P.x, y: P.y, z: P.z, yaw: P.yaw }; let why = P.reason || '';
+    if (!why && count < 0.949) why = this.noWhy || 'money';
+    if (!why && !this.canBuild(q.x, q.z)) why = 'buildArea';
+    if (!why && (Math.hypot(q.x - px, q.z - pz) >= REACH || Math.abs(q.y - py) >= REACH_UP)) why = 'tooFar';
+    if (!why) { const g = this.groundY(q.x, q.z, q.y); if (g === null || q.y - g > FIT.step) why = 'inHigh'; }
+    if (!why) { const all = s.placed; s.placed = [...all.filter((o) => !P.gone.includes(o)), ...P.rests]; try { why = onRails(q, s.placed) ? 'onRails' : this.clashOf(q); } finally { s.placed = all; } }
+    this.valid = !why; this.reason = why; this.noDrop = ''; this.into = P.reason ? null : P; if (P.by) this.blockBy = P.by;
+    if (!this.ghost || this.ghostType !== it.id || this.ghostM) { this.clearGhost(); this.ghost = buildPlaceable(this.scene, it.id, { ghostMat: this.ghostOk, h: 0 }); this.ghostN = 0; this.ghostType = it.id; this.ghostH = 0; this.ghostM = false; }
+    this.ghost.setEnabled(true); this.ghost.position.set(q.x, q.y, q.z); this.ghost.rotation.y = q.yaw; this.paintGhost(this.ghost, why ? this.ghostBad : this.ghostOk);
+    this.dockPt = why ? null : { x: q.x, y: q.y, z: q.z };
+    this.target = { item: it.id, x: q.x, y: q.y, z: q.z, yaw: q.yaw, belt: s.placed.indexOf(hit.b), u: hit.u }; return true;
+  }
+  fitBelts(list) { for (const p of list) this.fitTrestle(p, this.game.s.placed.indexOf(p)); this.portT = 0; }
 
   // ladders (0.5.248): what the pure logic in leiter.js needs to know about the ground
   ladderEnv() {
@@ -1455,7 +1475,7 @@ export class Builder {
   updateMoveAny(aim, camYaw, px, py, pz) {
     const M = this.moving, p = M.p, s = this.game.s, all = s.placed, along = onPoleOf(all, p), sel = this.selId, n = s.items[p.t];
     s.placed = all.filter((q) => q !== p && !along.includes(q)); s.items[p.t] = 1; this.selId = p.t; this.moving = null;
-    try { this.preview(aim, camYaw, px, py, pz); } finally { s.placed = all; if (n === undefined) delete s.items[p.t]; else s.items[p.t] = n; this.selId = sel; this.moving = M; }
+    s.placed.moving = true; try { this.preview(aim, camYaw, px, py, pz); } finally { s.placed = all; if (n === undefined) delete s.items[p.t]; else s.items[p.t] = n; this.selId = sel; this.moving = M; }
     const T = this.target; if (!T) return; T.move = true;
     if (T.m) { this.valid = false; this.reason = 'occupied'; } // (a junction on the ground stays one)
     else if (this.valid && tooFarFull(p, T.x, T.y, T.z)) { this.valid = false; this.reason = 'moveFar'; if (this.ghost) this.paintGhost(this.ghost, this.ghostBad); }

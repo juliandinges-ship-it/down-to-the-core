@@ -665,6 +665,9 @@ async function buildGame(state) {
     if (ev.type === 'autoSold') { autoSoldAcc += ev.total; for (const m in ev.mats) { autoSoldMats[m] = (autoSoldMats[m] || 0) + ev.mats[m]; if (rest) rest.mats[m] = (rest.mats[m] || 0) + ev.mats[m]; } }
     if (ev.type === 'hopperFull') { ui.toast(ev.t === 'lager' ? t('siloFull') : ev.shut ? t('hopperFullShut') : t('hopperFull'), 'bad'); }
     if (ev.type === 'refueled') { ui.toast(`${t('refuel')}: +${fmtKg(ev.kg)} → ${fmtKg(ev.fuel)}`, 'good'); sfx.click(); }
+    if (ev.type === 'beltSwap') { if (ev.add) builder.onPlaced(ev.p); else builder.onUnplaced(ev.index); }
+    if (ev.type === 'builtIn') { builder.fitBelts(ev.rests); ui.toast(t('builtIn').replace('{what}', tn(PLACEABLES.find((x) => x.id === ev.p.t).name)).replace('{m}', num1(ev.cut)).replace('{e}', eur(ev.back)), 'good'); }
+    if (ev.type === 'beltClosed') { builder.fitBelts([ev.p]); ui.toast(t('beltClosed').replace('{m}', num1(ev.len)).replace('{e}', eur(ev.cost)), 'good'); }
     if (ev.type === 'unplaced') { builder.onUnplaced(ev.index); dugAt.push({ x: ev.p.x, z: ev.p.z, r: 3 }); if (ev.falls && ev.falls.length) heapViews.fall(ev.p, ev.falls); const nm = tn(PLACEABLES.find((x) => x.id === ev.item).name); if (!ev.quiet) ui.toast(`${nm} ${t(ev.auto ? 'returned' : 'pickedUp')}: +${eur(ev.money)}`, ev.auto ? '' : 'good'); }
     if (ev.type === 'container') { const c = CONTAINERS.find((x) => x.id === ev.id); ui.toast(`${t('containerNow')}: ${tn(c.name)}`); }
   });
@@ -1124,7 +1127,7 @@ async function buildGame(state) {
           if (r === 'start') sfx.click();
           else if (r === 'place') { const res = game.dispatch({ type: 'place', ...builder.target }); if (res.ok) { builder.bechFoot = null; sfx.click(); } else { ui.toast(t('fail_' + res.reason) || '', 'bad'); sfx.error(); } }
           else { ui.toast(buildWhy() || '', 'bad'); sfx.error(); }
-        } else if (builder.valid) game.dispatch(builder.target.extend !== undefined ? { type: 'ladderUp', index: builder.target.extend, k: builder.target.k } : { type: 'place', ...builder.target });
+        } else if (builder.valid) game.dispatch(builder.target.extend !== undefined ? { type: 'ladderUp', index: builder.target.extend, k: builder.target.k } : { type: builder.target.belt !== undefined ? 'buildIn' : 'place', ...builder.target });
         else { ui.toast(buildWhy() || '', 'bad'); sfx.error(); }
       }
       if (playing && (builder.route || builder.bechFoot || builder.moving) && (input.rightHit || input.hitAction('action2'))) { const back = builder.moving && builder.moveOnly; builder.cancelRoute(); if (back) builder.toggle(false); sfx.click(); }
@@ -1146,8 +1149,9 @@ async function buildGame(state) {
       const bt = it && it.id === 'becherwerk' ? `<span class="help">${builder.bechFoot ? `${t('bechTop')} · ${(builder.bechLen || 0).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 1 })} m · <b>${t('rightClick')}/${K('action2')}</b> ${t('routeEnd')}` : t('bechFootHint')}</span>` : '';
       const ln = it && it.id === 'leiter' && builder.target && builder.note ? `<span class="help">${t(['ladderNeed', 'ladderMore', 'ladderLonger'][builder.note[2] || 0]).replace('{n}', builder.note[0]).replace('{m}', builder.note[0] * 3)}${builder.note[1] < builder.note[0] ? ' ' + t('ladderShort').replace('{n}', builder.note[0] - Math.max(0, builder.note[1])) : ''}</span>` : '';
       const dk = (it && it.id === 'trichter' || builder.moving) && builder.snapDock ? `<span class="help"><b class="dock">⚓ ${t('dockOn')} ${dockName(builder.snapDock)}</b></span>` : '';
+      const bi = builder.into && builder.valid ? `<span class="help"><b class="dock">⚓ ${t('buildsIn')}</b> · ${t('beltGoes').replace('{m}', num1(builder.into.cut))}</span>` : '';
       const mv = builder.moving ? `<span class="help">${t(builder.moving.p.t === 'trichter' ? 'moveBar' : 'moveAny')}</span>` : (canMove(hp) ? `<span class="help"><b>${K('move')}</b> ${t('moveHint')}</span>` : '');
-      ui.buildbar(slots, `<div class="binfo">${why}${rt}${bt}${ln}${dk}${mv}${hov}</div><div class="help">${builder.route && (builder.selId === 'band' || builder.selId === 'steilband' || builder.selId === 'gleis') ? t('buildHelp').replace(/ · (Mausrad blättern|wheel browse)/, '').replace(/ · (Rechtsklick Ende|right click exit)$/, '') : builder.canFlip() ? t('buildHelp').replace(/ · [^·]+ (drehen|rotate)(?= ·)/, '') : t('buildHelp')}</div>`);
+      ui.buildbar(slots, `<div class="binfo">${why}${bi}${rt}${bt}${ln}${dk}${mv}${hov}</div><div class="help">${builder.route && (builder.selId === 'band' || builder.selId === 'steilband' || builder.selId === 'gleis') ? t('buildHelp').replace(/ · (Mausrad blättern|wheel browse)/, '').replace(/ · (Rechtsklick Ende|right click exit)$/, '') : builder.canFlip() ? t('buildHelp').replace(/ · [^·]+ (drehen|rotate)(?= ·)/, '') : t('buildHelp')}</div>`);
     } else ui.buildbar(null);
     if (!builder.active && aim && aim.inReach) {
       const own = aim.heap ? true : gen.insideProperty(aim.x, aim.z);

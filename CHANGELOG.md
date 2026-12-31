@@ -27,6 +27,13 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.355 – Maschinen ins laufende Band einbauen
+- **Direkt einbauen:** Teiler, Zusammenführer, Sieb, Steinbrecher, beide Sortieranlagen und alle Öfen lassen sich in ein vorhandenes Förderband setzen. Einfach aufs Band zielen: Das Teil rastet ein und dreht sich in Laufrichtung, das Spiel nimmt das Stück Band heraus und schließt beide Seiten an.
+- Das herausgenommene Band wird gutgeschrieben, die Ladung bleibt auf dem Band.
+- **Abbauen:** Baust du das Teil wieder ab, schließt sich das Band von selbst (kostet nur die fehlenden Meter).
+- Geht es an einer Stelle nicht, wird die Vorschau rot und nennt den Grund: Steilband, zu steil, zu kurz, zu hoch über dem Boden oder ein Trichter schüttet genau dort aufs Band.
+- Bisher ließ sich ein Teiler zwar aufs Band stellen, war aber nicht angeschlossen.
+
 ### 0.5.354 – Neue Meisteraufgaben
 - **Drei neue Meisteraufgaben:** Edelsteinsammlung (an einem Tag je 20 kg von allen sechs Edelsteinen verkaufen), Alle neun Barren (an einem Tag je 50 kg von jeder Sorte) und Große Nacht (100 t zwischen 22 und 6 Uhr). Bei den ersten beiden steht dabei, was heute noch fehlt.
 - **Schwerer:** 5 Mio. € statt 1 Mio. € am Tag, 300 t statt 100 t am Tag.
