@@ -7,7 +7,7 @@ import { boreBlock, roomBlock, clearWay } from './stand.js';
 import { linkOk } from './netz.js';
 import { cableAt } from './kabel.js';
 import { STONES, stonesOf, dropStones, settleStones, stonesAt, spread } from './steine.js';
-import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, START, WAYS, TASKS, FIRST, MAX_PINS, beltMetres, TOOL_UP, toolUpPrice, LOOSE, toolScoops, looseFactor } from '../data/catalog.js';
+import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, START, WAYS, TASKS, FIRST, MAX_PINS, DAY_SETS, setCount, beltMetres, TOOL_UP, toolUpPrice, LOOSE, toolScoops, looseFactor } from '../data/catalog.js';
 import { LAYOUT } from '../world/generator.js';
 import { syncSlots, firstSlots, slotOfTool, slotOfCont, freeSlot, familyOf, isBucket, SLOTS } from './inventar.js';
 import { STAGES, UNLOCK_DEPTH, barsLeft, stageStops, firstBore, WEAR, wearIn, headLeft, canFix, fixLeft, repair, NICKEL, nickelLeft, nickelTo } from './ausbau.js';
@@ -59,7 +59,7 @@ export function newState(seed, name) {
     skills: Object.fromEntries(SKILLS.map((k) => [k.id, 0])),
     carry: {}, stamina: 100, health: 100,
     digs: [], shafts: [], stats: { dugKg: 0, soldKg: 0, earned: 0, maxDepth: 0, beltPit: 0, beltKg: 0 },
-    beltPw: 1, goal: 0, goalDone: [], goalClaim: [], pins: [], goalVer: 13, sp: 0, marks: { d: 0, t: 0 }, skillVer: 1, today: null, best: {}, rowN: 0, rowB: 0, night: null, nights: 0, nightLast: '', bore: { stage: 0, stock: {} }, big: { offers: [], job: null, next: 0, done: 0 }, mech: 0, run: newRun(), earnDays: [], earnBase: null, hours: null, soldDays: [], soldBase: null, matNow: {}, matDays: [], goalDone: [], heads: 1,
+    beltPw: 1, goal: 0, goalDone: [], goalClaim: [], pins: [], goalVer: 13, sp: 0, marks: { d: 0, t: 0 }, skillVer: 1, today: null, best: {}, rowB: 0, nightKg: 0, night: null, nights: 0, nightLast: '', bore: { stage: 0, stock: {} }, big: { offers: [], job: null, next: 0, done: 0 }, mech: 0, run: newRun(), earnDays: [], earnBase: null, hours: null, soldDays: [], soldBase: null, matNow: {}, matDays: [], goalDone: [], heads: 1,
     pos: null, yaw: 0, created: Date.now(),
     meta: { shards: 0, runs: 1, perks: {}, best: { depth: 0, earned: 0 }, ach: {}, finds: {}, wert: {} },   // survives a restart with bonus
     bays: {}, bayMats: [...BAY_START], orders: [], orderDay: 0, nextOrder: 1, known: {},   // known: building pieces ever owned
@@ -199,7 +199,7 @@ export function normalizeState(s) {
     if (START.slice(0, FIRST).every((g) => s.goalDone.includes(g.id))) for (const g of GOALS) if (!s.goalDone.includes(g.id) && g.check(s)) s.goalDone.push(g.id);
     s.goalClaim = []; s.pins = TASKS.slice(0, -1).map((w) => w.goals.find((g) => !s.goalDone.includes(g.id))).filter(Boolean).slice(0, MAX_PINS).map((g) => g.id); s.goalVer = 13;
   }
-  s.goalClaim = (s.goalClaim || []).filter((id) => GOALS.some((g) => g.id === id)); if (!s.pins) s.pins = [];
+  s.goalClaim = (s.goalClaim || []).filter((id) => GOALS.some((g) => g.id === id)); s.pins = (s.pins || []).filter((id) => GOALS.some((g) => g.id === id));
   // 0.5.353: skills cost points now. Older levels are not converted (Julian): all start at zero, with the points for what is already done
   if (skillsOld) { s.skills = { ...d.skills }; s.marks = marksOf(s); s.sp = marksWorth(s.marks) + s.goalDone.filter((id) => !s.goalClaim.includes(id)).reduce((a, id) => a + ((GOALS.find((g) => g.id === id) || {}).p || 0), 0); s.skillVer = 1; s.skillNew = 1; }
   s.goal = s.goalDone.length;
@@ -711,6 +711,8 @@ export class Game {
   recordSale(m, kg, euro, auto) {
     bayAdd(this.s, m, kg); if (auto) { this.pitT = this.clock || 0; this.pitMat = m; } // heaps in the buyer's hall
     { const N = this.s.matNow || (this.s.matNow = {}); N[m] = r3((N[m] || 0) + kg); } // sold today, per material (size of orders, 0.5.288)
+    { const s = this.s, B = s.best; for (const q of DAY_SETS) if (q.mats.includes(m)) B[q.key] = Math.max(B[q.key] || 0, setCount(s, q));   // master tasks: all kinds on one day, tonnes of one night (0.5.354)
+      if (s.minute >= NIGHT.from || s.minute < NIGHT.to) { s.nightKg = (s.nightKg || 0) + kg; B.nightT = Math.max(B.nightT || 0, Math.floor(s.nightKg + 0.001) / 1000); } }
     { const N = this.s.night, q = nightSale(this.s, m, kg, euro, (v) => this.orderPay(v)); if (q) { this.s.money = Math.round((this.s.money + q.pay) * 100) / 100; this.s.stats.earned = Math.round((this.s.stats.earned + q.pay) * 100) / 100; this.emit({ type: 'nightPay', pay: q.pay, finished: q.finished, job: { ...N, bonus: this.orderPay(N.bonus) } }); } }
     const J = bigSale(this.s, m, kg);
     if (J) { const pay = this.orderPay(J.bonus); this.s.money = Math.round((this.s.money + pay) * 100) / 100; this.s.stats.earned = Math.round((this.s.stats.earned + pay) * 100) / 100; this.row('rowB', 'bigs', true); this.emit({ type: 'bigDone', job: { ...J, bonus: pay } }); }
@@ -774,8 +776,9 @@ export class Game {
     const s = this.s;
     const before = s.minute;
     s.minute += dt * DAY_MINUTES / REAL_SECONDS_PER_DAY;
+    if (before < NIGHT.from && s.minute >= NIGHT.from) s.nightKg = 0; // (what this night brings, for the master task)
     if (before < NIGHT.from && s.minute >= NIGHT.from) { endNight(s); const N = startNight(s, (m) => this.sellPrice(m)); if (N) this.emit({ type: 'night', job: N }); }
-    if (before < NIGHT.to && s.minute >= NIGHT.to && s.night) { const N = endNight(s); this.row('rowN', 'nights', N.done >= N.kg - 0.001); this.emit({ type: 'nightEnd', job: N }); }
+    if (before < NIGHT.to && s.minute >= NIGHT.to && s.night) { const N = endNight(s); this.emit({ type: 'nightEnd', job: N }); }
     if (before < OPEN_TO - 60 && s.minute >= OPEN_TO - 60) this.emit({ type: 'closingSoon' }); // one in-game hour before the shop shuts
     if (s.minute >= DAY_MINUTES) { s.minute -= DAY_MINUTES; s.day++; bayNight(s); this.dayEnd(); this.dayBook(true); this.emit({ type: 'newDay', day: s.day }); }
     hourTick(s); this.clock = (this.clock || 0) + dt; this.dayBook(); this.markCheck(); this.goalCheck(true); runTick(s, dt, (e) => this.emit(e));
@@ -1500,9 +1503,9 @@ export class Game {
     const s = this.s, m = marksOf(s), M = s.marks; if (m.d <= M.d && m.t <= M.t) return;
     for (const [key, L] of [['d', DEPTH_MARKS], ['t', TON_MARKS]]) while (M[key] < m[key]) { const [at, p] = L[M[key]++]; s.sp += p; this.emit({ type: 'mark', kind: key, at, p }); }
   }
-  // rows without a miss (night orders, big orders)
+  // rows without a miss (big orders)
   row(key, best, ok) { const s = this.s; s[key] = ok ? (s[key] || 0) + 1 : 0; s.best[best] = Math.max(s.best[best] || 0, s[key]); }
-  // what this day has brought, for the master tasks. A day only counts for "green" and "calm" when it was played from its start
+  // what this day has brought, for the master tasks. A day only counts for "green" when it was played from its start
   dayBook(turn = false) {
     const s = this.s, e = s.stats.earned || 0, k = s.stats.soldKg || 0;
     const sum = () => { const T = s.today; T.eur = Math.max(0, Math.round((e - T.e0) * 100) / 100); T.t = Math.max(0, Math.round(k - T.k0) / 1000); };
@@ -1510,13 +1513,10 @@ export class Game {
     if (turn && s.today) {
       const T = s.today, B = s.best; for (const q of ['eur', 't', 'bars']) B[q] = Math.max(B[q] || 0, T[q] || 0);
       if (T.full && !T.coal && (T.kws || 0) >= 100 * REAL_SECONDS_PER_DAY * 0.9) B.green = 1;
-      if (T.full && (T.few === undefined || T.few >= 20) && T.few !== undefined && (T.bad || 0) <= 30) B.calm = 1;
     }
     if (turn || !s.today) s.today = { e0: e, k0: k, eur: 0, t: 0, bars: 0, full: turn ? 1 : 0 };
     sum();
   }
-  // from the game loop, every few seconds: dt since the last look, n = machines standing, bad = is one of them in trouble
-  calmTick(dt, n, bad) { const T = this.s.today; if (!T) return; T.few = Math.min(T.few === undefined ? n : T.few, n); if (bad) T.bad = (T.bad || 0) + dt; }
   pin(id) {
     const s = this.s, L = this.pinned(); if (this.startTasks().length || !this.openTasks().some((g) => g.id === id)) return this.fail('invalid');
     if (L.includes(id)) s.pins = L.filter((q) => q !== id); else if (L.length >= MAX_PINS) return this.fail('pinFull'); else s.pins = [...L, id];

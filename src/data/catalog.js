@@ -354,14 +354,21 @@ export const WAYS = [
 ];
 // Master tasks (0.5.353): very hard, only points. The best day or the longest row counts, see dayBook in game.js
 const best = (key, need, unit) => ({ prog: (s) => [Math.max((s.best || {})[key] || 0, unit === '€' || unit === 't' ? ((s.today || {})[key] || 0) : 0), need, unit], check: (s) => ((s.best || {})[key] || 0) >= need || ((unit === '€' || unit === 't') && ((s.today || {})[key] || 0) >= need) });
+// 0.5.354: a day on which you sell some of every gem / of every metal bar; `hint` names what is still missing today
+export const GEMS = ['topas', 'amethyst', 'smaragd', 'saphir', 'rubin', 'diamant'], ALL_BARS = Object.keys(MATERIALS).filter((m) => m.endsWith('barren'));
+export const DAY_SETS = [{ key: 'gems', mats: GEMS, kg: 20 }, { key: 'sorts', mats: ALL_BARS, kg: 50 }];
+export const setCount = (s, q) => q.mats.filter((m) => ((s.matNow || {})[m] || 0) >= q.kg - 0.001).length;
+const daySet = (key) => { const q = DAY_SETS.find((x) => x.key === key), ok = (s) => ((s.best || {})[key] || 0) >= q.mats.length, left = (s) => q.mats.filter((m) => ((s.matNow || {})[m] || 0) < q.kg - 0.001);
+  return { prog: (s) => [ok(s) ? q.mats.length : setCount(s, q), q.mats.length, ''], check: ok, hint: (s) => { const L = left(s); return L.length && L.length < q.mats.length ? { de: 'Heute fehlt noch: ' + L.map((m) => MATERIALS[m].name.de).join(', '), en: 'Still missing today: ' + L.map((m) => MATERIALS[m].name.en).join(', ') } : null; } }; };
 export const MASTER = [
-  { id: 'm_nacht', n: { de: '10 Nachtaufträge', en: '10 night orders' }, ...best('nights', 10, ''), text: { de: 'Erfülle zehn Nachtaufträge hintereinander, ohne einen auszulassen.', en: 'Fulfil ten night orders in a row without missing one.' } },
   { id: 'm_gross', n: { de: '5 Großaufträge', en: '5 big orders' }, ...best('bigs', 5, ''), text: { de: 'Erfülle fünf Großaufträge hintereinander, ohne einen abzugeben oder zu verpassen.', en: 'Fulfil five big orders in a row without giving one up or missing it.' } },
-  { id: 'm_euro', n: { de: '1 Mio. € am Tag', en: '1 million € a day' }, ...best('eur', 1000000, '€'), text: { de: 'Verdiene an einem Spieltag eine Million Euro.', en: 'Earn one million euros on one day of the game.' } },
-  { id: 'm_tonnen', n: { de: '100 t am Tag', en: '100 t a day' }, ...best('t', 100, 't'), text: { de: 'Verkaufe an einem Spieltag 100 Tonnen.', en: 'Sell 100 tonnes on one day of the game.' } },
+  { id: 'm_euro', n: { de: '5 Mio. € am Tag', en: '5 million € a day' }, ...best('eur', 5000000, '€'), text: { de: 'Verdiene an einem Spieltag fünf Millionen Euro.', en: 'Earn five million euros on one day of the game.' } },
+  { id: 'm_tonnen', n: { de: '300 t am Tag', en: '300 t a day' }, ...best('t', 300, 't'), text: { de: 'Verkaufe an einem Spieltag 300 Tonnen.', en: 'Sell 300 tonnes on one day of the game.' } },
   { id: 'm_barren', n: { de: '10 t Barren am Tag', en: '10 t of bars a day' }, ...best('bars', 10, 't'), text: { de: 'Schmilz an einem Spieltag 10 Tonnen Barren.', en: 'Smelt 10 tonnes of bars on one day of the game.' } },
   { id: 'm_gruen', n: { de: 'Ein Tag ohne Kohle', en: 'A day without coal' }, ...best('green', 1, ''), text: { de: 'Betreibe einen ganzen Tag lang mindestens 100 kW nur mit Wind, Sonne und Erdwärme.', en: 'Run at least 100 kW for a whole day on wind, sun and geothermal power alone.' } },
-  { id: 'm_ruhe', n: { de: 'Ein Tag ohne Störung', en: 'A day without trouble' }, ...best('calm', 1, ''), text: { de: 'Ein ganzer Tag mit 20 Maschinen ohne Störung. Bis 30 Sekunden zählen nicht.', en: 'A whole day with 20 machines and no trouble. Up to 30 seconds do not count.' } },
+  { id: 'm_edel', n: { de: 'Edelsteinsammlung', en: 'Gem collection' }, ...daySet('gems'), text: { de: 'Verkaufe an einem Tag je 20 kg Topas, Amethyst, Smaragd, Saphir, Rubin und Diamant.', en: 'Sell 20 kg each of topaz, amethyst, emerald, sapphire, ruby and diamond on one day.' } },
+  { id: 'm_sorten', n: { de: 'Alle neun Barren', en: 'All nine bars' }, ...daySet('sorts'), text: { de: 'Verkaufe an einem Spieltag von jeder der neun Barrensorten mindestens 50 kg.', en: 'Sell at least 50 kg of each of the nine kinds of metal bars on one day of the game.' } },
+  { id: 'm_nacht', n: { de: 'Große Nacht: 100 t', en: 'Big night: 100 t' }, ...best('nightT', 100, 't'), text: { de: 'Verkaufe in einer Nacht zwischen 22 und 6 Uhr 100 Tonnen.', en: 'Sell 100 tonnes in one night, between 22 and 6.' } },
 ].map((g) => ({ ...g, reward: 0, p: 10 }));
 export const GOALS = [...START, ...WAYS.flatMap((w) => w.goals), ...MASTER];
 // points: 1 for each of the first steps, then 2, 4 and 5, the later the more (0.5.353). [how many bring 2, how many 4]

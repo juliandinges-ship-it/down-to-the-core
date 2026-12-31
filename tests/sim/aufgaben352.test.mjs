@@ -6,7 +6,7 @@ import { taskPic } from '../../src/ui/tablet.js';
 import { ICONS } from '../../src/ui/icons.js';
 const fresh = () => { const s = newState(1), g = new Game(s, { insideProperty: () => true, solid: () => false, floorY: () => 0, heightAt: () => 0 }), ev = []; g.on((e) => { if (e.type === 'goal' || e.type === 'claimed') ev.push(e); }); return { s, g, ev }; };
 const bucket = (id) => ({ uid: 9, id, where: 'world', load: {} }), ids = (g) => g.pinned().join();
-check(TASKS.length === 6 && TASKS.flatMap((w) => w.goals).length === 53 && GOALS.length === 58 && GOALS.every((q) => q.n && q.n.de && q.n.en && q.n.de.length <= 22), '46 Aufgaben und 7 Meisteraufgaben in sechs Gruppen, alle mit kurzem Namen');
+check(TASKS.length === 6 && TASKS.flatMap((w) => w.goals).length === 54 && GOALS.length === 59 && GOALS.every((q) => q.n && q.n.de && q.n.en && q.n.de.length <= 22), '46 Aufgaben und 8 Meisteraufgaben in sechs Gruppen, alle mit kurzem Namen');
 { const { s, g, ev } = fresh(); check(ids(g) === 'dig2,sell1,upgrade1,stones,shovel1' && g.goals().length === 5, 'am Anfang fünf Aufgaben gleichzeitig');
   s.placed.push({ t: 'generator', fuel: 5 }); s.stats.stoneKg = 2; g.goalCheck(); check(ev.map((e) => e.goal.id).join() === 'stones', 'Reihenfolge ist frei, die Liste zählt aber erst nach den fünf');
   check(s.money === 0 && s.goalClaim.join() === 'stones', 'Belohnung wartet, noch kein Geld'); check(g.dispatch({ type: 'pinGoal', id: 'cart' }).ok === false, 'aus der Liste lässt sich noch nichts anpinnen');

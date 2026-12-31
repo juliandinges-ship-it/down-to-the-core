@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.354 – Neue Meisteraufgaben
+- **Drei neue Meisteraufgaben:** Edelsteinsammlung (an einem Tag je 20 kg von allen sechs Edelsteinen verkaufen), Alle neun Barren (an einem Tag je 50 kg von jeder Sorte) und Große Nacht (100 t zwischen 22 und 6 Uhr). Bei den ersten beiden steht dabei, was heute noch fehlt.
+- **Schwerer:** 5 Mio. € statt 1 Mio. € am Tag, 300 t statt 100 t am Tag.
+- **Weg:** „Ein Tag ohne Störung“ (20 leere Bandstücke reichten dafür) und „10 Nachtaufträge“. Die normalen Nachtaufträge bleiben unverändert.
+- Es sind jetzt acht Meisteraufgaben mit je 10 Punkten, ein Durchgang bringt 306 statt 296 Skillpunkte.
+
 ### 0.5.353 – Skilltree
 - **17 Skills mit 79 Stufen** in der App „Skills“: Körper, Graben, Transport und Handel, Technik und Schutz. Gelernt wird mit Punkten statt Geld, jederzeit und überall. Jeder Skill hat eigene Kosten, und die Stufen wirken unterschiedlich stark.
 - **Neu dabei:** Fundglück, Schubkarre, Loren schieben, Aufträge, Kohle sparen, Wartung und Lunge. Die übrigen zehn wurden neu abgestimmt, die Meisterstufen sind gestrichen.

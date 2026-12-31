@@ -844,10 +844,9 @@ async function buildGame(state) {
   };
   // how far the current goal is: “320 von 500 kg” (0.5.315)
   // the open goals as rows for the box on the left and the tablet (all = also with the short name)
-  let calmT = 0; const QUIET = new Set(['leiter', 'grubenlampe', 'baustrahler', 'gleis', 'gleis_kurve', 'strommast', 'verteiler', 'lager']);   // (these count as no machine for the day without trouble)
   const taskRow = ({ g, way, done }) => {
     const no = !done && g.needs && g.needs(state), num = (v) => v.toLocaleString(isDe() ? 'de-DE' : 'en-US'), pay = [g.reward && `${num(g.reward)} €`, g.p && pts(g.p)].filter(Boolean).join(' + ');
-    return { id: g.id, name: tn(g.n), way: way ? tn(way.name) : '', pay, done, head: `${done ? '✓ ' : ''}${tn(g.n)} · ${pay}`, text: done ? '' : tn(g.text), note: no ? tn(no) : '', prog: g.prog && !no && !done ? goalProg(g.prog(state)) : null };
+    return { id: g.id, name: tn(g.n), way: way ? tn(way.name) : '', pay, done, head: `${done ? '✓ ' : ''}${tn(g.n)} · ${pay}`, text: done ? '' : tn(g.text), note: no ? tn(no) : !done && g.hint && g.hint(state) ? tn(g.hint(state)) : '', prog: g.prog && !no && !done ? goalProg(g.prog(state)) : null };
   };
   const goalRows = () => game.goals().map(taskRow);
   const goalProg = ([have, need, unit]) => { const de = isDe(), v = Math.min(need, Math.max(0, have)), f = (x) => (unit === 'm' && need < 100 ? Math.floor(x * 10) / 10 : Math.floor(x)).toLocaleString(de ? 'de-DE' : 'en-US'); return { text: `${f(v)} ${de ? 'von' : 'of'} ${f(need)} ${unit}`, part: v / need }; };
@@ -1677,7 +1676,6 @@ async function buildGame(state) {
     setAmbience(dayF * (1 - 0.9 * wetNow.rain), under > 0.5);
 
     // --- periodic UI ---
-    if (playing && (calmT += dt) >= 2) { if (state.placed.length >= 20 || state.today && state.today.few === undefined) { const n = state.placed.filter((p) => !QUIET.has(p.t)).length; game.calmTick(calmT, n, n >= 20 && collectIssues(game, logi, rails).length > 0); } calmT = 0; }
     hudT -= dt;
     if (hudT <= 0) {
       hudT = 0.1;
