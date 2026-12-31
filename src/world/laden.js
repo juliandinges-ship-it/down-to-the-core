@@ -1,6 +1,7 @@
 // 0.5.241: the mining supply shop as a gold-digger store (design 4): plank walls, false front with the sign above the porch roof, veranda.
 // Front and inside are two separate parts, so the furnishing can change without touching the building. Coordinates of the shop's root (front
 // looks to +z). Tables, counter, boards and goods for sale stay in buildings.js at their old places.
+import { buildWand } from '../render/wand.js';
 import { box, cyl, plane, addCaster } from '../render/geo.js';
 import { DOOR } from '../game/ladentuer.js';
 import { pbr, canvasTexture, signLight } from '../render/materials.js';
@@ -42,8 +43,7 @@ export function buildShopFront(scene, r, m) {
   wbox('shopCanopy', 12.8, 0.1, 3.7, r, [0, 3.2, 5.4], m.corrugated, [0.09, 0, 0], true, T); wbox('shopCeiling', 12.7, 0.04, 3.6, r, [0, 3.13, 5.4], p.wall, [0.09, 0, 0], false, T); /* boards under the metal roof: its ribs flickered right above the start (0.5.273) */ box('shopBeam', 12.6, 0.2, 0.16, r, [0, 2.9, PORCH.rail], p.red);
   for (const x of [-6.0, -3.4, 3.4, 6.0]) { box('shopPost', 0.2, 2.75, 0.2, r, [x, 1.5, PORCH.rail], p.wall); box('shopFoot', 0.34, 0.12, 0.34, r, [x, 0.21, PORCH.rail], p.red, null, false); box('shopRafter', 0.12, 0.16, 3.5, r, [x, 3.06, 5.3], p.wall, [0.09, 0, 0], false); for (const s of [-1, 1]) if (Math.abs(x + s * 0.4) < 6.2) box('shopKnee', 0.7, 0.1, 0.1, r, [x + s * 0.28, 2.6, PORCH.rail], p.red, [0, 0, s * 0.8]); }
   for (const s of [-1, 1]) { for (const y of [0.4, 1.07]) box('shopRail', 2.5, 0.08, 0.08, r, [s * 4.7, y, PORCH.rail], p.red); for (let i = 0; i < 9; i++) box('shopBar', 0.05, 0.68, 0.05, r, [s * 4.7 - 1.12 + i * 0.28, 0.73, PORCH.rail], p.red, null, false); }
-  // wagon wheel leaning at the wall
-  { const n = new BABYLON.TransformNode('shopWheel', scene); n.parent = r; n.position.set(-4.6, 0.66, 3.86); /* (0.5.342: beside the open door, before: behind it) */ n.rotation.set(-0.2, 0, 0); const K = (q) => { q.parent = n; q.material = p.wall; q.receiveShadows = true; q.isPickable = false; }; K(BABYLON.MeshBuilder.CreateTorus('shopTyre', { diameter: 0.94, thickness: 0.09, tessellation: 28 }, scene)); n.getChildMeshes().forEach((q) => { q.rotation.x = HP; }); cyl('shopHub', 0.2, 0.2, 0.18, n, [0, 0, 0], p.wall, [HP, 0, 0], 12); for (let i = 0; i < 5; i++) box('shopSpoke', 0.88, 0.05, 0.05, n, [0, 0, 0], p.wall, [0, 0, i * Math.PI / 5], false); }
+  buildWand(scene, r, m, p, signMat('wandSign', canvas(1024, 160, (g, w, h) => { g.fillStyle = '#6e2419'; g.fillRect(0, 0, w, h); g.strokeStyle = '#e0b860'; g.lineWidth = 7; g.strokeRect(12, 12, w - 24, h - 24); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#f3d58a'; g.font = `800 ${h * 0.5}px "Rockwell", "Courier New", Georgia, serif`; g.fillText('WERKZEUGWAND', w / 2, h * 0.54, w * 0.9); })));
   // lanterns
   const L = []; for (const x of [-4.7, -1.9, 1.9, 4.7]) { L.push(cyl('shopLantern', 0.2, 0.26, 0.32, r, [x, 2.42, 6.4], m.lampOn, null, 8, false)); cyl('shopLanternTop', 0.03, 0.36, 0.14, r, [x, 2.65, 6.4], m.steelDark, null, 8, false); cyl('shopLanternFoot', 0.3, 0.3, 0.04, r, [x, 2.25, 6.4], m.steelDark, null, 8, false); cyl('shopHook', 0.02, 0.02, 0.4, r, [x, 2.86, 6.4], m.steelDark, null, 6, false); }
   return BABYLON.Mesh.MergeMeshes(L, true, true) || L[0];

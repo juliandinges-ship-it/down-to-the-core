@@ -3,6 +3,7 @@ import { buildTool, buildCarry, setBucketFill, buildWheelbarrow, setBarrowFill }
 import { CONTAINERS } from '../data/catalog.js';
 import { barMat, isBar } from '../render/barren.js';
 import { lumpMat } from '../render/brocken.js';
+import { shelfAt, inWorld } from './wand.js';
 
 export function loadMat(load) {
   let dom = 'erde', best = 0;
@@ -43,7 +44,7 @@ export class ContainerViews {
   }
   // what stood on a platform or on ground that is gone falls (0.5.304). Only close to you: the platforms and floors around you are the only ones known
   fall(c, v, dt, me) {
-    if (c.y === null || Math.hypot(c.x - me.x, c.z - me.z) > 6 || Math.abs(c.y - me.y) > 2.5 && !v.vy) return;
+    if (c.shelf !== undefined || c.y === null || Math.hypot(c.x - me.x, c.z - me.z) > 6 || Math.abs(c.y - me.y) > 2.5 && !v.vy) return;
     if (!v.vy) { if ((v.look = (v.look || 0) - dt) > 0) return; v.look = 0.3; if (c.y - this.groundY(c.x, c.y, c.z) < 0.6) return; v.vy = 0.01; }
     v.vy += 9.8 * dt; const g = this.groundY(c.x, c.y, c.z), y = c.y - v.vy * dt; if (y <= g) { c.y = g; v.vy = 0; } else c.y = y;
   }
@@ -51,6 +52,7 @@ export class ContainerViews {
     const s = this.game.s, alive = new Set();
     for (const c of s.conts) {
       if (c.where !== 'world') continue;
+      if (c.shelf !== undefined) { const p = inWorld(shelfAt(c.shelf), this.shopY || 0); c.x = p.x; c.y = p.y; c.z = p.z; } // on the shelf of the tool wall
       if (c.y === null) c.y = this.groundY(c.x, null, c.z);
       alive.add(c.uid);
       let v = this.views.get(c.uid);

@@ -126,7 +126,7 @@ export class UI {
     const key = L.map((v) => (v ? v.id + (v.on ? '!' : '') + (v.bucket ? Math.round(v.kg / v.cap * 20) : '') : '-')).join(); if (key === this._slots) return; this._slots = key;
     $('.bag5', this.hud).innerHTML = L.map((v, i) => `<div class="slot${v ? (v.on ? ' on' : '') : ' empty'}">${this.slotHtml(v, i)}</div>`).join('');
   }
-  // inventory (0.5.277): swap places, put things down, the tool chest at the shop. api = { chest(): near it?, do(cmd), drop(slot) }
+  // inventory (0.5.277): swap places, put things down, what hangs on the tool wall. api = { chest(): near the shop?, do(cmd), drop(slot) }
   openBag(game, api, onClose) {
     const de = getLang() === 'de', L = (a, b) => (de ? a : b), s = game.s, nm = (v) => tn((v.bucket ? CONTAINERS : TOOLS).find((x) => x.id === v.id).name); let sel = -1;
     const pick = (i) => { if (sel >= 0 && sel !== i) { const a = sel; sel = -1; api.do({ type: 'swapSlots', a, b: i }); } else { sel = sel === i ? -1 : s.slots[i] ? i : -1; this.refresh(); } };
@@ -145,17 +145,15 @@ export class UI {
         const add = (txt, fn, cls = '') => { const x = h('button', 'buy' + cls, txt); x.onclick = fn; acts.appendChild(x); };
         if (!v.on) add(L('In die Hand nehmen', 'Take in hand'), () => api.do({ type: 'slot', i: sel, keep: true }));
         add(L('Ablegen', 'Put down'), () => { const q = s.slots[sel]; sel = -1; api.drop(q); }, ' ghost');
-        if (near && !v.bucket) add(L('In die Werkzeugkiste', 'Into the tool chest'), () => { sel = -1; api.do({ type: 'storeTool', id: v.id }); }, ' ghost');
       } else acts.appendChild(h('div', 'hint', tn({ de: 'Abgelegtes bleibt in der Welt liegen, {k:container} hebt es wieder auf.', en: 'What you put down stays in the world, {k:container} picks it up again.' })));
       b.appendChild(acts);
-      const chip = (id, txt, act, lying = false) => { const c = h('div', 'schip', `<span class="ico">${icon(id)}</span>${tn(TOOLS.find((x) => x.id === id).name)}${txt ? ` <span class="lvl">${txt}</span>` : ''}`); if (near) { const x = h('button', 'buy sm', act); x.onclick = () => { const i = sel >= 0 && !V[sel].bucket ? sel : undefined; sel = -1; api.do({ type: 'packTool', id, i, lying }); }; c.appendChild(x); } return c; };
-      b.appendChild(h('div', 'shopsec', `<span>${L('Werkzeugkiste im Minenbedarf', 'Tool chest at the mining supply')}</span><i></i>`));
-      const ow = h('div', 'shopowned');
-      for (const id of s.chest) ow.appendChild(chip(id, '', L('Einpacken', 'Pack')));
-      for (const l of s.lying) ow.appendChild(chip(l.id, L('liegt draußen', 'lying outside'), L('Zurückholen', 'Bring back'), true));
-      if (!s.chest.length && !s.lying.length) ow.appendChild(h('div', 'shopnone', L('Die Kiste ist leer.', 'The chest is empty.')));
-      b.appendChild(ow);
-      b.appendChild(h('div', 'hint', near ? L('Sind alle Plätze voll, tauschst du mit dem ausgewählten Platz, sonst mit einem Werkzeug derselben Art.', 'If all places are taken, it swaps with the selected place, otherwise with a tool of the same kind.') : L('Einpacken und zurückholen kannst du am Minenbedarf, solange er offen ist (6 bis 24 Uhr).', 'You can pack and bring back tools at the mining supply while it is open (6 to 24 o’clock).')));
+      const name = (id) => tn(TOOLS.find((x) => x.id === id).name), list = (ids) => [...new Set(ids)].map((id) => { const n = ids.filter((q) => q === id).length; return name(id) + (n > 1 ? ` (${n}×)` : ''); }).join(', ');
+      b.appendChild(h('div', 'hint', `<b>${L('An der Werkzeugwand neben der Ladentür', 'On the tool wall beside the shop door')}:</b> ${s.chest.length ? list(s.chest) : L('nichts', 'nothing')}`));
+      if (s.lying.length) { // put down somewhere: can be called back to the wall while you are at the shop
+        b.appendChild(h('div', 'shopsec', `<span>${L('Liegt draußen', 'Lying outside')}</span><i></i>`)); const ow = h('div', 'shopowned');
+        for (const l of s.lying) { const c = h('div', 'schip', `<span class="ico">${icon(l.id)}</span>${name(l.id)}`); if (near) { const x = h('button', 'buy sm', L('An die Wand holen', 'Bring to the wall')); x.onclick = () => api.do({ type: 'fetchTool', id: l.id }); c.appendChild(x); } ow.appendChild(c); }
+        b.appendChild(ow); if (!near) b.appendChild(h('div', 'hint', L('Du kannst es selbst holen oder am Minenbedarf an die Wand holen lassen, solange er offen ist (6 bis 24 Uhr).', 'Fetch it yourself, or have it brought to the wall at the mining supply while it is open (6 to 24 o’clock).')));
+      }
     }, () => { removeEventListener('keydown', keyH, true); onClose && onClose(); });
   }
 
@@ -324,7 +322,7 @@ export class UI {
           buy.push({ id: 'up_' + it.id, ico: it.id, name: `${tn(it.name)}: ${L('Verbesserung', 'Upgrade')}`, lvl: `${lv} / ${TOOL_UP.max}`, eff: uef, desc: uef, price: toolUpPrice(it, lv), onBuy: () => act({ type: 'buyToolUp', id: it.id }) });
         }
       } else if (tab === 'sell') {
-        for (const it of TOOLS) if (it.id !== 'haende' && s.tools.includes(it.id)) { const n = countTool(s, it.id), out = s.lying.filter((l) => l.id === it.id).length >= n, lv = (s.toolUp && s.toolUp[it.id]) || 0; back.push({ id: it.id, name: tn(it.name) + (n > 1 ? ` (${n}×)` : ''), eff: out ? L('liegt draußen – erst holen', 'lies outside – fetch it first') : lv ? L(`mit ${lv} Verbesserungen`, `with ${lv} upgrades`) : s.chest.includes(it.id) ? L('in der Werkzeugkiste', 'in the tool chest') : L('dabei', 'with you'), price: resaleTool(s, it), can: !out, on: () => act({ type: 'sellTool', id: it.id }) }); }
+        for (const it of TOOLS) if (it.id !== 'haende' && s.tools.includes(it.id)) { const n = countTool(s, it.id), out = s.lying.filter((l) => l.id === it.id).length >= n, lv = (s.toolUp && s.toolUp[it.id]) || 0; back.push({ id: it.id, name: tn(it.name) + (n > 1 ? ` (${n}×)` : ''), eff: out ? L('liegt draußen – erst holen', 'lies outside – fetch it first') : lv ? L(`mit ${lv} Verbesserungen`, `with ${lv} upgrades`) : s.chest.includes(it.id) ? L('an der Werkzeugwand', 'on the tool wall') : L('dabei', 'with you'), price: resaleTool(s, it), can: !out, on: () => act({ type: 'sellTool', id: it.id }) }); }
         for (const c of s.conts) { const it = CONTAINERS.find((x) => x.id === c.id); if (!it || it.id === 'haende' || it.sack) continue; const far = c.where === 'world' && !(game.shopNear && game.shopNear(c)), full = game.loadOf(c.load) > 0.01; back.push({ id: it.id, name: tn(it.name), eff: full ? L('erst ausleeren', 'empty it first') : far ? L('steht zu weit weg – vor den Laden bringen', 'too far away – bring it to the shop') : c.where === 'world' ? L('steht vor dem Laden', 'stands in front of the shop') : L('dabei', 'with you'), price: resaleCont(it), can: !far && !full, on: () => act({ type: 'sellCont', uid: c.uid }) }); }
       } else if (cat) {
         const grp = BUILD_GROUPS.find((g) => g.id === tab);

@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.347 – Werkzeugwand am Laden
+- **Werkzeugwand** auf der Veranda, rechts neben der Ladentür, auch nachts erreichbar: zehn gleiche Haken, an jeden passt jedes Werkzeug, darunter ein Brett für fünf Eimer. Was du kaufst und nicht in deine fünf Plätze passt, landet dort.
+- **Bedienung mit E:** Werkzeug nehmen, bei vollen Plätzen gegen das in deiner Hand tauschen, an einen freien Haken hängen. Eimer genauso auf dem Brett. Ablegen und Aufheben mit G geht weiterhin überall.
+- **Inventarfenster:** Die Werkzeugkiste entfällt, eine Zeile zeigt, was an der Wand hängt. Draußen Abgelegtes lässt sich am Laden weiterhin zurückholen, es hängt dann an der Wand. Der Inhalt der alten Kiste hängt nach dem Laden ebenfalls dort.
+- Wagenrad, Säcke, Kiste und Fass auf der Veranda haben dafür Platz gemacht.
+
 ### 0.5.346 – Schubkarre und Lore: Hände, Auskippen, Erdwand
 - **Schubkarre schieben:** Handschuhe an den Griffen, die Karre etwas weiter vorn, du gehst leicht gebeugt. Vor Hindernissen nimmst du sie näher heran.
 - **Schubkarre auskippen:** nach vorn, sichtbar mit Erde und Steinen. Gilt an der Annahme, in Lore, Trichter, Band, Ofen, Eimer und Eimerzug. Stehst du schräg, drehst du dich zum Ziel. Verkauft wird wie bisher sofort.

@@ -1,7 +1,8 @@
 // The five places you carry things in (0.5.277). s.slots: null | { t: tool id } | { c: uid of a bucket }.
-// Everything you own but do not carry is in the tool chest at the shop (s.chest) or lies somewhere in the world (s.lying).
+// Everything you own but do not carry hangs on the tool wall at the shop (s.chest, see wand.js) or lies somewhere in the world (s.lying).
 // Buckets: any number, any mix. A bucket in a slot is in your left hand (where 'hand') or on the belt (where 'belt'). Wheelbarrows never take a place.
 import { TOOLS, CONTAINERS } from '../data/catalog.js';
+import { syncHooks } from './wand.js';
 
 export const SLOTS = 5;
 export const PICK_REACH = { cont: 2.6, tool: 2.4 };   // m: buckets, barrows, sacks and things dropped / tools lying around (0.5.333; before 2.0 and 1.8)
@@ -38,7 +39,9 @@ export function syncSlots(s) {
     if (!take(id)) continue;
     const f = slotOfTool(s, id) < 0 ? freeSlot(s) : -1; if (f >= 0) s.slots[f] = { t: id }; else s.chest.push(id);
   }
+  for (const c of s.conts) if (c.shelf !== undefined && c.where !== 'world') delete c.shelf;
   if (s.tool !== 'haende' && slotOfTool(s, s.tool) < 0) s.tool = 'haende';
+  syncHooks(s);
 }
 // saves from before 0.5.277: the bucket in your hand and the best tool of each kind come along, the rest waits in the chest
 export function firstSlots(s) {

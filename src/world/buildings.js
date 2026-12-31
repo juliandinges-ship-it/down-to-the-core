@@ -39,6 +39,8 @@ export const SHOP_SOLIDS = [
   [-6.3, -5.7, -4.8, 3.9, 5.5], [5.7, 6.3, -4.8, 3.9, 5.5],    // side walls
   [-6.3, -SHOP_DOOR_HALF, 3.1, 3.9, 5.5], [SHOP_DOOR_HALF, 6.3, 3.1, 3.9, 5.5],  // front wall left and right of the doorway
 ];
+// tool wall on the veranda (0.5.347): shelf with the wall behind it, wall at the end
+export const WAND_SOLIDS = [[-5.9, -2.9, 3.5, 4.13, 0.66], [-6.1, -5.93, 3.5, 6.88, 2.8]];
 // Waren, die man im Laden anschauen und kaufen kann (Laden-Koordinaten x, y, z der Warenmitte; r = Zielradius)
 // 0.5.290 (Julian: Vorschlag A): alle Werkzeuge hängen an der Wand oder liegen auf den Tischen, alle Behälter stehen im Laden; Fähigkeiten und Ausrüstung am Computer
 export const PICK_UP = 0.82; // how far the grip of a pick is below its head
@@ -139,19 +141,14 @@ export function buildWorldBuildings(scene, gen, lights) {
     // the counter with the computer stands in ladenmoebel.js; its screen
     plane('pcScreen', 0.72, 0.42, desk, [-0.2, 1.7, 0.051], signMat('pcScreen', 'COMPUTER', 'Fähigkeiten · Maschinen · Verkauf', '#123a2a', '#7dffb0', '#c8ffe0'), [0, 0, 0]);
     // outside display under the canopy
-    if (!prop('deko_sackstapel', r, -4.2, 5.6, 0)) {
-      box('pallet', 1.2, 0.15, 1.0, r, [-4.2, 0.2, 5.6], m.wood);
-      for (let i = 0; i < 4; i++) { const s = BABYLON.MeshBuilder.CreateCapsule('sack', { height: 0.75, radius: 0.2 }, scene); s.parent = r; s.rotation.z = Math.PI / 2; s.position.set(-4.2, 0.45 + (i % 2) * 0.4, 5.6 + (i >> 1) * 0.0); s.material = m.rope; }
-    }
-    prop('deko_holzkiste', r, -5.6, 5.4, 0.0, 0.3, 0.2, 0.4);
-    prop('deko_fass', r, -5.65, 6.2, 0, 0.3, 0.3, 0.9);
     prop('deko_werkbank', r, 2.6, 4.6, 0, 0.75, 0.33, 0.9);
     const pl = new BABYLON.PointLight('shopLight', BABYLON.Vector3.Zero(), scene); pl.parent = r; pl.position.set(0, 2.5, 6.4); pl.range = 18; pl.diffuse = new BABYLON.Color3(1, 0.93, 0.8);
     const pl2 = new BABYLON.PointLight('shopInLight', BABYLON.Vector3.Zero(), scene); pl2.parent = r; pl2.position.set(0, 3.6, 0.6); pl2.range = 12; pl2.diffuse = new BABYLON.Color3(1, 0.95, 0.85);
     lights.push({ light: pl, power: 12, mesh: strip }, { light: pl2, power: 9, day: 6, mesh: bulbs, always: true });
     for (const q of SHOP_SOLIDS) colliders.push(aabb(r, ...q));
     { doors = buildShopDoors(scene, { x: L.x, y, z: L.z, rot: L.rot }, m); const c = aabb(r, ...doorSolid); c.added = true; c.off = true; doors.solid = c; colliders.push(c); } // (0.5.342: shut from 24 to 6 o'clock)
-    colliders.push(aabb(r, -4.85, -3.55, 5.05, 6.15, 1.2));
+    { const c = aabb(r, -4.85, -3.55, 5.05, 6.15, 1.2); c.gone = true; colliders.push(c); } // (sacks and barrel made room for the tool wall, 0.5.347; trees stay where they were)
+    for (const q of WAND_SOLIDS) { const c = aabb(r, ...q); c.added = true; colliders.push(c); }
     { const b = toWorld(r, 2.6, 5.7); interact.push({ id: 'bank', x: b[0], z: b[1], r: 1.5 }); } // the bench on the veranda: rest until morning (0.5.286)
     const cw = toWorld(r, 3.9, 0.9); // at the computer on the counter (inside, on the customer side)
     interact.push({ id: 'shop', x: cw[0], z: cw[1], r: 1.7 });
