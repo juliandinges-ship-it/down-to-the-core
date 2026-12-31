@@ -285,6 +285,7 @@ export class Builder {
     if (o.collider) { const i = this.col.indexOf(o.collider); if (i >= 0) this.col.splice(i, 1); }
     for (const c of o.colliders || []) { const i = this.col.indexOf(c); if (i >= 0) this.col.splice(i, 1); }
     if (this.bundles) this.bundles.remove(o);
+    if (o.node.metadata && o.node.metadata.kipp) o.node.metadata.kipp.end();
     o.node.dispose(false, false);
   }
   onCut(p, i) { const o = this.objs[i]; if (!o) return; this.despawn(o); this.objs[i] = this.spawn(p); this.standsAgain([{ x: p.x, z: p.z, r: 4 }]); }
@@ -1103,6 +1104,7 @@ export class Builder {
       o.collider.seg = [p.x - hx, p.z - hz, p.x + hx, p.z + hz]; o.collider.maxY = p.y + vehicleTop(p.t, p.big); o.collider.minY = p.y - 1.6;
       o.collider.off = !!(this.pushing && this.pushing.has(p));
       const md = o.node.metadata;
+      if (md && md.kipp && md.kipp.busy) md.kipp.step(Math.min(dt, 0.05), p.load, o.node);
       if (md && md.load) md.load(p.load, capOfCart(p));
       if (md && md.roll) { // wheels turn by the distance driven along the vehicle's heading
         const q = o.last || (o.last = [p.x, p.z]), d = (p.x - q[0]) * Math.sin(p.yaw) + (p.z - q[1]) * Math.cos(p.yaw);

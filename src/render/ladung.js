@@ -10,7 +10,7 @@ const rnd = (a, b) => { let v = Math.imul(a + 1, 0x27d4eb2d) ^ Math.imul(b + 1, 
 export const SKIN = 100;   // added to the material number in the vertex colour: fine fill instead of a stone (schutt.js, brocken.js)
 
 // ---- the inside of a tub as heights on a grid: { nx, nz, c (cell), x0, z0, H (floor, Infinity = wall or outside), rim }
-function finish(S) {   // distance to the wall in cells, list of the cells inside, volume up to the rim
+export function finish(S) {   // distance to the wall in cells, list of the cells inside, volume up to the rim
   const { nx, H } = S, R = (S.R = new Float32Array(H.length)); let q = []; S.cells = [];
   for (let k = 0; k < H.length; k++) if (H[k] < 1e8) { S.cells.push(k); if ([k - 1, k + 1, k - nx, k + nx].some((w) => !(H[w] < 1e8))) { R[k] = 1; q.push(k); } }
   while (q.length) { const n = []; for (const k of q) for (const w of [k - 1, k + 1, k - nx, k + nx]) if (H[w] < 1e8 && !R[w]) { R[w] = R[k] + 1; n.push(w); } q = n; }
@@ -48,6 +48,7 @@ const F0 = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9]
 const BALL = [{ v: V0, f: F0 }, (() => { const v = V0.slice(), f = [], mid = new Map(), m = (a, b) => { const k = Math.min(a, b) * 100 + Math.max(a, b); if (!mid.has(k)) { const q = v[a].map((w, i) => w + v[b][i]), l = Math.hypot(...q); mid.set(k, v.push(q.map((w) => w / l)) - 1); } return mid.get(k); }; for (const [a, b, c] of F0) { const x = m(a, b), y = m(b, c), z = m(c, a); f.push([a, x, z], [b, y, x], [c, z, y], [x, y, z]); } return { v, f }; })()];
 const cuts = new Map(), stone = (i, big) => { const k = i % 14 + (big ? 100 : 0); if (!cuts.has(k)) cuts.set(k, cutStone(BALL[big ? 1 : 0].v.flat(), 20 + i % 14)); return cuts.get(k); };
 
+export { BALL, stone, rnd };
 const hard = (m) => ((MATERIALS[m] || {}).hardness || 1) >= 3;
 // which stones lie where: { stones: [{ m, x, y, z, s, i }], top (surface or null), soil }
 export function layout(S, load, f, few = false) {
@@ -65,7 +66,7 @@ export function layout(S, load, f, few = false) {
     }
     return { stones, top: null };
   }
-  const top = surface(S, f), want = few ? 110 : 230;
+  const top = surface(S, f), want = (few ? 110 : 230) * (S.dense || 1);
   for (let i = 0; i < want * 1.6; i++) {
     const m = pick(rnd(i, 1)), s = base * (hard(m) ? 0.42 + 1.05 * rnd(i, 4) ** 2.6 : m === 'sand' ? 0.12 : 0.15 + 0.32 * rnd(i, 4) ** 3), k = cells[Math.floor(rnd(i, 2) * cells.length)], x = x0 + (k % nx + rnd(i, 5)) * c, z = z0 + (Math.floor(k / nx) + rnd(i, 6)) * c, y = top(k);
     if (y < H[k] + 0.004 || !room(x, z, s * 1.05, y + s * 0.1)) continue; stones.push({ m, x, z, y: y + s * (0.05 + rnd(i, 7) * 0.3), s, i });
@@ -93,7 +94,7 @@ export function loadGeo(S, load, f, few = false) {
 }
 // how finely a change shows: 1/40 of the tub, shares of the materials in tenths
 export function loadKey(load, f) { const sum = Object.keys(load).reduce((a, m) => a + load[m], 0) || 1; return Math.max(1, Math.round(f * 40)) + '|' + Object.keys(load).filter((m) => load[m] > 0).sort().map((m) => m + Math.round(load[m] / sum * 10)).join(); }
-let few = false; export const setLoadQuality = (q) => { few = q === 'niedrig'; };
+let few = false; export const setLoadQuality = (q) => { few = q === 'niedrig'; }, fewStones = () => few;
 export function showLoad(fill, S, load, f) {
   fill.isVisible = f > 0.001; if (!fill.isVisible) return; const key = loadKey(load, f); if (fill.dttcLoad === key) return; fill.dttcLoad = key;
   const g = loadGeo(S, load, Math.max(1, Math.round(f * 40)) / 40, few), vd = new BABYLON.VertexData(); vd.positions = g.positions; vd.normals = g.normals; vd.colors = g.colors; vd.indices = g.indices; vd.applyToMesh(fill, true); fill.material = stoneMix(fill.getScene());

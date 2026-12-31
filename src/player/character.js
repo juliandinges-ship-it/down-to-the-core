@@ -191,7 +191,7 @@ export function animate(rig, s) {
     // arms reach forward-down to the grips; spread them sideways to the grip width
     const gx = (rig.bucket.dims.gripX || 0.25) - 0.215;
     const spread = Math.asin(Math.max(-0.6, Math.min(0.6, gx / 0.6)));
-    shL = shR = -0.36; elL = elR = -0.1; shLz = -0.08 - spread; shRz = 0.08 + spread; spineX += 0.16;
+    const pu = rig.pourUp || 0; shL = shR = -0.36 - pu * 1.05; elL = elR = -0.1; spineX += 0.1 * pu; shLz = -0.08 - spread; shRz = 0.08 + spread; spineX += 0.16;
   }
   // pick up / put down: crouch to the parked barrow (cr = 1 → hands down at the grips)
   const BA = barrow ? rig.barrowAnim : null;
@@ -204,6 +204,7 @@ export function animate(rig, s) {
     kneeL = Math.max(kneeL, 1.1 * cr); kneeR = Math.max(kneeR, 1.1 * cr); hipL = Math.min(hipL, -0.75 * cr); hipR = Math.min(hipR, -0.75 * cr);
     shL = shR = -0.36 - 0.25 * cr;
   }
+  else if (s.push && rig.digT < 0 && !s.climbing) { shL = -0.98; shR = -0.98; elL = elR = -0.16; shLz = -0.12; shRz = 0.12; spineX += 0.24 + 0.06 * walkAmp; hipsY -= 0.03; } // both hands on the rim of the mine cart (0.5.346)
   else if (rig.bucket && !barrow && !(rig.digT >= 0 && s.hands) && !s.climbing) { shL = 0.05 + sw * 0.1; elL = -0.05; shLz = -0.18; }
 
   // apply (smoothed)
@@ -223,7 +224,7 @@ export function animate(rig, s) {
     const inv = rig.root.getWorldMatrix().clone().invert();
     const hl = BABYLON.Vector3.TransformCoordinates(rig.L.hand.getAbsolutePosition(), inv);
     const hr = BABYLON.Vector3.TransformCoordinates(rig.R.hand.getAbsolutePosition(), inv);
-    fitBarrowToHands(rig.bucket, (hl.y + hr.y) / 2 - 0.03, (hl.z + hr.z) / 2 + 0.02);
+    rig.fitZ = (hl.z + hr.z) / 2 + 0.02; fitBarrowToHands(rig.bucket, (hl.y + hr.y) / 2 - 0.03, (hl.z + hr.z) / 2 + 0.02, BA ? 0 : rig.barrowG || 0, rig.pourUp ? 0.95 : 0.75); if (rig.pourUp) rig.bucket.pivot && (rig.bucket.pivot.rotation.x += rig.pourShake || 0);
     const br = rig.bucket.root;
     if (BA && BA.mode === 'up' && BA.from) {
       // slide from where it was parked into the hands

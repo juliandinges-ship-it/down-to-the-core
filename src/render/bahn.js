@@ -1,6 +1,9 @@
 // Mine railway in the look of the excavator: ore cart, battery locomotive and ballasted track.
 // Root frame of a vehicle: y = 0.05 above the track ground, rail top at y = 0.15, +z = front. Gauge (rail centres ±0.38),
 // wheel positions (±0.45), coupling distance (1.85) and outer size are those of the old models, so saves and the silo keep working.
+import { TUB } from '../game/kippen.js';
+import { Kippmulde, tubLoadShape, shownShare } from './mulde.js';
+import { showLoad } from './ladung.js';
 import { cutStone } from './schuttform.js';
 import { isBar, barMat, meshOf, ingots, tubBars } from './barren.js';
 import { collector } from './bahnkit.js';
@@ -11,7 +14,7 @@ import { onGrate } from '../game/gleisannahme.js';
 import { wear } from './wear.js';
 import { addCaster } from './geo.js';
 import { pieceLen, pointAt } from '../game/rails.js';
-import { lumpMat, markOf } from './brocken.js';
+import { markOf } from './brocken.js';
 import { isGem, under } from './haufenform.js';
 
 const PI = Math.PI, TAU = 2 * PI;
@@ -98,7 +101,7 @@ function frame(K, halfLen, paintBeam) {
 
 // ---------------------------------------------------------------- ore cart
 // inner outline of the tub (half width at a height), used for the walls and for the load
-const TUB = [[0.0, 0.515], [0.15, 0.53], [0.273, 0.575], [0.378, 0.665], [0.449, 0.79], [0.488, 0.91], [0.502, 1.03]]; // as wide and high as the old tub, so it fits everywhere as before
+// (its outline TUB: game/kippen.js) as wide and high as the old tub, so it fits everywhere as before
 const TUB_Z = 0.64;
 export const halfAt = (y) => { if (y <= TUB[0][1]) return 0.02; for (let i = 1; i < TUB.length; i++) if (y <= TUB[i][1]) { const a = TUB[i - 1], b = TUB[i]; return a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]); } return TUB[TUB.length - 1][0]; };
 const outline = [...TUB.slice(1).reverse().map(([x, y]) => [-x, y]), ...TUB];
@@ -147,7 +150,13 @@ export function buildLore(scene, ghost, big = false) {
   const root = finishVehicle(scene, K, big ? 'lore_gross' : 'lore', ghost);
   const body = big ? stretchBody(scene, root, BIG_LORE) : root;
   const roll = addWheels(scene, root, ghost, big ? BIG_LORE.wz : 1);
-  if (!ghost) root.metadata = { roll, load: makeLoad(scene, body) };
+  if (!ghost) {
+    const name = big ? 'lore_gross_' : 'lore_', kipp = new Kippmulde(scene, root, body, (tubNode) => { // the two halves, built when it tips for the first time
+      const part = (make, parent) => { const Q = kit(false); make(Q); const r = finishVehicle(scene, Q, big ? 'lore_gross' : 'lore', false), M = r.getChildren(); for (const c of M) c.parent = parent; r.dispose(); return M; };
+      return { frame: part((Q) => frame(Q, 0.67, 'frame'), body), tub: part(tub, tubNode) };
+    }, big ? BIG_LORE.sz : 1); kipp.name = name;
+    const load = makeLoad(scene, body); root.metadata = { roll, kipp, load: (l, cap) => load(kipp.busy ? null : l, cap) };
+  }
   return root;
 }
 
@@ -179,7 +188,7 @@ const T = (1 + Math.sqrt(5)) / 2;
 const ICO = [[-1, T, 0], [1, T, 0], [-1, -T, 0], [1, -T, 0], [0, -1, T], [0, 1, T], [0, -1, -T], [0, 1, -T], [T, 0, -1], [T, 0, 1], [-T, 0, -1], [-T, 0, 1]].map((v) => v.map((w) => w / Math.hypot(1, T)));
 const ICOF = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
 const STONES = [1, 2, 3, 5, 8, 11].map((s) => cutStone(ICO.flat(), s));
-let loadMat = null;   // (0.5.294: colours and veins come from brocken.js, the vertex colour carries the shade and the number of the material)
+// (the cart shows its load like barrows and buckets since 0.5.346, see ladung.js; this older one stays for its tests)  (0.5.294: colours and veins come from brocken.js, the vertex colour carries the shade and the number of the material)
 export function loadGeometry(load, f) {
   const names = Object.keys(load).filter((m) => load[m] > 0).sort((a, b) => load[b] - load[a]), total = names.reduce((s, m) => s + load[m], 0) || 1;
   const look = (m) => LOOK[m] || [ORE[0], ORE[1], ORE[2], null, ORE[4]];
@@ -219,19 +228,16 @@ export function loadGeometry(load, f) {
   return { positions: pos, normals: nor, colors: col, indices: ind, top: level + crown };
 }
 function makeLoad(scene, root) {
-  if (!loadMat || loadMat.getScene() !== scene) loadMat = lumpMat('erde');
   let mesh = null, key = '';
   return (load, cap) => {
     let kg = 0; for (const m in load || {}) kg += load[m];
-    const f = Math.min(1, kg / cap), step = Math.ceil(f * 12), mix = Object.keys(load || {}).filter((m) => load[m] > 0).map((m) => m + Math.round(load[m] / (kg || 1) * 4)).join();
+    const f = Math.min(1, kg / cap), step = Math.round(shownShare(f) * 20), mix = Object.keys(load || {}).filter((m) => load[m] > 0).map((m) => m + Math.round(load[m] / (kg || 1) * 10)).join();
     const next = kg > 0.5 ? step + ':' + mix : '';
     if (next === key) return; key = next;
     if (mesh) { mesh.dispose(); mesh = null; }
     if (!next) return; const top = Object.keys(load).sort((a, b) => load[b] - load[a])[0];
-    if (isBar(top)) { mesh = meshOf(scene, 'lumpLoad', ingots(tubBars(step / 12, 0.42, (y) => halfAt(0.58 + y) - 0.03, () => TUB_Z - 0.04).map((v) => ({ ...v, y: v.y + 0.58 })))); mesh.material = barMat(top); mesh.parent = root; return; }
-    const g = loadGeometry(load, step / 12), vd = new BABYLON.VertexData();
-    Object.assign(vd, { positions: g.positions, normals: g.normals, colors: g.colors, indices: g.indices });
-    mesh = new BABYLON.Mesh('lumpLoad', scene); vd.applyToMesh(mesh); mesh.material = loadMat; mesh.parent = root; mesh.receiveShadows = true; mesh.isPickable = false;
+    if (isBar(top)) { mesh = meshOf(scene, 'lumpLoad', ingots(tubBars(step / 20, 0.42, (y) => halfAt(0.58 + y) - 0.03, () => TUB_Z - 0.04).map((v) => ({ ...v, y: v.y + 0.58 })))); mesh.material = barMat(top); mesh.parent = root; return; }
+    const m = new BABYLON.Mesh('lumpLoad', scene); m.parent = root; m.receiveShadows = true; m.isPickable = false; showLoad(m, tubLoadShape(), load, shownShare(f)); mesh = m;
   };
 }
 

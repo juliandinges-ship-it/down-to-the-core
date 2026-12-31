@@ -326,8 +326,22 @@ export class ViewModel {
     let plane = null; if (this.sunk) { this.root.computeWorldMatrix(true); const w = BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(...this.sunk.at), this.root.getWorldMatrix()), n = st.ground; plane = new BABYLON.Plane(-n[0], -n[1], -n[2], n[0] * w.x + n[1] * w.y + n[2] * w.z); }
     for (const m of this.cut) m.clipPlane = plane;
   }
+  // both hands on something in the world: grips of the wheelbarrow, rim of the mine cart (0.5.346). H = { sh: shoulders, hands: [{ p, axis }], side: unit to the right }, right hand first
+  holdAt(H) {
+    if (!this.enabled || !this.handR) return; this.held = true;
+    if (this.tool) this.tool.setEnabled(false); if (this.bucket) this.bucket.root.setEnabled(false); for (const L of [this.load, this.handStones]) if (L && L.st) L.st.isVisible = false; if (this.load) this.load.mesh.isVisible = false; this.handLoad.isVisible = false;
+    this.group(0); const c = this.cam, V = (a) => new BABYLON.Vector3(a[0], a[1], a[2]), M = BABYLON.Matrix.RotationYawPitchRoll(c.rotation.y, c.rotation.x, c.rotation.z); M.invert();
+    const P = (p) => { const v = BABYLON.Vector3.TransformCoordinates(V(p).subtract(c.position), M); return [v.x, v.y, v.z]; }, D = (p) => { const v = BABYLON.Vector3.TransformNormal(V(p), M); return [v.x, v.y, v.z]; }, o3 = (a) => ({ x: a[0], y: a[1], z: a[2] });
+    for (const [arm, node, h, sx, i] of [[this.armR, this.hR, this.handR, 1, 0], [this.armL, this.hL, this.handL, -1, 1]]) {
+      const S = P(H.sh[i]), at = P(H.hands[i].p), out = D([H.side[0] * sx * 0.05, -0.07, H.side[2] * sx * 0.05]), E = S.map((v, j) => v + (at[j] - v) * 0.5 + out[j]); node.position.set(at[0], at[1], at[2]);
+      const w = placeHand(h, at, gloveDir(o3(E), o3(at)), D(H.hands[i].axis), 0), d = gloveDir(o3(E), o3(w)); this.stretch(arm[0], V(S), V(E)); this.stretch(arm[1], V(E), V(w.map((v, j) => v - d[j] * 0.03))); placeCuff(h, w, d);
+    }
+  }
+  // these hands stand among the things of the world (group 0), the ones with a tool are drawn over everything
+  group(g) { if (this.grp === g) return; this.grp = g; for (const m of [...this.armR, ...this.armL, ...this.hR.getChildMeshes(false), ...this.hL.getChildMeshes(false), this.handR.cuff, this.handL.cuff]) m.renderingGroupId = g; }
   update(st) {
     if (!this.enabled) return;
+    if (this.held) { this.held = false; this.group(VM_GROUP); }
     // how much the machine runs (0 … 1): stays on between two strokes, runs down after the last one
     this.runT = st.dig >= 0 ? 0.14 : (this.runT || 0) - st.dt; this.run = lerp(this.run || 0, this.runT > 0 ? 1 : 0, Math.min(1, st.dt / (this.runT > 0 ? 0.07 : 0.16))); if (this.run < 0.004) this.run = 0; this.work = this.run > 0 ? (this.work || 0) + st.dt : 0;
     const P = vmPose({ ...st, id: this.toolId, kind: toolKind(this.toolId), bucket: !!this.bucket, aim: AIM[this.toolId], run: this.run, work: this.work });

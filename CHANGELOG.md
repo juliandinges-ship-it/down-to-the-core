@@ -27,6 +27,14 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.346 – Schubkarre und Lore: Hände, Auskippen, Erdwand
+- **Schubkarre schieben:** Handschuhe an den Griffen, die Karre etwas weiter vorn, du gehst leicht gebeugt. Vor Hindernissen nimmst du sie näher heran.
+- **Schubkarre auskippen:** nach vorn, sichtbar mit Erde und Steinen. Gilt an der Annahme, in Lore, Trichter, Band, Ofen, Eimer und Eimerzug. Stehst du schräg, drehst du dich zum Ziel. Verkauft wird wie bisher sofort.
+- **Erdwand:** Das Rad rollt an Kanten bis 1,2 m hoch, statt in der Erde zu stecken. Vor höheren senkrechten Wänden hält die Karre an.
+- **Lore schieben:** Die Hände liegen am oberen Rand, auch in der Schulteransicht.
+- **Lore auskippen:** Die Mulde kippt zur Seite, der Inhalt rutscht als zusammenhängender Strom über die Kante. Gilt auch für die große Lore und den Lokbetrieb.
+- **Ladung der Lore** im selben Stil wie in Schubkarre und Eimer.
+
 ### 0.5.345 – Ladung liegt richtig im Behälter, Haufen werden dort kleiner, wo du schaufelst
 - **Ladung in Schubkarren und Eimern** folgt der Innenform, füllt sich vom Boden her und zeigt die Mischung: feine Schüttung, in der Bruchsteine, Erz oder Kristalle stecken. Wenige Steine liegen einzeln.
 - **Haufen abschaufeln:** Der Haufen verliert Material auf deiner Seite, die Steine darüber rutschen nach, der Rest bleibt liegen. Von einer anderen Seite beginnt ein neuer Abstich, neues Material füllt ihn wieder auf. Die Form steht im Spielstand. Mengen und Tempo sind unverändert, Haufen mit Barren bleiben wie bisher.

@@ -1,4 +1,7 @@
 // Down to the Core – entry point (Babylon.js, browser). Wires world, player, UI and game state.
+import { Karre, HOLD } from './player/karre.js';
+import { tipSide } from './game/kippen.js';
+import { HIT } from './game/hitbox.js';
 import { headLeft } from './game/ausbau.js';
 import { kranCap } from './game/kran.js';
 import { RARITY } from './data/fundstuecke.js';
@@ -323,7 +326,7 @@ async function buildGame(state) {
     const broot = rig.bucket && rig.bucket.root;
     for (const m of rig.root.getChildMeshes(false)) {
       if (broot && isUnder(m, broot)) continue; // bucket / barrow handle their own visibility
-      m.isVisible = !fp || (barrow && ARM_MESH.test(m.name));
+      m.isVisible = !fp || (barrow && (rig.barrowAnim || !vm.handR) && ARM_MESH.test(m.name));
     }
     if (broot && !barrow) broot.setEnabled(!fp);
     rigHiddenFp = fp;
@@ -594,11 +597,21 @@ async function buildGame(state) {
     seenTips.add(id); try { localStorage.setItem('dttc_tips_seen', JSON.stringify([...seenTips])); } catch (e) { /* ignore */ }
     ui.tip(tn(tp.title), tn(tp.text));
   };
+  // tipping out, seen (0.5.346)
+  const karre = new Karre(scene, ctrl, camera, vm), pourDust = mkPS('schuettStaub', 160, { minSize: 0.12, maxSize: 0.42, minLifeTime: 0.5, maxLifeTime: 1.2, gravity: V3(0, 0.15, 0), direction1: V3(-0.5, 0.1, -0.5), direction2: V3(0.5, 0.7, 0.5), minEmitPower: 0.1, maxEmitPower: 0.4, minEmitBox: V3(-0.3, 0, -0.3), maxEmitBox: V3(0.3, 0.1, 0.3) }); let pourDustT = 0;
+  const floorAt = (x, y, z) => { let q = y; while (q > y - 3 && !ctrl.solidAt(x, q, z)) q -= 0.03; return q; };
+  const pourFx = (load, snd) => { const m = Object.keys(load).sort((a, b) => load[b] - load[a])[0]; return (first, p, rate) => { if (first) { if (snd) snd(); pourDust.color1 = matColor(m, 0.3); pourDust.color2 = matColor(m, 0.16); pourDust.colorDead = matColor(m, 0); } pourDust.emitter = V3(p.x, floorAt(p.x, p.y - 0.05, p.z) + 0.05, p.z); pourDust.emitRate = settings.quality === 'niedrig' ? 12 : 34 * rate; pourDustT = 0.15; }; };
+  let tipSnd = null;
+  rails.onTip = (v, before, T) => { const o = builder.objs.find((q) => q.p === v), K = o && o.node.metadata && o.node.metadata.kipp; if (!K || Math.hypot(T.x - v.x, T.z - v.z) > (T.r || 2.05) + 0.7 || Math.hypot(v.x - ctrl.x, v.z - ctrl.z) > 45 || Object.keys(before).some((m) => BARS.has(m))) return; K.start(before, capOfCart(v), { side: tipSide(v, T, ctrl.x, ctrl.z), stay: T.pit ? 1 : 0, floor: T.pit || T.r === 2.9 ? floorAt : () => T.y + HIT.trichter.h - 0.15, onFlow: pourFx(before, tipSnd) }); };
+  // where the wheelbarrow empties: height and place of the target
+  const pourTo = (p, pit) => pit ? { x: p.x, z: p.z, half: LAYOUT.sellPit.half, stay: 1, turn: 1 } : { x: p.x, z: p.z, y: p.y ?? ctrl.y, top: p.t === 'lore' ? (p.big ? 1.0 : 0.9) : p.t === 'band' ? 0.6 : HIT[p.t] ? HIT[p.t].h - 0.1 : 0.35, turn: p.t !== 'band' };
+  const snapB = () => { const h = game.held(); return h && game.isBarrow(h) && !Object.keys(h.load).some((m) => BARS.has(m)) ? Karre.snap(h, game.capOf(h)) : null; };
+  const pourB = (sn, p, pit, kg) => { const h = game.held(); if (!sn || !h || h.uid !== sn.uid) { sfx.pour(kg); return; } karre.pour(sn, h.load, pourTo(p, pit), pourFx(sn.load, () => sfx.pour(kg))); };
   const openHandbook = () => { input.unlock(); ui.openHandbook(TIPS, seenTips, () => { seenTips = new Set(); try { localStorage.removeItem('dttc_tips_seen'); } catch (e) { /* ignore */ } }, relockAfterClose); };
   const checkGround = () => { const L = dugAt.splice(0); builder.checkSupport(game, L); B.marks(world.groundAt, L); }; // what stands on the ground follows it
   let autoSoldAcc = 0, autoSoldT = 0, autoSoldMats = {};
   // tipped into the Annahme by hand: say at once what it brings; the collected message every 15 s then leaves it out
-  const pitSold = (mats, kg) => { let worth = 0; for (const m in mats) { worth += mats[m] * game.sellPrice(m); autoSoldMats[m] = (autoSoldMats[m] || 0) - mats[m]; } autoSoldAcc -= worth; ui.toast(`${t('sold')}: ${soldText(mats, kg)} → +${eur(worth)}`, 'good', 4500); sfx.pour(kg); sfx.coins(); };
+  const pitSold = (mats, kg, quiet) => { let worth = 0; for (const m in mats) { worth += mats[m] * game.sellPrice(m); autoSoldMats[m] = (autoSoldMats[m] || 0) - mats[m]; } autoSoldAcc -= worth; ui.toast(`${t('sold')}: ${soldText(mats, kg)} → +${eur(worth)}`, 'good', 4500); if (!quiet) sfx.pour(kg); sfx.coins(); };
   const num1 = (v) => v.toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const dockName = (id) => { if (id === 'abwurf') return t('pitName'); if (id === 'weiche') return t('switchName'); const it = PLACEABLES.find((x) => x.id === id); return it ? tn(it.name) : id; };
   // 0.5.86: transfer stations were removed and refunded – say so once
@@ -624,7 +637,7 @@ async function buildGame(state) {
   const toolViews = new ToolViews(scene, contViews, game);
   const toolName = (id) => tn(TOOLS.find((x) => x.id === id).name);
   const slotFail = (r) => { if (r.reason !== 'slotEmpty') { ui.toast(t('fail_' + r.reason), 'bad'); sfx.error(); } };
-  const useSlot = (i) => { if (rig.barrowAnim) return; const r = game.dispatch({ type: 'slot', i }); if (r.ok) sfx.click(); else slotFail(r); };
+  const useSlot = (i) => { if (rig.barrowAnim || karre.busy) return; const r = game.dispatch({ type: 'slot', i }); if (r.ok) sfx.click(); else slotFail(r); };
   const dropTool = (id) => { const r = game.dispatch({ type: 'dropTool', id, ...frontSpot(0.9) }); if (r.ok) { ui.toast(`${toolName(r.id)} ${t('toolDropped')}`); sfx.click(); } };
   const takeLying = (l) => { const r = game.dispatch({ type: 'takeTool', id: l.id, k: l.k }); if (r.ok) sfx.click(); else slotFail(r); };
   const openBag = () => {
@@ -922,12 +935,12 @@ async function buildGame(state) {
     const r = playing ? Math.max(-1, Math.min(1, (input.down('right') ? 1 : 0) - (input.down('left') ? 1 : 0) + (input.padMode ? input.padMoveR || 0 : 0))) : 0;
     const sy = Math.sin(camera.yaw), cy = Math.cos(camera.yaw);
     let mx = sy * f + cy * r, mz = cy * f - sy * r; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
-    if (rig.barrowAnim) { mx = 0; mz = 0; } // standing still while picking up / setting down the barrow
+    if (rig.barrowAnim || karre.busy) { mx = 0; mz = 0; } // standing still while picking up / setting down the barrow
     const moving = ml > 0.01;
     // crouch (hold C): not with the wheelbarrow / on ladders; stand up only where there is head room
     if (playing && input.down('crouch') && !game.holdingBarrow() && !wasClimbing) ctrl.crouch = true;
     else if (ctrl.crouch && ctrl.canStand()) ctrl.crouch = false;
-    camera.eyeTarget = ctrl.crouch ? 1.05 : 1.62;
+    camera.eyeTarget = ctrl.crouch ? 1.05 : camera.mode === 'fp' && game.holdingBarrow() ? HOLD.eye : camera.mode === 'fp' && pushCart ? HOLD.eyeCart : 1.62;
     const sprint = playing && moving && !ctrl.crouch && input.down('sprint') && s.stamina > 1 && f >= 0 && game.canRun();
     // walk 4.0 m/s (0.5.315, before 3.2), Shift = run 6.2; wheelbarrow slower, no running. The first pair is for the unused skinned figure
     let speed = (rig.skinned ? (sprint && !game.holdingBarrow() ? 4.0 : 2.0) : (sprint && !game.holdingBarrow() ? 6.2 : 4.0)) * game.speedMul() * (game.holdingBarrow() ? game.barrowSpeed() * (rig.skinned ? 0.94 : 1) : 1);
@@ -1463,7 +1476,7 @@ async function buildGame(state) {
     if (nearBarrow && grabAct === 'push') { if (Math.hypot(nearBarrow.x - ctrl.x, nearBarrow.z - ctrl.z) < Math.hypot(railV.x - ctrl.x, railV.z - ctrl.z)) { grabAct = 'barrow'; const i = pr.findIndex((q) => q[1] === t('cartPush')); if (i >= 0) pr.splice(i, 1); } }
     else if (nearBarrow) grabAct = 'barrow';
     if (grabAct === 'barrow') pr.push([K('rotate'), `${contName(nearBarrow)} ${t('take').toLowerCase()}`, `${contName(nearBarrow)}: ${num1(game.loadOf(nearBarrow.load))} / ${game.capOf(nearBarrow).toFixed(0)} kg`]);
-    if (playing && !builder.active && !srDeck && !climb && !rig.barrowAnim && input.hitAction('rotate')) {
+    if (playing && !builder.active && !srDeck && !climb && !rig.barrowAnim && !karre.busy && input.hitAction('rotate')) {
       if (game.holdingBarrow()) { // crouch and set it down first (the drop happens when the animation ends)
         if (rig.bucket && rig.bucket.barrow && !rig.skinned) rig.barrowAnim = { mode: 'down', t: 0 }; else game.dispatch({ type: 'dropCont', ...frontSpot(0.98) });
         sfx.click();
@@ -1525,7 +1538,7 @@ async function buildGame(state) {
     const shiftQ = input.down('sprint');
     if (playing && railV && !lockE && input.hitAction('action2')) {
       if (shiftQ && (railV.cp || []).length) { rails.uncouple(railV); sfx.click(); }
-      else if (!shiftQ && railTip) { const kgT = rails.dump(railV, 1e9); if (kgT > 0) { if (rails.tipped.pit) pitSold(rails.tipped.mats, kgT); else { ui.toast(`${t('cartTipped')}: ${soldText(rails.tipped.mats, kgT)}`, 'good', 4500); sfx.pour(kgT); } } }
+      else if (!shiftQ && railTip) { tipSnd = () => sfx.pour(railV ? 200 : 100); const kgT = rails.dump(railV, 1e9), seen = (builder.objs.find((q) => q.p === railV)?.node.metadata || {}).kipp?.busy; tipSnd = null; if (kgT > 0) { if (rails.tipped.pit) pitSold(rails.tipped.mats, kgT, seen); else { ui.toast(`${t('cartTipped')}: ${soldText(rails.tipped.mats, kgT)}`, 'good', 4500); if (!seen) sfx.pour(kgT); } } }
     }
     const pourAct = playing && pourC && input.hitAction('interact') ? { uid: pourC.uid } : playing && takeC && input.hitAction('action2') ? { uid: takeC.uid, take: true } : null;
     const catOpen = playing && builder.active && !lockE && !builder.route && !builder.moving && !builder.bechFoot && input.hitAction('interact');
@@ -1533,11 +1546,11 @@ async function buildGame(state) {
     if (playing && palTake && input.hitAction('action2')) { const r = game.dispatch({ type: 'unstackBars', id: palTake.id }); if (r.ok) { ui.toast(`${t('barsOut')}: ${fmtKg(r.kg)}`, 'good'); sfx.click(); } else sfx.error(); }
     if (catOpen) { ui.openShop(game, act, relockAfterClose, 'catalog', builder.selId); input.unlock(); }
     else if (playing && stoneAct && input.hitAction('interact')) { const r = game.dispatch({ type: 'pickStones', ...stoneAct, px: ctrl.x, py: ctrl.y, pz: ctrl.z }); if (r.ok) { sfx.dig('feldstein'); } else { ui.toast(t('fail_' + r.reason) || '', 'bad'); sfx.error(); } }
-    else if (pourAct) { const r = game.dispatch({ type: 'pourCont', ...pourAct }); if (r.ok) { ui.toast(`${t('poured')}: ${fmtKg(r.kg)}`, 'good'); sfx.pour(r.kg); } else sfx.error(); }
+    else if (pourAct && !karre.busy) { const sn = pourAct.take ? null : snapB(), to = s.conts.find((c) => c.uid === pourAct.uid), r = game.dispatch({ type: 'pourCont', ...pourAct }); if (r.ok) { ui.toast(`${t('poured')}: ${fmtKg(r.kg)}`, 'good'); pourB(sn, to, false, r.kg); } else sfx.error(); }
     else if (playing && palAct && input.hitAction('interact')) { const r = game.dispatch({ type: 'stackBars', ...palAct }); if (r.ok) { ui.toast(`${t('palDone')}: ${fmtKg(r.kg)}`, 'good'); sfx.click(); } else { ui.toast(t('fail_' + r.reason) || '', 'bad'); sfx.error(); } }
     else if (playing && railAct && input.hitAction('interact')) {
       rails.toggleLoco(railV); sfx.liftClunk();
-    } else if (playing && dumpI !== -1 && input.hitAction('interact')) { const r = game.dispatch(dumpI === -2 ? { type: 'dumpInto', pit: true, n: game.pitNear(ctrl.x, ctrl.z).n } : { type: 'dumpInto', index: dumpI }); if (r.ok) { if (dumpI === -2) pitSold(r.mats, r.kg); else { ui.toast(`${t('dumped')}: ${fmtKg(r.kg)}`, 'good'); sfx.pour(r.kg); } } else { ui.toast(t('fail_' + r.reason) || '', 'bad'); sfx.error(); } }
+    } else if (playing && dumpI !== -1 && !karre.busy && input.hitAction('interact')) { const sn = snapB(), to = dumpI === -2 ? game.pitNear(ctrl.x, ctrl.z) : s.placed[dumpI], r = game.dispatch(dumpI === -2 ? { type: 'dumpInto', pit: true, n: game.pitNear(ctrl.x, ctrl.z).n } : { type: 'dumpInto', index: dumpI }); if (r.ok) { if (dumpI === -2) pitSold(r.mats, r.kg, true); else ui.toast(`${t('dumped')}: ${fmtKg(r.kg)}`, 'good'); pourB(sn, to, dumpI === -2, r.kg); } else { ui.toast(t('fail_' + r.reason) || '', 'bad'); sfx.error(); } }
     else if (playing && gateI >= 0 && input.hitAction('interact')) { const r = game.dispatch({ type: 'hopperGate', index: gateI }); if (r.ok) { ui.toast(r.shut ? t('gateClosed') : t('gateOpened'), 'good'); sfx.click(); } }
     else if (playing && sortI >= 0 && input.hitAction('interact')) { (s.placed[sortI].t === 'teiler' ? ui.openSplitter : s.placed[sortI].t === 'bagger' ? ui.openBagger : ui.openSorter).call(ui, game, s.placed[sortI], relockAfterClose); input.unlock(); }
     else if (playing && ridePrio && input.hitAction('interact')) rideSrad(s.placed[liftI]);
@@ -1570,7 +1583,8 @@ async function buildGame(state) {
     setBucket(rig, scene, heldC ? heldC.id : 'haende');
     // both hands on the wheelbarrow → tool is put away while pushing
     if (rig.tool && rig.tool.setEnabled) rig.tool.setEnabled(!game.holdingBarrow());
-    if (heldC) updateBucket(rig, game.loadOf(heldC.load) / game.capOf(heldC), loadMat(heldC.load), heldC.load);
+    if (heldC) { const q = karre.shown(heldC, game.loadOf(heldC.load) / game.capOf(heldC)); updateBucket(rig, q.f, loadMat(q.load), q.load); }
+    { const bh = heldC && game.isBarrow(heldC) ? heldC : null; karre.before(dt, rig, bh, bh && rig.bucket ? rig.bucket.dims : null); if ((pourDustT -= dt) <= 0) pourDust.emitRate = 0; }
     contViews.update(dt, ctrl); toolViews.update(dt);
     heapViews.update(dt, ctrl.x, ctrl.z); stoneViews.update(dt, ctrl.x, ctrl.z);
     // HUD shows where the next shovel load goes
@@ -1578,7 +1592,7 @@ async function buildGame(state) {
     const tgLoad = tg.blocked ? heldC.load : tg.load, tgCap = tg.blocked ? game.capOf(heldC) : tg.cap;
     const cont = { name: tg.blocked ? CONTAINERS.find((x) => x.id === heldC.id).name : tg.name };
     const carried = game.loadOf(tgLoad);
-    animate(rig, { dt, speed: hs, sprint, grounded: ctrl.grounded, vy: ctrl.vy, pitch: camera.pitch, time, low: aim ? aim.y < ctrl.y + 0.9 : true, hands: s.tool === 'haende', climbing: !!climb, crouch: ctrl.crouch });
+    animate(rig, { dt, speed: hs, sprint, grounded: ctrl.grounded, vy: ctrl.vy, pitch: camera.pitch, time, low: aim ? aim.y < ctrl.y + 0.9 : true, hands: s.tool === 'haende', climbing: !!climb, crouch: ctrl.crouch, push: !!pushCart });
     if (sparkT > 0 && (sparkT -= dt) <= 0) sparks.manualEmitCount = 26; // (when the point arrives)
     windUp = toolKind(s.tool) !== 'pick' ? 0 : windGo || (input.mouseDown && playing && windUp > 0.98 && !windStop) || vmDig >= 0 ? Math.min(1, windUp + (windGo ? dt / WIND : 0)) : Math.max(0, windUp - dt / 0.35); // (raised for the blow, slowly lowered afterwards)
     // first person view: hands/tool/bucket, hide the figure
@@ -1587,8 +1601,11 @@ async function buildGame(state) {
       applyView(barrow);
       if (trickleT > 0) { trickleT -= dt; trickle.emitRate = 28 * Math.min(1, trickleT); } else trickle.emitRate = 0;
       const fp = camera.mode === 'fp';
-      vm.setEnabled(fp && !barrow);
-      if (fp && !barrow) {
+      const inHand = fp && barrow && !rig.barrowAnim && !climb && !!vm.handR && rig.bucket && rig.bucket.pivot, step = ctrl.grounded ? Math.min(1, hs / 3) : 0, calm = settings.shake === false;
+      vm.setEnabled(fp && (!barrow || !!inHand));
+      if (inHand) { vmPhase += dt * (hs > 0.15 ? 2.1 + hs * 1.35 : 0); vmDig = -1; karre.hold(rig, step, vmPhase, calm); }
+      else if (fp && !barrow && pushCart && vm.handR && karre.holdCart(pushCart, (builder.objs.find((q) => q.p === pushCart) || {}).node || rig.root, pushGrab.dir, step, vmPhase, calm)) { vmPhase += dt * (hs > 0.15 ? 2.1 + hs * 1.35 : 0); vmDig = -1; }
+      else if (fp && !barrow) {
         vmPhase += dt * (climb ? (climb.t < climb.path.T ? CLIMB.speed * 2.2 : 0) : hs > 0.15 ? 2.1 + hs * 1.35 : 0);
         if (vmDig >= 0) { vmDig += dt / vmDigDur; if (vmDig >= 1) vmDig = -1; }
         if (spillT >= 0) { spillT -= dt; if (spillT < 0 && spillAt) { spill.emitter = spillAt; spill.color1 = matColor(spillMat, 1); spill.color2 = matColor(spillMat, 0.9); spill.colorDead = matColor(spillMat, 0); spill.manualEmitCount = 12; spillAt = null; } }
@@ -1598,6 +1615,8 @@ async function buildGame(state) {
         vm.update({ dt, dig: vmDig, raise: windUp, ground: vmGround, phase: vmPhase, walk: ctrl.grounded ? hs / 4.2 : 0, sprint, time, climbing: !!climb, crouch: ctrl.crouch, landing: rig.land || 0 });
       } else { vmPhase += dt * (hs > 0.15 ? 2.1 + hs * 1.35 : 0); vmDig = -1; }
     }
+
+    karre.fall(dt, rig, floorAt);
 
     // --- environment, day/night ---
     const depth = Math.max(0, grid.heightAt(ctrl.x, ctrl.z) - ctrl.y);

@@ -1,6 +1,7 @@
 // Character movement against the voxel density field + simple building/tree colliders.
 // how far you can lift the wheelbarrow over a bank in front of you (lower edge at your hands; 0.5.248, before: 0.35)
 export const BARROW_LIFT = 0.8;
+export const BARROW_STEP = 1.2; // upright bank its wheel still gets over; in front of a higher one it stops (0.5.346)
 // how deep a point is inside the box c (widened by r)
 const inside = (c, x, z, r) => Math.min(x - c.minX, c.maxX - x, z - c.minZ, c.maxZ - z) + r;
 // does the body of C touch one of these? (still: also count the ones kept in the map of squares)
@@ -135,17 +136,23 @@ export class Controller {
     const keep = [this.radius, this.topOverride]; this.radius = 0.1; this.topOverride = 0.8;
     let n = 0;
     const w0 = Math.max(0.35, b.d + b.z0 * 0.6), w1 = b.d + b.z1 - 0.1, m = Math.max(2, Math.ceil((w1 - w0) / 0.22));
-    for (let i = 0; i <= m; i++) {
-      const w = w0 + (w1 - w0) * i / m;
-      for (const u of [-(b.hw - 0.08), 0, b.hw - 0.08]) {
+    for (const u of [-(b.hw - 0.08), 0, b.hw - 0.08]) {
+      let g = 0; // the ground below it, followed from your feet to the front (0.5.346): a step of more than BARROW_STEP is a wall
+      for (let i = 0; i <= m; i++) {
+        const w = w0 + (w1 - w0) * i / m;
         const px = x + b.fx * w + b.fz * u, pz = z + b.fz * w - b.fx * u;
         // the ground may rise towards the front (ramps), walls and banks do not pass
-        if (this.solidAt(px, this.y + (b.lift ?? BARROW_LIFT) + 0.6 * w, pz) || this.blockedColliders(px, this.y, pz)) n++;
+        if (this.solidAt(px, this.y + (b.lift ?? BARROW_LIFT) + 0.6 * w, pz) || this.blockedColliders(px, this.y, pz)) { n++; continue; }
+        const top = g + BARROW_STEP; while (g < top && this.solidAt(px, this.y + g + 0.12, pz)) g += 0.1; if (g >= top) n++;
       }
     }
     [this.radius, this.topOverride] = keep;
     return n;
   }
+  // height of the ground (above your feet, 0 … max) at a point in front of you
+  rise(x, z, max = 1) { let g = 0; while (g < max && this.solidAt(x, this.y + g + 0.02, z)) g += 0.04; return g; }
+  // how much further than b.d the wheelbarrow can be held out before its front touches something (0 … more)
+  barrowRoom(more) { const b = this.barrow; if (!b) return more; const keep = b.d; let e = more; for (; e > 0.01; e -= more / 4) { b.d = keep + e; if (!this.barrowHits(this.x, this.z)) break; } b.d = keep; return Math.max(0, e); }
   // move, but never push the wheelbarrow further into something
   moveWithLoad(nx, nz) {
     if (this.barrow && this.barrowHits(nx, nz) > this.barrowHits(this.x, this.z)) return false;

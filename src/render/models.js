@@ -1,4 +1,5 @@
 // Procedural props: hand tools and buckets (placeholders until real models are imported).
+import { gripTilt, tilted } from '../game/kippen.js';
 import { barFill, bucketBars, tubBars } from './barren.js';
 import { ladderDims } from '../game/leiter.js';
 import { buildTbm } from './tbm.js';
@@ -226,17 +227,11 @@ export function attachPlayerBarrow(scene, size, parent) {
 }
 // Place a pushed barrow so its grips sit exactly in the hands: tilt about the axle until the grips
 // reach hand height, then slide it so the grips are at the hands' forward position (player-local coords).
-export function fitBarrowToHands(model, handY, handZ) {
-  const B = model.dims;
+// g = height of the ground under its wheel (0.5.346: it rolls up a bank instead of sticking in it), max = how far it may be tipped up
+export function fitBarrowToHands(model, handY, handZ, g = 0, max = 0.75) {
+  const B = model.dims; model.root.position.y = g;
   if (!model.pivot) { model.root.position.z = handZ - B.gripZ; return; }
-  const A = B.gripY - B.wheelR, Bv = -(B.gripZ - B.wheelZ); // grip relative to axle: up A, back Bv
-  const R = Math.hypot(A, Bv), phi = Math.atan2(Bv, A);
-  const T = Math.max(-R * 0.98, Math.min(R * 0.98, handY - B.wheelR));
-  const th = Math.max(0, Math.min(0.75, phi - Math.acos(T / R)));
-  model.pivot.rotation.x = th;
-  const c = Math.cos(th), s = Math.sin(th);
-  const zRel = A * s + (B.gripZ - B.wheelZ) * c; // grip z relative to axle after tilting
-  model.root.position.z = handZ - B.wheelZ - zRel;
+  const th = gripTilt(B, handY, g, max); model.pivot.rotation.x = th; model.root.position.z = handZ - B.wheelZ - tilted(B, B.gripY, B.gripZ, th)[1];
 }
 // Tilt the barrow up around the wheel axle so the grips reach the hands (0 = parked on its legs).
 export function tiltBarrow(model, lift) {

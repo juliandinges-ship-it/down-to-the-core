@@ -339,6 +339,7 @@ export class Rails {
     if (!T || !v.load) return 0;
     const have = loadOf(v.load), room = T.cap - loadOf(T.load), amt = Math.min(kg, have, room);
     if (amt <= 0) return 0;
+    if (this.onTip) this.onTip(v, { ...v.load }, T); // (the picture: render/mulde.js)
     this.tipped = { pit: !!T.pit, mats: {} };   // what the last tipping brought (for the message)
     for (const m in v.load) {
       const part = amt * v.load[m] / have; this.tipped.mats[m] = part;
