@@ -139,7 +139,7 @@ export function buildWorldBuildings(scene, gen, lights) {
     if (!prop('deko_sackstapel', r, -2.55, 2.5, 0.2, 0, 0, 1, 0.2)) box('coalSacks', 1.1, 0.5, 0.7, r, [-2.55, 0.46, 2.5], m.rope);
     plane('benchSign', 1.3, 0.32, r, [-4.4, 1.5, 2.88], signMat('benchSign', 'WERKBANK', 'Werkzeug verbessern', '#efe6d2', '#9a4b17', '#5a4a38'), [0, 0, 0]);
     // the counter with the computer stands in ladenmoebel.js; its screen
-    plane('pcScreen', 0.72, 0.42, desk, [-0.2, 1.7, 0.051], signMat('pcScreen', 'COMPUTER', 'Fähigkeiten · Maschinen · Verkauf', '#123a2a', '#7dffb0', '#c8ffe0'), [0, 0, 0]);
+    plane('pcScreen', 0.72, 0.42, desk, [-0.2, 1.7, 0.051], signMat('pcScreen', 'COMPUTER', 'Ausrüstung · Maschinen · Verkauf', '#123a2a', '#7dffb0', '#c8ffe0'), [0, 0, 0]);
     // outside display under the canopy
     prop('deko_werkbank', r, 2.6, 4.6, 0, 0.75, 0.33, 0.9);
     const pl = new BABYLON.PointLight('shopLight', BABYLON.Vector3.Zero(), scene); pl.parent = r; pl.position.set(0, 2.5, 6.4); pl.range = 18; pl.diffuse = new BABYLON.Color3(1, 0.93, 0.8);

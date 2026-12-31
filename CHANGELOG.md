@@ -27,6 +27,16 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.353 – Skilltree
+- **17 Skills mit 79 Stufen** in der App „Skills“: Körper, Graben, Transport und Handel, Technik und Schutz. Gelernt wird mit Punkten statt Geld, jederzeit und überall. Jeder Skill hat eigene Kosten, und die Stufen wirken unterschiedlich stark.
+- **Neu dabei:** Fundglück, Schubkarre, Loren schieben, Aufträge, Kohle sparen, Wartung und Lunge. Die übrigen zehn wurden neu abgestimmt, die Meisterstufen sind gestrichen.
+- **Punkte** gibt es für abgeholte Aufgaben, zehn Tiefenmarken und neun Mengen verkaufter Tonnen. In einem Durchgang sind 296 der 341 Punkte erreichbar.
+- **Sieben Meisteraufgaben** mit je 10 Punkten, zum Beispiel 1 Mio. € an einem Spieltag oder ein Tag ohne Störung.
+- **Zurücksetzen geht nicht.** Lernen braucht deshalb zwei Klicks. Beim Neustart beginnen alle Skills bei null.
+- **Anpinnen:** Angepinnte Aufgaben bleiben mit Haken stehen, bis du die Belohnung abholst. Es rutscht nichts mehr von selbst nach.
+- **Computer im Laden:** Der Reiter „Fähigkeiten“ ist weg.
+- **Alte Spielstände:** Fähigkeiten starten bei null, die Punkte für bereits Geschafftes sind da.
+
 ### 0.5.352 – Aufgaben im Tablet
 - **Fünf Start-Aufgaben gleichzeitig:** graben, verkaufen, Eimer kaufen, 2 kg Steine sammeln, Kinderschaufel kaufen. Die Reihenfolge ist frei.
 - **Danach öffnet sich die ganze Liste:** 46 Aufgaben in fünf Gruppen (Anfang, Schiene, Förderband, Strom, Tiefe), ebenfalls in freier Reihenfolge. Vorher war je Weg immer nur die nächste offen.

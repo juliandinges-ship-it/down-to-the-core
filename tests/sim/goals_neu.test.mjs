@@ -9,7 +9,7 @@ check([2, 3, 4, 5, 5, 5, 6, 10, 15, 20, 25].every((v, i) => GOALS[i].reward === 
 check(new Set(ids).size === ids.length && !ids.includes('depth5'), 'Ziel-IDs sind eindeutig, „5 m tief“ gibt es nicht mehr');
 const len = (x) => x.replace(/\{k:\w+\}/g, 'E').length;
 check(GOALS.every((g) => g.text.de && g.text.en && g.reward >= 0 && len(g.text.de) <= 90 && len(g.text.en) <= 90), 'alle Texte deutsch und englisch, höchstens 90 Zeichen');
-const r = GOALS.slice(START.length, -1).filter((g) => g.id !== 'core').map((g) => g.reward); check(G('depth35').reward >= 400 && G('depth1000').reward > G('depth450').reward && r.every((v) => v >= 150), 'nach dem Band spürbare Belohnungen');
+const r = GOALS.slice(START.length, -1).filter((g) => g.id !== 'core' && !g.id.startsWith('m_')).map((g) => g.reward); check(G('depth35').reward >= 400 && G('depth1000').reward > G('depth450').reward && r.every((v) => v >= 150), 'nach dem Band spürbare Belohnungen');
 check(TIPS.some((x) => x.id === 'erstesband'), 'Anleitung zum ersten Band steht im Handbuch');
 const s0 = newState(1); check(s0.goalVer === 13 && s0.goalDone.length === 0, 'neuer Spielstand: Zielversion 13, nichts erledigt');
 check(GOALS.every((g) => g.check(s0) === false), 'auf einem leeren Spielstand ist jedes Ziel offen');
@@ -24,7 +24,7 @@ hit(); check(ev[0] === 'dig2' && s.money === 2, 'zweiter Schlag: +2 €');
 act({ type: 'sell' }); check(ev.includes('sell1') && s.money >= 5, 'erste Ladung verkauft: +3 €');
 check(act({ type: 'buyContainer', id: 'eimer_klein' }).ok && ev.includes('upgrade1'), 'das Geld reicht für den ersten Eimer');
 check(s.money >= 5, 'danach reicht es sofort für die Fähigkeit Kraft (' + s.money.toFixed(2) + ' €)');
-s.money += 6; s.stats.stoneKg = 2; g.goalCheck(); check(ev.at(-1) === 'stones', '2 kg Steine gesammelt: +5 €'); check(act({ type: 'buyTool', id: 'kinderschaufel' }).ok && ev.at(-1) === 'shovel1', 'Kinderschaufel gekauft: +5 €'); check(act({ type: 'buySkill', id: 'kraft' }).ok && ev.includes('skill1'), 'Fähigkeit gelernt: +5 €');
+s.money += 6; s.stats.stoneKg = 2; g.goalCheck(); check(ev.at(-1) === 'stones', '2 kg Steine gesammelt: +5 €'); check(act({ type: 'buyTool', id: 'kinderschaufel' }).ok && ev.at(-1) === 'shovel1', 'Kinderschaufel gekauft: +5 €'); check(act({ type: 'learn', id: 'kraft' }).ok && ev.includes('skill1'), 'Kraft gelernt: +5 €');
 s.money = 500; act({ type: 'buyContainer', id: 'eimer_gross' }); act({ type: 'buyTool', id: 'gartenschaufel' }); check(ev.includes('bucket2') && ev.includes('trowel'), 'großer Eimer und Gartenschaufel zählen');
 s.stats.soldKg = 200; g.goalCheck(); check(ev.at(-1) === 'sold200', '200 kg zählen, 500 kg kommt danach'); s.stats.soldKg = 500; g.goalCheck(); act({ type: 'buyContainer', id: 'schubkarre' }); check(ev.includes('sold200') && ev.includes('barrow') && !ev.includes('build1'), '200 kg und Schubkarre zählen, Baumodus noch offen');
 check(openGoals(s) === 'cart,belt,power,pick', 'nach der Schubkarre sind vier Wege offen');

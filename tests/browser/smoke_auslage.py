@@ -73,7 +73,7 @@ async def main():
         ok = (out['karte_spaten'] and 'Spaten' in out['karte_spaten'] and '150' in out['karte_spaten']
               and out['spaten_gekauft'][0]
               and out['karte_nach_kauf'] and 'im Besitz: 1' in out['karte_nach_kauf']
-              and out['steckbrief'] and out['steckbrief'][0] == 'Spaten' and out['steckbrief'][1] >= 11 and len(out['computer']) == 5 and not out['tuer']
+              and out['steckbrief'] and out['steckbrief'][0] == 'Spaten' and out['steckbrief'][1] >= 11 and len(out['computer']) == 4 and not out['tuer']
               and out['karte_schaufel_nachts'] and 'geschlossen' in out['karte_schaufel_nachts'] and not out['schaufel_nachts']
               and out['karte_weg'] is None
               and out['karte_werkbank'] and 'Spaten' in out['karte_werkbank'] and 'Verbesserung 0 / 3' in out['karte_werkbank'] and out['spaten_stufe'] == 1)

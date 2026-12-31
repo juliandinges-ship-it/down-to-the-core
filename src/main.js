@@ -437,7 +437,7 @@ async function buildGame(state) {
   const siteMoved = moveSite(game); B.marks(world.groundAt);
   const piles = [];
   const stopWatch = makeStopWatch();
-  const isDe = () => settings.lang !== 'en';
+  const isDe = () => settings.lang !== 'en', pts = (n) => `${n} ${t(n === 1 ? 'point' : 'points')}`;
   // state of a digging machine in words: names a belt that is too slow and the reason for missing power
   const digState = (p, key) => { const st = p.state || 'run', de = isDe(); if (!p.on) return t(key + (st === 'done' || (st === 'head' && key === 'tbm_') || (st === 'hard' && key === 'sr_') ? st : 'off')); if (st === 'noPower' || st === 'lowPower') return powerWhy(game, p, DEMAND[p.t], de); const slow = slowWay(logi, p, de); return slow && (st === 'run' || st === 'full') ? `${st === 'run' ? t(key + 'run') + ' · ' : ''}⚠ ${slow}` : t(key + st); };
   const digWarn = (p) => (p.on && p.state && p.state !== 'run' ? '⚠ ' : '');
@@ -464,7 +464,7 @@ async function buildGame(state) {
     }
     return `⚠ ${nameOf(p.t)} ${en ? 'stopped' : 'steht'}: ${why}${what}`;
   };
-  const nightText = (N) => nightLine(N, isDe(), (m) => tn(MATERIALS[m].name)); let nightAcc = 0, nightT = 0, nightW = 0;   // extra money of the night order, shown a moment after the last sale
+  const nightText = (N) => nightLine({ ...N, bonus: game.orderPay(N.bonus) }, isDe(), (m) => tn(MATERIALS[m].name)); let nightAcc = 0, nightT = 0, nightW = 0;   // extra money of the night order, shown a moment after the last sale
   // “500 kg (400 kg Erde, 100 kg Feldstein)” (0.5.335)
   const matText = (L) => matList(L).map(([m, kg]) => `${fmtKg(kg)} ${m ? tn(MATERIALS[m].name) : isDe() ? 'Übriges' : 'other'}`).join(', '), soldText = (L, kg) => (matList(L).length > 1 ? `${fmtKg(kg)} (${matText(L)})` : matText(L) || fmtKg(kg));
   game.on((ev) => {
@@ -508,8 +508,10 @@ async function buildGame(state) {
     if (ev.type === 'ach') { ui.toast(`🏆 ${t('achDone')}: ${ev.ach.name[settings.lang === 'en' ? 'en' : 'de']}${ev.ach.money ? ' · +' + eur(ev.ach.money) : ''}${ev.ach.shards ? ' · +' + ev.ach.shards + ' ' + t('shards') : ''}`, 'good'); sfx.achievement(); }
     if (ev.type === 'goal' && ev.goal.id === 'power') wantTip('erstesband');
     if (ev.type === 'goal' && ev.open) wantTip('wege');
-    if (ev.type === 'goal') { ui.toast(`✓ ${tn(ev.goal.n)}${ev.goal.reward ? ` · ${eur(ev.goal.reward)} ${t('goalFetch')} (${input.key('inventory')})` : ''}`, 'good', 4500); sfx.click(); }
-    if (ev.type === 'claimed') { ui.toast(`${t('reward')}: +${eur(ev.money)}`, 'good'); sfx.coins(); }
+    if (ev.type === 'goal') { ui.toast(`✓ ${tn(ev.goal.n)} · ${t('goalFetch')} (${input.key('inventory')})`, 'good', 4500); sfx.click(); }
+    if (ev.type === 'claimed') { ui.toast(`${t('reward')}: ${[ev.money && '+' + eur(ev.money), ev.points && '+' + pts(ev.points)].filter(Boolean).join(' · ')}`, 'good'); sfx.coins(); }
+    if (ev.type === 'mark' || ev.type === 'claimed' && ev.points) wantTip('skills');
+    if (ev.type === 'mark') { ui.toast(`★ ${ev.kind === 'd' ? `${ev.at.toLocaleString(isDe() ? 'de-DE' : 'en-US')} m ${t('depth')}` : `${ev.at.toLocaleString(isDe() ? 'de-DE' : 'en-US')} t ${t('soldAll')}`} · +${pts(ev.p)}`, 'good', 6000); sfx.coins(); }
   });
   const builder = new Builder(scene, grid, game, colliders); builder.sunOn = () => sun.shadowEnabled !== false;
   builder.onTrackChange = () => nature.grassDirty && nature.grassDirty(); // no grass through new ballast, grass back after removing track
@@ -842,9 +844,10 @@ async function buildGame(state) {
   };
   // how far the current goal is: “320 von 500 kg” (0.5.315)
   // the open goals as rows for the box on the left and the tablet (all = also with the short name)
-  const taskRow = ({ g, way }) => {
-    const no = g.needs && g.needs(state), num = (v) => v.toLocaleString(isDe() ? 'de-DE' : 'en-US');
-    return { id: g.id, name: tn(g.n), way: way ? tn(way.name) : '', pay: g.reward ? `${num(g.reward)} €` : '', head: `${tn(g.n)}${g.reward ? ` · ${num(g.reward)} €` : ''}`, text: tn(g.text), note: no ? tn(no) : '', prog: g.prog && !no ? goalProg(g.prog(state)) : null };
+  let calmT = 0; const QUIET = new Set(['leiter', 'grubenlampe', 'baustrahler', 'gleis', 'gleis_kurve', 'strommast', 'verteiler', 'lager']);   // (these count as no machine for the day without trouble)
+  const taskRow = ({ g, way, done }) => {
+    const no = !done && g.needs && g.needs(state), num = (v) => v.toLocaleString(isDe() ? 'de-DE' : 'en-US'), pay = [g.reward && `${num(g.reward)} €`, g.p && pts(g.p)].filter(Boolean).join(' + ');
+    return { id: g.id, name: tn(g.n), way: way ? tn(way.name) : '', pay, done, head: `${done ? '✓ ' : ''}${tn(g.n)} · ${pay}`, text: done ? '' : tn(g.text), note: no ? tn(no) : '', prog: g.prog && !no && !done ? goalProg(g.prog(state)) : null };
   };
   const goalRows = () => game.goals().map(taskRow);
   const goalProg = ([have, need, unit]) => { const de = isDe(), v = Math.min(need, Math.max(0, have)), f = (x) => (unit === 'm' && need < 100 ? Math.floor(x * 10) / 10 : Math.floor(x)).toLocaleString(de ? 'de-DE' : 'en-US'); return { text: `${f(v)} ${de ? 'von' : 'of'} ${f(need)} ${unit}`, part: v / need }; };
@@ -936,7 +939,7 @@ async function buildGame(state) {
       if (input.hit('F9')) openReport();
       // ---- test mode (only with ?dev in the address) ----
       if (DEV) {
-        if (input.hit('F8')) { s.money = Math.round((s.money + 1e6) * 100) / 100; s.run.bad = 'dev'; ui.toast('DEV: +1.000.000 €', 'good'); }
+        if (input.hit('F8')) { s.money = Math.round((s.money + 1e6) * 100) / 100; s.sp += 20; s.run.bad = 'dev'; ui.toast('DEV: +1.000.000 €, +20 Skillpunkte', 'good'); }
         if (input.hit('F6')) { s.run.bad = 'dev'; game.tick(3600 * 1200 / 86400 * 1); ui.toast('DEV: +1 Stunde', 'good'); }
         if (input.hit('F7')) { s.run.bad = 'dev'; devStamina = !devStamina; ui.toast('DEV: Unendliche Ausdauer ' + (devStamina ? 'an' : 'aus'), 'good'); }
         if (devStamina) s.stamina = game.maxStamina();
@@ -961,7 +964,7 @@ async function buildGame(state) {
     if (s.stamina <= 0.5 && !sprint) speed *= 0.85;
     speed *= game.loadSlow() * (lastHz ? lastHz.slow : 1);
     if (ctrl.crouch) speed = Math.min(speed, 1.6 * game.speedMul());
-    if (pushCart) speed = Math.min(speed, (rig.skinned ? 1.5 : 3.0) * game.speedMul());
+    if (pushCart) speed = Math.min(speed * game.cartMul(), (rig.skinned ? 1.5 : 3.0) * game.speedMul() * game.cartMul());
     const barrowHeld = game.holdingBarrow();
     ctrl.maxStep = 0.5; // (0.5.248: the same with the wheelbarrow – it gets you out of trenches up to about 1.4 m)
     // the wheelbarrow you push has its own footprint in front of you
@@ -1674,13 +1677,15 @@ async function buildGame(state) {
     setAmbience(dayF * (1 - 0.9 * wetNow.rain), under > 0.5);
 
     // --- periodic UI ---
+    if (playing && (calmT += dt) >= 2) { if (state.placed.length >= 20 || state.today && state.today.few === undefined) { const n = state.placed.filter((p) => !QUIET.has(p.t)).length; game.calmTick(calmT, n, n >= 20 && collectIssues(game, logi, rails).length > 0); } calmT = 0; }
     hudT -= dt;
     if (hudT <= 0) {
       hudT = 0.1;
       { const off = logi.motors.lines.filter((l) => l.why === 'noPower' && l.kw > 0).length; ui.stopLines([...stopWatch.active(state.placed).map(stopText), ...(off ? [`⚠ ${off > 1 ? off + ' × ' : ''}${t('beltStopped')}`] : [])]); }
       ui.updateHUD({ digKg: game.digKg(tool) * (tool.sucks ? LOOSE.scoopKg : 1), name: s.name, money: s.money, minute: s.minute, day: s.day, depth, region: tn(regionAt(depth).name) + (lastHz && lastHz.inWater > 0 ? ` · ${t('water')}` : '') + (lastHz && lastHz.gasZone ? ` · ${t('air')} ${Math.round(lastHz.air * 100)} %` : '') + (lastHz && lastHz.hotZone ? ` · ${Math.round(lastHz.temp)} °C` : ''), tool, container: cont, carried, capacity: tgCap, stamina: s.stamina, maxStamina: game.maxStamina(), health: s.health, slots: s.slots.map((_, i) => slotView(s, i)), maxDepth: s.stats.maxDepth || 0 });
-      { const N = s.night && s.night.done < s.night.kg ? [{ night: true, head: `🌙 ${t('nightJob')} · ${t('until6')}`, text: nightText(s.night), prog: goalProg([s.night.done, s.night.kg, 'kg']) }] : [];
-        const L = settings.tutorial ? goalRows() : []; ui.tutorial(!settings.tutorial ? (N.length ? N : null) : N.concat(state.goalClaim.length ? [{ gift: true, head: `${state.goalClaim.length} ${t(state.goalClaim.length > 1 ? 'giftsWait' : 'giftWaits')}`, text: `${t('giftHow')} (${input.key('inventory')})` }] : [], L.length ? L : [{ head: '', text: t(game.openTasks().length ? 'pinHint' : 'goalsAllDone') }]));
+      { if (state.skillNew) { delete state.skillNew; ui.toast(t('skillNew'), 'good', 12000); }
+        const N = s.night && s.night.done < s.night.kg ? [{ night: true, head: `🌙 ${t('nightJob')} · ${t('until6')}`, text: nightText(s.night), prog: goalProg([s.night.done, s.night.kg, 'kg']) }] : [];
+        const L = settings.tutorial ? goalRows() : []; ui.tutorial(!settings.tutorial ? (N.length ? N : null) : N.concat(state.goalClaim.length ? [{ gift: true, head: `✓ ${state.goalClaim.length} ${t(state.goalClaim.length > 1 ? 'giftsWait' : 'giftWaits')}`, text: `${t('giftHow')} (${input.key('inventory')})` }] : [], L.length ? L : [{ head: '', text: t(game.openTasks().length ? 'pinHint' : 'goalsAllDone') }]));
         shopNote(); }
     }
     if (B.halle) B.halle.update(dt, game, ctrl.x, ctrl.z, settings.lang);

@@ -9,7 +9,7 @@ export function potential(game) {
   sum('carts', s.placed.filter((p) => p.t === 'lore' || p.t === 'lore_gross').map((p) => p.load));
   sum('silos', s.placed.filter((p) => p.t === 'lager' || (p.t === 'trichter' && p.shut)).map((p) => p.load));
   out.sort((a, b) => b.eur - a.eur);
-  for (const o of s.orders || []) if (o.done < o.kg) out.push({ id: 'order', mat: o.mat, left: o.kg - o.done, eur: o.reward });
+  for (const o of s.orders || []) if (o.done < o.kg) out.push({ id: 'order', mat: o.mat, left: o.kg - o.done, eur: game.orderPay(o.reward) });
   return out;
 }
 // what was earned and sold in each of the last 48 hours of the game: s.hours = { h, e, k, list: [[euro, kg], …] }

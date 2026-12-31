@@ -229,18 +229,7 @@ export const itemPrice = (s, it) => (rises(it.id) ? step(it, ownedCount(s, it.id
 export const refundOf = (s, it, units = 1) => Math.round((rises(it.id) ? step(it, Math.max(0, ownedCount(s, it.id) - 1)) : it.price * units) * 100 + metalWorth(it) * 100) / 100;
 const metalWorth = (it) => Object.keys(it.needs || {}).reduce((a, m) => a + it.needs[m] * MATERIALS[m].price, 0); // bars that went into it are paid back as money (0.5.300)
 
-export const SKILLS = [
-  { id: 'kraft', easy: 5,     name: { de: 'Kraft', en: 'Strength' },        desc: { de: '+12 % Abbaumenge, +3 % Tempo mit Schubkarre', en: '+12 % dig yield, +3 % wheelbarrow speed' },       max: 10, base: 5,  mult: 1.8, master: { max: 10, base: 25000, mult: 1.5, part: 1 / 3, desc: { de: 'Meisterstufe: +4 % Abbaumenge, +1 % Tempo mit Schubkarre', en: 'Master level: +4 % dig yield, +1 % wheelbarrow speed' } } },
-  { id: 'ausdauer', easy: 5,  name: { de: 'Ausdauer', en: 'Stamina' },      desc: { de: '+15 maximale Ausdauer, du erholst dich 8 % schneller', en: '+15 max stamina, you recover 8 % faster' },  max: 8,  base: 4,  mult: 1.7, master: { max: 10, base: 20000, mult: 1.4, part: 1 / 3, desc: { de: 'Meisterstufe: +5 maximale Ausdauer, du erholst dich 2,7 % schneller', en: 'Master level: +5 max stamina, you recover 2.7 % faster' } } },
-  { id: 'tragkraft', easy: 5, name: { de: 'Tragfähigkeit', en: 'Carrying' }, desc: { de: '+12 % mit bloßen Händen, volle Behälter bremsen 10 % weniger', en: '+12 % bare-hand carrying, full containers slow you 10 % less' },    max: 10, base: 6,  mult: 1.8 },
-  { id: 'laufen', easy: 5,    name: { de: 'Laufgeschwindigkeit', en: 'Move speed' }, desc: { de: '+5 % Tempo', en: '+5 % speed' },      max: 6,  base: 8,  mult: 1.9 },
-  { id: 'handel', easy: 5,    name: { de: 'Handelsstufe', en: 'Trading' },  desc: { de: '+4 % Verkaufserlös', en: '+4 % sale price' },   max: 8,  base: 25, mult: 2.0, master: { max: 10, base: 40000, mult: 1.5, part: 0.5, desc: { de: 'Meisterstufe: +2 % Verkaufserlös', en: 'Master level: +2 % sale price' } } },
-  { id: 'grabtempo', easy: 5, name: { de: 'Grabtempo', en: 'Dig speed' },   desc: { de: '−4 % Pause zwischen zwei Schlägen (alle Werkzeuge und Bohrer)', en: '−4 % pause between two strikes (all tools and drills)' }, max: 10, base: 12, mult: 1.8, master: { max: 10, base: 30000, mult: 1.5, part: 0.25, desc: { de: 'Meisterstufe: −1 % Pause zwischen zwei Schlägen', en: 'Master level: −1 % pause between two strikes' } } },
-  { id: 'zaehigkeit', name: { de: 'Zähigkeit', en: 'Toughness' },  desc: { de: '−10 % Schaden durch Wasser, Gas, Hitze und Stürze, Luft reicht länger', en: '−10 % damage from water, gas, heat and falls, air lasts longer' }, max: 5, base: 400, mult: 2.5 },
-  { id: 'erzgespuer', name: { de: 'Erzgespür', en: 'Ore sense' }, desc: { de: '+3 % mehr Erz und Edelsteine pro Schlag (nicht bei Erde und Gestein)', en: '+3 % more ore and gems per strike (not soil or plain rock)' }, max: 5, base: 150, mult: 2.4 },
-  { id: 'technik',   name: { de: 'Technik', en: 'Engineering' },   desc: { de: '+5 % Leistung aller Stromerzeuger, Kohle reicht 5 % länger', en: '+5 % output of all power sources, coal lasts 5 % longer' }, max: 5, base: 2000, mult: 2.6 },
-  { id: 'geologe',   name: { de: 'Geologe', en: 'Geologist' },     desc: { de: 'Taste {k:geologist}: zeigt kurz, wo wertvolles Erz im Fels steckt (Reichweite 4 / 7 / 10 m)', en: 'Key {k:geologist}: briefly shows where valuable ore hides in the rock (range 4 / 7 / 10 m)' }, max: 3, base: 1000, mult: 6 },
-];
+export { SKILLS } from './skills.js';
 // ---- Ziele: check(s) prüft den Spielstand, reward in €. (Plan: docs/SPIELPLAN.md)
 const anyCont = (s, f) => s.conts.some(f);
 export const beltMetres = (s) => s.placed.filter((p) => p.t === 'band').reduce((a, p) => a + (p.len || 2), 0);
@@ -260,8 +249,8 @@ export const START = [
     text: { de: 'Beim Graben bleiben Steine liegen. Sammle mit {k:interact} 2 kg ein, sie bringen 1 €/kg.', en: 'Digging leaves stones behind. Collect 2 kg with {k:interact}, they are worth 1 €/kg.' } },
   { id: 'shovel1', n: { de: 'Kinderschaufel kaufen', en: 'Buy the toy shovel' }, reward: 5, prog: saving(6), check: (s) => s.tools.some((id) => !(TOOLS.find((x) => x.id === id) || { soft: 1 }).soft),
     text: { de: 'Ab 0,5 m ist die Erde zu fest für die Hände: Kaufe die Kinderschaufel (6 €).', en: 'Below 0.5 m the soil is too firm for your hands: buy the toy shovel (6 €).' } },
-  { id: 'skill1', n: { de: 'Erste Fähigkeit', en: 'First skill' }, reward: 5, check: (s) => Object.values(s.skills || {}).some((v) => v > 0),
-    text: { de: 'Lerne am Computer im Minenbedarf eine Fähigkeit, zum Beispiel Kraft (2,50 €).', en: 'Learn a skill at the computer in the mining supply, for example Strength (2.50 €).' } },
+  { id: 'skill1', n: { de: 'Erster Skill', en: 'First skill' }, reward: 5, check: (s) => Object.values(s.skills || {}).some((v) => v > 0),
+    text: { de: 'Lerne im Tablet ({k:inventory}) unter „Skills“ etwas, zum Beispiel Kraft (1 Punkt).', en: 'Learn a skill in the tablet ({k:inventory}) under “Skills”, for example Strength (1 point).' } },
   { id: 'bucket2', n: { de: 'Großer Eimer', en: 'Large bucket' }, reward: 6, prog: saving(18), check: (s) => anyCont(s, (c) => c.id === 'eimer_gross' || c.id.startsWith('schubkarre')) || !!s.stats.beltPit,
     text: { de: 'Kaufe den großen Eimer (18 €): Er trägt 20 kg statt 10.', en: 'Buy the large bucket (18 €): it carries 20 kg instead of 10.' } },
   { id: 'trowel', n: { de: 'Gartenschaufel', en: 'Garden trowel' }, reward: 10, prog: saving(22), check: (s) => s.tools.some((id) => ((TOOLS.find((x) => x.id === id) || {}).kg || 0) >= 4.8),
@@ -363,10 +352,24 @@ export const WAYS = [
     text: { de: 'Fördere und verkaufe 100 kg Kernmetall aus dem inneren Erdkern.', en: 'Mine and sell 100 kg of core metal from the inner core.' } },
   ] },
 ];
-export const GOALS = [...START, ...WAYS.flatMap((w) => w.goals)];
+// Master tasks (0.5.353): very hard, only points. The best day or the longest row counts, see dayBook in game.js
+const best = (key, need, unit) => ({ prog: (s) => [Math.max((s.best || {})[key] || 0, unit === '€' || unit === 't' ? ((s.today || {})[key] || 0) : 0), need, unit], check: (s) => ((s.best || {})[key] || 0) >= need || ((unit === '€' || unit === 't') && ((s.today || {})[key] || 0) >= need) });
+export const MASTER = [
+  { id: 'm_nacht', n: { de: '10 Nachtaufträge', en: '10 night orders' }, ...best('nights', 10, ''), text: { de: 'Erfülle zehn Nachtaufträge hintereinander, ohne einen auszulassen.', en: 'Fulfil ten night orders in a row without missing one.' } },
+  { id: 'm_gross', n: { de: '5 Großaufträge', en: '5 big orders' }, ...best('bigs', 5, ''), text: { de: 'Erfülle fünf Großaufträge hintereinander, ohne einen abzugeben oder zu verpassen.', en: 'Fulfil five big orders in a row without giving one up or missing it.' } },
+  { id: 'm_euro', n: { de: '1 Mio. € am Tag', en: '1 million € a day' }, ...best('eur', 1000000, '€'), text: { de: 'Verdiene an einem Spieltag eine Million Euro.', en: 'Earn one million euros on one day of the game.' } },
+  { id: 'm_tonnen', n: { de: '100 t am Tag', en: '100 t a day' }, ...best('t', 100, 't'), text: { de: 'Verkaufe an einem Spieltag 100 Tonnen.', en: 'Sell 100 tonnes on one day of the game.' } },
+  { id: 'm_barren', n: { de: '10 t Barren am Tag', en: '10 t of bars a day' }, ...best('bars', 10, 't'), text: { de: 'Schmilz an einem Spieltag 10 Tonnen Barren.', en: 'Smelt 10 tonnes of bars on one day of the game.' } },
+  { id: 'm_gruen', n: { de: 'Ein Tag ohne Kohle', en: 'A day without coal' }, ...best('green', 1, ''), text: { de: 'Betreibe einen ganzen Tag lang mindestens 100 kW nur mit Wind, Sonne und Erdwärme.', en: 'Run at least 100 kW for a whole day on wind, sun and geothermal power alone.' } },
+  { id: 'm_ruhe', n: { de: 'Ein Tag ohne Störung', en: 'A day without trouble' }, ...best('calm', 1, ''), text: { de: 'Ein ganzer Tag mit 20 Maschinen ohne Störung. Bis 30 Sekunden zählen nicht.', en: 'A whole day with 20 machines and no trouble. Up to 30 seconds do not count.' } },
+].map((g) => ({ ...g, reward: 0, p: 10 }));
+export const GOALS = [...START, ...WAYS.flatMap((w) => w.goals), ...MASTER];
+// points: 1 for each of the first steps, then 2, 4 and 5, the later the more (0.5.353). [how many bring 2, how many 4]
+for (const g of START) g.p = 1;
+for (const [id, a, b] of [['schiene', 3, 2], ['band', 3, 2], ['strom', 2, 2], ['tiefe', 6, 8]]) WAYS.find((w) => w.id === id).goals.forEach((g, i) => { g.p = i < a ? 2 : i < a + b ? 4 : 5; });
 export const FIRST = 5, MAX_PINS = 5;
 // the groups of the task list in the tablet
-export const TASKS = [{ id: 'anfang', name: { de: 'Anfang', en: 'Beginning' }, goals: START.slice(FIRST) }, ...WAYS];
+export const TASKS = [{ id: 'anfang', name: { de: 'Anfang', en: 'Beginning' }, goals: START.slice(FIRST) }, ...WAYS, { id: 'meister', name: { de: 'Meister', en: 'Master' }, goals: MASTER }];
 
 
 // ---- Neustart-Bonus: dauerhafte Freischaltungen für Kernsplitter (bleiben über alle Durchgänge) ----
@@ -400,12 +403,5 @@ const half = (v) => Math.round(v * RESALE * 100) / 100;
 // upgrades belong to the kind of tool: they are paid back with the last copy only
 export function resaleTool(s, t) { let v = t.price; const n = s.tools.filter((id) => id === t.id).length > 1 ? 0 : (s.toolUp && s.toolUp[t.id]) || 0; for (let i = 0; i < n; i++) v += toolUpPrice(t, i); return half(v); }
 export const resaleCont = (c) => half(c.price);
-// beyond the normal levels some skills have master levels (0.5.287): dear, each worth only a part of a normal one
-export const skillPrice = (s, lvl) => (s.master && lvl >= s.max ? Math.round(s.master.base * Math.pow(s.master.mult, lvl - s.max) / 100) * 100 : Math.round(s.base * Math.pow(s.mult, lvl) * (lvl < (s.easy || 0) ? 0.5 : 1) * 100) / 100); // easy: the first levels cost half (0.5.315)
-export const skillMax = (s) => s.max + (s.master ? s.master.max : 0);
-export const skillWorth = (id, lvl) => { const k = SKILLS.find((q) => q.id === id), n = lvl || 0; return k && k.master && n > k.max ? k.max + (n - k.max) * k.master.part : n; };
-export const skillLabel = (k, lvl, de = true) => (k.master && lvl >= k.max ? `${de ? 'Meister' : 'Master'} ${lvl - k.max} / ${k.master.max}` : `${lvl} / ${k.max}`);
-export const skillDesc = (k, lvl) => (k.master && lvl >= k.max ? k.master.desc : k.desc);
-
 // 0.5.208: some parts only appear in the shop once another part has been bought / placed (it.after = part id)
 export const afterOk = (it, s) => !it.after || (s.items && s.items[it.after] > 0) || !!(s.known && s.known[it.after]) || (s.placed || []).some((p) => p.t === it.after);

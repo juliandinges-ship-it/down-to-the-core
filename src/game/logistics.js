@@ -370,6 +370,7 @@ export class Logistics {
       const bar = SMELT[p.melt.m], out = r3(p.melt.kg * barYield(p.melt.m));
       p.load[bar] = r3((p.load[bar] || 0) + out);
       if (this.game.s.stats) { if (!this.game.s.stats.found) this.game.s.stats.found = {}; this.game.s.stats.found[bar] = 1; }
+      { const T = this.game.s.today; if (T) T.bars = Math.round(((T.bars || 0) + out / 1000) * 1000) / 1000; }
       this.game.emit({ type: 'smelted', mat: bar, kg: out });
       p.melt = null; p.st = undefined;
     }

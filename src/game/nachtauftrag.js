@@ -21,9 +21,9 @@ export function startNight(s, price, rnd = Math.random) {
   s.night = { kind: k.id, mats: k.mats, kg, done: 0, x: k.x, bonus: Math.max(20, round(kg * each * 0.3, kg * each > 1000 ? 100 : 5)), extra: 0 }; s.nights = (s.nights || 0) + 1; s.nightLast = k.id; return s.night;
 }
 // kg of m were sold for `euro`: → { pay (extra money, whole cents), finished } or null
-export function nightSale(s, m, kg, euro) {
+export function nightSale(s, m, kg, euro, pay = (v) => v) {
   const N = s.night; if (!N || N.done >= N.kg || !(kg > 0) || (N.mats && !N.mats.includes(m))) return null;
   const take = Math.min(kg, N.kg - N.done), was = Math.round(N.extra * 100); N.done = Math.round((N.done + take) * 1000) / 1000; N.extra += euro * take / kg * (N.x - 1);
-  const finished = N.done >= N.kg - 0.001; if (finished) N.done = N.kg; return { pay: (Math.round(N.extra * 100) - was) / 100 + (finished ? N.bonus : 0), finished };
+  const finished = N.done >= N.kg - 0.001; if (finished) N.done = N.kg; return { pay: (Math.round(N.extra * 100) - was) / 100 + (finished ? pay(N.bonus) : 0), finished };
 }
 export function endNight(s) { const N = s.night; s.night = null; return N; }

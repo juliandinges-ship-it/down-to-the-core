@@ -8,7 +8,7 @@ import { ACHIEVEMENTS, ACH_SORTED, CATS, TIERS } from '../data/achievements.js';
 import { VERSION } from '../version.js';
 import { wareFacts } from './steckbrief.js';
 import { matList, nightLine } from '../game/tafel.js';
-import { resaleTool, resaleCont, boreDepth, nextHead, COAL_SACK, TOOLS, CONTAINERS, SKILLS, MATERIALS, GEAR, PLACEABLES, isUpgradeGear, skillPrice, skillMax, skillLabel, skillDesc, TOOL_UP, toolUpPrice, PERKS, PRESTIGE_DEPTH, REGIONS, CORE_DEPTH, coreProgress } from '../data/catalog.js';
+import { resaleTool, resaleCont, boreDepth, nextHead, COAL_SACK, TOOLS, CONTAINERS, MATERIALS, GEAR, PLACEABLES, isUpgradeGear, TOOL_UP, toolUpPrice, PERKS, PRESTIGE_DEPTH, REGIONS, CORE_DEPTH, coreProgress } from '../data/catalog.js';
 import { sradSpec, sradRate, SR, planOf, pitDepth } from '../game/srad.js';
 import { prestigeDraft, buyPerk } from '../game/game.js';
 import { catOf, BORDERS, hms, diffText } from '../game/zeit.js';
@@ -291,7 +291,7 @@ export class UI {
   // mode 'shop' = the computer on the counter of the mining supply (0.5.290: skills, equipment, tool upgrades, selling back; since 0.5.320 also the upgrades of machines; tools and containers are bought from the wall and the tables); the parts to build are in the tablet since 0.5.350, see tablet.js
   openShop(game, act, onClose) {
     const de = getLang() === 'de', L = (a, b) => (de ? a : b);
-    const s = game.s, TABS = [['skills', L('Fähigkeiten', 'Skills')], ['gear', L('Ausrüstung', 'Equipment')], ['maschinen', L('Maschinen', 'Machines')], ['tools', L('Verbessern', 'Upgrade')], ['sell', L('Verkaufen', 'Sell')]];
+    const s = game.s, TABS = [['gear', L('Ausrüstung', 'Equipment')], ['maschinen', L('Maschinen', 'Machines')], ['tools', L('Verbessern', 'Upgrade')], ['sell', L('Verkaufen', 'Sell')]];
     const tk = '_shopTab';
     this._tabKeys = TABS.map((x) => x[0]);
     if (!TABS.some((x) => x[0] === this[tk])) this[tk] = TABS[0][0];
@@ -342,12 +342,6 @@ export class UI {
           if (s.gear.includes(g.id)) owned.push({ id: g.id, name: tn(g.name) });
           else if (g.requires && !s.gear.includes(g.requires)) locked.push({ id: g.id, name: tn(g.name), req: `${L('Benötigt', 'Requires')}: ${gearName(g.requires)}` });
           else buy.push({ id: g.id, name: tn(g.name), eff, desc: tn(g.desc), price: g.price, onBuy: () => act({ type: 'buyGear', id: g.id }) });
-        }
-      } else {
-        for (const sk of SKILLS) {
-          const lvl = s.skills[sk.id] || 0, p = skillPrice(sk, lvl);
-          if (lvl >= skillMax(sk)) owned.push({ id: sk.id, name: `${tn(sk.name)} · ${t('max')}` });
-          else buy.push({ id: sk.id, name: tn(sk.name), lvl: skillLabel(sk, lvl, de), eff: tn(skillDesc(sk, lvl)), desc: tn(skillDesc(sk, lvl)), price: p, onBuy: () => act({ type: 'buySkill', id: sk.id }) });
         }
       }
       for (const c of buy) { c.metal = !c.needs || c.needs.every((q) => q.miss <= 0); c.can = open && s.money >= c.price && c.metal; }
@@ -536,12 +530,12 @@ export class UI {
   // trader orders (shown in the overview and at the buyer)
   ordersHtml(game) {
     const de = getLang() === 'de', s = game.s;
-    const N = s.night, night = N ? `<div class="order"><div class="ico">🌙</div><div class="info"><div class="nm">${de ? 'Nachtauftrag' : 'Night order'}</div><div class="pbar"><i style="width:${Math.round(N.done / N.kg * 100)}%"></i></div><div class="st">${fmtKgUi(N.done)} / ${fmtKgUi(N.kg)} · ${nightLine(N, de, (m) => tn(MATERIALS[m].name))}</div></div></div>` : '';
+    const N = s.night, night = N ? `<div class="order"><div class="ico">🌙</div><div class="info"><div class="nm">${de ? 'Nachtauftrag' : 'Night order'}</div><div class="pbar"><i style="width:${Math.round(N.done / N.kg * 100)}%"></i></div><div class="st">${fmtKgUi(N.done)} / ${fmtKgUi(N.kg)} · ${nightLine({ ...N, bonus: game.orderPay(N.bonus) }, de, (m) => tn(MATERIALS[m].name))}</div></div></div>` : '';
     if (!s.orders.length) return night ? `<div class="orders">${night}</div>` : `<p class="empty">${de ? (s.day < 2 ? 'Ab Tag 2 bieten die Händler jeden Morgen neue Aufträge an.' : 'Gerade keine Aufträge – morgen früh gibt es neue.') : (s.day < 2 ? 'From day 2 the traders offer new orders every morning.' : 'No orders right now – new ones tomorrow morning.')}</p>`;
     return `<div class="orders">${night}${s.orders.map((o) => {
       const left = o.until - s.day, pct = Math.round(o.done / o.kg * 100);
       return `<div class="order"><div class="ico">${icon(o.mat)}</div><div class="info"><div class="nm">${fmtKgUi(o.kg)} ${tn(MATERIALS[o.mat].name)} <span class="lvl">${left <= 0 ? (de ? 'heute letzter Tag' : 'last day today') : (de ? `noch ${left} Tag${left > 1 ? 'e' : ''}` : `${left} day${left > 1 ? 's' : ''} left`)}</span></div>
-        <div class="pbar"><i style="width:${pct}%"></i></div><div class="st">${fmtKgUi(o.done)} / ${fmtKgUi(o.kg)} · ${de ? 'Bonus' : 'bonus'} <b>${eur(o.reward)}</b> ${de ? 'zusätzlich zum Verkaufspreis' : 'on top of the sale price'}</div></div></div>`;
+        <div class="pbar"><i style="width:${pct}%"></i></div><div class="st">${fmtKgUi(o.done)} / ${fmtKgUi(o.kg)} · ${de ? 'Bonus' : 'bonus'} <b>${eur(game.orderPay(o.reward))}</b> ${de ? 'zusätzlich zum Verkaufspreis' : 'on top of the sale price'}</div></div></div>`;
     }).join('')}</div>`;
   }
   // big orders (0.5.282): two offers to choose from, or the one that is running
@@ -551,7 +545,7 @@ export class UI {
     const card = (o, run) => { const c = h('div', 'order bigo'), left = run ? o.until - game.s.day : 0;
       c.innerHTML = `<div class="info"><div class="nm">${CLIENTS[o.who][de ? 0 : 1]} <span class="lvl">${run ? (left <= 0 ? (de ? 'heute letzter Tag' : 'last day today') : (de ? 'noch ' : '') + day(left) + (de ? '' : ' left')) : `${de ? 'Zeit' : 'time'}: ${day(o.days)}`}</span></div>
         ${o.items.map((q) => `<div class="st">${run ? `${fmtKgUi(q.done)} / ` : ''}${fmtKgUi(q.kg)} ${tn(MATERIALS[q.m].name)}${run && q.done >= q.kg ? ' ✓' : ''}</div>${run ? `<div class="pbar"><i style="width:${Math.round(q.done / q.kg * 100)}%"></i></div>` : ''}`).join('')}
-        <div class="st">${de ? 'Bonus' : 'Bonus'} <b>${eur(o.bonus)}</b> ${de ? 'zusätzlich zum Verkaufspreis' : 'on top of the sale price'} · +${o.shards} ◆ ${de ? 'beim nächsten Neustart' : 'at the next restart'}</div></div>`;
+        <div class="st">${de ? 'Bonus' : 'Bonus'} <b>${eur(game.orderPay(o.bonus))}</b> ${de ? 'zusätzlich zum Verkaufspreis' : 'on top of the sale price'} · +${o.shards} ◆ ${de ? 'beim nächsten Neustart' : 'at the next restart'}</div></div>`;
       return c; };
     const wrap = h('div', 'orders');
     if (J) { const c = card(J, true), x = h('button', 'buy ghost', this._bigDrop ? (de ? 'Wirklich abgeben?' : 'Really give it up?') : (de ? 'Auftrag abgeben' : 'Give it up')); x.onclick = () => { if (!this._bigDrop) this._bigDrop = true; else { this._bigDrop = false; game.dispatch({ type: 'bigDrop' }); } this.refresh(); }; c.firstElementChild.appendChild(x); wrap.appendChild(c); }

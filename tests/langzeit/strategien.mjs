@@ -17,7 +17,7 @@ import { VoxelGrid } from '../../src/world/voxel.js';
 import { Game, newState, DAY_MINUTES, REAL_SECONDS_PER_DAY } from '../../src/game/game.js';
 import { Logistics, ports, loadSum } from '../../src/game/logistics.js';
 import { carve } from '../../src/game/srad.js';
-import { PLACEABLES, TOOLS, SKILLS, GEAR, CONTAINERS, MATERIALS, TOOL_UP, toolUpPrice, skillPrice, toolScoops } from '../../src/data/catalog.js';
+import { PLACEABLES, TOOLS, SKILLS, GEAR, CONTAINERS, MATERIALS, TOOL_UP, toolUpPrice, toolScoops } from '../../src/data/catalog.js';
 import { writeFileSync } from 'fs';
 
 const E = process.env;
@@ -37,13 +37,13 @@ const world = {
   depthAt: (x, y, z) => grid.heightAt(x, z) - y, undermines: () => null,
   sellPit: { x: LAYOUT.sellPit.x, y: grid.heightAt(LAYOUT.sellPit.x, LAYOUT.sellPit.z), z: LAYOUT.sellPit.z },
 };
-const s = newState(WORLD, 'Strategietest');
+const s = newState(WORLD, 'Strategietest'); s.stats.stoneKg = 2; // (the bot does not pick up stones; without them the first tasks would never end)
 const game = new Game(s, world), L = new Logistics(game, () => []);
 const syncProperty = () => setPropertyLevel(['grund3', 'grund2', 'grund1'].reduce((lv, g, i) => lv || (s.gear.includes(g) ? 3 - i : 0), 0));   // Grundstücksgröße folgt den gekauften Erweiterungen (32 → 48 m)
 const HANDMAX = +E.HANDMAX || 35;                                    // so tief gräbt der Bot von Hand (ohne Aufzug/Becherwerk)
 const HX = +E.HX || 12, HZ = E.HZ !== undefined ? +E.HZ : 12;   // Trichter-Position (Standard: hintere Ecke; HZ=-12 nahe der Annahme)
 const PIT = game.pit, P = () => game.s.placed;
-const events = {}; game.on((e) => { if (e.type === 'goal' && e.goal.reward) game.claim(e.goal.id); /* the player collects at once */ events[e.type] = (events[e.type] || 0) + 1; });
+const events = {}; game.on((e) => { if (e.type === 'goal') game.claim(e.goal.id); /* the player collects at once */ events[e.type] = (events[e.type] || 0) + 1; });
 const failReasons = {}; const D = (cmd) => { const r = game.dispatch(cmd); if (r && r.ok === false) { const k = cmd.type + ':' + (r.reason || '?'); failReasons[k] = (failReasons[k] || 0) + 1; } return r; };
 const log = (...a) => console.log(...a);
 
@@ -176,12 +176,14 @@ function handDig(dt) {
 // ---------- Einkaufen ----------
 let buyT = 0;
 const bought = [];
+// skills (0.5.353): always the cheapest useful level it can pay
+function learn() { const st = game.s; for (;;) { const L = ['kraft', 'ausdauer', 'grabtempo', 'handel', 'erzgespuer', 'tragkraft', 'laufen', 'karre', 'technik', 'auftraege'].map((id) => SKILLS.find((k) => k.id === id)).filter((k) => (st.skills[k.id] || 0) < k.max).sort((a, b) => a.cost[st.skills[a.id] || 0] - b.cost[st.skills[b.id] || 0]); if (!L.length || !D({ type: 'learn', id: L[0].id }).ok) return; } }
 function shop(dt, allowMachines) {
   buyT -= dt; if (buyT > 0) return; buyT = 20; syncProperty();
   const st = game.s; if (!game.isOpen()) return;
   const cur = TOOLS.find((t) => t.id === st.tool), cand = [];
   for (const t of TOOLS) if (!st.tools.includes(t.id) && t.kg > cur.kg) cand.push([t.price, { type: 'buyTool', id: t.id }, 'Werkzeug ' + t.id]);
-  for (const k of SKILLS) if ((st.skills[k.id] || 0) < k.max && ['kraft', 'ausdauer', 'tragkraft', 'grabtempo', 'handel'].includes(k.id)) cand.push([skillPrice(k, st.skills[k.id] || 0), { type: 'buySkill', id: k.id }, 'Fähigkeit ' + k.id]);
+  learn();
   for (const g of GEAR) if (!st.gear.includes(g.id) && ['taschenlampe', 'grund1', 'grund2', 'grund3', 'band2', 'band3'].includes(g.id) && !(g.requires && !st.gear.includes(g.requires))) cand.push([g.price, { type: 'buyGear', id: g.id }, 'Ausrüstung ' + g.id]);
   for (const t of TOOLS) if (st.tools.includes(t.id) && t.id === st.tool && game.toolLvl(t.id) < TOOL_UP.max) cand.push([toolUpPrice(t, game.toolLvl(t.id)), { type: 'buyToolUp', id: t.id }, 'Werkzeug-Upgrade ' + t.id]);
   for (const c of CONTAINERS) if (c.price > 0 && c.id !== 'eimer_klein' && !st.containers.includes(c.id) && (!sortedConts().length || c.cap > game.capOf(sortedConts()[0])) && !built.hopper) cand.push([c.price, { type: 'buyContainer', id: c.id }, 'Behälter ' + c.id]);

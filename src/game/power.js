@@ -86,10 +86,11 @@ export class Power {
       const dis = Math.min(rem, rateOf(batts), stored / Math.max(dt, 1e-6));
       if (dis > 0) for (const b of batts) b.e = r3(Math.max(0, (b.e || 0) - dis * dt * ((b.e || 0) / stored)));
       rem -= dis;
+      if (this.game.s.today) this.game.s.today.kws = (this.game.s.today.kws || 0) + U * dt;   // (master task: a day without coal)
       // coal
       if (rem > 0 && gens.length) {
         const per = Math.min(POWER.gen * this.tech(), rem / gens.length);
-        for (const n of gens) n.fuel = Math.max(0, n.fuel - per * dt * POWER.coalPerKWs / this.tech()); // not rounded: one frame burns less than half a gram
+        { const T = this.game.s.today; if (T) T.coal = 1; } for (const n of gens) n.fuel = Math.max(0, n.fuel - per * dt * POWER.coalPerKWs / (this.game.coalMul ? this.game.coalMul() : 1)); // not rounded: one frame burns less than half a gram
       }
       // surplus free power charges the batteries
       let sur = Math.max(0, free - U);

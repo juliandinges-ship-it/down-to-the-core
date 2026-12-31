@@ -10,7 +10,7 @@ import { VoxelGrid } from '../../src/world/voxel.js';
 import { Game, newState, normalizeState, prestigeDraft, prestigeState, DAY_MINUTES, REAL_SECONDS_PER_DAY, beltHeap } from '../../src/game/game.js';
 import { Logistics, ports, capOf, loadSum } from '../../src/game/logistics.js';
 import { carve } from '../../src/game/srad.js';
-import { PLACEABLES, TOOLS, SKILLS, GEAR, CONTAINERS, MATERIALS, TOOL_UP, toolUpPrice, skillPrice, skillMax, toolScoops } from '../../src/data/catalog.js';
+import { PLACEABLES, TOOLS, SKILLS, GEAR, CONTAINERS, MATERIALS, TOOL_UP, toolUpPrice, toolScoops } from '../../src/data/catalog.js';
 import { writeFileSync } from 'fs';
 
 const E = process.env;
@@ -47,7 +47,7 @@ s.tools.push('presslufthammer', 'spitzhacke_plus'); s.tool = 'presslufthammer';
 s.gear.push('band4', 'taschenlampe');
 let game = new Game(s, mkWorld(grid));
 let L = new Logistics(game, () => []);
-const events = {}; const hook = (gm) => gm.on((e) => { events[e.type] = (events[e.type] || 0) + 1; });
+const events = {}; const hook = (gm) => gm.on((e) => { if (e.type === 'goal') gm.claim(e.goal.id); events[e.type] = (events[e.type] || 0) + 1; });
 hook(game);
 const failReasons = {}; const noteFail = (what, r) => { if (r && r.ok === false) { const k = what + ':' + (r.reason || '?'); failReasons[k] = (failReasons[k] || 0) + 1; } return r; };
 const D = (cmd) => noteFail(cmd.type, game.dispatch(cmd));
@@ -155,7 +155,7 @@ function botBuy(dt) {
   const sI = game.s; if (!game.isOpen()) return;
   const cand = [];
   for (const t of TOOLS) if (!sI.tools.includes(t.id)) cand.push([t.price, { type: 'buyTool', id: t.id }]);
-  for (const k of SKILLS) if ((sI.skills[k.id] || 0) < skillMax(k)) cand.push([skillPrice(k, sI.skills[k.id] || 0), { type: 'buySkill', id: k.id }]);
+  for (const k of SKILLS) game.dispatch({ type: 'learn', id: k.id });
   for (const g of GEAR) if (!sI.gear.includes(g.id) && !(g.requires && !sI.gear.includes(g.requires))) cand.push([g.price, { type: 'buyGear', id: g.id }]);
   for (const t of TOOLS) if (sI.tools.includes(t.id) && game.toolLvl(t.id) < TOOL_UP.max) cand.push([toolUpPrice(t, game.toolLvl(t.id)), { type: 'buyToolUp', id: t.id }]);
   cand.sort((a, b) => a[0] - b[0]);

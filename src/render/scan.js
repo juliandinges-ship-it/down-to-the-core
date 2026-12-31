@@ -3,7 +3,7 @@ import { MATERIALS } from '../data/catalog.js';
 import { BULK } from '../game/logistics.js';
 
 const PLAIN = new Set(['erde', 'lehm', 'sand', 'kies', 'schotter', 'grundgestein']);
-export const SCAN = { ranges: [0, 4, 7, 10], show: 7, cooldown: 12, max: 140 };
+export const SCAN = { ranges: [0, 5, 9, 12], show: 7, cooldown: 12, max: 140 };
 
 export class OreScan {
   constructor(scene) {

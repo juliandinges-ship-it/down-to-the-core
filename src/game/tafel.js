@@ -7,7 +7,7 @@ export function boardData(game) {
   let ids = Object.keys(MATERIALS).filter((m) => MATERIALS[m].price > 0 && (START.includes(m) || found[m]));
   for (const m of want) if (!ids.includes(m)) ids.push(m);
   if (ids.length > BOARD_MAX) { const keep = new Set([...ids].sort((a, b) => (want.has(b) - want.has(a)) || MATERIALS[b].price - MATERIALS[a].price).slice(0, BOARD_MAX)); ids = ids.filter((m) => keep.has(m)); }
-  return { prices: ids.map((m) => ({ mat: m, price: game.sellPrice(m), want: want.has(m) })), orders: s.orders.slice(0, 3).map((o) => ({ mat: o.mat, kg: o.kg, done: o.done, reward: o.reward, left: o.until - s.day })), day: s.day };
+  return { prices: ids.map((m) => ({ mat: m, price: game.sellPrice(m), want: want.has(m) })), orders: s.orders.slice(0, 3).map((o) => ({ mat: o.mat, kg: o.kg, done: o.done, reward: game.orderPay ? game.orderPay(o.reward) : o.reward, left: o.until - s.day })), day: s.day };
 }
 export const boardKey = (d, lang) => lang + d.day + d.prices.map((p) => p.mat + p.price).join() + d.orders.map((o) => o.mat + o.kg + '/' + Math.floor(o.done) + '/' + o.left).join();
 // what one press of E at the scale would bring

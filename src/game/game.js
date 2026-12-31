@@ -7,7 +7,7 @@ import { boreBlock, roomBlock, clearWay } from './stand.js';
 import { linkOk } from './netz.js';
 import { cableAt } from './kabel.js';
 import { STONES, stonesOf, dropStones, settleStones, stonesAt, spread } from './steine.js';
-import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, START, WAYS, TASKS, FIRST, MAX_PINS, beltMetres, skillPrice, skillMax, skillWorth, TOOL_UP, toolUpPrice, LOOSE, toolScoops, looseFactor } from '../data/catalog.js';
+import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, START, WAYS, TASKS, FIRST, MAX_PINS, beltMetres, TOOL_UP, toolUpPrice, LOOSE, toolScoops, looseFactor } from '../data/catalog.js';
 import { LAYOUT } from '../world/generator.js';
 import { syncSlots, firstSlots, slotOfTool, slotOfCont, freeSlot, familyOf, isBucket, SLOTS } from './inventar.js';
 import { STAGES, UNLOCK_DEPTH, barsLeft, stageStops, firstBore, WEAR, wearIn, headLeft, canFix, fixLeft, repair, NICKEL, nickelLeft, nickelTo } from './ausbau.js';
@@ -28,6 +28,7 @@ import { onRails, railObstacle } from './gleisabstand.js';
 import { dropPieceLoad, takeFromHeap, heapDominant, heapKg, settleHeaps, addHeap, spoilSpot } from './haufen.js';
 import { bayAdd, bayNight, BAY_START } from './boxen.js';
 import { hourTick } from './potenzial.js';
+import { skillSum, marksOf, marksWorth, DEPTH_MARKS, TON_MARKS } from '../data/skills.js';
 import { isSrad, SR, sliceH, pitDepth, sradTick, sradInit, fieldCheck, oldPit } from './srad.js';
 
 export const DAY_MINUTES = 1440;
@@ -55,10 +56,10 @@ export function newState(seed, name) {
     tools: ['haende'], tool: 'haende', containers: ['haende'], container: null, gear: [],
     items: { leiter: 0, baustrahler: 0 }, placed: [], site: 2, metres: 1, // belts and tracks are counted in metres
     conts: [], held: null, nextUid: 1, toolUp: {},   // container instances: { uid, id, where: 'hand'|'belt'|'world', x,y,z,yaw, load }
-    skills: { kraft: 0, ausdauer: 0, tragkraft: 0, laufen: 0, handel: 0, grabtempo: 0, zaehigkeit: 0, erzgespuer: 0, technik: 0, geologe: 0 },
+    skills: Object.fromEntries(SKILLS.map((k) => [k.id, 0])),
     carry: {}, stamina: 100, health: 100,
     digs: [], shafts: [], stats: { dugKg: 0, soldKg: 0, earned: 0, maxDepth: 0, beltPit: 0, beltKg: 0 },
-    beltPw: 1, goal: 0, goalDone: [], goalClaim: [], pins: [], goalVer: 13, night: null, nights: 0, nightLast: '', bore: { stage: 0, stock: {} }, big: { offers: [], job: null, next: 0, done: 0 }, mech: 0, run: newRun(), earnDays: [], earnBase: null, hours: null, soldDays: [], soldBase: null, matNow: {}, matDays: [], goalDone: [], heads: 1,
+    beltPw: 1, goal: 0, goalDone: [], goalClaim: [], pins: [], goalVer: 13, sp: 0, marks: { d: 0, t: 0 }, skillVer: 1, today: null, best: {}, rowN: 0, rowB: 0, night: null, nights: 0, nightLast: '', bore: { stage: 0, stock: {} }, big: { offers: [], job: null, next: 0, done: 0 }, mech: 0, run: newRun(), earnDays: [], earnBase: null, hours: null, soldDays: [], soldBase: null, matNow: {}, matDays: [], goalDone: [], heads: 1,
     pos: null, yaw: 0, created: Date.now(),
     meta: { shards: 0, runs: 1, perks: {}, best: { depth: 0, earned: 0 }, ach: {}, finds: {}, wert: {} },   // survives a restart with bonus
     bays: {}, bayMats: [...BAY_START], orders: [], orderDay: 0, nextOrder: 1, known: {},   // known: building pieces ever owned
@@ -136,6 +137,7 @@ export const tbmUnlocked = (s) => (s.stats.maxDepth || 0) >= UNLOCK_DEPTH - 0.5 
 export function normalizeState(s) {
   const goalsOld = (s.goalVer || 0) < 12 || s.goal === undefined;      // saved before the last goals rework (0.5.203: version 2, 0.5.249: version 3, 0.5.253: version 4, 0.5.273: version 5, 0.5.274: version 6, 0.5.278: version 7, 0.5.284: version 8, 0.5.315: version 9, 0.5.316: version 10, 0.5.318: version 11, 0.5.339: version 12, four ways)
   const slotsOld = s.slots === undefined;     // saved before the five places (0.5.277)
+  const skillsOld = s.skillVer === undefined;   // saved before skills cost points (0.5.353)
   const headsOld = s.heads === undefined;     // saved before the boring heads (0.5.253)
   const goalList = { 2: GOALS_V2, 3: GOALS_V3, 4: GOALS_V4, 5: GOALS_V5, 6: GOALS_V6, 7: GOALS_V7, 8: GOALS_V8, 9: GOALS_V9, 10: GOALS_V10, 11: GOALS_V11 }[s.goalVer], goalWas = goalList ? goalList.slice(0, s.goal || 0).concat(s.goalDone || []) : [];
   if (goalWas.includes('skill1')) goalWas.push('stones', 'shovel1'); if (goalWas.includes('barrow')) goalWas.push('sold500'); if (goalWas.includes('sieve')) goalWas.push('hopper'); if (goalWas.includes('power')) goalWas.push('pickplus'); if (s.goalVer < 7 && goalWas.includes('hopper')) goalWas.push('furnace'); // new in 0.5.273 / 0.5.274, in places already passed
@@ -195,9 +197,11 @@ export function normalizeState(s) {
   // 0.5.352: the order is free and rewards wait in the tablet. What an older save has already fulfilled counts as done, without money; the next task of each way is pinned
   if ((s.goalVer || 0) < 13) {
     if (START.slice(0, FIRST).every((g) => s.goalDone.includes(g.id))) for (const g of GOALS) if (!s.goalDone.includes(g.id) && g.check(s)) s.goalDone.push(g.id);
-    s.goalClaim = []; s.pins = TASKS.map((w) => w.goals.find((g) => !s.goalDone.includes(g.id))).filter(Boolean).slice(0, MAX_PINS).map((g) => g.id); s.goalVer = 13;
+    s.goalClaim = []; s.pins = TASKS.slice(0, -1).map((w) => w.goals.find((g) => !s.goalDone.includes(g.id))).filter(Boolean).slice(0, MAX_PINS).map((g) => g.id); s.goalVer = 13;
   }
   s.goalClaim = (s.goalClaim || []).filter((id) => GOALS.some((g) => g.id === id)); if (!s.pins) s.pins = [];
+  // 0.5.353: skills cost points now. Older levels are not converted (Julian): all start at zero, with the points for what is already done
+  if (skillsOld) { s.skills = { ...d.skills }; s.marks = marksOf(s); s.sp = marksWorth(s.marks) + s.goalDone.filter((id) => !s.goalClaim.includes(id)).reduce((a, id) => a + ((GOALS.find((g) => g.id === id) || {}).p || 0), 0); s.skillVer = 1; s.skillNew = 1; }
   s.goal = s.goalDone.length;
   // v0.2 -> v0.3: containers become real objects; old ones wait in front of the shop
   if (!s.conts.length) {
@@ -232,8 +236,9 @@ export class Game {
 
   tool() { return TOOLS.find((t) => t.id === this.s.tool) || TOOLS[0]; }
   // ---- containers ----
-  sk(id) { return skillWorth(id, this.s.skills[id]); }   // level of a skill, master levels count in part (0.5.287)
-  skillCap() { return 1 + 0.12 * this.s.skills.tragkraft; }
+  sk(id) { return skillSum(id, this.s.skills[id]) / 100; }   // what a skill is worth now: 0.3 = 30 % (stamina: 0.3 = 30 points)
+  skillCap() { return 1 + this.sk('tragkraft'); }
+  orderPay(v) { return Math.round(v * (1 + this.sk('auftraege'))); }   // the bonus of any order with the skill; every display uses it too
   handsCap() { return r3(1.0 * this.skillCap()); }
   // containers have a fixed volume – only bare-hand carrying improves with the carrying skill
   isSack(c) { return !!c && !!(CONTAINERS.find((x) => x.id === c.id) || {}).sack; }
@@ -241,7 +246,7 @@ export class Game {
   loadOf(load) { let t = 0; for (const k in load) t += load[k]; return r3(t); }
   held() { return this.s.conts.find((c) => c.uid === this.s.held) || null; }
   isBarrow(c) { return !!c && !!(CONTAINERS.find((x) => x.id === c.id) || {}).barrow; }
-  barrowSpeed() { const h = this.held(); const it = h && CONTAINERS.find((x) => x.id === h.id); return it && it.speed ? Math.min(1, it.speed * (1 + 0.03 * this.sk('kraft'))) : 1; }
+  barrowSpeed() { const h = this.held(); const it = h && CONTAINERS.find((x) => x.id === h.id); return it && it.speed ? Math.min(1.2, it.speed * (1 + this.sk('karre'))) : 1; }
   holdingBarrow() { return this.isBarrow(this.held()); }
   // several buckets with you (0.5.277): is the one in your hand full (room = true) or emptied (room = false), the next one that still has room / something in it takes its place
   turnBucket(room) {
@@ -394,10 +399,10 @@ export class Game {
   // legacy helpers used by HUD
   carried() { return this.loadOf(this.s.carry); }
   capacity() { return this.handsCap(); }
-  maxStamina() { return 100 + 15 * this.sk('ausdauer'); }
+  maxStamina() { return 100 + Math.round(100 * this.sk('ausdauer')); }
   // exhausted: every strike takes as long as catching your breath for it would (so resting in between is neither better nor worse)
   strikeTime(normal, cost, tired) { return tired ? Math.max(normal * 1.3, 0.82 + cost / this.staminaRegen()) : normal; }
-  staminaRegen() { return 16 * (1 + 0.08 * this.sk('ausdauer')); } // per second while you rest (0.5.274: the skill speeds it up)
+  staminaRegen() { return 16 * (1 + 0.5 * this.sk('ausdauer')); } // per second while you rest (0.5.274: the skill speeds it up)
   // ---- tunnel boring machine: bores straight down 0.35 m/s, 18 kg per 0.3 m into its buffer ----
   // clearing machine (0.5.210) and bucket elevator foot (0.5.212): pull heaps in reach into the buffer, the logistics carries them off
   raeumerTick(dt) {
@@ -440,7 +445,7 @@ export class Game {
       if ((p.oy ?? p.y) - p.y >= boreDepth(s.gear) - 1e-6) { p.on = false; p.state = 'head'; this.emit({ type: 'tbm', on: false, head: true }); continue; } // the rock is too hard for this head
       if (stageStops(s, sh, (p.oy ?? p.y) - p.y)) { p.state = 'stage'; continue; } // a new layer: it waits for its extension and goes on by itself (0.5.280)
       if (p.blk) { const q = clearWay(this, () => boreBlock(s.placed, sh, p)); if (q) { this.boreStop(p, q); continue; } delete p.blk; } // still in the way: it stands and takes no power
-      const dNow = (p.oy ?? p.y) - p.y; wearIn(p, dNow); const left = headLeft(p, dNow), worn = left < WEAR.slow;
+      const dNow = (p.oy ?? p.y) - p.y; p.hold = 1 / (1 - this.sk('wartung')); wearIn(p, dNow); const left = headLeft(p, dNow), worn = left < WEAR.slow;
       if (worn && !p.wornTold) this.emit({ type: 'tbm', on: true, worn: true }); p.wornTold = worn;
       if (left <= 0.001) { p.state = 'worn'; continue; } // the head is used up (0.5.281)
       // built-in vertical conveyor: the yield comes up at the start point – a belt there carries it off (logistics); nothing is sold without a belt
@@ -632,7 +637,7 @@ export class Game {
     const inWater = H.water > 0.05 ? waterY - py : -1;
     // air
     const fan = s.placed.some((p) => p.t === 'luefter' && Math.hypot(p.x - px, p.y - py, p.z - pz) < 40 && p.pw);
-    if (depth > 450 && !fan) H.air = Math.max(0, H.air - dt * 0.012 * (1 + (depth - 450) / 600) * this.toughMul());
+    if (depth > 450 && !fan) H.air = Math.max(0, H.air - dt * 0.012 * (1 + (depth - 450) / 600) / (1 + this.sk('lunge')));
     else H.air = Math.min(1, H.air + dt * 0.12);
     const temp = 15 + Math.max(0, depth) * (this.cond('hitze') ? 0.0525 : 0.035);
     const limit = s.gear.includes('kuehl2') ? 999 : s.gear.includes('kuehl1') ? 75 : 45;
@@ -679,14 +684,16 @@ export class Game {
   liftSpec() { return [{ speed: 1.6, max: 120 }, { speed: 3, max: 400 }, { speed: 6, max: 1200 }, { speed: 12, max: 3000 }][this.liftLevel()]; }
   toolLvl(id) { return (this.s.toolUp && this.s.toolUp[id]) || 0; }
   // what one strike really brings: the only place for it, so every display follows skills and upgrades (0.5.349)
-  digKg(t) { return t.kg * (1 + 0.12 * this.sk('kraft')) * (1 + 0.05 * this.perk('bergmann')) * (this.cond('gestein') ? 0.8 : 1) * (1 + TOOL_UP.kgPer * this.toolLvl(t.id)); }
-  digInterval(t) { return t.interval * (1 - 0.04 * this.sk('grabtempo')) * (1 - TOOL_UP.speedPer * this.toolLvl(t.id)); }
-  toughMul() { return 1 - 0.1 * (this.s.skills.zaehigkeit || 0); }
-  techMul() { return 1 + 0.05 * (this.s.skills.technik || 0); }
-  speedMul() { return 1 + 0.05 * this.s.skills.laufen; }
+  digKg(t) { return t.kg * (1 + this.sk('kraft')) * (1 + 0.05 * this.perk('bergmann')) * (this.cond('gestein') ? 0.8 : 1) * (1 + TOOL_UP.kgPer * this.toolLvl(t.id)); }
+  digInterval(t) { return t.interval * (1 - this.sk('grabtempo')) * (1 - TOOL_UP.speedPer * this.toolLvl(t.id)); }
+  toughMul() { return 1 - this.sk('zaehigkeit'); }
+  techMul() { return 1 + this.sk('technik'); }
+  coalMul() { return 1 + this.sk('sparen'); }
+  speedMul() { return 1 + this.sk('laufen'); }
+  cartMul() { return 1 + this.sk('loren'); }
   // a full container slows you down (wheelbarrow up to 25 %, bucket 5 %); carrying skill reduces it
   loadSlow() {
-    const h = this.held(), k = Math.max(0, 1 - 0.1 * this.s.skills.tragkraft);
+    const h = this.held(), k = 1 - this.sk('tragkraft');
     let belt = 1; for (const c of this.s.conts) if (c.where === 'belt') belt -= 0.15 * k * Math.min(1, this.loadOf(c.load) / this.capOf(c));   // full buckets on the belt
     if (!h) return belt;
     const f = Math.min(1, this.loadOf(h.load) / this.capOf(h));
@@ -698,15 +705,15 @@ export class Game {
   isOpen() { return this.s.minute >= OPEN_FROM && this.s.minute < OPEN_TO; }
   priceFactor(matId) {
     const i = Object.keys(MATERIALS).indexOf(matId);
-    return (1 + 0.06 * Math.sin(this.s.day * 1.7 + i * 2.1)) * (1 + 0.04 * this.sk('handel'));
+    return (1 + 0.06 * Math.sin(this.s.day * 1.7 + i * 2.1)) * (1 + this.sk('handel'));
   }
   // ---- sales log (income rate) and trader orders ----
   recordSale(m, kg, euro, auto) {
     bayAdd(this.s, m, kg); if (auto) { this.pitT = this.clock || 0; this.pitMat = m; } // heaps in the buyer's hall
     { const N = this.s.matNow || (this.s.matNow = {}); N[m] = r3((N[m] || 0) + kg); } // sold today, per material (size of orders, 0.5.288)
-    { const N = this.s.night, q = nightSale(this.s, m, kg, euro); if (q) { this.s.money = Math.round((this.s.money + q.pay) * 100) / 100; this.s.stats.earned = Math.round((this.s.stats.earned + q.pay) * 100) / 100; this.emit({ type: 'nightPay', pay: q.pay, finished: q.finished, job: N }); } }
+    { const N = this.s.night, q = nightSale(this.s, m, kg, euro, (v) => this.orderPay(v)); if (q) { this.s.money = Math.round((this.s.money + q.pay) * 100) / 100; this.s.stats.earned = Math.round((this.s.stats.earned + q.pay) * 100) / 100; this.emit({ type: 'nightPay', pay: q.pay, finished: q.finished, job: { ...N, bonus: this.orderPay(N.bonus) } }); } }
     const J = bigSale(this.s, m, kg);
-    if (J) { this.s.money = Math.round((this.s.money + J.bonus) * 100) / 100; this.s.stats.earned = Math.round((this.s.stats.earned + J.bonus) * 100) / 100; this.emit({ type: 'bigDone', job: J }); }
+    if (J) { const pay = this.orderPay(J.bonus); this.s.money = Math.round((this.s.money + pay) * 100) / 100; this.s.stats.earned = Math.round((this.s.stats.earned + pay) * 100) / 100; this.row('rowB', 'bigs', true); this.emit({ type: 'bigDone', job: { ...J, bonus: pay } }); }
     if (!this.sales) this.sales = [];
     this.sales.push([this.clock || 0, euro, auto ? 1 : 0, kg]);
     while (this.sales.length && this.sales[0][0] < (this.clock || 0) - 900) this.sales.shift();
@@ -714,10 +721,10 @@ export class Game {
       if (o.mat !== m || o.done >= o.kg) continue;
       o.done = r3(Math.min(o.kg, o.done + kg));
       if (o.done >= o.kg) {
-        this.s.money = Math.round((this.s.money + o.reward) * 100) / 100;
-        this.s.stats.earned = Math.round((this.s.stats.earned + o.reward) * 100) / 100;
+        const pay = this.orderPay(o.reward); this.s.money = Math.round((this.s.money + pay) * 100) / 100;
+        this.s.stats.earned = Math.round((this.s.stats.earned + pay) * 100) / 100;
         this.s.stats.orders = (this.s.stats.orders || 0) + 1;
-        this.emit({ type: 'orderDone', order: o });
+        this.emit({ type: 'orderDone', order: { ...o, reward: pay } });
       }
     }
     this.s.orders = this.s.orders.filter((o) => o.done < o.kg);
@@ -768,11 +775,11 @@ export class Game {
     const before = s.minute;
     s.minute += dt * DAY_MINUTES / REAL_SECONDS_PER_DAY;
     if (before < NIGHT.from && s.minute >= NIGHT.from) { endNight(s); const N = startNight(s, (m) => this.sellPrice(m)); if (N) this.emit({ type: 'night', job: N }); }
-    if (before < NIGHT.to && s.minute >= NIGHT.to && s.night) this.emit({ type: 'nightEnd', job: endNight(s) });
+    if (before < NIGHT.to && s.minute >= NIGHT.to && s.night) { const N = endNight(s); this.row('rowN', 'nights', N.done >= N.kg - 0.001); this.emit({ type: 'nightEnd', job: N }); }
     if (before < OPEN_TO - 60 && s.minute >= OPEN_TO - 60) this.emit({ type: 'closingSoon' }); // one in-game hour before the shop shuts
-    if (s.minute >= DAY_MINUTES) { s.minute -= DAY_MINUTES; s.day++; bayNight(s); this.dayEnd(); this.emit({ type: 'newDay', day: s.day }); }
-    hourTick(s); this.clock = (this.clock || 0) + dt; this.goalCheck(true); runTick(s, dt, (e) => this.emit(e));
-    if (this.orderT === undefined || (this.orderT -= dt) <= 0) { this.orderT = 5; this.orderTick(); const b = bigTick(s); if (b) this.emit({ type: 'big', what: b }); }
+    if (s.minute >= DAY_MINUTES) { s.minute -= DAY_MINUTES; s.day++; bayNight(s); this.dayEnd(); this.dayBook(true); this.emit({ type: 'newDay', day: s.day }); }
+    hourTick(s); this.clock = (this.clock || 0) + dt; this.dayBook(); this.markCheck(); this.goalCheck(true); runTick(s, dt, (e) => this.emit(e));
+    if (this.orderT === undefined || (this.orderT -= dt) <= 0) { this.orderT = 5; this.orderTick(); const b = bigTick(s); if (b === 'late') this.row('rowB', 'bigs', false); if (b) this.emit({ type: 'big', what: b }); }
     this.digCooldown = Math.max(0, this.digCooldown - dt);
   }
 
@@ -810,7 +817,7 @@ export class Game {
         // hard rock (field stone and up) is only loosened: it falls down as a heap, nothing is loaded (0.5.206)
         const loosen = M.hardness >= LOOSE.from;
         let tg = null, kg, amount;
-        const sense = BULK.has(mat) || mat === 'erde' || mat === 'lehm' || mat === 'sand' || mat === 'kies' ? 1 : 1 + 0.03 * (s.skills.erzgespuer || 0);
+        const sense = BULK.has(mat) || mat === 'erde' || mat === 'lehm' || mat === 'sand' || mat === 'kies' ? 1 : 1 + this.sk('erzgespuer');
         if (loosen) {
           if (this.holdingBarrow()) return this.fail('barrowHands');
           const f = looseFactor(t.hard, M.hardness);   // a jackhammer in soft rock takes off more than a pickaxe at its limit
@@ -938,15 +945,11 @@ export class Game {
         this.emit({ type: 'toolUp', id: tl.id, level: lvl + 1 });
         return { ok: true };
       }
-      case 'buySkill': {
-        if (!this.isOpen()) return this.fail('closed');
-        const sk = SKILLS.find((k) => k.id === cmd.id);
-        const lvl = s.skills[cmd.id] || 0;
-        if (!sk || lvl >= skillMax(sk)) return this.fail('invalid');
-        const p = skillPrice(sk, lvl);
-        if (s.money < p) return this.fail('money');
-        s.money = Math.round((s.money - p) * 100) / 100;
-        s.skills[cmd.id] = lvl + 1;
+      case 'learn': {
+        const sk = SKILLS.find((k) => k.id === cmd.id), lvl = s.skills[cmd.id] || 0;
+        if (!sk || lvl >= sk.max) return this.fail('invalid');
+        if (s.sp < sk.cost[lvl]) return this.fail('points');
+        s.sp -= sk.cost[lvl]; s.skills[cmd.id] = lvl + 1;
         this.emit({ type: 'skill', id: cmd.id, level: lvl + 1 });
         return { ok: true };
       }
@@ -1290,7 +1293,7 @@ export class Game {
       }
       case 'boreFix': {   // bars for repairing the boring head; with the last one it is as good as new (0.5.281)
         const p = s.placed[cmd.index]; if (!p || p.t !== 'tbm') return this.fail('invalid');
-        const d = (p.oy ?? p.y) - p.y; wearIn(p, d); if (!canFix(p, d)) return this.fail('noFix');
+        const d = (p.oy ?? p.y) - p.y; p.hold = 1 / (1 - this.sk('wartung')); wearIn(p, d); if (!canFix(p, d)) return this.fail('noFix');
         if (cmd.gift) s.run.bad = 'dev';
         let kn = 0; if (cmd.nickel && Object.keys(nickelLeft(p)).length) { const nl = nickelLeft(p); if (!cmd.gift && this.barsReady(nl, p) < nl[NICKEL.m] - 0.001) return this.fail('noNickel'); kn = this.giveBars(nl, p.fix || (p.fix = {}), cmd.gift, p); }
         const kg = kn + this.giveBars(fixLeft(p), p.fix || (p.fix = {}), cmd.gift, p); if (kg <= 0) return this.fail('noBars');
@@ -1298,7 +1301,7 @@ export class Game {
         return { ok: true, kg: r3(kg), fixed, again };
       }
       case 'bigTake': return takeBig(s, cmd.i) ? { ok: true } : this.fail('invalid');
-      case 'bigDrop': return dropBig(s) ? { ok: true } : this.fail('invalid');
+      case 'bigDrop': return dropBig(s) ? (this.row('rowB', 'bigs', false), { ok: true }) : this.fail('invalid');
       case 'mech': { // hire (first day paid at once) or let go
         if (s.mech) { s.mech = 0; return { ok: true, on: false }; }
         if (s.money < MECH.wage) return this.fail('money');
@@ -1407,7 +1410,7 @@ export class Game {
     const pool = FINDS.filter((f) => depth >= f.from && depth <= f.to && !(f.once && F[f.id]));
     if (!pool.length) return null;
     const open = pool.some((f) => !F[f.id]); // still something new to find here?
-    if (Math.random() >= 1 - Math.exp(-kg * FIND_RATE * (open ? 1 : 0.25))) return null;
+    if (Math.random() >= 1 - Math.exp(-kg * (1 + this.sk('fund')) * FIND_RATE * (open ? 1 : 0.25))) return null;
     const wt = (f) => RARITY[f.r].w * (F[f.id] ? 1 : 3) * (f.egg ? 3 : 1);
     let x = Math.random() * pool.reduce((a, f) => a + wt(f), 0), pick = pool[pool.length - 1];
     for (const f of pool) { x -= wt(f); if (x <= 0) { pick = f; break; } }
@@ -1416,7 +1419,7 @@ export class Game {
   // valuables (0.5.128): coins, nuggets, gems – rare, paid out immediately (never stored), only counted in meta.wert
   wertRoll(kg, depth, by = 'hand') {
     const pool = WERT.filter((w) => depth >= w.from && depth <= w.to);
-    if (!pool.length || Math.random() >= 1 - Math.exp(-kg * WERT_RATE)) return null;
+    if (!pool.length || Math.random() >= 1 - Math.exp(-kg * (1 + this.sk('fund')) * WERT_RATE)) return null;
     let x = Math.random() * pool.reduce((a, w) => a + RARITY[w.r].w, 0), pick = pool[pool.length - 1];
     for (const w of pool) { x -= RARITY[w.r].w; if (x <= 0) { pick = w; break; } }
     const W = this.s.meta.wert || (this.s.meta.wert = {});
@@ -1462,18 +1465,22 @@ export class Game {
   // tasks (0.5.352): the five first ones together, then every other one in any order. Fulfilled = goalDone; its reward waits in goalClaim until it is collected in the tablet
   startTasks() { const done = new Set(this.s.goalDone); return START.slice(0, FIRST).filter((g) => !done.has(g.id)); }
   openTasks() { const first = this.startTasks(), done = new Set(this.s.goalDone); return first.length ? first : TASKS.flatMap((w) => w.goals).filter((g) => !done.has(g.id)); }
-  pinned() { const first = this.startTasks(), done = new Set(this.s.goalDone); return first.length ? first.map((g) => g.id) : (this.s.pins || []).filter((id) => !done.has(id)); }
+  // pinned tasks stay until their reward is collected (0.5.353, Julian), done ones are ticked off. The first five are always shown
+  pinned() {
+    const s = this.s, wait = new Set(s.goalClaim), done = new Set(s.goalDone), alive = (id) => !done.has(id) || wait.has(id);
+    return this.startTasks().length ? START.slice(0, FIRST).map((g) => g.id).filter(alive) : (s.pins || []).filter(alive);
+  }
   // the tasks in the box on the left: [{ g, way }]
-  goals() { return this.pinned().map((id) => ({ g: GOALS.find((q) => q.id === id), way: TASKS.find((w) => w.goals.some((q) => q.id === id)) || null })); }
+  goals() { return this.pinned().map((id) => ({ g: GOALS.find((q) => q.id === id), done: this.s.goalDone.includes(id), way: TASKS.find((w) => w.goals.some((q) => q.id === id)) || null })); }
   goalCheck(lazy = false) {
     const s = this.s; if (!s.goalDone) s.goalDone = [];
     if (lazy) { if (Math.abs((this.clock || 0) - (this.goalT || 0)) < 0.5) return; this.goalT = this.clock || 0; }
     for (let n = 0; n < GOALS.length; n++) {
       const first = this.startTasks().length > 0, g = this.openTasks().find((q) => q.check(s)); if (!g) return;
-      const way = first ? null : TASKS.find((w) => w.goals.includes(g)), at = (s.pins || []).indexOf(g.id);
-      s.goalDone.push(g.id); s.goal = s.goalDone.length; if (g.reward) s.goalClaim.push(g.id);
-      if (at >= 0) { const next = way.goals.find((q) => !s.goalDone.includes(q.id) && !s.pins.includes(q.id)); s.pins.splice(at, 1, ...(next ? [next.id] : [])); }   // its place goes to the next one of the same group
-      const open = first && !this.startTasks().length; if (open) s.pins = ['skill1', 'bucket2', 'sold200'].filter((id) => !s.goalDone.includes(id));
+      const way = first ? null : TASKS.find((w) => w.goals.includes(g));
+      s.goalDone.push(g.id); s.goal = s.goalDone.length; s.goalClaim.push(g.id);
+      const open = first && !this.startTasks().length;
+      if (open) { s.pins = START.slice(0, FIRST).map((q) => q.id).filter((id) => s.goalClaim.includes(id)); s.pinNext = ['skill1', 'bucket2', 'sold200']; this.fillPins(); }
       this.emit({ type: 'goal', goal: g, way, open });   // open: from now on there is the whole list
     }
   }
@@ -1481,9 +1488,35 @@ export class Game {
   claim(id) {
     const s = this.s, L = id ? s.goalClaim.filter((q) => q === id) : [...s.goalClaim]; if (!L.length) return this.fail('invalid');
     const money = L.reduce((a, q) => a + ((GOALS.find((g) => g.id === q) || {}).reward || 0), 0);
-    s.goalClaim = s.goalClaim.filter((q) => !L.includes(q)); s.money = Math.round((s.money + money) * 100) / 100;
-    this.emit({ type: 'claimed', ids: L, money }); return { ok: true, money, n: L.length };
+    const points = L.reduce((a, q) => a + ((GOALS.find((g) => g.id === q) || {}).p || 0), 0);
+    s.goalClaim = s.goalClaim.filter((q) => !L.includes(q)); s.money = Math.round((s.money + money) * 100) / 100; s.sp += points;
+    s.pins = (s.pins || []).filter((q) => !L.includes(q)); this.fillPins();
+    this.emit({ type: 'claimed', ids: L, money, points }); return { ok: true, money, points, n: L.length };
   }
+  // the three proposals at the start of the list move in once there is room; after that only you pin
+  fillPins() { const s = this.s; while (s.pinNext && s.pinNext.length && s.pins.length < MAX_PINS) { const id = s.pinNext.shift(); if (!s.goalDone.includes(id) && !s.pins.includes(id)) s.pins.push(id); } if (s.pinNext && !s.pinNext.length) delete s.pinNext; }
+  // points for depth and tonnes come by themselves
+  markCheck() {
+    const s = this.s, m = marksOf(s), M = s.marks; if (m.d <= M.d && m.t <= M.t) return;
+    for (const [key, L] of [['d', DEPTH_MARKS], ['t', TON_MARKS]]) while (M[key] < m[key]) { const [at, p] = L[M[key]++]; s.sp += p; this.emit({ type: 'mark', kind: key, at, p }); }
+  }
+  // rows without a miss (night orders, big orders)
+  row(key, best, ok) { const s = this.s; s[key] = ok ? (s[key] || 0) + 1 : 0; s.best[best] = Math.max(s.best[best] || 0, s[key]); }
+  // what this day has brought, for the master tasks. A day only counts for "green" and "calm" when it was played from its start
+  dayBook(turn = false) {
+    const s = this.s, e = s.stats.earned || 0, k = s.stats.soldKg || 0;
+    const sum = () => { const T = s.today; T.eur = Math.max(0, Math.round((e - T.e0) * 100) / 100); T.t = Math.max(0, Math.round(k - T.k0) / 1000); };
+    if (s.today) sum();
+    if (turn && s.today) {
+      const T = s.today, B = s.best; for (const q of ['eur', 't', 'bars']) B[q] = Math.max(B[q] || 0, T[q] || 0);
+      if (T.full && !T.coal && (T.kws || 0) >= 100 * REAL_SECONDS_PER_DAY * 0.9) B.green = 1;
+      if (T.full && (T.few === undefined || T.few >= 20) && T.few !== undefined && (T.bad || 0) <= 30) B.calm = 1;
+    }
+    if (turn || !s.today) s.today = { e0: e, k0: k, eur: 0, t: 0, bars: 0, full: turn ? 1 : 0 };
+    sum();
+  }
+  // from the game loop, every few seconds: dt since the last look, n = machines standing, bad = is one of them in trouble
+  calmTick(dt, n, bad) { const T = this.s.today; if (!T) return; T.few = Math.min(T.few === undefined ? n : T.few, n); if (bad) T.bad = (T.bad || 0) + dt; }
   pin(id) {
     const s = this.s, L = this.pinned(); if (this.startTasks().length || !this.openTasks().some((g) => g.id === id)) return this.fail('invalid');
     if (L.includes(id)) s.pins = L.filter((q) => q !== id); else if (L.length >= MAX_PINS) return this.fail('pinFull'); else s.pins = [...L, id];
