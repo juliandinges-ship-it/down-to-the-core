@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.356 – Bänder zusammenführen
+- **Zusammenführer von selbst:** Ziehst du ein neues Förderband seitlich oder schräg von hinten an ein vorhandenes, baut das Spiel dort den Zusammenführer ein und schließt das neue Band an. Die Vorschau zeigt ihn vorher, die 150 € stehen in der Bauleiste.
+- Steht in der Nähe schon ein Zusammenführer, wird der genommen.
+- Von vorn, wo das Band herausläuft, geht es nicht. Die Vorschau sagt dann, warum.
+- Zum Aufteilen nimmst du weiter den Splitter.
+
 ### 0.5.355 – Maschinen ins laufende Band einbauen
 - **Direkt einbauen:** Teiler, Zusammenführer, Sieb, Steinbrecher, beide Sortieranlagen und alle Öfen lassen sich in ein vorhandenes Förderband setzen. Einfach aufs Band zielen: Das Teil rastet ein und dreht sich in Laufrichtung, das Spiel nimmt das Stück Band heraus und schließt beide Seiten an.
 - Das herausgenommene Band wird gutgeschrieben, die Ladung bleibt auf dem Band.

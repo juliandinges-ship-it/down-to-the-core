@@ -22,7 +22,7 @@ window.F = (() => {
       b.update(a, yaw, a.x, a.y, a.z); const start = { dock: b.routeDock, valid: b.valid, reason: b.reason }; if (b.routeClick() !== 'start') { b.active = false; return { ok: false, at: 'start', reason: b.reason, start }; }
       b.update(e, yaw, e.x, e.y, e.z); const info = { start, dock: b.routeDock, valid: b.valid, reason: b.reason, len: b.routeLen, cost: b.routeCost, slope: b.routeSlope };
       const r = b.valid ? b.routeClick() : null; if (!r || !r.many) { b.cancelRoute(); b.active = false; return { ok: false, at: 'ziel', ...info }; }
-      const n0 = S().placed.length, res = G().dispatch({ type: 'placeMany', pieces: r.many }); b.routeContinue(r); b.cancelRoute(); b.active = false; b.clearGhost();
+      const n0 = S().placed.length, res = G().dispatch({ type: 'placeMany', pieces: r.many, merge: r.merge }); b.routeContinue(r); b.cancelRoute(); b.active = false; b.clearGhost();
       return { ok: res.ok, res, ...info, pieces: S().placed.slice(n0) };
     },
     becher(x, z, top, o = {}) {

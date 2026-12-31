@@ -58,6 +58,15 @@ export function planInsert(placed, item, hit) {
   const tot = rests.reduce((q, r) => q + len(r), 0); for (const w in sum) if (sum[w] > 0) { if (tot) for (const r of rests) r.load[w] = r3(sum[w] * len(r) / tot); else load[w] = r3(sum[w]); }
   return { ...out, gone, rests, cut: r3(hi - lo), load };
 }
+// a new belt from S led onto the side of a belt that is there: a merger goes in and the new belt ends at it (0.5.356, Julian; splitting stays the splitter's job)
+// → null or { P: plan of planInsert, end: { x, y, z, tight } } ; dock = how far before its middle a belt ends
+export function planMerge(placed, S, hit, dock) {
+  if (!hit) return null; const P = planInsert(placed, 'zusammen', hit); if (!P || P.reason) return P ? { P } : null;
+  if (lineOf(placed, hit.b).some((q) => Math.hypot(ports(q.b).out.x - S.x, ports(q.b).out.z - S.z) < 0.2)) return null; // the line you are laying itself
+  const ax = S.x - P.x, az = S.z - P.z, l = Math.hypot(ax, az); if (l < dock + 0.8) return null;
+  if ((ax * Math.sin(P.yaw || 0) + az * Math.cos(P.yaw || 0)) / l > 0.65) return { P: { ...P, reason: 'inFront' } }; // from the side it flows out at
+  return { P, end: { x: P.x + ax / l * dock, y: P.y + 0.3, z: P.z + az / l * dock, tight: 'zusammen' } };
+}
 // the machine p goes: the belts before and behind it that belong together again → null or { gone: [belts], add: belt, len (metres that are new) }
 export function planClose(placed, p) {
   if (!INLINE[p.t]) return null; const P = ports(p), B = placed.filter((q) => usable(q) && same(q, p)), D = INLINE[p.t];
