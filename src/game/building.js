@@ -3,6 +3,7 @@ import { setTbm } from '../render/tbm.js';
 import { makeShaftLayer } from '../render/schacht.js';
 import { SCHACHT, railSegs, liftSegs, lampsOf, rimPointsOf } from './schacht.js';
 import { KRAN, kranOf, kranAt, kranFoot, kranFromFoot, kranCap } from './kran.js';
+import { REACH, REACH_UP, farAim, standOff, redLine } from './vorschau.js';
 import { buildClash, beltAt, roomAbove, bodyOf, shapesHit, depthAt, canMove, tooFarFull, onPoleOf } from './bauregeln.js';
 import { ladderDims, ladderInView, ladderFoot, fitLadder, reachesTop, SECTION } from './leiter.js';
 import { buildPlaceable, LIFT, setLiftGeometry, setEimerGeometry, EIMER, mergeUnder, setBeltSlope } from '../render/models.js';
@@ -121,7 +122,7 @@ export class Builder {
     this.objs = [];           // parallel to state.placed: { node, light, collider }
     this.active = false; this.selId = null; this.rot = 0;
     this.ghost = null; this.ghostType = null; this.ghostH = 0; this.valid = false; this.target = null; this.hoverIndex = -1;
-    const gm = (name, c) => { const m = new BABYLON.StandardMaterial(name, scene); m.diffuseColor = c.scale(0.25); m.emissiveColor = c.scale(0.45); m.specularColor = BABYLON.Color3.Black(); m.alpha = 0.55; m.disableLighting = false; return m; };
+    const gm = (name, c) => { const m = new BABYLON.StandardMaterial(name, scene); m.diffuseColor = c.scale(0.25); m.emissiveColor = c.scale(0.5); m.specularColor = BABYLON.Color3.Black(); m.alpha = 0.55; m.disableLighting = false; return m; };
     this.ghostOk = gm('ghostOk', new BABYLON.Color3(0.3, 1, 0.45));
     this.ghostBad = gm('ghostBad', new BABYLON.Color3(1, 0.3, 0.25));
     // 0.5.129: aim ring on the ground (always on top, green = can build, red = cannot, grey = no target) + dock ring (cyan, pulsing)
@@ -335,11 +336,12 @@ export class Builder {
   paintGhost(root, mat) { for (const m of root.getChildMeshes()) { m.material = mat; m.renderingGroupId = 1; m.isPickable = false; m.receiveShadows = false; } }
   // ring on the ground at the aimed spot + pulsing dock ring; 'idle' when nothing can be aimed at
   updateRing(aim) {
+    if (!aim) aim = this.farPt || null;
     const on = this.active && !!this.selected();
     const T = this.target && typeof this.target.x === 'number' ? this.target : null;
     const pt = on ? (T || aim) : null;
     const now = performance.now() * 0.001, pul = 0.5 + 0.5 * Math.sin(now * 7);
-    this.ghostOk.alpha = this.ghostBad.alpha = 0.45 + 0.15 * pul;
+    this.ghostOk.alpha = this.ghostBad.alpha = 0.55 + 0.15 * pul;
     if (!pt) { this.ring.setEnabled(false); this.dockRing.setEnabled(false); this.cross = 'idle'; return; }
     const has = !!this.target, ok = has && this.valid;
     this.cross = has ? (ok ? 'ok' : 'bad') : 'idle';
@@ -365,10 +367,10 @@ export class Builder {
     }
     // tracks, carts and locos: a raised track in the line of sight counts, not the ground far below it (0.5.343)
     if (this.pickRay && !this.moving && (this.selId === 'gleis' || isVehicle(this.selId))) { const R = this.pickRay, h = aimTrack(this.game.s.placed, R.o, R.d, Math.min(R.len + 6, aim && aim.t !== undefined ? aim.t : R.len + 6)); if (h) aim = { ...(aim || {}), x: h.x, y: h.y, z: h.z, t: h.t, n: [0, 1, 0] }; }
+    this.farPt = null; if (!aim && this.pickRay) aim = this.farPt = farAim(this.grid, this.pickRay, camYaw, px, py, pz); // looking past the ground in reach: the piece stays in front of you (0.5.348)
     this.computeHover(aim);
     if (this.moving) { this.hoverIndex = -1; if (!aim) { if (this.ghost) this.ghost.setEnabled(false); return; } return this.moving.p.t === 'trichter' ? this.updateMove(aim, camYaw, px, py, pz) : this.updateMoveAny(aim, camYaw, px, py, pz); }
     this.preview(aim, camYaw, px, py, pz);
-    if (this.canFlip() && !this.routeDock) { this.hidePool(); if (this.ring) this.ring.setEnabled(false); } // looking at a belt: its arrows count, not the next piece
   }
   // what the piece in hand would look like where you aim, and whether it may stand there → this.target, valid, reason
   preview(aim, camYaw, px, py, pz) {
@@ -408,8 +410,10 @@ export class Builder {
       // 1st click only sets the foot (the head is chosen with the 2nd click): the preview shows the way up to the surface
       h = bwLen = Math.max(3, Math.min(BECHER_MAX, Math.round((this.grid.heightAt(aim.x, aim.z) - aim.y) * 10) / 10));
     }
+    // big machines keep clear of you, so you see them from outside and not from within (0.5.348)
+    if (this.pickRay && !this.dockPt && !onPole && !lgS && !(it.id === 'trichter' && this.overRail)) { const q = standOff(this.grid, it.id, aim, camYaw, this.rot, px, pz); const no = (a) => this.clashOf({ t: it.id, top: 1, x: a.x, y: a.y, z: a.z, yaw }); if (q && (!no(q) || no(aim))) aim = q; } // (back to where you aim only if it fits there and not further off)
     let floor = aim.n[1] > 0.55;
-    let reach = Math.hypot(aim.x - px, aim.z - pz) < 4.2 && Math.abs(aim.y - lgS * 0.7 - py) < 3.5;
+    let reach = Math.hypot(aim.x - px, aim.z - pz) < REACH && Math.abs(aim.y - lgS * 0.7 - py) < REACH_UP;
     let liftTop = null, liftShaft = true;
     if (it.id === 'grubenlampe' || (lad && lad.ok)) floor = true; // walls and ceilings are fine; a ladder has found its own footing
     if (it.id === 'aufzug') {
@@ -424,7 +428,7 @@ export class Builder {
       if (top < -1e8) top = py;
       liftTop = top;
       this.shaftFree = -this.scanBottom(aim.x, top, aim.z, yaw); this.noDrop = this.shaftFree < 0.5 ? 'liftNoDrop' : '';
-      floor = true; reach = Math.hypot(aim.x - px, aim.z - pz) < 6;
+      floor = true; reach = Math.hypot(aim.x - px, aim.z - pz) < REACH;
     }
     // crane: you aim at its foot, the arm reaches away from you – the object's origin is under the bucket
     const foot = aim;
@@ -869,7 +873,7 @@ export class Builder {
     if (!this.route) {
       // first click sets the start: show where the route would begin
       const S = this.routeStart(it, aim, camYaw);
-      const reach = Math.hypot(S.x - px, S.z - pz) < 6 && Math.abs(S.y - py) < 3.5;
+      const reach = Math.hypot(S.x - px, S.z - pz) < REACH && Math.abs(S.y - py) < REACH_UP;
       const own = this.canBuild(S.x, S.z);
       const first = S.pre ? { ...S.pre } : it.id === 'gleis' ? { t: 'gleis', x: S.x, y: S.y, z: S.z, yaw: S.fixed ? S.out : camYaw, h: 0, len: 1, ...(S.way ? { st: 1 } : {}) } : { t: 'band', x: S.x + Math.sin(camYaw) * (S.rev ? -0.5 : 0.5), y: S.y, z: S.z + Math.cos(camYaw) * (S.rev ? -0.5 : 0.5), yaw: camYaw, h: 0, len: 1 };
       const rails = it.id !== 'gleis' && !S.fixed && onRails({ ...first, len: 0.3, x: S.x, z: S.z }, s.placed);
@@ -883,7 +887,7 @@ export class Builder {
     const S = this.route.S, E = this.up ? { ...aim, y: aim.y + this.up, up: this.up } : aim;
     const plan = it.id === 'gleis' ? this.planRailLeg(S, E) : S.rev ? this.backLeg(it, S, E) : it.id === 'steilband' ? this.planSteil(S, E) : this.planBelt(S, E);
     this.steepNeed = plan.need || 0;
-    if (plan.err) { this.valid = false; this.reason = plan.err; this.routeDock = null; this.railGrade = this.railHigh = 0; this.showPool([], []); this.routeLen = 0; this.routeCost = 0; this.target = { route: [] }; return; }
+    if (plan.err) { this.valid = false; this.reason = plan.err; this.routeDock = null; this.railGrade = this.railHigh = 0; this.showPool([redLine(it.id, S, E)], [false]); this.routeLen = 0; this.routeCost = 0; this.target = { route: [] }; return; }
     const placed = s.placed, ok = [];
     let why = '';
     for (const p of plan.pieces) {
@@ -1000,7 +1004,7 @@ export class Builder {
       }
     }
     // which way the belt in hand will run (0.5.313)
-    for (const p of (T && T.route) || []) if (p.item === 'band' || p.item === 'steilband') this.beltArrows(p, this.valid ? PORT_COL.ok : PORT_COL.open, list);
+    for (const p of (T && T.route) || []) if (p.item === 'band' || p.item === 'steilband') this.beltArrows(p, this.valid ? PORT_COL.ok : PORT_COL.bad, list);
     if (this.selId === 'gleis' && !(this.route && this.route.S.pre)) for (const pit of this.game.pits || []) if (Math.hypot(pit.x - px, pit.z - pz) < 24 && Math.abs(pit.y - py) < 8) for (const J of pitJoints(pit, this.game.s.placed)) list.push({ x: J.x, y: J.y + 0.55, z: J.z, yaw: J.out + (this.route ? Math.PI : 0), c: PORT_COL.rail });
     for (const e of this.freeEnds()) if (Math.hypot(e.x - px, e.z - pz) < 24 && Math.abs(e.y - py) < 8) list.push({ x: e.x, y: e.y + 0.45, z: e.z, yaw: e.out, c: PORT_COL.rail });
     return list;
@@ -1043,7 +1047,7 @@ export class Builder {
       }
       if (!why) why = this.groundUnder(piece);
       const L = pieceLen(piece), mid = pointAt(piece, L / 2), fin = pointAt(piece, L);
-      const reach = Math.hypot(mid.x - px, mid.z - pz) < 5.5 && Math.abs(mid.y - py) < 3.5;
+      const reach = Math.hypot(mid.x - px, mid.z - pz) < REACH && Math.abs(mid.y - py) < REACH_UP;
       const own = this.canBuild(piece.x, piece.z) && this.canBuild(fin.x, fin.z);
       const dup = this.game.s.placed.some((q) => isTrack(q.t) && Math.hypot(q.x - piece.x, q.z - piece.z) < 0.3 && Math.abs(q.y - piece.y) < 0.5 && Math.cos(q.yaw - piece.yaw) > 0.9);
       if (!why) why = count <= 0 ? this.noWhy : !own ? 'buildArea' : !reach ? 'tooFar' : dup ? 'occupied' : railObstacle(piece, this.game.s.placed) ? 'railWay' : '';
@@ -1058,7 +1062,7 @@ export class Builder {
         const P = pointAt(pc.p, sv);
         let yaw = P.yaw; if (Math.cos(camYaw - yaw) < 0) yaw += Math.PI; if (flip) yaw += Math.PI;
         const busy = R.vehicles().some((v) => Math.hypot(v.x - P.x, v.z - P.z) < gapOf(v, it.id === 'lore_gross' ? { big: 1 } : { t: it.id }) && Math.abs(v.y - P.y) < 1);
-        const reach = Math.hypot(P.x - px, P.z - pz) < 5 && Math.abs(P.y - py) < 3.5;
+        const reach = Math.hypot(P.x - px, P.z - pz) < REACH && Math.abs(P.y - py) < REACH_UP;
         why = count <= 0 ? this.noWhy : busy ? 'occupied' : !reach ? 'tooFar' : '';
         target = { item: it.id, x: P.x, y: P.y, z: P.z, yaw, h: 0 };
       }
@@ -1471,7 +1475,7 @@ export class Builder {
     else { const bt = this.railSide(aim, yaw, p, px, pz); if (bt) { A = bt.aim; yaw = bt.yaw; lg = bt.lg; } this.overRail = !!(bt && bt.lg); }
     this.snapDock = sn ? sn.dock : null;
     const rails = onRails({ t: 'trichter', x: A.x, y: A.y, z: A.z, yaw, lg }, this.game.s.placed);
-    const floor = A.n[1] > 0.55, reach = Math.hypot(A.x - px, A.z - pz) < 6.5 && Math.abs(A.y - py) < 4, own = this.canBuild(A.x, A.z);
+    const floor = A.n[1] > 0.55, reach = Math.hypot(A.x - px, A.z - pz) < REACH && Math.abs(A.y - py) < REACH_UP, own = this.canBuild(A.x, A.z);
     const free = this.game.s.placed.every((q) => q === p || Math.hypot(q.x - A.x, q.z - A.z) > 0.45 || Math.abs(q.y - A.y) > 1);
     const stand = !lg || this.grid.solid(A.x, A.y - 0.02 - lg - 0.12, A.z), clash = this.clashOf({ t: 'trichter', top: p.top, x: A.x, y: A.y, z: A.z, yaw, lg }, { skip: p });
     this.valid = !clash && floor && reach && own && free && stand && !rails;

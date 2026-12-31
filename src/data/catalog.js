@@ -154,11 +154,14 @@ export const GEAR = [
 
 // groups of the build menu (number keys in build mode, catalog tabs)
 export const BUILD_GROUPS = [
-  { id: 'ausbau', items: ['leiter', 'baustrahler', 'grubenlampe'] },
-  { id: 'foerderung', items: ['eimerzug', 'elektrokran', 'aufzug', 'becherwerk', 'trichter', 'band', 'steilband', 'raeumer', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'] },
+  // seven groups (0.5.348, Julian): before, 18 of the 39 parts sat in one group
+  { id: 'foerderung', items: ['band', 'steilband', 'becherwerk', 'trichter', 'teiler', 'zusammen', 'raeumer', 'lager'] },
+  { id: 'verarbeitung', items: ['sieb', 'brecher', 'sortierer2', 'sortierer3', 'ofen1', 'ofen2', 'ofen3'] },
+  { id: 'ausbau', items: ['leiter', 'eimerzug', 'elektrokran', 'aufzug'] },
   { id: 'bahn', items: ['gleis', 'lore', 'lok', 'lore_gross'] },
   { id: 'strom', items: ['generator', 'verteiler', 'strommast', 'windrad', 'solar', 'akku', 'bleispeicher', 'geothermie'] },
-  { id: 'sonstiges', items: ['pumpe', 'luefter', 'bagger', 'srad_a', 'srad_b', 'tbm'] },
+  { id: 'graben', items: ['bagger', 'srad_a', 'srad_b', 'tbm'] },
+  { id: 'licht', items: ['baustrahler', 'grubenlampe', 'pumpe', 'luefter'] },
 ];
 
 // Upgrades for belts/lifts are part of the build menu (0.5.190); the rest of the gear stays in the shop

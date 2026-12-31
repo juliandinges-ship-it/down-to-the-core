@@ -27,6 +27,13 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.348 – Bauvorschau und Baumenü
+- **Vorschau immer da:** Grün heißt „passt“, Rot heißt „passt nicht“, bei allem, was du aufstellst. Bisher verschwand sie beim Blick in die Ferne, beim Blick auf ein vorhandenes Band und bei Strecken, die nicht gehen (zum Beispiel „Kurve zu eng“). Jetzt siehst du auch dort, was los ist.
+- **Abstand:** Große Maschinen halten in der Vorschau Abstand zu dir, statt dass du mitten in ihnen stehst. In engen Gruben bleiben sie, wo du hinzielst.
+- **Reichweite beim Bauen:** 10 m statt 4 bis 6 m, 5 m nach oben und unten statt 3,5 m. Leitern wie bisher.
+- **Pfeile:** Ein Ausgang ohne Anschluss ist orange statt rot. Laufrichtungspfeile einer Strecke, die nicht geht, sind rot.
+- **Baumenü mit sieben Gruppen:** Förderbänder, Verarbeitung, Schacht, Bahn, Strom, Bohren und Graben, Licht und Sicherheit (Tasten 1–7).
+
 ### 0.5.347 – Werkzeugwand am Laden
 - **Werkzeugwand** auf der Veranda, rechts neben der Ladentür, auch nachts erreichbar: zehn gleiche Haken, an jeden passt jedes Werkzeug, darunter ein Brett für fünf Eimer. Was du kaufst und nicht in deine fünf Plätze passt, landet dort.
 - **Bedienung mit E:** Werkzeug nehmen, bei vollen Plätzen gegen das in deiner Hand tauschen, an einen freien Haken hängen. Eimer genauso auf dem Brett. Ablegen und Aufheben mit G geht weiterhin überall.

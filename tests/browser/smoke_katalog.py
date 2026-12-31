@@ -25,7 +25,7 @@ async def main():
         st = "window.__dttc.state"; B = "window.__dttc.builder"
         await pg.evaluate(f"() => {{ const it = {st}.items; for (const k in it) it[k] = 0; {st}.known = {{}}; {st}.items.leiter = 2; {st}.money = 100000; {st}.minute = 180; }}")
         await key('b'); out['bar_ohne_besitz'] = await pg.evaluate(f"() => document.getElementById('buildbar').innerText.replace(/\\n/g,' | ').slice(0,160)")
-        await key('4'); out['gruppe_strom'] = await pg.evaluate(f"() => {B}.selId")      # Strom-Gruppe: Generator noch nicht gekauft
+        await key('5'); out['gruppe_strom'] = await pg.evaluate(f"() => {B}.selId")      # Strom-Gruppe: Generator noch nicht gekauft
         out['bar_strom'] = await pg.evaluate("() => document.getElementById('buildbar').innerText.replace(/\\n/g,' | ').slice(0,200)")
         await key('e', 400)
         out['katalog'] = await pg.evaluate("() => ({ offen: window.__dttc.ui.isOpen(), titel: (document.querySelector('.panel h2, .panel .ptitle, .panel header') || {}).innerText, tab: (document.querySelector('.shoptabs button.on') || {}).innerText, sel: (document.querySelector('.scard.sel .nm') || {}).innerText, kopf: (document.querySelector('.shopopen') || {}).innerText })")
@@ -41,7 +41,7 @@ async def main():
         out['bar_nach_kauf'] = await pg.evaluate("() => document.getElementById('buildbar').innerText.replace(/\\n/g,' | ').slice(0,200)")
         print(json.dumps(out, ensure_ascii=False, indent=1))
         ok = (out['gruppe_strom'] == 'generator' and out['katalog']['offen'] and 'Katalog' in (out['katalog']['kopf'] or '') and g0 == 0
-              and out['gewaehlt'][0] == 0 and out['gewaehlt'][1] >= 100000 and out['gewaehlt'][2:] == ['generator', False] and out['reiter'] == 5 and '1.060 €' in out['bar_strom'] and out['zu'] and out['baumodus_noch_an'])
+              and out['gewaehlt'][0] == 0 and out['gewaehlt'][1] >= 100000 and out['gewaehlt'][2:] == ['generator', False] and out['reiter'] == 7 and '1.060 €' in out['bar_strom'] and out['zu'] and out['baumodus_noch_an'])
         errs = [l for l in logs if 'PAGEERROR' in l or l.startswith('error')]
         for e in errs[:5]: print('ERR', e[:300])
         print('RESULT', 'OK' if ok and not errs else 'FAIL')

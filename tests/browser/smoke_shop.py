@@ -49,9 +49,9 @@ async def main():
         await pg.keyboard.press('Escape'); await pg.wait_for_timeout(500)
         res['closed'] = await pg.evaluate("() => !window.__dttc.ui.isOpen()")
         print(json.dumps(res, ensure_ascii=False, indent=1))
-        ok = (len(res['tabs']) == 5 and 'Maschinen' in res['tabs'][2] and res['sell'] == 1 and len(res['cat_tabs']) == 5 and 'Katalog' in res['cat_open'] and 'Ausrüstung' in res['gear']['on'] and res['gear']['buy'] > 0 and any('Benötigt' in x for x in res['gear']['locked'])
+        ok = (len(res['tabs']) == 5 and 'Maschinen' in res['tabs'][2] and res['sell'] == 1 and len(res['cat_tabs']) == 7 and 'Katalog' in res['cat_open'] and 'Ausrüstung' in res['gear']['on'] and res['gear']['buy'] > 0 and any('Benötigt' in x for x in res['gear']['locked'])
               and res['mouse'] and any('Stirnlampe' in x for x in res['owned']) and before[0] != sel and json.loads(after) != json.loads(before[1])
-              and res['up'] and 'Verbesserung' in res['up'][0] and json.loads(res['up'][1]) and all(res['newparts']) and res['red'] > 0 and res['build'][0] > 10 and 'Lager' not in res['build'][1] and res['closed'])
+              and res['up'] and 'Verbesserung' in res['up'][0] and json.loads(res['up'][1]) and all(res['newparts']) and res['red'] > 0 and res['build'][0] == 8 and 'Lager' not in res['build'][1] and res['closed'])
         errs = [l for l in logs if 'PAGEERROR' in l or l.startswith('error')]
         for e in errs[:5]: print('ERR', e[:400])
         print('RESULT', 'OK' if ok and not errs else 'FAIL')

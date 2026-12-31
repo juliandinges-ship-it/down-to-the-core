@@ -127,7 +127,7 @@ kbd { display: inline-block; min-width: 22px; text-align: center; background: va
 @media (max-width: 900px) { .start { flex-direction: column; gap: 20px; } .logo .l2 { font-size: 80px; } .bars { width: 200px; } }
 @media (max-width: 1199px) { .hud-low { grid-template: "prompt fps" auto "mid mid" auto / minmax(0, 1fr) minmax(0, 1fr); } #prompt { margin-bottom: 0; } } /* small windows: hint and FPS sit above the tool */
 
-#buildbar { background: var(--bg); border: 1px solid var(--line); border-top: 3px solid #6fd08c; padding: 8px 12px; border-radius: 10px; font-size: 13px; display: flex; flex-direction: column; gap: 6px; align-items: stretch; max-width: min(640px, calc(92vw / var(--ui))); }
+#buildbar { background: var(--bg); border: 1px solid var(--line); border-top: 3px solid #6fd08c; padding: 8px 12px; border-radius: 10px; font-size: 13px; display: flex; flex-direction: column; gap: 6px; align-items: stretch; max-width: min(760px, calc(92vw / var(--ui))); }
 #buildbar .btabs { display: flex; gap: 4px; flex-wrap: wrap; } #buildbar .btab { padding: 2px 8px; border-radius: 6px; color: var(--mut); font-size: 12px; background: #ffffff08; } #buildbar .btab b { color: var(--mut); margin-right: 2px; } #buildbar .btab.on { background: #6fd08c26; color: var(--txt); } #buildbar .btab.on b { color: #6fd08c; }
 #buildbar .bsel { display: flex; align-items: center; gap: 10px; } #buildbar .bsel > .ico { width: 42px; height: 42px; flex: none; } #buildbar .bnm { font-weight: 700; font-size: 15px; } #buildbar .bcnt { font-size: 12px; color: var(--mut); } #buildbar .bcnt b { color: var(--acc2); }
 #buildbar .bothers { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-left: auto; flex: 1; min-width: 0; } #buildbar .bsel > div:nth-child(2) { flex: 0 1 auto; } #buildbar .bmini { position: relative; width: 30px; height: 30px; opacity: .55; } #buildbar .bmini svg { width: 30px; height: 30px; } #buildbar .bmini b { position: absolute; right: -4px; bottom: -4px; font-size: 10px; background: var(--bg2); border-radius: 4px; padding: 0 3px; color: var(--acc2); }
@@ -302,6 +302,7 @@ select, select option { background-color: #1b2128; color: #e6edf3; } select { co
 .warefacts td:nth-child(2) { font-weight: 700; } .warefacts .up { color: var(--ok); } .warefacts .down { color: var(--bad); }
 .scard.back { cursor: default; }
 .panel.shop:not(.cat) .shoptabs { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: minmax(0, 1fr); }
+.panel.shop .shoptabs:has(> :nth-child(7)) { gap: 8px; } .panel.shop .shoptabs:has(> :nth-child(7)) button { font-size: 13.5px; line-height: 1.15; gap: 7px; padding: 0 6px; }
 
 /* 0.5.333: hints about a quarter larger; small windows keep the old sizes */
 @media (min-width: 1200px) and (min-height: 641px) {

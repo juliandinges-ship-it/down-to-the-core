@@ -882,7 +882,7 @@ async function buildGame(state) {
       }
       if (builder.active && game.held()) builder.toggle(false);
       if (builder.active) {
-        for (let i = 0; i < 5; i++) if (input.hit('Digit' + (i + 1))) builder.selectGroup(i);
+        for (let i = 0; i < 7; i++) if (input.hit('Digit' + (i + 1))) builder.selectGroup(i);
         if (input.wheel) { if (builder.route && (builder.selId === 'band' || builder.selId === 'steilband' || builder.selId === 'gleis')) builder.raise(-Math.sign(input.wheel)); else builder.cycle(input.wheel); }
         if (input.hitAction('rotate')) {
           if (!builder.canFlip()) builder.rotate();
