@@ -1,1 +1,2 @@
 tests/browser/out_*.png
+__pycache__/
