@@ -27,6 +27,13 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.364 – Hanne ruft an
+- **Neuer Start:** Kurz nach „Neues Spiel“ klingelt das Tablet. Tab nimmt ab: Hanne vom Minenbedarf ist dran. Du antwortest mit 1 bis 3, den Pfeiltasten oder der Maus, das Gespräch verläuft je nach Antwort anders
+- **Startgeschenk zur Wahl:** kleiner Eimer, Kinderschaufel oder ein Skillpunkt, einmal pro Spiel. Eimer und Schaufel erledigen die passende Start-Aufgabe gleich mit
+- **Zehn weitere Anrufe:** nach den fünf Start-Aufgaben, am ersten Abend, bei der ersten Lore, beim ersten Band, bei 35, 250, 450 und 1.000 m, beim ersten Kernmetall und nach einem Neustart. Verpasste Anrufe holst du im Tablet nach
+- Abschalten: Einstellungen, „Anrufe von Hanne“. Alte Spielstände bekommen nur Anrufe zu Dingen, die noch kommen
+- **Sprachaufnahmen vorbereitet:** `assets/sound/anruf/de/<Anruf>_<Satz>.mp3`, danach `node tools/stimmen.mjs` (mit `--text` druckt es alle Sätze). Ohne Aufnahme läuft nur der Text
+
 ### 0.5.363 – Bänder laufen nur noch über einen Zusammenführer zusammen
 - **Kein automatischer Zusammenführer mehr:** Ziehst du ein neues Förderband seitlich an ein vorhandenes, wird die Vorschau rot und sagt, was zu tun ist: zuerst einen Zusammenführer ins Band setzen, dann das neue Band dort anschließen. Aufteilen wie bisher mit Teiler oder Sortieranlage.
 - **Ein Eingang, ein Band:** Ein zweites Band lässt sich nicht mehr neben eine Nahtstelle oder in den belegten Eingang einer Maschine legen. Zusammenführer, Trichter, Silo, Generator und Annahme nehmen weiter mehrere Bänder.

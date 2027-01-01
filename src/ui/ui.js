@@ -869,6 +869,7 @@ export class UI {
           <label class="chk"><input type="checkbox" ${st.menuWorld !== false ? 'checked' : ''} data-k="menuWorld"> ${t('menuWorld')}</label>
         <label class="chk"><input type="checkbox" ${st.showFps ? 'checked' : ''} data-k="showFps"> ${t('showFps')}</label>
           <label class="chk"><input type="checkbox" ${st.tips ? 'checked' : ''} data-k="tips"> ${t('tipsSetting')}</label>
+          <label class="chk"><input type="checkbox" ${st.calls !== false ? 'checked' : ''} data-k="calls"> ${t('callSetting')}</label>
           <label class="chk"><input type="checkbox" ${st.tutorial ? 'checked' : ''} data-k="tutorial"> ${t('tutorial')}</label>
           <label>${t('language')} <select data-k="lang"><option value="de" ${getLang() === 'de' ? 'selected' : ''}>Deutsch</option><option value="en" ${getLang() === 'en' ? 'selected' : ''}>English</option></select></label>
           <p class="controls">${t('controls')}</p>`;

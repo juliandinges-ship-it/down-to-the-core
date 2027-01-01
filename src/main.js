@@ -87,6 +87,10 @@ import { palletNear, palletSpot, barsIn, PAL } from './game/palette.js';
 import { Resolution, Meter, reportLines } from './render/aufloesung.js';
 import { rayHeaps, heapDominant } from './game/haufen.js';
 import { UI, eur, kg as fmtKg, wareInfo } from './ui/ui.js';
+import { Phone } from './game/anruf.js';
+import { CALLER } from './data/anrufe.js';
+import { openCall, ringCard } from './ui/anruf.js';
+import { taskPic } from './ui/tablet.js';
 import { setKeyResolver, t, tn, setLang } from './ui/i18n.js';
 
 const V3 = (x, y, z) => new BABYLON.Vector3(x, y, z);
@@ -595,10 +599,11 @@ async function buildGame(state) {
   };
   // ---- tips on first contact (seen ones are remembered for all saves) ----
   let seenTips = new Set(); try { seenTips = new Set(JSON.parse(localStorage.getItem('dttc_tips_seen') || '[]')); } catch (e) { /* none */ }
+  const phone = new Phone(state);
   const tipQueue = []; let tipCheckT = 2, tipStartT = 0;
   const wantTip = (id) => { if (settings.tips && !seenTips.has(id) && !tipQueue.includes(id)) tipQueue.push(id); };
   const flushTips = () => {
-    if (!tipQueue.length || ui.tipActive() || ui.isOpen()) return;
+    if (!tipQueue.length || ui.tipActive() || ui.isOpen() || phone.call || (settings.calls !== false && !state.calls.start)) return;   // (not while it rings)
     const id = tipQueue.shift(), tp = TIPS.find((x) => x.id === id); if (!tp) return;
     seenTips.add(id); try { localStorage.setItem('dttc_tips_seen', JSON.stringify([...seenTips])); } catch (e) { /* ignore */ }
     ui.tip(tn(tp.title), tn(tp.text));
@@ -743,9 +748,15 @@ async function buildGame(state) {
     return { issues: collectIssues(game, logi, rails).map((x) => ({ name: tn((PLACEABLES.find((q) => q.id === x.p.t) || { name: { de: x.p.t, en: x.p.t } }).name), depth: Math.max(0, H(x.p)), msg: t('issue_' + x.kind) })),
       grids: gridSummary(game).map((g) => ({ ...g, depth: Math.max(0, H(g)) })) };
   };
+  // Hanne calls (0.5.364)
+  const answerCall = () => {
+    const c = phone.call || phone.open; if (!c) return; phone.answer(); ringCard(ui, null); input.unlock(); sfx.click();
+    openCall(ui, c, { act: (cmd) => { const r = game.dispatch({ ...cmd, deliver: frontSpot(0.8) }); if (r && r.ok) sfx.buy(); return r; }, icon: (g) => taskPic({ eimer: 'upgrade1', schaufel: 'shovel1', rat: 'skill1' }[g]),
+      heard: () => game.dispatch({ type: 'callHeard', id: c.id }), onClose: (heard) => { phone.end(heard); relockAfterClose(); } });
+  };
   const openTablet = (page = 'home', part = null) => {
     input.unlock();
-    ui.openTablet(game, { data: tabletData, goals: goalRows, task: (g) => taskRow({ g }), act, key: input.key('inventory'), depth: () => grid.heightAt(ctrl.x, ctrl.z) - ctrl.y, map: () => openMap(() => openTablet()), book: () => openHandbook(() => openTablet()), onClose: relockAfterClose,
+    ui.openTablet(game, { call: settings.calls !== false && phone.open ? answerCall : null, data: tabletData, goals: goalRows, task: (g) => taskRow({ g }), act, key: input.key('inventory'), depth: () => grid.heightAt(ctrl.x, ctrl.z) - ctrl.y, map: () => openMap(() => openTablet()), book: () => openHandbook(() => openTablet()), onClose: relockAfterClose,
       pick: (id) => {
         if (!builder.active && busyHands()) { ui.toast(t('buildBusy'), 'bad'); sfx.error(); return; }   // building only with free hands
         ui.close(); builder.select(id); builder.moveOnly = false; if (!builder.active) builder.toggle(true); sfx.click();
@@ -930,7 +941,8 @@ async function buildGame(state) {
       if (input.hitAction('handbook')) openHandbook();
       if (input.hitAction('view')) setView(camera.mode === 'fp' ? 'tp' : 'fp');
       if (input.hitAction('inventory') || input.hitAction('build')) { // Tab: the home screen; while building: back to the parts. (On the controller the build button goes straight to the app.)
-        if (builder.active) { if (builder.moving) builder.cancelRoute(); openTablet('bauen', builder.selId); } else openTablet(input.hitAction('build') ? 'bauen' : 'home');
+        if (phone.call && !builder.active) answerCall();
+        else if (builder.active) { if (builder.moving) builder.cancelRoute(); openTablet('bauen', builder.selId); } else openTablet(input.hitAction('build') ? 'bauen' : 'home');
       }
       if (input.hitAction('map') && !builder.active) openMap();
       if (input.hitAction('geologist') && (s.skills.geologe || 0) > 0) {
@@ -1550,6 +1562,10 @@ async function buildGame(state) {
     { const q = splitPrompt(pr); ui.prompt(q.keys); ui.infoCard(builder.active ? null : q.cards); }   // (build mode: the build bar needs the room)
     // which tips are due (checked twice a second)
     tipStartT += dt; tipCheckT -= dt;
+    if (!menuMode) {
+      const r = phone.tick(dt, playing && !builder.active && !perfRun, settings.calls !== false); if (r === 'ring') sfx.ring(); else if (r === 'missed') ui.toast(t('callMissed').replace('{n}', CALLER.name), '', 6000);
+      ringCard(ui, playing && !builder.active && phone.call ? input.key('inventory') : null);
+    }
     if (tipCheckT <= 0 && settings.tips) {
       tipCheckT = 0.5;
       if (tipStartT > 4) wantTip('handbuch');
@@ -1610,7 +1626,7 @@ async function buildGame(state) {
       else if (near && near.id === 'zeiten') openTimes();
       else if (near && near.id === 'bank') openRest();
     } else if (!playing && ui.isOpen() && (ui.panel.kind === 'shop' || ui.panel.kind === 'ware') && input.hitAction('interact')) ui.close();
-    else if (!playing && ui.isOpen() && ((ui.panel.kind === 'tablet' && input.hitAction('inventory')) || (ui.panel.kind === 'bag' && input.hitAction('bag')) || (ui.panel.kind === 'minemap' && input.hitAction('map')) || (ui.panel.kind === 'handbook' && input.hitAction('handbook'))) && performance.now() - (ui.openedAt || 0) > 250) ui.close();
+    else if (!playing && ui.isOpen() && ((ui.panel.kind.startsWith('tablet') && input.hitAction('inventory')) || (ui.panel.kind === 'bag' && input.hitAction('bag')) || (ui.panel.kind === 'minemap' && input.hitAction('map')) || (ui.panel.kind === 'handbook' && input.hitAction('handbook'))) && performance.now() - (ui.openedAt || 0) > 250) ui.close();
 
     // --- character animation & held items ---
     setTool(rig, scene, s.tool);

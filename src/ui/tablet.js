@@ -5,6 +5,7 @@ import { potential } from '../game/potenzial.js';
 import { skillSteps } from './skillwert.js';
 import { SKILL_GROUPS, skillSum, skillText, DEPTH_MARKS, TON_MARKS } from '../data/skills.js';
 import { itemPrice, rises, ownedCount, RISE, afterOk, MATERIALS, GEAR, PLACEABLES, BUILD_GROUPS, TASKS, MAX_PINS, GOALS, REGIONS, SKILLS } from '../data/catalog.js';
+import { CALLER } from '../data/anrufe.js';
 import { tbmUnlocked } from '../game/game.js';
 
 const G = {
@@ -129,7 +130,7 @@ export function openTablet(ui, game, api, page = 'home', partId = null) {
     const now = look() || mem || { y: 0, fk: null }, y = now.y, fk = now.fk; mem = null;
     const hh = Math.floor(s.minute / 60), mm = Math.floor(s.minute % 60);
     box.className = 'body tb ' + (pg === 'home' ? 'home' : 'app');
-    box.innerHTML = `<div class="scr"><div class="sb"><b>${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}</b><span>${t('day')} ${s.day}</span><span class="sp"></span><span>★ ${s.sp}</span><b>${eu(s.money)}</b><button data-x="1"><kbd>${api.key}</kbd>${L('Schließen', 'Close')}</button></div><div class="pg">${PG[pg]()}</div><button class="hb" data-a="home" aria-label="${L('Zum Homescreen', 'To the home screen')}"><i></i></button></div>`;
+    box.innerHTML = `<div class="scr"><div class="sb"><b>${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}</b><span>${t('day')} ${s.day}</span><span class="sp"></span>${api.call ? `<button class="cb" data-r="1">${t('callBack').replace('{n}', CALLER.name)}</button>` : ''}<span>★ ${s.sp}</span><b>${eu(s.money)}</b><button data-x="1"><kbd>${api.key}</kbd>${L('Schließen', 'Close')}</button></div><div class="pg">${PG[pg]()}</div><button class="hb" data-a="home" aria-label="${L('Zum Homescreen', 'To the home screen')}"><i></i></button></div>`;
     const big = box.querySelector('[data-big]'); if (big) big.replaceWith(ui.bigBox(game));
     const p = box.querySelector('.pg'); p.scrollTop = top ? 0 : y;
     if (fk) { const e = [...box.querySelectorAll(`[${fk.name}]`)].find((q) => q.getAttribute(fk.name) === fk.value); if (e) e.focus({ preventScroll: true }); }
@@ -137,7 +138,7 @@ export function openTablet(ui, game, api, page = 'home', partId = null) {
   };
   const click = (e) => {
     const b = e.target.closest('button'); if (!b || b.disabled || !box.contains(b)) return; const d = b.dataset; mem = look();
-    if (d.x) ui.close(); else if (d.a) go(d.a); else if (d.k) { grp = d.k; sel = null; draw(true); } else if (d.w) { sel = d.w; draw(); } else if (d.t) { tsk = d.t; draw(); } else if (d.g) { sgr = d.g; ask = null; draw(true); } else if (d.s) { if (ask !== d.s) { ask = d.s; draw(); } else { ask = null; api.act({ type: 'learn', id: d.s }); } } else if (d.n) api.act({ type: 'pinGoal', id: d.n }); else if (d.c) api.act({ type: 'claimGoal', id: d.c === '*' ? undefined : d.c }); else if (d.b) api.pick(d.b); else if (d.gift) api.act({ type: 'buyItem', id: d.gift, gift: true });
+    if (d.x) ui.close(); else if (d.r) { removeEventListener('keydown', key, true); api.call(); } else if (d.a) go(d.a); else if (d.k) { grp = d.k; sel = null; draw(true); } else if (d.w) { sel = d.w; draw(); } else if (d.t) { tsk = d.t; draw(); } else if (d.g) { sgr = d.g; ask = null; draw(true); } else if (d.s) { if (ask !== d.s) { ask = d.s; draw(); } else { ask = null; api.act({ type: 'learn', id: d.s }); } } else if (d.n) api.act({ type: 'pinGoal', id: d.n }); else if (d.c) api.act({ type: 'claimGoal', id: d.c === '*' ? undefined : d.c }); else if (d.b) api.pick(d.b); else if (d.gift) api.act({ type: 'buyItem', id: d.gift, gift: true });
   };
   const key = (e) => {
     if (!ui.panel || ui.panel.kind !== 'tablet' || e.__pad) return; const m = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[e.code];

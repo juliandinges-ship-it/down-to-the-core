@@ -25,6 +25,8 @@ import { WERT, WERT_RATE, FINDS, FIND_RATE, RARITY, findById } from '../data/fun
 import { Power, DEMAND, NODE_TYPES, sunAt, isBatt } from './power.js';
 import { BULK, LOGI, beltCapOf, BAGGER, RAEUMER, BECHER_PICK, OFEN, SMELT, BARS } from './logistics.js';
 import { capOfCart, isTrack } from './rails.js';
+import { GIFTS, firstCalls } from './anruf.js';
+import { CALLS } from '../data/anrufe.js';
 import { cutPiece } from './weichen.js';
 import { buildClash, MOVABLE, tooFarFull, onPoleOf } from './bauregeln.js';
 import { onRails, railObstacle } from './gleisabstand.js';
@@ -62,7 +64,7 @@ export function newState(seed, name) {
     skills: Object.fromEntries(SKILLS.map((k) => [k.id, 0])),
     carry: {}, stamina: 100, health: 100,
     digs: [], shafts: [], stats: { dugKg: 0, soldKg: 0, earned: 0, maxDepth: 0, beltPit: 0, beltKg: 0 },
-    beltPw: 1, goal: 0, goalDone: [], goalClaim: [], pins: [], goalVer: 13, sp: 0, marks: { d: 0, t: 0 }, skillVer: 1, today: null, best: {}, rowB: 0, nightKg: 0, night: null, nights: 0, nightLast: '', bore: { stage: 0, stock: {} }, big: { offers: [], job: null, next: 0, done: 0 }, mech: 0, run: newRun(), earnDays: [], earnBase: null, hours: null, soldDays: [], soldBase: null, matNow: {}, matDays: [], goalDone: [], heads: 1,
+    beltPw: 1, goal: 0, goalDone: [], goalClaim: [], pins: [], goalVer: 13, calls: {}, sp: 0, marks: { d: 0, t: 0 }, skillVer: 1, today: null, best: {}, rowB: 0, nightKg: 0, night: null, nights: 0, nightLast: '', bore: { stage: 0, stock: {} }, big: { offers: [], job: null, next: 0, done: 0 }, mech: 0, run: newRun(), earnDays: [], earnBase: null, hours: null, soldDays: [], soldBase: null, matNow: {}, matDays: [], goalDone: [], heads: 1,
     pos: null, yaw: 0, created: Date.now(),
     meta: { shards: 0, runs: 1, perks: {}, best: { depth: 0, earned: 0 }, ach: {}, finds: {}, wert: {} },   // survives a restart with bonus
     bays: {}, bayMats: [...BAY_START], orders: [], orderDay: 0, nextOrder: 1, known: {},   // known: building pieces ever owned
@@ -89,6 +91,7 @@ export function buyPerk(draft, id) {
 export function prestigeState(old, draft = prestigeDraft(old)) {
   const n = newState((Math.random() * 2 ** 31) >>> 0, old.name);
   n.meta = { cond: [...(draft.cond || [])], shards: draft.shards, runs: draft.runs, perks: { ...draft.perks }, best: draft.best, ach: { ...(draft.ach || old.meta?.ach || {}) }, finds: JSON.parse(JSON.stringify(draft.finds || old.meta?.finds || {})), wert: { ...(draft.wert || old.meta?.wert || {}) } };
+  n.calls = { ...(old.calls || {}), start: 1, gift: 1 };   // Hanne knows you by now
   applyPerks(n);
   return n;
 }
@@ -141,6 +144,7 @@ export function normalizeState(s) {
   const goalsOld = (s.goalVer || 0) < 12 || s.goal === undefined;      // saved before the last goals rework (0.5.203: version 2, 0.5.249: version 3, 0.5.253: version 4, 0.5.273: version 5, 0.5.274: version 6, 0.5.278: version 7, 0.5.284: version 8, 0.5.315: version 9, 0.5.316: version 10, 0.5.318: version 11, 0.5.339: version 12, four ways)
   const slotsOld = s.slots === undefined;     // saved before the five places (0.5.277)
   const skillsOld = s.skillVer === undefined;   // saved before skills cost points (0.5.353)
+  const callsOld = s.calls === undefined;     // saved before the calls (0.5.364)
   const headsOld = s.heads === undefined;     // saved before the boring heads (0.5.253)
   const goalList = { 2: GOALS_V2, 3: GOALS_V3, 4: GOALS_V4, 5: GOALS_V5, 6: GOALS_V6, 7: GOALS_V7, 8: GOALS_V8, 9: GOALS_V9, 10: GOALS_V10, 11: GOALS_V11 }[s.goalVer], goalWas = goalList ? goalList.slice(0, s.goal || 0).concat(s.goalDone || []) : [];
   if (goalWas.includes('skill1')) goalWas.push('stones', 'shovel1'); if (goalWas.includes('barrow')) goalWas.push('sold500'); if (goalWas.includes('sieve')) goalWas.push('hopper'); if (goalWas.includes('power')) goalWas.push('pickplus'); if (s.goalVer < 7 && goalWas.includes('hopper')) goalWas.push('furnace'); // new in 0.5.273 / 0.5.274, in places already passed
@@ -215,6 +219,7 @@ export function normalizeState(s) {
     }
   }
   if (slotsOld) firstSlots(s); else syncSlots(s);
+  if (callsOld) firstCalls(s);
   payOutStock(s); // last: everything above still looks at what the save had in stock
   return s;
 }
@@ -1157,6 +1162,19 @@ export class Game {
         this.undos = list.slice(0, -1); const r = undoStep(this, q); this.emit({ type: 'undone', ...r }); return r;
       }
       case 'claimGoal': return this.claim(cmd.id);
+      case 'callHeard': { if (!CALLS.some((c) => c.id === cmd.id)) return this.fail('invalid'); s.calls[cmd.id] = 1; return { ok: true }; }
+      case 'callGift': {
+        // the present of the first call: a bucket, a shovel or a skill point, once (0.5.364)
+        const G = GIFTS[cmd.id]; if (!G || s.calls.gift) return this.fail('invalid');
+        s.calls.gift = 1; s.calls.start = 1; syncSlots(s);
+        if (G.sp) s.sp += G.sp;
+        if (G.tool) { s.tools.push(G.tool); syncSlots(s); if (slotOfTool(s, G.tool) >= 0) s.tool = G.tool; }
+        if (G.cont) {
+          const at = cmd.deliver || {}, c = { uid: s.nextUid++, id: G.cont, where: !s.held ? 'hand' : freeSlot(s) >= 0 ? 'belt' : 'world', x: at.x ?? 0, y: at.y ?? null, z: at.z ?? 0, yaw: 0, load: {} };
+          s.conts.push(c); if (!s.held) s.held = c.uid; if (!s.containers.includes(G.cont)) s.containers.push(G.cont); syncSlots(s);
+        }
+        this.goalCheck(); this.emit({ type: 'gift', id: cmd.id, ...G }); return { ok: true, ...G };
+      }
       case 'pinGoal': return this.pin(cmd.id);
       case 'buyCoal': {
         // a sack of coal from the shop (0.5.320): into the wheelbarrow you push, into your hands, or it waits in front of the shop

@@ -104,6 +104,18 @@ export function playSample(name, gain = 1, rate = 1, vary = 0.06) {
   const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * vary); g.gain.value = gain;
   s.connect(g); g.connect(sfxBus); s.start(); return true;
 }
+// Hanne's recordings (0.5.364): only what is listed in stimmen.json is loaded. Resolves to { dur, ended, stop } or null when there is none
+let voices = null;
+export async function voice(lang, name) {
+  if (typeof fetch !== 'function') return null;
+  try {
+    const at = (f) => new URL('../../assets/sound/anruf/' + f, import.meta.url);
+    if (!voices) voices = fetch(at('stimmen.json')).then((r) => r.json()).catch(() => ({}));
+    if (!((await voices)[lang] || []).includes(name) || !ctx) return null;
+    const b = await ctx.decodeAudioData(await (await fetch(at(`${lang}/${name}.mp3`))).arrayBuffer()), s = ctx.createBufferSource();
+    s.buffer = b; s.connect(master); const ended = new Promise((r) => { s.onended = r; }); s.start(); return { dur: b.duration, ended, stop() { try { s.stop(); } catch (e) { /* over */ } } };
+  } catch (e) { return null; }
+}
 export const samplesReady = (name) => !!sampleBuf[name];
 
 export const sfx = {
@@ -137,6 +149,7 @@ export const sfx = {
   pant() { burst({ dur: 0.34, freq: 1500, q: 0.8, gain: 0.07, type: 'bandpass', attack: 0.14 }); setTimeout(() => burst({ dur: 0.5, freq: 850, q: 0.7, gain: 0.1, type: 'bandpass', attack: 0.08, pitchDrop: 0.7 }), 430); },
   land() { if (playSample('land', 0.7, 1, 0.05)) return; burst({ dur: 0.2, freq: 500, gain: 0.35, pitchDrop: 0.5 }); },
   fund(rare) { [880, 1175, 1568, 2093].slice(0, rare ? 4 : 2).forEach((f, i) => tone(f, 0.22, 0.1, 'sine', i * 0.09)); },
+  ring() { for (const d of [0, 0.42]) { tone(784, 0.16, 0.09, 'triangle', d); tone(1047, 0.26, 0.09, 'triangle', d + 0.13); } },
   coins() { if (playSample('coins', 0.6, 1, 0.03)) return; [1320, 1760, 2093].forEach((f, i) => tone(f, 0.18, 0.09, 'triangle', i * 0.07)); },
   buy() { if (playSample('click', 0.45, 1, 0.02)) return; tone(880, 0.12, 0.1, 'triangle'); tone(1320, 0.2, 0.1, 'triangle', 0.09); },
   error() { if (playSample('error', 0.5, 1, 0)) return; tone(220, 0.15, 0.1, 'square'); },
