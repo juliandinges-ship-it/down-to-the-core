@@ -27,6 +27,9 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.361 – Hinweis unter den Aufgaben
+- Der kleine Hinweis „So geht’s: im Tablet unter ‚Aufgaben‘ (Tab)“ steht jetzt immer unter den angepinnten Aufgaben, nicht nur bei den ersten fünf.
+
 ### 0.5.360 – Kleinerer Aufgabenkasten
 - **Aufgaben links im Bild:** Jede angepinnte Aufgabe ist jetzt eine kurze Zeile mit Stand und Balken. Mit fünf Aufgaben ist der Kasten nur noch rund halb so hoch wie vorher.
 - **Balken immer sichtbar,** auch bei 0 und bei Aufgaben, denen noch etwas fehlt (zum Beispiel Förderband ohne Strom).
