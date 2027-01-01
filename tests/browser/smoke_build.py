@@ -21,6 +21,7 @@ async def main():
         html = await pg.evaluate("document.getElementById('overlay').className + ' | ' + (document.querySelector('.clickplay')?'clickplay':'') ")
         print('overlay:', html)
         await pg.click('.clickplay')
+        await pg.evaluate("() => { const g = window.__dttc.game, S = g.s; S.held && g.dispatch({ type: 'slot', i: S.slots.findIndex((q) => q && q.c === S.held) }); }")   # Dose an den Gürtel: Bauen geht nur mit freien Händen
         await pg.wait_for_timeout(1500)
         # simulate opening the shop UI directly through keyboard would need pointer lock; check HUD text
         hud = await pg.evaluate("document.querySelector('.money').textContent + ' / ' + document.querySelector('.clock').textContent + ' / ' + document.querySelector('.tname').textContent")

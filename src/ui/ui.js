@@ -2,11 +2,12 @@
 import { slotView, countTool } from '../game/inventar.js';
 import { SOHLEN, SCHACHT, stopsOf, cageY } from '../game/schacht.js';
 import { t, tn, setLang, getLang } from './i18n.js';
-import { icon } from './icons.js';
+import { icon, fundImg } from './icons.js';
 import { WERT, FINDS, RARITY } from '../data/fundstuecke.js';
 import { ACHIEVEMENTS, ACH_SORTED, CATS, TIERS } from '../data/achievements.js';
 import { VERSION } from '../version.js';
 import { wareFacts } from './steckbrief.js';
+import { FUNDE } from '../data/funde.js';
 import { matList, nightLine } from '../game/tafel.js';
 import { resaleTool, resaleCont, boreDepth, nextHead, COAL_SACK, TOOLS, CONTAINERS, MATERIALS, GEAR, PLACEABLES, isUpgradeGear, TOOL_UP, toolUpPrice, PERKS, PRESTIGE_DEPTH, REGIONS, CORE_DEPTH, coreProgress } from '../data/catalog.js';
 import { sradSpec, sradRate, SR, planOf, pitDepth } from '../game/srad.js';
@@ -83,6 +84,7 @@ export class UI {
           <div class="hud-mid">
             <div id="buildbar" class="hidden"></div>
             <div class="hud-bottom">
+              <div class="handrow"></div>
               <div class="toolcard"><div class="bag5"></div><div class="tline"><span class="tname"></span><span class="tsub"></span></div></div>
               <div class="bars">
                 <div class="bar carry"><label></label><div><i></i></div></div>
@@ -115,11 +117,16 @@ export class UI {
     $('.tname', this.hud).textContent = tn(d.tool.name); this.slotBar(d.slots || []);
     $('.tsub', this.hud).textContent = `${tn(d.container.name)} · ${(d.digKg ?? d.tool.kg).toLocaleString(getLang() === 'de' ? 'de-DE' : 'en-US', { maximumFractionDigits: (d.digKg ?? d.tool.kg) < 10 ? 2 : 1 })} ${t('perDig')}`;
     const bar = (cls, label, v, max, txt) => { const b = $('.bar.' + cls, this.hud); $('label', b).textContent = `${label} ${txt}`; $('i', b).style.width = Math.max(0, Math.min(100, v / max * 100)) + '%'; };
-    bar('carry', t('carry'), d.carried, d.capacity, `${kg(d.carried)} / ${kg(d.capacity)}`);
+    bar('carry', t('carry'), d.ground ? 0 : d.carried, d.ground ? 1 : d.capacity, d.ground ? `– ${t('noCont')}` : `${kg(d.carried)} / ${kg(d.capacity)}`); this.handRow(d.hands || [], d.handSlots || 0);
     bar('stamina', t('stamina'), d.stamina, d.maxStamina, '');
     $('.bar.stamina', this.hud).classList.toggle('low', d.stamina < 9);
     bar('health', t('health'), d.health, 100, '');
-    $('.bar.carry', this.hud).classList.toggle('full', d.carried >= d.capacity - 0.001);
+    $('.bar.carry', this.hud).classList.toggle('full', !d.ground && d.carried >= d.capacity - 0.001);
+  }
+  // what you carry in your hands besides bucket and tool: one picture per find, only shown while there is something
+  handRow(L, n) {
+    const key = L.join() + n + getLang(); if (key === this._hands) return; this._hands = key; const el = $('.handrow', this.hud); el.classList.toggle('on', L.length > 0);
+    el.innerHTML = L.length ? `<small>${t('hands')} ${L.length}/${n}</small><div>${L.map((k) => fundImg(k, tn(FUNDE[k].name))).join('')}</div>` : '';
   }
 
   // the five places at the bottom (0.5.277): number, picture, what is in your hands is framed, buckets show how full they are
@@ -149,6 +156,9 @@ export class UI {
         add(L('Ablegen', 'Put down'), () => { const q = s.slots[sel]; sel = -1; api.drop(q); }, ' ghost');
       } else acts.appendChild(h('div', 'hint', tn({ de: 'Abgelegtes bleibt in der Welt liegen, {k:container} hebt es wieder auf.', en: 'What you put down stays in the world, {k:container} picks it up again.' })));
       b.appendChild(acts);
+      b.appendChild(h('div', 'shopsec', `<span>${t('hands')} ${s.hands.length}/${game.handSlots()}</span><i></i>`));
+      if (!s.hands.length) b.appendChild(h('div', 'hint', L('Hier trägst du, was du beim Graben findest: Flaschen, Dosen, altes Werkzeug. An der Waage des Rohstoffankaufs bekommst du Geld dafür.', 'This is where you carry what you find while digging: bottles, cans, old tools. The scale at the raw material buyer pays for them.')));
+      else { const fw = h('div', 'shopowned'); s.hands.forEach((k, i) => { const c = h('div', 'schip', `<span class="ico">${fundImg(k)}</span>${tn(FUNDE[k].name)} · ${eur(FUNDE[k].v)}`), x = h('button', 'buy sm ghost', L('Ablegen', 'Put down')); x.onclick = () => api.dropFind(i); c.appendChild(x); fw.appendChild(c); }); b.appendChild(fw); }
       const name = (id) => tn(TOOLS.find((x) => x.id === id).name), list = (ids) => [...new Set(ids)].map((id) => { const n = ids.filter((q) => q === id).length; return name(id) + (n > 1 ? ` (${n}×)` : ''); }).join(', ');
       b.appendChild(h('div', 'hint', `<b>${L('An der Werkzeugwand neben der Ladentür', 'On the tool wall beside the shop door')}:</b> ${s.chest.length ? list(s.chest) : L('nichts', 'nothing')}`));
       if (s.lying.length) { // put down somewhere: can be called back to the wall while you are at the shop
@@ -330,7 +340,7 @@ export class UI {
         }
       } else if (tab === 'sell') {
         for (const it of TOOLS) if (it.id !== 'haende' && s.tools.includes(it.id)) { const n = countTool(s, it.id), out = s.lying.filter((l) => l.id === it.id).length >= n, lv = (s.toolUp && s.toolUp[it.id]) || 0; back.push({ id: it.id, name: tn(it.name) + (n > 1 ? ` (${n}×)` : ''), eff: out ? L('liegt draußen – erst holen', 'lies outside – fetch it first') : lv ? L(`mit ${lv} Verbesserungen`, `with ${lv} upgrades`) : s.chest.includes(it.id) ? L('an der Werkzeugwand', 'on the tool wall') : L('dabei', 'with you'), price: resaleTool(s, it), can: !out, on: () => act({ type: 'sellTool', id: it.id }) }); }
-        for (const c of s.conts) { const it = CONTAINERS.find((x) => x.id === c.id); if (!it || it.id === 'haende' || it.sack) continue; const far = c.where === 'world' && !(game.shopNear && game.shopNear(c)), full = game.loadOf(c.load) > 0.01; back.push({ id: it.id, name: tn(it.name), eff: full ? L('erst ausleeren', 'empty it first') : far ? L('steht zu weit weg – vor den Laden bringen', 'too far away – bring it to the shop') : c.where === 'world' ? L('steht vor dem Laden', 'stands in front of the shop') : L('dabei', 'with you'), price: resaleCont(it), can: !far && !full, on: () => act({ type: 'sellCont', uid: c.uid }) }); }
+        for (const c of s.conts) { const it = CONTAINERS.find((x) => x.id === c.id); if (!it || it.id === 'haende' || it.id === 'eimer_start' || it.sack) continue; const far = c.where === 'world' && !(game.shopNear && game.shopNear(c)), full = game.loadOf(c.load) > 0.01; back.push({ id: it.id, name: tn(it.name), eff: full ? L('erst ausleeren', 'empty it first') : far ? L('steht zu weit weg – vor den Laden bringen', 'too far away – bring it to the shop') : c.where === 'world' ? L('steht vor dem Laden', 'stands in front of the shop') : L('dabei', 'with you'), price: resaleCont(it), can: !far && !full, on: () => act({ type: 'sellCont', uid: c.uid }) }); }
       } else if (tab === 'maschinen') {
         for (const g of GEAR) {
           if (!isUpgradeGear(g)) continue;
@@ -410,7 +420,7 @@ export class UI {
   openWare(game, act, w, onClose) {
     const de = getLang() === 'de', L = (a, b) => (de ? a : b), it = (w.kind === 'tool' ? TOOLS : CONTAINERS).find((x) => x.id === w.id), s = game.s; let go = null;
     const build = (b) => {
-      const inf = wareInfo(game, w), F = wareFacts(s, w, (q) => ({ ...q, kg: game.digKg(q), interval: game.digInterval(q) })), open = game.isOpen(), can = open && !inf.owned && s.money >= inf.price;
+      const inf = wareInfo(game, w), F = wareFacts(s, w, (q) => ({ ...q, kg: game.digKg(q), interval: game.digInterval(q), luck: game.sk('fund') })), open = game.isOpen(), can = open && !inf.owned && s.money >= inf.price;
       go = can ? () => { const m0 = s.money; this.close(); act({ ...inf.cmd }); if (s.money < m0) this.toast(`${tn(it.name)} ${L('gekauft', 'bought')}`, 'good'); } : null;
       const head = h('div', 'warehead', `<div class="ico">${icon(it.id)}</div><div class="tx"><div class="pr ${s.money >= inf.price || inf.owned ? '' : 'no'}">${eur(inf.price)}</div><div class="ef">${L('Kontostand', 'Balance')}: ${eur(s.money)}</div></div>`); b.appendChild(head);
       b.appendChild(h('table', 'warefacts', `<thead><tr><th></th><th>${tn(it.name)}</th>${F.mine ? `<th>${L('Dein', 'Your')}: ${F.mine}</th>` : ''}</tr></thead><tbody>${F.rows.map((r) => `<tr><td>${r.name}</td><td class="${r.better === null ? '' : r.better ? 'up' : 'down'}">${r.now}${r.better === null ? '' : r.better ? ' ▲' : ' ▼'}</td>${F.mine ? `<td>${r.mine || ''}</td>` : ''}</tr>`).join('')}</tbody>`));

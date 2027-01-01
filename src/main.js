@@ -74,8 +74,11 @@ import { THROUGH, zoneAt, canMove } from './game/bauregeln.js';
 import { ringScale } from './render/markierung.js';
 import { DEMAND } from './game/power.js';
 import { canRest, Rest } from './game/ruhe.js';
-import { stonesAt, spread } from './game/steine.js';
+import { stonesAt, spread, near as near3 } from './game/steine.js';
 import { StoneViews } from './render/steine.js';
+import { FundViews } from './render/funde.js';
+import { findsFor } from './game/funde.js';
+import { FUNDE, FUND } from './data/funde.js';
 import { makeStopWatch } from './game/meldung.js';
 import { TIPS } from './data/tips.js';
 import { ContainerViews, ToolViews, loadMat } from './game/containers.js';
@@ -440,7 +443,6 @@ async function buildGame(state) {
   };
   const game = new Game(state, world);
   const siteMoved = moveSite(game); B.marks(world.groundAt);
-  const piles = [];
   const stopWatch = makeStopWatch();
   const isDe = () => settings.lang !== 'en', pts = (n) => `${n} ${t(n === 1 ? 'point' : 'points')}`;
   // state of a digging machine in words: names a belt that is too slow and the reason for missing power
@@ -471,10 +473,11 @@ async function buildGame(state) {
   };
   const nightText = (N) => nightLine({ ...N, bonus: game.orderPay(N.bonus) }, isDe(), (m) => tn(MATERIALS[m].name)); let nightAcc = 0, nightT = 0, nightW = 0;   // extra money of the night order, shown a moment after the last sale
   // “500 kg (400 kg Erde, 100 kg Feldstein)” (0.5.335)
+  const fundText = (L) => [...new Set(L)].map((k) => { const n = L.filter((q) => q === k).length; return (n > 1 ? n + '× ' : '') + tn(FUNDE[k].name); }).join(', ');
   const matText = (L) => matList(L).map(([m, kg]) => `${fmtKg(kg)} ${m ? tn(MATERIALS[m].name) : isDe() ? 'Übriges' : 'other'}`).join(', '), soldText = (L, kg) => (matList(L).length > 1 ? `${fmtKg(kg)} (${matText(L)})` : matText(L) || fmtKg(kg));
   game.on((ev) => {
     if (ev.type === 'fail' && ev.reason && t('fail_' + ev.reason)) { const it = ev.what && PLACEABLES.find((x) => x.id === ev.what); ui.toast(t('fail_' + ev.reason).replace('{what}', it ? tn(it.name) : ''), 'bad'); if (ev.reason !== 'cooldown') sfx.error(); }
-    if (ev.type === 'sold') { ui.toast(`${t('sold')}: ${soldText(ev.mats, ev.kg)} → +${eur(ev.total)}`, 'good', 4500); sfx.coins(); }
+    if (ev.type === 'sold') { ui.toast(`${t('sold')}: ${[ev.kg > 0 ? soldText(ev.mats, ev.kg) : '', ev.hands && ev.hands.length ? fundText(ev.hands) : ''].filter(Boolean).join(', ')} → +${eur(ev.total)}`, 'good', 4500); sfx.coins(); }
     if (ev.type === 'rockFall') { ui.toast(`${t('rockFall')}: ${matText(ev.load)}`, 'good', 4500); sfx.pour(ev.kg); }
     if (ev.type === 'bought' || ev.type === 'skill') sfx.buy();
     if (ev.type === 'wareSold') { ui.toast(`${t('sold')}: ${tn((ev.kind === 'tool' ? TOOLS : CONTAINERS).find((x) => x.id === ev.id).name)} · +${eur(ev.back)}`, 'good'); sfx.coins(); contViews.update(); }
@@ -527,7 +530,7 @@ async function buildGame(state) {
   let coverT = 0, coverK = '';
   const contViews = new ContainerViews(scene, grid, game, colliders);
   const pools = new Wasser(grid), poolViews = new PoolViews(scene, pools, settings.quality); let soakT = 0, soaked = 0;   // rain water in the pit (0.5.330)
-  const heapViews = new HeapViews(scene, game, colliders, settings.quality), stoneViews = new StoneViews(scene, game);
+  const heapViews = new HeapViews(scene, game, colliders, settings.quality), stoneViews = new StoneViews(scene, game), fundViews = new FundViews(scene, game);
   const logi = new Logistics(game, () => builder.lifts().map((o) => o.lift));
   // railway: carts tip into hoppers, the Annahme at the buyer and lift platforms
   const rails = new Rails(game, () => {
@@ -658,6 +661,7 @@ async function buildGame(state) {
       chest: () => (game.isOpen() || inShop(ctrl.x, ctrl.z)) && Math.hypot(ctrl.x - LAYOUT.shopDoor.x, ctrl.z - LAYOUT.shopDoor.z) < CHEST_REACH && Math.abs(ctrl.y - grid.heightAt(LAYOUT.shopDoor.x, LAYOUT.shopDoor.z)) < 4,
       do: (cmd) => { const r = game.dispatch(cmd); if (!r.ok) slotFail(r); else sfx.click(); ui.refresh(); },
       drop: (q) => { if (q.t) dropTool(q.t); else if (state.held === q.c || game.dispatch({ type: 'slot', i: state.slots.indexOf(q) }).ok) { game.dispatch({ type: 'dropCont', ...frontSpot(0.55) }); sfx.click(); } ui.refresh(); },
+      dropFind: (i) => { const r = game.dispatch({ type: 'dropFind', i, ...frontSpot(0.55) }); if (r.ok) sfx.click(); else { ui.toast(t('fail_notHere'), 'bad'); sfx.error(); } ui.refresh(); },
     }, relockAfterClose);
   };
   const scaleNear = () => contViews.near(LAYOUT.buyerScale.x, LAYOUT.buyerScale.z, 7);
@@ -1060,14 +1064,9 @@ async function buildGame(state) {
     }
     game.player = { x: ctrl.x, y: ctrl.y, z: ctrl.z, on: 1 };
     if (s.health <= 0 || ctrl.y < -3010) {
-      const items = { ...s.carry }, heldThen = game.held();
+      const lost = game.held() || s.hands.length;
       game.dispatch({ type: 'die', x: ctrl.x, y: ctrl.y, z: ctrl.z });
-      if (Object.keys(items).length && ctrl.y > -3005) {
-        const heap = BABYLON.MeshBuilder.CreateSphere('pile', { diameter: 0.8, segments: 10 }, scene);
-        heap.scaling.y = 0.45; heap.position.set(ctrl.x, ctrl.y, ctrl.z); heap.material = M().dirtHeap;
-        piles.push({ mesh: heap, items, x: ctrl.x, y: ctrl.y, z: ctrl.z });
-      }
-      ui.toast(t(Object.keys(items).length || heldThen ? 'died' : 'diedEmpty'), 'bad'); spawn();
+      ui.toast(t(lost ? 'died' : 'diedEmpty'), 'bad'); spawn();
     }
     // footsteps
     const hs = Math.hypot(ctrl.vx, ctrl.vz);
@@ -1215,6 +1214,7 @@ async function buildGame(state) {
           if (game.tool().power) sfx.drill(); else sfx.dig(res.mat); if (game.tool().stamina > 0) regenDelay = res.tired ? game.digCooldown + 0.3 : 0.8; // (electric tools do not tire you: you even recover while they work)
           if (tool.sucks) heapViews.suck(res.mat, aim, () => vm.tip() || [ctrl.x + Math.sin(camera.yaw) * 0.7, ctrl.y + 0.8, ctrl.z + Math.cos(camera.yaw) * 0.7], tool.id === 'sauger' ? 5 : 9, tool.id === 'sauger' ? 1 : 1.5);
           if (aim.heap) heapViews.bite(aim.heap.id, aim.x, aim.z, res.kg, tool.sucks ? 0 : vmDigDur * 0.3, aim.y, !tool.sucks);
+          if (res.find) { sfx.click(); if (s.stats.lay <= 3) ui.toast(tn({ de: `Da liegt etwas: ${tn(FUNDE[res.find.k].name)}. Mit {k:interact} hebst du es auf.`, en: `Something is lying there: ${tn(FUNDE[res.find.k].name)}. {k:interact} picks it up.` }), 'good', 6000); }
           if (res.spoil) heapViews.toss(res.mat, aim, res.spoil, tool.power ? 3 : 5);
           checkGround();
         } else { windGo = false; windStop = true; if (res.reason !== 'cooldown') game.digCooldown = 0.6; } // (nothing to be had, e.g. the bucket is full: the pick goes down again)
@@ -1224,7 +1224,7 @@ async function buildGame(state) {
       ui.target(playing && input.mouseDown && aim && !aim.inReach && aim.dist < 8 && !builder.active ? (isDe() ? 'Zu weit weg – geh näher heran' : 'Too far away – step closer') : '', null); // (0.5.288: said nothing at all before)
     }
     terrain.update(performance.now() - carveT < 4000 && performance.now() - digT > 600 ? 2 : 6); // (an excavator at work: fewer pieces per frame, so nothing stutters)
-    if (terrain.shown) { terrain.shown = false; if (strike) shadowTurns.again(1); strike = strike && terrain.dirty.size > 0; } // (0.5.324: otherwise the old ground darkens the fresh hole for one picture)
+    if (terrain.shown) { terrain.shown = false; fundViews.moved(); if (strike) shadowTurns.again(1); strike = strike && terrain.dirty.size > 0; } // (0.5.324: otherwise the old ground darkens the fresh hole for one picture)
 
     // --- interaction ---
     let near = null;
@@ -1268,8 +1268,6 @@ async function buildGame(state) {
       ui.wareCard({ name: inf.name, eff: inf.eff, status, cls });
     } else if (wand && (wandDo.uid !== undefined || wand.id)) { const c = wand.uid ? s.conts.find((q) => q.uid === wand.uid) : null, kg = c ? game.loadOf(c.load) : 0; ui.wareCard({ name: c ? tn(CONTAINERS.find((q) => q.id === c.id).name) : toolName(wand.id), eff: t('wallName') + (kg > 0.05 ? ` · ${fmtKg(kg)}` : ''), status: wandDo.no === 'twin' ? t('fail_twin').split('.')[0] : wandDo.no ? t('fail_swapHand').split('.')[0] : '', cls: wandDo.no ? 'bad' : '' }); }
     else ui.wareCard(null);
-    let nearPile = null;
-    for (const p of piles) if (Math.hypot(ctrl.x - p.x, ctrl.y - p.y, ctrl.z - p.z) < PICK_REACH.cont) nearPile = p;
     const nearCont = contViews.nearest(ctrl.x, ctrl.y, ctrl.z, PICK_REACH.cont);
     const contName = (c) => tn(CONTAINERS.find((x) => x.id === c.id).name);
     const pr = [];
@@ -1457,20 +1455,20 @@ async function buildGame(state) {
       const i = builder.nearPlaced(['ofen1', 'ofen2', 'ofen3'], ctrl.x, ctrl.y, ctrl.z, 2.6);
       if (i >= 0) {
         const h = game.held(), src = h ? h.load : s.carry, L = s.placed[i].load || {}; let bars = 0; const ore = game.carriedAll((m) => !!SMELT[m]); for (const m in L) if (BARS.has(m)) bars += L[m];
-        const free = (h ? game.capOf(h) : game.handsCap()) - game.loadOf(src);
+        const free = game.roomIn(h);
         if (ore > 0.001) { pr.push([K('interact'), `${t('oreIn')} (${fmtKg(ore)})`]); dumpI = i; }
-        if (bars > 0.001 && free > 0.001) { pr.push([K('action2'), `${t('barsOut')} (${fmtKg(Math.min(bars, free))})`]); barsI = i; }
+        if (bars > 0.001 && free > 0.001) { pr.push([K('action2'), `${t('barsOut')} (${fmtKg(Math.min(bars, free))})`]); barsI = i; } else if (bars > 0.001 && !h) pr.push(['ℹ', t('fail_needCont')]);
       }
     }
     // metal bars in order on a pallet: E stacks what you carry (on the one next to you, otherwise on a new one in front of you), Q takes some (0.5.292)
     let palAct = null, palTake = null;
-    if (dumpI === -1 && barsI < 0 && logiI < 0 && !lockE && !callLift && !onLift && !ez && !railV && genI < 0 && tbmI < 0 && sradI < 0 && !nearPile && !near && !look && !wand && !builder.active && ctrl.grounded !== false) {
+    if (dumpI === -1 && barsI < 0 && logiI < 0 && !lockE && !callLift && !onLift && !ez && !railV && genI < 0 && tbmI < 0 && sradI < 0 && !near && !look && !wand && !builder.active && ctrl.grounded !== false) {
       const h = game.held(), src = h ? h.load : s.carry, bars = loadSum(barsIn(src)), fx = Math.sin(camera.yaw), fz = Math.cos(camera.yaw), barrow = game.holdingBarrow(), P = palletNear(s, ctrl.x + fx * (barrow ? 1.2 : 0.7), ctrl.y, ctrl.z + fz * (barrow ? 1.2 : 0.7), barrow ? 1.6 : 1.3);
-      const free = (h ? game.capOf(h) : game.handsCap()) - game.loadOf(src);
+      const free = game.roomIn(h);
       if (P) {
         const kg = loadSum(P.load); pr.push(['ℹ', `${t('pallet')}: ${Object.keys(P.load).map((m) => `${tn(MATERIALS[m].name)} ${fmtKg(P.load[m])}`).join(' · ')} (${fmtKg(kg)} / ${fmtKg(PAL.cap)})`]);
         if (bars > 0.02 && kg < PAL.cap - 0.01) { pr.push([K('interact'), `${t('palStack')} (${fmtKg(Math.min(bars, PAL.cap - kg))})`]); palAct = { id: P.id }; }
-        if (free > 0.001) { pr.push([K('action2'), `${t('barsOut')} (${fmtKg(Math.min(kg, free))})`]); palTake = P; }
+        if (free > 0.001) { pr.push([K('action2'), `${t('barsOut')} (${fmtKg(Math.min(kg, free))})`]); palTake = P; } else if (!h) pr.push(['ℹ', t('fail_needCont')]);
       } else if (bars > 0.02 && !nearCont) {
         const d = barrow ? 2.5 : 1.6, x = ctrl.x + fx * d, z = ctrl.z + fz * d, y = palletSpot(s, game.world, x, ctrl.y, z, (a, b, c) => ctrl.blockedBody(a, b + 0.1, c) || !!zoneAt(a, c, 0.7));
         if (y !== null) { pr.push([K('interact'), `${t('palNew')} (${fmtKg(Math.min(bars, PAL.cap))})`]); palAct = { x, y, z, yaw: camera.yaw }; }
@@ -1479,15 +1477,18 @@ async function buildGame(state) {
     // a container standing next to you: E pours what you carry into it, Q takes out of it
     let pourC = null, takeC = null;
     // loose stones where you look (0.5.316)
-    let stoneAct = null;
-    if (playing && !builder.active && aim && !aim.heap && aim.dist < 3.2 && !near && !nearPile && !railV && !onLift && !ez) {
+    let stoneAct = null, findAct = null;
+    if (playing && !builder.active && aim && !aim.heap && aim.dist < 3.2 && !near && !railV && !onLift && !ez) {
       const L = stonesAt(s, aim.x, aim.y, aim.z);
       if (L.length) { const got = spread(L, game.stoneStores(ctrl.x, ctrl.y, ctrl.z)).flatMap((q) => q.got), kg = got.reduce((a, q) => a + q.kg, 0), n1 = (v) => v.toLocaleString(isDe() ? 'de-DE' : 'en-US', { maximumFractionDigits: 2 });
-        if (got.length) { stoneAct = { x: aim.x, y: aim.y, z: aim.z }; pr.push([K('interact'), `${t('stonesTake')} (${got.length > 1 ? got.length + (isDe() ? ' Stück, ' : ' pieces, ') : ''}${n1(kg)} kg)`]); } else pr.push(['ℹ', t('stonesFull')]); }
+        if (got.length) { stoneAct = { x: aim.x, y: aim.y, z: aim.z }; pr.push([K('interact'), `${t('stonesTake')} (${got.length > 1 ? got.length + (isDe() ? ' Stück, ' : ' pieces, ') : ''}${n1(kg)} kg)`]); } else pr.push(['ℹ', t(game.stoneStores(ctrl.x, ctrl.y, ctrl.z).length ? 'stonesFull' : 'stonesNeed')]); }
+      // things you dug up lie there too: the same key takes them
+      const F = near3(s.finds, aim.x, aim.y, aim.z, FUND.reach);
+      if (F.length) { const { got } = findsFor(F, game.handSlots() - s.hands.length), de = isDe(), worth = got.reduce((a, q) => a + FUNDE[q.k].v, 0); if (got.length) { findAct = { x: aim.x, y: aim.y, z: aim.z }; pr.push([K('interact'), `${de ? 'Aufheben' : 'Pick up'}: ${fundText(got.map((q) => q.k))} (${eur(worth)})`]); } else pr.push(['ℹ', `${fundText(F.map((q) => q.k))}: ${t('fail_handsFull')}`]); }
     }
-    if (nearCont && !wand && !stoneAct && !palAct && !palTake && dumpI < 0 && barsI < 0 && logiI < 0 && !railV && !onLift && !ez && !callLift && genI < 0 && tbmI < 0 && sradI < 0 && !nearPile && !near && !builder.active) {
+    if (nearCont && !wand && !stoneAct && !findAct && !palAct && !palTake && dumpI < 0 && barsI < 0 && logiI < 0 && !railV && !onLift && !ez && !callLift && genI < 0 && tbmI < 0 && sradI < 0 && !near && !builder.active) {
       const h = game.held(), mine = game.loadOf(h ? h.load : s.carry), inIt = game.loadOf(nearCont.load);
-      const free = game.capOf(nearCont) - inIt, myFree = (h ? game.capOf(h) : game.handsCap()) - mine;
+      const free = game.capOf(nearCont) - inIt, myFree = game.roomIn(h);
       if (mine > 0.001 && free > 0.001) { pourC = nearCont; pr.push([K('interact'), `${t('pourInto')}: ${contName(nearCont)} (${fmtKg(Math.min(mine, free))})`]); }
       if (inIt > 0.001 && myFree > 0.001) { takeC = nearCont; pr.push([K('action2'), `${t('pourFrom')}: ${contName(nearCont)} (${fmtKg(Math.min(inIt, myFree))})`]); }
     }
@@ -1504,11 +1505,10 @@ async function buildGame(state) {
     if (callLift) pr.push([K('interact'), `${t('liftCall')} (${Math.round(-callLift.o.lift.y)} m)`]);
     const sortI = logiI >= 0 && (/^sortierer/.test(s.placed[logiI].t) || s.placed[logiI].t === 'teiler' || s.placed[logiI].t === 'bagger') ? logiI : -1;
     if (onLift || ez || callLift || genI >= 0 || tbmI >= 0 || railAct || sortI >= 0 || sradI >= 0 || ridePrio || dumpI !== -1 || barsI >= 0 || gateI >= 0 || pourC || takeC || palAct || palTake) { /* lift / generator / TBM / railway prompts only */ }
-    else if (nearPile) pr.push([K('interact'), settings.lang === 'en' ? 'Pick up load' : 'Ladung aufsammeln']);
     else if (wand && !wandDo.no) { const A = wandDo, nm = (id) => toolName(id); pr.push([K('interact'), A.do === 'take' ? `${nm(A.id)} ${t('wallTake')}` : A.do === 'swap' ? `${nm(A.id)} ${t('wallSwap')} ${nm(A.old)}` : A.do === 'hang' ? `${nm(A.id)} ${t('wallHang')}` : A.do === 'takeBucket' ? `${contName(s.conts.find((q) => q.uid === A.uid))} ${game.held() && s.slots.every(Boolean) ? `${t('wallSwapB')} ${contName(game.held())}` : t('wallTake')}` : `${contName(game.held())} ${t('wallShelve')}`]); }
     else if (look && look.card) pr.push([K('interact'), `${look.inf.name}: ${settings.lang === 'en' ? 'all values and buying' : 'Steckbrief und Kauf'}`]);
     else if (look && look.can) pr.push([K('interact'), `${look.inf.name} ${settings.lang === 'en' ? 'buy' : 'kaufen'}`]);
-    else if (near && near.id === 'buyer') { const o = scaleOffer(game, scaleNear()); pr.push(o.kg > 0.001 ? [K('interact'), `${t('sellAll')} (${fmtKg(o.kg)} → ${eur(o.eur)})`] : ['ℹ', t('scaleEmpty')]); }
+    else if (near && near.id === 'buyer') { const o = scaleOffer(game, scaleNear()); pr.push(o.eur > 0 ? [K('interact'), `${t('sellAll')} (${o.kg > 0.001 ? fmtKg(o.kg) + (s.hands.length ? ' + ' : '') : ''}${s.hands.length ? `${s.hands.length} ${isDe() ? (s.hands.length > 1 ? 'Fundstücke' : 'Fundstück') : s.hands.length > 1 ? 'finds' : 'find'}` : ''} → ${eur(o.eur)})`] : ['ℹ', t('scaleEmpty')]); }
     else if (near) pr.push([near.id === 'bank' && !canRest(s.minute) ? 'ℹ' : K('interact'), near.id === 'shop' ? t('shopPc') : near.id === 'bank' ? (canRest(s.minute) ? (isDe() ? 'Bis 6 Uhr ausruhen' : 'Rest until 6 o’clock') : (isDe() ? 'Ausruhen geht von 22 bis 6 Uhr' : 'You can rest from 22 to 6 o’clock')) : near.id === 'zeiten' ? (isDe() ? 'Bestzeiten ansehen' : 'Look at the best times') : t('houseAction')]);
     const heldNow = game.held();
     if (!near && atShutDoor()) pr.push(['ℹ', t('closedNow')]);
@@ -1592,7 +1592,9 @@ async function buildGame(state) {
     const pourAct = playing && pourC && input.hitAction('interact') ? { uid: pourC.uid } : playing && takeC && input.hitAction('action2') ? { uid: takeC.uid, take: true } : null;
     if (playing && barsI >= 0 && input.hitAction('action2')) { const r = game.dispatch({ type: 'takeBars', index: barsI }); if (r.ok) { ui.toast(`${t('barsOut')}: ${fmtKg(r.kg)}`, 'good'); sfx.click(); } else sfx.error(); }
     if (playing && palTake && input.hitAction('action2')) { const r = game.dispatch({ type: 'unstackBars', id: palTake.id }); if (r.ok) { ui.toast(`${t('barsOut')}: ${fmtKg(r.kg)}`, 'good'); sfx.click(); } else sfx.error(); }
-    if (playing && stoneAct && input.hitAction('interact')) { const r = game.dispatch({ type: 'pickStones', ...stoneAct, px: ctrl.x, py: ctrl.y, pz: ctrl.z }); if (r.ok) { sfx.dig('feldstein'); } else { ui.toast(t('fail_' + r.reason) || '', 'bad'); sfx.error(); } }
+    const takeE = playing && (stoneAct || findAct) && input.hitAction('interact');
+    if (takeE && findAct) { const r = game.dispatch({ type: 'pickFinds', ...findAct }); if (r.ok) { wantTip('funde'); if (r.coins.length) { ui.toast(`${fundText(r.coins)} · +${eur(r.money)}`, 'good'); sfx.coins(); } if (r.things.length) { ui.toast(`${t('inHands')}: ${fundText(r.things)} (${s.hands.length}/${game.handSlots()})`, 'good'); sfx.click(); } } else { ui.toast(t('fail_' + r.reason) || '', 'bad'); sfx.error(); } }
+    if (takeE && stoneAct) { const r = game.dispatch({ type: 'pickStones', ...stoneAct, px: ctrl.x, py: ctrl.y, pz: ctrl.z }); if (r.ok) { sfx.dig('feldstein'); } else { ui.toast(t('fail_' + r.reason) || '', 'bad'); sfx.error(); } }
     else if (pourAct && !karre.busy) { const sn = pourAct.take ? null : snapB(), to = s.conts.find((c) => c.uid === pourAct.uid), r = game.dispatch({ type: 'pourCont', ...pourAct }); if (r.ok) { ui.toast(`${t('poured')}: ${fmtKg(r.kg)}`, 'good'); pourB(sn, to, false, r.kg); } else sfx.error(); }
     else if (playing && palAct && input.hitAction('interact')) { const r = game.dispatch({ type: 'stackBars', ...palAct }); if (r.ok) { ui.toast(`${t('palDone')}: ${fmtKg(r.kg)}`, 'good'); sfx.click(); } else { ui.toast(t('fail_' + r.reason) || '', 'bad'); sfx.error(); } }
     else if (playing && railAct && input.hitAction('interact')) {
@@ -1614,8 +1616,7 @@ async function buildGame(state) {
       sfx.click();
     } else if (playing && look && look.card && input.mouseHit) { ui.openWare(game, act, look, relockAfterClose); input.unlock(); sfx.click(); // (a click on a good does the same as E)
     } else if (playing && input.hitAction('interact')) {
-      if (nearPile) { game.dispatch({ type: 'pickup', items: nearPile.items }); nearPile.mesh.dispose(); piles.splice(piles.indexOf(nearPile), 1); ui.toast(t('pickup'), 'good'); }
-      else if (wand) {
+      if (wand) {
         const A = wandDo, r = A.no ? { reason: A.no } : A.do === 'hang' ? game.dispatch({ type: 'storeTool', id: A.id, hook: A.hook }) : A.do === 'takeBucket' ? game.dispatch({ type: 'takeCont', wall: true, uid: A.uid, drop: frontSpot(0.6) }) : A.do === 'shelve' ? game.dispatch({ type: 'dropCont', shelf: A.shelf, ...frontSpot(0.5) }) : game.dispatch({ type: 'packTool', id: A.id, i: A.i, hook: A.hook });
         if (r.ok) sfx.click(); else slotFail(r);
       }
@@ -1637,10 +1638,10 @@ async function buildGame(state) {
     if (heldC) { const q = karre.shown(heldC, game.loadOf(heldC.load) / game.capOf(heldC)); updateBucket(rig, q.f, loadMat(q.load), q.load); }
     { const bh = heldC && game.isBarrow(heldC) ? heldC : null; karre.before(dt, rig, bh, bh && rig.bucket ? rig.bucket.dims : null); if ((pourDustT -= dt) <= 0) pourDust.emitRate = 0; }
     contViews.update(dt, ctrl); toolViews.update(dt); wandViews.update(ctrl.x, ctrl.z);
-    heapViews.update(dt, ctrl.x, ctrl.z); stoneViews.update(dt, ctrl.x, ctrl.z);
+    heapViews.update(dt, ctrl.x, ctrl.z); stoneViews.update(dt, ctrl.x, ctrl.z); fundViews.update(dt, ctrl.x, ctrl.z);
     // HUD shows where the next shovel load goes
     const tg = game.digTarget(ctrl.x, ctrl.y, ctrl.z);
-    const tgLoad = tg.blocked ? heldC.load : tg.load, tgCap = tg.blocked ? game.capOf(heldC) : tg.cap;
+    const tgLoad = tg.blocked ? heldC.load : tg.load, tgCap = tg.blocked ? game.capOf(heldC) : tg.ground ? 0 : tg.cap;
     const cont = { name: tg.blocked ? CONTAINERS.find((x) => x.id === heldC.id).name : tg.name };
     const carried = game.loadOf(tgLoad);
     animate(rig, { dt, speed: hs, sprint, grounded: ctrl.grounded, vy: ctrl.vy, pitch: camera.pitch, time, low: aim ? aim.y < ctrl.y + 0.9 : true, hands: s.tool === 'haende', climbing: !!climb, crouch: ctrl.crouch, push: !!pushCart });
@@ -1707,7 +1708,7 @@ async function buildGame(state) {
     if (hudT <= 0) {
       hudT = 0.1;
       { const off = logi.motors.lines.filter((l) => l.why === 'noPower' && l.kw > 0).length; ui.stopLines([...stopWatch.active(state.placed).map(stopText), ...(off ? [`⚠ ${off > 1 ? off + ' × ' : ''}${t('beltStopped')}`] : [])]); }
-      ui.updateHUD({ digKg: game.digKg(tool) * (tool.sucks ? LOOSE.scoopKg : 1), name: s.name, money: s.money, minute: s.minute, day: s.day, depth, region: tn(regionAt(depth).name) + (lastHz && lastHz.inWater > 0 ? ` · ${t('water')}` : '') + (lastHz && lastHz.gasZone ? ` · ${t('air')} ${Math.round(lastHz.air * 100)} %` : '') + (lastHz && lastHz.hotZone ? ` · ${Math.round(lastHz.temp)} °C` : ''), tool, container: cont, carried, capacity: tgCap, stamina: s.stamina, maxStamina: game.maxStamina(), health: s.health, slots: s.slots.map((_, i) => slotView(s, i)), maxDepth: s.stats.maxDepth || 0 });
+      ui.updateHUD({ digKg: game.digKg(tool) * (tool.sucks ? LOOSE.scoopKg : 1), name: s.name, money: s.money, minute: s.minute, day: s.day, depth, region: tn(regionAt(depth).name) + (lastHz && lastHz.inWater > 0 ? ` · ${t('water')}` : '') + (lastHz && lastHz.gasZone ? ` · ${t('air')} ${Math.round(lastHz.air * 100)} %` : '') + (lastHz && lastHz.hotZone ? ` · ${Math.round(lastHz.temp)} °C` : ''), tool, container: cont, carried, capacity: tgCap, ground: !!tg.ground, hands: s.hands, handSlots: game.handSlots(), stamina: s.stamina, maxStamina: game.maxStamina(), health: s.health, slots: s.slots.map((_, i) => slotView(s, i)), maxDepth: s.stats.maxDepth || 0 });
       { if (state.skillNew) { delete state.skillNew; ui.toast(t('skillNew'), 'good', 12000); }
         const N = s.night && s.night.done < s.night.kg ? [{ night: true, head: `🌙 ${t('nightJob')} · ${t('until6')}`, text: nightText(s.night), prog: goalProg([s.night.done, s.night.kg, 'kg']) }] : [];
         const L = settings.tutorial ? boxRows() : []; if (L.length) L.push({ foot: true, text: `${t('taskHow')} (${input.key('inventory')})` }); ui.tutorial(!settings.tutorial ? (N.length ? N : null) : N.concat(state.goalClaim.length ? [{ gift: true, head: `✓ ${state.goalClaim.length} ${t(state.goalClaim.length > 1 ? 'giftsWait' : 'giftWaits')} (${input.key('inventory')})`, text: '' }] : [], L.length ? L : [{ head: '', text: t(game.openTasks().length ? 'pinHint' : 'goalsAllDone') }]));

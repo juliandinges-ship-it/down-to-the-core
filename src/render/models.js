@@ -1,4 +1,5 @@
 // Procedural props: hand tools and buckets (placeholders until real models are imported).
+import { buildTin } from './starteimer.js';
 import { gripTilt, tilted } from '../game/kippen.js';
 import { barFill, bucketBars, tubBars } from './barren.js';
 import { ladderDims } from '../game/leiter.js';
@@ -61,6 +62,7 @@ export function buildBucket(scene, large = false) {
 
 // what you carry in your left hand or put down: a bucket, or a sack of coal (0.5.320: lies on the ground, hangs from your hand)
 export function buildCarry(scene, id, held = false) {
+  if (id === 'eimer_start') return buildTin(scene);
   if (id !== 'kohlesack') return buildBucket(scene, id === 'eimer_gross');
   const root = new BABYLON.TransformNode('bucket', scene), holder = new BABYLON.TransformNode('sackHolder', scene); holder.parent = root;
   if (hasModel('deko_sack')) place('deko_sack', scene, { parent: holder });

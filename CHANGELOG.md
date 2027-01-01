@@ -27,6 +27,13 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.365 – Blechdose zum Start, Funde im Boden
+- **Alte Blechdose:** Du beginnst mit einer Dose für 1,5 kg in der Hand. Sie lässt sich ablegen und wieder aufnehmen, aber weder kaufen noch verkaufen, und es gibt keinen Ersatz. Spielstände ohne Eimer bekommen sie dazu. Die Aufgabe „Eimer kaufen“ zählt sie nicht
+- **Kein Handvolumen mehr:** Die Hände halten keine Erde, keine Steine und keine Barren. Ohne Behälter fällt das Ausgegrabene auf einen Haufen neben dich
+- **Funde im Boden:** Münzen, Pfandflaschen, Dosen, Schlüssel, altes Werkzeug, Hufeisen und Silbermünzen bleiben beim Graben von Hand in Erde und Lehm liegen. E hebt sie auf. Münzen zählen sofort als Geld, alles andere kommt in die Hände (4 Plätze, mit „Tragen“ bis 9) und wird an der Waage zum festen Stückpreis verkauft
+- **Fundchance:** im ersten Meter 5 % je Schlag mit den Händen bis 14 % mit dem Spaten, bis 5 m abnehmend. Mehr Abtrag je Schlag und der Skill „Fundglück“ erhöhen sie. Steht im Steckbrief der Grabwerkzeuge. Die erste Münze ist sicher
+- Anzeige der Hände unten im Bild und im Inventar, neuer Eintrag im Handbuch. Zwei Sätze von Hanne sprechen jetzt von der Blechdose
+
 ### 0.5.364 – Hanne ruft an
 - **Neuer Start:** Kurz nach „Neues Spiel“ klingelt das Tablet. Tab nimmt ab: Hanne vom Minenbedarf ist dran. Du antwortest mit 1 bis 3, den Pfeiltasten oder der Maus, das Gespräch verläuft je nach Antwort anders
 - **Startgeschenk zur Wahl:** kleiner Eimer, Kinderschaufel oder ein Skillpunkt, einmal pro Spiel. Eimer und Schaufel erledigen die passende Start-Aufgabe gleich mit

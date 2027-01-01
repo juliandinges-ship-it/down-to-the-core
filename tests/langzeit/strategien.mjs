@@ -18,6 +18,7 @@ import { Game, newState, DAY_MINUTES, REAL_SECONDS_PER_DAY } from '../../src/gam
 import { Logistics, ports, loadSum } from '../../src/game/logistics.js';
 import { carve } from '../../src/game/srad.js';
 import { PLACEABLES, TOOLS, SKILLS, GEAR, CONTAINERS, MATERIALS, TOOL_UP, toolUpPrice, toolScoops } from '../../src/data/catalog.js';
+import { FUNDE } from '../../src/data/funde.js';
 import { writeFileSync } from 'fs';
 
 const E = process.env;
@@ -113,6 +114,7 @@ function buildPumpFan() { if (built.pump) return; mast(8, -12); if (put('pumpe',
 const bot = { x: 16, z: 10, mode: 'shaft', depth: 0, dir: [1, 0], top: Y0, hits: 0, noDig: 0, tripUntil: 0, regenDelay: 0 };
 const newShaft = () => { const Pp = LAYOUT.property; bot.x = 3 + rnd() * Math.max(2, Pp.x1 - 6); bot.z = -6 + rnd() * Math.max(4, Pp.z1 + 4); bot.mode = 'shaft'; bot.depth = 0; bot.top = grid.heightAt(bot.x, bot.z); bot.noDig = 0; bot.hits = 0; };
 newShaft();
+const finds = { n: 0, eur: 0 };
 let hand = { hits: 0, kg: 0, trips: 0, tripKg: 0 }, digFail = {};
 const TRIP_S = 45;
 // Behälter wie ein Spieler: Eimer in der Hand; Schubkarre neben die Grube stellen (steht nicht in der Hand, sonst geht Graben nicht);
@@ -122,6 +124,7 @@ function layoutConts() {
   const st = game.s, cs = sortedConts(); if (!cs.length) return;
   if (built.hopper) { for (const c of cs) { if (st.held === c.uid) D({ type: 'dropCont', x: 40, y: Y0, z: 40 }); Object.assign(c, { where: 'world', x: 40, y: Y0, z: 40 }); } return; }
   const best = cs[0];
+  if (best.where === 'belt') { const h = game.held(); if (h) h.where = 'belt'; best.where = 'hand'; st.held = best.uid; }   // (neu gekauft, während die volle Dose in der Hand war)
   if (game.isBarrow(best)) {
     for (const c of cs) { if (st.held === c.uid) D({ type: 'dropCont', x: bot.x + 0.6, y: bot.top, z: bot.z }); if (c === best) Object.assign(c, { where: 'world', x: bot.x + 0.6, y: bot.top, z: bot.z }); else Object.assign(c, { where: 'world', x: 40, y: Y0, z: 40 }); }
   } else if (st.held !== best.uid) { for (const c of cs) if (c !== best) Object.assign(c, { where: 'world', x: 40, y: Y0, z: 40 }); if (st.held) D({ type: 'dropCont', x: 40, y: Y0, z: 40 }); D({ type: 'takeCont', uid: best.uid, drop: { x: 40, y: Y0, z: 40 } }); }
@@ -164,6 +167,7 @@ function handDig(dt) {
   // --- sonst graben bzw. lösen mit dem besten Werkzeug, das dieses Material schafft ---
   if (equipBest(bestFor((t) => t.hard >= need))) return;
   const r = game.dispatch({ type: 'dig', x, y, z, ...(h ? { px, py, pz } : {}) });
+  if (r.ok && r.find && E.FUNDE !== '0') { const q = game.dispatch({ type: 'pickFinds', x: r.find.x, y: r.find.y, z: r.find.z }); if (q.ok) { bot.tripUntil = tSim + 1.2; finds.n += q.coins.length + q.things.length; finds.eur += [...q.coins, ...q.things].reduce((u, k) => u + FUNDE[k].v, 0); } }   // (bending down for a find takes a moment)
   if (r.ok) { hand.hits++; hand.kg += r.kg; if (r.loose) { hand.looseHits++; hand.looseKg += r.kg; } bot.noDig = 0; if (game.tool().stamina > 0) bot.regenDelay = 0.8; if (bot.mode === 'shaft') bot.depth += 1.1; else bot.hits++; return; }
   digFail[r.reason] = (digFail[r.reason] || 0) + 1;
   if (r.reason === 'full') { if (!h) { const q = D({ type: 'sell', near: game.s.conts.map((c) => c.uid) }); if (q.ok) { hand.trips++; hand.tripKg += q.kg; bot.tripUntil = tSim + TRIP_S; } } return; }
@@ -186,7 +190,7 @@ function shop(dt, allowMachines) {
   learn();
   for (const g of GEAR) if (!st.gear.includes(g.id) && ['taschenlampe', 'grund1', 'grund2', 'grund3', 'band2', 'band3'].includes(g.id) && !(g.requires && !st.gear.includes(g.requires))) cand.push([g.price, { type: 'buyGear', id: g.id }, 'Ausrüstung ' + g.id]);
   for (const t of TOOLS) if (st.tools.includes(t.id) && t.id === st.tool && game.toolLvl(t.id) < TOOL_UP.max) cand.push([toolUpPrice(t, game.toolLvl(t.id)), { type: 'buyToolUp', id: t.id }, 'Werkzeug-Upgrade ' + t.id]);
-  for (const c of CONTAINERS) if (c.price > 0 && (c.id !== 'eimer_klein' || !sortedConts().length) && !st.containers.includes(c.id) && (!sortedConts().length || c.cap > game.capOf(sortedConts()[0])) && !built.hopper) cand.push([c.price, { type: 'buyContainer', id: c.id }, 'Behälter ' + c.id]);
+  for (const c of CONTAINERS) if (c.price > 0 && (c.id !== 'eimer_klein' || !sortedConts().some((q) => q.id !== 'eimer_start')) && !st.containers.includes(c.id) && (!sortedConts().length || c.cap > game.capOf(sortedConts()[0])) && !built.hopper) cand.push([c.price, { type: 'buyContainer', id: c.id }, 'Behälter ' + c.id]);
   if (E.SAUGER) for (const id of ['sauger', 'sauger_industrie']) { const t = TOOLS.find((q) => q.id === id); if (!st.tools.includes(id) && built.hopper && built.gen1 && st.money >= t.price * 1.3 && (id === 'sauger' || st.tools.includes('sauger'))) { const r = D({ type: 'buyTool', id }); if (r.ok) { bought.push([+(tSim / 3600).toFixed(2), 'Werkzeug ' + id, t.price]); mark('Werkzeug ' + id); } } }
   cand.sort((a, b) => a[0] - b[0]);
   for (const [price, cmd, name] of cand) {
@@ -299,7 +303,7 @@ const wall = (now() - wall0) / 1000, st = game.s;
 log(`\nLauf beendet: ${wall.toFixed(0)} s gerechnet (${(total / wall).toFixed(0)}× schneller als Echtzeit)\n`);
 check(issues.length === 0, 'keine kaputten Zahlen / kein negatives Geld' + (issues.length ? ': ' + [...new Set(issues)].slice(0, 4).join(' | ') : ''));
 const nan = []; bad(game.s, 's', nan); check(nan.length === 0, 'Spielstand am Ende ohne kaputte Zahlen');
-log('Meilensteine (Spielstunde):'); for (const [k, v] of Object.entries(ms).sort((a, b) => a[1] - b[1])) log(`  ${String(v).padStart(6)} h  ${k}`);
+log(`Funde aufgehoben: ${finds.n} Stück, ${finds.eur.toFixed(2)} €`); log('Meilensteine (Spielstunde):'); for (const [k, v] of Object.entries(ms).sort((a, b) => a[1] - b[1])) log(`  ${String(v).padStart(6)} h  ${k}`);
 if (bought.length) { log('Käufe:'); for (const b of bought) log(`  ${String(b[0]).padStart(6)} h  ${b[1]} (${b[2]} €)`); }
 log('\nMessreihe je Spielstunde:'); log('  h     Tag  Geld        +/h         verk.kg    Tiefe  Werkzeug         TBM        SR        Bagger                Teile Strom     Tank  µs/Tick');
 for (const r of rows) log(`  ${String(r.h).padEnd(5)} ${String(r.day).padEnd(4)} ${String(r.money).padEnd(11)} ${String(r.earnedPerH).padEnd(11)} ${String(r.soldKg).padEnd(10)} ${String(r.maxDepth).padEnd(6)} ${String(r.tool).padEnd(16)} ${String(r.tbm).padEnd(10)} ${String(r.srad).padEnd(9)} ${String(r.bagger).padEnd(21)} ${String(r.placed).padEnd(5)} ${String(r.grid).padEnd(9)} ${String(r.fuelAvg).padEnd(5)} ${r.usGame}`);

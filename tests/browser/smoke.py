@@ -25,7 +25,7 @@ async def main():
         # simulate opening the shop UI directly through keyboard would need pointer lock; check HUD text
         hud = await pg.evaluate("document.querySelector('.money').textContent + ' / ' + document.querySelector('.clock').textContent + ' / ' + document.querySelector('.tname').textContent")
         print('hud:', hud)
-        r = await pg.evaluate('''() => { const d=window.__dttc; d.state.money=50; d.state.carry={erde:0.8,lehm:0.3};
+        r = await pg.evaluate('''() => { const d=window.__dttc; d.state.money=50; d.game.held().load={erde:0.8,lehm:0.3};
           const K=(k)=>dispatchEvent(new KeyboardEvent('keydown',{code:k})), buyW=(kind,id)=>{ d.ui.openWare(d.game,d.act,{kind,id}); const n=document.querySelectorAll('.warefacts tbody tr').length; document.querySelector('.panel.ware .buy').click(); return n; };
           d.state.minute=720; const n1=buyW('tool','loeffel'); const t1=d.state.tool; const n2=buyW('container','eimer_klein');
           d.openShop(); document.querySelectorAll('.shoptabs button')[0].click(); document.querySelectorAll('.panel .scard .buy')[0].click(); d.ui.close(); d.act({type:'sell'}); const n3=0, m=d.state.money;

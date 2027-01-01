@@ -1,8 +1,8 @@
-import { check, done } from './_helpers.mjs';
+import { check, done, bareState as newState } from './_helpers.mjs';
 import { makeGenerator } from '../../src/world/generator.js';
 import { VoxelGrid } from '../../src/world/voxel.js';
 import { Builder } from '../../src/game/building.js';
-import { Game, newState } from '../../src/game/game.js';
+import { Game } from '../../src/game/game.js';
 // 0.5.88: built things never vanish by themselves – belts get a longer trestle, everything else refuses the dig
 const gen = makeGenerator(7), g = new VoxelGrid(gen);
 const s = newState(7); s.money = 0;

@@ -1,6 +1,6 @@
 // 0.5.280: Bohrmaschine erst ab 150 m, hält an jeder Schichtgrenze, bis der Ausbau aus Barren sitzt und Pumpen, Lüfter und Sohle passen
-import { check, done } from './_helpers.mjs';
-import { Game, newState, normalizeState, tbmUnlocked } from '../../src/game/game.js';
+import { check, done, bareState as newState } from './_helpers.mjs';
+import { Game, normalizeState, tbmUnlocked } from '../../src/game/game.js';
 import { STAGES, BAR_FROM, barsLeft, nextStage, stageNeeds } from '../../src/game/ausbau.js';
 import { MATERIALS, REGIONS } from '../../src/data/catalog.js';
 import { BARS } from '../../src/game/logistics.js';

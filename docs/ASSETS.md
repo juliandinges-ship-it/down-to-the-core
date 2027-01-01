@@ -21,3 +21,6 @@ Was danach noch fehlt (Maschinen, Fahrzeuge, Förderbänder), baue ich selbst od
 ## Klänge (0.5.176)
 - **assets/sound/<paket>/*.ogg** – sechs Kenney-Pakete (CC0), 501 Dateien, ca. 11 MB. `assets/sound/katalog.json` listet alle. Zum Anhören: `klangprobe.html` (Abschnitt „Bibliothek“). Noch nicht im Spiel verwendet; die Auswahl, was wo gespielt wird, kommt nach dem Anhören.
 - **assets/hands/** – Hand der Ich-Ansicht in zwei Haltungen (`hand.bin`, abgeleitet aus der Quaternius-Spielfigur, CC0) und selbst erzeugte Stoffe für Handschuh und Ärmel. Neu erzeugen: `cd tools/hand && python3 baue.py && python3 stoff.py`.
+
+## Funde und Blechdose (0.5.365)
+Eigene Modelle und Oberflächen, im Code erzeugt (`src/render/fundmodelle.js`, `src/render/starteimer.js`), keine fremden Dateien. Die Symbole `assets/icons/fund_*.webp` und `eimer_start.webp` sind Bilder dieser Modelle (`tests/echt/symbole_funde.py`).

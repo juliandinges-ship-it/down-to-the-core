@@ -1,6 +1,6 @@
 // 0.5.208: Große Lore – 2000 kg, nur von der Grubenlok bewegt, im Shop erst nach dem Kauf der Lok
-import { check, done } from './_helpers.mjs';
-import { Game, newState } from '../../src/game/game.js';
+import { check, done, bareState as newState } from './_helpers.mjs';
+import { Game } from '../../src/game/game.js';
 import { RAIL, Rails, placeFrom, openEnds, buildNet, capOfCart, gapOf, isVehicle } from '../../src/game/rails.js';
 import { capOf } from '../../src/game/logistics.js';
 import { PLACEABLES, BUILD_GROUPS, afterOk } from '../../src/data/catalog.js';

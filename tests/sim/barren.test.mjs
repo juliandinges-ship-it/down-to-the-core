@@ -1,6 +1,6 @@
 // 0.5.292: Metallbarren – lose im Haufen, geordnet auf Paletten; Paletten versorgen Bohrmaschine und Mechaniker
-import { check, done } from './_helpers.mjs';
-import { Game, newState, normalizeState } from '../../src/game/game.js';
+import { check, done, bareState as newState } from './_helpers.mjs';
+import { Game, normalizeState } from '../../src/game/game.js';
 import { Logistics } from '../../src/game/logistics.js';
 import { addHeap, heapNear, heapShape, heapSize, rayHeaps, compact, HEAP, PAL, BAR } from '../../src/game/haufen.js';
 import { palletNear, palletSpot, sideStock, palletsAt } from '../../src/game/palette.js';

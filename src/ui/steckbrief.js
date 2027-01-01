@@ -1,6 +1,7 @@
 // 0.5.290: the full profile of a good in the shop: every value, next to the one you have (pure data, drawn by UI.openWare)
 import { TOOLS, CONTAINERS, MATERIALS, LOOSE, toolScoops, TOOL_UP, resaleTool, resaleCont } from '../data/catalog.js';
 import { familyOf, countTool } from '../game/inventar.js';
+import { fundChance } from '../game/funde.js';
 import { tn, getLang } from './i18n.js';
 // host rock by hardness, to say what a tool can break
 const ROCK = ['erde', 'lehm', 'sand', 'kies', 'feldstein', 'sandstein', 'schiefer', 'kalkstein', 'erzgestein', 'quarzgestein', 'granit', 'basalt', 'mantelgestein', 'kernschlacke'];
@@ -23,6 +24,7 @@ export function wareFacts(s, w, eff = null) {
     add(a.sucks ? L('Saugt pro Minute', 'Takes up per minute') : L('Abbau pro Minute', 'Yield per minute'), (t) => perMinute(E(t)), (v) => nf(v, 0) + ' kg', a, b);
     if (!a.sucks) add(L('Schafft Härte bis', 'Breaks hardness up to'), (t) => t.hard, (v) => `${v} (${tn(MATERIALS[hardestFor(v)].name)})`, a, b);
     if (!a.sucks) { add(L('Tiefe pro Schlag', 'Depth per strike'), (t) => t.depth, (v) => nf(v * 100, 0) + ' cm', a, b); add(L('Breite des Lochs', 'Width of the hole'), (t) => t.radius * 2, (v) => nf(v * 100, 0) + ' cm', a, b); }
+    if (a.hard < 3 && !a.power && !a.sucks) add(L('Fundchance im ersten Meter', 'Chance of a find in the first metre'), (t) => (t.sucks ? 0 : fundChance(E(t).kg, 0, E(t).luck || 0)) * 100, (v) => L(`${nf(v)} % je Schlag`, `${nf(v)} % per strike`), a, b);
     add(L('Reichweite', 'Reach'), (t) => t.reach, (v) => nf(v) + ' m', a, b);
     add(L('Ausdauer pro Schlag', 'Stamina per strike'), (t) => t.stamina, (v) => (v ? nf(v, 0) : L('keine', 'none')), a, b, -1);
     add(L('Strom', 'Power'), (t) => (t.power ? t.kw || 5 : 0), (v) => (v ? `⚡ ${v} kW` : L('braucht keinen', 'needs none')), a, b, -1);

@@ -1,8 +1,8 @@
-import { check, done } from './_helpers.mjs';
+import { check, done, bareState as newState } from './_helpers.mjs';
 import { makeGenerator, LAYOUT } from '../../src/world/generator.js';
 import { VoxelGrid } from '../../src/world/voxel.js';
 import { Builder } from '../../src/game/building.js';
-import { Game, newState, normalizeState } from '../../src/game/game.js';
+import { Game, normalizeState } from '../../src/game/game.js';
 import { Logistics, ports, loadSum } from '../../src/game/logistics.js';
 import { GOALS, PLACEABLES } from '../../src/data/catalog.js';
 // 0.5.86: the Annahme (drop pit next to the buyer's scale) replaces the transfer station; no selling fee any more

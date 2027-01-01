@@ -1,8 +1,8 @@
-import { check, done } from './_helpers.mjs';
+import { check, done, bareState as newState } from './_helpers.mjs';
 import { makeGenerator } from '../../src/world/generator.js';
 import { VoxelGrid } from '../../src/world/voxel.js';
 import { Builder } from '../../src/game/building.js';
-import { Game, newState, normalizeState } from '../../src/game/game.js';
+import { Game, normalizeState } from '../../src/game/game.js';
 import { Logistics, ports } from '../../src/game/logistics.js';
 import { Rails, buildNet, openEnds, pieceLen, pointAt } from '../../src/game/rails.js';
 // free routes (0.5.82): any length, price per metre, every click builds on, curves by themselves, docking onto belts

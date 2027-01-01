@@ -1,6 +1,6 @@
 // 0.5.277: fünf Plätze, frei belegbar; Eimer in jeder Kombination; ablegen, aufheben, Werkzeugkiste; alte Spielstände
-import { check, done } from './_helpers.mjs';
-import { Game, newState, normalizeState, prestigeState } from '../../src/game/game.js';
+import { check, done, bareState as newState } from './_helpers.mjs';
+import { Game, normalizeState, prestigeState } from '../../src/game/game.js';
 import { TOOLS } from '../../src/data/catalog.js';
 import { slotView, wheelSlot, SLOTS } from '../../src/game/inventar.js';
 const world = { insideProperty: () => true, materialAt: () => 'erde', dig: () => true, depthAt: () => 1, floorY: () => 0, undermines: () => null };
@@ -41,5 +41,5 @@ const ids = (s) => s.slots.map((q, i) => (q ? slotView(s, i).id : '-')).join(' '
 { // alter Spielstand
   const o = newState(3); delete o.slots; delete o.chest; delete o.lying; o.tools = TOOLS.map((t) => t.id).filter((id) => id !== 'thermobohrer'); o.tool = 'presslufthammer'; o.conts = [{ uid: 1, id: 'eimer_gross', where: 'hand', load: { erde: 3 } }]; o.nextUid = 2; o.held = 1; normalizeState(o);
   check(ids(o) === 'eimer_gross spaten spitzhacke_plus bohrer_industrie sauger_industrie' && o.tool === 'bohrer_industrie', 'alter Spielstand: Eimer und bestes Werkzeug je Art dabei'); check(o.chest.length === 9 && o.tools.length === 14, 'der Rest wartet in der Kiste, nichts fehlt');
-  const p = newState(1); p.meta = { shards: 99, runs: 1, perks: { ausruestung: 3 }, best: {} }; p.stats.maxDepth = 1200; const n = prestigeState(p, { shards: 0, runs: 2, perks: { ausruestung: 3 }, best: {} }); check(ids(n).startsWith('spitzhacke spitzhacke_plus presslufthammer') && n.slots.length === SLOTS, 'Neustart-Bonus legt die Startwerkzeuge in die Plätze'); }
+  const p = newState(1); p.meta = { shards: 99, runs: 1, perks: { ausruestung: 3 }, best: {} }; p.stats.maxDepth = 1200; const n = prestigeState(p, { shards: 0, runs: 2, perks: { ausruestung: 3 }, best: {} }); check(ids(n).startsWith('eimer_start spitzhacke spitzhacke_plus presslufthammer') && n.slots.length === SLOTS, 'Neustart-Bonus legt die Startwerkzeuge in die Plätze'); }
 done();

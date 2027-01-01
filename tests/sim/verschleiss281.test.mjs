@@ -1,6 +1,6 @@
 // 0.5.281: Bohrkopf nutzt sich ab – eine Reparatur je Schicht, mit kleinem Risiko eine zweite; tiefer mehrere Metalle
-import { check, done } from './_helpers.mjs';
-import { Game, newState, normalizeState } from '../../src/game/game.js';
+import { check, done, bareState as newState } from './_helpers.mjs';
+import { Game, normalizeState } from '../../src/game/game.js';
 import { STAGES, FIX, WEAR, RISK, headLeft, fixBars, fixLeft, fixRisk, canFix } from '../../src/game/ausbau.js';
 import { BARS } from '../../src/game/logistics.js';
 import { makeStopWatch } from '../../src/game/meldung.js';

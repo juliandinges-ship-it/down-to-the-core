@@ -7,7 +7,9 @@ import { kranFoot, kranCap } from './kran.js';
 import { boreBlock, roomBlock, clearWay } from './stand.js';
 import { linkOk } from './netz.js';
 import { cableAt } from './kabel.js';
-import { STONES, stonesOf, dropStones, settleStones, stonesAt, spread } from './steine.js';
+import { STONES, stonesOf, dropStones, settleStones, stonesAt, spread, near as nearOf } from './steine.js';
+import { FUNDE, FUND } from '../data/funde.js';
+import { fundRoll, layFind, findsFor } from './funde.js';
 import { MATERIALS, TOOLS, CONTAINERS, SKILLS, GEAR, PLACEABLES, GOALS, START, WAYS, TASKS, FIRST, MAX_PINS, DAY_SETS, setCount, beltMetres, TOOL_UP, toolUpPrice, LOOSE, toolScoops, looseFactor } from '../data/catalog.js';
 import { LAYOUT } from '../world/generator.js';
 import { syncSlots, firstSlots, slotOfTool, slotOfCont, freeSlot, familyOf, isBucket, SLOTS } from './inventar.js';
@@ -60,7 +62,7 @@ export function newState(seed, name) {
     money: 0, day: 1, minute: 8 * 60,
     tools: ['haende'], tool: 'haende', containers: ['haende'], container: null, gear: [],
     items: { leiter: 0, baustrahler: 0 }, placed: [], site: 2, metres: 1, // belts and tracks are counted in metres
-    conts: [], held: null, nextUid: 1, toolUp: {},   // container instances: { uid, id, where: 'hand'|'belt'|'world', x,y,z,yaw, load }
+    conts: [{ uid: 1, id: 'eimer_start', where: 'hand', x: 0, y: null, z: 0, yaw: 0, load: {} }], held: 1, nextUid: 2, tin: 1, toolUp: {},   // container instances: { uid, id, where: 'hand'|'belt'|'world', x,y,z,yaw, load }
     skills: Object.fromEntries(SKILLS.map((k) => [k.id, 0])),
     carry: {}, stamina: 100, health: 100,
     digs: [], shafts: [], stats: { dugKg: 0, soldKg: 0, earned: 0, maxDepth: 0, beltPit: 0, beltKg: 0 },
@@ -68,8 +70,9 @@ export function newState(seed, name) {
     pos: null, yaw: 0, created: Date.now(),
     meta: { shards: 0, runs: 1, perks: {}, best: { depth: 0, earned: 0 }, ach: {}, finds: {}, wert: {} },   // survives a restart with bonus
     bays: {}, bayMats: [...BAY_START], orders: [], orderDay: 0, nextOrder: 1, known: {},   // known: building pieces ever owned
-    slots: Array(SLOTS).fill(null), chest: [], lying: [],   // the five places, the tool chest at the shop, tools lying about (0.5.277, see inventar.js)
-    heaps: [], nextHeap: 1, stones: [], nextStone: 0,   // heaps on the ground (what a removed piece carried), see haufen.js
+    slots: [{ c: 1 }, ...Array(SLOTS - 1).fill(null)], chest: [], lying: [],   // the five places, the tool chest at the shop, tools lying about (0.5.277, see inventar.js)
+    heaps: [], nextHeap: 1, stones: [], nextStone: 0, finds: [], nextFind: 0, hands: [],   // finds: lying about, hands: what you carry of them (kinds), see funde.js
+    // heaps on the ground (what a removed piece carried), see haufen.js
   };
 }
 
@@ -99,7 +102,7 @@ export function applyPerks(n) {
   const P = n.meta.perks || {};
   n.money += 1000 * (P.kapital || 0);
   const eq = P.ausruestung || 0;
-  if (eq >= 1) { n.tools.push('spitzhacke'); n.tool = 'spitzhacke'; n.containers.push('schubkarre'); }
+  if (eq >= 1) { n.tools.push('spitzhacke'); n.tool = 'spitzhacke'; n.containers.push('schubkarre'); n.conts.push({ uid: n.nextUid++, id: 'schubkarre', where: 'world', x: LAYOUT.spawn.x - 0.4, y: null, z: LAYOUT.spawn.z - 0.8, yaw: 0, load: {} }); }
   if (eq >= 2) { n.tools.push('spitzhacke_plus'); n.tool = 'spitzhacke_plus'; }
   if (eq >= 3) { n.tools.push('presslufthammer'); n.money += PLACEABLES.find((x) => x.id === 'generator').price; }
   if (P.grundstueck) n.gear.push('grund1');
@@ -139,6 +142,17 @@ export function payOutStock(s) {
   sacks.forEach((kg, i) => s.conts.push({ uid: s.nextUid++, id: COAL_SACK.id, where: 'world', x: LAYOUT.shopDoor.x - 3.2 - Math.floor(i / 4) * 0.8, y: null, z: LAYOUT.shopDoor.z + 1.6 - (i % 4) * 0.7, yaw: 0, load: { kohle: kg } }));
   if (n || sacks.length) { money = Math.round(money * 100) / 100; s.money = Math.round((s.money + money) * 100) / 100; s.stockOut = { money, sacks: sacks.length }; }
 }
+// saves from before the tin: whoever has no bucket or barrow yet gets one. What was in the bare hands goes into a container, what is left over onto a heap where you stand
+function firstTin(s) {
+  s.tin = 1; if (!s.conts.some((c) => c.id !== COAL_SACK.id)) {
+    const where = !s.held ? 'hand' : freeSlot(s) >= 0 ? 'belt' : 'world', c = { uid: s.nextUid++, id: 'eimer_start', where, x: LAYOUT.spawn.x - 0.6, y: null, z: LAYOUT.spawn.z - 0.8, yaw: 0, load: {} };
+    s.conts.push(c); if (where === 'hand') s.held = c.uid; syncSlots(s);
+  }
+  const L = s.carry || {}, sum = (q) => Object.values(q).reduce((a, b) => a + b, 0), cap = (c) => (CONTAINERS.find((x) => x.id === c.id) || {}).cap || 0;
+  for (const c of s.conts) if (c.where !== 'world' && c.id !== COAL_SACK.id) for (const m in L) { const a = r3(Math.min(L[m], cap(c) - sum(c.load))); if (a <= 0) continue; c.load[m] = r3((c.load[m] || 0) + a); L[m] = r3(L[m] - a); if (L[m] <= 0.001) delete L[m]; }
+  if (sum(L) > 0.001) { if (s.pos) addHeap(s, s.pos[0], s.pos[1], s.pos[2], { ...L }); else { const c = s.conts.find((q) => q.id !== COAL_SACK.id); for (const m in L) c.load[m] = r3((c.load[m] || 0) + L[m]); } }
+  s.carry = {};
+}
 export const tbmUnlocked = (s) => (s.stats.maxDepth || 0) >= UNLOCK_DEPTH - 0.5 || s.items.tbm > 0 || !!(s.known && s.known.tbm) || (s.shafts || []).length > 0 || s.placed.some((p) => p.t === 'tbm');
 export function normalizeState(s) {
   const goalsOld = (s.goalVer || 0) < 12 || s.goal === undefined;      // saved before the last goals rework (0.5.203: version 2, 0.5.249: version 3, 0.5.253: version 4, 0.5.273: version 5, 0.5.274: version 6, 0.5.278: version 7, 0.5.284: version 8, 0.5.315: version 9, 0.5.316: version 10, 0.5.318: version 11, 0.5.339: version 12, four ways)
@@ -158,7 +172,8 @@ export function normalizeState(s) {
   if (s.beltPw === undefined && s.placed.some((p) => p.t === 'band')) s.beltNews = 1;   // belts need power now (0.5.318): say so once
   if (s.run === undefined) firstRun(s, REAL_SECONDS_PER_DAY, DAY_MINUTES);   // clock for the best times (0.5.283)
   if (s.bore === undefined) firstBore(s);   // extensions of the boring machine (0.5.280)
-  for (const k in d) if (s[k] === undefined) s[k] = d[k];
+  const tinOld = s.tin === undefined; if (s.conts === undefined) { s.conts = []; s.held = null; }   // saved before the tin everybody begins with
+  for (const k in d) if (s[k] === undefined && !(tinOld && k === 'slots')) s[k] = d[k];
   // 0.5.86: the transfer station is gone (replaced by the Annahme at the buyer) – built and stored ones are refunded
   if (s.items.station || s.placed.some((p) => p.t === 'station')) {
     const n = (s.items.station || 0) + s.placed.filter((p) => p.t === 'station').length;
@@ -219,6 +234,7 @@ export function normalizeState(s) {
     }
   }
   if (slotsOld) firstSlots(s); else syncSlots(s);
+  if (tinOld) firstTin(s);
   if (callsOld) firstCalls(s);
   payOutStock(s); // last: everything above still looks at what the save had in stock
   return s;
@@ -245,10 +261,10 @@ export class Game {
   tool() { return TOOLS.find((t) => t.id === this.s.tool) || TOOLS[0]; }
   // ---- containers ----
   sk(id) { return skillSum(id, this.s.skills[id]) / 100; }   // what a skill is worth now: 0.3 = 30 % (stamina: 0.3 = 30 points)
-  skillCap() { return 1 + this.sk('tragkraft'); }
   orderPay(v) { return Math.round(v * (1 + this.sk('auftraege'))); }   // the bonus of any order with the skill; every display uses it too
-  handsCap() { return r3(1.0 * this.skillCap()); }
-  // containers have a fixed volume – only bare-hand carrying improves with the carrying skill
+  // your hands carry finds, one per place (never soil); the carrying skill adds places
+  handSlots() { return FUND.hands + (this.s.skills.tragkraft || 0); }
+  roomIn(h) { return h ? this.capOf(h) - this.loadOf(h.load) : 0; }   // (bare hands hold no material)
   isSack(c) { return !!c && !!(CONTAINERS.find((x) => x.id === c.id) || {}).sack; }
   capOf(c) { if (this.isSack(c)) return Math.max(0.001, this.loadOf(c.load)); /* (nothing goes back into a sack) */ return r3(CONTAINERS.find((x) => x.id === c.id).cap); }
   loadOf(load) { let t = 0; for (const k in load) t += load[k]; return r3(t); }
@@ -267,7 +283,7 @@ export class Game {
     }
     return false;
   }
-  // Where freshly dug material goes: held bucket > nearest standing container (3 m) > hands.
+  // Where freshly dug material goes: held bucket > nearest standing container (3 m) > the ground beside you.
   // below the top half metre soil is too firm for bare hands and a spoon (0.5.316)
   tooFirm(t, mat, depth) { return !!t.soft && mat === 'erde' && depth > t.soft; }
   // why a part cannot be had right now, or '' (0.5.320: parts are paid when they are placed)
@@ -304,7 +320,7 @@ export class Game {
       const q = s.slots[(at + k) % SLOTS], c = q && q.c !== undefined ? s.conts.find((x) => x.uid === q.c) : null;
       if (c && c.where === 'belt' && isBucket(c)) out.push({ c, cap: this.capOf(c), load: c.load });
     }
-    return out.filter((T) => T.load);
+    return out.filter((T) => T.load && !T.ground);
   }
   digTarget(px, py, pz) {
     const h = this.held();
@@ -358,7 +374,7 @@ export class Game {
       if (d < bd && Math.abs(c.y - py) < 2.5 && this.loadOf(c.load) < this.capOf(c) - 0.001) { bd = d; best = c; }
     }
     if (best) return { c: best, cap: this.capOf(best), load: best.load, name: CONTAINERS.find((x) => x.id === best.id).name };
-    return { c: null, cap: this.handsCap(), load: this.s.carry, name: CONTAINERS[0].name };
+    return { c: null, ground: true, cap: Infinity, load: {}, name: { de: 'kein Behälter', en: 'no container' } };   // it falls down beside you
   }
   // choice of the spot for loosened rock: not onto something you built, gladly where a clearing conveyor or the foot of a bucket elevator reaches it
   spoilAvoid(x, z, py) {
@@ -375,7 +391,7 @@ export class Game {
   }
   // the ground under heaps was dug away (by hand, TBM, excavator, bucket-wheel excavator): they sink to the new ground
   settleHeapsAt(x, y, z, R) {
-    if (this.world.floorY && this.s.stones && this.s.stones.length && settleStones(this.s, (a, b, c) => this.world.floorY(a, b, c), x, y, z, R)) this.stoneV = (this.stoneV || 0) + 1;
+    if (this.world.floorY) { const fl = (a, b, c) => this.world.floorY(a, b, c); if (settleStones(this.s.stones, fl, x, y, z, R)) this.stoneV = (this.stoneV || 0) + 1; if (settleStones(this.s.finds, fl, x, y, z, R)) this.findV = (this.findV || 0) + 1; }
     if (this.world.floorY && this.s.heaps && this.s.heaps.length) settleHeaps(this.s, (a, b, c) => this.world.floorY(a, b, c), x, y, z, R);
   }
   // Shovel up a heap lying on the ground: the share of every material goes where fresh dirt would go (digTarget).
@@ -390,7 +406,7 @@ export class Game {
     if (this.underwater) return this.fail('underwater');
     this.turnBucket(true);
     const tg = this.digTarget(cmd.px ?? h.x, cmd.py ?? h.y, cmd.pz ?? h.z);
-    if (tg.blocked) return this.fail(tg.blocked);
+    if (tg.blocked || tg.ground) return this.fail(tg.blocked || 'needCont');
     const free = tg.cap - this.loadOf(tg.load);
     if (free <= 0.0005) return this.fail('full');
     if (t.power) { this.toolUseT = 0.7; if (!this.powerUse('tool', cmd.px ?? h.x, cmd.py ?? h.y, cmd.pz ?? h.z, t.kw || 5)) return this.fail(this.power.fail); } // the vacuum needs power
@@ -405,9 +421,6 @@ export class Game {
     const res = { ok: true, heap: true, tired, mat, kg: got.kg, x: h.x, y: h.y, z: h.z, into: tg.c ? tg.c.uid : null };
     return res;
   }
-  // legacy helpers used by HUD
-  carried() { return this.loadOf(this.s.carry); }
-  capacity() { return this.handsCap(); }
   maxStamina() { return 100 + Math.round(100 * this.sk('ausdauer')); }
   // exhausted: every strike takes as long as catching your breath for it would (so resting in between is neither better nor worse)
   strikeTime(normal, cost, tired) { return tired ? Math.max(normal * 1.3, 0.82 + cost / this.staminaRegen()) : normal; }
@@ -861,7 +874,7 @@ export class Game {
         this.breakLoose(x, y, z, R); this.settleHeapsAt(x, y, z, R);   // heaps sink with the ground
         let stones = null; if (mat === 'erde' && this.world.floorY) { stones = dropStones(s, stonesOf(kg, deep), { x, y, z, R, px: cmd.px ?? x, pz: cmd.pz ?? z }, (a, b, c) => this.world.floorY(a, b, c)); if (stones.length) this.stoneV = (this.stoneV || 0) + 1; }
         let heapId = null, spoil = null;
-        if (loosen) {   // the loosened rock collects on one pile beside / behind you (0.5.275); without room it falls to the floor in front of the face
+        if (loosen || tg.ground) {   // the loosened rock, or anything without a container, collects on one pile beside / behind you (0.5.275); without room it falls to the floor in front of the face
           let hp = null;
           const at = cmd.px === undefined ? null : spoilSpot({ px: cmd.px, py: cmd.py, pz: cmd.pz, x, z }, this.spoil, this.world, (a, b) => this.spoilAvoid(a, b, cmd.py));
           if (at) { this.spoil = at; hp = addHeap(s, at.x, at.y, at.z, { [mat]: kg }); spoil = hp && { x: hp.x, y: hp.y, z: hp.z }; }
@@ -880,33 +893,36 @@ export class Game {
         s.stamina = Math.max(0, s.stamina - t.stamina);
         s.stats.hits = (s.stats.hits || 0) + 1; workDig(s, t, this.toolLvl(t.id), kg, M.hardness, loosen);
         s.stats.dugKg = r3(s.stats.dugKg + kg);
-        if (this.world.depthAt) this.findRoll(kg, this.world.depthAt(x, y, z), 'hand');
+        const soil = (mat === 'erde' || mat === 'lehm') && !!this.world.floorY, lies = soil ? this.uncover(kg, deep, { x, y, z, R, px: cmd.px ?? x, pz: cmd.pz ?? z }) : null;
+        if (this.world.depthAt) this.findRoll(kg, this.world.depthAt(x, y, z), 'hand', soil);
         if (this.world.depthAt) s.stats.maxDepth = Math.max(s.stats.maxDepth || 0, r3(this.world.depthAt(x, y, z)));
         s.stats.minY = Math.min(s.stats.minY ?? 1e9, r3(y - R * 0.6));
         this.digCooldown = this.strikeTime(this.digInterval(t), t.stamina, tired);
         this.goalCheck();
-        const res = { ok: true, tired, mat, kg, x, y, z, into: tg && tg.c ? tg.c.uid : null, loose: loosen, heapId, spoil, stones };
+        const res = { ok: true, tired, mat, kg, x, y, z, into: tg && tg.c ? tg.c.uid : null, loose: loosen, heapId, spoil, stones, find: lies };
         return res;
       }
       case 'sell': {
         const loads = this.sellLoads(cmd.near || []);
         let total = 0, kg = 0; const mats = {}; for (const L of loads) for (const m in L) mats[m] = r3((mats[m] || 0) + L[m]);
         for (const L of loads) for (const m in L) { const e = L[m] * this.sellPrice(m); total += e; kg += L[m]; if (m === 'kernmetall') s.stats.coreSold = r3((s.stats.coreSold || 0) + L[m]); this.recordSale(m, L[m], e, false); }
-        if (kg <= 0) return this.fail('nothingToSell');
+        const hands = s.hands; for (const k of hands) total += FUNDE[k].v;
+        if (kg <= 0 && !hands.length) return this.fail('nothingToSell');
+        s.hands = [];
         total = Math.round(total * 100) / 100;
         s.money = Math.round((s.money + total) * 100) / 100;
         for (const L of loads) for (const m in L) delete L[m];
         s.stats.soldKg = r3(s.stats.soldKg + kg); s.stats.earned = Math.round((s.stats.earned + total) * 100) / 100;
         this.goalCheck();
-        this.emit({ type: 'sold', total, kg, mats });
-        return { ok: true, total, kg, mats };
+        this.emit({ type: 'sold', total, kg, mats, hands });
+        return { ok: true, total, kg, mats, hands };
       }
       case 'buyTool': case 'buyContainer': {
         if (!this.isOpen()) return this.fail('closed');
         const list = cmd.type === 'buyTool' ? TOOLS : CONTAINERS;
         const owned = cmd.type === 'buyTool' ? s.tools : s.containers;
         const it = list.find((t) => t.id === cmd.id);
-        if (!it || it.id === 'haende' || it.sack) return this.fail('invalid');   // everything as often as you like (buckets 0.5.277, tools and wheelbarrows 0.5.312)
+        if (!it || it.id === 'haende' || it.id === 'eimer_start' || it.sack) return this.fail('invalid');   // everything as often as you like (buckets 0.5.277, tools and wheelbarrows 0.5.312)
         const bucket = cmd.type === 'buyContainer' && !it.barrow;
         if (s.money < it.price) return this.fail('money');
         s.money = Math.round((s.money - it.price) * 100) / 100;
@@ -944,7 +960,7 @@ export class Game {
       }
       case 'sellCont': {
         if (!this.isOpen()) return this.fail('closed');
-        const c = s.conts.find((x) => x.uid === cmd.uid), it = c && CONTAINERS.find((x) => x.id === c.id); if (!it) return this.fail('invalid');
+        const c = s.conts.find((x) => x.uid === cmd.uid), it = c && CONTAINERS.find((x) => x.id === c.id); if (!it || it.id === 'eimer_start') return this.fail('invalid');
         if (this.loadOf(c.load) > 0.01) return this.fail('notEmpty');
         const back = resaleCont(it); if (s.held === c.uid) s.held = null; s.conts = s.conts.filter((x) => x !== c); if (!s.conts.some((x) => x.id === c.id)) s.containers = s.containers.filter((id) => id !== c.id);
         syncSlots(s); s.money = Math.round((s.money + back) * 100) / 100; this.emit({ type: 'wareSold', kind: 'cont', id: it.id, back }); return { ok: true, back };
@@ -1115,6 +1131,19 @@ export class Game {
         s.stats.stoneKg = r3((s.stats.stoneKg || 0) + kg); if (!s.stats.found) s.stats.found = {}; if (!s.stats.found[M]) { s.stats.found[M] = 1; this.emit({ type: 'found', mat: M }); }
         this.goalCheck(); return { ok: true, kg, n: got.length, rest: list.length - got.length };
       }
+      case 'pickFinds': {
+        // what lies around that spot: coins are money at once, everything else goes into your hands (one place each)
+        const list = nearOf(s.finds, cmd.x, cmd.y, cmd.z, FUND.reach); if (!list.length) return this.fail('nothing');
+        const { got, rest } = findsFor(list, this.handSlots() - s.hands.length); if (!got.length) return this.fail('handsFull');
+        let money = 0; const coins = [], things = [];
+        for (const { k } of got) { if (FUNDE[k].coin) { money += FUNDE[k].v; coins.push(k); } else { s.hands.push(k); things.push(k); } this.noteFind(k); }
+        money = Math.round(money * 100) / 100; s.money = Math.round((s.money + money) * 100) / 100; s.stats.earned = Math.round((s.stats.earned + money) * 100) / 100;
+        s.finds = s.finds.filter((q) => !got.includes(q)); this.findV = (this.findV || 0) + 1; this.goalCheck(); return { ok: true, money, coins, things, rest };
+      }
+      case 'dropFind': {
+        const k = s.hands[cmd.i]; if (!k || !this.putFind(k, cmd.x, cmd.y, cmd.z)) return this.fail('invalid');
+        s.hands.splice(cmd.i, 1); return { ok: true, k };
+      }
       case 'flipBelts': {
         // turn the running direction of a stretch of belt (0.5.314): it stays where it is, only start and end change places
         const list = (cmd.index || []).map((i) => s.placed[i]); if (!list.length || list.some((p) => !p || p.t !== 'band')) return this.fail('invalid');
@@ -1170,6 +1199,7 @@ export class Game {
         if (G.sp) s.sp += G.sp;
         if (G.tool) { s.tools.push(G.tool); syncSlots(s); if (slotOfTool(s, G.tool) >= 0) s.tool = G.tool; }
         if (G.cont) {
+          { const h = this.held(); if (h && h.id === 'eimer_start') { h.where = 'belt'; s.held = null; } }   // the better bucket goes into your hand
           const at = cmd.deliver || {}, c = { uid: s.nextUid++, id: G.cont, where: !s.held ? 'hand' : freeSlot(s) >= 0 ? 'belt' : 'world', x: at.x ?? 0, y: at.y ?? null, z: at.z ?? 0, yaw: 0, load: {} };
           s.conts.push(c); if (!s.held) s.held = c.uid; if (!s.containers.includes(G.cont)) s.containers.push(G.cont); syncSlots(s);
         }
@@ -1219,7 +1249,7 @@ export class Game {
       }
       case 'takeBars': {   // bars out of a furnace by hand (0.5.278)
         const p = s.placed[cmd.index]; if (!p || !OFEN[p.t] || !p.load) return this.fail('invalid');
-        const h = this.held(), dst = h ? h.load : s.carry; let room = (h ? this.capOf(h) : this.handsCap()) - this.loadOf(dst), kg = 0;
+        const h = this.held(); if (!h) return this.fail('needCont'); const dst = h.load; let room = this.roomIn(h), kg = 0;
         if (room <= 0.001) return this.fail('targetFull');
         for (const m in p.load) { if (!BARS.has(m) || room <= 0.001) continue; const a = r3(Math.min(p.load[m], room)); p.load[m] = r3(p.load[m] - a); if (p.load[m] <= 0.001) delete p.load[m]; dst[m] = r3((dst[m] || 0) + a); room -= a; kg += a; }
         if (kg <= 0) return this.fail('nothingCarried'); this.emit({ type: 'dumped', kg, into: 'hand' }); return { ok: true, kg: r3(kg) };
@@ -1233,7 +1263,7 @@ export class Game {
       }
       case 'unstackBars': {
         const P = (s.heaps || []).find((q) => q.id === cmd.id && q.pal); if (!P) return this.fail('invalid');
-        const h = this.held(), dst = h ? h.load : s.carry, room = (h ? this.capOf(h) : this.handsCap()) - this.loadOf(dst); if (room <= 0.001) return this.fail('targetFull');
+        const h = this.held(); if (!h) return this.fail('needCont'); const dst = h.load, room = this.roomIn(h); if (room <= 0.001) return this.fail('targetFull');
         const got = takeFromHeap(s, P.id, room); for (const m in got.taken) dst[m] = r3((dst[m] || 0) + got.taken[m]);
         this.emit({ type: 'dumped', kg: got.kg, into: 'hand' }); return { ok: true, kg: got.kg };
       }
@@ -1241,8 +1271,8 @@ export class Game {
         // between what you carry (container or hands) and a container standing next to you; take = the other way round
         const c = s.conts.find((x) => x.uid === cmd.uid && x.where === 'world'); if (!c) return this.fail('invalid');
         const h = this.held(), mine = h ? h.load : s.carry, src = cmd.take ? c.load : mine, dst = cmd.take ? mine : c.load;
-        const have = this.loadOf(src); if (have <= 0.001) return this.fail('nothingCarried');
-        const room = (cmd.take ? (h ? this.capOf(h) : this.handsCap()) : this.capOf(c)) - this.loadOf(dst);
+        const have = this.loadOf(src); if (have <= 0.001) return this.fail('nothingCarried'); if (cmd.take && !h) return this.fail('needCont');
+        const room = cmd.take ? this.roomIn(h) : this.roomIn(c);
         if (room <= 0.001) return this.fail('targetFull');
         const amt = r3(Math.min(have, room));
         for (const m in src) { const part = src[m] * amt / have; dst[m] = r3((dst[m] || 0) + part); src[m] = r3(src[m] - part); if (src[m] <= 0.001) delete src[m]; }
@@ -1420,16 +1450,13 @@ export class Game {
         syncSlots(s); const k = s.lying.findIndex((q) => q.id === cmd.id); if (k < 0) return this.fail('invalid'); s.lying.splice(k, 1); s.chest.push(cmd.id); syncHooks(s); return { ok: true };
       }
       case 'die': {
-        const dropped = s.carry; s.carry = {}; s.health = 100; s.stamina = this.maxStamina();
+        s.health = 100; s.stamina = this.maxStamina();
         const h = this.held();
         if (h && cmd.y > -3005) { Object.assign(h, { where: 'world', x: r3(cmd.x), y: r3(cmd.y), z: r3(cmd.z) }); s.held = null; }
+        if (cmd.y > -3005) for (const k of s.hands.splice(0)) this.putFind(k, cmd.x, cmd.y, cmd.z, 0.5);
         syncSlots(s);
-        this.emit({ type: 'died', dropped, x: cmd.x, y: cmd.y, z: cmd.z });
-        return { ok: true, dropped };
-      }
-      case 'pickup': {
-        for (const m in cmd.items) s.carry[m] = r3((s.carry[m] || 0) + cmd.items[m]);
-        this.emit({ type: 'pickup' }); return { ok: true };
+        this.emit({ type: 'died', x: cmd.x, y: cmd.y, z: cmd.z });
+        return { ok: true };
       }
       default: return this.fail('unknown');
     }
@@ -1442,7 +1469,22 @@ export class Game {
     return kg;
   }
 
-  // hands + held container + standing containers the client reports as being at the scale
+  // ---- finds that stay on the ground (data/funde.js) ----
+  putFind(k, x, y, z, R = 0.1) { const q = layFind(this.s, k, { x, y, z, R, px: x, pz: z }, (a, b, c) => (this.world.floorY ? this.world.floorY(a, b, c) : b)); if (q) this.findV = (this.findV || 0) + 1; return q; }
+  // one strike by hand in soil: the very first coin is certain, so that you learn about them
+  uncover(kg, depth, at) {
+    const s = this.s, [a, b] = FUND.first; let k = fundRoll(kg, depth, this.sk('fund'));
+    if (!s.stats.coin1 && !(k && FUNDE[k].coin) && s.stats.dugKg >= a && s.stats.dugKg <= b) k = 'mess';
+    if (!k) return null; if (FUNDE[k].coin) s.stats.coin1 = 1;
+    const q = layFind(s, k, at, (u, v, w) => this.world.floorY(u, v, w)); if (q) { this.findV = (this.findV || 0) + 1; s.stats.lay = (s.stats.lay || 0) + 1; } return q;
+  }
+  // horseshoe and silver coin are also pages in the book of finds
+  noteFind(k) {
+    const m = this.s.meta; if (k === 'silber') { const W = m.wert || (m.wert = {}); W.silbermuenze = (W.silbermuenze || 0) + 1; }
+    if (k === 'hufeisen') { const F = m.finds || (m.finds = {}), e = F.hufeisen || (F.hufeisen = { n: 0, ever: 0 }); e.ever++; }
+  }
+
+  // held container + buckets on you + standing containers the client reports as being at the scale
   pitNear(x, z) { let b = null, bd = 1e9; for (const p of this.pits) { const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; b = p; } } return b; }
   sellLoads(nearUids) {
     const L = [this.s.carry];
@@ -1456,11 +1498,12 @@ export class Game {
   fail(reason, extra) { const r = { ok: false, reason, ...extra }; this.emit({ type: 'fail', ...r }); return r; }
 
   // find pieces (0.5.119): chance per kg of dug material (not per strike) -> a spoon finds rarely, a drill / excavator / TBM often
-  findRoll(kg, depth, by = 'hand') {
+  // lies: horseshoe and silver coin stay on the ground here instead (see uncover)
+  findRoll(kg, depth, by = 'hand', lies = false) {
     const F = this.s.meta.finds || (this.s.meta.finds = {});
     if (!(kg > 0) || !(depth >= 0)) return null;
-    this.wertRoll(kg, depth, by); // independent second roll: valuables that are paid out at once
-    const pool = FINDS.filter((f) => depth >= f.from && depth <= f.to && !(f.once && F[f.id]));
+    this.wertRoll(kg, depth, by, lies); // independent second roll: valuables that are paid out at once
+    const pool = FINDS.filter((f) => depth >= f.from && depth <= f.to && !(f.once && F[f.id]) && !(lies && f.id === 'hufeisen' && depth <= FUNDE.hufeisen.to));
     if (!pool.length) return null;
     const open = pool.some((f) => !F[f.id]); // still something new to find here?
     if (Math.random() >= 1 - Math.exp(-kg * (1 + this.sk('fund')) * FIND_RATE * (open ? 1 : 0.25))) return null;
@@ -1470,8 +1513,8 @@ export class Game {
     return this.addFind(pick.id, by);
   }
   // valuables (0.5.128): coins, nuggets, gems – rare, paid out immediately (never stored), only counted in meta.wert
-  wertRoll(kg, depth, by = 'hand') {
-    const pool = WERT.filter((w) => depth >= w.from && depth <= w.to);
+  wertRoll(kg, depth, by = 'hand', lies = false) {
+    const pool = WERT.filter((w) => depth >= w.from && depth <= w.to && !(lies && w.id === 'silbermuenze' && depth <= FUNDE.silber.to));
     if (!pool.length || Math.random() >= 1 - Math.exp(-kg * (1 + this.sk('fund')) * WERT_RATE)) return null;
     let x = Math.random() * pool.reduce((a, w) => a + RARITY[w.r].w, 0), pick = pool[pool.length - 1];
     for (const w of pool) { x -= RARITY[w.r].w; if (x <= 0) { pick = w; break; } }

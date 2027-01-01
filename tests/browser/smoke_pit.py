@@ -21,7 +21,7 @@ async def main():
         await pg.wait_for_timeout(800)
         # Annahme next to the scale: exists, takes what you carry and sells it at the full price
         r = await pg.evaluate('''() => { const d=window.__dttc, g=d.game, P=g.pit; if (!P) return 'no pit';
-          d.state.money=0; d.state.carry={erde:0.8}; const res=g.dispatch({type:'dumpInto', pit:true});
+          d.state.money=0; g.held().load={erde:0.8}; const res=g.dispatch({type:'dumpInto', pit:true});
           return JSON.stringify({ t:P.t, x:P.x, y:+P.y.toFixed(2), z:P.z, ok:res.ok, kg:res.kg, load:P.load }); }''')
         print('pit:', r)
         # wait for the 2-s sale (tip cards may pause the game – close them)

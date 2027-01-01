@@ -115,7 +115,8 @@ export const toolScoops = (t) => !!t.sucks || (!t.power && t.hard <= 2);     // 
 export const looseFactor = (toolHard, matHard) => Math.min(LOOSE.cap, LOOSE.base + LOOSE.per * Math.max(0, toolHard / matHard - 1));
 
 export const CONTAINERS = [
-  { id: 'haende',      name: { de: 'Hände', en: 'Hands' },               price: 0,  cap: 1.0 },
+  { id: 'haende',      name: { de: 'Hände', en: 'Hands' },               price: 0,  cap: 0 },
+  { id: 'eimer_start', name: { de: 'Alte Blechdose', en: 'Old tin can' },  price: 0,  cap: 1.5 },   // what you begin with: not for sale, not replaced when it is lost
   { id: 'eimer_klein', name: { de: 'Kleiner Eimer', en: 'Small bucket' }, price: 4,  cap: 10 },
   { id: 'eimer_gross', name: { de: 'Großer Eimer', en: 'Large bucket' },  price: 18, cap: 20 },
   // a sack of coal from the shop (0.5.320): carried like a bucket without a place on the belt, only emptied, gone once it is empty
@@ -246,7 +247,7 @@ export const START = [
     text: { de: 'Dreh dich um und grabe zweimal auf deinem Grundstück (linke Maustaste halten).', en: 'Turn around and dig twice on your property (hold the left mouse button).' } },
   { id: 'sell1', n: { de: 'Erste Erde verkaufen', en: 'Sell your first soil' }, reward: 3, check: (s) => s.stats.soldKg > 0,
     text: { de: 'Verkaufe deine Erde beim Rohstoffankauf im Osten: auf die Waage und {k:interact}.', en: 'Sell your soil at the raw material buyer in the east: onto the scale, then {k:interact}.' } },
-  { id: 'upgrade1', n: { de: 'Eimer kaufen', en: 'Buy a bucket' }, reward: 4, check: (s) => anyCont(s, (c) => c.id !== 'haende' && c.id !== 'kohlesack'),
+  { id: 'upgrade1', n: { de: 'Eimer kaufen', en: 'Buy a bucket' }, reward: 4, check: (s) => anyCont(s, (c) => !['haende', 'kohlesack', 'eimer_start'].includes(c.id)),
     text: { de: 'Kauf im Minenbedarf einen Eimer (4 €): ansehen, {k:interact}, Enter.', en: 'Buy a bucket (4 €) in the mining supply: look at it, {k:interact}, Enter.' } },
   { id: 'stones', n: { de: '2 kg Steine sammeln', en: 'Collect 2 kg of stones' }, reward: 5, prog: kgOf('stoneKg', 2), check: (s) => (s.stats.stoneKg || 0) >= 2,
     text: { de: 'Beim Graben bleiben Steine liegen. Sammle mit {k:interact} 2 kg ein, sie bringen 1 €/kg.', en: 'Digging leaves stones behind. Collect 2 kg with {k:interact}, they are worth 1 €/kg.' } },

@@ -1,6 +1,6 @@
 // 0.5.273: Paket aus dem Gesamttest 0.5.272 (Aufzug und Gleis, zwei Loks, Brecher, Sieb-Warnung, Ziele, Eimertausch, Schilder)
-import { check, done, openGoals } from './_helpers.mjs';
-import { Game, newState, normalizeState } from '../../src/game/game.js';
+import { check, done, openGoals, bareState as newState } from './_helpers.mjs';
+import { Game, normalizeState } from '../../src/game/game.js';
 import { GOALS, TOOLS, MATERIALS, GEAR } from '../../src/data/catalog.js';
 import { Logistics, LOGI, crush } from '../../src/game/logistics.js';
 import { Rails, RAIL } from '../../src/game/rails.js';

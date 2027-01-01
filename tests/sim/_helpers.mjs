@@ -13,3 +13,7 @@ export function check(cond, msg) {
   if (cond) { passes++; console.log('  ✓', msg); } else { fails++; process.exitCode = 1; console.log('  ✗ FEHLER:', msg); }
 }
 export function done() { console.log(`  → ${passes} ok, ${fails} fehlgeschlagen`); }
+
+// Spielstand ohne die Blechdose vom Start und mit leeren Plätzen: für Tests, in denen es um etwas anderes geht (s.carry dient ihnen als Quelle)
+import { newState as fullState } from '../../src/game/game.js';
+export const bareState = (...a) => { const s = fullState(...a); s.conts = []; s.held = null; s.slots = s.slots.map(() => null); return s; };

@@ -9,7 +9,7 @@ export const SKILLS = [
   k('kraft', 'koerper', 'Kraft', 'Strength', 'mehr kg je Schlag, mit jedem Werkzeug', 'more kg per strike, with every tool', [1, 2, 4, 5, 7, 10], [15, 5, 10, 15, 5, 20]),
   k('ausdauer', 'koerper', 'Ausdauer', 'Stamina', 'mehr Ausdauer, du erholst dich auch schneller', 'more stamina, you also recover faster', [1, 2, 4, 5, 7, 10], [30, 10, 15, 20, 15, 30], ''),
   k('laufen', 'koerper', 'Laufen', 'Running', 'höheres Lauftempo', 'higher walking speed', [1, 3, 5, 7, 10], [8, 2, 4, 5, 6]),
-  k('tragkraft', 'koerper', 'Tragen', 'Carrying', 'volle Behälter bremsen weniger, mehr in bloßen Händen', 'full containers slow you less, more in your bare hands', [1, 2, 3, 5, 8], [20, 5, 10, 15, 15]),
+  k('tragkraft', 'koerper', 'Tragen', 'Carrying', 'volle Behälter bremsen weniger, ein Platz mehr für Funde in den Händen', 'full containers slow you less, one more place for finds in your hands', [1, 2, 3, 5, 8], [20, 5, 10, 15, 15]),
   k('grabtempo', 'graben', 'Grabtempo', 'Dig speed', 'kürzere Pause zwischen zwei Schlägen', 'shorter pause between two strikes', [1, 2, 3, 4, 5, 6], [8, 6, 5, 4, 3, 2]),
   k('erzgespuer', 'graben', 'Erzgespür', 'Ore sense', 'mehr Erz und Edelsteine je Schlag', 'more ore and gems per strike', [1, 2, 3, 4, 5], [6, 5, 4, 3, 2]),
   k('geologe', 'graben', 'Geologe', 'Geologist', 'Taste {k:geologist} zeigt Erz im Fels, so weit reicht der Blick', 'key {k:geologist} shows ore in the rock, this is how far you see', [2, 5, 10], [5, 9, 12], 'm'),

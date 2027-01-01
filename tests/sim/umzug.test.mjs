@@ -1,6 +1,6 @@
 // 0.5.289: Rohstoffankauf in der Mitte, Minenbedarf daneben, zweite Annahme für Loren – auch in alten Spielständen
-import { check, done } from './_helpers.mjs';
-import { Game, newState, normalizeState } from '../../src/game/game.js';
+import { check, done, bareState as newState } from './_helpers.mjs';
+import { Game, normalizeState } from '../../src/game/game.js';
 import { Logistics, ports } from '../../src/game/logistics.js';
 import { LAYOUT, PROPERTY_LEVELS } from '../../src/world/generator.js';
 import { zoneOf, zoneAt, ZONES } from '../../src/game/bauregeln.js';

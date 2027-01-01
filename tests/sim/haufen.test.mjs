@@ -1,8 +1,8 @@
 // 0.5.205: Haufen auf dem Boden – was ein abgebautes Teil geladen hatte, bleibt als Haufen liegen und wird mit der Schaufel wieder aufgenommen
-import { check, done } from './_helpers.mjs';
+import { check, done, bareState as newState } from './_helpers.mjs';
 import { makeGenerator } from '../../src/world/generator.js';
 import { VoxelGrid } from '../../src/world/voxel.js';
-import { Game, newState, normalizeState } from '../../src/game/game.js';
+import { Game, normalizeState } from '../../src/game/game.js';
 import { addHeap, dropPieceLoad, takeFromHeap, heapKg, heapSize, rayHeaps, settleHeaps, HEAP } from '../../src/game/haufen.js';
 
 const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
@@ -81,11 +81,13 @@ const mk = () => {
   const { s, g } = mk(); ground = 0;
   s.tools.push('schaufel'); s.tool = 'schaufel';
   addHeap(s, 5, 0, 5, { erde: 90, sand: 10 });
+  check(g.dispatch({ type: 'dig', heap: s.heaps[0].id, x: 5, y: 0.2, z: 5, px: 4, py: 0, pz: 4 }).reason === 'needCont' && heapKg(s.heaps[0]) === 100, 'ohne Behälter: Hinweis, der Haufen bleibt');
+  s.conts.push({ uid: 7, id: 'eimer_gross', where: 'hand', load: {} }); s.held = 7;
   const id = s.heaps[0].id, t0 = total(s);
   g.digCooldown = 0; s.stamina = 100;
   const r = g.dispatch({ type: 'dig', heap: id, x: 5, y: 0.2, z: 5, px: 4, py: 0, pz: 4 });
   check(r.ok && r.heap && r.kg > 0, 'Schaufel nimmt vom Haufen (' + r.kg + ' kg)');
-  check(Math.abs(sum(s.carry) - r.kg) < 1e-6 && sum(s.carry) <= g.handsCap() + 1e-9, 'der Haufen landet in den Händen (höchstens ' + g.handsCap() + ' kg)');
+  check(Math.abs(sum(s.conts[0].load) - r.kg) < 1e-6 && !sum(s.carry), 'der Haufen landet im Eimer');
   const h = s.heaps[0];
   check(h && Math.abs(heapKg(h) - (100 - r.kg)) < 1e-6, 'der Haufen wird um genau diese Menge kleiner');
   check(Math.abs(h.load.erde / heapKg(h) - 0.9) < 0.01, 'das Mischverhältnis bleibt 9:1');
@@ -120,10 +122,10 @@ const mk = () => {
 { // Kreislauf: abbauen -> aufnehmen -> verkaufen schafft kein Geld aus dem Nichts
   const { s, g } = mk(); s.tools.push('schaufel'); s.tool = 'schaufel'; s.minute = 10 * 60;
   s.placed.push({ t: 'trichter', x: 0, y: 0, z: 0, yaw: 0, load: { erde: 40 } });
-  g.dispatch({ type: 'unplace', index: 0 });
+  g.dispatch({ type: 'unplace', index: 0 }); s.conts.push({ uid: 7, id: 'eimer_gross', where: 'hand', load: {} }); s.held = 7;
   for (let i = 0; i < 80 && s.heaps.length; i++) { g.digCooldown = 0; s.stamina = 100; g.dispatch({ type: 'dig', heap: s.heaps[0].id, x: 0, y: 0.2, z: 0 }); s.carry = { ...s.carry }; g.dispatch({ type: 'sell', near: [] }); }
-  const rest = sum(s.carry) + s.heaps.reduce((a, h) => a + heapKg(h), 0);
-  check(Math.abs(rest + s.stats.soldKg - 40) < 0.01 && s.heaps.length === 0, 'abgebaut, aufgenommen, verkauft: genau 40 kg insgesamt (verkauft ' + s.stats.soldKg + ', in den Händen ' + sum(s.carry).toFixed(2) + ')');
+  const rest = sum(s.conts[0].load) + s.heaps.reduce((a, h) => a + heapKg(h), 0);
+  check(Math.abs(rest + s.stats.soldKg - 40) < 0.01 && s.heaps.length === 0, 'abgebaut, aufgenommen, verkauft: genau 40 kg insgesamt (verkauft ' + s.stats.soldKg + ', im Eimer ' + sum(s.conts[0].load).toFixed(2) + ')');
 }
 
 // --- Zielstrahl ---

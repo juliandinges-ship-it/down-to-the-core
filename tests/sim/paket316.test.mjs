@@ -1,8 +1,8 @@
 // 0.5.316 Steine in der Erde (eigenes Gewicht, Verkauf nach Kilo) und feste Erde ab 0,5 m
-import { check, done } from './_helpers.mjs';
+import { check, done, bareState as newState } from './_helpers.mjs';
 import { makeGenerator } from '../../src/world/generator.js';
 import { VoxelGrid } from '../../src/world/voxel.js';
-import { Game, newState, normalizeState } from '../../src/game/game.js';
+import { Game, normalizeState } from '../../src/game/game.js';
 import { MATERIALS, TOOLS } from '../../src/data/catalog.js';
 import { STONES, stonesOf, fitting } from '../../src/game/steine.js';
 const mk = (tool = 'haende') => { const gen = makeGenerator(5), g = new VoxelGrid(gen), s = newState(5); s.minute = 600; if (tool !== 'haende') s.tools.push(tool); s.tool = tool;

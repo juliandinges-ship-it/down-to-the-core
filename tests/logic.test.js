@@ -26,8 +26,8 @@ const st=newState(12345);
 const world={dig:(x,y,z,R,a)=>!!g.dig(x,y,z,R,a), materialAt:(x,y,z)=>gen.materialAt(x,y,z,g.heightAt(x,z)), insideProperty:(x,z)=>gen.insideProperty(x,z)};
 const game=new Game(st,world);
 let n=0; for(let i=0;i<40;i++){ game.digCooldown=0; st.stamina=100; const h=g.raycast(0,3,0,0,-1,0,10); if(!h)break; const r=game.dispatch({type:'dig',x:h.x,y:h.y,z:h.z}); if(r.ok) n++; else {console.log('stop',r.reason); break;} }
-console.log('digs',n,'carry',game.carried(),'cap',game.capacity(), 'hole depth', (g.heightAt(0,0)-g.raycast(0,3,0,0,-1,0,10).y).toFixed(3));
-assert(game.carried()<=game.capacity()+1e-6,'capacity respected');
+console.log('digs',n,'carry',game.loadOf(game.held().load),'cap',game.capOf(game.held()), 'hole depth', (g.heightAt(0,0)-g.raycast(0,3,0,0,-1,0,10).y).toFixed(3));
+assert(game.loadOf(game.held().load)<=game.capOf(game.held())+1e-6,'capacity respected');
 const out=game.dispatch({type:'dig',x:20,y:0,z:0}); assert(!out.ok && out.reason==='outside','outside property blocked');
 st.minute=10*60; const s=game.dispatch({type:'sell'}); assert(s.ok && st.money>0,'sell '+st.money);
 st.minute=23*60; assert(!game.dispatch({type:'sell'}).ok,'closed at night');

@@ -12,7 +12,7 @@ const REAL = {
   grabtempo: (g) => { const T = toolOf(g); return { label: T.name, unit: T.sucks ? U(' Takte je Minute', ' pulls per minute') : U(' Schläge je Minute', ' strikes per minute'), f: () => nf(60 / g.digInterval(T), 0) }; },
   ausdauer: (g) => ({ label: null, unit: U(' Ausdauer', ' stamina'), f: () => nf(g.maxStamina(), 0) }),
   laufen: (g) => ({ label: U('Rennen', 'Running'), unit: U(' km/h', ' km/h'), f: () => nf(14.4 * g.speedMul(), 1) }),
-  tragkraft: (g) => ({ label: U('Bloße Hände', 'Bare hands'), unit: U(' kg', ' kg'), f: () => kg(g.handsCap()) }),
+  tragkraft: (g) => ({ label: U('Hände', 'Hands'), unit: U(' Plätze für Funde', ' places for finds'), f: () => String(g.handSlots()) }),
 };
 export function skillSteps(game, id) {
   const q = SKILLS.find((x) => x.id === id), S = game.s.skills, had = S[id], lv = had || 0, full = lv >= q.max;

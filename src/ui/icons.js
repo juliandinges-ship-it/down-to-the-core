@@ -9,6 +9,7 @@ export const ICONS = {
   schaufel: S(`<image href="assets/icons/schaufel.webp" width="64" height="64"/>`), // (picture of the real model: tests/echt/symbole.py)
   spaten: S(`<image href="assets/icons/spaten.webp" width="64" height="64"/>`), // (picture of the real model: tests/echt/symbole.py)
   spitzhacke: S(`<image href="assets/icons/spitzhacke.webp" width="64" height="64"/>`),
+  eimer_start: S(`<image href="assets/icons/eimer_start.webp" width="64" height="64"/>`),
   eimer_klein: S(`<path d="M18 26h28l-4 28H22z" fill="#8d969c" stroke="${dark}" stroke-width="2.5"/><path d="M18 26c0-14 28-14 28 0" stroke="${dark}" stroke-width="2.5"/><path d="M20 34h24" stroke="#6b4a2f" stroke-width="4"/>`),
   eimer_gross: S(`<path d="M12 22h40l-5 34H17z" fill="#8d969c" stroke="${dark}" stroke-width="2.5"/><path d="M12 22c0-18 40-18 40 0" stroke="${dark}" stroke-width="2.5"/><path d="M14 30h36" stroke="#6b4a2f" stroke-width="5"/><path d="M17 44h30" stroke="${dark}" stroke-width="1.5" opacity=".5"/>`),
   schubkarre: S(`<path d="M10 22h34l-6 16H16z" fill="#3fa34a" stroke="${dark}" stroke-width="2.5"/><circle cx="44" cy="46" r="7" fill="${dark}"/><path d="M16 38 6 50M38 38l6 8M44 22l14-6" stroke="${dark}" stroke-width="3"/><path d="M14 30h24" stroke="#6b4a2f" stroke-width="4"/>`),
@@ -130,3 +131,4 @@ Object.assign(ICONS, {
   winde2: step('winde', 2), winde3: step('winde', 3), winde4: step('winde', 4), winde_e: tint('winde', { '#5b6066': '#3f7a4c' }, `<path d="M52 8l-8 13h6l-3 12 11-16h-7z" fill="#f2c94c" stroke="${edge}" stroke-width="2"/>`),
 });
 export const icon = (id) => ICONS[id] || ICONS.erde;
+export const fundImg = (k, alt = '') => `<img src="assets/icons/fund_${k}.webp" alt="${alt}" title="${alt}" draggable="false">`;   // (pictures of the real models: tests/echt/symbole.py)

@@ -1,7 +1,7 @@
 // 0.5.247: Reparaturpaket – Kohleverbrauch bei echten Bildzeiten, Hallenwände, Band-Ziel, Betrag an der Annahme, Seitenausgänge
 import { readFileSync } from 'node:fs';
-import { check, done } from './_helpers.mjs';
-import { Game, newState, normalizeState } from '../../src/game/game.js';
+import { check, done, bareState as newState } from './_helpers.mjs';
+import { Game, normalizeState } from '../../src/game/game.js';
 import { Logistics, ports } from '../../src/game/logistics.js';
 import { Builder } from '../../src/game/building.js';
 import { GOALS } from '../../src/data/catalog.js';

@@ -17,6 +17,7 @@ async def main():
         await pg.goto('http://localhost:8765/index.html?dev')
         await pg.wait_for_selector('.cont', timeout=20000); await pg.click('.cont'); await pg.wait_for_timeout(6000)
         await pg.click('.clickplay'); await pg.wait_for_timeout(300)
+        await pg.evaluate("() => { const g = window.__dttc.game, S = g.s; S.held && g.dispatch({ type: 'slot', i: S.slots.findIndex((q) => q && q.c === S.held) }); }")   # Dose an den Gürtel: Bauen geht nur mit freien Händen
         await pg.evaluate("() => { Object.defineProperty(document, 'pointerLockElement', { get: () => document.getElementById('c'), configurable: true }); document.dispatchEvent(new Event('pointerlockchange')); }")
         await pg.wait_for_timeout(200)
         out = {}

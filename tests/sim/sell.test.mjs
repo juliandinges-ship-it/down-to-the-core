@@ -1,5 +1,5 @@
-import { check, done } from './_helpers.mjs';
-import { Game, newState } from '../../src/game/game.js';
+import { check, done, bareState as newState } from './_helpers.mjs';
+import { Game } from '../../src/game/game.js';
 import { LAYOUT } from '../../src/world/generator.js';
 // selling: a mine cart next to the buyer's scale is sold with everything else
 const s = newState(1); s.minute = 600; const g = new Game(s, { insideProperty: () => true });

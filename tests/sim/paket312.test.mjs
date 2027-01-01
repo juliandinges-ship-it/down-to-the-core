@@ -1,8 +1,8 @@
 // 0.5.312: Werkzeuge mehrfach, Augen nie in der Erde, ruhige Auswahl zwischen zwei Dingen
-import { check, done } from './_helpers.mjs';
+import { check, done, bareState as newState } from './_helpers.mjs';
 const stub = globalThis.BABYLON;
 globalThis.BABYLON = new Proxy({}, { get: (t, k) => (k === 'Vector3' ? class { constructor(x, y, z) { this.set(x, y, z); } set(x, y, z) { this.x = x; this.y = y; this.z = z; } } : k === 'UniversalCamera' ? class { constructor() { this.position = new BABYLON.Vector3(0, 0, 0); this.rotation = { set() {} }; } } : stub[k]) });
-const { Game, newState, normalizeState } = await import('../../src/game/game.js'), { TOOLS, resaleTool, toolUpPrice } = await import('../../src/data/catalog.js'), { slotView } = await import('../../src/game/inventar.js');
+const { Game, normalizeState } = await import('../../src/game/game.js'), { TOOLS, resaleTool, toolUpPrice } = await import('../../src/data/catalog.js'), { slotView } = await import('../../src/game/inventar.js');
 const { VoxelGrid } = await import('../../src/world/voxel.js'), { makeGenerator } = await import('../../src/world/generator.js'), { Controller } = await import('../../src/player/controller.js'), { ShoulderCamera } = await import('../../src/player/camera.js'), { Builder } = await import('../../src/game/building.js');
 
 // ---- Werkzeuge mehrfach ----

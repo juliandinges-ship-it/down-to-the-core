@@ -1,8 +1,8 @@
 // 0.5.345: Ladung liegt in der Form des Behälters und zeigt die Mischung · Haufen werden dort weniger, wo man schaufelt
-import { check, done } from './_helpers.mjs';
+import { check, done, bareState as newState } from './_helpers.mjs';
 const { coneShape, boxShape, tubShape, layout, loadGeo, loadKey, surface, SKIN } = await import('../../src/render/ladung.js'), { markOf } = await import('../../src/render/brocken.js');
 const { addHeap, takeFromHeap, heapKg, heapSize, shapeOf, rayHeaps } = await import('../../src/game/haufen.js'), { moundAt } = await import('../../src/game/haufenprofil.js');
-const { heapChunks } = await import('../../src/render/haufenform.js'), { applyCut } = await import('../../src/render/schuttform.js'), { Game, newState } = await import('../../src/game/game.js');
+const { heapChunks } = await import('../../src/render/haufenform.js'), { applyCut } = await import('../../src/render/schuttform.js'), { Game } = await import('../../src/game/game.js');
 
 // ---- Ladung
 const cone = coneShape(0.105, 0.14, 0.02, 0.252), inside = (g, lim) => { let bad = 0; for (let i = 0; i < g.positions.length; i += 3) { const [x, y, z] = g.positions.slice(i, i + 3); if (y < 0.252 && Math.hypot(x, z) > lim(y)) bad++; if (y < 0.0) bad++; } return bad; };

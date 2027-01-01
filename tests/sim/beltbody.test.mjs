@@ -1,9 +1,9 @@
-import { check, done } from './_helpers.mjs';
+import { check, done, bareState as newState } from './_helpers.mjs';
 import { makeGenerator } from '../../src/world/generator.js';
 import { VoxelGrid } from '../../src/world/voxel.js';
 import { Controller } from '../../src/player/controller.js';
 import { beltColliders } from '../../src/game/building.js';
-import { Game, newState, DIG_SIZE } from '../../src/game/game.js';
+import { Game, DIG_SIZE } from '../../src/game/game.js';
 import { TOOLS } from '../../src/data/catalog.js';
 // 0.5.90: belts are solid (walk around, jump over, crouch underneath) and a strike digs a bigger hole for the same kg
 const flat = { sample: (x, y, z) => -y }; // flat ground at y = 0

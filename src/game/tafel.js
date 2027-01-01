@@ -1,4 +1,5 @@
 // 0.5.236: what the board next to the buyer's scale shows (pure data, no rendering): prices of everything found so far and the open orders.
+import { FUNDE } from '../data/funde.js';
 import { MATERIALS } from '../data/catalog.js';
 const START = ['erde', 'lehm', 'feldstein'];
 export const BOARD_MAX = 24; // rows (2 columns of 12); more finds: the cheapest ones make room, ordered materials always stay
@@ -11,7 +12,7 @@ export function boardData(game) {
 }
 export const boardKey = (d, lang) => lang + d.day + d.prices.map((p) => p.mat + p.price).join() + d.orders.map((o) => o.mat + o.kg + '/' + Math.floor(o.done) + '/' + o.left).join();
 // what one press of E at the scale would bring
-export function scaleOffer(game, near) { let kg = 0, eur = 0; for (const L of game.sellLoads(near)) for (const m in L) { kg += L[m]; eur += L[m] * game.sellPrice(m); } return { kg, eur }; }
+export function scaleOffer(game, near) { let kg = 0, eur = 0; for (const L of game.sellLoads(near)) for (const m in L) { kg += L[m]; eur += L[m] * game.sellPrice(m); } for (const k of game.s.hands) eur += FUNDE[k].v; return { kg, eur }; }
 
 // what was sold, the most first: [[material, kg]…], more than four kinds end in one line ['', kg] (0.5.335)
 export function matList(L, most = 4) {

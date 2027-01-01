@@ -1,6 +1,6 @@
 // 0.5.253: Balancing Variante C – Bohrmaschine in Stufen, Kohle im Katalog, Strom günstiger, neue Ziele nach 150 m
-import { check, done, openGoals } from './_helpers.mjs';
-import { Game, newState, normalizeState } from '../../src/game/game.js';
+import { check, done, openGoals, bareState as newState } from './_helpers.mjs';
+import { Game, normalizeState } from '../../src/game/game.js';
 import { GOALS, GEAR, PLACEABLES, boreDepth, nextHead, COAL_SACK, isUpgradeGear } from '../../src/data/catalog.js';
 const world = { insideProperty: () => true, materialAt: () => 'lehm', dig: () => true, depthAt: () => 1 };
 const P = (id) => PLACEABLES.find((x) => x.id === id).price, H = (id) => GEAR.find((g) => g.id === id);

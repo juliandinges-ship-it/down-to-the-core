@@ -9,25 +9,30 @@ export function stonesOf(kg, depth, rnd = Math.random) {
   for (let i = 0; i < n; i++) { let x = rnd(), k = 0; while (k < STONES.sizes.length - 1 && (x -= STONES.sizes[k][1]) > 0) k++; out.push(STONES.sizes[k][0]); }
   return out;
 }
-// they come to rest in the fresh hole, on the side facing you
+// a place to come to rest in the fresh hole, on the side facing you
+export function restSpot(at, floorY, rnd = Math.random) {
+  const dx = at.px - at.x, dz = at.pz - at.z, d = Math.hypot(dx, dz) || 1, a = rnd() * Math.PI * 2, r = at.R * 0.55 * Math.sqrt(rnd()), k = Math.min(0.35, d * 0.3);
+  let x = at.x + dx / d * k + Math.cos(a) * r, z = at.z + dz / d * k + Math.sin(a) * r, y = floorY(x, at.y, z); if (y === null || y === undefined) { x = at.x; z = at.z; y = floorY(x, at.y, z); }
+  return y === null || y === undefined || Math.abs(y - at.y) > 3 ? null : { x: r3(x), y: r3(y), z: r3(z) };
+}
 export function dropStones(s, list, at, floorY, rnd = Math.random) {
-  const L = s.stones || (s.stones = []), out = [], dx = at.px - at.x, dz = at.pz - at.z, d = Math.hypot(dx, dz) || 1;
+  const L = s.stones || (s.stones = []), out = [];
   for (const kg of list) {
     if (L.length >= STONES.max) break;
-    const a = rnd() * Math.PI * 2, r = at.R * 0.55 * Math.sqrt(rnd()), k = Math.min(0.35, d * 0.3), x = at.x + dx / d * k + Math.cos(a) * r, z = at.z + dz / d * k + Math.sin(a) * r;
-    let X = x, Z = z, y = floorY(x, at.y, z); if (y === null || y === undefined) { X = at.x; Z = at.z; y = floorY(X, at.y, Z); } if (y === null || y === undefined || Math.abs(y - at.y) > 3) continue;
-    s.nextStone = (s.nextStone || 0) + 1; const q = { id: s.nextStone, x: r3(X), y: r3(y), z: r3(Z), kg }; L.push(q); out.push(q);
+    const p = restSpot(at, floorY, rnd); if (!p) continue;
+    s.nextStone = (s.nextStone || 0) + 1; const q = { id: s.nextStone, ...p, kg }; L.push(q); out.push(q);
   }
   return out;
 }
 // the ground under them was dug away: they drop
-export function settleStones(s, floorY, x, y, z, R) {
+export function settleStones(list, floorY, x, y, z, R) {
   let n = 0;
-  for (const q of s.stones || []) { if (Math.hypot(q.x - x, q.z - z) > R + 0.6 || Math.abs(q.y - y) > R + 2.5) continue; const f = floorY(q.x, q.y + 0.15, q.z); if (f !== null && f !== undefined && Math.abs(f - q.y) > 0.02) { q.y = r3(f); n++; } }
+  for (const q of list || []) { if (Math.hypot(q.x - x, q.z - z) > R + 0.6 || Math.abs(q.y - y) > R + 2.5) continue; const f = floorY(q.x, q.y + 0.15, q.z); if (f !== null && f !== undefined && Math.abs(f - q.y) > 0.02) { q.y = r3(f); n++; } }
   return n;
 }
 // those around a point, nearest first
-export const stonesAt = (s, x, y, z, r = STONES.reach) => (s.stones || []).map((q) => [Math.hypot(q.x - x, q.y - y, q.z - z), q]).filter((e) => e[0] <= r).sort((a, b) => a[0] - b[0]).map((e) => e[1]);
+export const stonesAt = (s, x, y, z) => near(s.stones, x, y, z, STONES.reach);
+export const near = (list, x, y, z, r) => (list || []).map((q) => [Math.hypot(q.x - x, q.y - y, q.z - z), q]).filter((e) => e[0] <= r).sort((a, b) => a[0] - b[0]).map((e) => e[1]);
 // spread over several stores (the buckets you carry, 0.5.333): what does not fit into the first goes into the next → [{ store, got }]
 export function spread(list, stores) {
   const out = []; let rest = list;

@@ -1,6 +1,6 @@
 // 0.5.338: neue Werte für den Spielanfang (Julian 30.12.): Schaufel, Eimer, Schubkarren, Löffel
-import { check, done } from './_helpers.mjs';
-const { TOOLS, CONTAINERS, GOALS } = await import('../../src/data/catalog.js'), { Game, newState } = await import('../../src/game/game.js');
+import { check, done, bareState as newState } from './_helpers.mjs';
+const { TOOLS, CONTAINERS, GOALS } = await import('../../src/data/catalog.js'), { Game } = await import('../../src/game/game.js');
 const T = (id) => TOOLS.find((t) => t.id === id), C = (id) => CONTAINERS.find((c) => c.id === id).cap;
 check(T('schaufel').kg === 10 && T('loeffel').soft === 1 && T('haende').soft === 0.5, 'Schaufel 10 kg, Löffel bis 1 m, Hände bis 0,5 m');
 check([C('eimer_klein'), C('eimer_gross'), C('schubkarre'), C('schubkarre_m'), C('schubkarre_g')].join() === '10,20,100,175,250', 'Eimer 10/20 kg, Schubkarren 100/175/250 kg');

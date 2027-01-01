@@ -1,5 +1,5 @@
-import { check, done } from './_helpers.mjs';
-import { Game, newState } from '../../src/game/game.js';
+import { check, done, bareState as newState } from './_helpers.mjs';
+import { Game } from '../../src/game/game.js';
 const s = newState(1), g = new Game(s, { insideProperty: () => true });
 s.placed.push({ t: 'lore', x: 0, y: 0, z: 0, yaw: 0, id: 1, cp: [], load: {} });
 s.conts.push({ uid: 1, id: 'eimer_klein', where: 'hand', load: { erde: 4, kohle: 1 } }); s.held = 1;

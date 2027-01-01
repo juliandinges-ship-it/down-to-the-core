@@ -1,6 +1,6 @@
 // 0.5.206: Lösen und Aufnehmen getrennt – ab Härte 3 lockert ein Schlag nur, das Material fällt als Haufen nach unten
-import { check, done } from './_helpers.mjs';
-import { Game, newState } from '../../src/game/game.js';
+import { check, done, bareState as newState } from './_helpers.mjs';
+import { Game } from '../../src/game/game.js';
 import { TOOLS, LOOSE, looseFactor, toolScoops } from '../../src/data/catalog.js';
 import { heapKg } from '../../src/game/haufen.js';
 const toolLoosens = (t) => t.hard >= LOOSE.from;   // Werkzeuge, die hartes Gestein lösen
@@ -16,6 +16,8 @@ const mk = (tool, extra = {}) => {
 };
 const hit = (g, s, x = 10, y = 0, z = 0, px = 8, pz = 0) => { g.digCooldown = 0; s.stamina = 100; return g.dispatch({ type: 'dig', x, y, z, px, py: ground, pz }); };
 
+const pail = (s) => { s.conts.push({ uid: 7, id: 'eimer_gross', where: 'hand', load: {} }); s.held = 7; };
+
 // --- Rollen der Werkzeuge ---
 const T = (id) => TOOLS.find((t) => t.id === id);
 check(['haende', 'loeffel', 'kinderschaufel', 'gartenschaufel', 'schaufel', 'spaten'].every((i) => toolScoops(T(i)) && !toolLoosens(T(i))), 'Hände, Löffel, Schaufeln und Spaten nehmen auf und lösen nicht');
@@ -23,9 +25,9 @@ check(['spitzhacke', 'spitzhacke_plus', 'presslufthammer', 'bohrmaschine', 'bohr
 
 // --- weicher Boden: wie bisher direkt in den Behälter ---
 { mat = 'erde'; const { s, g } = mk('schaufel'); const r = hit(g, s);
-  check(r.ok && !r.loose && sum(s.carry) > 0 && s.heaps.length === 0, 'Erde mit der Schaufel: direkt in die Hände, kein Haufen'); }
-{ mat = 'lehm'; const { s, g } = mk('schaufel'); const r = hit(g, s); check(r.ok && sum(s.carry) > 0 && s.heaps.length === 0, 'Lehm (Härte 2): auch direkt'); }
-{ mat = 'sand'; const { s, g } = mk('spitzhacke'); const r = hit(g, s); check(r.ok && sum(s.carry) > 0 && s.heaps.length === 0, 'Sand mit der Spitzhacke: weiter direkt (Härte unter 3)'); }
+  check(r.ok && !r.loose && !sum(s.carry) && s.heaps.length === 1 && Math.abs(heapKg(s.heaps[0]) - r.kg) < 1e-6, 'Erde ohne Behälter: alles liegt als Haufen neben dir'); }
+{ mat = 'lehm'; const { s, g } = mk('schaufel'); pail(s); const r = hit(g, s); check(r.ok && sum(s.conts[0].load) > 0 && s.heaps.length === 0, 'Lehm (Härte 2): auch direkt'); }
+{ mat = 'sand'; const { s, g } = mk('spitzhacke'); pail(s); const r = hit(g, s); check(r.ok && sum(s.conts[0].load) > 0 && s.heaps.length === 0, 'Sand mit der Spitzhacke: weiter direkt (Härte unter 3)'); }
 
 // --- harter Fels: lösen ---
 { mat = 'feldstein'; const { s, g } = mk('spitzhacke'); const r = hit(g, s);
@@ -48,12 +50,12 @@ check(['spitzhacke', 'spitzhacke_plus', 'presslufthammer', 'bohrmaschine', 'bohr
 { mat = 'feldstein'; const { s, g } = mk('spitzhacke'); hit(g, s); const id = s.heaps[0].id, kg0 = heapKg(s.heaps[0]);
   g.digCooldown = 0; const r = g.dispatch({ type: 'dig', heap: id, x: 9, y: -1, z: 0, px: 8, py: -1, pz: 0 });
   check(!r.ok && r.reason === 'notScoop' && Math.abs(heapKg(s.heaps[0]) - kg0) < 1e-6, 'Spitzhacke kann den Haufen nicht aufnehmen (Hinweis „notScoop“)');
-  g.dispatch({ type: 'equip', id: 'haende' }); s.tools.push('schaufel'); g.dispatch({ type: 'equip', id: 'schaufel' });
+  pail(s); g.dispatch({ type: 'equip', id: 'haende' }); s.tools.push('schaufel'); g.dispatch({ type: 'equip', id: 'schaufel' });
   g.digCooldown = 0; s.stamina = 100; const r2 = g.dispatch({ type: 'dig', heap: id, x: 9, y: -1, z: 0, px: 8, py: -1, pz: 0 });
-  check(r2.ok && sum(s.carry) > 0 && sum(s.carry) <= g.handsCap() + 1e-9, 'Schaufel nimmt ihn auf (' + r2.kg + ' kg in die Hände)');
+  check(r2.ok && Math.abs(sum(s.conts[0].load) - r2.kg) < 1e-6, 'Schaufel nimmt ihn auf (' + r2.kg + ' kg in den Eimer)');
   g.digCooldown = 0; s.tools.push('haende'); g.dispatch({ type: 'equip', id: 'haende' });
   check(s.tool === 'haende', 'Hände sind immer da'); }
-{ mat = 'feldstein'; const { s, g } = mk('haende'); s.tools.push('spitzhacke'); s.heaps.push({ id: 1, x: 0, y: ground, z: 0, load: { feldstein: 50 } }); s.nextHeap = 2;
+{ mat = 'feldstein'; const { s, g } = mk('haende'); s.tools.push('spitzhacke'); s.heaps.push({ id: 1, x: 0, y: ground, z: 0, load: { feldstein: 50 } }); s.nextHeap = 2; pail(s);
   g.digCooldown = 0; s.stamina = 100; const r = g.dispatch({ type: 'dig', heap: 1, x: 0, y: -1, z: 0 }); check(r.ok && r.kg > 0, 'bloße Hände nehmen Haufen auf'); }
 
 // --- Abtrag hängt von Werkzeug- und Materialhärte ab ---
@@ -83,7 +85,7 @@ check(['spitzhacke', 'spitzhacke_plus', 'presslufthammer', 'bohrmaschine', 'bohr
 
 // --- Aufnehmen ist leichter als Graben: größere Schaufel, weniger Ausdauer, schneller ---
 { mat = 'feldstein'; const { s, g } = mk('schaufel'); s.conts.push({ uid: 9, id: 'schubkarre', where: 'world', x: 0, y: -1, z: 0, load: {} });
-  s.heaps.push({ id: 1, x: 0, y: -1, z: 0, load: { feldstein: 500 } }); s.nextHeap = 2;
+  s.heaps.push({ id: 1, x: 0, y: -1, z: 0, load: { feldstein: 500 } }); s.nextHeap = 2; pail(s);
   g.digCooldown = 0; s.stamina = 100;
   const r = g.dispatch({ type: 'dig', heap: 1, x: 0, y: -1, z: 0, px: 0, py: -1, pz: 0 });
   const sh = T('schaufel');

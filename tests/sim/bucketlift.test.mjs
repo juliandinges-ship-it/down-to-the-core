@@ -1,8 +1,8 @@
-import { check, done } from './_helpers.mjs';
+import { check, done, bareState as newState } from './_helpers.mjs';
 import { makeGenerator } from '../../src/world/generator.js';
 import { VoxelGrid } from '../../src/world/voxel.js';
 import { Builder } from '../../src/game/building.js';
-import { Game, newState } from '../../src/game/game.js';
+import { Game } from '../../src/game/game.js';
 import { PLACEABLES } from '../../src/data/catalog.js';
 // 0.5.95: Eimerzug – Handkurbel, 200-kg-Eimer am Seil, Schacht darunter, Kippen von Hand
 const gen = makeGenerator(7), g = new VoxelGrid(gen);

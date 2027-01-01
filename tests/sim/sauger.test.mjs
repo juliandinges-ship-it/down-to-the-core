@@ -1,6 +1,6 @@
 // 0.5.209: Sauger – Elektrogerät, das nur Haufen aufnimmt (schnell), aber nichts gräbt
-import { check, done } from './_helpers.mjs';
-import { Game, newState } from '../../src/game/game.js';
+import { check, done, bareState as newState } from './_helpers.mjs';
+import { Game } from '../../src/game/game.js';
 import { TOOLS, LOOSE, toolScoops } from '../../src/data/catalog.js';
 import { addHeap, heapKg } from '../../src/game/haufen.js';
 const toolLoosens = (t) => t.hard >= LOOSE.from;   // Werkzeuge, die hartes Gestein lösen

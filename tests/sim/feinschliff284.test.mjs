@@ -1,6 +1,6 @@
 // 0.5.284: erschöpft langsamer weiterarbeiten, Eimer bremsen, Brecher lässt Erde und Lehm durch, Trichter-Ziel früher
-import { check, done, openGoals } from './_helpers.mjs';
-import { Game, newState, normalizeState } from '../../src/game/game.js';
+import { check, done, openGoals, bareState as newState } from './_helpers.mjs';
+import { Game, normalizeState } from '../../src/game/game.js';
 import { GOALS, MATERIALS } from '../../src/data/catalog.js';
 import { crush } from '../../src/game/logistics.js';
 const world = { insideProperty: () => true, canBuild: () => true, materialAt: () => 'erde', dig: () => true, depthAt: () => 5, undermines: () => null, floorY: () => 0 };
