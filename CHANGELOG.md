@@ -27,6 +27,11 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.359 – Acht neue Aufgaben
+- **Neu im Tablet,** alle für den Betrieb, nicht fürs Kaufen: Erster Auftrag · Volles Lager (5.000 kg durch ein Silo) · Sauber gesiebt (5.000 kg) · Räumband im Einsatz (5.000 kg aus Haufen) · Haufen wegsaugen (5.000 kg) · Gut sortiert (20.000 kg) · Erster Stollen (30 m mit dem Tunnelbagger) · Frische Luft (10 Minuten Lüfter in 450 m Tiefe).
+- **30 Skillpunkte mehr:** Ein Durchgang bringt jetzt bis zu 336 Punkte, der ganze Skilltree kostet 341.
+- „Erster Auftrag“ steht unter „Anfang“, die anderen unter „Förderband“ und „Tiefe“. Alte Spielstände bekommen die Aufgaben dazu.
+
 ### 0.5.358 – Belohnung für Betrieb statt für Kaufen
 - **Neue Regel:** Nach den ersten Schritten (bis zur Schubkarre) gibt es Belohnungen nur noch für das, was Werkzeuge und Maschinen leisten. Kaufen und Hinstellen bringt nichts mehr.
 - **Lücke geschlossen:** Wer Maschinen aufstellte, die Belohnung abholte und alles wieder abbaute, machte aus 500 € rund 49.000 €, ohne zu graben. Das geht nicht mehr.

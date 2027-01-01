@@ -6,7 +6,8 @@ globalThis.BABYLON = stub();
 const { BeltMotors } = await import('../../src/game/bandmotor.js'); BeltMotors.free = true;
 // the next task of each group that is not done yet (0.5.352: the order is free, this only shows how far an old save has come)
 const { START, WAYS } = await import('../../src/data/catalog.js');
-export const openGoals = (s) => { const d = new Set(s.goalDone), a = START.find((g) => !d.has(g.id)); return a ? a.id : WAYS.map((w) => w.goals.find((g) => !d.has(g.id))).filter(Boolean).map((g) => g.id).join(); };
+const NEW359 = new Set(['silo', 'sift', 'clear', 'sort', 'vacuum', 'tunnel', 'fan']);   // newer than the old saves these tests load
+export const openGoals = (s) => { const d = new Set(s.goalDone), a = START.find((g) => !d.has(g.id)); return a ? a.id : WAYS.map((w) => w.goals.find((g) => !d.has(g.id) && !NEW359.has(g.id))).filter(Boolean).map((g) => g.id).join(); };
 let fails = 0, passes = 0;
 export function check(cond, msg) {
   if (cond) { passes++; console.log('  ✓', msg); } else { fails++; process.exitCode = 1; console.log('  ✗ FEHLER:', msg); }

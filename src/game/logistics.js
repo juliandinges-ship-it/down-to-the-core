@@ -463,11 +463,12 @@ export class Logistics {
       if (p.t === 'sieb') {
         // bulk material goes out of the side chute (to a crusher, belt …) – with nothing there it piles up next to it (0.5.257);
         // once that heap is full the rest is thrown away, so the line never stops because of it
-        const side = this.targetOf(p, nodes, 'R');
+        const side = this.targetOf(p, nodes, 'R'), sumOf = () => Object.values(p.load).reduce((a, b) => a + b, 0), had = sumOf();
         p.side = side ? 'node' : null;
         if (side) moved += this.deliver(p, side, rate, (m) => BULK.has(m));
         else { const R = ports(p).R; this.dropEnd(p, Infinity, { x: R.x + Math.cos(p.yaw) * 1.1, y: R.y, z: R.z - Math.sin(p.yaw) * 1.1 }, (m) => BULK.has(m)); let bulk = 0; for (const m in p.load) if (BULK.has(m)) { bulk += p.load[m]; delete p.load[m]; } if (bulk) p.sieved = r3((p.sieved || 0) + bulk); }
         if (tgt) moved += this.deliver(p, tgt, rate, (m) => !BULK.has(m));
+        work(s, 'sift', had - sumOf());   // everything it has sorted, also what piles up beside it (task, 0.5.359)
       } else if (p.t === 'teiler') {
         // splitter: mode 0 = alternate 50/50, 1 = straight on only, 2 = side only, 3 = ticked materials to the side, rest straight
         const tr = this.targetOf(p, nodes, 'R'), mode = p.mode || 0;
@@ -518,7 +519,7 @@ export class Logistics {
       if (way) { this._settle(p, way); if (moved <= 0) this.rolling.delete(p); } // (what has arrived cannot get off: it backs up)
       if (moved > 0 && p.t === 'band' && tgt && tgt.node && tgt.node.t === 'abwurf') this.beltFed = true;
       if (moved > 0) { // what it does counts for the tasks (0.5.358)
-        const sole = p.shaft && p.sole; if (p.t === 'trichter' && !p.shaft) work(s, 'hopper', moved); if (sole || p.t === 'becherwerk' || (p.steil && p.h > 0)) work(s, 'up', moved); if (sole) work(s, 'winch', moved); if (p.t === 'teiler' || p.t === 'zusammen') work(s, 'split', moved);
+        const sole = p.shaft && p.sole; if (p.t === 'trichter' && !p.shaft) work(s, 'hopper', moved); if (sole || p.t === 'becherwerk' || (p.steil && p.h > 0)) work(s, 'up', moved); if (sole) work(s, 'winch', moved); if (p.t === 'teiler' || p.t === 'zusammen') work(s, 'split', moved); if (p.t === 'lager') work(s, 'silo', moved); if (p.t === 'sortierer2' || p.t === 'sortierer3') work(s, 'sort', moved);
       }
       if (moved > 0) { this.lastMove.set(p, this.clock); this.flow.set(p, moved / dt); if (main) this.passed.set(p, main); }
     }

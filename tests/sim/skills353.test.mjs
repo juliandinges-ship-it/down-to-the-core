@@ -2,14 +2,14 @@
 import { check, done } from './_helpers.mjs';
 import { Game, newState, normalizeState, prestigeState, REAL_SECONDS_PER_DAY } from '../../src/game/game.js';
 import { SKILLS, SKILL_GROUPS, skillSum, skillText, DEPTH_MARKS, TON_MARKS } from '../../src/data/skills.js';
-import { START, WAYS, MASTER, GOALS, TOOLS, CONTAINERS } from '../../src/data/catalog.js';
+import { START, WAYS, MASTER, TRADE, GOALS, TOOLS, CONTAINERS } from '../../src/data/catalog.js';
 import { startNight } from '../../src/game/nachtauftrag.js';
 import { wearIn } from '../../src/game/ausbau.js';
 import { boardData } from '../../src/game/tafel.js';
 const W = { insideProperty: () => true, solid: () => false, floorY: () => 0, heightAt: () => 0, materialAt: () => 'erde', dig: () => true, depthAt: () => 5, undermines: () => null };
 const mk = (f = () => {}) => { const s = newState(1); f(s); const g = new Game(s, W), ev = []; g.on((e) => ev.push(e)); return { s, g, ev }; }, sum = (a) => a.reduce((x, y) => x + y, 0), near = (a, b, e = 1e-6) => Math.abs(a - b) < e;
-const cost = sum(SKILLS.flatMap((k) => k.cost)), src = sum([...START, ...WAYS.flatMap((w) => w.goals), ...MASTER].map((g) => g.p)) + sum(DEPTH_MARKS.map((q) => q[1])) + sum(TON_MARKS.map((q) => q[1]));
-check(SKILLS.length === 17 && sum(SKILLS.map((k) => k.max)) === 79 && cost === 341 && src === 306, `17 Skills, 79 Stufen, ${cost} Punkte Kosten, ${src} Punkte je Durchgang`);
+const cost = sum(SKILLS.flatMap((k) => k.cost)), src = sum([...START, ...WAYS.flatMap((w) => w.goals), ...MASTER, ...TRADE].map((g) => g.p)) + sum(DEPTH_MARKS.map((q) => q[1])) + sum(TON_MARKS.map((q) => q[1]));
+check(SKILLS.length === 17 && sum(SKILLS.map((k) => k.max)) === 79 && cost === 341 && src === 336, `17 Skills, 79 Stufen, ${cost} Punkte Kosten, ${src} Punkte je Durchgang`);
 check(SKILLS.every((k) => k.cost.length === k.val.length && k.cost.every((c, i) => !i || c > k.cost[i - 1]) && SKILL_GROUPS.some((g) => g.id === k.group)), 'jede Stufe kostet mehr als die davor');
 check(skillSum('kraft', 6) === 70 && skillSum('handel', 5) === 31 && skillSum('geologe', 2) === 9 && skillSum('kraft', 99) === 70 && skillSum('kraft', undefined) === 0 && skillText(SKILLS.find((k) => k.id === 'wartung'), 12) === '−12 %', 'Summen: Kraft +70 %, Verhandeln +31 %');
 // lernen

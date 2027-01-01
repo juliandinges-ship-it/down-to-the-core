@@ -293,10 +293,18 @@ export const WAYS = [
     text: { de: 'Hol 3.000 kg nach oben: Steilband (80 €/m), Becherwerk (40 €/m), Aufzug oder Kran.', en: 'Bring up 3,000 kg: steep belt (80 €/m), bucket elevator (40 €/m), lift or crane.' } },
   { id: 'furnace', n: { de: '50 kg Barren', en: '50 kg of bars' }, reward: 2000, ...did('bars', 50, 'kg'),
     text: { de: 'Schmilz 50 kg Barren im Schmelzofen (ab 3.000 €). Raseneisenerz gibt es ab 5 m.', en: 'Smelt 50 kg of bars in a furnace (from 3,000 €). Bog iron ore lies from 5 m down.' } },
+  { id: 'silo', n: { de: 'Volles Lager', en: 'Busy storage' }, reward: 300, p: 2, ...did('silo', 5000, 'kg'),
+    text: { de: 'Lass 5.000 kg durch ein Lager (Silo, 800 €) laufen. Es puffert, wenn es sich staut.', en: 'Run 5,000 kg through a storage silo (800 €). It is a buffer when things back up.' } },
+  { id: 'sift', n: { de: 'Sauber gesiebt', en: 'Sieved clean' }, reward: 1000, p: 4, ...did('sift', 5000, 'kg'),
+    text: { de: 'Schick 5.000 kg durch ein Sieb (2.500 €) in deinem Förderband.', en: 'Send 5,000 kg through a sieve (2,500 €) in your conveyor belt.' } },
   { id: 'motor', n: { de: 'Starker Bandmotor', en: 'Strong belt motor' }, reward: 4000, ...did('motor', 20000, 'kg'),
     text: { de: 'Verkaufe 20.000 kg über Bänder mit stärkerem Motor (5.000 €, Computer im Laden).', en: 'Sell 20,000 kg over belts with the stronger motor (5,000 €, shop computer).' } },
   { id: 'crusher', n: { de: 'Steine brechen', en: 'Crushing rock' }, reward: 10000, ...did('crush', 20000, 'kg'),
     text: { de: 'Zerkleinere 20.000 kg Gestein, Sand oder Kies im Steinbrecher (12.000 €).', en: 'Crush 20,000 kg of rock, sand or gravel in a stone crusher (12,000 €).' } },
+  { id: 'clear', n: { de: 'Räumband im Einsatz', en: 'Clearing belt at work' }, reward: 4000, p: 4, ...did('clear', 5000, 'kg'),
+    text: { de: 'Lass ein Räumband (12.000 €) 5.000 kg aus Haufen einsammeln.', en: 'Let a clearing conveyor (12,000 €) collect 5,000 kg from heaps.' } },
+  { id: 'sort', n: { de: 'Gut sortiert', en: 'Well sorted' }, reward: 8000, p: 5, ...did('sort', 20000, 'kg'),
+    text: { de: 'Schick 20.000 kg durch eine Sortieranlage (ab 25.000 €).', en: 'Send 20,000 kg through a sorting machine (from 25,000 €).' } },
   ] },
   { id: 'strom', name: { de: 'Strom', en: 'Power' }, goals: [
   { id: 'power', n: { de: 'Erster Strom', en: 'First power' }, reward: 250, ...did('strom', 3, 'min'),
@@ -325,8 +333,12 @@ export const WAYS = [
     text: { de: 'Löse 500 kg Sandstein, Schiefer oder Härteres (bessere Spitzhacke, 1.200 €).', en: 'Loosen 500 kg of sandstone, slate or harder (improved pickaxe, 1,200 €).' } },
   { id: 'hammer', n: { de: 'Elektrisch graben', en: 'Digging electrically' }, reward: 5000, ...did('etool', 10000, 'kg'),
     text: { de: 'Grabe 10.000 kg mit einem Elektrowerkzeug, zum Beispiel Presslufthammer (6.000 €).', en: 'Dig 10,000 kg with an electric tool, for example the jackhammer (6,000 €).' } },
+  { id: 'vacuum', n: { de: 'Haufen wegsaugen', en: 'Vacuuming heaps' }, reward: 4000, p: 4, ...did('vacuum', 5000, 'kg'),
+    text: { de: 'Nimm 5.000 kg aus Haufen mit einem Sauger auf (15.000 €, braucht Strom).', en: 'Take up 5,000 kg from heaps with a vacuum (15,000 €, needs power).' } },
   { id: 'depth150', n: { de: '150 m', en: '150 m' }, reward: 8000, prog: toDepth(150), check: (s) => (s.stats.maxDepth || 0) >= 150,
     text: { de: 'Erreiche 150 m Tiefe, die Kalksteinregion.', en: 'Reach a depth of 150 m, the limestone region.' } },
+  { id: 'tunnel', n: { de: 'Erster Stollen', en: 'First gallery' }, reward: 15000, p: 5, ...did('tunnel', 30, 'm'),
+    text: { de: 'Grabe 30 m Stollen mit einem Tunnelbagger (60.000 €).', en: 'Dig 30 m of gallery with a tunnel excavator (60,000 €).' } },
   { id: 'srad', n: { de: '50 t im Tagebau', en: '50 t open-cast' }, reward: 20000, ...did('srad', 50000, 'kg'),
     text: { de: 'Lass einen Schaufelradbagger (ab 90.000 €) 50.000 kg abbauen.', en: 'Let a bucket-wheel excavator (from 90,000 €) dig 50,000 kg.' } },
   { id: 'winch', n: { de: '20 t aus dem Schacht', en: '20 t up the shaft' }, reward: 12000, ...did('winch', 20000, 'kg'),
@@ -341,6 +353,8 @@ export const WAYS = [
     text: { de: 'Lass die Bohrmaschine deine erste Sohle anlegen: im Menü eine Tiefe anhaken.', en: 'Let the boring machine build your first level: tick a depth in its menu.' } },
   { id: 'depth450', n: { de: '450 m', en: '450 m' }, reward: 50000, prog: toDepth(450), check: (s) => (s.stats.maxDepth || 0) >= 450,
     text: { de: 'Erreiche 450 m, die Kristallregion. Dort brauchst du einen Grubenlüfter.', en: 'Reach 450 m, the crystal region. You need a mine fan there.' } },
+  { id: 'fan', n: { de: 'Frische Luft', en: 'Fresh air' }, reward: 1500, p: 4, ...did('fan', 10, 'min'),
+    text: { de: 'Lass 10 Minuten lang einen Grubenlüfter (2.000 €) in mindestens 450 m Tiefe laufen.', en: 'Run a mine fan (2,000 €) for 10 minutes at a depth of at least 450 m.' } },
   { id: 'head2', n: { de: '700 m', en: '700 m' }, reward: 200000, prog: toDepth(700), check: (s) => (s.stats.maxDepth || 0) >= 700,
     text: { de: 'Erreiche 700 m, das Tiefengestein. Der Erzbohrkopf (1,5 Mio. €) bohrt bis 1.000 m.', en: 'Reach 700 m, the deep rock. The ore head (1.5 million €) bores down to 1,000 m.' } },
   { id: 'depth1000', n: { de: '1.000 m', en: '1,000 m' }, reward: 250000, prog: toDepth(995), check: (s) => (s.stats.maxDepth || 0) >= 995,
@@ -373,13 +387,18 @@ export const MASTER = [
   { id: 'm_sorten', n: { de: 'Alle neun Barren', en: 'All nine bars' }, ...daySet('sorts'), text: { de: 'Verkaufe an einem Spieltag von jeder der neun Barrensorten mindestens 50 kg.', en: 'Sell at least 50 kg of each of the nine kinds of metal bars on one day of the game.' } },
   { id: 'm_nacht', n: { de: 'Große Nacht: 100 t', en: 'Big night: 100 t' }, ...best('nightT', 100, 't'), text: { de: 'Verkaufe in einer Nacht zwischen 22 und 6 Uhr 100 Tonnen.', en: 'Sell 100 tonnes in one night, between 22 and 6.' } },
 ].map((g) => ({ ...g, reward: 0, p: 10 }));
-export const GOALS = [...START, ...WAYS.flatMap((w) => w.goals), ...MASTER];
+// trade (0.5.359): in the list under “Beginning”, but not one of the first steps
+export const TRADE = [
+  { id: 'order1', n: { de: 'Erster Auftrag', en: 'First order' }, reward: 100, p: 2, check: (s) => (s.stats.orders || 0) >= 1,
+    text: { de: 'Erfülle einen Händlerauftrag (Tablet, „Aufträge“). Ab Tag 2 kommen laufend neue.', en: 'Fill a trader order (tablet, “Orders”). New ones keep coming from day 2.' } },
+];
+export const GOALS = [...START, ...WAYS.flatMap((w) => w.goals), ...MASTER, ...TRADE];
 // points: 1 for each of the first steps, then 2, 4 and 5, the later the more (0.5.353). [how many bring 2, how many 4]
 for (const g of START) g.p = 1;
-for (const [id, a, b] of [['schiene', 3, 2], ['band', 3, 2], ['strom', 2, 2], ['tiefe', 6, 8]]) WAYS.find((w) => w.id === id).goals.forEach((g, i) => { g.p = i < a ? 2 : i < a + b ? 4 : 5; });
+for (const [id, a, b] of [['schiene', 3, 2], ['band', 3, 2], ['strom', 2, 2], ['tiefe', 6, 8]]) WAYS.find((w) => w.id === id).goals.filter((g) => !g.p).forEach((g, i) => { g.p = i < a ? 2 : i < a + b ? 4 : 5; });   // (the eight of 0.5.359 bring their own)
 export const FIRST = 5, MAX_PINS = 5;
 // the groups of the task list in the tablet
-export const TASKS = [{ id: 'anfang', name: { de: 'Anfang', en: 'Beginning' }, goals: START.slice(FIRST) }, ...WAYS, { id: 'meister', name: { de: 'Meister', en: 'Master' }, goals: MASTER }];
+export const TASKS = [{ id: 'anfang', name: { de: 'Anfang', en: 'Beginning' }, goals: [...START.slice(FIRST), ...TRADE] }, ...WAYS, { id: 'meister', name: { de: 'Meister', en: 'Master' }, goals: MASTER }];
 
 
 // ---- Neustart-Bonus: dauerhafte Freischaltungen für Kernsplitter (bleiben über alle Durchgänge) ----

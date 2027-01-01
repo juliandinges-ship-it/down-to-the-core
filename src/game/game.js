@@ -393,6 +393,7 @@ export class Game {
     const got = takeFromHeap(s, h.id, Math.min(free, per), cmd.px === undefined ? null : [cmd.px, cmd.pz]);
     if (got.kg <= 0) return this.fail('nothing');
     for (const m in got.taken) tg.load[m] = r3((tg.load[m] || 0) + got.taken[m]);
+    if (t.sucks) work(s, 'vacuum', got.kg);
     s.stamina = Math.max(0, s.stamina - cost);
     this.digCooldown = this.strikeTime(this.digInterval(t) * LOOSE.scoopInterval, cost, tired);
     const res = { ok: true, heap: true, tired, mat, kg: got.kg, x: h.x, y: h.y, z: h.z, into: tg.c ? tg.c.uid : null };
@@ -429,7 +430,7 @@ export class Game {
         const got = takeFromHeap(s, h.id, want);
         if (got.kg <= 0) continue;
         for (const m in got.taken) p.load[m] = r3((p.load[m] || 0) + got.taken[m]);
-        want -= got.kg;
+        want -= got.kg; if (rae) work(s, 'clear', got.kg);
       }
     }
   }
@@ -618,7 +619,7 @@ export class Game {
     s.stats.dugKg = r3(s.stats.dugKg + kg);
     if (w.depthAt) this.findRoll(kg, w.depthAt(cx, cy, cz), 'bagger');
     // the machine follows
-    p.u = r3(u1); p.x = r3(ox + dx * u1); p.z = r3(oz + dz * u1); p.y = r3(oy + sl * u1);
+    work(s, 'tunnel', du); p.u = r3(u1); p.x = r3(ox + dx * u1); p.z = r3(oz + dz * u1); p.y = r3(oy + sl * u1);
     if (w.depthAt) s.stats.maxDepth = Math.max(s.stats.maxDepth || 0, r3(w.depthAt(cx, cy, cz)));
     s.stats.minY = Math.min(s.stats.minY ?? 1e9, r3(cy - BAGGER.R));
     return 'ok';
@@ -635,6 +636,7 @@ export class Game {
     const pumps = s.placed.filter((p) => p.t === 'pumpe' && p.pw);
     const wet = this.cond('wasser'), wd = wet ? 100 : 250, inflow = deep > wd ? 0.3 * (1 + (deep - wd) / 750) * (wet ? 1.5 : 1) : 0; // m per minute
     if (inflow > 0 && pumps.length) work(s, 'pump', dt / 60);
+    if (s.placed.some((p) => p.t === 'luefter' && p.pw && this.world.depthAt && this.world.depthAt(p.x, p.y + 1, p.z) >= 449)) work(s, 'fan', dt / 60);   // (449: it stands on the floor of a 450 m chamber)
     H.water = Math.max(0, Math.min(30, H.water + (inflow - pumps.length * 0.8) * dt / 60));
     const waterY = (s.stats.minY ?? -1e9) + H.water;
     const inWater = H.water > 0.05 ? waterY - py : -1;
