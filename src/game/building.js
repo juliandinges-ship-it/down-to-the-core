@@ -25,7 +25,7 @@ import { makeBuckets } from '../render/becher.js';
 import { makeMover, MOVING } from '../render/maschinen.js';
 import { planCables } from './kabel.js';
 import { pitJoints, pitAimed, pitTail, pickSide, onPit } from './gleisannahme.js';
-import { INLINE, FIT, beltAimed, planInsert, planMerge } from './einbau.js';
+import { INLINE, FIT, beltAimed, planInsert } from './einbau.js';
 import { gradePieces, railLine, splitHigh, steepest, underTrack, standsOf, highSolids, aimTrack, HIGH } from './gleishoehe.js';
 import { trackPlace, runsAlong } from './weichen.js';
 import { onRails, railObstacle, inTrack, besideTrack, footprint } from './gleisabstand.js';
@@ -43,7 +43,7 @@ import { TB, lagOf, glide, standOn, signalOf, lampsOn, darkAt, lightsOf } from '
 const shareOf = (mix, m) => { let t = 0; for (const k in mix) t += mix[k]; return t > 0 ? (mix[m] || 0) / t : 1; };
 import { ports, capOf, PIT_REACH, PIT_DOCK, HOPPER_REACH, HOPPER_DOCK, MERGE_REACH, MERGE_DOCK, LAGER_REACH, LAGER_DOCK, HOPPER_TOP, TOP_DOCK, liftDockDir, BAGGER, CART } from './logistics.js';
 const LIFT_EDGE = 1.15; // a belt leaving a lift top starts this far from the shaft centre
-import { PLACEABLES as PL_ALL, itemPrice } from '../data/catalog.js';
+import { PLACEABLES as PL_ALL } from '../data/catalog.js';
 import { PortView, PORT_COL } from '../render/portview.js';
 import { makeSigns } from '../render/schilder.js';
 const STATIC_TYPES = new Set(['band', 'becherwerk', 'trichter', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3', 'pumpe', 'generator', 'verteiler', 'strommast', 'akku', 'geothermie', 'leiter', 'grubenlampe']); // (baustrahler not: its light hangs on the lamp head part)
@@ -368,7 +368,7 @@ export class Builder {
   }
   // what the piece in hand would look like where you aim, and whether it may stand there → this.target, valid, reason
   preview(aim, camYaw, px, py, pz) {
-    this.into = null; this.routeInto = false; const it = this.selected();
+    this.into = null; const it = this.selected();
     if (!it) { if (this.ghost) this.ghost.setEnabled(false); this.hidePool(); return; }
     const count = this.canGet(it);
     if (!ROUTE.has(it.id)) { if (this.route) this.cancelRoute(); this.hidePool(); }
@@ -898,19 +898,11 @@ export class Builder {
       return;
     }
     const S = this.route.S, E = this.up ? { ...aim, y: aim.y + this.up, up: this.up } : aim;
-    let plan = it.id === 'gleis' ? this.planRailLeg(S, E) : S.rev ? this.backLeg(it, S, E) : it.id === 'steilband' ? this.planSteil(S, E) : this.planBelt(S, E);
-    // led onto the side of a belt: a merger is built in there and the new belt ends at it (0.5.356)
-    let M = null; this.routeMerge = 0;
-    if (it.id === 'band' && !S.rev && !this.up && plan.dock !== 'zusammen') {
-      const hit = beltAimed(s.placed, aim, this.pickRay), off = plan.end ? Math.hypot(plan.end.x - aim.x, plan.end.z - aim.z) : 9;
-      if (hit && (!plan.dock || off > 0.9)) { M = planMerge(s.placed, S, hit, MERGE_DOCK); const g = M && this.groundY(M.P.x, M.P.z, M.P.y); if (M && M.end && (g === null || M.P.y - g > FIT.step)) M = null;
-        if (M && M.end) { const q = this.planBelt(S, M.end); if (q.err) M = null; else { plan = q; M.belt = s.placed.indexOf(hit.b); M.u = hit.u; } } }
-    }
+    const plan = it.id === 'gleis' ? this.planRailLeg(S, E) : S.rev ? this.backLeg(it, S, E) : it.id === 'steilband' ? this.planSteil(S, E) : this.planBelt(S, E);
     this.steepNeed = plan.need || 0;
     if (plan.err) { this.valid = false; this.reason = plan.err; this.routeDock = null; this.railGrade = this.railHigh = 0; this.showPool([redLine(it.id, S, E)], [false]); this.routeLen = 0; this.routeCost = 0; this.target = { route: [] }; return; }
-    const ok = [], all = s.placed, mg = M && M.end ? { t: 'zusammen', x: M.P.x, y: M.P.y, z: M.P.z, yaw: M.P.yaw } : null, mIt = PL_ALL.find((x) => x.id === 'zusammen');
-    let why = ''; if (mg) { s.placed = [...all.filter((q) => !M.P.gone.includes(q)), ...M.P.rests]; why = !this.canBuild(mg.x, mg.z) ? 'buildArea' : onRails(mg, s.placed) ? 'onRails' : this.clashOf(mg); s.placed.push(mg); }
-    const placed = s.placed;
+    const placed = s.placed, ok = [];
+    let why = '';
     for (const p of plan.pieces) {
       let r = '';
       if (p.t === 'band') r = p.bad || (onRails(p, placed) ? 'onRails' : '');
@@ -920,20 +912,17 @@ export class Builder {
       if (!r) { const by = this.blockBy, z = this.blockZone; r = this.clashOf(p, { more: plan.pieces.filter((q) => q.t === 'band') }); if (!r || why) { this.blockBy = by; this.blockZone = z; } }
       ok.push(!r); if (r && !why) why = r;
     }
-    s.placed = all; if (why === 'beltCross' && M && M.P.reason) { why = M.P.reason; if (M.P.by) this.blockBy = M.P.by; }
     // metres you do not have in stock are bought right away (price per metre)
     const metres = Math.round(plan.len * 10) / 10, stock = s.items[it.id] || 0;
-    if (mg && !(s.items.zusammen >= 1)) this.routeMerge = itemPrice(s, mIt);
-    const cost = Math.round((Math.max(0, metres - stock) * PL_ALL.find((x) => x.id === it.id).price + this.routeMerge) * 100) / 100;
+    const cost = Math.round(Math.max(0, metres - stock) * PL_ALL.find((x) => x.id === it.id).price * 100) / 100;
     if (!why && cost > s.money) why = 'money';
     this.valid = !why; this.reason = why;
     this.routeLen = metres; this.routeCost = cost; this.routeCount = plan.pieces.length;
     this.routeSlope = plan.slope || 0; this.routeDock = plan.dock || null; this.railGrade = plan.grade || 0; this.railHigh = plan.high || 0;
-    if (mg) ok.push(!why); this.routeInto = !!mg;
-    this.showPool(mg ? [...plan.pieces, mg] : plan.pieces, cost > s.money ? ok.map(() => false) : ok); // not enough money: all of it red, not just green up to the message (0.5.333)
+    this.showPool(plan.pieces, cost > s.money ? ok.map(() => false) : ok); // not enough money: all of it red, not just green up to the message (0.5.333)
     this.target = {
       route: plan.pieces.map((p) => ({ item: p.t, x: p.x, y: p.y, z: p.z, yaw: p.yaw, h: p.h || 0, len: p.len, ...(p.t === 'gleis_kurve' ? { r: p.r, a: p.a } : {}), ...(p.st ? { st: 1 } : {}), ...(p.t === 'band' && p.lg ? { lg: p.lg } : {}) })).map((q, i) => (plan.pieces[i].steil ? { ...q, item: 'steilband' } : q)),
-      end: plan.end, dock: plan.dock || null, cuts: plan.cuts || [], merge: mg ? { belt: M.belt, u: M.u } : null,
+      end: plan.end, dock: plan.dock || null, cuts: plan.cuts || [],
     };
   }
   // left click in build mode with a route item: returns null | 'start' | { many, next, dock }
@@ -941,7 +930,7 @@ export class Builder {
   routeClick() {
     const T = this.target; if (!T) return null;
     if (T.routeStart) { if (!this.valid) return null; this.route = { S: T.routeStart }; this.up = 0; return 'start'; }
-    if (T.route && this.valid && T.route.length) return { many: T.route, next: T.end, dock: T.dock, cuts: T.cuts, merge: T.merge };
+    if (T.route && this.valid && T.route.length) return { many: T.route, next: T.end, dock: T.dock, cuts: T.cuts };
     return null;
   }
   // after a leg was built: go on from its end (tracks keep their heading), or stop when docked onto an input

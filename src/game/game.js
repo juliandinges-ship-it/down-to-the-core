@@ -1004,9 +1004,7 @@ export class Game {
         const need = {}; for (const p of cmd.pieces) { const k = stockOf(p.item); need[k] = r1((need[k] || 0) + unitsOf({ t: p.item, ...p })); }
         let cost = 0; for (const t in need) cost += Math.max(0, need[t] - (s.items[t] || 0)) * PLACEABLES.find((x) => x.id === t).price;
         cost = Math.round(cost * 100) / 100;
-        const mg = cmd.merge && PLACEABLES.find((x) => x.id === 'zusammen'), mCost = mg && !(s.items.zusammen >= 1) ? itemPrice(s, mg) : 0;
-        if (cost + mCost > s.money + 1e-6) return this.fail('money');
-        let into = null; if (mg) { into = this._dispatch({ type: 'buildIn', item: 'zusammen', belt: cmd.merge.belt, u: cmd.merge.u }); if (!into.ok) return into; } // (0.5.356)
+        if (cost > s.money + 1e-6) return this.fail('money');
         s.money = Math.round((s.money - cost) * 100) / 100;
         const had = {}; for (const t in need) { had[t] = s.items[t] || 0; s.items[t] = Math.max(had[t], need[t]); }
         let n = 0; for (const p of cmd.pieces) if (this._dispatch({ type: 'place', ...p }).ok) n++;
@@ -1015,8 +1013,7 @@ export class Game {
         }
         // a track that branches off or joins in the middle of a piece: the old piece is cut there (0.5.343)
         if (n > 0) for (const c of cmd.cuts || []) if (s.placed.includes(c.p) && isTrack(c.p.t)) { const was = pieceShape(c.p), q = cutPiece(c.p, c.s); s.placed.push(q); noteCut(this._step, c.p, was, q); this.emit({ type: 'trackCut', p: c.p, index: s.placed.indexOf(c.p) }); this.emit({ type: 'placed', p: q, index: s.placed.length - 1 }); }
-        if (into && !n) this._dispatch({ type: 'unplace', index: s.placed.indexOf(into.p) }); // no belt came: the merger goes again
-        return { ok: n > 0, n, cost, bought: cost > 0, ...(into ? { merge: into.p } : {}) };
+        return { ok: n > 0, n, cost, bought: cost > 0 };
       }
       case 'place': {
         const key = stockOf(cmd.item), units = unitsOf({ t: cmd.item, ...cmd });

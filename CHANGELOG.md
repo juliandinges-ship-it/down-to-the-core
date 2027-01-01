@@ -27,6 +27,11 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.363 – Bänder laufen nur noch über einen Zusammenführer zusammen
+- **Kein automatischer Zusammenführer mehr:** Ziehst du ein neues Förderband seitlich an ein vorhandenes, wird die Vorschau rot und sagt, was zu tun ist: zuerst einen Zusammenführer ins Band setzen, dann das neue Band dort anschließen. Aufteilen wie bisher mit Teiler oder Sortieranlage.
+- **Ein Eingang, ein Band:** Ein zweites Band lässt sich nicht mehr neben eine Nahtstelle oder in den belegten Eingang einer Maschine legen. Zusammenführer, Trichter, Silo, Generator und Annahme nehmen weiter mehrere Bänder.
+- **Gebautes bleibt:** Was schon steht, läuft weiter.
+
 ### 0.5.362 – Richtungsplan, echte Skill-Werte und Rückgängig-Taste
 - **Teiler und Sortieranlagen:** neues Fenster mit Richtungsplan. An jedem Ausgang siehst du, was dort herauskommt. Ganze Gruppen wie „Erze und Metalle“ stellst du mit einem Klick um, „Alles geradeaus“ setzt zurück. Geht Material zu einem Ausgang ohne Band, steht dort eine Warnung.
 - **Skills:** Jede Karte zeigt, was die nächste Stufe bringt, zum Beispiel „Spaten 18 → 20,7 kg je Schlag“.

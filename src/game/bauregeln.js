@@ -1,5 +1,6 @@
 // 0.5.251 (Julian: variant B): machines do not stand inside each other, and buildings, the scale and entrances stay clear.
 // Pure logic (no Babylon), used by the preview (building.js) and by game.dispatch('place'). What already stands stays.
+import { ports } from './logistics.js';
 import { footprint } from './gleisabstand.js';
 import { isTrack, isVehicle, pieceLen, pointAt } from './rails.js';
 import { isSrad } from './srad.js';
@@ -85,6 +86,16 @@ export function beltCross(p, belts) {
   }
   return null;
 }
+// does belt p end at an inlet that another belt feeds already? One inlet, one belt: belts are only brought together by a merger (Julian, 01.01.2027).
+// Round mouths (merger, hopper, silo, generator, drop pit) still take any number. → what is fed there, or null
+export function beltJoins(p, belts, placed = []) {
+  const P = lineOfBelt(p); let best = null, bd = 0.95;
+  const look = (b, I, s, c) => { const d = Math.hypot(I.x - P.X, I.z - P.Z); if (d < bd && Math.abs(I.y - P.Y) < 0.8) { bd = d; best = { b, x: I.x, y: I.y, z: I.z, s, c }; } };
+  for (const q of belts) if (q !== p) { const Q = lineOfBelt(q); look(q, Q, Q.s, Q.c); }
+  for (const q of placed) if (q.t !== 'band' && Math.hypot(q.x - P.X, q.z - P.Z) < 3) { const I = (ports(q) || {}).in; if (I && !I.r) look(q, I, 0, 0); }
+  if (!best || best.s * P.s + best.c * P.c > 0.85) return null; // (side by side in the same direction: two lines)
+  return belts.some((r) => { if (r === p || r === best.b) return false; const R = lineOfBelt(r); return Math.hypot(R.X - best.x, R.Z - best.z) < 0.4 && Math.abs(R.Y - best.y) < 0.8; }) ? best.b : null;
+}
 // is there a belt under this point, between y0 and y1? (the legs of a belt above leave it out)
 export const beltAt = (belts, x, z, y0, y1) => belts.some((q) => { if (Math.hypot(q.x - x, q.z - z) > (q.len || 2) / 2 + 0.6) return false; const Q = lineOfBelt(q), u = (x - Q.x) * Q.s + (z - Q.z) * Q.c; if (u < 0 || u > Q.L) return false; const y = Q.y + Q.h * u / Q.L; return Math.hypot(Q.x + Q.s * u - x, Q.z + Q.c * u - z) < 0.45 && y > y0 - 0.3 && y < y1; });
 
@@ -120,7 +131,7 @@ export function zoneOf(p, shafts = []) {
 // may p be put here? → null, or { reason: 'keepClear', zone } / { reason: 'overlap', by }. more = belts laid together with it
 export function buildClash(p, placed, { shafts = [], skip = null, more = [] } = {}) {
   const zone = zoneOf(p, shafts); if (zone) return { reason: 'keepClear', zone };
-  if (p.t === 'band') { const belts = [...placed.filter((q) => q.t === 'band'), ...more]; const by = placed.find((q) => solid(q) && beltThrough(p, q, belts)); if (by) return { reason: 'overlap', by }; const x = beltCross(p, belts); return x ? { reason: 'beltCross', by: x } : null; }
+  if (p.t === 'band') { const belts = [...placed.filter((q) => q.t === 'band'), ...more]; const by = placed.find((q) => solid(q) && beltThrough(p, q, belts)); if (by) return { reason: 'overlap', by }; const x = beltCross(p, belts) || beltJoins(p, belts, placed); return x ? { reason: 'beltCross', by: x } : null; }
   if (!solid(p)) return null;
   const [px, pz] = place(p), body = bodyOf(p); let belts = null;
   for (const q of placed) {
