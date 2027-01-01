@@ -2,6 +2,7 @@
 import { t, tn, getLang } from './i18n.js';
 import { icon } from './icons.js';
 import { potential } from '../game/potenzial.js';
+import { skillSteps } from './skillwert.js';
 import { SKILL_GROUPS, skillSum, skillText, DEPTH_MARKS, TON_MARKS } from '../data/skills.js';
 import { itemPrice, rises, ownedCount, RISE, afterOk, MATERIALS, GEAR, PLACEABLES, BUILD_GROUPS, TASKS, MAX_PINS, GOALS, REGIONS, SKILLS } from '../data/catalog.js';
 import { tbmUnlocked } from '../game/game.js';
@@ -100,8 +101,9 @@ export function openTablet(ui, game, api, page = 'home', partId = null) {
     },
     skills: () => {
       const P = (n) => `${n} ${t(n === 1 ? 'point' : 'points')}`, nextD = DEPTH_MARKS[s.marks.d], nextT = TON_MARKS[s.marks.t];
+      const stepRow = (id) => { const w = skillSteps(game, id), un = tn(w.unit); return `<p class="vn">${w.label ? `<span>${tn(w.label)}</span> ` : ''}${w.next === null ? `<b>${w.now}${un}</b>` : `<b>${w.now}</b> → <b class="g">${w.next}${un}</b>`}</p>`; };
       const card = (k) => { const lv = s.skills[k.id] || 0, now = skillSum(k.id, lv), mx = Math.max(...k.val), c = k.cost[lv], full = lv >= k.max, ok = !full && c <= s.sp, sure = ask === k.id;
-        return `<div class="kt sk"><span class="im">${icon(k.id)}</span><div class="tm"><div class="rw"><h3>${tn(k.name)}</h3><b class="ge">${now ? skillText(k, now, de) : L('noch nicht gelernt', 'not learned yet')}</b></div><p class="mu">${tn(k.desc)}</p></div>
+        return `<div class="kt sk"><span class="im">${icon(k.id)}</span><div class="tm"><div class="rw"><h3>${tn(k.name)}</h3><b class="ge">${now ? skillText(k, now, de) : L('noch nicht gelernt', 'not learned yet')}</b></div><p class="mu">${tn(k.desc)}</p>${stepRow(k.id)}</div>
           <div class="lv">${k.val.map((v, i) => `<span class="${i < lv ? 'da' : i === lv ? 'ka' : ''}"><i style="height:${Math.round(20 + v / mx * 44)}px">${k.unit === 'm' ? v + ' m' : '+' + v}</i>${k.cost[i]}</span>`).join('')}</div>
           <button class="bt${ok ? ' o' : ''}${sure ? ' ja' : ''}" data-s="${k.id}"${ok ? '' : ' disabled'}>${full ? L('Voll gelernt', 'Fully learned') : !ok ? L(`Kostet ${P(c)}`, `Costs ${P(c)}`) : sure ? L(`${P(c)} ausgeben? Kein Zurück.`, `Spend ${P(c)}? No way back.`) : L(`Lernen · ${P(c)}`, `Learn · ${P(c)}`)}</button></div>`; };
       return head('Skills', `<b class="ge spf">★ ${P(s.sp)} ${L('frei', 'free')}</b>`) + `<div class="gp">${SKILL_GROUPS.map((g) => { const Q = SKILLS.filter((k) => k.group === g.id); return `<button data-g="${g.id}" aria-pressed="${g.id === sgr}">${tn(g.name)} <span>${Q.reduce((a, k) => a + (s.skills[k.id] || 0), 0)}/${Q.reduce((a, k) => a + k.max, 0)}</span></button>`; }).join('')}</div><div class="g2">${SKILLS.filter((k) => k.group === sgr).map(card).join('')}</div>

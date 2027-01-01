@@ -25,17 +25,20 @@ async def main():
         # simulate opening the shop UI directly through keyboard would need pointer lock; check HUD text
         hud = await pg.evaluate("document.querySelector('.money').textContent + ' / ' + document.querySelector('.clock').textContent + ' / ' + document.querySelector('.tname').textContent")
         print('hud:', hud)
-        r = await pg.evaluate('''() => { const d=window.__dttc, st=d.state; const p={t:'sortierer3',x:3,y:0,z:3,yaw:0,h:0}; st.placed.push(p);
-          d.ui.openSorter(d.game, p, ()=>{}); const rows=document.querySelectorAll('.sorttbl tr').length; const cbs=document.querySelectorAll('.sorttbl input');
-          cbs[0].click(); cbs[0].dispatchEvent(new Event('change')); const after1=JSON.stringify(p.sel);
-          const cbs2=document.querySelectorAll('.sorttbl input'); cbs2[1].checked=true; cbs2[1].dispatchEvent(new Event('change')); const after2=JSON.stringify(p.sel);
-          d.ui.close(); return [rows, cbs.length, after1, after2]; }''')
+        r = await pg.evaluate('''() => { const d=window.__dttc, st=d.state; st.stats.found=Object.assign(st.stats.found||{},{kupfererz:1,eisenerz:1}); const p={t:'sortierer3',x:3,y:0,z:3,yaw:0,h:0}; st.placed.push(p);
+          d.ui.openSorter(d.game, p, ()=>{}); const q=(m,k)=>document.querySelector(`.rpseg [data-m="${m}"][data-d="${k}"]`), out=[document.querySelectorAll('.rprow').length];
+          q('kohle','L').click(); out.push(JSON.stringify(p.sel)); q('kohle','R').click(); out.push(JSON.stringify(p.sel), q('kohle','R').getAttribute('aria-pressed'));
+          document.querySelector('.rpg [data-d=L]').click(); out.push(JSON.stringify(p.sel)); document.querySelector('.rpfoot .ghost').click(); out.push(JSON.stringify(p.sel)); d.ui.close();
+          const t={t:'teiler',x:3,y:0,z:3,yaw:0,h:0}; d.ui.openSplitter(d.game,t,()=>{}); const b=document.querySelectorAll('.rpmodes button'); out.push(b.length, document.querySelectorAll('.rplist').length); b[3].click(); out.push(t.mode, document.querySelectorAll('.rplist').length); document.querySelector('.rpfoot .buy:last-child').click(); out.push(d.ui.isOpen());
+          st.placed.pop(); return out; }''')
         print('panels:', r)
+        ok = r[1] == '{"L":["kohle"],"R":[]}' and r[2] == '{"L":[],"R":["kohle"]}' and r[3] == 'true' and 'kupfererz' in r[4] and 'eisenerz' in r[4] and r[5] == '{"L":[],"R":[]}' and r[6:] == [5, 0, 3, 1, False]
         await pg.wait_for_timeout(600)
         await pg.screenshot(path=D + 'out_s2.png')
         errs = await pg.evaluate("window.__errs")
         for e in errs[:5]: print('ERR', e[:600])
         for l in logs:
             if 'error' in l.lower() or 'PAGEERROR' in l: print(l[:800])
-        await b.close()
+        print('RESULT', 'OK' if ok else 'FAIL'); await b.close()
+        raise SystemExit(0 if ok else 1)
 asyncio.run(main())

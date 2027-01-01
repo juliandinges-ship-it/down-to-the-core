@@ -1,5 +1,6 @@
 // Authoritative game state. Every change goes through dispatch(cmd) so that a host
 // can later validate and broadcast the same commands in co-op (host-authoritative).
+import { UNDO_CMDS, UNDO_MAX, newStep, isStep, noteAdd, noteSwap, noteCut, noteLadder, pieceShape, undoBlock, undoStep } from './zurueck.js';
 import { syncHooks, freeShelf } from './wand.js';
 import { SCHACHT, SOHLEN, ROOM, roomSpec, partsOf } from './schacht.js';
 import { kranFoot, kranCap } from './kran.js';
@@ -795,7 +796,9 @@ export class Game {
   dayEnd() { const s = this.s, e = s.stats.earned || 0; if (s.earnBase !== null) s.earnDays = [...(s.earnDays || []), Math.max(0, e - s.earnBase)].slice(-2); s.earnBase = e;
     const k = s.stats.soldKg || 0; if (s.soldBase != null) s.soldDays = [...(s.soldDays || []), Math.max(0, k - s.soldBase)].slice(-2); s.soldBase = k; s.matDays = [...(s.matDays || []), s.matNow || {}].slice(-2); s.matNow = {}; mechPay(s, (q) => this.emit(q)); }
   dispatch(cmd) {
+    if (UNDO_CMDS.has(cmd.type)) this._step = newStep();
     const r = this._dispatch(cmd);
+    if (this._step) { if (r && r.ok && isStep(this._step)) this.undos = [...(this.undos || []), this._step].slice(-UNDO_MAX); this._step = null; }
     if (r && r.ok && ['dumpInto', 'eimerFill', 'pourCont', 'refuel'].includes(cmd.type) && !cmd.take) this.turnBucket(false);
     if (r && r.ok && this.s.conts.some((c) => this.isSack(c) && this.loadOf(c.load) < 0.001)) { const s = this.s, h = this.held(); if (this.isSack(h) && this.loadOf(h.load) < 0.001) s.held = null; s.conts = s.conts.filter((c) => !this.isSack(c) || this.loadOf(c.load) >= 0.001); } // empty sacks are gone
     if (r && r.ok !== false) this.goalCheck();
@@ -1011,7 +1014,7 @@ export class Game {
           const left = Math.max(0, r1(s.items[t] - Math.max(0, had[t] - need[t]))), paid = Math.max(0, need[t] - had[t]), back = Math.min(left, paid); if (back > 0) { s.items[t] = r1(s.items[t] - back); const e = Math.round(back * PLACEABLES.find((x) => x.id === t).price * 100) / 100; s.money = Math.round((s.money + e) * 100) / 100; cost = Math.round((cost - e) * 100) / 100; }
         }
         // a track that branches off or joins in the middle of a piece: the old piece is cut there (0.5.343)
-        if (n > 0) for (const c of cmd.cuts || []) if (s.placed.includes(c.p) && isTrack(c.p.t)) { const q = cutPiece(c.p, c.s); s.placed.push(q); this.emit({ type: 'trackCut', p: c.p, index: s.placed.indexOf(c.p) }); this.emit({ type: 'placed', p: q, index: s.placed.length - 1 }); }
+        if (n > 0) for (const c of cmd.cuts || []) if (s.placed.includes(c.p) && isTrack(c.p.t)) { const was = pieceShape(c.p), q = cutPiece(c.p, c.s); s.placed.push(q); noteCut(this._step, c.p, was, q); this.emit({ type: 'trackCut', p: c.p, index: s.placed.indexOf(c.p) }); this.emit({ type: 'placed', p: q, index: s.placed.length - 1 }); }
         if (into && !n) this._dispatch({ type: 'unplace', index: s.placed.indexOf(into.p) }); // no belt came: the merger goes again
         return { ok: n > 0, n, cost, bought: cost > 0, ...(into ? { merge: into.p } : {}) };
       }
@@ -1060,7 +1063,7 @@ export class Game {
         if (p.t === 'raeumer') p.load = {};
         if (p.t === 'tbm') { p.ox = p.x; p.oy = p.y; p.oz = p.z; p.on = false; p.acc = 0; p.load = {}; p.soles = []; }
         if (pole) { p.m = 1; p.x = pole.x; p.y = pole.y; p.z = pole.z; }
-        s.placed.push(p);
+        s.placed.push(p); noteAdd(this._step, p);
         this.emit({ type: 'placed', p, index: s.placed.length - 1 });
         return { ok: true, p, paid };
       }
@@ -1075,13 +1078,14 @@ export class Game {
         const r = this._dispatch({ type: 'place', item: cmd.item, x: P.x, y: P.y, z: P.z, yaw: P.yaw }); if (!r.ok) return r;
         if (Object.keys(P.load).length) r.p.load = { ...P.load };
         const back = refundOf(s, PLACEABLES.find((x) => x.id === 'band'), P.cut); s.money = Math.round((s.money + back) * 100) / 100;
+        noteSwap(this._step, r.p, P, back);
         this.emit({ type: 'builtIn', p: r.p, cut: P.cut, back, rests: P.rests }); return { ...r, cut: P.cut, back };
       }
       case 'ladderUp': { // another 3 m section on a standing ladder
         const p = s.placed[cmd.index]; if (!p || p.t !== 'leiter') return this.fail('invalid');
         if (unitsOf(p) >= 12) return this.fail('ladderMax');
         const k = Math.min(12 - unitsOf(p), Math.max(1, Math.round(cmd.k || 1))), L = PLACEABLES.find((x) => x.id === 'leiter'), short = Math.max(0, k - Math.floor(s.items.leiter || 0)), no = short ? this.lacks(L, short) : ''; if (no) return this.fail(no);
-        if (short) this.payFor(L, short); s.items.leiter = Math.max(0, (s.items.leiter || 0) - k); p.n = unitsOf(p) + k;
+        if (short) this.payFor(L, short); s.items.leiter = Math.max(0, (s.items.leiter || 0) - k); p.n = unitsOf(p) + k; noteLadder(this._step, p, k);
         this.emit({ type: 'ladderUp', p, index: cmd.index }); return { ok: true, p };
       }
       case 'moveObj': {
@@ -1149,6 +1153,11 @@ export class Game {
           if (s.money >= cost && !buildClash(gap.add, rest, { shafts: s.shafts || [] })) { s.money = Math.round((s.money - cost) * 100) / 100; this.swapBelts(gap.gone, [gap.add]); this.emit({ type: 'beltClosed', p: gap.add, len: gap.len, cost }); }
         }
         return { ok: true, heaps: heaps.map((h) => h.id), money };
+      }
+      case 'undoBuild': { // the last thing you built goes again, for the full price (zurueck.js)
+        const list = this.undos || [], q = list[list.length - 1]; if (!q) return this.fail('undoNone');
+        const no = undoBlock(s, q); if (no) { if (!no.keep) this.undos = list.slice(0, -1); return this.fail(no.reason); }
+        this.undos = list.slice(0, -1); const r = undoStep(this, q); this.emit({ type: 'undone', ...r }); return r;
       }
       case 'claimGoal': return this.claim(cmd.id);
       case 'pinGoal': return this.pin(cmd.id);

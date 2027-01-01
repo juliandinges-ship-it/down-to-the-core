@@ -19,6 +19,7 @@ import { STAGES, BAR_FROM, nextStage, barsLeft, stageNeeds, borderAt, headLeft, 
 import { BINDING_ORDER, PAD_ORDER, PAD_BUTTONS } from '../core/input.js';
 import { UI_SIZES, applyZoom } from './anzeige.js';
 import { openTablet } from './tablet.js';
+import { buildRichtung, richtungTitle } from './richtung.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
@@ -604,29 +605,11 @@ export class UI {
 
   // splitter (0.5.109): mode buttons + (by material) the tick list for the side outlet
   openSplitter(game, p, onClose) {
-    const de = getLang() === 'de';
     if (!p.sel) p.sel = { L: [], R: [] };
-    const found = game.s.stats.found || {};
-    const mats = Object.keys(MATERIALS).filter((m) => MATERIALS[m].price > 0 && (found[m] || ['erde', 'lehm', 'kohle', 'schotter'].includes(m)));
-    const MODES = [[de ? '50 / 50' : '50 / 50', de ? 'Abwechselnd geradeaus und zur Seite' : 'Alternating straight and to the side'], [de ? 'Nur geradeaus' : 'Straight only', de ? 'Seitlicher Ausgang zu' : 'Side outlet closed'], [de ? 'Nur zur Seite' : 'Side only', de ? 'Geradeaus-Ausgang zu' : 'Straight outlet closed'], [de ? 'Nach Material' : 'By material', de ? 'Abgehakte Materialien gehen zur Seite, alles andere geradeaus' : 'Ticked materials go to the side, everything else straight on'], [de ? 'Überlauf' : 'Overflow', de ? 'Alles geht geradeaus; nur was dort nicht mehr hineinpasst (voll oder kein Ausgang), geht zur Seite' : 'Everything goes straight on; only what no longer fits there (full or no outlet) goes to the side']];
-    this.openPanel('sorter', tn(PLACEABLES.find((x) => x.id === 'teiler').name), de ? 'Wie soll das Band geteilt werden?' : 'How should the belt be split?', (b) => {
-      const cur = p.mode || 0, row = h('div', 'menubtns');
-      MODES.forEach(([nm], i) => { const bt = h('button', 'buy' + (i === cur ? '' : ' ghost'), nm); bt.onclick = () => { p.mode = i; this.refresh(); }; row.appendChild(bt); });
-      b.appendChild(row);
-      b.appendChild(h('p', 'hint', MODES[cur][1]));
-      if (cur === 3) {
-        const tbl = h('table', 'sorttbl');
-        tbl.innerHTML = `<tr><th></th><th>Material</th><th>${de ? 'Seite ▶' : 'Side ▶'}</th></tr>`;
-        for (const m of mats) {
-          const tr = h('tr'); tr.innerHTML = `<td class="ico">${icon(m)}</td><td>${tn(MATERIALS[m].name)}</td>`;
-          const td = h('td'), cb = h('input'); cb.type = 'checkbox'; cb.checked = p.sel.R.includes(m);
-          cb.onchange = () => { p.sel.R = p.sel.R.filter((x) => x !== m); if (cb.checked) p.sel.R.push(m); this.refresh(); };
-          td.appendChild(cb); tr.appendChild(td); tbl.appendChild(tr);
-        }
-        b.appendChild(tbl);
-      }
-      const ok = h('button', 'buy big', 'OK'); ok.onclick = () => this.close();
-      const btns = h('div', 'menubtns'); btns.appendChild(ok); b.appendChild(btns);
+    this.openPanel('sorter', richtungTitle(p), getLang() === 'de' ? 'Was soll wohin laufen?' : 'What should go where?', (b) => {
+      const top = this._rpTop || 0;
+      buildRichtung(b, game, p, () => { const l = $('.rplist', this.panel.el); this._rpTop = l ? l.scrollTop : 0; this.refresh(); }, () => this.close());
+      const l = $('.rplist', b); if (l) l.scrollTop = top; this._rpTop = 0;
     }, onClose);
   }
 
@@ -760,34 +743,11 @@ export class UI {
 
   // sorter: tick per material which side it leaves on (unticked = straight on)
   openSorter(game, p, onClose) {
-    const three = p.t === 'sortierer3', de = getLang() === 'de';
     if (!p.sel) p.sel = { L: [], R: [] };
-    const found = game.s.stats.found || {};
-    const mats = Object.keys(MATERIALS).filter((m) => MATERIALS[m].price > 0 && (found[m] || ['erde', 'lehm', 'kohle', 'schotter'].includes(m)));
-    const title = tn(PLACEABLES.find((x) => x.id === p.t).name);
-    this.openPanel('sorter', title, de ? 'Abgehakte Materialien gehen zur Seite raus, alles andere geradeaus.' : 'Ticked materials leave at the side, everything else goes straight on.', (b) => {
-      const tbl = h('table', 'sorttbl');
-      const cols = three ? [['L', de ? '◀ Links' : '◀ Left'], ['R', de ? 'Rechts ▶' : 'Right ▶']] : [['R', de ? 'Seite ▶' : 'Side ▶']];
-      tbl.innerHTML = `<tr><th></th><th>${de ? 'Material' : 'Material'}</th>${cols.map((c) => `<th>${c[1]}</th>`).join('')}</tr>`;
-      for (const m of mats) {
-        const tr = h('tr');
-        tr.innerHTML = `<td class="ico">${icon(m)}</td><td>${tn(MATERIALS[m].name)}</td>`;
-        for (const [k] of cols) {
-          const td = h('td'), cb = h('input'); cb.type = 'checkbox'; cb.checked = p.sel[k].includes(m);
-          cb.onchange = () => {
-            for (const kk of ['L', 'R']) p.sel[kk] = p.sel[kk].filter((x) => x !== m);
-            if (cb.checked) p.sel[k].push(m);
-            this.refresh();
-          };
-          td.appendChild(cb); tr.appendChild(td);
-        }
-        tbl.appendChild(tr);
-      }
-      b.appendChild(tbl);
-      const btns = h('div', 'menubtns');
-      const clr = h('button', 'buy', de ? 'Alle abwählen' : 'Clear all'); clr.onclick = () => { p.sel = { L: [], R: [] }; this.refresh(); };
-      const ok = h('button', 'buy big', 'OK'); ok.onclick = () => this.close();
-      btns.append(clr, ok); b.appendChild(btns);
+    this.openPanel('sorter', richtungTitle(p), getLang() === 'de' ? 'Was soll wohin laufen?' : 'What should go where?', (b) => {
+      const top = this._rpTop || 0;
+      buildRichtung(b, game, p, () => { const l = $('.rplist', this.panel.el); this._rpTop = l ? l.scrollTop : 0; this.refresh(); }, () => this.close());
+      const l = $('.rplist', b); if (l) l.scrollTop = top; this._rpTop = 0;
     }, onClose);
   }
 

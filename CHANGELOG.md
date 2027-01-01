@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.362 – Richtungsplan, echte Skill-Werte und Rückgängig-Taste
+- **Teiler und Sortieranlagen:** neues Fenster mit Richtungsplan. An jedem Ausgang siehst du, was dort herauskommt. Ganze Gruppen wie „Erze und Metalle“ stellst du mit einem Klick um, „Alles geradeaus“ setzt zurück. Geht Material zu einem Ausgang ohne Band, steht dort eine Warnung.
+- **Skills:** Jede Karte zeigt, was die nächste Stufe bringt, zum Beispiel „Spaten 18 → 20,7 kg je Schlag“.
+- **Rückgängig-Taste:** Z nimmt im Baumodus das zuletzt Gebaute zurück, bis zu 10 Schritte, zum vollen Preis. Ein Band, in das eine Maschine eingebaut war, ist danach wieder wie vorher. Volle Loren und Maschinen, die schon gegraben haben, bleiben stehen. Am Controller gibt es dafür noch keinen Knopf.
+- **Tastenmenü:** Auf Deutsch heißen die Tasten Y und Z jetzt so wie auf der deutschen Tastatur.
+
 ### 0.5.361 – Hinweis unter den Aufgaben
 - Der kleine Hinweis „So geht’s: im Tablet unter ‚Aufgaben‘ (Tab)“ steht jetzt immer unter den angepinnten Aufgaben, nicht nur bei den ersten fünf.
 

@@ -668,6 +668,7 @@ async function buildGame(state) {
     if (ev.type === 'refueled') { ui.toast(`${t('refuel')}: +${fmtKg(ev.kg)} → ${fmtKg(ev.fuel)}`, 'good'); sfx.click(); }
     if (ev.type === 'beltSwap') { if (ev.add) builder.onPlaced(ev.p); else builder.onUnplaced(ev.index); }
     if (ev.type === 'builtIn') { builder.fitBelts(ev.rests); ui.toast(t('builtIn').replace('{what}', tn(PLACEABLES.find((x) => x.id === ev.p.t).name)).replace('{m}', num1(ev.cut)).replace('{e}', eur(ev.back)), 'good'); }
+    if (ev.type === 'undone') { builder.fitBelts(ev.belts); const nm = tn(PLACEABLES.find((x) => x.id === ev.item).name); ui.toast(`${t('undone')}: ${nm}${ev.n > 1 ? ` (${ev.n})` : ''} · ${ev.money < 0 ? '−' : '+'}${eur(Math.abs(ev.money))}`, 'good'); sfx.click(); }
     if (ev.type === 'beltClosed') { builder.fitBelts([ev.p]); ui.toast(t('beltClosed').replace('{m}', num1(ev.len)).replace('{e}', eur(ev.cost)), 'good'); }
     if (ev.type === 'unplaced') { builder.onUnplaced(ev.index); dugAt.push({ x: ev.p.x, z: ev.p.z, r: 3 }); if (ev.falls && ev.falls.length) heapViews.fall(ev.p, ev.falls); const nm = tn(PLACEABLES.find((x) => x.id === ev.item).name); if (!ev.quiet) ui.toast(`${nm} ${t(ev.auto ? 'returned' : 'pickedUp')}: +${eur(ev.money)}`, ev.auto ? '' : 'good'); }
     if (ev.type === 'container') { const c = CONTAINERS.find((x) => x.id === ev.id); ui.toast(`${t('containerNow')}: ${tn(c.name)}`); }
@@ -1140,6 +1141,10 @@ async function buildGame(state) {
         let n = 0, sum = 0; for (const i of idx.sort((a, b) => b - a)) { const r = game.dispatch({ type: 'unplace', index: i, quiet: idx.length > 1 }); if (r.ok) { n++; sum += r.money; } }
         if (idx.length > 1) ui.toast(`${n} ${t('routeRemoved')}: +${eur(sum)}`, 'good');
       }
+      if (playing && builder.active && input.hitAction('undo')) {
+        if (builder.moving) builder.cancelRoute();
+        else { builder.cancelRoute(); const r = game.dispatch({ type: 'undoBuild' }); builder.hoverIndex = -1; if (!r.ok) { ui.toast(t('fail_' + r.reason) || '', 'bad'); sfx.error(); } }
+      }
       // slim bar (0.5.350): the piece in hand; all others are in the tablet
       const nf2 = (v) => v.toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 2 }), costOf = (q) => `${nf2(itemPrice(s, q))} €${q.unit === 'm' ? '/m' : ''}`; // (price instead of a stock, 0.5.320)
       const slots = it ? `<div class="bsel"><div class="ico">${partImg(it.id)}</div><div><div class="bnm">${tn(it.name)}</div><div class="bcnt"><b class="${game.lacks(it) ? 'no' : ''}">${costOf(it)}</b>${it.needs ? Object.keys(it.needs).map((m) => ` + ${it.needs[m]} kg ${tn(MATERIALS[m].name)}`).join('') : ''}</div></div></div>` : `<div class="bsel"><span class="why">${t('nothingToBuild')}</span></div>`;
@@ -1153,7 +1158,7 @@ async function buildGame(state) {
       const dk = (it && it.id === 'trichter' || builder.moving) && builder.snapDock ? `<span class="help"><b class="dock">⚓ ${t('dockOn')} ${dockName(builder.snapDock)}</b></span>` : '';
       const bi = builder.routeInto && builder.valid ? `<span class="help"><b class="dock">⚓ ${t('mergesIn')}</b>${builder.routeMerge ? ' · ' + eur(builder.routeMerge) : ''}</span>` : builder.into && builder.valid ? `<span class="help"><b class="dock">⚓ ${t('buildsIn')}</b> · ${t('beltGoes').replace('{m}', num1(builder.into.cut))}</span>` : '';
       const mv = builder.moving ? `<span class="help">${t(builder.moving.p.t === 'trichter' ? 'moveBar' : 'moveAny')}</span>` : (canMove(hp) ? `<span class="help"><b>${K('move')}</b> ${t('moveHint')}</span>` : '');
-      ui.buildbar(slots, `<div class="binfo">${why}${bi}${rt}${bt}${ln}${dk}${mv}${hov}</div><div class="help">${builder.route && (builder.selId === 'band' || builder.selId === 'steilband' || builder.selId === 'gleis') ? t('buildHelp').replace(/ · (Mausrad blättern|wheel browse)/, '').replace(/ · (Rechtsklick Ende|right click exit)$/, '') : builder.canFlip() ? t('buildHelp').replace(/ · [^·]+ (drehen|rotate)(?= ·)/, '') : t('buildHelp')}</div>`);
+      ui.buildbar(slots, `<div class="binfo">${why}${bi}${rt}${bt}${ln}${dk}${mv}${hov}${(game.undos || []).length && !builder.moving ? `<span class="help"><b>${K('undo')}</b> ${t('undoHint')} (${game.undos.length})</span>` : ''}</div><div class="help">${builder.route && (builder.selId === 'band' || builder.selId === 'steilband' || builder.selId === 'gleis') ? t('buildHelp').replace(/ · (Mausrad blättern|wheel browse)/, '').replace(/ · (Rechtsklick Ende|right click exit)$/, '') : builder.canFlip() ? t('buildHelp').replace(/ · [^·]+ (drehen|rotate)(?= ·)/, '') : t('buildHelp')}</div>`);
     } else ui.buildbar(null);
     if (!builder.active && aim && aim.inReach) {
       const own = aim.heap ? true : gen.insideProperty(aim.x, aim.z);
