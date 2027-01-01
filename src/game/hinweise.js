@@ -1,8 +1,8 @@
 // 0.5.252: what a machine needs right now, said directly at the machine. Pure logic (no Babylon, no i18n import): de = true → German.
 import { DEMAND } from './power.js';
 import { LOGI, OFEN, SMELT, BARS, BAGGER } from './logistics.js';
-import { isSrad, sradSpec } from './srad.js';
-import { MATERIALS } from '../data/catalog.js';
+import { isSrad, sradSpec, sradStage } from './srad.js';
+import { MATERIALS, GEAR } from '../data/catalog.js';
 
 const num = (v, de, d = 0) => v.toLocaleString(de ? 'de-DE' : 'en-US', { maximumFractionDigits: d });
 const matName = (m, de) => { const q = MATERIALS[m]; return q ? (de ? q.name.de : q.name.en) : m; };
@@ -36,6 +36,13 @@ export function slowWay(logi, p, de) {
   if (W.rate < need * 0.95 && W.by && logi.mulOf && logi.mulOf(W.by) < logi.beltMul() * 0.99) { const no = !(logi.mulOf(W.by) > 0); return de ? (no ? 'das Förderband hat keinen Strom und steht – Bodenverteiler ans Band stellen, Generator braucht Kohle' : `zu wenig Strom fürs Förderband: schafft nur ${num(W.rate, de)} von ${num(need, de)} kg/s`) : no ? 'the belt has no power and stands still – put a ground junction next to it, the generator needs coal' : `too little power for the belt: carries only ${num(W.rate, de)} of ${num(need, de)} kg/s`; }
   if (W.rate < need * 0.95) return de ? `Band zu langsam: schafft ${num(W.rate, de)} von ${num(need, de)} kg/s` : `belt too slow: carries ${num(W.rate, de)} of ${num(need, de)} kg/s`;
   return p.state === 'full' ? (de ? 'Förderweg staut sich' : 'the way out is jammed') : '';
+}
+
+// before a digging machine is placed: do your belts carry what it digs? → text or ''. need: kg/s, gear: the belt upgrades that are there
+export function beltShort(game, t, de) {
+  const need = digRate({ t, g: sradStage(t, game.s.gear) }) / (t === 'srad_b' && game.s.gear.includes('srx2') ? 2 : 1), now = LOGI.beltRate * [1, 2, 4, 8][game.beltLevel()]; if (!need || now >= need * 0.95) return '';
+  const up = GEAR.find((g) => g.belt > game.beltLevel() && LOGI.beltRate * [1, 2, 4, 8][g.belt] >= need * 0.95), nm = up ? (de ? up.name.de : up.name.en).split(': ')[1] : '';
+  return de ? `⚠ Gräbt ${num(need, de)} kg/s, deine Förderbänder schaffen ${num(now, de)} kg/s. Ohne Band-Upgrade${nm ? ` „${nm}“` : ''} (Computer im Laden) steht die Maschine oft still.` : `⚠ Digs ${num(need, de)} kg/s, your belts carry ${num(now, de)} kg/s. Without the belt upgrade${nm ? ` “${nm}”` : ''} (computer in the shop) it will often stand still.`;
 }
 
 // ---- sieve: nothing at the chute, the rock (most of the money) is thrown away (0.5.273) ----

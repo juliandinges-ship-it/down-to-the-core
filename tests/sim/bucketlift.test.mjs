@@ -100,7 +100,7 @@ check(!ru.ok && ru.reason === 'notEmpty', 'mit Last im Eimer lässt sich der Eim
 
 // digging away the ground under a foot is refused – the frame never hangs in the air
 const fx = X - 1.4, fz = Z + 0.45;
-let refused = null; for (let i = 0; i < 40 && !refused; i++) { game.digCooldown = 0; s.stamina = 999; s.carry = {}; const y = ground(fx, fz, Y + 1) - 0.05; const r = game.dispatch({ type: 'dig', x: fx, y, z: fz, px: fx + 1, py: y + 1.4, pz: fz + 1 }); if (!r.ok) refused = r; else B.checkSupport(game); }
+let refused = null; for (let i = 0; i < 40 && !refused; i++) { game.digCooldown = 0; s.stamina = 999; s.carry = {}; p.load = {}; const y = ground(fx, fz, Y + 1) - 0.05; const r = game.dispatch({ type: 'dig', x: fx, y, z: fz, px: fx + 1, py: y + 1.4, pz: fz + 1 }); if (!r.ok) refused = r; else B.checkSupport(game); }
 check(refused && refused.reason === 'undermine' && refused.what === 'eimerzug' && s.placed.includes(p) && B.supported(p), 'Graben unter einem Fuß wird verweigert, das Gerüst bleibt fest stehen');
 
 // rope length: 40 m

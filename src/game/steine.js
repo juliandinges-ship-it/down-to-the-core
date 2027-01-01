@@ -18,9 +18,10 @@ export function restSpot(at, floorY, rnd = Math.random) {
 export function dropStones(s, list, at, floorY, rnd = Math.random) {
   const L = s.stones || (s.stones = []), out = [];
   for (const kg of list) {
-    if (L.length >= STONES.max) break;
     const p = restSpot(at, floorY, rnd); if (!p) continue;
-    s.nextStone = (s.nextStone || 0) + 1; const q = { id: s.nextStone, ...p, kg }; L.push(q); out.push(q);
+    s.nextStone = (s.nextStone || 0) + 1; const q = { id: s.nextStone, ...p, kg };
+    if (L.length >= STONES.max) { let k = 0, far = -1; L.forEach((o, i) => { const d = out.includes(o) ? -1 : Math.hypot(o.x - at.x, o.z - at.z); if (d > far) { far = d; k = i; } }); L.splice(k, 1); }   // the farthest one makes room, or there would never be a new one
+    L.push(q); out.push(q);
   }
   return out;
 }

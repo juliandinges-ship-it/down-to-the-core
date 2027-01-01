@@ -69,7 +69,7 @@ import { BARROW } from './render/models.js';
 const PLACEABLE_NAME = (id) => PLACEABLES.find((x) => x.id === id).name;
 import { OreScan, SCAN } from './render/scan.js';
 import { collectIssues, gridSummary, atRails } from './game/overview.js';
-import { hintFor, slowWay, powerWhy, soleWarn, sieveWaste } from './game/hinweise.js';
+import { hintFor, beltShort, slowWay, powerWhy, soleWarn, sieveWaste } from './game/hinweise.js';
 import { THROUGH, zoneAt, canMove } from './game/bauregeln.js';
 import { ringScale } from './render/markierung.js';
 import { DEMAND } from './game/power.js';
@@ -446,6 +446,7 @@ async function buildGame(state) {
   const stopWatch = makeStopWatch();
   const isDe = () => settings.lang !== 'en', pts = (n) => `${n} ${t(n === 1 ? 'point' : 'points')}`;
   // state of a digging machine in words: names a belt that is too slow and the reason for missing power
+  const digs = (t) => ['srad_a', 'srad_b', 'bagger', 'tbm'].includes(t);
   const digState = (p, key) => { const st = p.state || 'run', de = isDe(); if (!p.on) return t(key + (st === 'done' || (st === 'head' && key === 'tbm_') || (st === 'hard' && key === 'sr_') ? st : 'off')); if (st === 'noPower' || st === 'lowPower') return powerWhy(game, p, DEMAND[p.t], de); const slow = slowWay(logi, p, de); return slow && (st === 'run' || st === 'full') ? `${st === 'run' ? t(key + 'run') + ' · ' : ''}⚠ ${slow}` : t(key + st); };
   const digWarn = (p) => (p.on && p.state && p.state !== 'run' ? '⚠ ' : '');
   // why does a full excavator not get rid of its load? follow the belts from its outlet
@@ -668,7 +669,7 @@ async function buildGame(state) {
   let flashlight = false;
   game.on((ev) => {
     if (ev.type === 'flipped') builder.onFlipped(ev.list);
-    if (ev.type === 'placed') { builder.onPlaced(ev.p); dugAt.push({ x: ev.p.x, z: ev.p.z, r: 3 }); sfx.click(); }
+    if (ev.type === 'placed') { builder.onPlaced(ev.p); dugAt.push({ x: ev.p.x, z: ev.p.z, r: 3 }); sfx.click(); const w = digs(ev.p.t) ? beltShort(game, ev.p.t, isDe()) : ''; if (w) ui.toast(w, 'bad', 12000); }
     if (ev.type === 'trackCut') builder.onCut(ev.p, ev.index);
     if (ev.type === 'switch' && Math.hypot(ev.sw.x - ctrl.x, ev.sw.z - ctrl.z) < 25) sfx.couple();
     if (ev.type === 'ladderUp') { builder.onLadderUp(ev.index); sfx.click(); }
@@ -1159,7 +1160,7 @@ async function buildGame(state) {
       // slim bar (0.5.350): the piece in hand; all others are in the tablet
       const nf2 = (v) => v.toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 2 }), costOf = (q) => `${nf2(itemPrice(s, q))} €${q.unit === 'm' ? '/m' : ''}`; // (price instead of a stock, 0.5.320)
       const slots = it ? `<div class="bsel"><div class="ico">${partImg(it.id)}</div><div><div class="bnm">${tn(it.name)}</div><div class="bcnt"><b class="${game.lacks(it) ? 'no' : ''}">${costOf(it)}</b>${it.needs ? Object.keys(it.needs).map((m) => ` + ${it.needs[m]} kg ${tn(MATERIALS[m].name)}`).join('') : ''}</div></div></div>` : `<div class="bsel"><span class="why">${t('nothingToBuild')}</span></div>`;
-      const why = builder.target && !builder.valid && builder.reason ? `<span class="why">${buildWhy()}</span>` : builder.target && builder.valid && builder.noDrop ? `<span class="why">${t(builder.noDrop).replace('{k}', input.key('rotate'))}</span>` : builder.target && builder.valid && builder.selId === 'aufzug' ? `<span class="help">${t('liftShaftInfo').replace('{m}', (builder.shaftFree || 0).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 1, minimumFractionDigits: 1 }))}</span>` : '';
+      const why = builder.target && !builder.valid && builder.reason ? `<span class="why">${buildWhy()}</span>` : builder.target && builder.valid && builder.noDrop ? `<span class="why">${t(builder.noDrop).replace('{k}', input.key('rotate'))}</span>` : builder.target && builder.valid && digs(builder.selId) && beltShort(game, builder.selId, isDe()) ? `<span class="why">${beltShort(game, builder.selId, isDe())}</span>` : builder.target && builder.valid && builder.selId === 'aufzug' ? `<span class="help">${t('liftShaftInfo').replace('{m}', (builder.shaftFree || 0).toLocaleString(settings.lang === 'en' ? 'en-US' : 'de-DE', { maximumFractionDigits: 1, minimumFractionDigits: 1 }))}</span>` : '';
       const hp = builder.hoverIndex >= 0 ? s.placed[builder.hoverIndex] : null;
       const lineable = hp && (hp.t === 'band' || hp.t === 'gleis' || hp.t === 'gleis_kurve');
       const hov = hp ? `<span class="help">${builder.canFlip() ? `<b>${K('rotate')}</b> ${t('beltFlip')} · ` : ''}<b>${K('pickup')}</b> ${tn(PLACEABLES.find((x) => x.id === hp.t).name)} ${t('pickUpHint').replace(/^X: ?/, '')}${lineable ? ` · <b>${K('sprint')}+${K('pickup')}</b> ${t('removeLine')}` : ''}</span>` : '';

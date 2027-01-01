@@ -39,6 +39,14 @@ export const CALLS = [
     arbeit: { de: 'Weitergraben. Der Ankauf nimmt rund um die Uhr an, und nachts gibt es eigene Aufträge. Die lohnen sich, weil sonst keiner so verrückt ist.', en: 'Keep digging. The buyer takes goods around the clock, and there are special orders at night. They’re worth it, because nobody else is that crazy.' },
     schlaf: { de: 'Gute Nacht. Vor dem Laden steht eine Bank, da kannst du dich bis sechs ausruhen. Bequem ist sie nicht. Das ist Absicht.', en: 'Good night. There’s a bench in front of the shop where you can rest until six. It isn’t comfortable. That’s on purpose.' },
   } },
+  { id: 'gleis', when: (s) => s.stats.soldKg >= 500 && s.conts.some((c) => c.id.startsWith('schubkarre')) && !s.stats.beltPit && !s.placed.some((p) => p.t === 'lore' || p.t === 'band'), nodes: {
+    a: { de: 'Hanne hier. Du rennst jetzt zum hundertsten Mal mit deiner Schubkarre vorbei. Mir wird schon vom Zusehen schwindelig.', en: 'Hanne here. That’s the hundredth time you’ve run past with your wheelbarrow. I’m getting dizzy just watching.',
+      ans: [{ de: 'Geht das auch einfacher?', en: 'Is there an easier way?', to: 'schiene' }, { de: 'Laufen hält fit.', en: 'Running keeps me fit.', to: 'fit' }] },
+    schiene: { de: 'Gleis und Lore. Da passt ein Vielfaches deiner Karre rein, und Strom braucht sie auch nicht. Leg die Strecke von der Grube bis zur Annahme und schieb.', en: 'Track and a mine cart. It holds many times your wheelbarrow, and it needs no power. Lay the track from your pit to the drop pit and push.',
+      hint: { de: 'Tablet ({k:inventory}), „Bauen“, Gruppe „Bahn“: Die Lore fasst 500 kg.', en: 'Tablet ({k:inventory}), “Build”, group “Railway”: the cart holds 500 kg.' } },
+    fit: { de: 'Dann viel Spaß. Falls deine Beine irgendwann kündigen: Gleis und Lore. Da passt ein Vielfaches deiner Karre rein.', en: 'Have fun, then. If your legs ever hand in their notice: track and a mine cart. It holds many times your wheelbarrow.',
+      hint: { de: 'Tablet ({k:inventory}), „Bauen“, Gruppe „Bahn“: Die Lore fasst 500 kg.', en: 'Tablet ({k:inventory}), “Build”, group “Railway”: the cart holds 500 kg.' } },
+  } },
   { id: 'lore', when: has('lore'), nodes: {
     a: { de: 'Hanne hier. Ich höre da draußen etwas quietschen. Ist das deine erste Lore?', en: 'Hanne here. I can hear something squeaking out there. Is that your first mine cart?', ans: [{ de: 'Ja, und sie rollt!', en: 'Yes, and it rolls!', to: 'rollt' }, { de: 'Das Quietschen war ich.', en: 'The squeaking was me.', to: 'ich' }] },
     rollt: { de: 'Dann leg das Gleis bis zur Annahme und kipp sie dort aus. Eine Fuhre statt ganz vieler Wege. Nur stell dich nicht davor. Frag nicht, woher ich das weiß.', en: 'Then lay the track to the drop pit and tip it out there. One load instead of a great many walks. Just don’t stand in front of it. Don’t ask how I know.' },

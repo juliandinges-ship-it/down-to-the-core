@@ -65,7 +65,7 @@ check(gapOf({}, {}) === RAIL.gap && gapOf({ big: 1 }, {}) > RAIL.gap && gapOf({ 
   tg = g.digTarget(3, 0, 0);
   check(tg && tg.cart === big, 'bei 600 kg nimmt sie noch Material an (kleine Lore wäre voll)');
   big.load = { erde: 1999.95 };
-  check(!(g.digTarget(3, 0, 0) || {}).cart, 'voll bei 2000 kg: kein Ziel mehr');
+  check(g.digTarget(3, 0, 0).full, 'voll bei 2000 kg: meldet sich als voll');
   big.load = { erde: 900 }; s.carry = { erde: 1500 };
   const r = g.dispatch({ type: 'dumpInto', index: s.placed.indexOf(big) });
   check(r.ok && Math.abs(r.kg - 1100) < 0.5 && Math.abs(sum(big.load) - 2000) < 0.5, 'Auskippen von Hand füllt bis 2000 kg (Rest bleibt in den Händen)');

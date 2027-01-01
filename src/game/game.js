@@ -322,7 +322,9 @@ export class Game {
     }
     return out.filter((T) => T.load && !T.ground);
   }
-  digTarget(px, py, pz) {
+  // what is full is passed over; is there nothing else, the full one next to you says so (full: true) instead of letting everything fall to the ground
+  digTarget(px, py, pz) { const T = this.findTarget(px, py, pz); if (!T.ground) return T; const F = this.findTarget(px, py, pz, true); return F.ground ? T : { ...F, full: true }; }
+  findTarget(px, py, pz, any = false) {
     const h = this.held();
     if (h) return this.isBarrow(h) ? { blocked: 'barrowHands' } : this.isSack(h) ? { blocked: 'sackHands' } : { c: h, cap: this.capOf(h), load: h.load, name: CONTAINERS.find((x) => x.id === h.id).name };
     // a hopper (automation) next to you takes the dirt directly
@@ -330,7 +332,7 @@ export class Game {
     for (const p of this.s.placed) {
       if (p.t !== 'trichter') continue;
       const d = Math.hypot(p.x - px, p.z - pz), ld = p.load ? Object.values(p.load).reduce((a, b) => a + b, 0) : 0;
-      if (d < hd && Math.abs(p.y - py) < 2.5 && ld < LOGI.hopperCap - 0.1) { hd = d; hop = p; }
+      if (d < hd && Math.abs(p.y - py) < 2.5 && (any || ld < LOGI.hopperCap - 0.1)) { hd = d; hop = p; }
     }
     if (hop) { if (!hop.load) hop.load = {}; return { c: null, hopper: hop, cap: LOGI.hopperCap, load: hop.load, name: { de: 'Trichter', en: 'Hopper' } }; }
     // the bucket of a bucket hoist hanging next to you (e.g. at the bottom of its shaft)
@@ -338,7 +340,7 @@ export class Game {
     for (const p of this.s.placed) {
       if (p.t !== 'eimerzug') continue;
       const d = Math.hypot(p.x - px, p.z - pz);
-      if (d < ed && Math.abs(p.y + (p.by || 0) + 0.3 - py) < 2.0 && this.loadOf(p.load || {}) < kranCap(p) - 0.1) { ed = d; eb = p; }
+      if (d < ed && Math.abs(p.y + (p.by || 0) + 0.3 - py) < 2.0 && (any || this.loadOf(p.load || {}) < kranCap(p) - 0.1)) { ed = d; eb = p; }
     }
     if (eb) { if (!eb.load) eb.load = {}; return { c: null, eimer: eb, cap: kranCap(eb), load: eb.load, name: { de: 'Eimerzug', en: 'Bucket hoist' } }; }
     // the foot of a bucket elevator next to you takes the dirt directly
@@ -346,7 +348,7 @@ export class Game {
     for (const p of this.s.placed) {
       if (p.t !== 'becherwerk') continue;
       const d = Math.hypot(p.x - px, p.z - pz);
-      if (d < bwd && Math.abs(p.y - py) < 2.5 && this.loadOf(p.load || {}) < LOGI.becherCap - 0.1) { bwd = d; bw = p; }
+      if (d < bwd && Math.abs(p.y - py) < 2.5 && (any || this.loadOf(p.load || {}) < LOGI.becherCap - 0.1)) { bwd = d; bw = p; }
     }
     if (bw) { if (!bw.load) bw.load = {}; return { c: null, becher: bw, cap: LOGI.becherCap, load: bw.load, name: { de: 'Becherwerk', en: 'Bucket elevator' } }; }
     // a mine cart next to you as well
@@ -354,7 +356,7 @@ export class Game {
     for (const p of this.s.placed) {
       if (p.t !== 'lore') continue;
       const d = Math.hypot(p.x - px, p.z - pz), ld = p.load ? Object.values(p.load).reduce((a, b) => a + b, 0) : 0;
-      if (d < cd && Math.abs(p.y - py) < 2.2 && ld < capOfCart(p) - 0.1) { cd = d; cart = p; }
+      if (d < cd && Math.abs(p.y - py) < 2.2 && (any || ld < capOfCart(p) - 0.1)) { cd = d; cart = p; }
     }
     if (cart) { if (!cart.load) cart.load = {}; return { c: null, cart, cap: capOfCart(cart), load: cart.load, name: cart.big ? { de: 'Große Lore', en: 'Big mine cart' } : { de: 'Lore', en: 'Mine cart' } }; }
     // and a conveyor belt you dig next to (distance to the belt line, anywhere along it)
@@ -364,14 +366,14 @@ export class Game {
       const ux = Math.sin(p.yaw), uz = Math.cos(p.yaw), hl = (p.len || 2) / 2;
       const t = Math.max(-hl, Math.min(hl, (px - p.x) * ux + (pz - p.z) * uz));
       const d = Math.hypot(p.x + ux * t - px, p.z + uz * t - pz), by = p.y + (p.h || 0) * t / (2 * hl);
-      if (d < bld && py > by - 2.2 && py < by + 1.5 && this.loadOf(p.load || {}) < beltHeap(p) - 0.1) { bld = d; belt = p; }
+      if (d < bld && py > by - 2.2 && py < by + 1.5 && (any || this.loadOf(p.load || {}) < beltHeap(p) - 0.1)) { bld = d; belt = p; }
     }
     if (belt) { if (!belt.load) belt.load = {}; return { c: null, belt, cap: beltHeap(belt), load: belt.load, name: { de: 'Förderband', en: 'Conveyor belt' } }; }
     let best = null, bd = 3.2;
     for (const c of this.s.conts) {
-      if (c.where !== 'world' || c.y === null) continue;
+      if (c.where !== 'world' || c.y === null || any && (this.isSack(c) || c.shelf !== undefined)) continue;
       const d = Math.hypot(c.x - px, c.z - pz);
-      if (d < bd && Math.abs(c.y - py) < 2.5 && this.loadOf(c.load) < this.capOf(c) - 0.001) { bd = d; best = c; }
+      if (d < bd && Math.abs(c.y - py) < 2.5 && (any || this.loadOf(c.load) < this.capOf(c) - 0.001)) { bd = d; best = c; }
     }
     if (best) return { c: best, cap: this.capOf(best), load: best.load, name: CONTAINERS.find((x) => x.id === best.id).name };
     return { c: null, ground: true, cap: Infinity, load: {}, name: { de: 'kein Behälter', en: 'no container' } };   // it falls down beside you
@@ -408,7 +410,7 @@ export class Game {
     const tg = this.digTarget(cmd.px ?? h.x, cmd.py ?? h.y, cmd.pz ?? h.z);
     if (tg.blocked || tg.ground) return this.fail(tg.blocked || 'needCont');
     const free = tg.cap - this.loadOf(tg.load);
-    if (free <= 0.0005) return this.fail('full');
+    if (tg.full || free <= 0.0005) return this.fail('full');
     if (t.power) { this.toolUseT = 0.7; if (!this.powerUse('tool', cmd.px ?? h.x, cmd.py ?? h.y, cmd.pz ?? h.z, t.kw || 5)) return this.fail(this.power.fail); } // the vacuum needs power
     const per = this.digKg(t) * LOOSE.scoopKg;
     const mat = heapDominant(h.load);
@@ -857,7 +859,7 @@ export class Game {
           tg = this.digTarget(cmd.px ?? x, cmd.py ?? y, cmd.pz ?? z);
           if (tg.blocked) return this.fail(tg.blocked);
           const free = tg.cap - this.loadOf(tg.load);
-          if (free <= 0.0005) return this.fail('full');
+          if (tg.full || free <= 0.0005) return this.fail('full');
           const hf = M.hardness === 1 ? 1 : 0.7;
           kg = r3(Math.min(free, this.digKg(t) * hf * sense));
           amount = t.depth * Math.min(1, kg / (this.digKg(t) * hf));

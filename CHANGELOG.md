@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.367 – Voll heißt wieder „Voll!“, Hanne rät zur Lore, Warnung vor zu langsamen Bändern
+- **Fehler behoben:** Neben einer vollen Schubkarre (auch Eimer, Trichter, Lore, Becherwerk, Band) gräbst du nicht mehr unbemerkt auf einen Haufen. Es kommt „Voll!“, unten steht der volle Behälter
+- **Fehler behoben:** Lagen 250 Steine herum, kamen nie wieder neue. Jetzt verschwinden die am weitesten entfernten
+- **Hanne ruft an,** wenn du mit der Schubkarre 500 kg verkauft hast, und rät zu Gleis und Lore. Wer schon Lore oder Band hat, bekommt den Anruf nicht
+- **Warnung in der Bauvorschau und beim Aufstellen:** Graben SR 45, SR 100, Tunnelbagger oder Bohrmaschine mehr, als deine Bänder schaffen, stehen dort beide Mengen und das passende Band-Upgrade
+
 ### 0.5.365 – Blechdose zum Start, Funde im Boden
 - **Alte Blechdose:** Du beginnst mit einer Dose für 1,5 kg in der Hand. Sie lässt sich ablegen und wieder aufnehmen, aber weder kaufen noch verkaufen, und es gibt keinen Ersatz. Spielstände ohne Eimer bekommen sie dazu. Die Aufgabe „Eimer kaufen“ zählt sie nicht
 - **Kein Handvolumen mehr:** Die Hände halten keine Erde, keine Steine und keine Barren. Ohne Behälter fällt das Ausgegrabene auf einen Haufen neben dich
