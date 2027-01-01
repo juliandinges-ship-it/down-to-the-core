@@ -27,6 +27,11 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.360 – Kleinerer Aufgabenkasten
+- **Aufgaben links im Bild:** Jede angepinnte Aufgabe ist jetzt eine kurze Zeile mit Stand und Balken. Mit fünf Aufgaben ist der Kasten nur noch rund halb so hoch wie vorher.
+- **Balken immer sichtbar,** auch bei 0 und bei Aufgaben, denen noch etwas fehlt (zum Beispiel Förderband ohne Strom).
+- **Die genauen Erklärungen** samt Belohnung stehen im Tablet unter „Aufgaben“. Bei den ersten fünf Aufgaben weist eine kleine Zeile darauf hin.
+
 ### 0.5.359 – Acht neue Aufgaben
 - **Neu im Tablet,** alle für den Betrieb, nicht fürs Kaufen: Erster Auftrag · Volles Lager (5.000 kg durch ein Silo) · Sauber gesiebt (5.000 kg) · Räumband im Einsatz (5.000 kg aus Haufen) · Haufen wegsaugen (5.000 kg) · Gut sortiert (20.000 kg) · Erster Stollen (30 m mit dem Tunnelbagger) · Frische Luft (10 Minuten Lüfter in 450 m Tiefe).
 - **30 Skillpunkte mehr:** Ein Durchgang bringt jetzt bis zu 336 Punkte, der ganze Skilltree kostet 341.

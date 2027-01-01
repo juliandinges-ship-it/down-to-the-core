@@ -1,4 +1,5 @@
 // Down to the Core – entry point (Babylon.js, browser). Wires world, player, UI and game state.
+import { boxRow } from './game/aufgabenzeile.js';
 import { wallAim, wallAct } from './game/wand.js';
 import { WandViews } from './render/wand.js';
 import { Karre, HOLD } from './player/karre.js';
@@ -849,9 +850,10 @@ async function buildGame(state) {
   // the open goals as rows for the box on the left and the tablet (all = also with the short name)
   const taskRow = ({ g, way, done }) => {
     const no = !done && g.needs && g.needs(state), num = (v) => v.toLocaleString(isDe() ? 'de-DE' : 'en-US'), pay = [g.reward && `${num(g.reward)} €`, g.p && pts(g.p)].filter(Boolean).join(' + ');
-    return { id: g.id, name: tn(g.n), way: way ? tn(way.name) : '', pay, done, head: `${done ? '✓ ' : ''}${tn(g.n)} · ${pay}`, text: done ? '' : tn(g.text), note: no ? tn(no) : !done && g.hint && g.hint(state) ? tn(g.hint(state)) : '', prog: g.prog && !no && !done ? goalProg(g.prog(state)) : null };
+    return { id: g.id, name: tn(g.n), way: way ? tn(way.name) : '', pay, done, head: `${done ? '✓ ' : ''}${tn(g.n)} · ${pay}`, text: done ? '' : tn(g.text), note: no ? tn(no) : !done && g.hint && g.hint(state) ? tn(g.hint(state)) : '', prog: g.prog && !done ? goalProg(g.prog(state)) : null };
   };
   const goalRows = () => game.goals().map(taskRow);
+  const boxRows = () => game.goals().map((q) => boxRow(taskRow(q), q.g.prog ? q.g.prog(state) : null, isDe()));   // the box on the left (0.5.360)
   const goalProg = ([have, need, unit]) => { const de = isDe(), v = Math.min(need, Math.max(0, have)), f = (x) => (unit === 'm' && need < 100 ? Math.floor(x * 10) / 10 : Math.floor(x)).toLocaleString(de ? 'de-DE' : 'en-US'); return { text: `${f(v)} ${de ? 'von' : 'of'} ${f(need)} ${unit}`, part: v / need }; };
   // the shop closes at midnight: say so an hour before (75 s) and when it is shut, and how to skip the night
   let noted = '';
@@ -1687,7 +1689,7 @@ async function buildGame(state) {
       ui.updateHUD({ digKg: game.digKg(tool) * (tool.sucks ? LOOSE.scoopKg : 1), name: s.name, money: s.money, minute: s.minute, day: s.day, depth, region: tn(regionAt(depth).name) + (lastHz && lastHz.inWater > 0 ? ` · ${t('water')}` : '') + (lastHz && lastHz.gasZone ? ` · ${t('air')} ${Math.round(lastHz.air * 100)} %` : '') + (lastHz && lastHz.hotZone ? ` · ${Math.round(lastHz.temp)} °C` : ''), tool, container: cont, carried, capacity: tgCap, stamina: s.stamina, maxStamina: game.maxStamina(), health: s.health, slots: s.slots.map((_, i) => slotView(s, i)), maxDepth: s.stats.maxDepth || 0 });
       { if (state.skillNew) { delete state.skillNew; ui.toast(t('skillNew'), 'good', 12000); }
         const N = s.night && s.night.done < s.night.kg ? [{ night: true, head: `🌙 ${t('nightJob')} · ${t('until6')}`, text: nightText(s.night), prog: goalProg([s.night.done, s.night.kg, 'kg']) }] : [];
-        const L = settings.tutorial ? goalRows() : []; ui.tutorial(!settings.tutorial ? (N.length ? N : null) : N.concat(state.goalClaim.length ? [{ gift: true, head: `✓ ${state.goalClaim.length} ${t(state.goalClaim.length > 1 ? 'giftsWait' : 'giftWaits')}`, text: `${t('giftHow')} (${input.key('inventory')})` }] : [], L.length ? L : [{ head: '', text: t(game.openTasks().length ? 'pinHint' : 'goalsAllDone') }]));
+        const L = settings.tutorial ? boxRows() : []; if (L.length && game.startTasks().length) L.push({ foot: true, text: `${t('taskHow')} (${input.key('inventory')})` }); ui.tutorial(!settings.tutorial ? (N.length ? N : null) : N.concat(state.goalClaim.length ? [{ gift: true, head: `✓ ${state.goalClaim.length} ${t(state.goalClaim.length > 1 ? 'giftsWait' : 'giftWaits')} (${input.key('inventory')})`, text: '' }] : [], L.length ? L : [{ head: '', text: t(game.openTasks().length ? 'pinHint' : 'goalsAllDone') }]));
         shopNote(); }
     }
     if (B.halle) B.halle.update(dt, game, ctrl.x, ctrl.z, settings.lang);

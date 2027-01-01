@@ -202,9 +202,12 @@ export class UI {
   }
   // the open goals (0.5.339): one box each. list: [{ head, text, prog, note }] or null
   tutorial(list) {
-    const e = $('#tutorial', this.hud); e.classList.toggle('hidden', !list || !list.length); const k = list ? JSON.stringify(list.map((q) => [q.head, q.text, q.note, q.prog && q.prog.text])) : ''; if (!k || this.goalKey === k) return; this.goalKey = k;
+    const e = $('#tutorial', this.hud); e.classList.toggle('hidden', !list || !list.length); const k = list ? JSON.stringify(list.map((q) => [q.head, q.text, q.note, q.side, q.row && Math.round(q.part * 100), q.prog && q.prog.text])) : ''; if (!k || this.goalKey === k) return; this.goalKey = k;
     e.textContent = ''; e.classList.toggle('ways', list.length > 1); e.classList.toggle('tight', list.length > 4);
-    for (const q of list) { const d = h('div', 'goal' + (q.night ? ' night' : '') + (q.gift ? ' gift' : '')); if (q.head) d.appendChild(h('b', 'ghead', q.head)); d.appendChild(h('span', '', q.text)); if (q.note) d.appendChild(h('div', 'gnote', q.note));
+    e.classList.toggle('rows', list.some((q) => q.row));
+    for (const q of list) {
+      if (q.row || q.foot) { const d = h('div', q.foot ? 'gfoot' : 'grow' + (q.done ? ' done' : ''), q.foot ? q.text : ''); if (q.row) { const l = h('div', 'gline'), b = h('div', 'gtrack'), i = h('i'); l.append(h('b', '', q.head), h('span', '', q.side)); i.style.width = Math.round(q.part * 100) + '%'; b.appendChild(i); d.append(l, b); } e.appendChild(d); continue; }
+      const d = h('div', 'goal' + (q.night ? ' night' : '') + (q.gift ? ' gift' : '')); if (q.head) d.appendChild(h('b', 'ghead', q.head)); if (q.text) d.appendChild(h('span', '', q.text)); if (q.note) d.appendChild(h('div', 'gnote', q.note));
       if (q.prog) { const p = h('div', 'gprog', q.prog.text), b = h('div', 'gbar'), i = h('i'); i.style.width = Math.round(q.prog.part * 100) + '%'; b.appendChild(i); d.append(p, b); } e.appendChild(d); }
   }
   fps(v, show) { const e = $('#fps', this.hud); e.classList.toggle('hidden', !show); if (show) e.textContent = v; }
