@@ -27,6 +27,11 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.357 – Kein Ruckeln mehr beim Abschaufeln
+- **Haufen abschaufeln:** Lagen mehrere Steinhaufen herum, ruckelte das Bild bei jedem Schlag, und zwar umso mehr, je mehr Haufen es waren. Das Spiel berechnete in jedem Bild alle Haufen neu, auch die unberührten. Jetzt nur noch den, an dem du gerade schaufelst.
+- Im Testbrowser gemessen, Rechenzeit je Bild beim Schaufeln: 30 Haufen 45 → 6 ms, 90 Haufen 129 → 7 ms, 200 Haufen 211 → 9 ms. Auch beim Gehen zwischen vielen Haufen sind die kurzen Hänger kleiner.
+- Am Aussehen ändert sich nichts.
+
 ### 0.5.356 – Bänder zusammenführen
 - **Zusammenführer von selbst:** Ziehst du ein neues Förderband seitlich oder schräg von hinten an ein vorhandenes, baut das Spiel dort den Zusammenführer ein und schließt das neue Band an. Die Vorschau zeigt ihn vorher, die 150 € stehen in der Bauleiste.
 - Steht in der Nähe schon ein Zusammenführer, wird der genommen.

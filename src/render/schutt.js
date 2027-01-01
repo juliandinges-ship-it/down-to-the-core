@@ -105,15 +105,30 @@ export function stoneMesh(scene, m, grit) {
   q.material = stoneMat(scene, m); q.isPickable = false; q.receiveShadows = true; q.alwaysSelectAsActiveMesh = true; return q;
 }
 // the mounds of all heaps of one material as one mesh. L: [{ h, r, hh, s (scale while it falls), dents }]
+// 0.5.357: every mound is worked out on its own and kept. While one heap slides (every frame for about half a second after a shovel) the others are only copied;
+// before, all of them were calculated again in every frame, which took 130 ms with 90 heaps lying about.
+export function moundPart({ h, r, hh, dents, tint, holes }) {
+  const fine = (dents || []).some((d) => d.R !== undefined), seg = fine ? 64 : 40, rings = fine ? Array.from({ length: 24 }, (_, i) => i / 23) : [0, 0.12, 0.25, 0.38, 0.5, 0.62, 0.74, 0.85, 0.94, 1.0], pos = [], ind = [], nor = [], col = [];
+  // no gravel inside a machine that stands in the heap (0.5.331)
+  const up = (x, z) => { const y = moundAt(h, r, hh, x, z, dents); if (holes) for (const c of holes) { const dx = x - c.x, dz = z - c.z; if (Math.abs(dx * c.cos - dz * c.sin) < c.w && Math.abs(dx * c.sin + dz * c.cos) < c.l && h.y + y < c.top) return 0; } return y; };
+  for (const q of [...rings, 1.03]) for (let j = 0; j <= seg; j++) { const a = j / seg * Math.PI * 2, R = q * r * wob(h.id, a) * 0.995, x = h.x + Math.cos(a) * R, z = h.z + Math.sin(a) * R, y = q > 1 ? 0 : up(x, z); pos.push(x, q > 1 || (fine && y < 0.004) ? h.y - 0.6 : h.y + y - (q === 1 ? 0.02 : 0), z); col.push(tint, tint, tint, 1); }
+  for (let i = 0; i < rings.length; i++) for (let j = 0; j < seg; j++) { const p = i * (seg + 1) + j, q = p + seg + 1; ind.push(p, q, p + 1, p + 1, q, q + 1); }
+  BABYLON.VertexData.ComputeNormals(pos, ind, nor); return { pos, nor, col, ind, n: pos.length / 3 };
+}
+const moundKey = ({ h, r, hh, dents, tint, holes }) => [h.id, h.x, h.y, h.z, r, hh, tint, dents && dents.length ? JSON.stringify(dents) : '', holes && holes.length ? JSON.stringify(holes) : ''].join('|');
+// the parts for L: kept ones where nothing has changed, new ones for the rest → { parts: Map(key → part), list, made }
+export function moundParts(L, kept) {
+  const parts = new Map(), list = []; let made = 0;
+  for (const q of L) { const k = moundKey(q); let P = parts.get(k) || (kept && kept.get(k)); if (!P) { P = moundPart(q); made++; } parts.set(k, P); list.push(P); }
+  return { parts, list, made };
+}
 export function moundMesh(scene, m, L, old) {
-  const fine = L.some((q) => (q.dents || []).some((d) => d.R !== undefined)), seg = fine ? 64 : 40, rings = fine ? Array.from({ length: 24 }, (_, i) => i / 23) : [0, 0.12, 0.25, 0.38, 0.5, 0.62, 0.74, 0.85, 0.94, 1.0], pos = [], ind = [], nor = [], col = [];
-  for (const { h, r, hh, dents, tint, holes } of L) {
-    // no gravel inside a machine that stands in the heap (0.5.331)
-    const up = (x, z) => { const y = moundAt(h, r, hh, x, z, dents); if (holes) for (const c of holes) { const dx = x - c.x, dz = z - c.z; if (Math.abs(dx * c.cos - dz * c.sin) < c.w && Math.abs(dx * c.sin + dz * c.cos) < c.l && h.y + y < c.top) return 0; } return y; };
-    const o = pos.length / 3; for (const q of [...rings, 1.03]) for (let j = 0; j <= seg; j++) { const a = j / seg * Math.PI * 2, R = q * r * wob(h.id, a) * 0.995, x = h.x + Math.cos(a) * R, z = h.z + Math.sin(a) * R; pos.push(x, q > 1 || (fine && up(x, z) < 0.004) ? h.y - 0.6 : h.y + up(x, z) - (q === 1 ? 0.02 : 0), z); col.push(tint, tint, tint, 1); }
-    for (let i = 0; i < rings.length; i++) for (let j = 0; j < seg; j++) { const p = o + i * (seg + 1) + j, q = p + seg + 1; ind.push(p, q, p + 1, p + 1, q, q + 1); } }
-  BABYLON.VertexData.ComputeNormals(pos, ind, nor); const vd = new BABYLON.VertexData(); vd.positions = pos; vd.indices = ind; vd.normals = nor; vd.colors = col;
-  const q = old || new BABYLON.Mesh('heapLumpCore_' + m, scene); vd.applyToMesh(q, true); if (!old) { q.material = stoneMat(scene, m, true); q.isPickable = false; q.receiveShadows = true; q.alwaysSelectAsActiveMesh = true; } return q;
+  const { parts, list } = moundParts(L, old && old.dttcParts), N = list.reduce((a, P) => a + P.n, 0), I = list.reduce((a, P) => a + P.ind.length, 0), pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), col = new Float32Array(N * 4), shape = list.map((P) => P.n).join();
+  let o = 0; for (const P of list) { pos.set(P.pos, o * 3); if (P.nor.length === P.n * 3) nor.set(P.nor, o * 3); col.set(P.col, o * 4); o += P.n; }
+  const q = old || new BABYLON.Mesh('heapLumpCore_' + m, scene), K = BABYLON.VertexBuffer;
+  if (old && old.dttcShape === shape && q.updateVerticesData) { q.updateVerticesData(K.PositionKind, pos, true); q.updateVerticesData(K.NormalKind, nor); q.updateVerticesData(K.ColorKind, col); }   // same number of points: only the numbers change
+  else { const ind = new Uint32Array(I); let i = 0, at = 0; for (const P of list) { for (let k = 0; k < P.ind.length; k++) ind[i++] = P.ind[k] + at; at += P.n; } const vd = new BABYLON.VertexData(); vd.positions = pos; vd.indices = ind; vd.normals = nor; vd.colors = col; vd.applyToMesh(q, true); }
+  q.dttcParts = parts; q.dttcShape = shape; if (!old) { q.material = stoneMat(scene, m, true); q.isPickable = false; q.receiveShadows = true; q.alwaysSelectAsActiveMesh = true; } return q;
 }
 
 // a handful of stones on the blade of a shovel, size 1 like the lump of earth it replaces
