@@ -6,7 +6,7 @@ def check(ok, tx):
     print(('  ✓ ' if ok else '  ✗ FEHLER: ') + tx)
     if not ok: bad.append(tx)
 with S() as s:
-    s.new(); s.js("() => { const d = window.__dttc, u = d.ui, o = u.toast.bind(u); window.__m = []; u.toast = (m, k, ms) => { __m.push(m); return o(m, k, ms); }; d.state.minute = 720; d.state.money = 3000; }")
+    s.new(); s.js("() => { __dttc.game.dispatch({ type: 'slot', i: 0 }); }"); s.js("() => { const d = window.__dttc, u = d.ui, o = u.toast.bind(u); window.__m = []; u.toast = (m, k, ms) => { __m.push(m); return o(m, k, ms); }; d.state.minute = 720; d.state.money = 3000; }")
     # Baumenü: Katalog, Generator wählen, aufstellen
     r = s.js("""() => { const d = window.__dttc, S = d.state; d.ctrl.setPos(0, d.grid.heightAt(0, -6) + 0.05, -6); d.camera.yaw = 0; d.camera.pitch = 0.55; T.frame(5); T.tap('Tab'); T.frame(5); document.querySelector('.tb .ap[data-a=bauen]').click(); const g = [...document.querySelectorAll('.tb .ord h3')].map((b) => b.textContent).join(' '); document.querySelector('.tb [data-k=strom]').click(); T.frame(3);
       return [d.ui.isOpen(), g, document.querySelector('.tb .de').innerText.replace(/\\n/g, ' | ')]; }""")

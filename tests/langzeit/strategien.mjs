@@ -93,7 +93,7 @@ function buildHopper() {
   }
   const h = put('trichter', HX, HZ); if (!h) return; built.hopper = h; const o = ports(h).out; if (o) beltTo(o, PIT, 1.2); mark('trichter + Band zur Annahme'); }
 function buildTbm() {
-  if (built.tbm) return; if (!built.mast_tbm) { buildPlant(8, false); built.mast_tbm = mast(-15, 14); mast(6, -6); }
+  if (built.tbm) return; if (!built.mast_tbm) { buildPlant(8, false); built.mast_tbm = mast(-13, 14); mast(6, -6); }
   const t = put('tbm', -18, 14); if (!t) return; built.tbm = t; beltTo(ports(t).out, PIT, 1.2); mark('TBM gebaut');
 }
 let baggerSeq = 0;
@@ -126,7 +126,7 @@ function layoutConts() {
   const best = cs[0];
   if (best.where === 'belt') { const h = game.held(); if (h) h.where = 'belt'; best.where = 'hand'; st.held = best.uid; }   // (neu gekauft, während die volle Dose in der Hand war)
   if (game.isBarrow(best)) {
-    for (const c of cs) { if (st.held === c.uid) D({ type: 'dropCont', x: bot.x + 0.6, y: bot.top, z: bot.z }); if (c === best) Object.assign(c, { where: 'world', x: bot.x + 0.6, y: bot.top, z: bot.z }); else Object.assign(c, { where: 'world', x: 40, y: Y0, z: 40 }); }
+    for (const c of cs) { if (st.held === c.uid) D({ type: 'dropCont', x: bot.x + 0.6, y: bot.top, z: bot.z }); if (c === best) Object.assign(c, { where: 'world', x: bot.x + 0.6, y: bot.top - bot.depth, z: bot.z }); else Object.assign(c, { where: 'world', x: 40, y: Y0, z: 40 }); }
   } else if (st.held !== best.uid) { for (const c of cs) if (c !== best) Object.assign(c, { where: 'world', x: 40, y: Y0, z: 40 }); if (st.held) D({ type: 'dropCont', x: 40, y: Y0, z: 40 }); D({ type: 'takeCont', uid: best.uid, drop: { x: 40, y: Y0, z: 40 } }); }
 }                                   // Weg zum Verkäufer und zurück
 // Seit 0.5.206: Fels ab Härte 3 wird nur gelöst (Haufen), danach mit Schaufel/Händen aufgenommen. Der Bot arbeitet in Runden wie ein Spieler:
@@ -150,6 +150,7 @@ function handDig(dt) {
   if (bot.mode === 'shaft') y = bot.top - bot.depth - 0.3; else { x += bot.dir[0] * bot.hits * 1.3; z += bot.dir[1] * bot.hits * 1.3; y = bot.top - bot.depth - 0.3; }
   if (!world.insideProperty(x, z) || (x > -15 && x < 3 && z > -16 && z < 4) || (x < -12 && z > 8) || (x > 3 && x < 14 && z < -2 && z > -26) || (Math.hypot(x - HX, z - HZ) < 1.6)) { newShaft(); return; }
   if (Y0 - y > HANDMAX) { if (bot.mode === 'shaft') { bot.mode = 'gallery'; bot.hits = 0; bot.dir = pick([[1, 0], [-1, 0], [0, 1], [0, -1]]); bot.depth -= 1.1; } else newShaft(); return; }
+  if (barrowStage) { const b = sortedConts()[0]; if (game.capOf(b) - game.loadOf(b.load) < 0.05) { const q = D({ type: 'sell', near: [b.uid] }); if (q.ok) { hand.trips++; hand.tripKg += q.kg; bot.tripUntil = tSim + TRIP_S; } return; } }   // (eine volle Karre nimmt nichts mehr an, das Graben geht trotzdem weiter)
   // --- Haufen am Arbeitsplatz aufnehmen? ---
   const near = st.heaps.filter((q) => Math.hypot(q.x - x, q.z - z, (q.y - y) * 0.7) < 6);
   const nearKg = near.reduce((a, q) => a + Object.values(q.load).reduce((u, v) => u + v, 0), 0);
@@ -158,19 +159,19 @@ function handDig(dt) {
   if (bot.scoop) {
     if (equipBest(bestFor((t) => t.sucks) || bestFor((t) => toolScoops(t)))) return;
     const q = near.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
-    const r = game.dispatch({ type: 'dig', heap: q.id, x: q.x, y: q.y + 0.2, z: q.z, ...(h ? { px, py, pz } : {}) });
+    const r = game.dispatch({ type: 'dig', heap: q.id, x: q.x, y: q.y + 0.2, z: q.z, ...(h ? { px, py, pz } : sortedConts().length && game.isBarrow(sortedConts()[0]) ? { px: bot.x, py: bot.top - bot.depth, pz: bot.z } : {}) });
     if (r.ok) { hand.scoopHits++; hand.scoopKg += r.kg; if (game.tool().stamina > 0) bot.regenDelay = 0.8; return; }
     digFail[r.reason] = (digFail[r.reason] || 0) + 1;
-    if (r.reason === 'full') { if (!h) { const qq = D({ type: 'sell', near: game.s.conts.map((c) => c.uid) }); if (qq.ok) { hand.trips++; hand.tripKg += qq.kg; bot.tripUntil = tSim + TRIP_S; } } return; }
+    if (r.reason === 'full' || r.reason === 'needCont') { if (!h) { const qq = D({ type: 'sell', near: game.s.conts.map((c) => c.uid) }); if (qq.ok) { hand.trips++; hand.tripKg += qq.kg; bot.tripUntil = tSim + TRIP_S; } } return; }
     return;
   }
   // --- sonst graben bzw. lösen mit dem besten Werkzeug, das dieses Material schafft ---
   if (equipBest(bestFor((t) => t.hard >= need))) return;
-  const r = game.dispatch({ type: 'dig', x, y, z, ...(h ? { px, py, pz } : {}) });
+  const r = game.dispatch({ type: 'dig', x, y, z, ...(h ? { px, py, pz } : sortedConts().length && game.isBarrow(sortedConts()[0]) ? { px: bot.x, py: bot.top - bot.depth, pz: bot.z } : {}) });
   if (r.ok && r.find && E.FUNDE !== '0') { const q = game.dispatch({ type: 'pickFinds', x: r.find.x, y: r.find.y, z: r.find.z }); if (q.ok) { bot.tripUntil = tSim + 1.2; finds.n += q.coins.length + q.things.length; finds.eur += [...q.coins, ...q.things].reduce((u, k) => u + FUNDE[k].v, 0); } }   // (bending down for a find takes a moment)
   if (r.ok) { hand.hits++; hand.kg += r.kg; if (r.loose) { hand.looseHits++; hand.looseKg += r.kg; } bot.noDig = 0; if (game.tool().stamina > 0) bot.regenDelay = 0.8; if (bot.mode === 'shaft') bot.depth += 1.1; else bot.hits++; return; }
   digFail[r.reason] = (digFail[r.reason] || 0) + 1;
-  if (r.reason === 'full') { if (!h) { const q = D({ type: 'sell', near: game.s.conts.map((c) => c.uid) }); if (q.ok) { hand.trips++; hand.tripKg += q.kg; bot.tripUntil = tSim + TRIP_S; } } return; }
+  if (r.reason === 'full' || r.reason === 'needCont') { if (!h) { const q = D({ type: 'sell', near: game.s.conts.map((c) => c.uid) }); if (q.ok) { hand.trips++; hand.tripKg += q.kg; bot.tripUntil = tSim + TRIP_S; } } return; }
   if (r.reason === 'tired' || r.reason === 'cooldown' || r.reason === 'lowPower') return;
   if (r.reason === 'noPower') { return; }
   if (['tooHard', 'bedrock', 'underwater'].includes(r.reason)) { if (bot.mode === 'shaft' && bot.depth > 8) { bot.mode = 'gallery'; bot.hits = 0; bot.dir = pick([[1, 0], [-1, 0], [0, 1], [0, -1]]); bot.depth -= 1.1; } else newShaft(); }
@@ -206,7 +207,7 @@ function shop(dt, allowMachines) {
 }
 function ensureToolGen() { if (built.gen1) return; const g = put('generator', 14, 12); if (g) { g.fuel = 50; built.gen1 = g; mast(13, 10); mark('Generator für Werkzeug'); } }
 let refT = 0, refuels = 0;
-function fuel(dt) { refT -= dt; if (refT > 0) return; refT = 120; game.s.placed.forEach((p, i) => { if (p.t === 'generator' && (p.fuel || 0) < 15) { game.s.carry.kohle = 50; if (D({ type: 'refuel', index: i }).ok) refuels++; } }); delete game.s.carry.kohle; }
+function fuel(dt) { refT -= dt; if (refT > 0) return; refT = 120; game.s.placed.forEach((p, i) => { if (p.t === 'generator' && (p.fuel || 0) < 15) { (game.held() ? game.held().load : game.s.carry).kohle = 50; if (D({ type: 'refuel', index: i }).ok) refuels++; } }); delete game.s.carry.kohle; }
 function machinesOn() {
   game.s.placed.forEach((p, i) => {
     if (p.t === 'tbm' && !p.on && p.state !== 'core') D({ type: 'tbmToggle', index: i });
@@ -241,7 +242,7 @@ if (PROFIL === 'anfang' || PROFIL === 'nurhand') {
     rebuildBaggers();
   };
 } else if (PROFIL === 'tbm') {
-  s.money = 3600000; s.gear.push('grund1', 'grund2', 'grund3'); syncProperty(); doHand = false; doShop = false; machinesPolicy = () => { buildTbm(); };
+  s.money = 4500000; s.stats.maxDepth = 150; s.gear.push('grund1', 'grund2', 'grund3'); syncProperty(); doHand = false; doShop = false; machinesPolicy = () => { buildTbm(); };
 } else if (PROFIL === 'baggerfarm') {
   s.money = 400000; doHand = false; doShop = false; s.gear.push('band4', 'grund1', 'grund2', 'grund3'); syncProperty(); machinesPolicy = () => { if (!built.init) { built.init = 1; buildPlant(6, false); for (let k = 0; k < 3; k++) buildBagger(k); } rebuildBaggers(); };
 } else if (PROFIL === 'bagger_tief') {
@@ -256,7 +257,7 @@ if (PROFIL === 'anfang' || PROFIL === 'nurhand') {
   s.money = 400000; doHand = false; doShop = false; s.gear.push('grund1', 'grund2', 'grund3'); syncProperty(); machinesPolicy = () => { buildSrad(); };
 } else if (PROFIL === 'leerlauf') {
   s.money = 600000; doHand = false; doShop = false; doFuel = false; s.gear.push('grund1', 'grund2', 'grund3'); syncProperty();
-  machinesPolicy = () => { if (!built.init) { built.init = 1; buildPlant(6, true); mast(6, -6); buildPumpFan(); buildSrad(); buildBagger(0); built.mast_tbm = mast(-15, 14); } };
+  machinesPolicy = () => { if (!built.init) { built.init = 1; buildPlant(6, true); mast(6, -6); buildPumpFan(); buildSrad(); buildBagger(0); built.mast_tbm = mast(-13, 14); } };
 } else { console.error('unbekanntes Profil ' + PROFIL); process.exit(2); }
 
 // ---------- Messreihen ----------
