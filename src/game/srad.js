@@ -3,6 +3,7 @@
 //   1 it stands on the old floor, reaches down and cuts the far half while backing off · 2 turns round, drives down a ramp
 //   3 cuts the other half from the new floor while driving forward. The next slice is the mirror image, so it never travels far.
 // The timetable (plan) is worked out once per model; state.placed only stores slice number `lay`, time `q` and finished steps `si`.
+import { work } from './betrieb.js';
 import { MATERIALS } from '../data/catalog.js';
 
 // W/Lf field (m) · h slice height · rate kg/s · cap buffer · a/Ro rounded field ends · pivY/zP/L/R boom geometry · tail radius of the ballast
@@ -261,7 +262,7 @@ function finishStep(game, w, s, p, S, P, gain = 1) {
     if (!s.stats.found) s.stats.found = {};
     for (const m in mix.f) { p.lm = m; if (!s.stats.found[m]) { s.stats.found[m] = 1; game.emit({ type: 'found', mat: m }); } }
     if (mix.at) {
-      s.stats.dugKg = r3((s.stats.dugKg || 0) + kg); p.kg = r3((p.kg || 0) + kg);
+      s.stats.dugKg = r3((s.stats.dugKg || 0) + kg); p.kg = r3((p.kg || 0) + kg); work(s, 'srad', kg);
       if (w.depthAt) { const dep = w.depthAt(...mix.at); game.findRoll(kg, dep, 'bagger'); s.stats.maxDepth = Math.max(s.stats.maxDepth || 0, r3(dep)); }
       s.stats.minY = Math.min(s.stats.minY ?? 1e9, r3(floorY(p) - S.h));
     }

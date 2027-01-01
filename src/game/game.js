@@ -14,6 +14,7 @@ import { STAGES, UNLOCK_DEPTH, barsLeft, stageStops, firstBore, WEAR, wearIn, he
 import { newRun, firstRun, runTick } from './zeit.js';
 import { bigTick, takeBig, dropBig, bigSale } from './gross.js';
 import { planInsert, planClose } from './einbau.js';
+import { work, workDig } from './betrieb.js';
 import { NIGHT, startNight, nightSale, endNight } from './nachtauftrag.js';
 import { MECH, mechTick, mechPay, siloHas, takeOut } from './mechaniker.js';
 import { PAL, stackBars, takeBars, palletsAt, inPallets } from './palette.js';
@@ -191,7 +192,7 @@ export function normalizeState(s) {
   // 0.5.249: more and smaller goals; whoever already had the belt goal is not sent back to the first steps
   if (goalsOld) {
     // 0.5.339: whoever was past the wheelbarrow finds the four ways open; what was done or is there already counts, nothing is paid for it
-    const had = new Set(goalWas), begun = WAYS.some((w) => w.goals.some((g) => had.has(g.id))) || GOALS.find((g) => g.id === 'belt').check(s);
+    const had = new Set(goalWas), begun = WAYS.some((w) => w.goals.some((g) => had.has(g.id))) || (!!s.stats.beltPit && beltMetres(s) >= 8);
     s.goalDone = GOALS.filter((g) => had.has(g.id) || g.check(s) || (begun && START.includes(g))).map((g) => g.id);
   }
   if (!s.goalDone) s.goalDone = [];
@@ -467,7 +468,7 @@ export class Game {
         this.carveShaft(sh, p.y - 0.7, p.y + 0.3);
         this.settleHeapsAt(p.x, by, p.z, SCHACHT.R);
         p.load[mat] = r3((p.load[mat] || 0) + 54);
-        s.stats.dugKg = r3((s.stats.dugKg || 0) + 54);
+        s.stats.dugKg = r3((s.stats.dugKg || 0) + 54); work(s, 'bore', 0.3);
         this.findRoll(54, (p.oy ?? p.y) - by, 'tbm');
         if (!s.stats.found) s.stats.found = {};
         if (!s.stats.found[mat]) { s.stats.found[mat] = 1; this.emit({ type: 'found', mat }); }
@@ -633,6 +634,7 @@ export class Game {
     for (const p of s.placed) if (p.t === 'pumpe' || p.t === 'luefter') { p.pw = !!this.powerUse(p, p.x, p.y, p.z, DEMAND[p.t]); if (p.pw) delete p.pf; else p.pf = this.power ? this.power.fail : 'noPower'; }
     const pumps = s.placed.filter((p) => p.t === 'pumpe' && p.pw);
     const wet = this.cond('wasser'), wd = wet ? 100 : 250, inflow = deep > wd ? 0.3 * (1 + (deep - wd) / 750) * (wet ? 1.5 : 1) : 0; // m per minute
+    if (inflow > 0 && pumps.length) work(s, 'pump', dt / 60);
     H.water = Math.max(0, Math.min(30, H.water + (inflow - pumps.length * 0.8) * dt / 60));
     const waterY = (s.stats.minY ?? -1e9) + H.water;
     const inWater = H.water > 0.05 ? waterY - py : -1;
@@ -866,7 +868,7 @@ export class Game {
         if (!s.stats.found) s.stats.found = {};
         if (!s.stats.found[mat]) { s.stats.found[mat] = 1; this.emit({ type: 'found', mat }); }
         s.stamina = Math.max(0, s.stamina - t.stamina);
-        s.stats.hits = (s.stats.hits || 0) + 1;
+        s.stats.hits = (s.stats.hits || 0) + 1; workDig(s, t, this.toolLvl(t.id), kg, M.hardness, loosen);
         s.stats.dugKg = r3(s.stats.dugKg + kg);
         if (this.world.depthAt) this.findRoll(kg, this.world.depthAt(x, y, z), 'hand');
         if (this.world.depthAt) s.stats.maxDepth = Math.max(s.stats.maxDepth || 0, r3(this.world.depthAt(x, y, z)));
@@ -1265,7 +1267,7 @@ export class Game {
         const amt = Math.min(have, target.room);
         for (const m in p.load) { const part = p.load[m] * amt / have; target.load[m] = r3((target.load[m] || 0) + part); p.load[m] = r3(p.load[m] - part); }
         for (const m in p.load) if (p.load[m] <= 0.001) delete p.load[m];
-        return { ok: true, kg: amt, into: target.into };
+        work(s, 'up', amt); return { ok: true, kg: amt, into: target.into };
       }
       case 'hopperGate': {
         const p = s.placed[cmd.index]; if (!p || (p.t !== 'trichter' && p.t !== 'lager')) return this.fail('invalid');

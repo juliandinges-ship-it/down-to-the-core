@@ -27,6 +27,15 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.358 – Belohnung für Betrieb statt für Kaufen
+- **Neue Regel:** Nach den ersten Schritten (bis zur Schubkarre) gibt es Belohnungen nur noch für das, was Werkzeuge und Maschinen leisten. Kaufen und Hinstellen bringt nichts mehr.
+- **Lücke geschlossen:** Wer Maschinen aufstellte, die Belohnung abholte und alles wieder abbaute, machte aus 500 € rund 49.000 €, ohne zu graben. Das geht nicht mehr.
+- **Umgebaut sind 28 Aufgaben,** zum Beispiel: 300 kg mit der Lore verkaufen, 3.000 kg durch einen Trichter, 50 kg Barren schmelzen, 20 Minuten Windstrom, 10 Minuten Wasser abpumpen, 50 m Bohrschacht, 50 t im Tagebau. Der Fortschritt steht im Tablet, links im Bild als schmaler Balken.
+- **Neue Tiefenstufen** statt der drei Bohrkopf-Käufe: 700 m, 1.400 m und 2.600 m.
+- **Kleinere Belohnungen:** Pumpe 2.500 € (vorher 12.000 €), Steinbrecher 10.000 € (20.000 €), Bandmotor 4.000 € (5.000 €), harter Fels 1.000 € (2.000 €), Trichter 400 € (800 €), nach oben fördern 200 € (300 €). Skillpunkte unverändert.
+- **Neun Erfolge ebenso:** zum Beispiel zählt „Feinschliff“ erst nach 1 Tonne mit einem Werkzeug auf Stufe 3. Vorher gab es 100 € für Verbesserungen an den bloßen Händen, die rund 5 € kosten.
+- **Alte Spielstände:** Geschafftes bleibt geschafft, wartende Belohnungen bleiben abholbar. Die neuen Zähler beginnen bei null.
+
 ### 0.5.357 – Kein Ruckeln mehr beim Abschaufeln
 - **Haufen abschaufeln:** Lagen mehrere Steinhaufen herum, ruckelte das Bild bei jedem Schlag, und zwar umso mehr, je mehr Haufen es waren. Das Spiel berechnete in jedem Bild alle Haufen neu, auch die unberührten. Jetzt nur noch den, an dem du gerade schaufelst.
 - Im Testbrowser gemessen, Rechenzeit je Bild beim Schaufeln: 30 Haufen 45 → 6 ms, 90 Haufen 129 → 7 ms, 200 Haufen 211 → 9 ms. Auch beim Gehen zwischen vielen Haufen sind die kurzen Hänger kleiner.

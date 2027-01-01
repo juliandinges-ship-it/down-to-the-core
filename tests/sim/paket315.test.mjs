@@ -10,7 +10,7 @@ check(P(PLACEABLES, 'lore') === 200 && P(PLACEABLES, 'gleis') === 25 && P(PLACEA
 const way = (m) => [200 + 25 * m, 40 * m]; check(way(14)[0] < way(14)[1] && way(13)[0] > way(13)[1], 'ab 14 m ist die Lore billiger als das Band');
 const s = newState(1), g = new Game(s, { insideProperty: () => true, materialAt: () => 'erde', depthAt: () => 1 }), G = (id) => GOALS.find((q) => q.id === id);
 s.stats.soldKg = 320.7; check(G('sold500').prog(s).join() === '320.7,500,kg', 'Fortschritt: 320 von 500 kg');
-check(GOALS.filter((q) => q.prog).every((q) => { const [h, n, u] = q.prog(newState(2)); return h === 0 && n > 0 && ['kg', 'm', '€', 't', ''].includes(u); }), 'jeder Fortschritt beginnt bei 0');
+check(GOALS.filter((q) => q.prog).every((q) => { const [h, n, u] = q.prog(newState(2)); return h === 0 && n > 0 && ['kg', 'm', '€', 't', 'min', ''].includes(u); }), 'jeder Fortschritt beginnt bei 0');
 check(['sold200', 'sold500', 'cart1000', 'belt1000', 'depth35', 'depth2000', 'hopper', 'barrow', 'core'].every((id) => G(id).prog), 'alle Ziele mit Menge, Tiefe, Strecke oder Sparbetrag');
 s.placed.push({ t: 'gleis', len: 6 }, { t: 'gleis_kurve', r: 2 }); check(Math.abs(trackMetres(s) - 9.14) < 0.01, 'Kurven zählen als Gleis mit');
 { let n = 0; const v = { t: 'lore', id: 1, x: 0, y: 0, z: 0, load: { erde: 100 } }, T = { x: 0, y: 0, z: 0, r: 3, load: {}, cap: 60, fed: (kg) => { n += kg; } }, R = new Rails(g, () => [T]); R.dump(v, 80, T); check(n === 60 && v.load.erde === 40, 'Auskippen meldet die Menge an die Annahme (' + n + ' kg)'); }

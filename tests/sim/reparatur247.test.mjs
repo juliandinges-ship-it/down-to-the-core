@@ -33,7 +33,7 @@ const belt = GOALS.find((q) => q.id === 'belt');
   for (let i = 0; i < 60; i++) logi.tick(0.05);
   check(Math.abs(s.money - m0 - r.worth) < 0.006, 'und genau der wird gutgeschrieben');
   check(!belt.check(s), 'ein Eimer von Hand erfüllt das Band-Ziel nicht');
-  s.placed[0].load = { erde: 30 }; for (let i = 0; i < 1200; i++) logi.tick(0.05);
+  s.placed[0].load = { erde: 250 }; for (let i = 0; i < 1200; i++) logi.tick(0.05);
   check(s.stats.beltPit === 1 && belt.check(s), 'Lieferung über das Band erfüllt es');
 }
 {

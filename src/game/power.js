@@ -4,6 +4,7 @@
 // Consumers ask for power every tick (powerUse). Order of supply: free power (wind, geothermal) →
 // batteries → coal generators. Surplus free power charges the batteries.
 
+import { work } from './betrieb.js';
 import { linkOk, feeds, rimFeeds, isUnder } from './netz.js';
 export const POWER = {
   range: 30,
@@ -76,7 +77,7 @@ export class Power {
   // settle the energy used since the last tick, then open the next tick
   tick(dt) {
     this.t += dt; this.wind = windAt(this.t);
-    this.rebuild();
+    this.rebuild(); const ran = new Set();   // which sources have fed a machine in this tick (tasks, 0.5.358)
     for (const g of this.grids) {
       const U = g.used, free = this.freeOf(g);
       const batts = g.nodes.filter((n) => isBatt(n.t)), gens = g.nodes.filter((n) => n.t === 'generator' && n.fuel > 0);
@@ -87,6 +88,7 @@ export class Power {
       if (dis > 0) for (const b of batts) b.e = r3(Math.max(0, (b.e || 0) - dis * dt * ((b.e || 0) / stored)));
       rem -= dis;
       if (this.game.s.today) this.game.s.today.kws = (this.game.s.today.kws || 0) + U * dt;   // (master task: a day without coal)
+      if (U > 0) { for (const n of g.nodes) if (n.t === 'windrad' ? this.wind > 0 : n.t === 'solar' ? sunAt(this.game.s.minute) > 0.02 : n.t === 'geothermie' && (n.deep ?? true)) ran.add(n.t); if (dis > 0) ran.add('batt'); if (rem > 0 && gens.length) ran.add('coal'); if (ran.size && g.nodes.filter((n) => n.t === 'strommast').length >= 2) ran.add('mast'); }
       // coal
       if (rem > 0 && gens.length) {
         const per = Math.min(POWER.gen * this.tech(), rem / gens.length);
@@ -99,6 +101,7 @@ export class Power {
       g.cap = free + rateOf(batts) + POWER.gen * this.tech() * g.nodes.filter((n) => n.t === 'generator' && n.fuel > 0).length;
       g.used = 0; g.keys = new Set();
     }
+    if (ran.size) { const s = this.game.s, m = dt / 60; work(s, 'strom', m); for (const [t, k] of [['mast', 'mast'], ['solar', 'solar'], ['windrad', 'wind'], ['batt', 'batt'], ['geothermie', 'geo']]) if (ran.has(t)) work(s, k, m); }
   }
   // mode: 'tool' (hand tools, loco: 30 m as before), 'rim' (bucket-wheel excavator), otherwise a ground cable
   // live = true: a grid that has power wins over a nearer one without (a dead junction box must not shadow a working grid);

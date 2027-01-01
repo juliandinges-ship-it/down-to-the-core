@@ -506,7 +506,7 @@ async function buildGame(state) {
     if (ev.type === 'wert') { const R = RARITY[ev.w.r], L = settings.lang === 'en' ? 'en' : 'de'; ui.toast(`${ev.w.ic} ${ev.w.name[L]} (${R.name[L]}) · +${eur(ev.w.v)}${ev.by !== 'hand' ? ' · ' + (ev.by === 'bagger' ? t('bagger') : 'TBM') : ''}`, 'good'); sfx.coins(); }
     if (ev.type === 'fundSold') { ui.toast(`${t('fundSold')}: ${ev.n} → ${eur(ev.sum)}`, 'good'); sfx.coins(); }
     if (ev.type === 'ach') { ui.toast(`🏆 ${t('achDone')}: ${ev.ach.name[settings.lang === 'en' ? 'en' : 'de']}${ev.ach.money ? ' · +' + eur(ev.ach.money) : ''}${ev.ach.shards ? ' · +' + ev.ach.shards + ' ' + t('shards') : ''}`, 'good'); sfx.achievement(); }
-    if (ev.type === 'goal' && ev.goal.id === 'power') wantTip('erstesband');
+    if ((ev.type === 'refueled' || (ev.type === 'placed' && ev.p && ['solar', 'windrad'].includes(ev.p.t))) && !state.placed.some((q) => q.t === 'band')) wantTip('erstesband');   // (the task itself now takes three minutes of running, 0.5.358)
     if (ev.type === 'goal' && ev.open) wantTip('wege');
     if (ev.type === 'goal') { ui.toast(`✓ ${tn(ev.goal.n)} · ${t('goalFetch')} (${input.key('inventory')})`, 'good', 4500); sfx.click(); }
     if (ev.type === 'claimed') { ui.toast(`${t('reward')}: ${[ev.money && '+' + eur(ev.money), ev.points && '+' + pts(ev.points)].filter(Boolean).join(' · ')}`, 'good'); sfx.coins(); }

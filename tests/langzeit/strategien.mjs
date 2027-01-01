@@ -186,7 +186,7 @@ function shop(dt, allowMachines) {
   learn();
   for (const g of GEAR) if (!st.gear.includes(g.id) && ['taschenlampe', 'grund1', 'grund2', 'grund3', 'band2', 'band3'].includes(g.id) && !(g.requires && !st.gear.includes(g.requires))) cand.push([g.price, { type: 'buyGear', id: g.id }, 'Ausrüstung ' + g.id]);
   for (const t of TOOLS) if (st.tools.includes(t.id) && t.id === st.tool && game.toolLvl(t.id) < TOOL_UP.max) cand.push([toolUpPrice(t, game.toolLvl(t.id)), { type: 'buyToolUp', id: t.id }, 'Werkzeug-Upgrade ' + t.id]);
-  for (const c of CONTAINERS) if (c.price > 0 && c.id !== 'eimer_klein' && !st.containers.includes(c.id) && (!sortedConts().length || c.cap > game.capOf(sortedConts()[0])) && !built.hopper) cand.push([c.price, { type: 'buyContainer', id: c.id }, 'Behälter ' + c.id]);
+  for (const c of CONTAINERS) if (c.price > 0 && (c.id !== 'eimer_klein' || !sortedConts().length) && !st.containers.includes(c.id) && (!sortedConts().length || c.cap > game.capOf(sortedConts()[0])) && !built.hopper) cand.push([c.price, { type: 'buyContainer', id: c.id }, 'Behälter ' + c.id]);
   if (E.SAUGER) for (const id of ['sauger', 'sauger_industrie']) { const t = TOOLS.find((q) => q.id === id); if (!st.tools.includes(id) && built.hopper && built.gen1 && st.money >= t.price * 1.3 && (id === 'sauger' || st.tools.includes('sauger'))) { const r = D({ type: 'buyTool', id }); if (r.ok) { bought.push([+(tSim / 3600).toFixed(2), 'Werkzeug ' + id, t.price]); mark('Werkzeug ' + id); } } }
   cand.sort((a, b) => a[0] - b[0]);
   for (const [price, cmd, name] of cand) {

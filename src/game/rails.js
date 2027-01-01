@@ -7,6 +7,8 @@
 // Vehicles p: { t: 'lore' | 'lok', x, y, z, yaw, id, cp: [ids of coupled neighbours], load }
 // Runtime position on the net: { k: piece, s: distance along it, dir: ±1 (vehicle front vs. piece direction) }
 
+import { work } from './betrieb.js';
+import { trackMetres } from '../data/catalog.js';
 import { addSwitches, onSwitch, setWay } from './weichen.js';
 
 export const RAIL = {
@@ -348,6 +350,7 @@ export class Rails {
       if (v.load[m] <= 0.001) delete v.load[m];
     }
     if (T.fed) T.fed(amt);
+    if (this.game && this.game.s) { const s = this.game.s, pl = s.placed; if (v.big) work(s, 'big', amt); if (T.pit) { if (pl.filter((p) => p.t === 'lore').length >= 2) work(s, 'cart2', amt); if (trackMetres(s) >= 25) work(s, 'cart25', amt); } }   // (0.5.358)
     return amt;
   }
 
@@ -493,7 +496,7 @@ export class Rails {
         for (const w of train) { T = this.dumpTarget(w, 0.7); if (T) break; }
         if (!T) { v.st = load <= 0.01 ? 'back' : train.some((w) => this.dumpTarget(w, 0.7, true)) ? 'targetFull' : 'noTarget'; M.job = null; continue; } // waits at the end until a hopper/lift/drop pit is there
         v.st = 'unload';
-        for (const w of carts0) moved += this.dump(w, RAIL.dumpRate * dt, T);
+        for (const w of carts0) moved += this.dump(w, RAIL.dumpRate * dt, T); work(this.game.s, 'loco', moved);
         v.idle = moved > 0 ? 0 : v.idle + dt;
         if (load <= 0.01 || v.idle > 4) { v.st = 'back'; M.job = null; }
       }

@@ -2,6 +2,7 @@
 // Pure logic (no rendering), runs on the placed objects in the game state, so it is saved automatically.
 // Every node has a buffer `p.load` {material: kg}. Connections are found by proximity: a node's output
 // point must be close to the next node's input point.
+import { work } from './betrieb.js';
 import { bechPowerY } from './netz.js';
 import { addHeap, endRoom } from './haufen.js';
 import { pointAt as railPoint, pieceLen as railLen, isTrack } from './rails.js';
@@ -370,7 +371,7 @@ export class Logistics {
       const bar = SMELT[p.melt.m], out = r3(p.melt.kg * barYield(p.melt.m));
       p.load[bar] = r3((p.load[bar] || 0) + out);
       if (this.game.s.stats) { if (!this.game.s.stats.found) this.game.s.stats.found = {}; this.game.s.stats.found[bar] = 1; }
-      { const T = this.game.s.today; if (T) T.bars = Math.round(((T.bars || 0) + out / 1000) * 1000) / 1000; }
+      { const T = this.game.s.today; if (T) T.bars = Math.round(((T.bars || 0) + out / 1000) * 1000) / 1000; } work(this.game.s, 'bars', out);
       this.game.emit({ type: 'smelted', mat: bar, kg: out });
       p.melt = null; p.st = undefined;
     }
@@ -508,7 +509,7 @@ export class Logistics {
       } else if (OFEN[p.t]) {
         if (tgt) moved = this.deliver(p, tgt, rate, (m) => BARS.has(m));
       } else if (tgt) {
-        moved = this.deliver(way ? way.src : p, tgt, rate, null, p.t === 'brecher' ? crush : null);
+        moved = this.deliver(way ? way.src : p, tgt, rate, null, p.t === 'brecher' ? (L) => { let n = 0; for (const m in L) if (CRUSH[m] || TO_GRAVEL.has(m)) n += L[m]; work(s, 'crush', n); return crush(L); } : null);
       }
       // open end of a belt: the load falls to the ground and piles up (up to HEAP.beltCap, then the belt backs up as before)
       if (p.t === 'band' && !tgt && moved === 0 && !p.steil && !this.waitsForCart(p)) moved += this.dropEnd(way.src, rate);
@@ -516,6 +517,9 @@ export class Logistics {
       if (isSrad(p.t) && !tgt && !(p.two && p.sides[1])) { moved += this.dropEnd(p, rate); if (p.two) moved += this.dropEnd(p, rate, ports(p).R); }
       if (way) { this._settle(p, way); if (moved <= 0) this.rolling.delete(p); } // (what has arrived cannot get off: it backs up)
       if (moved > 0 && p.t === 'band' && tgt && tgt.node && tgt.node.t === 'abwurf') this.beltFed = true;
+      if (moved > 0) { // what it does counts for the tasks (0.5.358)
+        const sole = p.shaft && p.sole; if (p.t === 'trichter' && !p.shaft) work(s, 'hopper', moved); if (sole || p.t === 'becherwerk' || (p.steil && p.h > 0)) work(s, 'up', moved); if (sole) work(s, 'winch', moved); if (p.t === 'teiler' || p.t === 'zusammen') work(s, 'split', moved);
+      }
       if (moved > 0) { this.lastMove.set(p, this.clock); this.flow.set(p, moved / dt); if (main) this.passed.set(p, main); }
     }
     this.motors.tick(dt, nodes);
@@ -534,7 +538,7 @@ export class Logistics {
         const b = this.liftBelt(L, nodes);
         if (b && sum(L.p.load) > 0) {
           const k = this.move(L.p.load, b.node.load, capOf(b.node), LOGI.beltRate * 2 * this.beltMul() * dt);
-          if (k > 0) this.flow.set(L.p, k / dt);
+          if (k > 0) { this.flow.set(L.p, k / dt); work(s, 'up', k); work(s, 'lift', k); if (this.game.liftLevel && this.game.liftLevel() >= 2) work(s, 'winch', k); }
         }
       }
     }
@@ -544,7 +548,7 @@ export class Logistics {
       this.sellT = 0;
       let kg = 0;
       for (const st of nodes) if (st.t === 'abwurf') { const k = autoSell(this.game, st.load); if (k > 0) this.game.pitN = st.n || 0; kg += k; }
-      if (kg > 0) { s.stats.pitKg = r3((s.stats.pitKg || 0) + kg); if (this.beltFed) { s.stats.beltPit = 1; s.stats.beltKg = r3((s.stats.beltKg || 0) + kg); } this.beltFed = false; this.game.goalCheck(true); } // beltPit: a belt really delivers here (goal 5)
+      if (kg > 0) { s.stats.pitKg = r3((s.stats.pitKg || 0) + kg); if (this.beltFed) { s.stats.beltPit = 1; s.stats.beltKg = r3((s.stats.beltKg || 0) + kg); if (this.beltMul() > 1) work(s, 'motor', kg); } this.beltFed = false; this.game.goalCheck(true); } // beltPit: a belt really delivers here (goal 5)
     }
   }
 

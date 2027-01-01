@@ -23,7 +23,8 @@ check(ACHIEVEMENTS.filter((a) => a.shards).length <= 6, 'Kernsplitter nur bei we
   s.stats.maxDepth = 2600; (s.stats.found = s.stats.found || {}).platinbarren = 1; const sh = s.meta.shards; game.achCheck();
   check(s.meta.ach.tief2500 && s.meta.ach.platin && s.meta.shards === sh + 2, 'große Erfolge geben Kernsplitter');
   s.placed.push({ t: 'solar' }, { t: 'band', len: 250 }); game.achCheck();
-  check(s.meta.ach.solar && s.meta.ach.strom && s.meta.ach.band200, 'Bauten zählen (Solar, Strom, 200 m Band)');
+  check(!s.meta.ach.solar && !s.meta.ach.strom && !s.meta.ach.band200, 'Hinstellen allein zählt nicht (0.5.358)'); s.stats.w = { strom: 1, solar: 5 }; s.stats.beltKg = 50000; game.achCheck();
+  check(s.meta.ach.solar && s.meta.ach.strom && s.meta.ach.band200, 'Betrieb zählt (Solarstrom, Strom, 50 t übers Band)');
   const old = { ...s, stats: { ...s.stats, maxDepth: 2600 } };
   const n = prestigeState(old, prestigeDraft(old));
   check(n.meta.ach.kg1t && n.meta.ach.platin, 'Erfolge bleiben nach dem Neustart');
