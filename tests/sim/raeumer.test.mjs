@@ -23,7 +23,7 @@ const chain = (s) => { // Räumer -> Band (2 m) -> Trichter
 // ---- Daten ----
 const it = PLACEABLES.find((x) => x.id === 'raeumer');
 check(it && it.price === 12000 && BUILD_GROUPS.find((b) => b.id === 'foerderung').items.includes('raeumer'), 'Katalog: Räumband 12.000 € in der Fördergruppe');
-check(DEMAND.raeumer === 6 && RAEUMER.rate === 25 && RAEUMER.reach > 4, 'Strombedarf 6 kW, 25 kg/s, Reichweite über 4 m');
+check(DEMAND.raeumer === 6 && RAEUMER.rate === 50 && RAEUMER.reach > 4, 'Strombedarf 6 kW, 50 kg/s, Reichweite über 4 m');
 check(!!HIT.raeumer, 'hat eine Hitbox');
 { const { r } = mk(); const P = ports(r); check(!!P.out && !P.in && Math.abs(P.out.z - 1.0) < 1e-6, 'Ausgang vorn (1 m in Blickrichtung), kein Eingang'); }
 
@@ -56,8 +56,8 @@ check(!!HIT.raeumer, 'hat eine Hitbox');
   while (t < 120) { t += 0.05; g.raeumerTick(0.05); L.tick(0.05); const d = sum(hop.load); if (d > 0) { out += d; hop.load = {}; } if (!s.heaps.length && !t0.length) t0.push(t); }
   const left = s.heaps.reduce((a, h) => a + heapKg(h), 0) + sum(r.load) + sum(belt.load) + sum(hop.load);
   check(Math.abs(out + left - 1200) < 1 && out > 1190, 'Masse bleibt erhalten: 1200 kg Haufen → Band → Trichter (' + out.toFixed(0) + ' kg angekommen)');
-  console.log('  Haufen in', t0[0] ? t0[0].toFixed(0) : '–', 's abgeräumt (Band 15 kg/s ist die Grenze)');
-  check(t0[0] > 1200 / 20 && t0[0] < 1200 / 12 + 10, 'Tempo ≈ Bandtempo (15 kg/s, Räumer 25 kg/s): ' + t0[0].toFixed(0) + ' s für 1200 kg');
+  console.log('  Haufen in', t0[0] ? t0[0].toFixed(0) : '–', 's abgeräumt (Band 30 kg/s ist die Grenze)');
+  check(t0[0] > 1200 / 40 && t0[0] < 1200 / 24 + 10, 'Tempo ≈ Bandtempo (30 kg/s, Räumer 50 kg/s): ' + t0[0].toFixed(0) + ' s für 1200 kg');
 }
 { // Band-Upgrade beschleunigt den Räumer mit
   const a = mk(), b = mk({ gear: ['band2'] });

@@ -27,6 +27,11 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.368 – Förderbänder doppelt so stark
+- **Alles, was fördert, schafft das Doppelte:** Förderband 30 kg/s (vorher 15), Steilband 24, Becherwerk 44, Sieb 36, Brecher 30, Räumband 50, Teiler, Zusammenführer und Silo 120. Die drei Band-Upgrades bringen 60, 120 und 240 kg/s, die Preise bleiben
+- **Strom steigt mit:** beladene Bänder brauchen 5 kW je 20 m, mit den Upgrades 10, 20 und 40 kW. Je Kilogramm ist das so viel wie vorher. Reicht der Strom nicht, läuft das Band langsamer, aber nicht schlechter als bisher
+- Der Schaufelradbagger SR 45 läuft jetzt schon mit „Stärkerer Motor“ (5.000 €) durch, der SR 100 mit „Schneller Gurt“. Texte und Warnungen nennen die neuen Werte
+
 ### 0.5.367 – Voll heißt wieder „Voll!“, Hanne rät zur Lore, Warnung vor zu langsamen Bändern
 - **Fehler behoben:** Neben einer vollen Schubkarre (auch Eimer, Trichter, Lore, Becherwerk, Band) gräbst du nicht mehr unbemerkt auf einen Haufen. Es kommt „Voll!“, unten steht der volle Behälter
 - **Fehler behoben:** Lagen 250 Steine herum, kamen nie wieder neue. Jetzt verschwinden die am weitesten entfernten

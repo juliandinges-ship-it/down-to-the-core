@@ -26,7 +26,7 @@ check(BECHER_PICK.reach === 3.0, 'Umkreis 3 m');
 { // Tempo und Puffer
   const { s, g, b } = mk(); addHeap(s, 1, -8, 1, { erde: 500 });
   for (let i = 0; i < 10; i++) g.raeumerTick(0.1);
-  check(Math.abs(sum(b.load) - LOGI.becherRate) < 0.5, 'Tempo = Becherwerk-Tempo (22 kg/s): ' + sum(b.load).toFixed(1) + ' kg in 1 s');
+  check(Math.abs(sum(b.load) - LOGI.becherRate) < 0.5, 'Tempo = Becherwerk-Tempo (44 kg/s): ' + sum(b.load).toFixed(1) + ' kg in 1 s');
   for (let i = 0; i < 300; i++) g.raeumerTick(0.1);
   check(Math.abs(sum(b.load) - LOGI.becherCap) < 0.01, 'füllt höchstens den Puffer (200 kg), ohne Abnahme stoppt er');
 }
@@ -37,7 +37,7 @@ check(BECHER_PICK.reach === 3.0, 'Umkreis 3 m');
   while (t < 90) { t += 0.05; g.raeumerTick(0.05); L.tick(0.05); const d = sum(hop.load); if (d > 0) { out += d; hop.load = {}; } if (!s.heaps.length && !done_) done_ = t; }
   const left = s.heaps.reduce((a, h) => a + heapKg(h), 0) + sum(b.load) + sum(hop.load);
   check(Math.abs(out + left - 600) < 1 && out > 590, 'Haufen → Becherwerk → Trichter oben: 600 kg, nichts geht verloren (' + out.toFixed(0) + ' kg oben)');
-  check(done_ > 600 / 25 && done_ < 600 / 15 + 5, 'Dauer ≈ 22 kg/s: ' + done_.toFixed(0) + ' s für 600 kg');
+  check(done_ > 600 / 50 && done_ < 600 / 30 + 5, 'Dauer ≈ 44 kg/s: ' + done_.toFixed(0) + ' s für 600 kg');
 }
 { const a = mk(), b2 = mk(['band2']); for (const q of [a, b2]) { addHeap(q.s, 1, -8, 1, { erde: 500 }); for (let i = 0; i < 10; i++) q.g.raeumerTick(0.1); }
   check(sum(b2.b.load) > sum(a.b.load) * 1.8, 'Band-Upgrade (×2) beschleunigt die Aufnahme mit'); }

@@ -1,7 +1,7 @@
 // Every belt needs power while something lies on it (Julian, 0.5.317: „Bänder sollten immer Strom verbrauchen“; from 0.5.313 to 0.5.317 only
 // the stronger motors did). A line = all belts that hand on to each other, also through mergers, splitters, sorters and sieves: one junction
 // near any of its belts feeds all of it. Without power it stands still, with too little it runs slower. Empty belts draw nothing. Pure logic.
-export const MOTOR_KW = [0.125, 0.25, 0.5, 1]; // per metre of loaded belt: normal belt, then the three stronger motors
+export const MOTOR_KW = [0.25, 0.5, 1, 2]; // per metre of loaded belt: normal belt, then the three stronger motors
 const PASS = new Set(['zusammen', 'teiler', 'sortierer2', 'sortierer3', 'sieb']);
 const sum = (L) => { let s = 0; for (const k in L || {}) s += L[k]; return s; };
 

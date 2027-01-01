@@ -11,15 +11,15 @@ import { BeltMotors } from './bandmotor.js';
 import { isSrad, sradSpec, sradRate, sradOut } from './srad.js';
 
 export const LOGI = { splitWait: 50, ofenWait: 45,
-  hopperCap: 400, beltCap: 30, sieveCap: 100, pitCap: 5000, tbmCap: 600, becherCap: 200,
+  hopperCap: 400, beltCap: 60, sieveCap: 200, pitCap: 5000, tbmCap: 600, becherCap: 200,
   beltSpeed: 1.2,   // m/s the rubber runs: that long material really travels (0.5.232), the same as what is seen (bandfluss.js)
   mul: 1,           // belt motors of the running game (set every tick): a stronger belt also carries a thicker layer
-  beltRate: 15,     // kg/s a belt moves
-  sieveRate: 18,    // kg/s a sieve processes
-  crushRate: 15,    // kg/s a stone crusher processes (as much as a belt brings, 0.5.273)
-  steilRate: 12,    // kg/s a steep (cleated) belt moves
-  junctionRate: 60, // kg/s a merger / splitter passes (× belt motors, like the belts)
-  becherRate: 22,   // kg/s a bucket elevator lifts (needs power)
+  beltRate: 30,     // kg/s a belt moves (Julian, 01.01.2027: everything that carries twice as strong; a spade alone digs 22 kg/s)
+  sieveRate: 36,    // kg/s a sieve processes
+  crushRate: 30,    // kg/s a stone crusher processes (as much as a belt brings, 0.5.273)
+  steilRate: 24,    // kg/s a steep (cleated) belt moves
+  junctionRate: 120, // kg/s a merger / splitter passes (× belt motors, like the belts)
+  becherRate: 44,   // kg/s a bucket elevator lifts (needs power)
   liftCap: [400, 800, 2000, 5000], // platform load by lift drive level
 };
 
@@ -112,7 +112,7 @@ export const beltLength = (p) => Math.hypot(p.len || 2, p.h || 0); // metres alo
 export const beltCapOf = (p) => LOGI.beltCap * beltLength(p) / 2 * LOGI.mul;
 export const capOf = (p) => ({ trichter: LOGI.hopperCap, band: p.t === 'band' ? beltCapOf(p) : 0, sieb: LOGI.sieveCap, abwurf: LOGI.pitCap, tbm: LOGI.tbmCap, bagger: BAGGER.cap, srad_a: isSrad(p.t) ? sradSpec(p).cap : 0, srad_b: isSrad(p.t) ? sradSpec(p).cap : 0, becherwerk: LOGI.becherCap, raeumer: RAEUMER.cap, lore: p.big ? 2000 : 500, brecher: 150, sortierer2: 100, sortierer3: 100, zusammen: 100, teiler: 100, lager: 5000, ofen1: OFEN.ofen1.cap, ofen2: OFEN.ofen2.cap, ofen3: OFEN.ofen3.cap }[p.t] || 0);
 // clearing machine (0.5.210): draws the heaps within `reach` into its own buffer and hands them to the belt at its front; works at belt speed x `rate`
-export const RAEUMER = { rate: 25, reach: 4.2, cap: 150 };
+export const RAEUMER = { rate: 50, reach: 4.2, cap: 150 };
 // the bucket elevator also takes heaps lying within `reach` of its foot (0.5.212): no extra power, its own rate and 200 kg buffer
 export const BECHER_PICK = { reach: 3.0 };
 export const MACHINES = new Set(['brecher', 'sortierer2', 'sortierer3', 'becherwerk']);

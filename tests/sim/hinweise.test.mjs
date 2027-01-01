@@ -28,14 +28,14 @@ check(o({ melt: { m: 'kupfererz', kg: 100, left: 60 }, st: 'noPower' }).bad, 'Of
 // Band zu langsam
 const tbm = { t: 'tbm', on: true, state: 'run' };
 check(digRate(tbm) === 63, 'Bohrmaschine 63 kg/s');
-check(slowWay(chain([band]), tbm, true) === 'Band zu langsam: schafft 15 von 63 kg/s', 'Band ohne Motor zu langsam');
+check(slowWay(chain([band]), tbm, true) === 'Band zu langsam: schafft 30 von 63 kg/s', 'Band ohne Motor zu langsam');
 check(slowWay(chain([band], 8), tbm, true) === '', 'mit stärkstem Motor reicht es');
 check(slowWay(none, tbm, true) === '' && outWay(none, tbm).none === true, 'ohne Band: kein „zu langsam“');
 check(slowWay(chain([band]), { ...tbm, on: false }, true) === '', 'ausgeschaltet: nichts');
 check(slowWay(chain([band, { t: 'brecher' }], 8, false), { ...tbm, state: 'full' }, true) !== '', 'voll trotz Band: Grund wird genannt');
-check(/15 von 45 kg/.test(slowWay(chain([band]), { t: 'srad_a', on: true, state: 'run' }, true)), 'kleiner Schaufelradbagger: Band zu langsam');
+check(/30 von 45 kg/.test(slowWay(chain([band]), { t: 'srad_a', on: true, state: 'run' }, true)), 'kleiner Schaufelradbagger: Band zu langsam');
 check(slowWay(chain([band], 4), { t: 'srad_a', on: true, state: 'run' }, true) === '', 'kleiner Schaufelradbagger mit Bandmotor 60 kg/s: reicht');
-check(/15 von 36 kg/.test(slowWay(chain([band]), { t: 'bagger', on: true, state: 'run' }, true)), 'Tunnelbagger: Band zu langsam');
+check(/30 von 36 kg/.test(slowWay(chain([band]), { t: 'bagger', on: true, state: 'run' }, true)), 'Tunnelbagger: Band zu langsam');
 const ring = [band, { t: 'band' }]; let n = 0; slowWay({ ...chain(ring), targetOf: () => { n++; return { node: ring[n % 2] }; } }, tbm, true); check(n < 20, 'Bandkreis läuft nicht endlos');
 // Übersicht
 const kinds = (p, logi) => collectIssues({ s: { placed: [p] } }, logi, null).map((q) => q.kind).join();

@@ -19,7 +19,7 @@ check(!PLACEABLES.some((p) => p.id === 'schwerband') && !BUILD_GROUPS.some((g) =
   delete n.beltRefund; const again = normalizeState(JSON.parse(JSON.stringify(n))); check(again.money === n.money && !again.beltRefund, 'beim nächsten Laden keine zweite Gutschrift');
   const game = new Game(n, { insideProperty: () => true, materialAt: () => 'erde' }), L = new Logistics(game, () => []); game.pit = null; n.placed.push({ t: 'trichter', x: 0, y: 0, z: 5.8, yaw: 0, load: {} });
   for (let i = 0; i < 40; i++) L.tick(1);
-  check(loadSum(n.placed[2].load) === 300, 'das überfüllte Band läuft leer, nichts geht verloren'); check(LOGI.beltRate === 15, 'Menge wie das normale Band: 15 kg/s'); }
+  check(loadSum(n.placed[2].load) === 300, 'das überfüllte Band läuft leer, nichts geht verloren'); check(LOGI.beltRate === 30, 'Menge wie das normale Band: 30 kg/s'); }
 { const s = newState(1), game = new Game(s, { insideProperty: () => true, materialAt: () => 'erde' }), L = new Logistics(game, () => []); game.pit = null;
   const p = { t: 'band', x: 0, y: 0, z: 0, yaw: 0, h: 0, len: 2, load: { sand: 0.1 } }; s.placed.push(p, { t: 'trichter', x: 0, y: 0, z: 1.8, yaw: 0, load: {} }); L.tick(0.05);
   check(loadSum(p.load) === 0 && L.flow.get(p) > 0 && L.passed.get(p) === 'sand', 'gibt ein Band alles sofort weiter, ist bekannt, was durchlief (es sieht nicht leer aus)'); }

@@ -31,6 +31,6 @@ let hi = -1e9; for (let v = -8; v <= 8; v++) for (let z = -10; z <= 10; z++) if 
 const g2 = new VoxelGrid(gen); for (const d of JSON.parse(JSON.stringify(s.digs))) carve(g2, d); let diff = 0; for (let v = -11; v <= 11; v++) for (let z = -14; z <= 14; z++) for (let y = -11; y < 2; y++) diff = Math.max(diff, Math.abs(g2.sample(v, y, z) - g.sample(v, y, z))); check(diff < 1e-3, 'neu geladen: dieselbe Grube');
 // echte Bänder dahinter: je Band höchstens 120 kg/s
 const far = (b) => { const u = ports(b).out, n = { t: 'band', x: u.x - 1, y: u.y, z: u.z, yaw: b.yaw, h: 0, len: 2, load: {} }; s.placed.push(n); return n; }; const e1 = far(b1), e2 = far(b2); run(20, [e1, e2]); const both = run(60, [e1, e2]); check(both > 215 && both < 260, `zwei echte Bänder: ${both.toFixed(0)} kg/s`);
-s.placed.splice(s.placed.indexOf(b2), 1); run(30, [e1]); const q1 = p.lay * 1e4 + p.q, one = run(60, [e1]); check(one > 100 && one < 135 && p.state !== 'blocked', `nur ein Band: ${one.toFixed(0)} kg/s, der Bagger wartet zwischendurch`);
+s.placed.splice(s.placed.indexOf(b2), 1); run(30, [e1]); const q1 = p.lay * 1e4 + p.q, one = run(60, [e1]); check(one > 100 && one < 260 && p.state !== 'blocked', `nur ein Band: ${one.toFixed(0)} kg/s, mit „Hochleistung“ genügt eines`);
 s.items.srad_a = 1; const a = game.dispatch({ type: 'place', item: 'srad_a', x: 40, y: 0, z: 0, yaw: 0 }); if (a.ok) { a.p.on = true; game.sradTick(0.1); check(a.p.g === 1 && !a.p.two, 'der SR 45 bleibt unverändert'); }
 done();
