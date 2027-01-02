@@ -47,3 +47,8 @@ Quelle: Kenney (https://www.kenney.nl), bezogen über die Godot-Kopien Boyquotes
 | Eigene Mischungen schuett_a/b/c aus den obigen CC0-Aufnahmen und Kenney Impact Sounds (Tempo, Filter, Überlagerung) | CC0 (Ableitungen aus CC0) | assets/sound/oga/schuett_* |
 
 Bezogen über die Sammlung github.com/Mcamento8/open-game-sfx-index (unverändert zu den Originalen).
+
+## Stimme von Hanne (Anrufe im Tablet) – ElevenLabs
+| Quelle | Lizenz | Kommerziell | Ablage |
+|---|---|---|---|
+| Mit ElevenLabs erzeugt (Modell Eleven v4) am 02.01.2027, im bezahlten Starter-Abo. Stimme „Hanne (Down to the Core)“: per Voice Design aus einer Textbeschreibung erfunden, keine echte Person nachgeahmt. Texte aus `src/data/anrufe.js` – **KI-generiert, bei Steam angeben** | Nutzungsbedingungen von ElevenLabs für bezahlte Abos | ja | assets/sound/anruf/de/*.mp3 |
