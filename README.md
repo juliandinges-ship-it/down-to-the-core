@@ -87,6 +87,10 @@ Das echte Spiel mit echtem Babylon im Testbrowser: siehe [tests/echt](tests/echt
 
 Vor jedem Commit setzt `node tools/bump-version.mjs` die Versionsnummer. Sie ergibt sich aus der Anzahl der Commits und stimmt deshalb nur mit vollständiger Git-Historie.
 
+## Konzeptbilder
+
+`python3 tools/konzeptbild.py kiespresse "Beschreibung auf Englisch"` lässt ein Bild über die OpenAI-Schnittstelle zeichnen und legt es in `konzepte/` ab (nicht im Repository). Jedes Bild kostet Geld auf dem OpenAI-Konto. In der Cloud-Umgebung „down-to-the-core“ ist der Schlüssel hinterlegt, sonst kommt er aus der Variable `OPENAI_API_KEY`.
+
 ## Projektstruktur
 
 ```
@@ -105,7 +109,7 @@ src/world/            Generator, Voxel + Mesher, Gelände, Gebäude, Natur
 assets/               Modelle, Texturen, Symbole, Klänge
 docs/                 Architektur, Spielplan, Designsprache, Lizenzen, Asset-Liste
 tests/                Logik-, Browser- und Langzeittests
-tools/                Versionsnummer, Sprachaufnahmen, Handmodell
+tools/                Versionsnummer, Sprachaufnahmen, Handmodell, Konzeptbilder
 ```
 
 ## Lizenzen
