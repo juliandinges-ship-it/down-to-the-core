@@ -20,12 +20,12 @@ Technik: **Babylon.js** im Browser, ohne Build-Schritt. Geplant ist eine Desktop
 | Strom | Generator, Windrad, Solar, Erdwärme, zwei Speicher, Masten und Verteiler |
 | Gefahren | Wasser, Gas und Hitze in der Tiefe; dagegen helfen Pumpe, Lüfter und Schutzkleidung |
 | Fortschritt | Aufgaben, Skilltree mit 17 Skills, Nachtaufträge, Großaufträge, Erfolge, Neustart-Bonus mit vier freiwilligen Bedingungen |
-| Tablet (Tab) | Bauen mit 40 Teilen in sieben Gruppen, Aufgaben, Skills, Betrieb, Aufträge, Strom; Anrufe von Hanne vom Minenbedarf (bisher nur als Text) |
+| Tablet (Tab) | Bauen mit 40 Teilen in sieben Gruppen, Aufgaben, Skills, Betrieb, Aufträge, Strom; Anrufe von Hanne vom Minenbedarf (13 Gespräche, auf Deutsch gesprochen, auf Englisch als Text) |
 | Welt | Tag und Nacht, Wetter, Laden (06–24 Uhr) und Rohstoffankauf (rund um die Uhr) zum Betreten |
 | Bedienung | Ich-Perspektive oder Schulterkamera, Tastatur und Maus oder Controller, Tasten frei belegbar, Deutsch und Englisch, vier Grafikstufen |
 | Spielstände | Drei Plätze im Browser, automatisches Speichern alle 2 Minuten, Sicherung je Platz, Export und Import als Datei |
 
-**Noch offen:** Sprachaufnahmen für die Anrufe, Desktop-Version mit Steam-Anbindung. Touch-Steuerung und Multiplayer gibt es nicht; die Befehls-Architektur (`game.dispatch`) ist für Multiplayer vorbereitet.
+**Noch offen:** englische Sprachaufnahmen für die Anrufe, Desktop-Version mit Steam-Anbindung. Touch-Steuerung und Multiplayer gibt es nicht; die Befehls-Architektur (`game.dispatch`) ist für Multiplayer vorbereitet.
 
 ## Steuerung
 

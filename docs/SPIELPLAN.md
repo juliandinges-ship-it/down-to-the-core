@@ -101,7 +101,7 @@ führen bis zum Kern. M1 enthält die Ziele bis „Förderschacht ansparen“; w
 - **Alle Sounds überarbeiten (Julian):** in einem Durchgang, nicht einzeln je Maschine. Vorher sammelt Julian beim Spielen,
   was zu laut ist, was nervt und was fehlt; zum Durchhören gibt es `klangprobe.html`.
   - Die Kiespresse braucht einen eigenen Klang (zum Beispiel langsames hydraulisches Stampfen), bisher klingt sie wie der Steinbrecher.
-  - Hannes Stimme für die Anrufe wird getrennt davon vorbereitet.
+  - Hannes Stimme für die Anrufe ist auf Deutsch aufgenommen (47 Sätze, ElevenLabs), Englisch kommt später.
 
 ## 7. Ideenliste (frühe Sammlung)
 

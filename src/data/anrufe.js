@@ -82,4 +82,12 @@ export const CALLS = [
     vater: { de: 'Ja. Man musste nur tief genug graben. Das hänge ich mir über die Kasse. Danke dir. Wirklich.', en: 'Yes. You just had to dig deep enough. I’m going to hang that above the till. Thank you. Really.' },
     danach: { de: 'Danach geht es wieder nach oben, auf der anderen Seite. Und da habe ich keine Filiale. Komm lieber zurück. Und danke, wirklich.', en: 'After that it’s up again, on the other side. And I don’t have a branch there. Better come back. And thank you, really.' },
   } },
+  // after the victory window (100 kg of core metal sold): she congratulates, once
+  { id: 'sieg', when: (s) => !!s.won, nodes: {
+    a: { de: 'Hanne hier. Hundert Kilo Kernmetall. Der Ankauf hat mich eben gefragt, ob seine Waage kaputt ist. Ist sie nicht. Du hast es geschafft. Herzlichen Glückwunsch.', en: 'Hanne here. A hundred kilos of core metal. The buyer just asked me if his scales are broken. They aren’t. You did it. Congratulations.',
+      ans: [{ de: 'Ohne dich hätte ich das nicht geschafft.', en: 'I couldn’t have done it without you.', to: 'dank' }, { de: 'Und was mache ich jetzt?', en: 'And what do I do now?', to: 'jetzt' }] },
+    dank: { de: 'Stimmt. Irgendwer musste dir ja die Eimer verkaufen. Aber gegraben hast du. Ich habe eine Torte besorgt. Eine kleine. Mein bester Kunde ist gerade fertig geworden, da muss ich sparen.', en: 'True. Somebody had to sell you the buckets. But you did the digging. I got a cake. A small one. My best customer has just finished, so I have to save money.', ans: [{ de: 'Ich komme vorbei.', en: 'I’ll come over.', to: 'ende' }] },
+    jetzt: { de: 'Erst mal hinsetzen. Die Bank vor dem Laden kennst du ja. Danach gräbst du weiter oder fängst ganz von vorn an. Alte Blechdosen gibt es genug.', en: 'Sit down first. You know the bench in front of the shop. After that you keep digging or start all over again. There are plenty of old tin cans.', ans: [{ de: 'Bis bald, Hanne.', en: 'See you soon, Hanne.', to: 'ende' }] },
+    ende: { de: 'Bis bald. Und falls jemand fragt: Das Loch war schon da.', en: 'See you soon. And if anyone asks: the hole was already there.' },
+  } },
 ];
