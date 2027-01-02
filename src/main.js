@@ -756,7 +756,7 @@ async function buildGame(state) {
   // Hanne calls (0.5.364)
   const answerCall = () => {
     const c = phone.call || phone.open; if (!c) return; phone.answer(); ringCard(ui, null); input.unlock(); sfx.click();
-    openCall(ui, c, { act: (cmd) => { const r = game.dispatch({ ...cmd, deliver: frontSpot(0.8) }); if (r && r.ok) sfx.buy(); return r; }, icon: (g) => taskPic({ eimer: 'upgrade1', schaufel: 'shovel1', rat: 'skill1' }[g]),
+    openCall(ui, c, { time: () => [state.minute / 60, state.minute % 60].map((v) => String(Math.floor(v)).padStart(2, '0')).join(':'), act: (cmd) => { const r = game.dispatch({ ...cmd, deliver: frontSpot(0.8) }); if (r && r.ok) sfx.buy(); return r; }, icon: (g) => taskPic({ eimer: 'upgrade1', schaufel: 'shovel1', rat: 'skill1' }[g]),
       heard: () => game.dispatch({ type: 'callHeard', id: c.id }), onClose: (heard) => { phone.end(heard); relockAfterClose(); } });
   };
   const openTablet = (page = 'home', part = null) => {
