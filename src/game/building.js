@@ -41,16 +41,16 @@ import { isCrystal } from '../render/brocken.js';
 import { isGem, under } from '../render/haufenform.js';
 import { TB, lagOf, glide, standOn, signalOf, lampsOn, darkAt, lightsOf } from '../render/fraese.js';
 const shareOf = (mix, m) => { let t = 0; for (const k in mix) t += mix[k]; return t > 0 ? (mix[m] || 0) / t : 1; };
-import { ports, capOf, PIT_REACH, PIT_DOCK, HOPPER_REACH, HOPPER_DOCK, MERGE_REACH, MERGE_DOCK, LAGER_REACH, LAGER_DOCK, HOPPER_TOP, TOP_DOCK, liftDockDir, BAGGER, CART } from './logistics.js';
+import { ports, capOf, pressed, PIT_REACH, PIT_DOCK, HOPPER_REACH, HOPPER_DOCK, MERGE_REACH, MERGE_DOCK, LAGER_REACH, LAGER_DOCK, HOPPER_TOP, TOP_DOCK, liftDockDir, BAGGER, CART } from './logistics.js';
 const LIFT_EDGE = 1.15; // a belt leaving a lift top starts this far from the shaft centre
 import { PLACEABLES as PL_ALL } from '../data/catalog.js';
 import { PortView, PORT_COL } from '../render/portview.js';
 import { makeSigns } from '../render/schilder.js';
-const STATIC_TYPES = new Set(['band', 'becherwerk', 'trichter', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3', 'pumpe', 'generator', 'verteiler', 'strommast', 'akku', 'geothermie', 'leiter', 'grubenlampe']); // (baustrahler not: its light hangs on the lamp head part)
+const STATIC_TYPES = new Set(['band', 'becherwerk', 'trichter', 'sieb', 'brecher', 'kiespresse', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3', 'pumpe', 'generator', 'verteiler', 'strommast', 'akku', 'geothermie', 'leiter', 'grubenlampe']); // (baustrahler not: its light hangs on the lamp head part)
 // flat or small pieces: no shadow (each caster is drawn once more per shadow cascade)
 const CABLE_H = { generator: 0.6, windrad: 0.8, solar: 0.4, akku: 1.4, bleispeicher: 1.7, geothermie: 1.6 };
 const NO_SHADOW = new Set(['band', 'gleis', 'gleis_kurve', 'grubenlampe', 'leiter']);
-const BACK = new Set(['band', 'sieb', 'brecher', 'teiler', 'sortierer2', 'sortierer3', 'ofen1', 'ofen2', 'ofen3']); // what a belt can be led to from behind, starting at its inlet
+const BACK = new Set(['band', 'sieb', 'brecher', 'kiespresse', 'teiler', 'sortierer2', 'sortierer3', 'ofen1', 'ofen2', 'ofen3']); // what a belt can be led to from behind, starting at its inlet
 export const BELT_MAX_DEG = 30, BELT_MAX_LEG = 8; // inclined belts: max angle, height that the mouse wheel sets (stands reach further: BELT_STAND)
 export const ROUTE_MAX = 60; // metres per click
 export const STEIL_MIN_DEG = 30, STEIL_MAX_DEG = 80; // steep belt: angle range
@@ -58,7 +58,7 @@ const ROUTE = new Set(['gleis', 'band', 'steilband']); // built as a route: clic
 const BECHER_MAX = 60;
 // you dig past these: rungs, lamps and rails are no obstacle, and the shafts of lifts and cranes are dug from above
 const DIG_PAST = new Set(['leiter', 'grubenlampe', 'gleis', 'gleis_kurve', 'aufzug', 'eimerzug']);
-const FLOW_TYPES = new Set(['raeumer', 'trichter', 'band', 'becherwerk', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3', 'tbm', 'bagger', 'srad_a', 'srad_b']);
+const FLOW_TYPES = new Set(['raeumer', 'trichter', 'band', 'becherwerk', 'sieb', 'brecher', 'kiespresse', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3', 'tbm', 'bagger', 'srad_a', 'srad_b']);
 
 // lamp normal packed into the placed object's h field (keeps the save format unchanged)
 const encodeNormal = (n) => Math.round((n[0] + 1) * 50) * 10201 + Math.round((n[1] + 1) * 50) * 101 + Math.round((n[2] + 1) * 50);
@@ -233,7 +233,7 @@ export class Builder {
       for (const [a, b] of [[[1.1, -1.1], [1.1, 1.1]], [[-1.1, 1.1], [1.1, 1.1]], [[-1.1, -1.1], [1.1, -1.1]]]) o.colliders.push({ seg: [...at(...a), ...at(...b)], r: 0.05, minY: p.y + TOWER.rim - 0.15, maxY: p.y + TOWER.rim + 0.6, prop: true });
       o.colliders.push({ seg: [p.x, p.z, p.x, p.z + 0.02], r: 1.0, maxY: p.y + TOWER.rim - 0.15, under: p.y + TOWER.shell, prop: true }); // the round body, felt on the ladder
       o.colliders.push({ seg: [p.x, p.z, p.x, p.z + 0.1], r: 0.3, minY: p.y - 2, maxY: p.y + 3, under: p.y + 1.5, prop: true }); for (const c of o.colliders) this.col.push(c);
-    } else if (['raeumer', 'trichter', 'sieb', 'pumpe', 'luefter', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3', 'baustrahler'].includes(p.t)) { o.collider = deviceHit(p); this.col.push(o.collider); }
+    } else if (['raeumer', 'trichter', 'sieb', 'pumpe', 'luefter', 'brecher', 'kiespresse', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3', 'baustrahler'].includes(p.t)) { o.collider = deviceHit(p); this.col.push(o.collider); }
     if (p.t === 'band') {
       // the belt is an obstacle: walk around it, jump over it or crouch underneath where there is room (pieces of ≤ 1.5 m follow its slope)
       o.colliders = p.steil ? steilColliders(p) : beltColliders(p, J); for (const c of o.colliders) this.col.push(c);
@@ -1181,7 +1181,7 @@ export class Builder {
         const p = o.p, h = o.held || (o.held = { mix: {}, mat: null, t: 0, kg: 0, run: 0 }); let kg = 0; for (const k in p.load || {}) kg += p.load[k];
         h.t = kg > 0.5 ? FLOW.hold : Math.max(0, h.t - dt); if (kg > 0.5) h.kg = kg; h.run = flow && flow.get(p) > 0 ? FLOW.hold : Math.max(0, h.run - dt);
         const main = colourOf(h, p.load || {}, Math.min(0.1, dt));
-        o.mover.step(dt, h.run > 0, h.t > 0 && main && matFor ? matFor(main) : null, h.t > 0 ? h.kg / Math.max(1, capOf(p)) : 0, p, e); continue;
+        o.mover.step(dt, h.run > 0, h.t > 0 && main && matFor ? matFor(main) : null, h.t > 0 ? h.kg / Math.max(1, capOf(p)) : 0, p, e, p.t === 'kiespresse' && h.t > 0 && main && matFor ? matFor(pressed(main)) : null); continue;
       }
       if (!o.rocks) continue;
       const p = o.p; let rk = o.rocks.mesh; // (what moves on an excavator's belt is booked with the machine)

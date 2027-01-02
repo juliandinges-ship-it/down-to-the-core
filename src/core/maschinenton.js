@@ -15,7 +15,7 @@ const VOICES = {
   lok:      { reach: 38, level: 0.14, osc: [['sawtooth', 58, 0.8]], lowpass: 300, noise: { type: 'bandpass', freq: 1800, q: 1.4, level: 0.7 }, lfo: { rate: 7, depth: 0.5 } },
   ofen:     { reach: 16, level: 0.1, osc: [['sawtooth', 34, 0.5]], lowpass: 200, noise: { type: 'lowpass', freq: 260, q: 0.6, level: 1 }, lfo: { rate: 0.4, depth: 0.25 } },
 };
-const MACHINES = new Set(['brecher', 'sieb', 'sortierer2', 'sortierer3', 'becherwerk']);
+const MACHINES = new Set(['brecher', 'kiespresse', 'sieb', 'sortierer2', 'sortierer3', 'becherwerk']);
 const sum = (o) => { let t = 0; for (const k in o || {}) t += o[k]; return t; };
 
 // which voice a placed object makes right now (null = silent)

@@ -4,7 +4,7 @@ import { slowWay, sieveWaste } from './hinweise.js';
 import { POWER } from './power.js';
 import { pointAt, pieceLen } from './rails.js';
 
-const cap = { trichter: LOGI.hopperCap, band: LOGI.beltCap, sieb: LOGI.sieveCap, brecher: 150, sortierer2: 100, sortierer3: 100, zusammen: 100, teiler: 100, lager: 5000, ofen1: 1000, ofen2: 2500, ofen3: 6000, becherwerk: LOGI.becherCap, raeumer: 150 };
+const cap = { trichter: LOGI.hopperCap, band: LOGI.beltCap, sieb: LOGI.sieveCap, brecher: 150, kiespresse: 150, sortierer2: 100, sortierer3: 100, zusammen: 100, teiler: 100, lager: 5000, ofen1: 1000, ofen2: 2500, ofen3: 6000, becherwerk: LOGI.becherCap, raeumer: 150 };
 const sum = (L) => { let s = 0; for (const k in L || {}) s += L[k]; return s; };
 
 // does a track run under this silo? then carts are its way out, and an empty spot under it is nothing to report
@@ -22,7 +22,7 @@ export function collectIssues(game, logi, rails) {
   for (const p of s.placed) {
     switch (p.t) {
       case 'generator': if ((p.fuel || 0) <= 0) add(p, 'genEmpty'); else if (p.fuel < 5) add(p, 'genLow'); break;
-      case 'trichter': case 'band': case 'sieb': case 'brecher': case 'sortierer2': case 'sortierer3': case 'zusammen': case 'teiler': case 'lager': case 'ofen1': case 'ofen2': case 'ofen3': case 'becherwerk': case 'raeumer': {
+      case 'trichter': case 'band': case 'sieb': case 'brecher': case 'kiespresse': case 'sortierer2': case 'sortierer3': case 'zusammen': case 'teiler': case 'lager': case 'ofen1': case 'ofen2': case 'ofen3': case 'becherwerk': case 'raeumer': {
         // furnaces: a big ore store is no problem as long as it melts and its bars get away (0.5.252)
         if (/^ofen/.test(p.t) && p.st !== 'noPower' && p.st !== 'lowPower') { let bars = 0; for (const m in p.load || {}) if (BARS.has(m)) bars += p.load[m]; if (bars > 0.5) { if (!logi.targetOf(p, nodes)) add(p, 'noOutput'); else if (!logi.jammed || logi.jammed(p)) add(p, 'blocked'); } break; }
         if (p.t === 'sieb' && sieveWaste(p)) add(p, 'sieveWaste');

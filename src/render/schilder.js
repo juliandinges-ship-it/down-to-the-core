@@ -8,6 +8,7 @@ const BACK = Math.PI, RIGHT = Math.PI / 2, LEFT = -Math.PI / 2;
 export const SIGNS = {
   sieb: [['in', 0.58, -0.96, 0.62, BACK, 1], ['out', -0.58, 1.0, 0.62, 0, 1], ['rock', 1.12, 0.56, 0.62, RIGHT, 1]],
   brecher: [['in', 0, -0.82, 1.25, BACK], ['out', 0.62, 1.08, 0.62, 0, 1]],
+  kiespresse: [['in', 0, -0.965, 0.98, BACK], ['out', 0.62, 1.08, 0.62, 0, 1]],
   sortierer2: [['in', 0, -0.68, 1.1, BACK], ['out', 0.58, 0.92, 0.62, 0, 1], ['out', 0.5, -0.4, 1.05, RIGHT]],
   sortierer3: [['in', 0, -0.68, 1.1, BACK], ['out', 0.58, 0.92, 0.62, 0, 1], ['out', 0.5, -0.4, 1.05, RIGHT], ['out', -0.5, -0.4, 1.05, LEFT]],
   teiler: [['in', 0.6, -1.02, 0.62, BACK, 1], ['out', -0.6, 1.1, 0.62, 0, 1], ['out', 1.1, -0.6, 0.62, RIGHT, 1]],

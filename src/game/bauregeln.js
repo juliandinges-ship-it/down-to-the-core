@@ -18,7 +18,7 @@ const SMALL = new Set(['leiter', 'grubenlampe']); // fit in anywhere (only not i
 // no belt may run into or over these … (not the silo: a belt may leave it at any angle, also past a post)
 const PASSIVE = new Set(['akku', 'bleispeicher', 'solar', 'geothermie', 'windrad', 'strommast', 'verteiler', 'pumpe', 'luefter', 'baustrahler']);
 // … and these take belts at their openings, but no belt runs right through them
-const SHUT = ['ofen1', 'ofen2', 'ofen3', 'brecher', 'generator'];
+const SHUT = ['ofen1', 'ofen2', 'ofen3', 'brecher', 'kiespresse', 'generator'];
 export const THROUGH = new Set([...SHUT, 'sieb', 'teiler', 'sortierer2', 'sortierer3']); // (the last four since 0.5.273: a belt from the front ran out through the outlet; they may still be put over a belt that lies there)
 
 // ---- shapes: circles { x, z, r } and turned rectangles { x, z, c, s, x0, x1, z0, z1 }, each with a height range y0 … y1 ----
@@ -145,7 +145,7 @@ export function buildClash(p, placed, { shafts = [], skip = null, more = [] } = 
   return null;
 }
 // 0.5.307: what can be moved with T and keeps its load, charge and settings (belts, tracks, lifts, cranes and the big diggers belong to their place)
-export const MOVABLE = new Set(['trichter', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3', 'raeumer', 'generator', 'verteiler', 'strommast', 'windrad', 'solar', 'akku', 'bleispeicher', 'geothermie', 'pumpe', 'luefter', 'baustrahler']);
+export const MOVABLE = new Set(['trichter', 'sieb', 'brecher', 'kiespresse', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3', 'raeumer', 'generator', 'verteiler', 'strommast', 'windrad', 'solar', 'akku', 'bleispeicher', 'geothermie', 'pumpe', 'luefter', 'baustrahler']);
 export const canMove = (p) => !!p && MOVABLE.has(p.t) && !p.fixed && !p.m;
 export const MOVE_FULL = 15; // metres a loaded one may go: moving is for setting things right, not for carrying five tonnes to the buyer
 const loadKg = (p) => { let n = p.melt ? p.melt.kg || 0 : 0; for (const m in p.load || {}) n += p.load[m]; return n; };

@@ -27,6 +27,12 @@
 
 ## 0.5 – Meilenstein 1 „Fundament“ (in Arbeit)
 
+### 0.5.370 – Kiespresse
+- **Neue Maschine:** Die Kiespresse (3.500 €, 6 kW, unter „Verarbeitung“) presst Feldstein, Sandstein, Schiefer, Kalkstein, Granit und Basalt zu Kies. Aus 1 kg Stein wird 1 kg Kies, so schnell wie ein Förderband, auch mit den Band-Upgrades
+- Erze, Kohle, Kristalle, erzhaltiges Gestein, Erde, Lehm und Sand laufen unverändert durch
+- **Noch kein Geschäft:** Kies bringt 0,75 €/kg, weniger als jeder dieser Steine. Das steht auch in der Beschreibung
+- Band hinten hinein, vorn heraus wie beim Steinbrecher, auch zum Einbauen in ein laufendes Band. Der Stempel fährt nur, wenn Material kommt und Strom da ist. Der Steinbrecher bleibt, wie er war
+
 ### 0.5.368 – Förderbänder doppelt so stark
 - **Alles, was fördert, schafft das Doppelte:** Förderband 30 kg/s (vorher 15), Steilband 24, Becherwerk 44, Sieb 36, Brecher 30, Räumband 50, Teiler, Zusammenführer und Silo 120. Die drei Band-Upgrades bringen 60, 120 und 240 kg/s, die Preise bleiben
 - **Strom steigt mit:** beladene Bänder brauchen 5 kW je 20 m, mit den Upgrades 10, 20 und 40 kW. Je Kilogramm ist das so viel wie vorher. Reicht der Strom nicht, läuft das Band langsamer, aber nicht schlechter als bisher

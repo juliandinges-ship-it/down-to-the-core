@@ -1,4 +1,5 @@
 # 0.5.350: Bilder der Bauteile fürs Tablet, aus den echten 3D-Modellen gerendert -> assets/teile/<id>.webp (300 x 300, durchsichtig)
+# 0.5.370: Die Bilder kommen heute heller heraus als die vom Dezember; die Kiespresse ist deshalb mit 0.34 belichtet, damit sie zu den anderen passt.
 # Aufruf: sh tests/echt/aufbau.sh, Server auf /tmp/site (Port 8790), dann python3 tests/echt/teile.py [id ...]
 import sys,os,base64,io; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from pw import S, fab
@@ -8,7 +9,7 @@ IC="""async ([id,W,E]) => { const sc=BABYLON.EngineStore.LastCreatedScene, A=awa
  let r; const own=/^srad/.test(id);
  if(id==='gleis'){ const G=await import(new URL('src/render/bahn.js', location.href).href); r=new BABYLON.TransformNode('x',sc); for(const m of G.buildTrackMeshes(sc,[{t:'gleis',x:0,y:0,z:-1.5,yaw:0,h:0,len:3}],null,'bild')) m.parent=r; r.position.set(0,300,0); }
  else if(own){ const g=window.__dttc, k=F.place(id,0,0,{yaw:0}); T.frame(20); const o=g.builder.objs.find(q=>q.p&&q.p.t===id); r=o.node.getChildren().find(n=>n.getChildMeshes().length>3)||o.node; }
- else { r=A.buildPlaceable(sc,id,{h:id==='becherwerk'?5:0,len:id==='becherwerk'?5:id==='band'?3:2,n:1}); r.position.set(0,300,0); }
+ else { r=A.buildPlaceable(sc,id,{h:id==='becherwerk'?5:0,len:id==='becherwerk'?5:id==='band'?3:2,n:1}); r.position.set(0,300,0); if(id==='kiespresse') (await import(new URL('src/render/maschinen.js', location.href).href)).makeMover(sc,id).root.parent=r; /* (the ram is a moving part) */ }
  r.computeWorldMatrix(true); const ms=r.getChildMeshes(false).filter(m=>m.isVisible&&m.isEnabled()&&m.getTotalVertices()>0); for(const m of ms){m.layerMask=L;m.alwaysSelectAsActiveMesh=true;m.computeWorldMatrix(true);}
  const pts=[]; for(const m of ms){ const p=m.getVerticesData('position'); if(!p)continue; const w=m.getWorldMatrix(), st=Math.max(3,Math.floor(p.length/3/400)*3); for(let i=0;i<p.length;i+=st) pts.push(V.TransformCoordinates(new V(p[i],p[i+1],p[i+2]),w)); }
  let a=new V(1e9,1e9,1e9),b=new V(-1e9,-1e9,-1e9); for(const p of pts){a=V.Minimize(a,p);b=V.Maximize(b,p);} const c0=a.add(b).scale(0.5), R=b.subtract(a).length()/2, dir=new V(0.75,-0.5,-0.95).normalize().scale(-1); dir.y=-Math.abs(dir.y);
@@ -21,11 +22,11 @@ IC="""async ([id,W,E]) => { const sc=BABYLON.EngineStore.LastCreatedScene, A=awa
  for(let y=0;y<W;y++)for(let x=0;x<W*4;x++){const v=Math.max(0,d[y*W*4+x]); im.data[(W-1-y)*W*4+x]=x%4===3?Math.min(1,v)*255:Math.pow(Math.min(1,1.9*v*E/(1+0.6*v*E)),1/2.2)*255;} g.putImageData(im,0,0);
  mm.forEach((m,k)=>{[m.metallic,m.environmentIntensity,m.directIntensity]=keep[k];}); rt.dispose();c.dispose();l1.dispose();l2.dispose();if(!own)r.dispose();else F.clear();sc.fogMode=fog; return [cv.toDataURL('image/png'),ms.length]; }"""
 OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../assets/teile/'); os.makedirs(OUT,exist_ok=True)
-ids="band steilband becherwerk trichter teiler zusammen raeumer lager sieb brecher sortierer2 sortierer3 ofen1 ofen2 ofen3 leiter eimerzug elektrokran aufzug gleis lore lok lore_gross generator verteiler strommast windrad solar akku bleispeicher geothermie bagger srad_a srad_b tbm baustrahler grubenlampe pumpe luefter".split()
+ids="band steilband becherwerk trichter teiler zusammen raeumer lager sieb kiespresse brecher sortierer2 sortierer3 ofen1 ofen2 ofen3 leiter eimerzug elektrokran aufzug gleis lore lok lore_gross generator verteiler strommast windrad solar akku bleispeicher geothermie bagger srad_a srad_b tbm baustrahler grubenlampe pumpe luefter".split()
 with S() as s:
     s.new(); fab(s); s.js(SET); s.pg.set_default_timeout(90000)
     for id in (sys.argv[1:] or ids):
         try:
-            u=s.js(IC,[id,900,0.2 if id.startswith('srad') else 1]); i=Image.open(io.BytesIO(base64.b64decode(u[0].split(',')[1]))).convert('RGBA'); b=i.getchannel('A').point(lambda v:255 if v>20 else 0).getbbox(); print(id,u[1],b)
+            u=s.js(IC,[id,900,0.2 if id.startswith('srad') else 0.34 if id=='kiespresse' else 1]); i=Image.open(io.BytesIO(base64.b64decode(u[0].split(',')[1]))).convert('RGBA'); b=i.getchannel('A').point(lambda v:255 if v>20 else 0).getbbox(); print(id,u[1],b)
             i=i.crop(b); w=max(i.size)+20; q=Image.new('RGBA',(w,w)); q.paste(i,((w-i.width)//2,(w-i.height)//2)); al=q.getchannel('A'); p=ImageEnhance.Contrast(ImageEnhance.Brightness(q.convert('RGB')).enhance(1.3)).enhance(1.08).convert('RGBA'); p.putalpha(al); p.resize((300,300),Image.LANCZOS).save(OUT+id+'.webp',quality=82)
         except Exception as e: print('FEHLER',id,str(e)[:160])

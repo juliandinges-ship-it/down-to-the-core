@@ -17,7 +17,7 @@ export function powerWhy(game, p, kw, de) {
 
 // ---- the way out of a digging machine: how much does it carry? ----
 export const digRate = (p) => (p.t === 'tbm' ? 63 : p.t === 'bagger' ? BAGGER.kgStep / BAGGER.step * BAGGER.speed : isSrad(p.t) ? sradSpec(p).rate || 0 : 0);
-const rateOf = (q) => ({ zusammen: LOGI.junctionRate, teiler: LOGI.junctionRate, lager: LOGI.junctionRate, sieb: LOGI.sieveRate, becherwerk: LOGI.becherRate, brecher: LOGI.crushRate }[q.t] || (q.steil ? LOGI.steilRate : LOGI.beltRate));
+const rateOf = (q) => ({ zusammen: LOGI.junctionRate, teiler: LOGI.junctionRate, lager: LOGI.junctionRate, sieb: LOGI.sieveRate, becherwerk: LOGI.becherRate, brecher: LOGI.crushRate, kiespresse: LOGI.pressRate }[q.t] || (q.steil ? LOGI.steilRate : LOGI.beltRate));
 // → { none: true } (nothing connected) or { rate (kg/s of the slowest part, Infinity when unknown), by }
 export function outWay(logi, p) {
   const nodes = logi.nodes(), mul = logi.beltMul(), keys = p.two ? ['out', 'R'] : ['out']; let total = 0, by = null, any = false;

@@ -10,7 +10,7 @@ const world = { solid: () => false, materialAt: () => 'erde', dig: () => 0, heig
 const s = newState(1), g = new Game(s, world);
 // jedes Teil hat ein Bild und eine Gruppe
 const ids = BUILD_GROUPS.flatMap((x) => x.items);
-check(ids.length === 39 && ids.every((id) => existsSync(new URL(`../../assets/teile/${id}.webp`, import.meta.url))), 'alle 39 Teile haben ein Bild');
+check(ids.length === 40 && ids.every((id) => existsSync(new URL(`../../assets/teile/${id}.webp`, import.meta.url))), 'alle 40 Teile haben ein Bild');
 check(BUILD_GROUPS.every((x) => GROUP_LOOK[x.id] && ids.includes(GROUP_LOOK[x.id][2])), 'jede Gruppe hat Farben und ein Bild');
 check(PLACEABLES.filter((p) => !p.hidden).every((p) => ids.includes(p.id)), 'jedes baubare Teil steht im Tablet');
 // Teile: Geld, Sperren

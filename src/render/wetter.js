@@ -122,7 +122,7 @@ export function makeWeather(scene, quality) {
 }
 
 // --- dust at running crushers, sieves, sorters and hoppers: a few clouds that serve the nearest machines; rain binds it
-export const DUSTY = { brecher: [1.55, 1.15, 1], sieb: [1.2, 0.9, 0.75], sortierer2: [1.2, 0.9, 0.6], sortierer3: [1.2, 0.9, 0.6], trichter: [1.45, 0.85, 0.55] }; // height, size, amount
+export const DUSTY = { brecher: [1.55, 1.15, 1], kiespresse: [0.95, 0.8, 0.8], sieb: [1.2, 0.9, 0.75], sortierer2: [1.2, 0.9, 0.6], sortierer3: [1.2, 0.9, 0.6], trichter: [1.45, 0.85, 0.55] }; // height, size, amount
 export function pickDusty(placed, eye, runs, n, reach = 45) {
   return placed.filter((p) => DUSTY[p.t] && Math.abs(p.y - eye.y) < 14 && Math.hypot(p.x - eye.x, p.z - eye.z) < reach && runs(p)).map((p) => [Math.hypot(p.x - eye.x, p.z - eye.z), p]).sort((a, b) => a[0] - b[0]).slice(0, n).map((q) => q[1]);
 }

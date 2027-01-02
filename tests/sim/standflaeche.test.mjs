@@ -16,7 +16,7 @@ const gen = makeGenerator(7), setup = () => {
   return { g, s, B, game, dig };
 };
 const air = (g, p) => { const pts = footPoints(p); return pts.filter((q) => !g.solid(q.x, q.y - 0.35, q.z)).length / pts.length; };
-const T = ['trichter', 'sieb', 'brecher', 'raeumer', 'teiler', 'sortierer3', 'lager', 'ofen1', 'ofen3', 'pumpe', 'luefter', 'generator', 'akku', 'solar', 'windrad', 'strommast', 'baustrahler', 'bagger', 'zusammen', 'geothermie', 'becherwerk'];
+const T = ['trichter', 'sieb', 'brecher', 'kiespresse', 'raeumer', 'teiler', 'sortierer3', 'lager', 'ofen1', 'ofen3', 'pumpe', 'luefter', 'generator', 'akku', 'solar', 'windrad', 'strommast', 'baustrahler', 'bagger', 'zusammen', 'geothermie', 'becherwerk'];
 let bad = [], few = [], low = [];
 for (const t of T) {
   const { g, s, dig } = setup(), y = g.heightAt(1, 1), p = { t, x: 1, y, z: 1, yaw: 0.5, top: 1, len: t === 'becherwerk' ? 5 : undefined, load: {} }; s.placed.push(p);

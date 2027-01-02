@@ -17,6 +17,7 @@ export const LOGI = { splitWait: 50, ofenWait: 45,
   beltRate: 30,     // kg/s a belt moves (Julian, 01.01.2027: everything that carries twice as strong; a spade alone digs 22 kg/s)
   sieveRate: 36,    // kg/s a sieve processes
   crushRate: 30,    // kg/s a stone crusher processes (as much as a belt brings, 0.5.273)
+  pressRate: 30,    // kg/s a gravel press takes (as much as a belt brings, 0.5.370)
   steilRate: 24,    // kg/s a steep (cleated) belt moves
   junctionRate: 120, // kg/s a merger / splitter passes (× belt motors, like the belts)
   becherRate: 44,   // kg/s a bucket elevator lifts (needs power)
@@ -51,7 +52,7 @@ export function ports(p) {
       return { in: { x: p.x, y: p.y + 0.4, z: p.z, r: LAGER_REACH }, out: { x: p.x + dx * 1.4, y: p.y, z: p.z + dz * 1.4 } };
     case 'ofen1': case 'ofen2': case 'ofen3': return { in: { x: p.x - dx * 1.2, y: p.y, z: p.z - dz * 1.2 }, out: { x: p.x + dx * 1.2, y: p.y, z: p.z + dz * 1.2 } };
     case 'sieb': return { in: { x: p.x - dx * 0.8, y: p.y, z: p.z - dz * 0.8 }, out: { x: p.x + dx * 0.8, y: p.y, z: p.z + dz * 0.8 }, R: { x: p.x + dz * 0.95, y: p.y, z: p.z - dx * 0.95 } };
-    case 'brecher': return { in: { x: p.x - dx * 0.95, y: p.y, z: p.z - dz * 0.95 }, out: { x: p.x + dx * 0.95, y: p.y, z: p.z + dz * 0.95 } };
+    case 'brecher': case 'kiespresse': return { in: { x: p.x - dx * 0.95, y: p.y, z: p.z - dz * 0.95 }, out: { x: p.x + dx * 0.95, y: p.y, z: p.z + dz * 0.95 } };
     case 'sortierer2': case 'sortierer3': {
       const P = { in: { x: p.x - dx * 0.9, y: p.y, z: p.z - dz * 0.9 }, out: { x: p.x + dx * 0.9, y: p.y, z: p.z + dz * 0.9 }, R: { x: p.x + dz * 0.9, y: p.y, z: p.z - dx * 0.9 } };
       if (p.t === 'sortierer3') P.L = { x: p.x - dz * 0.9, y: p.y, z: p.z + dx * 0.9 };
@@ -110,12 +111,12 @@ export const PIT_REACH = 2.0;   // a belt/output ending within 2 m of the pit ce
 export const PIT_DOCK = 0.8;    // docked belts end 0.8 m from the centre, over the grate
 export const beltLength = (p) => Math.hypot(p.len || 2, p.h || 0); // metres along the belt
 export const beltCapOf = (p) => LOGI.beltCap * beltLength(p) / 2 * LOGI.mul;
-export const capOf = (p) => ({ trichter: LOGI.hopperCap, band: p.t === 'band' ? beltCapOf(p) : 0, sieb: LOGI.sieveCap, abwurf: LOGI.pitCap, tbm: LOGI.tbmCap, bagger: BAGGER.cap, srad_a: isSrad(p.t) ? sradSpec(p).cap : 0, srad_b: isSrad(p.t) ? sradSpec(p).cap : 0, becherwerk: LOGI.becherCap, raeumer: RAEUMER.cap, lore: p.big ? 2000 : 500, brecher: 150, sortierer2: 100, sortierer3: 100, zusammen: 100, teiler: 100, lager: 5000, ofen1: OFEN.ofen1.cap, ofen2: OFEN.ofen2.cap, ofen3: OFEN.ofen3.cap }[p.t] || 0);
+export const capOf = (p) => ({ trichter: LOGI.hopperCap, band: p.t === 'band' ? beltCapOf(p) : 0, sieb: LOGI.sieveCap, abwurf: LOGI.pitCap, tbm: LOGI.tbmCap, bagger: BAGGER.cap, srad_a: isSrad(p.t) ? sradSpec(p).cap : 0, srad_b: isSrad(p.t) ? sradSpec(p).cap : 0, becherwerk: LOGI.becherCap, raeumer: RAEUMER.cap, lore: p.big ? 2000 : 500, brecher: 150, kiespresse: 150, sortierer2: 100, sortierer3: 100, zusammen: 100, teiler: 100, lager: 5000, ofen1: OFEN.ofen1.cap, ofen2: OFEN.ofen2.cap, ofen3: OFEN.ofen3.cap }[p.t] || 0);
 // clearing machine (0.5.210): draws the heaps within `reach` into its own buffer and hands them to the belt at its front; works at belt speed x `rate`
 export const RAEUMER = { rate: 50, reach: 4.2, cap: 150 };
 // the bucket elevator also takes heaps lying within `reach` of its foot (0.5.212): no extra power, its own rate and 200 kg buffer
 export const BECHER_PICK = { reach: 3.0 };
-export const MACHINES = new Set(['brecher', 'sortierer2', 'sortierer3', 'becherwerk']);
+export const MACHINES = new Set(['brecher', 'kiespresse', 'sortierer2', 'sortierer3', 'becherwerk']);
 // stone crusher: what it gets out of a host rock (share of the mass); sand and gravel become crushed stone
 export const CRUSH = {
   // (0.5.273: richer, a crusher in the line is worth about 10 to 20 % in every rock)
@@ -136,6 +137,10 @@ export function crush(load) {
   }
   return out;
 }
+
+// gravel press (0.5.370): plain stone becomes the same mass of gravel. Ore-bearing host rock and everything else passes unchanged, so nothing valuable is lost
+export const PRESS = new Set(['feldstein', 'sandstein', 'schiefer', 'kalkstein', 'granit', 'basalt']);
+export const pressed = (m) => (PRESS.has(m) ? 'kies' : m);
 
 // sell a load at the full price (no fee) – only the Annahme does this; returns the sold kg
 export function autoSell(game, load) {
@@ -163,7 +168,7 @@ export class Logistics {
     this.motors = new BeltMotors(game, this); this.rolling = new Set(); this.fed = new Set(); } // belts whose load is still travelling / that got something this tick
 
   nodes() {
-    const N = this.game.s.placed.filter((p) => ['trichter', 'band', 'sieb', 'abwurf', 'tbm', 'bagger', 'srad_a', 'srad_b', 'lore', 'raeumer', 'brecher', 'sortierer2', 'sortierer3', 'generator', 'becherwerk', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'].includes(p.t));
+    const N = this.game.s.placed.filter((p) => ['trichter', 'band', 'sieb', 'abwurf', 'tbm', 'bagger', 'srad_a', 'srad_b', 'lore', 'raeumer', 'brecher', 'kiespresse', 'sortierer2', 'sortierer3', 'generator', 'becherwerk', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'].includes(p.t));
     if (this.game.pits && this.game.pits.length) N.push(...this.game.pits); else if (this.game.pit) N.push(this.game.pit); // the fixed drop pits at the buyer (not placed objects)
     return N;
   }
@@ -259,15 +264,15 @@ export class Logistics {
   }
 
   // hand material from p to a target (node / lift / generator), optionally filtered and transformed on the way
-  deliver(p, tgt, rate, filter, transform) {
+  deliver(p, tgt, rate, filter, transform, as) {
     if (tgt.lift && tgt.cage2) {
       const L = tgt.lift; if (!L.p.load2) L.p.load2 = {};
-      const k = this.move(p.load, L.p.load2, this.liftCap(L), rate, filter);
+      const k = this.move(p.load, L.p.load2, this.liftCap(L), rate, filter, as);
       if (k > 0) L.lastFeed2 = 0;
       return k;
     }
     if (tgt.lift) {
-      const k = this.move(p.load, tgt.lift.p.load, this.liftCap(tgt.lift), rate, filter);
+      const k = this.move(p.load, tgt.lift.p.load, this.liftCap(tgt.lift), rate, filter, as);
       if (k > 0) { tgt.lift.fedAt = tgt.lift.y; tgt.lift.lastFeed = 0; }
       return k;
     }
@@ -279,7 +284,7 @@ export class Logistics {
       return k;
     }
     if (OFEN[q.t]) { const f0 = filter; filter = (m) => !!SMELT[m] && (!f0 || f0(m)); } // a furnace only takes ore it can melt
-    if (!transform) return this.move(p.load, q.load, capOf(q), rate, filter);
+    if (!transform) return this.move(p.load, q.load, capOf(q), rate, filter, as);
     const tmp = {}, k = this.move(p.load, tmp, capOf(q) - sum(q.load), rate, filter);
     const out = transform(tmp); for (const m in out) q.load[m] = r3((q.load[m] || 0) + out[m]);
     return k;
@@ -393,7 +398,7 @@ export class Logistics {
   liftWait(L) { return this.game.liftElectric && this.game.liftElectric() && L.epow !== false ? 2 : 6; }
 
   // move a share of `from` into `to` (up to `kg`, respecting capacity); returns moved kg
-  move(from, to, cap, kg, filter) {
+  move(from, to, cap, kg, filter, as) { // as: what a material becomes on the way (gravel press), the mass stays
     let room = cap - sum(to); if (room <= 0.0005) return 0;
     let total = 0;
     let have = 0; for (const m in from) if (!filter || filter(m)) have += from[m];
@@ -404,7 +409,7 @@ export class Logistics {
       const k = r3(Math.min(from[m], amount * (from[m] / have)));
       if (k <= 0) continue;
       from[m] = r3(from[m] - k); if (from[m] <= 0.0005) delete from[m];
-      to[m] = r3((to[m] || 0) + k); total += k;
+      const n = as ? as(m) : m; to[n] = r3((to[n] || 0) + k); total += k;
     }
     return total;
   }
@@ -451,6 +456,7 @@ export class Logistics {
         if (!gen) { p.st = this.game.power.fail; continue; }
         p.st = 'run';
         if (p.t === 'brecher') rate = LOGI.crushRate * this.beltMul() * dt;
+        else if (p.t === 'kiespresse') rate = LOGI.pressRate * this.beltMul() * dt;
       }
       if (p.shaft && p.sole) { // the bucket belt in the shaft needs power
         if (!tgt) continue;
@@ -510,7 +516,7 @@ export class Logistics {
       } else if (OFEN[p.t]) {
         if (tgt) moved = this.deliver(p, tgt, rate, (m) => BARS.has(m));
       } else if (tgt) {
-        moved = this.deliver(way ? way.src : p, tgt, rate, null, p.t === 'brecher' ? (L) => { let n = 0; for (const m in L) if (CRUSH[m] || TO_GRAVEL.has(m)) n += L[m]; work(s, 'crush', n); return crush(L); } : null);
+        moved = this.deliver(way ? way.src : p, tgt, rate, null, p.t === 'brecher' ? (L) => { let n = 0; for (const m in L) if (CRUSH[m] || TO_GRAVEL.has(m)) n += L[m]; work(s, 'crush', n); return crush(L); } : null, p.t === 'kiespresse' ? pressed : null);
       }
       // open end of a belt: the load falls to the ground and piles up (up to HEAP.beltCap, then the belt backs up as before)
       if (p.t === 'band' && !tgt && moved === 0 && !p.steil && !this.waitsForCart(p)) moved += this.dropEnd(way.src, rate);

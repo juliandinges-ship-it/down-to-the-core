@@ -1,7 +1,7 @@
 # Gräbt rund um jedes Gerät und aus einem Stollen darunter; meldet, wie viel der Standfläche danach in der Luft hängt (soll 0 % sein).
 import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pw import S, fab
-IDS = 'trichter sieb brecher raeumer zusammen teiler sortierer2 sortierer3 ofen1 ofen2 ofen3 pumpe luefter bagger generator windrad solar akku verteiler strommast baustrahler'.split()
+IDS = 'trichter sieb brecher kiespresse raeumer zusammen teiler sortierer2 sortierer3 ofen1 ofen2 ofen3 pumpe luefter bagger generator windrad solar akku verteiler strommast baustrahler'.split()
 bad = 0
 with S() as s:
     s.new(); fab(s); s.js(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'messen.js')).read())

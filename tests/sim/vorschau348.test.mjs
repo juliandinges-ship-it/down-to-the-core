@@ -15,7 +15,7 @@ const ray = (y) => ({ o: { x: 0, y: 1.6, z: 0 }, d: { x: 0, y, z: Math.sqrt(1 - 
   check(!standOff(flat, 'verteiler', aim, 0, 0, 0, 0), 'Kleines bleibt, wo du hinzielst');
   check(!standOff(flat, 'ofen3', { ...aim, z: 5 }, 0, 0, 0, 3), 'nicht über die Kante einer Grube schieben'); }
 { const S = { x: 0, y: 0, z: 0 }, E = { x: 0, y: 1, z: 4 }, g = redLine('gleis', S, E), b = redLine('band', S, E); check(g.t === 'gleis' && g.z === 0 && g.len === 4 && g.h === 1, 'Gleis, das nicht geht: rot vom Start zum Ziel'); check(b.t === 'band' && b.z === 2 && b.y === 0.5, 'Band ebenso, aus der Mitte'); check(redLine('steilband', S, E).steil && redLine('band', S, { x: 0, y: 0, z: 900 }).len === 40, 'Steilband, höchstens 40 m'); }
-{ const all = BUILD_GROUPS.flatMap((g) => g.items); check(BUILD_GROUPS.length === 7 && all.length === 39 && new Set(all).size === 39, 'sieben Gruppen, jedes Teil genau einmal'); check(all.every((i) => PLACEABLES.some((p) => p.id === i)) && BUILD_GROUPS.every((g) => g.items.length <= 8), 'höchstens acht Teile je Gruppe');
+{ const all = BUILD_GROUPS.flatMap((g) => g.items); check(BUILD_GROUPS.length === 7 && all.length === 40 && new Set(all).size === 40, 'sieben Gruppen, jedes Teil genau einmal'); check(all.every((i) => PLACEABLES.some((p) => p.id === i)) && BUILD_GROUPS.every((g) => g.items.length <= 8), 'höchstens acht Teile je Gruppe');
   const T = readFileSync(new URL('../../src/ui/i18n.js', import.meta.url), 'utf8'); for (const g of BUILD_GROUPS) check(T.split(`grp_${g.id}:`).length === 3, `Name der Gruppe ${g.id} auf Deutsch und Englisch`); }
 check(PORT_COL.open[1] > 0.5 && PORT_COL.bad[1] < 0.3, 'Rot heißt nur noch „passt nicht“');
 done();

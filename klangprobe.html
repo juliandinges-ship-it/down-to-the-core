@@ -29,7 +29,7 @@ const once = { 'dig: Erde': () => sfx.dig('erde'), 'dig: Lehm': () => sfx.dig('l
   'Schritt Gras': () => sfx.step('grass'), 'Schritt Weg': () => sfx.step('path'), 'Landung': () => sfx.land(), 'creak (Einsturzwarnung)': () => sfx.creak(), 'rumble (Einsturz)': () => sfx.rumble(),
   'liftClunk': () => sfx.liftClunk(), 'Fund (normal)': () => sfx.fund(false), 'Fund (selten)': () => sfx.fund(true), 'coins': () => sfx.coins(), 'buy': () => sfx.buy(), 'error': () => sfx.error(), 'click': () => sfx.click() };
 for (const k in once) btn('sfx', k, once[k]);
-const names = { bagger: 'Bagger (Tunnel)', tbm: 'Tunnelbohrmaschine', band: 'Förderband', schwer: 'Schwerlastband', brecher: 'Brecher/Sieb/Sortierer', pumpe: 'Pumpe', luefter: 'Lüfter', elkran: 'Elektrokran', lok: 'Lok', ofen: 'Ofen' };
+const names = { bagger: 'Bagger (Tunnel)', tbm: 'Tunnelbohrmaschine', band: 'Förderband', schwer: 'Schwerlastband', brecher: 'Brecher/Kiespresse/Sieb/Sortierer', pumpe: 'Pumpe', luefter: 'Lüfter', elkran: 'Elektrokran', lok: 'Lok', ofen: 'Ofen' };
 for (const k of VOICE_NAMES) btn('mach', names[k] || k, (on) => previewVoice(k, on), true);
 btn('misc', 'Aufzugsmotor', (on) => setLiftHum(on, 1, 1), true);
 btn('misc', 'Generator', (on) => setGenHum(on ? 1 : 0), true);

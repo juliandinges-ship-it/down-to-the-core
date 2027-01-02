@@ -22,7 +22,7 @@ export const isBatt = (t) => !!BATT[t];
 export const chargeOf = (p) => (BATT[p.t] ? Math.max(0, Math.min(1, (p.e || 0) / BATT[p.t].cap)) : 0);
 const rateOf = (list) => list.reduce((a, b) => a + ((b.e || 0) > 1 ? BATT[b.t].rate : 0), 0); // an empty one gives nothing
 // demand of the consumers (kW)
-export const DEMAND = { ofen1: 4, ofen2: 10, ofen3: 25, aufzug: 8, elkran: 4, lok: 8, tbm: 40, bagger: 30, srad_a: 35, srad_b: 60, becherwerk: 6, brecher: 10, sortierer2: 3, sortierer3: 4, pumpe: 6, luefter: 4, raeumer: 6 };
+export const DEMAND = { ofen1: 4, ofen2: 10, ofen3: 25, aufzug: 8, elkran: 4, lok: 8, tbm: 40, bagger: 30, srad_a: 35, srad_b: 60, becherwerk: 6, brecher: 10, kiespresse: 6, sortierer2: 3, sortierer3: 4, pumpe: 6, luefter: 4, raeumer: 6 };
 export const NODE_TYPES = new Set(['generator', 'verteiler', 'strommast', 'windrad', 'solar', 'akku', 'bleispeicher', 'geothermie']);
 // daylight from SUN_UP to SUN_DOWN (minutes of the day)
 export const SUN_UP = 5 * 60, SUN_DOWN = 22 * 60;

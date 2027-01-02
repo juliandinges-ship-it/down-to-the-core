@@ -7,7 +7,7 @@ def soll(n, r, frei):
 with S() as s:
     s.new(); s.js("() => { __dttc.game.dispatch({ type: 'slot', i: 0 }); }"); fab(s); s.js(open(os.path.join(D, 'messen.js')).read())
     s.js("""() => { F.mine = (from, at, sec = 3) => { const D = __dttc, st = D.state; D.builder.active = false; D.ctrl.setPos(from[0], F.ground(from[0], from[1]) + 0.1, from[1]); T.frame(6); T.lookAt(at[0], F.ground(0, 0) + at[1], at[2]); T.frame(8); const n = st.stats.hits || 0, z = T.hud().target; T.each = () => { st.carry = {}; st.stamina = 100; }; T.mouse(true); T.sec(sec); T.mouse(false); T.each = null; return [(st.stats.hits || 0) - n, z]; }; }""")
-    for id in 'generator akku pumpe luefter trichter brecher sieb teiler zusammen sortierer3 raeumer'.split():
+    for id in 'generator akku pumpe luefter trichter brecher kiespresse sieb teiler zusammen sortierer3 raeumer'.split():
         r = s.js("(id) => { F.reset(); const r = F.place(id, 0, 0, { yaw: 0 }); if (!r.ok) return [9, r.reason]; T.frame(3); const f = F.GA.footprint(__dttc.state.placed[0])[0], z = f.z0 - 0.4; const x = id === 'pumpe' ? -0.5 : 0; return F.mine([x, z], [x, 0, z + 1.3]); }", id); soll(id + ' anzielen', r, False)
         r = s.js("(id) => { F.reset(); F.place(id, 0, 0, { yaw: 0 }); T.frame(3); const f = F.GA.footprint(__dttc.state.placed[0])[0], z = f.z0 - 0.4; return F.mine([0, z], [0, 0, z - 1.4]); }", id); soll(id + ' im Rücken', r, True)
     soll('ohne Gerät', s.js("() => { F.reset(); return F.mine([0, -1.2], [0, 0, 0.2]); }"), True)

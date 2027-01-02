@@ -1,6 +1,6 @@
-// Hopper, vibrating screen and jaw crusher in the look of the excavator and its belts (yellow paint, dark stands, red wheels, blue motors).
+// Hopper, vibrating screen, jaw crusher and gravel press in the look of the excavator and its belts (yellow paint, dark stands, red wheels, blue motors).
 // Origin on the ground, +z = flow. Belts arrive and leave with their surface 0.5 m above the ports (logistics.js); the hopper is fed at 1.0 m.
-// `build…` = fixed part (also the preview), `makeMover` = everything that moves: heaps, flywheel, shaking screen, level gauge.
+// `build…` = fixed part (also the preview), `makeMover` = everything that moves: heaps, flywheel, press ram, shaking screen, level gauge.
 import { collector, rotZ, UP } from './belt.js';
 import { emit, id, SIDE, ALONG, rotX } from './becher.js';
 import { addCaster } from './geo.js';
@@ -96,6 +96,63 @@ function flywheel(scene, parent, ghost) { const G = collector(!!ghost), n = new 
   G.box('wheelPaint', 0.1, 0.14, 0.22, 0, -0.3, 0, id, 0.02); // counterweight
   n.parent = parent; n.position.x = 0.62; n.position.y = 0.98; n.position.z = -0.1; emit(scene, G, n, ghost, 'brW_'); return n; }
 
+// ---------------------------------------------------------------- gravel press (0.5.370): four columns, a heavy ram on two hydraulic cylinders, feed hopper behind, gravel chute in front, power pack on the left
+const RAM = { top: 1.2, stroke: 0.34, z: 0.06, time: 1.7 }; // centre of the raised ram plate, way down, middle along the flow, seconds per stroke
+export function buildKiespresse(scene, ghost) {
+  const K = kit(ghost), { G, box, bolt, boltZ } = K, Z = RAM.z, CX = 0.35, CZ = [Z - 0.33, Z + 0.33];
+  // a hose along a cubic curve (it never runs exactly along z, so z serves as reference for its frame)
+  const hose = (a, b, c, d, r = 0.021) => { const m = ghost ? 4 : 7, prof = Array.from({ length: m }, (_, i) => [Math.cos(i / m * 2 * PI) * r, Math.sin(i / m * 2 * PI) * r]);
+    G.sweep('cable', prof, (t) => { const u = 1 - t, P = [0, 1, 2].map((i) => u * u * u * a[i] + 3 * u * u * t * b[i] + 3 * u * t * t * c[i] + t * t * t * d[i]), T = [0, 1, 2].map((i) => u * u * (b[i] - a[i]) + 2 * u * t * (c[i] - b[i]) + t * t * (d[i] - c[i])), l = Math.hypot(...T), f = T.map((v) => v / l), h = Math.hypot(f[0], f[1]), X = [f[1] / h, -f[0] / h, 0], Y = [f[1] * X[2] - f[2] * X[1], f[2] * X[0] - f[0] * X[2], f[0] * X[1] - f[1] * X[0]];
+      return (q, k = 1) => [0, 1, 2].map((i) => k * P[i] + X[i] * q[0] + Y[i] * q[1] + f[i] * q[2]); }, ghost ? 6 : 12); };
+  // stand
+  for (const x of [-0.37, 0.37]) { for (const z of [-0.74, 0.62]) { box('frame', 0.13, 0.36, 0.13, x, 0.18, z, 0.014); K.foot(x, z); } box('frame', 0.13, 0.08, 1.6, x, 0.36, -0.05, 0.012); box('frame', 0.05, 0.05, 1.25, x, 0.12, -0.06, 0.008); }
+  for (const z of [-0.74, 0.62]) box('frame', 0.7, 0.08, 0.1, 0, 0.36, z, 0.01);
+  // press bed: heavy yellow block with a hazard band, steel anvil on top, low sills between the columns
+  box('paint', 0.9, 0.17, 0.96, 0, 0.465, Z, 0.018); box('steel', 0.62, 0.03, 0.92, 0, 0.56, Z, 0.005);
+  for (const s of [-1, 1]) { box('paint', 0.03, 0.1, 0.54, s * 0.34, 0.6, Z, 0.006); const X = s * 0.4515; K.haz([[X, 0.42, Z - 0.44], [X, 0.42, Z + 0.44], [X, 0.51, Z + 0.44], [X, 0.51, Z - 0.44]], [s, 0, 0], 5); }
+  // four chromed columns with collars and big nuts, crosshead with ribs
+  for (const x of [-CX, CX]) for (const z of CZ) { G.cyl('chrome', 0.095, 1.2, x, 1.15, z, id, ghost ? 10 : 16, UP, false); G.cyl('dark', 0.16, 0.06, x, 0.58, z, id, 6, UP); G.cyl('dark', 0.15, 0.05, x, 1.425, z, id, 6, UP); G.cyl('dark', 0.16, 0.08, x, 1.75, z, id, 6, UP); G.cyl('steel', 0.08, 0.05, x, 1.81, z, id, 12, UP); }
+  box('paint', 0.92, 0.26, 0.9, 0, 1.58, Z, 0.02);
+  for (const s of [-1, 1]) { for (const e of [-0.1, 0.1]) { box('paint', 0.05, 0.05, 0.94, s * 0.465, 1.58 + e, Z, 0.01); box('paint', 0.98, 0.05, 0.05, 0, 1.58 + e, Z + s * 0.455, 0.01); } for (const q of [-0.3, 0, 0.3]) { box('paint', 0.045, 0.17, 0.045, s * 0.462, 1.58, Z + q, 0.006); box('paint', 0.045, 0.17, 0.045, q, 1.58, Z + s * 0.452, 0.006); }
+    for (const q of [-0.38, 0.38]) { bolt(s * 0.495, 1.48, Z + q); boltZ(q, 1.48, Z + s * 0.485); } }
+  // two hydraulic cylinders through the crosshead
+  for (const x of [-0.17, 0.17]) { G.cyl('motor', 0.2, 0.25, x, 1.835, Z, id, ghost ? 10 : 22, UP); G.cyl('dark', 0.25, 0.045, x, 1.73, Z, id, 18, UP); G.cyl('dark', 0.215, 0.05, x, 1.965, Z, id, 18, UP); G.cyl('dark', 0.21, 0.1, x, 1.405, Z, id, 18, UP); for (let i = 0; i < 6; i++) K.boltY(x + Math.sin(i * 1.047) * 0.108, 1.76, Z + Math.cos(i * 1.047) * 0.108, 0.026); G.cyl('steel', 0.05, 0.05, x, 1.9, Z - 0.115, id, 8, ALONG); }
+  // feed box behind: mouth at belt height with rubber strips, open hopper on top
+  G.extrude('paint', [[-0.9, 0.4], [-0.9, 1.06], [-0.42, 1.06], [-0.42, 0.4]], () => -0.4, () => 0.4, SIDE);
+  box('black', 0.7, 0.4, 0.02, 0, 0.7, -0.905, 0.002); box('paint', 0.86, 0.17, 0.06, 0, 0.98, -0.93, 0.01); for (const s of [-1, 1]) { box('paint', 0.05, 0.5, 0.06, s * 0.405, 0.65, -0.93, 0.01); for (const y of [0.48, 0.68]) boltZ(s * 0.405, y, -0.965); }
+  box('steel', 0.74, 0.02, 0.12, 0, 0.455, -0.9, 0.004); if (!ghost) for (let i = 0; i < 6; i++) box('belt', 0.112, 0.28, 0.01, -0.29 + i * 0.116, 0.76 - (i % 2) * 0.01, -0.93 - (i % 2) * 0.012, 0.002, rotX(0.05 + (i % 3) * 0.03));
+  box('black', 0.62, 0.3, 0.02, 0, 0.74, -0.415, 0.002);
+  for (const s of [-1, 1]) { box('paint', 0.04, 0.05, 0.5, s * 0.41, 1.03, -0.66, 0.008); for (const z of [-0.87, -0.45]) { box('paint', 0.04, 0.58, 0.05, s * 0.41, 0.73, z, 0.008); for (const y of [0.55, 0.9]) bolt(s * 0.435, y, z); } }
+  K.funnel('paint', [0.46, 0.265, 1.34], [0.32, 0.17, 1.06], -0.67, 'bucket'); box('black', 0.64, 0.01, 0.34, 0, 1.068, -0.67, 0.002);
+  for (const s of [-1, 1]) { box('paint', 0.98, 0.05, 0.045, 0, 1.345, -0.67 + s * 0.268, 0.008); box('paint', 0.045, 0.05, 0.58, s * 0.47, 1.345, -0.67, 0.008); for (const q of [-0.2, 0.2]) box('paint', 0.035, 0.3, 0.035, q, 1.2, -0.67 + s * 0.235, 0.006, rotX(s * 0.33)); }
+  K.cabinet(0.48, 0.76, -0.66, 1);
+  // gravel chute in front
+  for (const s of [-1, 1]) { K.plate('paint', [[0.5, 0.5], [0.5, 0.76], [0.62, 0.76], [1.04, 0.67], [1.04, 0.51]], s * 0.34, 0.024); for (const z of [0.62, 0.84]) bolt(s * 0.356, 0.64, z); }
+  box('steel', 0.67, 0.018, 0.56, 0, 0.55, 0.77, 0.003, rotX(0.07)); box('frame', 0.72, 0.04, 0.05, 0, 0.5, 0.8, 0.006);
+  // power pack on the left: oil tank, motor with pump, gauge, two hoses up to the cylinders
+  for (const z of [Z - 0.2, Z + 0.24]) { box('frame', 0.3, 0.05, 0.06, -0.6, 0.085, z, 0.008); for (const x of [-0.5, -0.71]) box('frame', 0.05, 0.08, 0.06, x, 0.04, z, 0.006); }
+  box('grey', 0.27, 0.34, 0.6, -0.615, 0.28, Z + 0.02, 0.02); box('dark', 0.29, 0.025, 0.62, -0.615, 0.46, Z + 0.02, 0.006); G.cyl('dark', 0.07, 0.05, -0.68, 0.49, Z + 0.26, id, 12, UP); box('dark', 0.006, 0.18, 0.045, -0.753, 0.3, Z + 0.2, 0.002); box('screen', 0.006, 0.09, 0.022, -0.757, 0.28, Z + 0.2, 0.001);
+  { const m = [-0.61, 0.58, Z - 0.1], turn = (q, k) => { const a = k ? [q[0] - m[0], q[1] - m[1], q[2] - m[2]] : q, r = [a[2], a[1], -a[0]]; return k ? [r[0] + m[0], r[1] + m[1], r[2] + m[2]] : r; };
+    G.cyl('motor', 0.18, 0.24, ...m, turn, 18); if (!ghost) for (let i = 0; i < 8; i++) { const a = i / 8 * 2 * PI; G.box('motor', 0.21, 0.022, 0.011, m[0], m[1] + Math.cos(a) * 0.098, m[2] + Math.sin(a) * 0.098, turn, 0.003, rotX(a)); }
+    G.cyl('dark', 0.19, 0.05, m[0] + 0.145, m[1], m[2], turn, 18); G.cyl('dark', 0.13, 0.13, m[0] - 0.19, m[1], m[2], turn, 14); box('dark', 0.1, 0.05, 0.1, m[0], m[1] + 0.115, m[2], 0.008); }
+  box('steel', 0.13, 0.1, 0.1, -0.61, 0.585, Z + 0.17, 0.01); G.cyl('grey', 0.075, 0.025, -0.68, 0.61, Z + 0.17, id, 14); G.cyl('steel', 0.03, 0.05, -0.6, 0.65, Z + 0.17, id, 8, UP);
+  hose([-0.63, 0.63, Z + 0.15], [-0.72, 1.25, Z + 0.1], [-0.66, 2.0, Z - 0.22], [-0.17, 1.9, Z - 0.14]); hose([-0.58, 0.63, Z + 0.2], [-0.6, 1.2, Z + 0.26], [-0.74, 2.2, Z - 0.34], [0.17, 1.9, Z - 0.14]);
+  G.cyl('dark', 0.1, 0.03, 0.37, 1.725, Z + 0.12, id, 12, UP); G.cyl('amber', 0.08, 0.1, 0.37, 1.785, Z + 0.12, id, 14, UP);
+  const root = finish(scene, K, 'kiespresse', ghost); if (ghost) pressRam(scene, root, ghost); root.metadata = { press: true }; return root;
+}
+// the ram: heavy plate guided by the four columns, toothed platen below, two chromed rods that slide into the cylinders
+function pressRam(scene, parent, ghost) {
+  const K = kit(ghost), { G, box } = K, n = new BABYLON.TransformNode('kpRam', scene);
+  box('paint', 0.58, 0.16, 0.9, 0, 0, 0, 0.018); box('paint', 0.9, 0.16, 0.52, 0, 0, 0, 0.018);
+  for (const x of [-0.35, 0.35]) for (const z of [-0.33, 0.33]) { G.cyl('paint', 0.19, 0.2, x, 0, z, id, ghost ? 10 : 20, UP); G.cyl('steel', 0.13, 0.22, x, 0, z, id, 14, UP); }
+  for (const s of [-1, 1]) { K.haz([[s * 0.4515, -0.055, -0.23], [s * 0.4515, -0.055, 0.23], [s * 0.4515, 0.055, 0.23], [s * 0.4515, 0.055, -0.23]], [s, 0, 0], 2.6); K.haz([[-0.25, -0.055, s * 0.4515], [0.25, -0.055, s * 0.4515], [0.25, 0.055, s * 0.4515], [-0.25, 0.055, s * 0.4515]], [0, 0, s], 2.8); }
+  box('steel', 0.6, 0.07, 0.62, 0, -0.11, 0, 0.008); for (let i = 0; i < 5; i++) box('steel', 0.58, 0.04, 0.05, 0, -0.155, -0.24 + i * 0.12, 0.014);
+  for (const x of [-0.17, 0.17]) { G.cyl('steel', 0.19, 0.05, x, 0.1, 0, id, 16, UP); G.cyl('chrome', 0.11, 0.5, x, 0.36, 0, id, ghost ? 10 : 18, UP); }
+  n.parent = parent; n.position.y = RAM.top; n.position.z = RAM.z; for (const m of emit(scene, G, n, ghost, 'kpR_')) if (!ghost && m.name.endsWith('lack')) addCaster(m); return n;
+}
+// how far down the ram is at t (0 … 1 = one stroke): quick down, a short squeeze, slower up again
+export const ramAt = (t) => { const e = (x) => x * x * (3 - 2 * x); return t < 0.28 ? e(t / 0.28) ** 1.4 : t < 0.42 ? 1 : 1 - e((t - 0.42) / 0.58); };
+
 // ---------------------------------------------------------------- vibrating screen
 export function buildSieb(scene, ghost) {
   const K = kit(ghost), { G, box, bolt, boltZ } = K;
@@ -135,27 +192,31 @@ const HOP_LOW = HOP;
 const SHEETS = {
   trichter: [[-0.25, 0.25, 0.3, 0.57, 1.0, 0.55, 0.06]],
   brecher: [[-0.33, 0.33, -0.97, 0.5, -0.8, 0.47, 0.06], [-0.31, 0.31, 0.76, 0.6, 1.05, 0.56, 0.07]],
+  kiespresse: [[-0.33, 0.33, -0.97, 0.5, -0.9, 0.5, 0.06], [-0.3, 0.3, -0.38, 0.575, 0.48, 0.575, 0.12]],
   sieb: [[-0.36, 0.36, -0.86, 0.5, -0.64, 0.48, 0.05], [-0.4, 0.4, -0.56, 0.9, 0.1, 0.815, 0.05], [-0.34, 0.34, 0.5, 0.56, 0.92, 0.535, 0.04]],
 };
-const OWN = new Set(['trichter', 'brecher', 'sieb']);
+const GRAVEL = [[-0.31, 0.31, 0.5, 0.58, 1.05, 0.545, 0.07]]; // what leaves the press has already become gravel: its own sheet
+const OWN = new Set(['trichter', 'brecher', 'kiespresse', 'sieb']);
 export const MOVING = { has: (t) => OWN.has(t) || MOVING2.has(t) }; // (asked when needed: the two files import each other)
 export function makeMover(scene, type, p = null) {
   if (MOVING2.has(type)) return makeMover2(scene, type, p);
   const HOP = p && p.top ? HOP_TOP : HOP_LOW;
-  const root = new BABYLON.TransformNode('mvRoot', scene), wheel = type === 'brecher' ? flywheel(scene, root, null) : null, shake = type === 'sieb' ? siebBox(scene, root, null) : null;
+  const root = new BABYLON.TransformNode('mvRoot', scene), wheel = type === 'brecher' ? flywheel(scene, root, null) : null, shake = type === 'sieb' ? siebBox(scene, root, null) : null, ram = type === 'kiespresse' ? pressRam(scene, root, null) : null;
   const pos = [], ind = [], uv = [], nor = [], rnd = (i, k) => { const v = Math.sin(i * 12.99 + k * 78.2) * 43758.5; return v - Math.floor(v); };
   const grid = (nx, nz, at) => { const b = pos.length / 3; for (let i = 0; i <= nz; i++) for (let j = 0; j <= nx; j++) { const p = at(j / nx, i / nz, i, j); pos.push(...p); uv.push(p[0] * 2, p[2] * 2); } for (let i = 0; i < nz; i++) for (let j = 0; j < nx; j++) { const q = b + i * (nx + 1) + j, r = q + nx + 1; ind.push(q, q + 1, r, q + 1, r + 1, r); } };
   const mesh = (name) => { BABYLON.VertexData.ComputeNormals(pos, ind, nor); const m = new BABYLON.Mesh(name, scene), vd = new BABYLON.VertexData(); Object.assign(vd, { positions: pos.slice(), normals: nor.slice(), uvs: uv.slice(), indices: ind.slice() }); vd.applyToMesh(m); m.parent = root; m.isPickable = false; m.isVisible = false; m.receiveShadows = true; pos.length = ind.length = uv.length = nor.length = 0; return m; };
-  for (const [x0, x1, z0, y0, z1, y1, h] of p && p.rl ? [...SHEETS[type], [-0.22, 0.22, 0.99, 0.55, 1.07, -0.25, 0.03]] : SHEETS[type]) grid(7, 6, (u, v, i, j) => [x0 + (x1 - x0) * u, y0 + (y1 - y0) * v + h * Math.sin(PI * u) ** 0.7 * (0.7 + rnd(i * 9 + j, 3) * 0.5), z0 + (z1 - z0) * v]);
-  const flow = mesh('mvFlow'); let heap = null, bar = null;
+  const sheets = (list) => { for (const [x0, x1, z0, y0, z1, y1, h] of list) grid(7, 6, (u, v, i, j) => [x0 + (x1 - x0) * u, y0 + (y1 - y0) * v + h * Math.sin(PI * u) ** 0.7 * (0.7 + rnd(i * 9 + j, 3) * 0.5), z0 + (z1 - z0) * v]); };
+  sheets(p && p.rl ? [...SHEETS[type], [-0.22, 0.22, 0.99, 0.55, 1.07, -0.25, 0.03]] : SHEETS[type]); const flow = mesh('mvFlow'); let done = null; if (ram) { sheets(GRAVEL); done = mesh('mvGravel'); }
+  let heap = null, bar = null;
   if (type === 'trichter') { // heap that rises in the mouth, level bar in the gauge
     grid(12, 12, (u, v, i, j) => { const x = u * 2 - 1, z = v * 2 - 1, e = Math.max(Math.abs(x), Math.abs(z)); return [x, (1 - e) * 0.3 + (e < 0.95 ? rnd(i * 13 + j, 5) * 0.05 : 0), z]; }); heap = mesh('mvHeap');
     const G = collector(); G.box('screen', 0.04, 1, 0.012, 0, 0.5, 0, id, 0.002); bar = new BABYLON.TransformNode('mvBar', scene); bar.parent = root; bar.position.x = -HOP.post - 0.02; bar.position.y = 0.39; bar.position.z = -HOP.post - 0.108; bar.scaling.y = 0.01; emit(scene, G, bar, null, 'mvB_'); }
   let v = 0, a = 0, t = 0, last = null, lvl = -1;
-  return { root, step(dt, on, mat, fill) {
-    v += ((on ? 1 : 0) - v) * Math.min(1, dt * (wheel ? 0.8 : 2.5)); if (!on && v < 0.004) v = 0;
+  return { root, step(dt, on, mat, fill, _p, _eye, out) {
+    v += ((on ? 1 : 0) - v) * Math.min(1, dt * (wheel ? 0.8 : ram ? 5 : 2.5)); if (!on && v < 0.004) v = 0;
     flow.isVisible = !!mat && (type !== 'trichter' || on); if (mat && mat !== last) { last = mat; flow.material = mat; if (heap) heap.material = mat; }
     if (heap) { const f = Math.max(0, Math.min(1, fill)); heap.isVisible = !!mat && f > 0.01; if (Math.abs(f - lvl) > 0.004) { lvl = f; const k = f ** 0.45, y = HOP.low + (HOP.top - HOP.low) * k, w = HOP.throat + (HOP.half - HOP.throat) * Math.min(1, (y - HOP.low) / (HOP.rim - HOP.low)) - 0.015; heap.scaling.x = heap.scaling.z = w; heap.scaling.y = 0.25 + k * 0.6; heap.position.y = y - 0.03; bar.scaling.y = Math.max(0.01, 0.46 * f); } }
+    if (done) { done.isVisible = !!mat && on; if (out) done.material = out; if (v > 0) { a = (a + dt * v / RAM.time) % 1; ram.position.y = RAM.top - RAM.stroke * ramAt(a); } } // (it stays where it is when the power goes)
     if (v > 0) { t = (t + dt) % 60; if (wheel) { a = (a + dt * v * 5.5) % (2 * PI); wheel.rotation.x = a; } if (shake) { shake.position.y = Math.sin(t * 62) * 0.007 * v; shake.position.z = Math.cos(t * 62) * 0.006 * v; } }
   } };
 }

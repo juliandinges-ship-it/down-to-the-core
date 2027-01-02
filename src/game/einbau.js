@@ -2,7 +2,7 @@
 // and both ends dock on by themselves. Taking the machine out closes the gap again. Pure logic (no Babylon).
 import { ports } from './logistics.js';
 // how much belt goes before and behind the middle of the machine (its ports lie exactly there)
-export const INLINE = { teiler: [0.9, 0.9], zusammen: [0.8, 0.9], sieb: [0.8, 0.8], brecher: [0.95, 0.95], sortierer2: [0.9, 0.9], sortierer3: [0.9, 0.9], ofen1: [1.2, 1.2], ofen2: [1.2, 1.2], ofen3: [1.2, 1.2] };
+export const INLINE = { teiler: [0.9, 0.9], zusammen: [0.8, 0.9], sieb: [0.8, 0.8], brecher: [0.95, 0.95], kiespresse: [0.95, 0.95], sortierer2: [0.9, 0.9], sortierer3: [0.9, 0.9], ofen1: [1.2, 1.2], ofen2: [1.2, 1.2], ofen3: [1.2, 1.2] };
 export const FIT = { aim: 0.6, end: 0.35, rest: 0.3, slope: 0.15, step: 0.25, maxLen: 40 }; // how near you aim · free placing at an open end · shortest piece left · steepest belt · highest step to the ground
 const r3 = (v) => Math.round(v * 1000) / 1000, len = (b) => b.len || 2, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const same = (a, b) => Math.abs(wrap((a.yaw || 0) - (b.yaw || 0))) < 0.035;

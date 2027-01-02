@@ -63,6 +63,9 @@ LOD für Bäume · Grafikstufen (Maximal/Hoch/Mittel/Niedrig) · FPS-Anzeige.
 ## Trichter, Sieb, Brecher (0.5.137)
 `src/render/maschinen.js`: `buildTrichter/buildSieb/buildBrecher` = fester Teil und Vorschau, `makeMover(scene, type)` = bewegte Teile und sichtbares Material (`o.mover`, Schritt je Bild in `animateBelts`). Bänder liegen 0,5 m über den Anschlüssen, am Trichter 1,0 m; die Trichteröffnung (`HOP`) liegt deshalb knapp darunter.
 
+## Kiespresse (0.5.370)
+Logik in `src/game/logistics.js`: `PRESS` (welche Steine), `pressed(m)` (was daraus wird), `LOGI.pressRate`. Sie wandelt beim Weitergeben um (`move(…, as)`), die Masse bleibt gleich; das gilt auch, wenn sie direkt in einen Aufzug liefert. Modell in `src/render/maschinen.js`: `buildKiespresse` = fester Teil, `pressRam` = Stempel, `ramAt(t)` = ein Hub. Der Auslauf zeigt das Material aus `pressed` (letzter Wert von `mover.step`).
+
 ## Schaufelradbagger: Ketten und Fahrer (0.5.138)
 Kettenglieder, Räder und Laufrollen sind Thin Instances je einer Vorlage (`drive(d)` in `srad.js`, d = gefahrene Meter; nur bis 90 m und nur wenn er sich bewegt). Der Fahrer (`src/render/fahrer.js`) ist das Spielermodell (CC0), per Vorwärtskinematik hingesetzt; er wird erst unter 60 m Entfernung geladen, ab 55 m ausgeblendet, einer je Bagger (`sradfx.js`).
 

@@ -7,7 +7,7 @@ const { Builder } = await import('../../src/game/building.js');
 const { Game, newState } = await import('../../src/game/game.js');
 const { Rails } = await import('../../src/game/rails.js');
 // was jedes Gerät braucht: E = Eingang, A = Ausgang, R/L = Seitenausgänge, S = nur Strom oder Handbetrieb
-const WANT = { trichter: 'EA', band: 'EA', steilband: 'EA', zusammen: 'EA', teiler: 'EAR', lager: 'EA', ofen1: 'EA', ofen2: 'EA', ofen3: 'EA', sieb: 'EAR', brecher: 'EA', sortierer2: 'EAR', sortierer3: 'EARL', becherwerk: 'EA', generator: 'E', lore: 'E', lore_gross: 'E', raeumer: 'A', bagger: 'A', tbm: 'A', srad_a: 'A', srad_b: 'A',
+const WANT = { trichter: 'EA', band: 'EA', steilband: 'EA', zusammen: 'EA', teiler: 'EAR', lager: 'EA', ofen1: 'EA', ofen2: 'EA', ofen3: 'EA', sieb: 'EAR', brecher: 'EA', kiespresse: 'EA', sortierer2: 'EAR', sortierer3: 'EARL', becherwerk: 'EA', generator: 'E', lore: 'E', lore_gross: 'E', raeumer: 'A', bagger: 'A', tbm: 'A', srad_a: 'A', srad_b: 'A',
   leiter: '', baustrahler: '', grubenlampe: '', gleis: '', gleis_kurve: '', lok: '', pumpe: '', luefter: '', windrad: '', solar: '', akku: '', bleispeicher: '', geothermie: '', verteiler: '', strommast: '', eimerzug: '', elektrokran: '', aufzug: '' };
 for (const it of PLACEABLES) { const w = WANT[it.id]; if (w === undefined) { check(false, `${it.id}: neues Gerät ohne Eintrag, welche Anschlüsse braucht es?`); continue; }
   const P = ports({ t: { steilband: 'band', lore_gross: 'lore' }[it.id] || it.id, x: 0, y: 0, z: 0, yaw: 0, top: 1, len: 4, h: 0, ox: 0, oy: 0, oz: 0, ry: 0 }), have = (P.in ? 'E' : '') + (P.out ? 'A' : '') + (P.R ? 'R' : '') + (P.L ? 'L' : ''); if (have !== w) check(false, `${it.id}: hat ${have || 'nichts'}, braucht ${w}`); }

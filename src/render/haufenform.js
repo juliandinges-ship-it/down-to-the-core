@@ -42,7 +42,7 @@ export function carsAt(h, placed) {
   }
   return out;
 }
-const BULKY = new Set(['trichter', 'sieb', 'brecher', 'raeumer', 'zusammen', 'teiler', 'sortierer2', 'sortierer3', 'pumpe', 'luefter', 'ofen1', 'ofen2', 'ofen3', 'generator', 'akku', 'bleispeicher', 'geothermie', 'lager']);
+const BULKY = new Set(['trichter', 'sieb', 'brecher', 'kiespresse', 'raeumer', 'zusammen', 'teiler', 'sortierer2', 'sortierer3', 'pumpe', 'luefter', 'ofen1', 'ofen2', 'ofen3', 'generator', 'akku', 'bleispeicher', 'geothermie', 'lager']);
 // across / along the wagon
 const local = (c, x, z) => [(x - c.x) * c.cos - (z - c.z) * c.sin, (x - c.x) * c.sin + (z - c.z) * c.cos];
 

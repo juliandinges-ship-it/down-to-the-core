@@ -3,7 +3,7 @@
 // The parts of each machine stay as they are (aiming, colliders, wheels and rotors use them), they are only not drawn themselves.
 import { inPicture } from './bandgurt.js';
 
-export const BUNDLE = new Set(['windrad', 'solar', 'akku', 'bleispeicher', 'generator', 'verteiler', 'strommast', 'geothermie', 'trichter', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3', 'lore', 'lok', 'pumpe']);
+export const BUNDLE = new Set(['windrad', 'solar', 'akku', 'bleispeicher', 'generator', 'verteiler', 'strommast', 'geothermie', 'trichter', 'sieb', 'brecher', 'kiespresse', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3', 'lore', 'lok', 'pumpe']);
 // same shape? name, number of points and a sum over all places (hoppers with other legs get their own bundle)
 export function shapeKey(name, pos, count, mat) {
   let s = 0; for (let i = 0; i < pos.length; i++) s = (s * 31 + Math.round(pos[i] * 1000)) | 0;

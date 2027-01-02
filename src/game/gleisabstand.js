@@ -12,7 +12,7 @@ export const RAILGAP = {
   end: 0.75,     // at a buffer (open track end) a machine may stand close up: carts stop 0.9 m before it
   top: 1.5,      // clear height over the rails (loco)
 };
-const DOCK = new Set(['trichter', 'sieb', 'brecher', 'raeumer', 'zusammen', 'teiler', 'sortierer2', 'sortierer3', 'ofen1', 'ofen2', 'ofen3', 'lager', 'aufzug', 'becherwerk', 'eimerzug', 'band', 'bagger', 'tbm', 'grubenlampe']);
+const DOCK = new Set(['trichter', 'sieb', 'brecher', 'kiespresse', 'raeumer', 'zusammen', 'teiler', 'sortierer2', 'sortierer3', 'ofen1', 'ofen2', 'ofen3', 'lager', 'aufzug', 'becherwerk', 'eimerzug', 'band', 'bagger', 'tbm', 'grubenlampe']);
 export const gapFor = (t) => (DOCK.has(t) ? RAILGAP.dock : RAILGAP.other);
 
 const circle = (x, z, r, y0, y1) => ({ x, z, r, y0, y1 });

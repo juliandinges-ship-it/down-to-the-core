@@ -9,7 +9,7 @@ import { showLoad, coneShape, boxShape, tubShape } from './ladung.js';
 import { buildLift, buildSolar, buildGeo, buildKran, buildPump, buildFan } from './anlagen.js';
 import { buildBelt } from './belt.js';
 import { buildBecherwerk } from './becher.js';
-import { buildTrichter, buildSieb, buildBrecher } from './maschinen.js';
+import { buildTrichter, buildSieb, buildBrecher, buildKiespresse } from './maschinen.js';
 import { buildMachine2 } from './maschinen2.js';
 import { buildSrad, buildSradGhost } from './srad.js';
 import { box, cyl, sphere, addCaster } from './geo.js';
@@ -105,7 +105,7 @@ export function buildPlaceable(scene, type, opts = {}) {
   if (type === 'solar' || type === 'geothermie') { root.dispose(); return (type === 'solar' ? buildSolar : buildGeo)(scene, ghost); }
   if (type === 'raeumer') { root.dispose(); return buildRaeumer(scene, ghost); }
   if (type === 'pumpe' || type === 'luefter') { root.dispose(); return (type === 'pumpe' ? buildPump : buildFan)(scene, { ghostMat: ghost }); }
-  if (['trichter', 'band', 'sieb', 'brecher', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'].includes(type)) { root.dispose(); return buildLogistics(scene, type, ghost, opts); }
+  if (['trichter', 'band', 'sieb', 'brecher', 'kiespresse', 'sortierer2', 'sortierer3', 'zusammen', 'teiler', 'lager', 'ofen1', 'ofen2', 'ofen3'].includes(type)) { root.dispose(); return buildLogistics(scene, type, ghost, opts); }
   if (type === 'gleis' || type === 'gleis_kurve' || type === 'lore' || type === 'lore_gross' || type === 'lok') { root.dispose(); return buildRail(scene, type, ghost, opts.h || 0, opts); }
   if (type === 'srad_a' || type === 'srad_b') { root.dispose(); return ghost ? buildSradGhost(scene, type) : buildSrad(scene, opts.p); }
   if (type === 'bagger') { root.dispose(); return buildTunnelbagger(scene, ghost); }
@@ -304,6 +304,7 @@ export function buildLogistics(scene, type, ghost, opts = {}) {
   if (type === 'trichter') return buildTrichter(scene, ghost, opts); // excavator look, see maschinen.js
   if (type === 'sieb') return buildSieb(scene, ghost);
   if (type === 'brecher') return buildBrecher(scene, ghost);
+  if (type === 'kiespresse') return buildKiespresse(scene, ghost);
   return buildMachine2(scene, type, ghost, opts);
 }
 
