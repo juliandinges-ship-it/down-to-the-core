@@ -96,6 +96,13 @@ führen bis zum Kern. M1 enthält die Ziele bis „Förderschacht ansparen“; w
 - **M6 Release:** Hauptmenü, Tastenbelegung, Musik/Sound, Desktop-Build, Steam-Seite, Errungenschaften, Testrunde.
 - **Parallel:** Grafik (Gebäude, Maschinen via ChatGPT; am Ende Spielfigur), Fundstücke/Easter-Eggs nach M5.
 
+### Offen, für später (Stand 02.01.2027)
+
+- **Alle Sounds überarbeiten (Julian):** in einem Durchgang, nicht einzeln je Maschine. Vorher sammelt Julian beim Spielen,
+  was zu laut ist, was nervt und was fehlt; zum Durchhören gibt es `klangprobe.html`.
+  - Die Kiespresse braucht einen eigenen Klang (zum Beispiel langsames hydraulisches Stampfen), bisher klingt sie wie der Steinbrecher.
+  - Hannes Stimme für die Anrufe wird getrennt davon vorbereitet.
+
 ## 7. Ideenliste (frühe Sammlung)
 
 Stand früher als Liste im Programmcode, ohne Wirkung im Spiel; vieles davon ist längst eingebaut.
