@@ -51,4 +51,4 @@ Bezogen über die Sammlung github.com/Mcamento8/open-game-sfx-index (unveränder
 ## Stimme von Hanne (Anrufe im Tablet) – ElevenLabs
 | Quelle | Lizenz | Kommerziell | Ablage |
 |---|---|---|---|
-| Mit ElevenLabs erzeugt (Modell Eleven v4) am 02.01.2027, im bezahlten Starter-Abo. Stimme „Hanne (Down to the Core)“: per Voice Design aus einer Textbeschreibung erfunden, keine echte Person nachgeahmt. Texte aus `src/data/anrufe.js` – **KI-generiert, bei Steam angeben** | Nutzungsbedingungen von ElevenLabs für bezahlte Abos | ja | assets/sound/anruf/de/*.mp3 |
+| Mit ElevenLabs erzeugt (Modell Eleven v4) am 02.01.2027, im bezahlten Starter-Abo. Stimme „Hanne (Down to the Core)“: per Voice Design aus einer Textbeschreibung erfunden, keine echte Person nachgeahmt. Texte aus `src/data/anrufe.js` – **KI-generiert, bei Steam angeben** | Nutzungsbedingungen von ElevenLabs für bezahlte Abos | ja | assets/sound/anruf/de/*.mp3 (43 Aufnahmen, alle 12 Anrufe auf Deutsch; Lautstärke angeglichen) |
