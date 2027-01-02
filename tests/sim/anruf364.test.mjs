@@ -11,7 +11,7 @@ for (const c of CALLS) {
   const seen = new Set(); let ends = 0, loop = false;
   const go = (id, way) => { if (way.includes(id)) { loop = true; return; } const n = c.nodes[id]; if (!n) { check(false, `${c.id}: Ziel ${id} fehlt`); return; } seen.add(id); if (!n.ans) { ends++; return; } for (const a of n.ans) go(a.to, [...way, id]); };
   go('a', []); const all = Object.values(c.nodes), txt = all.flatMap((n) => [n, ...(n.ans || [])]);
-  check(ends > 0 && !loop && seen.size === all.length && all.every((n) => !n.ans || n.ans.length <= 3) && txt.every((q) => q.de && q.en) && all.every((n) => n.de.length <= 190 && !/[{}\d–]/.test(n.de + n.en)), `Gespräch „${c.id}“: vollständig, ohne Kreis, gesprochene Sätze ohne Tasten und Ziffern`);
+  check(ends > 0 && !loop && seen.size === all.length && all.every((n) => !n.ans || n.ans.length <= 3) && txt.every((q) => q.de && q.en) && txt.filter((q) => q.to).every((a) => a.say && [a.say.de, a.say.en].every((x) => x && x.length <= 110 && !/[{}\d–]/.test(x))) && all.every((n) => n.de.length <= 190 && !/[{}\d–]/.test(n.de + n.en)), `Gespräch „${c.id}“: vollständig, ohne Kreis, gesprochene Sätze ohne Tasten und Ziffern`);
 }
 check(new Set(CALLS.map((c) => c.id)).size === CALLS.length && CALLS.flatMap((c) => Object.values(c.nodes)).flatMap((n) => n.ans || []).filter((a) => a.gift).every((a) => GIFTS[a.gift]), 'Kennungen eindeutig, Geschenke bekannt');
 // Geschenke
@@ -43,5 +43,7 @@ check(new Set(CALLS.map((c) => c.id)).size === CALLS.length && CALLS.flatMap((c)
 { const o = newState(6); delete o.calls; o.won = true; o.stats.hits = 900; o.stats.maxDepth = 3000; o.stats.coreSold = 200; o.day = 9; normalizeState(o); check(o.calls.sieg === 1 && o.calls.kern === 1 && !o.calls.nope, 'sehr alter, gewonnener Spielstand: kein Anruf-Stau'); }
 // Aufnahmen: die Liste nennt genau die Dateien, die da sind
 { const D = new URL('../../assets/sound/anruf/', import.meta.url), L = JSON.parse(readFileSync(new URL('stimmen.json', D))), ok = new Set(CALLS.flatMap((c) => Object.keys(c.nodes).map((n) => `${c.id}_${n}`)));
-  for (const l of ['de', 'en']) { const F = readdirSync(new URL(l + '/', D)).filter((f) => f.endsWith('.mp3')).map((f) => f.slice(0, -4)); check(F.length === L[l].length && L[l].every((f) => ok.has(f) && existsSync(new URL(`${l}/${f}.mp3`, D))), `Aufnahmen ${l} stimmen mit stimmen.json überein (node tools/stimmen.mjs)`); } }
+  for (const c of CALLS) for (const k in c.nodes) (c.nodes[k].ans || []).forEach((a, i) => ok.add(`spieler/${c.id}_${k}_${i + 1}`));
+  check(L['spieler/de'].length === 41 && L.de.length === 47, 'Deutsch ist vollständig: 47 Sätze von Hanne, 41 von dir');
+  for (const l of ['de', 'en', 'spieler/de', 'spieler/en']) { const F = readdirSync(new URL(l + '/', D)).filter((f) => f.endsWith('.mp3')).map((f) => f.slice(0, -4)); check(F.length === L[l].length && L[l].every((f) => ok.has(l.startsWith('spieler/') ? 'spieler/' + f : f) && existsSync(new URL(`${l}/${f}.mp3`, D))), `Aufnahmen ${l} stimmen mit stimmen.json überein (node tools/stimmen.mjs)`); } }
 done();

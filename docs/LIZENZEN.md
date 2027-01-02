@@ -52,6 +52,6 @@ Bezogen über die Sammlung github.com/Mcamento8/open-game-sfx-index (unveränder
 | Quelle | Lizenz | Kommerziell | Ablage |
 |---|---|---|---|
 | Mit ElevenLabs erzeugt (Modell Eleven v4) am 02.01.2027, im bezahlten Starter-Abo. Stimme „Hanne (Down to the Core)“: per Voice Design aus einer Textbeschreibung erfunden, keine echte Person nachgeahmt. Texte aus `src/data/anrufe.js` – **KI-generiert, bei Steam angeben** | Nutzungsbedingungen von ElevenLabs für bezahlte Abos | ja | assets/sound/anruf/de/*.mp3 (47 Aufnahmen, alle 13 Anrufe auf Deutsch; Lautstärke angeglichen) |
-| Mit ElevenLabs erzeugt (Modell Eleven v4) am 02.01.2027, im bezahlten Starter-Abo. Stimme der Spielfigur „Spieler Mann (Down to the Core)“: per Voice Design erfunden, keine echte Person nachgeahmt. Texte in `assets/sound/anruf/spieler/texte.json` – **KI-generiert, bei Steam angeben** | Nutzungsbedingungen von ElevenLabs für bezahlte Abos | ja | assets/sound/anruf/spieler/de/*.mp3 (41 Antworten an Hanne; noch nicht im Spiel eingebaut) |
+| Mit ElevenLabs erzeugt (Modell Eleven v4) am 02.01.2027, im bezahlten Starter-Abo. Stimme der Spielfigur „Spieler Mann (Down to the Core)“: per Voice Design erfunden, keine echte Person nachgeahmt. Texte aus `src/data/anrufe.js` (`say`) – **KI-generiert, bei Steam angeben** | Nutzungsbedingungen von ElevenLabs für bezahlte Abos | ja | assets/sound/anruf/spieler/de/*.mp3 (41 Antworten an Hanne) |
 
 Im ElevenLabs-Konto außerdem gespeichert, aber ohne Aufnahmen: „Spieler Frau (Down to the Core)“, ebenfalls erfunden.

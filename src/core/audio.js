@@ -104,7 +104,7 @@ export function playSample(name, gain = 1, rate = 1, vary = 0.06) {
   const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * vary); g.gain.value = gain;
   s.connect(g); g.connect(sfxBus); s.start(); return true;
 }
-// Hanne's recordings (0.5.364): only what is listed in stimmen.json is loaded. Resolves to { dur, ended, stop } or null when there is none
+// The recordings of the calls (0.5.364), Hanne: lang = 'de', you: 'spieler/de'. Only what is listed in stimmen.json is loaded. Resolves to { dur, ended, stop } or null when there is none
 let voices = null;
 export async function voice(lang, name) {
   if (typeof fetch !== 'function') return null;

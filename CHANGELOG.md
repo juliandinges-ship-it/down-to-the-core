@@ -30,7 +30,8 @@
 ### 0.5.NNN – Hanne spricht
 - **Hanne hat eine Stimme:** Alle 13 Anrufe sind auf Deutsch vertont, 47 Sätze, alle gleich laut. Auf Englisch läuft vorerst nur der Text
 - **Neuer Anruf „Glückwunsch“:** Hast du 100 kg Kernmetall verkauft und das Sieg-Fenster geschlossen, ruft Hanne an und gratuliert, einmal. Wer schon gewonnen hat, bekommt den Anruf noch; sehr alte Spielstände aus der Zeit vor den Anrufen nicht
-- Die Stimme ist mit KI erzeugt (ElevenLabs) und frei erfunden, Angaben in `docs/LIZENZEN.md`. Bei Steam angeben
+- **Du antwortest selbst:** Nach der Auswahl spricht deine Figur einen ganzen Satz (41 auf Deutsch, auf Englisch als Text), erst dann antwortet Hanne. Klick oder Leertaste überspringt
+- Beide Stimmen sind mit KI erzeugt (ElevenLabs) und frei erfunden, Angaben in `docs/LIZENZEN.md`. Bei Steam angeben
 
 ### 0.5.370 – Kiespresse
 - **Neue Maschine:** Die Kiespresse (3.500 €, 6 kW, unter „Verarbeitung“) presst Feldstein, Sandstein, Schiefer, Kalkstein, Granit und Basalt zu Kies. Aus 1 kg Stein wird 1 kg Kies, so schnell wie ein Förderband, auch mit den Band-Upgrades
