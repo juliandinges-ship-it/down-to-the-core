@@ -1,45 +1,66 @@
 # Down to the Core
 
-3D-Incremental-/Bergbauspiel: Vom Erdarbeiter mit bloßen Händen bis zum Industriebetrieb, der den Erdkern erreicht.
-Technik: **Babylon.js** im Browser, später Desktop-Version für **Steam** (Electron + Steamworks).
+3D-Incremental-/Bergbauspiel: Du beginnst mit bloßen Händen und einer alten Blechdose auf deinem Grundstück und gräbst dich bis zum Inneren Erdkern in 3.000 m Tiefe – erst mit der Schaufel, später mit Loren, Förderbändern, Schaufelradbagger und Tunnelbohrmaschine.
 
-**Spielen:** https://juliandinges-ship-it.github.io/down-to-the-core/ (sobald GitHub Pages aktiviert ist)
+Technik: **Babylon.js** im Browser, ohne Build-Schritt. Geplant ist eine Desktop-Version für **Steam** (Electron + Steamworks).
 
-## Aktueller Stand – Version 0.1 „Grundlage“
+**Spielen:** https://juliandinges-ship-it.github.io/down-to-the-core/
 
-Status-Stufen: Geplant → Konzeptionell festgelegt → Programmiert → Technisch getestet → Grafisch getestet → Vom Spieler abgenommen
+**Stand:** 0.5.369 (02.01.2027), in Entwicklung. Das Spiel ist von Anfang bis Ende spielbar. Alle Änderungen stehen im [CHANGELOG](CHANGELOG.md).
 
-| Bereich | Status | Anmerkung |
-|---|---|---|
-| Babylon.js-Grundgerüst, Render-Pipeline (PBR, Kaskadenschatten, SSAO, Bloom, ACES) | Programmiert | nicht im echten Browser getestet |
-| 3D-abbaubares Gelände (Voxel-Dichtefeld + Surface Nets, 50 × 50 m, bis −26 m) | Technisch getestet | Logik und Mesh in Node getestet |
-| Tunnel, Überhänge, seitliches Graben | Technisch getestet | Logik getestet |
-| Triplanare Gelände-Texturen (Gras, Erde, Fels, Lehm) | Programmiert | automatischer Rückfall auf Vertexfarben, falls der Shader nicht kompiliert |
-| Prozedurale Landschaft: Tal, Hügel, Berge, See, Bach, Feldwege | Programmiert | Höhenfunktion getestet |
-| Vegetation: Laub-/Nadelbäume, Büsche, Felsen, Gras, Wildblumen, Wind an Baumkronen | Programmiert | |
-| Wolken, Himmel, Tag-Nacht-Zyklus (20 min), Nebel | Programmiert | |
-| Wohnhaus, Minenbedarf (moderner Fachhandel), Rohstoffankauf (Industriehalle mit LKW-Waage) | Programmiert | |
-| Third-Person-Schulterkamera, Fadenkreuz = Abbaupunkt, Kamera passt sich in Tunneln an | Programmiert | |
-| Spielfigur mit Lauf-, Sprint-, Sprung-, Lande- und Grabeanimation | Programmiert | prozedurale Figur (Platzhalter bis Rig-Modell) |
-| 7 Werkzeuge, 3 Transportbehälter, 5 Fähigkeiten, 3 Rohstoffe + Grundgestein | Technisch getestet | Wirtschaftslogik getestet |
-| Läden mit Öffnungszeiten (06–22 Uhr), schwankende Preise, Handelsstufe | Technisch getestet | |
-| Speichern (automatisch alle 60 s, manuell im Haus/Menü), Welt-Seed, Geländeänderungen | Programmiert | |
-| Gesundheit, Fallschaden, Respawn im Haus, Ladung bleibt an der Unfallstelle | Programmiert | |
-| Helmlampe unter Tage und nachts | Programmiert | |
-| Optionales Tutorial (4 Schritte) | Technisch getestet | |
-| Deutsch / Englisch | Technisch getestet | |
-| Prozedurale Soundeffekte | Programmiert | |
-| Multiplayer | Konzeptionell festgelegt | Befehls-Architektur vorbereitet (`game.dispatch`) |
-| Touch-Steuerung | Geplant | |
+## Was drin ist
 
-„Technisch getestet“ heißt: automatisierte Tests der Spiellogik (`node tests/logic.test.js`) und ein Browser-Durchlauf
-mit simulierter 3D-Engine (UI, Läden, Menü). Die echte 3D-Darstellung konnte in der Entwicklungsumgebung **nicht**
-angezeigt werden – sie muss im Spieltest geprüft werden.
+| Bereich | Inhalt |
+|---|---|
+| Graben | Frei abbaubares Gelände mit Tunneln und Überhängen, 12 Regionen vom Oberboden bis zum Inneren Erdkern, Gesteine, Erze und Edelsteine, Funde im Boden |
+| Werkzeuge | 14 Werkzeuge vom Löffel bis zum thermischen Kernbohrer; die Elektrowerkzeuge brauchen Strom |
+| Transport | Eimer, drei Schubkarren, Lore, Gleise mit Steigung und Weichen, Grubenlok, Förder- und Steilbänder, Becherwerk, Eimerzug, Kran, Aufzug |
+| Verarbeitung | Sieb, Steinbrecher, Sortieranlagen, drei Schmelzöfen, Silo |
+| Großmaschinen | Tunnelbagger, Schaufelradbagger SR 45 und SR 100, Tunnelbohrmaschine |
+| Strom | Generator, Windrad, Solar, Erdwärme, zwei Speicher, Masten und Verteiler |
+| Gefahren | Wasser, Gas und Hitze in der Tiefe; dagegen helfen Pumpe, Lüfter und Schutzkleidung |
+| Fortschritt | Aufgaben, Skilltree mit 17 Skills, Nachtaufträge, Großaufträge, Erfolge, Neustart-Bonus mit vier freiwilligen Bedingungen |
+| Tablet (Tab) | Bauen mit 39 Teilen in sieben Gruppen, Aufgaben, Skills, Betrieb, Aufträge, Strom; Anrufe von Hanne vom Minenbedarf (bisher nur als Text) |
+| Welt | Tag und Nacht, Wetter, Laden (06–24 Uhr) und Rohstoffankauf (rund um die Uhr) zum Betreten |
+| Bedienung | Ich-Perspektive oder Schulterkamera, Tastatur und Maus oder Controller, Tasten frei belegbar, Deutsch und Englisch, vier Grafikstufen |
+| Spielstände | Drei Plätze im Browser, automatisches Speichern alle 2 Minuten, Sicherung je Platz, Export und Import als Datei |
+
+**Noch offen:** Sprachaufnahmen für die Anrufe, Desktop-Version mit Steam-Anbindung. Touch-Steuerung und Multiplayer gibt es nicht; die Befehls-Architektur (`game.dispatch`) ist für Multiplayer vorbereitet.
 
 ## Steuerung
 
-WASD laufen · Maus umsehen · Shift sprinten · Leertaste springen · C halten ducken · Linke Maustaste graben (gedrückt halten) ·
-E interagieren · 1–5 oder Mausrad Inventar · I Plätze tauschen · G Behälter und Werkzeug aufnehmen/abstellen · F Stirnlampe · B Baumodus (R drehen, X aufheben) · F3 FPS · ESC Menü
+Standardbelegung auf deutscher Tastatur. Ändern lässt sie sich in den Einstellungen, dort steht auch die Belegung für Controller.
+
+| Taste | Wirkung |
+|---|---|
+| WASD, Maus | laufen, umsehen |
+| Shift / Leertaste / C (halten) | sprinten / springen / ducken |
+| Linke Maustaste (halten) | graben |
+| E | interagieren, Material abladen und verkaufen |
+| Q | Zweitaktion (Lore kippen, Aufzug runter) |
+| R | Schubkarre und Lore greifen/loslassen |
+| G | Eimer und Werkzeug aufnehmen/abstellen |
+| 1–5, Mausrad / I | Inventarplatz wählen / Plätze tauschen |
+| Tab | Tablet: Bauen, Aufgaben, Skills, Betrieb |
+| X / T / Z | Gebautes aufheben / Gerät versetzen / letztes Bauteil zurücknehmen |
+| F | Stirnlampe (gibt es im Laden) |
+| M / H | Karte / Handbuch |
+| V | Geologe (sobald der Skill gelernt ist) |
+| P | Ich-Perspektive/Schulterkamera |
+| F3 / F9 | FPS-Anzeige / Fehlerbericht |
+| ESC | Menü |
+
+**Fehlerbericht (F9 oder Knopf im Menü):** Version, Grafik, FPS, Position, Gebautes, Stromnetze, Störungen und die letzten Fehler. „Kopieren“ oder „Als Datei speichern“ und an Claude schicken.
+
+## Lokal starten
+
+Im Projektordner einen Webserver starten und http://localhost:8000 öffnen:
+
+```bash
+python3 -m http.server
+```
+
+Babylon.js liegt im Projekt (`lib/babylon`), es muss nichts installiert werden.
 
 ## Testmodus
 
@@ -47,44 +68,46 @@ Adresse mit `?dev` öffnen: https://juliandinges-ship-it.github.io/down-to-the-c
 
 | Taste | Wirkung |
 |---|---|
-| F8 | +1.000.000 € |
+| F8 | +1.000.000 € und +20 Skillpunkte |
 | F6 | Uhrzeit +1 Stunde |
 | F7 | Unendliche Ausdauer an/aus |
 
-Ohne `?dev` sind die Tasten wirkungslos (normales Spiel).
+Ohne `?dev` sind die Tasten wirkungslos.
 
-**F9 (immer, auch ohne `?dev`): Fehlerbericht** – Version, Grafik, FPS, Position, Gebautes, Stromnetze, Störungen und die letzten Fehler. „Kopieren“ oder „Als Datei speichern“ und an Claude schicken. Auch im Menü (ESC) als Knopf.
+## Tests
 
-Alle Tests: `npm test` (bzw. `node tests/run.mjs`).
+| Befehl | Was läuft |
+|---|---|
+| `npm test` | Alle Logik- und Simulationstests (231 Dateien, nur Node nötig) |
+| `npm run langzeit` | Ein Bot spielt mehrere Spieltage |
+| `npm run strategien` | Ein Bot spielt nach einem Strategie-Profil (`PROFIL=…`) |
+| `python3 tests/browser/alle.py` | Oberfläche im Browser mit Babylon-Attrappe, siehe [tests/browser](tests/browser/README.md) |
 
-## Testaufgaben für Version 0.1
+Das echte Spiel mit echtem Babylon im Testbrowser: siehe [tests/echt](tests/echt/README.md).
 
-1. Spiel starten, umsehen: Wirken Landschaft, Licht, Bäume und Gebäude stimmig? Ruckelt es? (FPS unten rechts)
-2. Mit bloßen Händen auf dem Grundstück graben. Passt das Fadenkreuz zum Abbaupunkt? Ist die Grabstelle sichtbar?
-3. Erde zum Rohstoffankauf (Weg nach Osten) bringen, mit E verkaufen.
-4. Im Minenbedarf Löffel, Kinderschaufel und Eimer kaufen.
-5. Ein Loch von 2–3 m graben und seitlich einen Tunnel anlegen. Wie verhält sich die Kamera?
-6. Bis in den Lehm (ca. 7–10 m Tiefe) graben – dafür braucht man die Gartenschaufel.
-7. Eine Nacht abwarten (Uhrzeit oben rechts): Licht, Lampen, Läden geschlossen?
-8. Seite neu laden → „Weiterspielen“: Ist das gegrabene Gelände noch da?
-
-Bitte Screenshots von Fehlermeldungen (rote Box unten links) schicken.
+Vor jedem Commit setzt `node tools/bump-version.mjs` die Versionsnummer. Sie ergibt sich aus der Anzahl der Commits und stimmt deshalb nur mit vollständiger Git-Historie.
 
 ## Projektstruktur
 
 ```
-index.html            Einstieg (lädt Babylon.js vom CDN)
+index.html            Einstieg
 css/style.css         Oberfläche
+lib/babylon/          Babylon.js (liegt bei, kein CDN)
 src/main.js           Spielschleife, Szene, Verknüpfung aller Systeme
-src/core/             Rauschen, Eingabe, Audio
-src/world/            Generator (Landschaft, Schichten), Voxel + Mesher, Gelände-Rendering, Gebäude, Natur
-src/player/           Figur, Steuerung/Kollision, Kamera
-src/game/game.js      Spielzustand + Befehle (multiplayer-fähig aufgebaut)
-src/data/catalog.js   Masterkatalog (aktive + geplante Inhalte)
-src/render/           Materialien, prozedurale Texturen, Geometrie-Helfer, Werkzeug-Modelle
-src/ui/               HUD, Läden, Menüs, Icons, Übersetzungen
-docs/                 Architektur, Designsprache, Lizenzen, Asset-Liste
-tests/                Logik-Tests (Node)
+src/version.js        Versionsnummer und Zeitpunkt (von tools/bump-version.mjs geschrieben)
+src/core/             Eingabe, Audio, Rauschen, Spielstände
+src/data/             Katalog (Materialien, Werkzeuge, Bauteile), Skills, Erfolge, Anrufe, Funde
+src/game/             Spielzustand + Befehle, Logistik, Bahn, Strom, Maschinen
+src/player/           Figur, Steuerung/Kollision, Kamera, Ich-Ansicht
+src/render/           Modelle, Materialien, Licht, Effekte
+src/ui/               Anzeige, Tablet, Läden, Menüs, Übersetzungen
+src/world/            Generator, Voxel + Mesher, Gelände, Gebäude, Natur
+assets/               Modelle, Texturen, Symbole, Klänge
+docs/                 Architektur, Spielplan, Designsprache, Lizenzen, Asset-Liste
+tests/                Logik-, Browser- und Langzeittests
+tools/                Versionsnummer, Sprachaufnahmen, Handmodell
 ```
 
-Lokal starten: `python3 -m http.server` im Projektordner, dann http://localhost:8000 öffnen.
+## Lizenzen
+
+Herkunft und Lizenz von Engine, Texturen, Modellen und Klängen: [docs/LIZENZEN.md](docs/LIZENZEN.md).
