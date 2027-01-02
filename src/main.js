@@ -92,7 +92,8 @@ import { rayHeaps, heapDominant } from './game/haufen.js';
 import { UI, eur, kg as fmtKg, wareInfo } from './ui/ui.js';
 import { Phone } from './game/anruf.js';
 import { CALLER } from './data/anrufe.js';
-import { openCall, ringCard } from './ui/anruf.js';
+import { openCall, ringCard, callFrame } from './ui/anruf.js';
+import { AnrufHand } from './player/anrufhand.js';
 import { taskPic } from './ui/tablet.js';
 import { setKeyResolver, t, tn, setLang } from './ui/i18n.js';
 
@@ -324,7 +325,7 @@ async function buildGame(state) {
   } else rig = buildCharacter(scene);
   const ctrl = new Controller(grid, colliders);
   // first person: hands + tool in front of the camera; the figure itself is hidden (except arms on the wheelbarrow)
-  const vm = new ViewModel(scene, camera.cam);
+  const vm = new ViewModel(scene, camera.cam), callHand = new AnrufHand(scene, vm);
   const digShake = new DigShake();
   const WIND = 0.2; let windUp = 0, windGo = false, windStop = false, sparkT = 0; // pick: how far it is raised (0 … 1), and that a blow is on its way
   let vmGround = null, vmDig = -1, vmDigDur = 0.5, vmPhase = 0, rigHiddenFp = false;
@@ -754,14 +755,16 @@ async function buildGame(state) {
       grids: gridSummary(game).map((g) => ({ ...g, depth: Math.max(0, H(g)) })) };
   };
   // Hanne calls (0.5.364)
-  const answerCall = () => {
+  const answerCall = (back = false) => { // back: you call her from the tablet, then she picks up at once
     const c = phone.call || phone.open; if (!c) return; phone.answer(); ringCard(ui, null); input.unlock(); sfx.click();
-    openCall(ui, c, { time: () => [state.minute / 60, state.minute % 60].map((v) => String(Math.floor(v)).padStart(2, '0')).join(':'), act: (cmd) => { const r = game.dispatch({ ...cmd, deliver: frontSpot(0.8) }); if (r && r.ok) sfx.buy(); return r; }, icon: (g) => taskPic({ eimer: 'upgrade1', schaufel: 'shovel1', rat: 'skill1' }[g]),
-      heard: () => game.dispatch({ type: 'callHeard', id: c.id }), onClose: (heard) => { phone.end(heard); relockAfterClose(); } });
+    openCall(ui, c, { back, hands: camera.mode === 'fp' && !back, key: input.bind.inventory, ring: () => sfx.ring(), click: () => sfx.click(), time: () => [state.minute / 60, state.minute % 60].map((v) => String(Math.floor(v)).padStart(2, '0')).join(':'), act: (cmd) => { const r = game.dispatch({ ...cmd, deliver: frontSpot(0.8) }); if (r && r.ok) sfx.buy(); return r; }, icon: (g) => taskPic({ eimer: 'upgrade1', schaufel: 'shovel1', rat: 'skill1' }[g]),
+      heard: () => game.dispatch({ type: 'callHeard', id: c.id }), onClose: (taken, heard) => { // hung up in the middle: this call is over for good, a present not taken yet is gone (Julian)
+        if (taken && !heard) { const lost = c.id === 'start' && !state.calls.gift; game.dispatch({ type: 'callHeard', id: c.id, cut: 1 }); ui.toast(t(lost ? 'callCutGift' : 'callCut'), '', 6000); }
+        phone.end(taken); relockAfterClose(); } });
   };
   const openTablet = (page = 'home', part = null) => {
     input.unlock();
-    ui.openTablet(game, { call: settings.calls !== false && phone.open ? answerCall : null, data: tabletData, goals: goalRows, task: (g) => taskRow({ g }), act, key: input.key('inventory'), depth: () => grid.heightAt(ctrl.x, ctrl.z) - ctrl.y, map: () => openMap(() => openTablet()), book: () => openHandbook(() => openTablet()), onClose: relockAfterClose,
+    ui.openTablet(game, { call: settings.calls !== false && phone.open ? () => answerCall(true) : null, data: tabletData, goals: goalRows, task: (g) => taskRow({ g }), act, key: input.key('inventory'), depth: () => grid.heightAt(ctrl.x, ctrl.z) - ctrl.y, map: () => openMap(() => openTablet()), book: () => openHandbook(() => openTablet()), onClose: relockAfterClose,
       pick: (id) => {
         if (!builder.active && busyHands()) { ui.toast(t('buildBusy'), 'bad'); sfx.error(); return; }   // building only with free hands
         ui.close(); builder.select(id); builder.moveOnly = false; if (!builder.active) builder.toggle(true); sfx.click();
@@ -1565,6 +1568,7 @@ async function buildGame(state) {
     tipStartT += dt; tipCheckT -= dt;
     if (!menuMode) {
       const r = phone.tick(dt, playing && !builder.active && !perfRun, settings.calls !== false); if (r === 'ring') sfx.ring(); else if (r === 'missed') ui.toast(t('callMissed').replace('{n}', CALLER.name), '', 6000);
+      if (r === 'ring') callHand.ready();
       ringCard(ui, playing && !builder.active && phone.call ? input.key('inventory') : null);
     }
     if (tipCheckT <= 0 && settings.tips) {
@@ -1628,7 +1632,7 @@ async function buildGame(state) {
       else if (near && near.id === 'zeiten') openTimes();
       else if (near && near.id === 'bank') openRest();
     } else if (!playing && ui.isOpen() && (ui.panel.kind === 'shop' || ui.panel.kind === 'ware') && input.hitAction('interact')) ui.close();
-    else if (!playing && ui.isOpen() && ((ui.panel.kind.startsWith('tablet') && input.hitAction('inventory')) || (ui.panel.kind === 'bag' && input.hitAction('bag')) || (ui.panel.kind === 'minemap' && input.hitAction('map')) || (ui.panel.kind === 'handbook' && input.hitAction('handbook'))) && performance.now() - (ui.openedAt || 0) > 250) ui.close();
+    else if (!playing && ui.isOpen() && ((ui.panel.kind.startsWith('tablet') && !ui.panel.kind.startsWith('tablet call') && input.hitAction('inventory')) || (ui.panel.kind === 'bag' && input.hitAction('bag')) || (ui.panel.kind === 'minemap' && input.hitAction('map')) || (ui.panel.kind === 'handbook' && input.hitAction('handbook'))) && performance.now() - (ui.openedAt || 0) > 250) ui.close();
 
     // --- character animation & held items ---
     setTool(rig, scene, s.tool);
@@ -1655,8 +1659,9 @@ async function buildGame(state) {
       if (trickleT > 0) { trickleT -= dt; trickle.emitRate = 28 * Math.min(1, trickleT); } else trickle.emitRate = 0;
       const fp = camera.mode === 'fp';
       const inHand = fp && barrow && !rig.barrowAnim && !climb && !!vm.handR && rig.bucket && rig.bucket.pivot, step = ctrl.grounded ? Math.min(1, hs / 3) : 0, calm = settings.shake === false;
-      vm.setEnabled(fp && (!barrow || !!inHand));
-      if (inHand) { vmPhase += dt * (hs > 0.15 ? 2.1 + hs * 1.35 : 0); vmDig = -1; karre.hold(rig, step, vmPhase, calm); }
+      const ring = callFrame(ui), calling = fp && (callHand.active || !!ring); vm.setEnabled(fp && (!barrow || !!inHand || calling));
+      if (callHand.step(fp ? dt : 9, fp && !!ring, ring, canvas.clientWidth, canvas.clientHeight, camera.cam.fov)) vmDig = -1;
+      else if (inHand) { vmPhase += dt * (hs > 0.15 ? 2.1 + hs * 1.35 : 0); vmDig = -1; karre.hold(rig, step, vmPhase, calm); }
       else if (fp && !barrow && pushCart && vm.handR && karre.holdCart(pushCart, (builder.objs.find((q) => q.p === pushCart) || {}).node || rig.root, pushGrab.dir, step, vmPhase, calm)) { vmPhase += dt * (hs > 0.15 ? 2.1 + hs * 1.35 : 0); vmDig = -1; }
       else if (fp && !barrow) {
         vmPhase += dt * (climb ? (climb.t < climb.path.T ? CLIMB.speed * 2.2 : 0) : hs > 0.15 ? 2.1 + hs * 1.35 : 0);

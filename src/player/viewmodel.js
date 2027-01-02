@@ -326,10 +326,22 @@ export class ViewModel {
     let plane = null; if (this.sunk) { this.root.computeWorldMatrix(true); const w = BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(...this.sunk.at), this.root.getWorldMatrix()), n = st.ground; plane = new BABYLON.Plane(-n[0], -n[1], -n[2], n[0] * w.x + n[1] * w.y + n[2] * w.z); }
     for (const m of this.cut) m.clipPlane = plane;
   }
+  // nothing else in the hands for now
+  empty() {
+    this.held = true; if (this.tool) this.tool.setEnabled(false); if (this.bucket) this.bucket.root.setEnabled(false); for (const L of [this.load, this.handStones]) if (L && L.st) L.st.isVisible = false; if (this.load) this.load.mesh.isVisible = false; this.handLoad.isVisible = false;
+  }
+  // both hands on the edges of the tablet (0.5.371). q: player/anrufhand.js, in front of the camera
+  holdTablet(q) {
+    if (!this.enabled) return; this.empty(); if (!this.handR) return; this.group(VM_GROUP); const V = (a) => new BABYLON.Vector3(a[0], a[1], a[2]), c = Math.cos(q.roll), s = Math.sin(q.roll);
+    for (const [arm, node, h, sx] of [[this.armR, this.hR, this.handR, 1], [this.armL, this.hL, this.handL, -1]]) {
+      const ex = sx * (q.w / 2 + 0.03), ey = -q.h * 0.16, at = [q.x + c * ex - s * ey, q.y + s * ex + c * ey * Math.cos(q.tilt), q.z + 0.004 + ey * Math.sin(q.tilt)], S = [0.3 * sx, -0.5, -0.05], E = [S[0] + (at[0] - S[0]) * 0.5 + 0.1 * sx, S[1] + (at[1] - S[1]) * 0.5 - 0.05, S[2] + (at[2] - S[2]) * 0.5];
+      node.position.set(at[0], at[1], at[2]); const o3 = (a) => ({ x: a[0], y: a[1], z: a[2] }), w = placeHand(h, at, gloveDir(o3(E), o3(at)), [-s, c * Math.cos(q.tilt), Math.sin(q.tilt)], 0), d = gloveDir(o3(E), o3(w));
+      this.stretch(arm[0], V(S), V(E)); this.stretch(arm[1], V(E), V(w.map((v, j) => v - d[j] * 0.03))); placeCuff(h, w, d);
+    }
+  }
   // both hands on something in the world: grips of the wheelbarrow, rim of the mine cart (0.5.346). H = { sh: shoulders, hands: [{ p, axis }], side: unit to the right }, right hand first
   holdAt(H) {
-    if (!this.enabled || !this.handR) return; this.held = true;
-    if (this.tool) this.tool.setEnabled(false); if (this.bucket) this.bucket.root.setEnabled(false); for (const L of [this.load, this.handStones]) if (L && L.st) L.st.isVisible = false; if (this.load) this.load.mesh.isVisible = false; this.handLoad.isVisible = false;
+    if (!this.enabled || !this.handR) return; this.empty();
     this.group(0); const c = this.cam, V = (a) => new BABYLON.Vector3(a[0], a[1], a[2]), M = BABYLON.Matrix.RotationYawPitchRoll(c.rotation.y, c.rotation.x, c.rotation.z); M.invert();
     const P = (p) => { const v = BABYLON.Vector3.TransformCoordinates(V(p).subtract(c.position), M); return [v.x, v.y, v.z]; }, D = (p) => { const v = BABYLON.Vector3.TransformNormal(V(p), M); return [v.x, v.y, v.z]; }, o3 = (a) => ({ x: a[0], y: a[1], z: a[2] });
     for (const [arm, node, h, sx, i] of [[this.armR, this.hR, this.handR, 1, 0], [this.armL, this.hL, this.handL, -1, 1]]) {

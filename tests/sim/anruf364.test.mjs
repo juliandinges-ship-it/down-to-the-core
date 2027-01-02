@@ -4,6 +4,7 @@ import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { Game, newState, normalizeState, prestigeState } from '../../src/game/game.js';
 import { CALLS } from '../../src/data/anrufe.js';
 import { Phone, PHONE, GIFTS, dueCall } from '../../src/game/anruf.js';
+import { liftPose } from '../../src/player/anrufhand.js';
 import { slotOfTool } from '../../src/game/inventar.js';
 const fresh = () => { const s = newState(1), g = new Game(s, { insideProperty: () => true, solid: () => false, floorY: () => 0, heightAt: () => 0 }); return { s, g }; };
 // Gespräche: jede Antwort führt irgendwohin, jeder Satz ist erreichbar, kein Kreis, beide Sprachen
@@ -28,6 +29,10 @@ check(new Set(CALLS.map((c) => c.id)).size === CALLS.length && CALLS.flatMap((c)
   run(1, true, false); check(!p.call, 'abgeschaltet: Ruhe'); }
 { const { s } = fresh(); s.calls = { start: 1 }; s.minute = 22 * 60 + 5; check(dueCall(s).id === 'nacht', 'am ersten Abend der Anruf zur Nacht'); const p = new Phone(s); for (let i = 0; i < 40; i++) p.tick(0.1, true); check(p.call.id === 'nacht', 'klingelt'); s.minute = 30; p.tick(0.1, true); check(!p.call, 'nach Ladenschluss hört es auf'); }
 { const { s } = fresh(); s.placed.push({ t: 'lore' }); check(dueCall(s).id === 'start', 'der erste Anruf geht immer vor'); }
+// mittendrin aufgelegt: der Anruf ist erledigt, das Geschenk ist weg, spätere Anrufe kommen trotzdem
+{ const { s, g } = fresh(); check(g.dispatch({ type: 'callHeard', id: 'start', cut: 1 }).ok && !dueCall(s) && !g.dispatch({ type: 'callGift', id: 'eimer' }).ok && s.sp === 0, 'erster Anruf abgebrochen: kein zweiter Versuch, kein Geschenk'); s.stats.maxDepth = 40; check(dueCall(s).id === 'tief35', 'der nächste Anruf kommt trotzdem'); g.dispatch({ type: 'callHeard', id: 'tief35', cut: 1 }); check(!dueCall(s), 'auch der ist nach dem Auflegen erledigt'); }
+// Tablet in den Händen: liegt am Ende genau auf dem Anruf-Fenster
+{ const R = { x: 150, y: 10, w: 980, h: 590 }, q = liftPose(1, R, 1280, 720, Math.PI / 3), px = (v) => v / q.z / Math.tan(Math.PI / 6) * 360; check(Math.abs(px(q.w) - 980) < 0.01 && Math.abs(px(q.h) - 590) < 0.01 && Math.abs(px(q.x)) < 0.01 && Math.abs(px(q.y) - 55) < 0.01 && q.tilt === 0, 'deckungsgleich mit dem Fenster'); check(liftPose(0, R, 1280, 720, Math.PI / 3).y < q.y - 0.3, 'kommt von unten'); }
 // alte Spielstände und Neustart
 { const o = newState(3); delete o.calls; o.stats.hits = 900; o.stats.dugKg = 9000; o.stats.maxDepth = 300; o.day = 6; o.placed = []; normalizeState(o); check(!dueCall(o) && o.calls.gift === 1, 'alter Spielstand: kein Anruf über längst Geschafftes'); o.stats.maxDepth = 460; check(dueCall(o).id === 'tief450', 'Neues meldet sich trotzdem'); }
 { const o = newState(4); delete o.calls; normalizeState(o); check(dueCall(o).id === 'start', 'unberührter alter Spielstand bekommt den ersten Anruf'); }

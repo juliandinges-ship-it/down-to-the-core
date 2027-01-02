@@ -1193,7 +1193,7 @@ export class Game {
         this.undos = list.slice(0, -1); const r = undoStep(this, q); this.emit({ type: 'undone', ...r }); return r;
       }
       case 'claimGoal': return this.claim(cmd.id);
-      case 'callHeard': { if (!CALLS.some((c) => c.id === cmd.id)) return this.fail('invalid'); s.calls[cmd.id] = 1; return { ok: true }; }
+      case 'callHeard': { if (!CALLS.some((c) => c.id === cmd.id)) return this.fail('invalid'); s.calls[cmd.id] = 1; if (cmd.cut && cmd.id === 'start') s.calls.gift = 1; return { ok: true }; }   // cut: hung up in the middle, her present is gone with it
       case 'callGift': {
         // the present of the first call: a bucket, a shovel or a skill point, once (0.5.364)
         const G = GIFTS[cmd.id]; if (!G || s.calls.gift) return this.fail('invalid');

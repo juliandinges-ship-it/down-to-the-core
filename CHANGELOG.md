@@ -29,7 +29,8 @@
 
 ### 0.5.NNN – Hanne spricht
 - **Hanne hat eine Stimme:** Alle 13 Anrufe sind auf Deutsch vertont, 47 Sätze, alle gleich laut. Auf Englisch läuft vorerst nur der Text
-- **Neue Anruf-Ansicht:** Klingelt es, erscheint oben eine Leiste mit Hannes Bild und „Annehmen“. Danach blendet das Tablet ein, mit ihrem Porträt, Gesprächszeit und rotem Knopf zum Auflegen. Wer gerade spricht, steht mit dem Satz als Untertitel darunter
+- **Neue Anruf-Ansicht:** Klingelt es, schaut unten rechts dein Tablet ins Bild und rüttelt. Nimmst du es, heben beide Hände es hoch, und du siehst den Anruf: „Annehmen“ oder „Später“. Im Gespräch: Hannes Porträt, Gesprächszeit und roter Knopf zum Auflegen. Wer gerade spricht, steht mit dem Satz als Untertitel darunter
+- **Auflegen zählt:** Wer mitten im Gespräch auflegt, bekommt diesen Anruf nicht noch einmal. Beim ersten Anruf ist dann auch das Geschenk weg. Nicht angenommene Anrufe kommen weiterhin wieder
 - **Neuer Anruf „Glückwunsch“:** Hast du 100 kg Kernmetall verkauft und das Sieg-Fenster geschlossen, ruft Hanne an und gratuliert, einmal. Wer schon gewonnen hat, bekommt den Anruf noch; sehr alte Spielstände aus der Zeit vor den Anrufen nicht
 - **Du antwortest selbst:** Nach der Auswahl spricht deine Figur einen ganzen Satz (41 auf Deutsch, auf Englisch als Text), erst dann antwortet Hanne. Klick oder Leertaste überspringt
 - Beide Stimmen sind mit KI erzeugt (ElevenLabs) und frei erfunden, Angaben in `docs/LIZENZEN.md`. Bei Steam angeben

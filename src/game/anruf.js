@@ -19,7 +19,7 @@ export class Phone {
     if ((this.left -= dt) <= 0) { this.call = null; this.wait = PHONE.again; return 'missed'; }
     if ((this.beat -= dt) > 0) return ''; this.beat = PHONE.beat; return 'ring';
   }
-  // answered: the bell stops. `heard` = the talk got to its end (or the present was taken), otherwise she tries again later
+  // taken off: the bell stops. `heard` = you accepted the call (also when you hang up in the middle, 0.5.371), otherwise she tries again later
   answer() { this.call = null; this.wait = PHONE.again; }
   end(heard) { this.call = null; this.wait = heard ? PHONE.gap : PHONE.again; }
 }
